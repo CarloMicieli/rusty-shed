@@ -16,7 +16,7 @@ Rusty Shed helps model railway enthusiasts manage their collections, their wish 
 
 ## Running on Ubuntu (prerequisites)
 
-You need Node (pnpm recommended), the Rust toolchain (`rustup`, `cargo`) and the Tauri CLI if you prefer to use it. On Ubuntu, this project required a few additional system packages to compile GTK / webview dependencies — install these before building:
+You need Bun, the Rust toolchain (`rustup`, `cargo`) and the Tauri CLI if you prefer to use it. On Ubuntu, this project required a few additional system packages to compile GTK / webview dependencies — install these before building:
 
 ```bash
 sudo apt update
@@ -39,20 +39,20 @@ sudo apt install -y webkit2gtk-driver xvfb
 1. Install JS and Rust deps:
 
 ```bash
-pnpm install
+bun install
 rustup toolchain install stable
 ```
 
 2. Start the frontend dev server:
 
 ```bash
-pnpm dev
+bun run dev
 ```
 
 3. In a separate terminal run Tauri (launches the desktop app using the Vite dev server):
 
 ```bash
-pnpm tauri dev
+bun run tauri dev
 ```
 
 ### Isolated development instances
@@ -62,19 +62,19 @@ otherwise. Set it to give each instance (for example each AI agent or Git worktr
 database, settings, images, logs and caches:
 
 ```bash
-RUSTY_SHED_DATA_DIR=.dev-data/agent-1 pnpm tauri dev
+RUSTY_SHED_DATA_DIR=.dev-data/agent-1 bun run tauri dev
 ```
 
 A relative path starts from the root of the project (of the worktree), and `.dev-data/` is ignored
 by git. An absolute path is used as it is. The app logs the folder it uses when it starts. Nothing is
 copied from the default folder, so a new instance starts empty. Release builds ignore the variable.
 
-`pnpm tauri dev` also starts the frontend dev server on port 1420. To run a second one at the same
+`bun run tauri dev` also starts the frontend dev server on port 1420. To run a second one at the same
 time, give it another port:
 
 ```bash
 RUSTY_SHED_DATA_DIR=.dev-data/agent-2 RUSTY_SHED_DEV_PORT=1430 \
-  pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1430"}}'
+  bun run tauri dev --config '{"build":{"devUrl":"http://localhost:1430"}}'
 ```
 
 Some things are still shared between instances:
@@ -87,8 +87,8 @@ Some things are still shared between instances:
 ## Build (production)
 
 ```bash
-pnpm build
-pnpm tauri build
+bun run build
+bun run tauri build
 ```
 
 ## Testing
@@ -96,14 +96,14 @@ pnpm tauri build
 Run the frontend test suite with Vitest:
 
 ```bash
-pnpm test
+bun run test
 ```
 
 Run frontend and backend coverage independently:
 
 ```bash
-pnpm test:frontend:coverage
-pnpm test:backend:coverage
+bun run test:frontend:coverage
+bun run test:backend:coverage
 ```
 
 Frontend reports are generated in `coverage/frontend/`. Backend coverage
@@ -124,7 +124,7 @@ scripts/check.sh
 Run the Rust architecture safeguards independently:
 
 ```bash
-pnpm rust:architecture
+bun run rust:architecture
 ```
 
 These tests enforce the backend boundaries documented in the ADRs and are
@@ -135,7 +135,7 @@ and instructions for adding new checks.
 Run the native end-to-end test against the Tauri app bundle on Linux:
 
 ```bash
-xvfb-run pnpm test:e2e
+xvfb-run bun run test:e2e
 ```
 
 The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package. The app under test uses a temporary data folder, so your own collection is not touched.
@@ -168,25 +168,25 @@ GitHub release.
 
 ## Rust Commands
 
-You can run common Cargo commands for the Tauri/Rust crate located in `src-tauri` using the `pnpm` scripts added to `package.json`.
+You can run common Cargo commands for the Tauri/Rust crate located in `src-tauri` using the `bun` scripts added to `package.json`.
 
 Examples:
 
 ```bash
-pnpm run rust:fmt     # runs `cargo fmt --manifest-path src-tauri/Cargo.toml`
-pnpm run rust:build   # runs `cargo build --manifest-path src-tauri/Cargo.toml`
-pnpm run rust:run     # runs `cargo run --manifest-path src-tauri/Cargo.toml`
-pnpm run rust:test    # runs `cargo test --manifest-path src-tauri/Cargo.toml`
-pnpm run rust:architecture # runs the dedicated ADR-based architecture tests
-pnpm run rust:clean   # runs `cargo clean --manifest-path src-tauri/Cargo.toml`
-pnpm run rust:clippy  # runs `cargo clippy --manifest-path src-tauri/Cargo.toml`
+bun run rust:fmt     # runs `cargo fmt --manifest-path src-tauri/Cargo.toml`
+bun run rust:build   # runs `cargo build --manifest-path src-tauri/Cargo.toml`
+bun run rust:run     # runs `cargo run --manifest-path src-tauri/Cargo.toml`
+bun run rust:test    # runs `cargo test --manifest-path src-tauri/Cargo.toml`
+bun run rust:architecture # runs the dedicated ADR-based architecture tests
+bun run rust:clean   # runs `cargo clean --manifest-path src-tauri/Cargo.toml`
+bun run rust:clippy  # runs `cargo clippy --manifest-path src-tauri/Cargo.toml`
 ```
 
 Pass extra Cargo flags after `--`, for example:
 
 ```bash
-pnpm run rust:build -- --release
-pnpm run rust:run -- --bin <binary-name>
+bun run rust:build -- --release
+bun run rust:run -- --bin <binary-name>
 ```
 
 These commands let you invoke Cargo for the `src-tauri` crate without changing directories.

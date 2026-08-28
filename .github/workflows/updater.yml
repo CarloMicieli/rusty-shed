@@ -35,28 +35,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 📦 Install pnpm
+      - name: 🥟 Setup Bun
         if: steps.schedule.outputs.run == 'true'
-        uses: pnpm/action-setup@v6
-
-      - name: 🟢 Setup Node.js
-        if: steps.schedule.outputs.run == 'true'
-        uses: actions/setup-node@v7
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: '26'
-          cache: 'pnpm'
+          bun-version: 1.4.0
 
-      - name: 📦 Update pnpm to latest
+      - name: 📦 Cache Bun dependencies
         if: steps.schedule.outputs.run == 'true'
-        # Bumps the packageManager field in package.json and the pnpm entry in pnpm-lock.yaml
-        run: pnpm self-update
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.bun/install/cache
+            node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
-      - name: 🟢 Update Node.js dependencies
+      - name: 🟢 Update Bun dependencies
         if: steps.schedule.outputs.run == 'true'
         run: |
-          # pnpm update will refresh the pnpm-lock.yaml
-          # Use 'pnpm update --latest' if you want to ignore ranges in package.json
-          pnpm update
+          # bun update refreshes bun.lock
+          # Use 'bun update --latest' if you want to ignore ranges in package.json
+          bun update
 
       - name: 🦀 Install Rust toolchain
         if: steps.schedule.outputs.run == 'true'
@@ -83,12 +84,11 @@ jobs:
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: 'chore: biweekly pnpm and cargo update'
-          title: 'chore: biweekly pnpm and cargo update'
+          commit-message: 'chore: biweekly bun and cargo update'
+          title: 'chore: biweekly bun and cargo update'
           body: |
             Automated biweekly dependency updates for Tauri 2 project.
             - Updated `Cargo.lock`
-            - Updated pnpm (`packageManager` in `package.json`)
-            - Updated `pnpm-lock.yaml`
+            - Updated `bun.lock`
           branch: automated-dep-update
           delete-branch: true

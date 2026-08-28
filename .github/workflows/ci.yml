@@ -8,7 +8,7 @@ on:
       - 'rust-toolchain.toml'
       - 'deny.toml'
       - 'package.json'
-      - 'pnpm-lock.yaml'
+      - 'bun.lock'
       - 'tsconfig.json'
       - 'eslint.config.js'
       - '.prettierrc'
@@ -23,7 +23,7 @@ on:
       - 'rust-toolchain.toml'
       - 'deny.toml'
       - 'package.json'
-      - 'pnpm-lock.yaml'
+      - 'bun.lock'
       - 'tsconfig.json'
       - 'eslint.config.js'
       - '.prettierrc'
@@ -66,32 +66,41 @@ jobs:
             xvfb \
             librsvg2-dev
 
-      - name: 📦 Install pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: 🟢 Setup Node.js
-        uses: actions/setup-node@v7
+      - name: 🥟 Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: '26'
-          cache: 'pnpm'
+          bun-version: 1.4.0
+
+      - name: 📦 Cache Bun dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.bun/install/cache
+            node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: 📦 Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: 🎨 Check Formatting (Prettier)
-        run: pnpm format:check
+        run: bun run format:check
 
       - name: 🧹 Linting (ESLint)
-        run: pnpm lint
+        run: bun run lint
+
+      - name: 🧹 Linting (ESLint, type-aware)
+        run: bun run lint:typed
 
       - name: 🧪 Type Check (TypeScript)
-        run: pnpm check
+        run: bun run check
 
       - name: 🎭 Run frontend build
-        run: pnpm build
+        run: bun run build
 
       - name: 🔬 Run frontend tests
-        run: pnpm test
+        run: bun run test
 
       - name: 🦀 Setup Rust toolchain
         uses: dtolnay/rust-toolchain@1.101.0
@@ -122,7 +131,7 @@ jobs:
         working-directory: src-tauri
 
       - name: Run Rust architecture tests
-        run: pnpm rust:architecture
+        run: bun run rust:architecture
 
       - name: Run Specta Generation
         run: cargo run --bin gen_types
@@ -131,7 +140,7 @@ jobs:
       - name: Verify Bindings are up-to-date
         run: |
           if [ -n "$(git status --porcelain src/lib/bindings.ts)" ]; then
-            echo "::error::TypeScript bindings are out of sync! Please run 'pnpm specta:generate' locally and commit the changes."
+            echo "::error::TypeScript bindings are out of sync! Please run 'bun run specta:generate' locally and commit the changes."
             git diff src/lib/bindings.ts
             exit 1
           fi
@@ -140,4 +149,4 @@ jobs:
         run: cargo install tauri-driver --version 2.0.6 --locked
 
       - name: 🧪 Run native E2E tests
-        run: xvfb-run pnpm test:e2e
+        run: xvfb-run bun run test:e2e
