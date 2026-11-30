@@ -1,80 +1,137 @@
-# Requirements: Rusty Shed (Model Railway Manager)
+# Rusty Shed
 
-## 🚂 Project Overview
+Rusty Shed is a local-first model railway collection manager built with Tauri 2,
+Rust, Svelte 5, and SQLite. It is organized around the workflows of a collector:
+cataloguing railway models, tracking owned rolling stock, planning purchases,
+recording maintenance, managing digital addresses and decoder installations,
+organizing rolling-stock formations, tracking track and layout inventory,
+reviewing budgets, and importing or exporting collection data.
 
-**Rusty Shed** is a personal digital logbook for model railway enthusiasts. It allows a single user to track what they own, what they want (Wish Lists), and how they maintain their fleet.
+## Current application areas
 
-The app is **local-first**, meaning your data stays on your computer, but can be exported for safekeeping.
+The main desktop routes currently implemented in the application are:
 
----
+- **Dashboard** - collection totals, purchase groups, recent activity, and charts.
+- **Collection** - model and rolling-stock catalogue, acquisition, condition,
+  purchase details, sale information, and depot-style collection views.
+- **Search** - global search across the collection.
+- **Wish lists** - named wish lists, priorities, moving items, and purchase
+  conversion.
+- **Maintenance** - maintenance cards, service events, status, and dashboards.
+- **Digital / DCC** - decoder roster, digital rolling-stock inventory, DCC
+  addresses, and install/remove workflows.
+- **Train formations** - formation definitions, categories, prototypes, traction
+  assignments, and ordered rolling-stock elements.
+- **Track inventory** - inventories, track products, quantities, and purchases.
+- **Finance** - budget configuration, extra budget entries, spending history,
+  and quarterly summaries.
+- **Settings** - language, regional values, measurement units, power system,
+  theme, and reference library management.
+- **Data management** - archive export/import, database backup, cloud backup
+  integration, and model image storage.
 
-## 📂 How Data is Organized
+The feature implementations live under `src/lib/features/`; corresponding Rust
+bounded contexts live under `src-tauri/src/`.
 
-To keep things consistent, the app follows a specific hierarchy.
+## Core data model
 
-### 1. The Collection Item (RailwayModel)
+The application separates catalogue information from ownership:
 
-This represents the "Product" you purchased (e.g., a box from a hobby shop).
+- A **Railway Model** describes a purchasable product: manufacturer, scale,
+  product code, classification, delivery, specifications, and localized text.
+- A **Rolling Stock** entry describes a physical or catalogue unit associated
+  with a railway model: identification, railway company, category, epoch,
+  technical specifications, couplers, and DCC properties.
+- A **Collection Item** records ownership and purchase/acquisition information
+  for one or more owned rolling-stock units.
+- **Maintenance Cards and Events** associate service history and the next
+  maintenance state with owned rolling stock.
+- **Wish Lists** track future purchases and can contain priorities and
+  acquisition information.
+- **Track Inventories** organize track products and purchases, quantities, and
+  layout stock.
+- **Train Formations** group rolling-stock elements into operational consists.
 
-- **Mandatory:** Brand (e.g., ACME), Description, Scale (e.g., H0), Catalog Number, and Power Method (DC/AC).
-- **Optional:** details, and personal notes.
-- **Purchase Info:** Includes date, price, currency (ISO codes like EUR/USD), and the seller name.
+Domain identifiers, measurements, currencies, dates, and value objects are
+defined in the Rust domain and cross the IPC boundary through generated Specta
+types. SQLite stores the local application data and embedded migrations are
+applied automatically.
 
-### 2. The Physical Units (RollingStock)
+## Architecture
 
-Every "Collection Item" contains one or more physical units.
+The backend uses feature-oriented Clean Architecture / Domain-Driven Design:
 
-- **Identification:** Road number, Series, and Railway company (e.g., FS).
-- **Classification:** Category (Locomotive, Passenger Car, etc.) and Epoch (e.g., IV or V).
-- **Technical Details:** Physical length (stored in **mm**), Livery colors, and DCC interface type.
-- **Control:** Tracks if it is "DCC Ready" or has a "Decoder Installed."
+```text
+Interface / Tauri commands
+        |
+        v
+Application / use cases and query handlers
+        |
+        v
+Domain / entities, value objects, repository traits
+        |
+        v
+Infrastructure / SQLx repositories and SQLite mapping
+```
 
-### 3. Maintenance Logs
+Backend modules commonly contain `domain`, `application`, `infrastructure`, and
+`interface` directories. State changes go through application use cases and the
+Unit of Work; read operations use a CQRS-style query path where appropriate.
+Database writes are staged in a transaction and committed only after the use case
+succeeds.
 
-You can record "Service Events" for any specific unit:
+The frontend follows the same dependency direction in feature modules:
 
-- What was done (Description), who did it, and the cost.
-- The date of service and a "Next Due" reminder date.
+```text
+Presentation / Svelte components
+        |
+        v
+Application / state and use cases
+        |
+        v
+Domain / frontend-specific types and rules
+        ^
+        |
+Infrastructure / Tauri/Specta adapters
+```
 
-### 4. Wish Lists
+Svelte 5 runes are used for feature state and reactive UI. Tauri IPC calls are
+isolated behind feature services and repository/adaptor code. Frontend domain
+and application logic is kept testable without a running Tauri instance.
 
-Keep track of future purchases.
+Relevant architecture documents:
 
-- Create multiple named lists.
-- Add items by catalog number and rank them by priority.
+- [ADR index](adr/README.md)
+- [Feature implementation](feature-implementation.md)
+- [Query system](query-system.md)
+- [Frontend architecture standards](frontend-architecture.md)
+- [Architecture test safeguards](architecture-tests.md)
 
----
+## Technical stack
 
-## 🛠 Functional Features (What it does)
+| Area                | Technology                                      |
+| ------------------- | ----------------------------------------------- |
+| Desktop application | Tauri 2                                         |
+| Backend             | Rust                                            |
+| Persistence         | SQLite and SQLx                                 |
+| Frontend            | Svelte 5, SvelteKit, Vite                       |
+| UI                  | shadcn-svelte, bits-ui, Tailwind CSS 4          |
+| Type bridge         | tauri-specta generated bindings                 |
+| Localization        | Paraglide-JS                                    |
+| Frontend tests      | Vitest, Testing Library, WebdriverIO/Playwright |
+| Backend tests       | Cargo, SQLx test databases, mock repositories   |
 
-1. **Smart Search:** Quickly find models by brand, era (Epoch), or whether they are DCC-capable.
-2. **Inventory Management:** Edit quantities, move items between "Serviceable" and "Under Repair."
-3. **Financial Reporting:** Automatically calculate the total value of your collection based on purchase history.
-4. **Data Portability:** Manual backup and restore via file export/import.
+The Rust type and command contracts are generated with
+`pnpm specta:generate`; generated frontend bindings must not be edited manually.
+User-facing text is localized through Paraglide and Rust errors are mapped to
+localized frontend messages.
 
----
+## Documentation index
 
-## 📐 System Rules (The "Must-Haves")
-
-- **Precision:** All measurements use millimeters; all prices use standard currency codes to avoid rounding errors.
-- **Unique Identity:** Every single entry (Model, Unit, Maintenance Event) is assigned a unique "UUID" (a long, unique ID string) so data never gets mixed up.
-- **Reliability:** The app must remain fast even with thousands of items in the database.
-- **Integrity:** You cannot have a "Collection Item" without at least one "Physical Unit" inside it.
-
----
-
-## 💻 Technical Strategy (Internal Instructions)
-
-- **Backend (Rust):** Use `thiserror` for custom error types (e.g., `DatabaseError`, `ValidationError`).
-- **Frontend (Svelte 5):**
-- **Service Layer:** All Tauri `invoke` calls must be wrapped in a `service.ts` file.
-- **State Management:** Use Class-based **Runes** to handle Loading and Error states.
-- **Localization:** Use **Paraglide** to map Rust error codes to user-friendly, localized messages.
-
-## Architecture Documentation
-
-- [Feature Implementation](feature-implementation.md)
-- [Query System](query-system.md)
-- [Frontend Architecture](frontend-architecture.md)
-
----
+- [Contributing and local setup](../README.md)
+- [Architecture decision records](adr/README.md)
+- [Backend feature implementation](feature-implementation.md)
+- [Backend query system](query-system.md)
+- [Frontend architecture standards](frontend-architecture.md)
+- [Architecture tests](architecture-tests.md)
+- [Design system](../DESIGN_SYSTEM.md)
