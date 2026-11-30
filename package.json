@@ -30,7 +30,8 @@
     "rust:clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features --keep-going",
     "rust:coverage": "cargo llvm-cov --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage/lcov.info",
     "rust:crap": "cargo crap --path src-tauri/ --lcov coverage/lcov.info",
-    "specta:generate": "cargo run --bin gen_types --manifest-path src-tauri/Cargo.toml"
+    "specta:generate": "cargo run --bin gen_types --manifest-path src-tauri/Cargo.toml",
+    "release:version": "node scripts/set-version.mjs"
   },
   "license": "MIT",
   "dependencies": {
