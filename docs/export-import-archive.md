@@ -1,0 +1,167 @@
+# Export and Import Archive Format
+
+Rusty Shed uses a portable archive to export and import collection data and media.
+The archive always contains a JSON manifest at its root; media files are optional.
+
+## Supported archive formats
+
+| Operation | Format              | File extension | Notes                                            |
+| --------- | ------------------- | -------------- | ------------------------------------------------ |
+| Export    | ZIP                 | `.zip`         | Rusty Shed creates this format.                  |
+| Import    | ZIP                 | `.zip`         | Standard ZIP archive.                            |
+| Import    | Gzip-compressed TAR | `.tar.gz`      | Also accepted when the final extension is `.gz`. |
+
+The import file picker also exposes `.tgz`, but `.tgz` is not a format guaranteed by the archive extractor and should be treated as an interchange alias rather than a canonical extension.
+
+## Archive structure
+
+The manifest must be a root-level entry. Nested wrappers such as `rusty-shed/manifest.json` are not accepted.
+
+```text
+package.zip
+├── manifest.json
+└── images/
+    ├── maerklin-37710.png
+    └── roco-73234.jpg
+```
+
+A TAR archive uses the same relative paths:
+
+```text
+package.tar.gz
+├── manifest.json
+└── images/
+    ├── maerklin-37710.png
+    └── roco-73234.jpg
+```
+
+### `manifest.json`
+
+`manifest.json` is a UTF-8 JSON document containing the exported data and optional package metadata.
+It is pretty-printed in archives created by Rusty Shed.
+
+### `images/`
+
+`images/` contains media referenced by the manifest. Each file is stored using only its filename, for example `images/photo.jpg`; nested media directories are not created by the exporter.
+
+The supported image extensions are `.png`, `.jpg`, and `.jpeg`. Manifest image references may use a bare filename or a path beginning with `images/`; import resolves both forms against the archive. Exported manifests use paths beginning with `images/`.
+
+Paths containing `..`, absolute paths, or platform-specific prefixes are rejected. The `manifest.json` entry must be named exactly `manifest.json`.
+
+## Manifest schema
+
+The normative manifest definition is the JSON Schema file:
+
+- [src-tauri/schemas/manifest_schema.json](../src-tauri/schemas/manifest_schema.json)
+
+The schema uses JSON Schema Draft 2020-12 and identifies the current format as:
+
+```json
+"$id": "https://rusty-shed.app/schemas/manifest/v1.json"
+```
+
+### Top-level fields
+
+| Field        | Required | Description                                                      |
+| ------------ | -------- | ---------------------------------------------------------------- |
+| `version`    | Yes      | Manifest format version. The current supported value is `"1.0"`. |
+| `data`       | Yes      | Object containing the exported entity arrays.                    |
+| `$schema`    | No       | Reference to the manifest JSON Schema.                           |
+| `exportedAt` | No       | ISO 8601 date-time when the archive was created.                 |
+| `source`     | No       | Name and version of the application that created the archive.    |
+
+Objects generally reject unknown properties through `additionalProperties: false`. Optional fields must be omitted rather than set to `null`.
+
+Example:
+
+```json
+{
+  "$schema": "https://rusty-shed.app/schemas/manifest/v1.json",
+  "version": "1.0",
+  "exportedAt": "2026-11-30T20:38:26.516+01:00",
+  "source": "Rusty Shed",
+  "data": {
+    "manufacturers": [],
+    "railwayCompanies": [],
+    "railwayModels": [],
+    "collectionItems": []
+  }
+}
+```
+
+### `data` entity arrays
+
+`data` is an object of arrays. Every array is optional and defaults to an empty array. The full definitions and required fields are in the linked JSON Schema.
+
+The relevant entity groups are:
+
+- `manufacturers`: manufacturers and their contact/address metadata.
+- `railwayCompanies`: railway companies and operating periods.
+- `railwayModels`: catalogue models, including localized descriptions/details and nested rolling-stock records.
+- `collectionItems`: owned collection records, condition, notes, images, and purchase/sale information.
+- `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
+- `sellers`: shops or private sellers and optional addresses.
+- `maintenanceCards` and their nested `events`: service history for collection items.
+- `trackProducts` and `trackInventories`: track catalogue products, inventory quantities, and purchases.
+- `prototypes`, `formationCategories`, and `trainFormations`: formation catalogue and composition.
+- `wishlists` and nested `items`: wishlist names and desired models.
+- `decoders`: decoder hardware catalogue records.
+- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock.
+
+### Common record rules
+
+- `id` fields are the manifest's unique identifiers and are normally URN-style strings such as `trn:manufacturer:marklin`.
+- Cross-record references use `*Id` fields, for example `manufacturerId`, `railwayModelId`, and `collectionItemId`.
+- Foreign-key references are validated separately after JSON Schema validation. A reference must exist in the corresponding exported array.
+- Localized text uses an object with optional `en` and `it` keys:
+
+  ```json
+  {
+    "description": {
+      "en": "Electric locomotive",
+      "it": "Locomotiva elettrica"
+    }
+  }
+  ```
+
+- Dates use ISO 8601 date strings (`YYYY-MM-DD`).
+- Date-time values use ISO 8601 date-time strings.
+- Money values contain an integer `amount` and an ISO-style `currency` code:
+
+  ```json
+  {
+    "amount": 34999,
+    "currency": "EUR"
+  }
+  ```
+
+  The integer amount is treated as the minor currency unit, as used by the exporter.
+
+- Railway-model categories, power methods, conditions, purchase types, priorities, statuses, and other enum fields are constrained by the JSON Schema.
+- `ownedRollingStockId` and `rollingStockId` relationships must point to the corresponding manifest records. Formation elements refer explicitly to both a prototype and an owned rolling stock.
+
+## Export behavior
+
+The exporter:
+
+1. Builds `manifest.json` from the selected entity groups.
+2. Removes null-valued JSON fields.
+3. Collects `.png`, `.jpg`, and `.jpeg` media files.
+4. Stores media directly below `images/`.
+5. Creates a ZIP archive at the requested output path.
+
+The export selection can include railway models, collection items, sellers, maintenance logs, DCC roster data, track inventory, train formations, wishlists, and orphaned-image handling. Automatically included records may be added when needed to keep references complete.
+
+## Import behavior
+
+The importer:
+
+1. Detects the archive format from the filename.
+2. Extracts `manifest.json` from the archive root.
+3. Parses the manifest as JSON.
+4. Validates it against the embedded copy of `manifest_schema.json`.
+5. Runs a referential-integrity pass to verify entity references.
+6. Reports missing or invalid media as import warnings or failures, according to the operation.
+7. Imports media into the application media directory.
+
+Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.
