@@ -88,7 +88,7 @@ both builds finish, then publishes it automatically.
 Then open the GitHub Releases page and verify:
 
 - the tag is `vX.Y.Z`
-- the release name is `Release version X.Y.Z`
+- the release name is `rusty-shed vX.Y.Z`
 - Linux AppImage and DEB artifacts are attached
 - the Android APK artifact is attached
 - the release is not marked as a prerelease
