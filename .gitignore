@@ -26,6 +26,11 @@ target
 **/target
 build.rs
 
+# Tauri generated Android build artifacts
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/local.properties
+
 # Test export archives
 src-tauri/test_exports/
 
