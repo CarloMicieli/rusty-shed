@@ -1,10 +1,18 @@
 # Releasing Rusty Shed
 
 Releases are created from annotated Git tags on `main`. Pushing a tag matching
-`vMAJOR.MINOR.PATCH` starts the Linux release workflow, which builds the Tauri
-application and publishes a GitHub release.
+`vMAJOR.MINOR.PATCH` starts the release workflow, which builds Linux and Android
+artifacts in parallel and creates one GitHub release.
 
-The repository is currently published for Linux only.
+Before running Android builds, initialize the Tauri Android project locally:
+
+```bash
+pnpm tauri android init
+```
+
+Commit the generated Android project so it exists in release workflow checkouts.
+The Android build also requires a valid NDK configuration that is available on
+the runner.
 
 ## Version bump command
 
@@ -73,12 +81,16 @@ pnpm release:version 0.4.0
 
 ## Verify the release
 
-Open the `Release Linux` workflow run and confirm it completes successfully.
+Open the `Release` workflow run and confirm the Linux and Android build jobs
+complete successfully. The workflow keeps the GitHub release as a draft until
+both builds finish, then publishes it automatically.
+
 Then open the GitHub Releases page and verify:
 
 - the tag is `vX.Y.Z`
 - the release name is `Release version X.Y.Z`
-- the Linux application artifacts are attached
+- Linux AppImage and DEB artifacts are attached
+- the Android APK artifact is attached
 - the release is not marked as a prerelease
 
 ## Tag rules
