@@ -44,7 +44,7 @@ steps:
     run: pnpm install --frozen-lockfile
 
   - name: 🦀 Setup Rust toolchain
-    uses: dtolnay/rust-toolchain@1.99.0
+    uses: dtolnay/rust-toolchain@1.100.0
 
   - name: ⚡ Cargo Cache
     uses: actions/cache@v5
