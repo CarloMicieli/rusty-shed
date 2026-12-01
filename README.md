@@ -121,6 +121,12 @@ pnpm commit
 
 This will launch the interactive Commitizen prompt which enforces the allowed commit prefixes (eg. `feat`, `fix`, `docs`, `chore`, etc.).
 
+## Releasing
+
+Follow [the release checklist](docs/releasing.md) to validate `main`, prepare
+and commit the version, create the `vMAJOR.MINOR.PATCH` tag, and verify the
+GitHub release.
+
 ## Rust Commands
 
 You can run common Cargo commands for the Tauri/Rust crate located in `src-tauri` using the `pnpm` scripts added to `package.json`.

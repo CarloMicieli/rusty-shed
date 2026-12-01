@@ -1,0 +1,174 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: true
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🚀 Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+
+          gh release create "$TAG" \
+            --draft \
+            --title "rusty-shed $TAG" \
+            --notes ""
+
+  release-linux:
+    runs-on: ubuntu-latest
+    needs: create-release
+
+    steps:
+      - name: 📂 Checkout
+        uses: actions/checkout@v6
+
+      - name: 🛠️ Install system packages (Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev
+
+      - name: 📦 Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: 'pnpm'
+
+      - name: 📦 Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 🦀 Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.0
+
+      - name: ⚡ Cargo Cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: 🔖 Sync version from tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME}"
+          APP_VERSION="${TAG_VERSION#v}"
+
+          jq --arg v "$APP_VERSION" '.version = $v' \
+            src-tauri/tauri.conf.json > /tmp/tauri.conf.json
+
+          mv /tmp/tauri.conf.json src-tauri/tauri.conf.json
+
+      - name: 🏗️ Build Linux and upload assets
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseName: 'rusty-shed ${{ github.ref_name }}'
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: false
+          args: --target x86_64-unknown-linux-gnu
+
+  release-android:
+    runs-on: ubuntu-latest
+    needs: create-release
+
+    steps:
+      - name: 📂 Checkout
+        uses: actions/checkout@v6
+
+      - name: 📦 Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: 'pnpm'
+
+      - name: 📦 Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ☕ Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 🤖 Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 📱 Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-37" \
+            "build-tools;35.0.0" \
+            "ndk;30.0.16248370"
+
+      - name: 🦀 Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: 🔖 Sync version from tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME}"
+          APP_VERSION="${TAG_VERSION#v}"
+
+          jq --arg v "$APP_VERSION" '.version = $v' \
+            src-tauri/tauri.conf.json > /tmp/tauri.conf.json
+
+          mv /tmp/tauri.conf.json src-tauri/tauri.conf.json
+
+      - name: 📱 Build Android APK and upload assets
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          mobile: android
+          releaseName: 'rusty-shed ${{ github.ref_name }}'
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: false
+          args: --apk
+
+  publish:
+    runs-on: ubuntu-latest
+    needs:
+      - release-linux
+      - release-android
+
+    steps:
+      - name: 🚀 Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${GITHUB_REF_NAME}" --draft=false
