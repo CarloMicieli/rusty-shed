@@ -5,36 +5,50 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ci.yml'
+      - 'rust-toolchain.toml'
       - 'deny.toml'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'tsconfig.json'
+      - 'eslint.config.js'
+      - '.prettierrc'
       - 'wdio.conf.js'
       - 'test/e2e/**'
       - 'src-tauri/**'
-      - 'src-tauri/Cargo.toml'
       - 'src/**'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/ci.yml'
+      - 'rust-toolchain.toml'
       - 'deny.toml'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'tsconfig.json'
+      - 'eslint.config.js'
+      - '.prettierrc'
       - 'wdio.conf.js'
       - 'test/e2e/**'
       - 'src-tauri/**'
-      - 'src-tauri/Cargo.toml'
       - 'src/**'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
   SQLX_OFFLINE: true
   CARGO_BUILD_WARNINGS: deny
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: 📂 Checkout
@@ -80,38 +94,14 @@ jobs:
         run: pnpm test
 
       - name: 🦀 Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@1.99.0
+        uses: dtolnay/rust-toolchain@1.100.0
         with:
           components: clippy, rustfmt
 
-      - name: ⚡ Cargo Cache
-        uses: actions/cache@v5
+      - name: ⚡ Rust cache
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Run Rust architecture tests
-        run: pnpm rust:architecture
-
-      - name: Install tauri-driver
-        run: cargo install tauri-driver --version 2.0.6 --locked
-
-      - name: Run Specta Generation
-        run: cargo run --bin gen_types
-        working-directory: src-tauri
-
-      - name: Verify Bindings are up-to-date
-        run: |
-          if [ -n "$(git status --porcelain src/lib/bindings.ts)" ]; then
-            echo "::error::TypeScript bindings are out of sync! Please run 'pnpm specta:generate' locally and commit the changes."
-            git diff src/lib/bindings.ts
-            exit 1
-          fi
+          workspaces: src-tauri
 
       - name: 🛡️ Check Rust dependencies
         uses: EmbarkStudios/cargo-deny-action@v2
@@ -130,6 +120,24 @@ jobs:
       - name: 🦀 Run cargo tests
         run: cargo test --workspace --no-fail-fast
         working-directory: src-tauri
+
+      - name: Run Rust architecture tests
+        run: pnpm rust:architecture
+
+      - name: Run Specta Generation
+        run: cargo run --bin gen_types
+        working-directory: src-tauri
+
+      - name: Verify Bindings are up-to-date
+        run: |
+          if [ -n "$(git status --porcelain src/lib/bindings.ts)" ]; then
+            echo "::error::TypeScript bindings are out of sync! Please run 'pnpm specta:generate' locally and commit the changes."
+            git diff src/lib/bindings.ts
+            exit 1
+          fi
+
+      - name: Install tauri-driver
+        run: cargo install tauri-driver --version 2.0.6 --locked
 
       - name: 🧪 Run native E2E tests
         run: xvfb-run pnpm test:e2e
