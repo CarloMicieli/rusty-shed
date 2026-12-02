@@ -24,6 +24,7 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
 
           gh release create "$TAG" \
+            --repo "${GITHUB_REPOSITORY}" \
             --draft \
             --title "rusty-shed $TAG" \
             --notes ""
@@ -171,4 +172,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release edit "${GITHUB_REF_NAME}" --draft=false
+          gh release edit "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --draft=false
