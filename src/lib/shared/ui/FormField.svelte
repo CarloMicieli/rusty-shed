@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { resolveLabel } from '../../../utils/resolveLabel';
-  import type { ConstantItem } from '$lib/features/catalogue/constants';
+  import type { ConstantItem } from '$lib/types/constant_item';
 
   interface Props {
     label: ConstantItem;

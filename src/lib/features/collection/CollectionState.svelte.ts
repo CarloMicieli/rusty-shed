@@ -10,7 +10,6 @@ import type {
   ReceivePreorderArgs
 } from '$lib/bindings';
 import { safeInvoke, getErrorMessage } from '$lib/services';
-import { collectionStore } from '$lib/state/collection.svelte';
 
 export type StatusFilter = 'active' | 'preordered' | 'sold' | 'all';
 
@@ -175,6 +174,18 @@ export class CollectionState {
     return this.#collection?.items ?? [];
   }
 
+  get items() {
+    return this.#collection?.items ?? [];
+  }
+
+  get loading() {
+    return this.#isLoading;
+  }
+
+  getItemById(id: string) {
+    return this.#collection?.items.find((item) => item.id === id);
+  }
+
   get filters() {
     return this.#filters;
   }
@@ -285,7 +296,6 @@ export class CollectionState {
     if (result.ok) {
       toaster.success(m.add_model_success(), { duration: 3000 });
       await this.forceRefresh();
-      void collectionStore.refresh();
       return true;
     }
 
@@ -303,7 +313,6 @@ export class CollectionState {
     if (result.ok) {
       toaster.success(m.collection_item_receive_action(), { duration: 3000 });
       await this.forceRefresh();
-      void collectionStore.refresh();
       return true;
     }
 
@@ -365,7 +374,6 @@ export class CollectionState {
 
       // Refresh collection after successful deletion
       await this.forceRefresh();
-      void collectionStore.refresh();
       toaster.success('Item removed from collection');
       return result.data;
     } catch (error) {

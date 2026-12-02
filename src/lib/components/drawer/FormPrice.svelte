@@ -15,14 +15,18 @@
   }
 
   let { label, value = $bindable<number | null>(null), error, required, ...rest }: Props = $props();
+  const componentId = $props.id();
+  const fieldId = $derived(rest.id ?? `drawer-price-${componentId}`);
 </script>
 
 <div class="space-y-1">
-  <span class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</span
+  <label
+    for={fieldId}
+    class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+    >{label}{required ? ' *' : ''}</label
   >
-  <CurrencyInput bind:value {label} {...rest} />
+  <CurrencyInput bind:value {label} id={fieldId} {...rest} />
   {#if error}
-    <p class="text-xs text-destructive">{error}</p>
+    <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
   {/if}
 </div>

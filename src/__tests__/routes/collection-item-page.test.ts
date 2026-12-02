@@ -1,16 +1,18 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockCollectionStore = vi.hoisted(() => ({
-  fetch: vi.fn().mockResolvedValue(undefined),
-  refresh: vi.fn().mockResolvedValue(undefined),
+const mockCollectionState = vi.hoisted(() => ({
+  fetchCollection: vi.fn().mockResolvedValue(undefined),
+  forceRefresh: vi.fn().mockResolvedValue(undefined),
   getItemById: vi.fn()
 }));
 const mockCommands = vi.hoisted(() => ({
   getCollectionItemDetails: vi.fn()
 }));
 
-vi.mock('$lib/state/collection.svelte', () => ({ collectionStore: mockCollectionStore }));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: mockCollectionState
+}));
 vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
 vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 vi.mock('$lib/features/collection/utils/modelViewMapper', () => ({
@@ -65,14 +67,14 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   });
 
   it('shows the loading state until collection data resolves', () => {
-    mockCollectionStore.fetch.mockResolvedValue(undefined);
+    mockCollectionState.fetchCollection.mockResolvedValue(undefined);
     render(CollectionItemPage);
     expect(screen.getByText('collection_item_loading')).toBeInTheDocument();
   });
 
   it('shows not-found state when the collection item is missing', async () => {
-    mockCollectionStore.fetch.mockResolvedValue(undefined);
-    mockCollectionStore.getItemById.mockReturnValue(undefined);
+    mockCollectionState.fetchCollection.mockResolvedValue(undefined);
+    mockCollectionState.getItemById.mockReturnValue(undefined);
     render(CollectionItemPage);
 
     await waitFor(() => {
@@ -81,7 +83,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   });
 
   it('shows unexpected load errors', async () => {
-    mockCollectionStore.fetch.mockRejectedValue(new Error('Collection unavailable'));
+    mockCollectionState.fetchCollection.mockRejectedValue(new Error('Collection unavailable'));
     render(CollectionItemPage);
 
     await waitFor(() => {
@@ -90,8 +92,8 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   });
 
   it('loads item details and renders the detail layout', async () => {
-    mockCollectionStore.fetch.mockResolvedValue(undefined);
-    mockCollectionStore.getItemById.mockReturnValue(collectionItem);
+    mockCollectionState.fetchCollection.mockResolvedValue(undefined);
+    mockCollectionState.getItemById.mockReturnValue(collectionItem);
     mockCommands.getCollectionItemDetails.mockResolvedValue({
       model: { id: 'model-1' },
       image: null,

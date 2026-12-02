@@ -14,17 +14,6 @@ vi.mock('$lib/toaster', () => ({
   }
 }));
 
-vi.mock('$lib/state/collection.svelte', () => ({
-  collectionStore: {
-    refresh: vi.fn().mockResolvedValue(undefined),
-    fetch: vi.fn().mockResolvedValue(undefined),
-    items: [],
-    collection: null,
-    loading: false,
-    getItemById: vi.fn().mockReturnValue(undefined)
-  }
-}));
-
 vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_loading: () => 'Loading...',
   collection_toast_success: () => 'Success',
@@ -38,11 +27,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { createCollectionState } from '$lib/features/collection/CollectionState.svelte';
 import type { CollectionView, Scale } from '$lib/bindings';
 import { toaster } from '$lib/toaster';
-import { collectionStore } from '$lib/state/collection.svelte';
-
 const mockInvoke = vi.mocked(invoke);
 const mockToaster = vi.mocked(toaster);
-const mockCollectionStore = vi.mocked(collectionStore);
 type CollectionItem = CollectionView['items'][number];
 type OwnedRollingStock = CollectionItem['rollingStocks'][number];
 
@@ -491,7 +477,7 @@ describe('CollectionState', () => {
 
       expect(result).toBe(true);
       expect(mockToaster.success).toHaveBeenCalledWith('Model added', { duration: 3000 });
-      expect(mockCollectionStore.refresh).toHaveBeenCalledOnce();
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
     });
 
     it('returns false when Tauri command fails', async () => {
@@ -650,7 +636,7 @@ describe('CollectionState', () => {
 
       expect(result).toBe(true);
       expect(mockInvoke).toHaveBeenCalledWith('receive_preorder', expect.anything());
-      expect(mockCollectionStore.refresh).toHaveBeenCalledOnce();
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
     });
 
     it('returns false when Tauri command fails', async () => {
@@ -715,7 +701,7 @@ describe('CollectionState', () => {
         })
       );
       expect(mockToaster.success).toHaveBeenCalledWith('Item removed from collection');
-      expect(mockCollectionStore.refresh).toHaveBeenCalledOnce();
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
     });
   });
 

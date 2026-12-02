@@ -88,19 +88,13 @@ vi.mock('$lib/services', () => ({
   getErrorMessage: vi.fn((e: unknown) => String(e))
 }));
 
-// ── Collection store (used in layout onMount) ──
-
-vi.mock('$lib/state/collection.svelte', () => ({
-  collectionStore: {
-    fetch: vi.fn().mockResolvedValue(undefined),
-    collection: null
-  }
-}));
-
 // ── Feature contexts ──
 
 vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
-  collectionState: {},
+  collectionState: {
+    fetchCollection: vi.fn().mockResolvedValue(undefined),
+    forceRefresh: vi.fn().mockResolvedValue(undefined)
+  },
   createCollectionState: vi.fn(() => ({})),
   setCollectionContext: vi.fn(),
   getCollectionContext: vi.fn(() => ({})),

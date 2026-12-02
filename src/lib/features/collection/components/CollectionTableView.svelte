@@ -2,7 +2,7 @@
   import type { CollectionItemView, Category } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { Badge } from '$lib/components/ui/badge';
-  import DepotThumbnail from '$lib/features/depot/components/DepotThumbnail.svelte';
+  import { DepotThumbnail } from '$lib/features/depot';
 
   interface Props {
     items: CollectionItemView[];

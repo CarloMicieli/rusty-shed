@@ -2,6 +2,12 @@ import { setContext, getContext } from 'svelte';
 
 const KEY = Symbol('rolling-stock-edit');
 
+/**
+ * Nearest-provider contract:
+ * A model-details subtree establishes one context, and nested components share
+ * that context. The fallback exists only for isolated component tests; it must
+ * not be used to hide missing provider wiring in production composition.
+ */
 class RollingStockEditContext {
   activeEditId = $state<string | null>(null);
 

@@ -114,21 +114,21 @@
   // ── Option lists ────────────────────────────────────────────────────────────
   const bodyShellOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const chassisOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const controlOptions = [
-    { value: 'DCC_READY', label: 'DCC Ready' },
-    { value: 'DCC_FITTED', label: 'DCC Fitted' },
-    { value: 'DCC_SOUND', label: 'DCC Sound' },
-    { value: 'NO_DCC', label: 'Analogue (No DCC)' }
+    { value: 'DCC_READY', label: m.model_detail_control_dcc_ready() },
+    { value: 'DCC_FITTED', label: m.model_detail_control_dcc_fitted() },
+    { value: 'DCC_SOUND', label: m.model_detail_control_dcc_sound() },
+    { value: 'NO_DCC', label: m.model_detail_control_analogue() }
   ];
 
   const dccInterfaceOptions = [
@@ -143,12 +143,12 @@
     { value: 'NEXT_18', label: 'Next18' },
     { value: 'NEXT_18_S', label: 'Next18-S' },
     { value: 'MTC_21', label: 'MTC 21' },
-    { value: 'WIRES', label: 'Wires' }
+    { value: 'WIRES', label: m.model_detail_coupler_wires() }
   ];
 
   const couplingSockeOptions = [
     { value: '', label: '—' },
-    { value: 'NONE', label: 'None' },
+    { value: 'NONE', label: m.model_detail_coupler_none() },
     { value: 'NEM_355', label: 'NEM 355' },
     { value: 'NEM_356', label: 'NEM 356' },
     { value: 'NEM_357', label: 'NEM 357' },

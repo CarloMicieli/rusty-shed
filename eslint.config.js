@@ -119,6 +119,32 @@ export default defineConfig(
     }
   },
   {
+    files: ['src/lib/shared/**/*.ts', 'src/lib/shared/**/*.svelte'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: ['$lib/features/**', '../features/**', '../../features/**']
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/lib/features/**/*.ts', 'src/lib/features/**/*.svelte'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '$lib/features/*/components/**',
+            '$lib/features/*/services/**',
+            '$lib/features/*/domain/**'
+          ]
+        }
+      ]
+    }
+  },
+  {
     files: ['wdio.conf.js', 'test/e2e/**/*.js'],
 
     rules: {

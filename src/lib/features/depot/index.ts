@@ -17,3 +17,4 @@ export {
 
 // Components (depot-specific components for the depot page)
 export { default as DepotTable } from './components/DepotTable.svelte';
+export { default as DepotThumbnail } from './components/DepotThumbnail.svelte';

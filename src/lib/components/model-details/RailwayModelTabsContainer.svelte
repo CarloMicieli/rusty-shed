@@ -53,6 +53,11 @@
 
   const localRollingStock = $derived(localRollingStockOverride ?? model.rolling_stock ?? []);
 
+  $effect(() => {
+    void model.rolling_stock;
+    localRollingStockOverride = null;
+  });
+
   const isSingleUnit = $derived(localRollingStock.length === 1);
 
   let createDrawerOpen = $state(false);
@@ -60,10 +65,10 @@
   // Option lists for rolling stock fields
   const controlOptions: { id: string; label: string }[] = [
     { id: '', label: '—' },
-    { id: 'DCC_READY', label: 'DCC Ready' },
-    { id: 'DCC_FITTED', label: 'DCC Fitted' },
-    { id: 'DCC_SOUND', label: 'DCC Sound' },
-    { id: 'NO_DCC', label: 'Analogue (No DCC)' }
+    { id: 'DCC_READY', label: m.model_detail_control_dcc_ready() },
+    { id: 'DCC_FITTED', label: m.model_detail_control_dcc_fitted() },
+    { id: 'DCC_SOUND', label: m.model_detail_control_dcc_sound() },
+    { id: 'NO_DCC', label: m.model_detail_control_analogue() }
   ];
 
   const dccInterfaceOptions: { id: string; label: string }[] = [
@@ -82,7 +87,7 @@
 
   const couplingSocketOptions: { id: string; label: string }[] = [
     { id: '', label: '—' },
-    { id: 'NONE', label: 'None' },
+    { id: 'NONE', label: m.model_detail_coupler_none() },
     { id: 'NEM_355', label: 'NEM 355' },
     { id: 'NEM_356', label: 'NEM 356' },
     { id: 'NEM_357', label: 'NEM 357' },

@@ -8,7 +8,7 @@
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import { commands, type RailwayModelView } from '$lib/bindings';
-  import { collectionStore } from '$lib/state/collection.svelte';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
 
   let isExpanded = $state(false);
   let query = $state('');
@@ -16,81 +16,70 @@
   let isSearching = $state(false);
   let showResults = $state(false);
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let requestSequence = 0;
+
+  function invalidatePendingSearch() {
+    requestSequence += 1;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  }
 
   function toggleSearch() {
+    invalidatePendingSearch();
     isExpanded = !isExpanded;
     if (!isExpanded) {
       query = '';
       results = [];
       showResults = false;
+      isSearching = false;
     }
   }
 
   function handleInput(value: string) {
     query = value;
+    invalidatePendingSearch();
     if (debounceTimer) clearTimeout(debounceTimer);
+    const sequence = requestSequence;
 
     if (value.length < 2) {
       results = [];
       showResults = false;
+      isSearching = false;
       return;
     }
 
-    debounceTimer = setTimeout(() => void runSearch(value), 300);
+    debounceTimer = setTimeout(() => void runSearch(value, sequence), 300);
   }
 
-  async function runSearch(q: string) {
+  async function runSearch(q: string, sequence: number) {
     isSearching = true;
     showResults = true;
     try {
-      const searchResult: unknown = await commands.searchRailwayModels({ query: q });
-      if (
-        searchResult !== null &&
-        typeof searchResult === 'object' &&
-        'status' in searchResult &&
-        searchResult.status === 'error'
-      ) {
-        throw new Error('Search failed');
-      }
-      const ids =
-        searchResult !== null &&
-        typeof searchResult === 'object' &&
-        'status' in searchResult &&
-        searchResult.status === 'ok' &&
-        'data' in searchResult &&
-        Array.isArray(searchResult.data)
-          ? (searchResult.data as string[])
-          : Array.isArray(searchResult)
-            ? (searchResult as string[])
-            : [];
+      const ids = await commands.searchRailwayModels({ query: q });
+      if (sequence !== requestSequence) return;
+
       const lang = getLocale();
       const modelResults = await Promise.allSettled(
         ids.slice(0, 10).map(async (id) => {
-          const result: unknown = await commands.getRailwayModelById(id, lang);
-          if (
-            result !== null &&
-            typeof result === 'object' &&
-            'status' in result &&
-            result.status === 'ok' &&
-            'data' in result
-          ) {
-            return result.data as RailwayModelView | null;
-          }
-          return result as RailwayModelView | null;
+          return commands.getRailwayModelById(id, lang);
         })
       );
+      if (sequence !== requestSequence) return;
+
       results = modelResults.flatMap((result) =>
         result.status === 'fulfilled' && result.value ? [result.value] : []
       );
     } catch {
-      results = [];
+      if (sequence === requestSequence) results = [];
     } finally {
-      isSearching = false;
+      if (sequence === requestSequence) isSearching = false;
     }
   }
 
   function goToModel(railwayModelId: string) {
-    const collectionItem = collectionStore.items.find(
+    const collectionItem = collectionState.items.find(
       (item) => item.railwayModel.railwayModelId === railwayModelId
     );
     if (collectionItem) {
@@ -109,8 +98,11 @@
       return;
     }
     if (e.key === 'Escape') {
+      invalidatePendingSearch();
       showResults = false;
       query = '';
+      results = [];
+      isSearching = false;
     }
   }
 </script>
@@ -146,7 +138,7 @@
       {#if isSearching}
         <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_instruction()}</div>
       {:else if results.length === 0}
-        <div class="px-4 py-3 text-xs text-zinc-500">No results found</div>
+        <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_no_results()}</div>
       {:else}
         {#each results as model (model.id)}
           <button
@@ -215,7 +207,7 @@
           {/each}
         </div>
       {:else if query.length >= 2}
-        <div class="text-surface-400 mt-8 text-center text-sm">No results found</div>
+        <div class="text-surface-400 mt-8 text-center text-sm">{m.app_search_no_results()}</div>
       {:else}
         <div class="text-surface-400 mt-8 text-center text-sm tracking-widest uppercase">
           {m.app_search_instruction()}
