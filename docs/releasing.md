@@ -11,8 +11,10 @@ pnpm tauri android init
 ```
 
 Commit the generated Android project so it exists in release workflow checkouts.
-The Android build also requires a valid NDK configuration that is available on
-the runner.
+The release workflow sets up the Android command-line tools, then explicitly
+installs the platform, build tools, and NDK versions required by the generated
+Tauri Android project. It skips the setup action's obsolete default `tools`
+package.
 
 ## Version bump command
 
