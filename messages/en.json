@@ -1603,5 +1603,7 @@
   "onboarding_continue": "Continue",
   "onboarding_back": "Back",
   "onboarding_skip_start_fresh": "Skip and Start Fresh",
-  "onboarding_skip_start_fresh_helper": "Bypass migration for now and initialize a clean command deck."
+  "onboarding_skip_start_fresh_helper": "Bypass migration for now and initialize a clean command deck.",
+  "settings_language_option_german": "German",
+  "settings_language_option_french": "French"
 }

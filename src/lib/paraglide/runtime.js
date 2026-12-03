@@ -20,7 +20,7 @@ export const baseLocale = "en";
  *     throw new Error('Locale is not available');
  *   }
  */
-export const locales = /** @type {const} */ (["en", "it"]);
+export const locales = /** @type {const} */ (["en", "it", "de", "fr"]);
 /** @type {string} */
 export const cookieName = "PARAGLIDE_LOCALE";
 /** @type {number} */
@@ -49,6 +49,14 @@ export const urlPatterns = [
       [
         "it",
         ":protocol://:domain(.*)::port?/it/:path(.*)?"
+      ],
+      [
+        "de",
+        ":protocol://:domain(.*)::port?/de/:path(.*)?"
+      ],
+      [
+        "fr",
+        ":protocol://:domain(.*)::port?/fr/:path(.*)?"
       ],
       [
         "en",

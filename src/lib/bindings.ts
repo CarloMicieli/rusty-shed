@@ -3547,7 +3547,7 @@ export type InstallableRollingStockView_Serialize = {
 };
 
 /**  Application display language */
-export type Language = "en" | "it";
+export type Language = "en" | "it" | "de" | "fr";
 
 /**
  *  A physical length value paired with its measure unit.

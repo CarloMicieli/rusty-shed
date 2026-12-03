@@ -12,6 +12,10 @@ pub enum Language {
     English,
     #[serde(rename = "it")]
     Italian,
+    #[serde(rename = "de")]
+    German,
+    #[serde(rename = "fr")]
+    French,
 }
 
 impl fmt::Display for Language {
@@ -19,6 +23,8 @@ impl fmt::Display for Language {
         match self {
             Language::English => write!(f, "en"),
             Language::Italian => write!(f, "it"),
+            Language::German => write!(f, "de"),
+            Language::French => write!(f, "fr"),
         }
     }
 }
@@ -30,6 +36,8 @@ impl TryFrom<&str> for Language {
         match s {
             "en" => Ok(Language::English),
             "it" => Ok(Language::Italian),
+            "de" => Ok(Language::German),
+            "fr" => Ok(Language::French),
             other => Err(format!("unknown language code: {other}")),
         }
     }
@@ -48,11 +56,13 @@ mod tests {
     fn test_language_from_str_valid() {
         assert_eq!(Language::try_from("en").unwrap(), Language::English);
         assert_eq!(Language::try_from("it").unwrap(), Language::Italian);
+        assert_eq!(Language::try_from("de").unwrap(), Language::German);
+        assert_eq!(Language::try_from("fr").unwrap(), Language::French);
     }
 
     #[test]
     fn test_language_from_str_invalid() {
-        let result = Language::try_from("fr");
+        let result = Language::try_from("es");
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("unknown language code"));
     }
@@ -66,6 +76,14 @@ mod tests {
         let lang = Language::Italian;
         let json = serde_json::to_string(&lang).unwrap();
         assert_eq!(json, "\"it\"");
+
+        let lang = Language::German;
+        let json = serde_json::to_string(&lang).unwrap();
+        assert_eq!(json, "\"de\"");
+
+        let lang = Language::French;
+        let json = serde_json::to_string(&lang).unwrap();
+        assert_eq!(json, "\"fr\"");
     }
 
     #[test]
@@ -75,5 +93,12 @@ mod tests {
 
         let lang: Language = serde_json::from_str("\"it\"").unwrap();
         assert_eq!(lang, Language::Italian);
+
+        let lang: Language = serde_json::from_str("\"de\"").unwrap();
+        assert_eq!(lang, Language::German);
+
+        let lang: Language = serde_json::from_str("\"fr\"").unwrap();
+        assert_eq!(lang, Language::French);
     }
 }
+
