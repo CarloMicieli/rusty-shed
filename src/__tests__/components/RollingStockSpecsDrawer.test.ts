@@ -20,6 +20,14 @@ vi.mock('$lib/bindings', () => ({
 // ── Mock Paraglide messages ──────────────────────────────────────────────────
 // NOTE: vi.mock is hoisted so factories must be fully self-contained.
 vi.mock('$lib/paraglide/messages', () => ({
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_wires: () => 'Wires',
+  model_detail_coupler_none: () => 'None',
   specs_drawer_title: () => 'Edit Specifications',
   specs_drawer_subtitle: () => 'Manage the rolling stock specifications',
   specs_drawer_cancel: () => 'Cancel',
@@ -73,6 +81,14 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_wires: () => 'Wires',
+  model_detail_coupler_none: () => 'None',
   specs_drawer_title: () => 'Edit Specifications',
   specs_drawer_subtitle: () => 'Manage the rolling stock specifications',
   specs_drawer_cancel: () => 'Cancel',

@@ -12,6 +12,7 @@
   } from '$lib/bindings';
   import { commands } from '$lib/bindings';
   import { getLocale } from '$lib/paraglide/runtime.js';
+  import * as m from '$lib/paraglide/messages';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import RollingStockCardHeader from './components/RollingStockCardHeader.svelte';
   import RollingStockIdentificationFields from './components/RollingStockIdentificationFields.svelte';
@@ -622,7 +623,7 @@
       >
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Control</span
+            >{m.model_detail_control()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {localControl === 'NO_DCC'
@@ -632,7 +633,7 @@
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Interface</span
+            >{m.model_detail_interface()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {DCC_INTERFACE_OPTIONS.find((o) => o.id === localDccInterface)?.label ?? '—'}
@@ -640,7 +641,7 @@
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Length</span
+            >{m.model_detail_length()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {displayLength() || '—'}

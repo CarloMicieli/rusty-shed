@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components/ui/button';
   import { cn } from '$lib/utils';
@@ -41,6 +41,9 @@
   }: Props = $props();
 
   let showDiscardDialog = $state(false);
+  let panelElement: HTMLDivElement | null = $state(null);
+  let discardElement: HTMLDivElement | null = $state(null);
+  let previousActiveElement: HTMLElement | null = null;
 
   const sizeClass = $derived(
     size === 'md' ? 'max-w-lg' : size === 'xl' ? 'max-w-3xl' : 'max-w-2xl'
@@ -48,13 +51,28 @@
 
   $effect(() => {
     if (open) {
+      if (!previousActiveElement) {
+        previousActiveElement =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       const mainElement = document.querySelector('main');
       document.body.style.overflow = 'hidden';
       if (mainElement) mainElement.style.overflow = 'hidden';
+      void tick().then(() => {
+        if (!panelElement) return;
+        const focusTarget = panelElement.querySelector<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        (focusTarget ?? panelElement).focus();
+      });
     } else {
       const mainElement = document.querySelector('main');
       document.body.style.overflow = '';
       if (mainElement) mainElement.style.overflow = '';
+      if (previousActiveElement) {
+        previousActiveElement.focus();
+        previousActiveElement = null;
+      }
     }
     return () => {
       const mainElement = document.querySelector('main');
@@ -78,11 +96,43 @@
 
   function handleDiscardCancel() {
     showDiscardDialog = false;
+    void tick().then(() => panelElement?.focus());
   }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
+      e.preventDefault();
+      if (showDiscardDialog) {
+        handleDiscardCancel();
+        return;
+      }
       handleCloseRequest();
+    }
+    if (e.key !== 'Tab') return;
+
+    const container = showDiscardDialog ? discardElement : panelElement;
+    if (!container) return;
+
+    const focusable = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => !element.hasAttribute('hidden'));
+
+    if (focusable.length === 0) {
+      e.preventDefault();
+      container.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === container)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   }
 </script>
@@ -99,6 +149,8 @@
 
   <!-- Drawer panel -->
   <div
+    bind:this={panelElement}
+    tabindex="-1"
     class="fixed right-0 bottom-0 left-0 z-50 flex h-[85dvh] w-full flex-col rounded-t-lg border-t-2 border-primary bg-card shadow-2xl transition-transform duration-300 sm:inset-y-0 sm:left-auto sm:h-full {sizeClass} sm:translate-x-0 sm:rounded-none sm:border-t-0 sm:border-l-2"
     role="dialog"
     aria-modal="true"
@@ -143,11 +195,22 @@
   <!-- Discard dialog -->
   {#if showDiscardDialog}
     <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div class="w-full max-w-md rounded-sm border-2 border-destructive bg-card p-6 shadow-xl">
-        <h3 class="mb-2 font-bebas text-xl tracking-widest text-destructive uppercase">
+      <div
+        bind:this={discardElement}
+        tabindex="-1"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="drawer-discard-title"
+        aria-describedby="drawer-discard-description"
+        class="w-full max-w-md rounded-sm border-2 border-destructive bg-card p-6 shadow-xl"
+      >
+        <h3
+          id="drawer-discard-title"
+          class="mb-2 font-bebas text-xl tracking-widest text-destructive uppercase"
+        >
           {discardTitle ?? m.drawer_discard_title()}
         </h3>
-        <p class="mb-6 text-sm text-muted-foreground">
+        <p id="drawer-discard-description" class="mb-6 text-sm text-muted-foreground">
           {discardDescription ?? m.drawer_discard_description()}
         </p>
         <div class="flex justify-end gap-3">

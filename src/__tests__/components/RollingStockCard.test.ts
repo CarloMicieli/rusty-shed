@@ -33,6 +33,17 @@ vi.mock('$lib/paraglide/runtime.js', () => ({
 // NOTE: vi.mock is hoisted so we cannot reference top-level variables here.
 //       The factory must be fully self-contained — no external const references.
 vi.mock('$lib/paraglide/messages', () => ({
+  model_detail_control: () => 'Control',
+  model_detail_interface: () => 'Interface',
+  model_detail_length: () => 'Length',
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_none: () => 'None',
+  model_detail_coupler_wires: () => 'Wires',
   model_rolling_stock_unknown_series: () => 'Unknown',
   model_rolling_stock_na: () => 'N/A',
   model_rolling_stock_field_series: () => 'Series',
@@ -102,6 +113,17 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  model_detail_control: () => 'Control',
+  model_detail_interface: () => 'Interface',
+  model_detail_length: () => 'Length',
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_none: () => 'None',
+  model_detail_coupler_wires: () => 'Wires',
   model_rolling_stock_unknown_series: () => 'Unknown',
   model_rolling_stock_na: () => 'N/A',
   model_rolling_stock_field_series: () => 'Series',

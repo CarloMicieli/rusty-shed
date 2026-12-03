@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
-  import { collectionStore } from '$lib/state/collection.svelte';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { commands } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
@@ -34,12 +34,12 @@
     const { forceCollectionRefresh = false } = options;
 
     if (forceCollectionRefresh) {
-      await collectionStore.refresh();
+      await collectionState.forceRefresh();
     } else {
-      await collectionStore.fetch();
+      await collectionState.fetchCollection();
     }
 
-    const found = collectionStore.getItemById(itemId);
+    const found = collectionState.getItemById(itemId);
     if (!found) {
       notFound = true;
       return;

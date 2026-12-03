@@ -44,4 +44,12 @@ describe('VirtualGrid', () => {
     expect(screen.getByText('A')).toBeInTheDocument();
     expect(screen.getByText('B')).toBeInTheDocument();
   });
+
+  it('keeps mounted synthetic large-list baseline bounded', () => {
+    const items = Array.from({ length: 1000 }, (_, index) => `Item ${index}`);
+    render(VirtualGridHarness, { props: { items } });
+
+    const mountedItems = screen.queryAllByTestId(/grid-item-/);
+    expect(mountedItems.length).toBeLessThan(100);
+  });
 });

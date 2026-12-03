@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from '$lib/components';
   import { exportController } from '../export.controller.svelte';
-  import ImportDrawer from '$lib/features/import/components/ImportDrawer.svelte';
+  import { ImportDrawer } from '$lib/features/import';
   import * as m from '$lib/paraglide/messages.js';
 
   const controller = exportController;

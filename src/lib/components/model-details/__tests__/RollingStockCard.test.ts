@@ -26,6 +26,9 @@ vi.mock('$lib/paraglide/runtime.js', () => ({
 
 // Mock paraglide messages
 vi.mock('$lib/paraglide/messages.js', () => ({
+  model_detail_control: () => 'Control',
+  model_detail_interface: () => 'Interface',
+  model_detail_length: () => 'Length',
   model_rolling_stock_unknown_series: () => 'Unknown',
   model_rolling_stock_na: () => 'N/A',
   model_rolling_stock_field_series: () => 'Series',

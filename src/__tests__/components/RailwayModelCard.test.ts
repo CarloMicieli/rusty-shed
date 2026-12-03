@@ -65,6 +65,14 @@ vi.mock('$lib/bindings', () => ({
 
 // Mock Paraglide messages
 vi.mock('$lib/paraglide/messages', () => ({
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_coupler_none: () => 'None',
+  model_detail_coupler_wires: () => 'Wires',
   common_close: () => 'Close',
   railway_model_details: () => 'Railway Model Details',
   rolling_stock_list: () => 'Rolling Stock List',

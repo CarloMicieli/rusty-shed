@@ -47,17 +47,20 @@
 
   const selectedOption = $derived(options.find((o) => o.value === value));
   const selectedLabel = $derived(selectedOption?.label ?? '');
+  const componentId = $props.id();
+  const fieldId = $derived(id ?? `drawer-select-${componentId}`);
+  const describedBy = $derived(error ? `${fieldId}-error` : undefined);
 </script>
 
 <div class="space-y-1">
-  <span class="text-[10px] font-bold text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</span
+  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase"
+    >{label}{required ? ' *' : ''}</label
   >
   <div class="flex items-center gap-2">
     <div class="min-w-0 flex-1">
       {#if isSearchable}
         <SearchableSelect
-          {id}
+          id={fieldId}
           {options}
           bind:value={value as string}
           {placeholder}
@@ -75,7 +78,9 @@
           onValueChange={(v) => (value = v)}
         >
           <Select.Trigger
-            {id}
+            id={fieldId}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={describedBy}
             class="h-10 w-full rounded-sm border border-border bg-background px-3 text-foreground"
           >
             {#if trigger}
@@ -115,6 +120,6 @@
     {/if}
   </div>
   {#if error}
-    <p class="text-xs text-destructive">{error}</p>
+    <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
   {/if}
 </div>

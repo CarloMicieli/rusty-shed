@@ -159,6 +159,39 @@ describe('DrawerShell', () => {
     });
   });
 
+  // ── Focus management ────────────────────────────────────────────────────
+
+  it('moves initial focus into the drawer and traps Tab at the boundaries', async () => {
+    const user = userEvent.setup();
+    render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn(), hasChanges: false } });
+
+    const closeButton = await screen.findByLabelText('close drawer');
+    await waitFor(() => expect(closeButton).toHaveFocus());
+
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('button', { name: 'Body action' })).toHaveFocus();
+
+    await user.keyboard('{Tab}');
+    expect(closeButton).toHaveFocus();
+  });
+
+  it('restores focus to the opening control when the drawer closes', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Open drawer';
+    document.body.append(opener);
+    opener.focus();
+
+    const { rerender } = render(DrawerShellWrapper, {
+      props: { open: true, onClose: vi.fn(), hasChanges: false }
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('close drawer')).toHaveFocus());
+    await rerender({ open: false, onClose: vi.fn(), hasChanges: false });
+
+    await waitFor(() => expect(opener).toHaveFocus());
+    opener.remove();
+  });
+
   // ── Escape key ───────────────────────────────────────────────────────────────
 
   it('calls onClose on Escape when no changes', async () => {
