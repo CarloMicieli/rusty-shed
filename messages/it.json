@@ -1603,5 +1603,7 @@
   "onboarding_continue": "Continua",
   "onboarding_back": "Indietro",
   "onboarding_skip_start_fresh": "Salta e Inizia da Zero",
-  "onboarding_skip_start_fresh_helper": "Salta la migrazione per ora e inizializza un pannello di comando pulito."
+  "onboarding_skip_start_fresh_helper": "Salta la migrazione per ora e inizializza un pannello di comando pulito.",
+  "settings_language_option_german": "Tedesco",
+  "settings_language_option_french": "Francese"
 }

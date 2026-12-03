@@ -11,7 +11,7 @@ import { z } from 'zod';
 export const currencySchema = z.enum(['EUR', 'USD', 'GBP', 'JPY']);
 
 /** Application language — bindings.ts `Language` */
-export const languageSchema = z.enum(['en', 'it']);
+export const languageSchema = z.enum(['en', 'it', 'de', 'fr']);
 
 /** Measurement unit — bindings.ts `MeasureUnit` */
 export const measureUnitSchema = z.enum(['Metric', 'Imperial']);

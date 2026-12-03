@@ -12,7 +12,9 @@
 
   const languageOptions = [
     { value: 'en', label: m.settings_language_option_english() },
-    { value: 'it', label: m.settings_language_option_italian() }
+    { value: 'it', label: m.settings_language_option_italian() },
+    { value: 'de', label: m.settings_language_option_german() },
+    { value: 'fr', label: m.settings_language_option_french() }
   ] as const;
 
   const selectedLanguageLabel = $derived(
