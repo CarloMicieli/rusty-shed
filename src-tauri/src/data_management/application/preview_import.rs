@@ -492,7 +492,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_execute_returns_validation_errors_without_repository_call() {
+    async fn test_execute_returns_schema_validation_error_without_repository_call() {
         let repo = Arc::new(FakeImportRepository {
             duplicates: empty_duplicates(),
             fail_duplicates: true,
@@ -502,13 +502,12 @@ mod tests {
             PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize");
 
         // Not a valid manifest schema payload, so execute must return early with errors.
-        let preview = use_case
+        let error = use_case
             .execute(serde_json::json!({"invalid": true}), None)
             .await
-            .expect("validation failure should still return ImportPreview");
+            .expect_err("invalid manifest should fail schema validation");
 
-        assert!(!preview.errors.is_empty());
-        assert!(!preview.can_import());
+        assert!(matches!(error, PreviewImportError::SchemaValidation(_)));
     }
 
     #[tokio::test]
