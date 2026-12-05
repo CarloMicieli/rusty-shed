@@ -247,6 +247,7 @@ mod tests {
         CollectionItemRecord, DataContainerDto, LocalizedTextRecord, ManifestDto,
         RailwayModelRecord,
     };
+    use crate::data_management::infrastructure::InfrastructurePackageManipulation;
     use std::io::Write;
     use std::path::Path;
     use tempfile::{Builder, NamedTempFile};
@@ -391,6 +392,15 @@ mod tests {
         temp_file
     }
 
+    fn test_use_case() -> PreviewImportUseCase {
+        let repo = Arc::new(FakeImportRepository {
+            duplicates: empty_duplicates(),
+            fail_duplicates: false,
+        });
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize")
+    }
+
     #[test]
     fn test_preview_error_display() {
         let err = PreviewImportError::SchemaLoad("test error".to_string());
@@ -421,7 +431,8 @@ mod tests {
         let archive = create_zip_archive(&[("manifest.json", b"{}")]);
         let manifest = make_manifest(vec![Some("missing.png")], vec![]);
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("missing image check should complete");
 
@@ -441,7 +452,8 @@ mod tests {
             vec![Some("found-at-root.png")],
         );
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("image check should succeed");
 
@@ -453,7 +465,8 @@ mod tests {
         let archive = create_zip_archive(&[("images/photo.gif", b"gif")]);
         let manifest = make_manifest(vec![Some("photo.gif")], vec![]);
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("image check should succeed");
 
@@ -467,7 +480,8 @@ mod tests {
         let manifest = make_manifest(vec![Some("photo.png")], vec![]);
         let invalid_path = std::path::PathBuf::from("/tmp/not-an-archive.txt");
 
-        let error = PreviewImportUseCase::check_missing_images(&invalid_path, &manifest)
+        let error = test_use_case()
+            .check_missing_images(&invalid_path, &manifest)
             .await
             .expect_err("invalid archive should error");
 
@@ -483,7 +497,9 @@ mod tests {
             duplicates: empty_duplicates(),
             fail_duplicates: true,
         });
-        let use_case = PreviewImportUseCase::new(repo).expect("use case should initialize");
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        let use_case =
+            PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize");
 
         // Not a valid manifest schema payload, so execute must return early with errors.
         let preview = use_case
@@ -501,7 +517,9 @@ mod tests {
             duplicates: empty_duplicates(),
             fail_duplicates: false,
         });
-        let use_case = PreviewImportUseCase::new(repo).expect("use case should initialize");
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        let use_case =
+            PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize");
 
         let mut manifest_json: serde_json::Value =
             serde_json::from_str(include_str!("../../../fixtures/test_import_manifest.json"))

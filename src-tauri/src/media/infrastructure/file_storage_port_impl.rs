@@ -437,7 +437,7 @@ mod tests {
         let _ = storage.store_image_from_path(model_id, &jpeg_source).await;
 
         // Verify JPEG was stored
-        let first_retrieve = storage.retrieve_image(model_id).await.unwrap();
+        let _first_retrieve = storage.retrieve_image(model_id).await.unwrap();
         let path = ModelImagePath::new(&storage_dir, model_id, ImageFormat::Jpeg);
         assert!(path.exists());
 

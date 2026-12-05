@@ -1,6 +1,6 @@
 use crate::cloud_backup::application::ports::CloudBackupStoragePort;
 use crate::cloud_backup::domain::{
-    CloudBackupError, Result,
+    Result,
     dtos::{BackupListItem, BackupListResponse, ListBackupsArgs},
 };
 use crate::cloud_backup::infrastructure::DriveFile;
@@ -88,8 +88,7 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cloud_backup::infrastructure::{DriveFile, UploadedFile};
-    use async_trait::async_trait;
+    use crate::cloud_backup::infrastructure::DriveFile;
     use serde_json::json;
 
     #[test]
@@ -99,43 +98,6 @@ mod tests {
         assert_eq!(format_bytes(1024), "1.0 KB");
         assert_eq!(format_bytes(1_048_576), "1.0 MB");
         assert_eq!(format_bytes(1_073_741_824), "1.0 GB");
-    }
-
-    struct TestStoragePort {
-        files: Vec<DriveFile>,
-    }
-
-    #[async_trait]
-    impl CloudBackupStoragePort for TestStoragePort {
-        async fn get_or_create_backup_folder(&self) -> Result<String> {
-            Ok("folder-id".to_string())
-        }
-
-        async fn upload_file(
-            &self,
-            _folder_id: &str,
-            _file_name: &str,
-            _file_data: Vec<u8>,
-            _metadata: serde_json::Value,
-        ) -> Result<UploadedFile> {
-            Err(CloudBackupError::NotImplemented)
-        }
-
-        async fn download_file(&self, _file_id: &str) -> Result<Vec<u8>> {
-            Err(CloudBackupError::NotImplemented)
-        }
-
-        async fn list_files(&self, _folder_id: &str) -> Result<Vec<DriveFile>> {
-            Ok(self.files.clone())
-        }
-
-        async fn delete_file(&self, _file_id: &str) -> Result<()> {
-            Ok(())
-        }
-
-        async fn rename_file(&self, _file_id: &str, _new_name: &str) -> Result<()> {
-            Ok(())
-        }
     }
 
     #[test]

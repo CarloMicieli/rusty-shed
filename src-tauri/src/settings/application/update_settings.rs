@@ -81,7 +81,6 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::PowerMethod;
     use crate::core::domain::Language;
-    use std::sync::{Arc, Mutex};
 
     #[test]
     fn test_update_settings_input_default() {
@@ -137,8 +136,8 @@ mod tests {
         assert!(error.contains("Favourite scale must be at most 20 characters"));
     }
 
-    #[test]
-    fn test_update_settings_with_port_propagates_load_failure() {
+    #[tokio::test]
+    async fn test_update_settings_with_port_propagates_load_failure() {
         // Compile-time port stub for testing
         struct FailingPort;
 
@@ -153,12 +152,14 @@ mod tests {
             }
         }
 
-        // Note: This test requires tokio runtime; it's kept for documentation
-        // of the expected behavior. Can be tested via integration tests.
+        let error = update_settings(FailingPort, UpdateSettingsInput::default())
+            .await
+            .expect_err("load failure should propagate");
+        assert_eq!(error, "load failed");
     }
 
-    #[test]
-    fn test_update_settings_with_port_propagates_save_failure() {
+    #[tokio::test]
+    async fn test_update_settings_with_port_propagates_save_failure() {
         // Compile-time port stub for testing
         struct SaveFailingPort;
 
@@ -173,8 +174,10 @@ mod tests {
             }
         }
 
-        // Note: This test requires tokio runtime; it's kept for documentation
-        // of the expected behavior. Can be tested via integration tests.
+        let error = update_settings(SaveFailingPort, UpdateSettingsInput::default())
+            .await
+            .expect_err("save failure should propagate");
+        assert_eq!(error, "save failed");
     }
 
     #[test]

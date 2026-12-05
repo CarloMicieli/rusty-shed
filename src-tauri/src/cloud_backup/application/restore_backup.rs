@@ -171,6 +171,7 @@ mod tests {
     use crate::cloud_backup::domain::dtos::RestoreBackupArgs;
     use crate::cloud_backup::infrastructure::UploadedFile;
     use async_trait::async_trait;
+    use std::io::Write;
     use std::sync::Arc;
     use tempfile::tempdir;
 

@@ -3,7 +3,7 @@ use crate::cloud_backup::application::ports::{
     CloudBackupStoragePort, ConnectivityCheckPort, ImportStatusPort,
 };
 use crate::cloud_backup::domain::{
-    BackupLabel, BackupListItem, BackupMetadata, CloudBackupError, Result, SyncProgressEvent,
+    BackupLabel, BackupListItem, BackupMetadata, CloudBackupError, Result,
     SyncStage as DomainSyncStage,
 };
 use chrono::Utc;
@@ -13,8 +13,6 @@ use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
-use uuid::Uuid;
-
 const MAX_BACKUPS: usize = 5;
 
 /// Progress tracker for sync operations
@@ -159,8 +157,6 @@ async fn sync_backup_core<
     record_count_fn: &RF,
     schema_version_fn: &SF,
 ) -> Result<BackupListItem> {
-    let operation_id = Uuid::new_v4().to_string();
-
     // Stage 1: Compress database
     // Read database file
     let db_data = tokio::fs::read(db_path).await.map_err(|e| {

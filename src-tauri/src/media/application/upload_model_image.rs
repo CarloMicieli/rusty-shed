@@ -170,13 +170,6 @@ mod tests {
                 store_bytes_error: None,
             }
         }
-
-        fn with_path_error(error: StorageError) -> Self {
-            Self {
-                store_path_error: Some(error),
-                store_bytes_error: None,
-            }
-        }
     }
 
     #[async_trait::async_trait]
@@ -256,13 +249,6 @@ mod tests {
             0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9,
         ];
         file.write_all(&jpeg_data).unwrap();
-        path
-    }
-
-    fn create_invalid_file(dir: &Path, name: &str) -> PathBuf {
-        let path = dir.join(name);
-        let mut file = std::fs::File::create(&path).unwrap();
-        file.write_all(b"This is not an image file").unwrap();
         path
     }
 

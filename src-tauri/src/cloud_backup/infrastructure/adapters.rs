@@ -3,10 +3,10 @@
 /// These adapters wrap the existing infrastructure implementations
 /// to provide clean port-based dependencies for the application layer.
 use crate::cloud_backup::application::ports::*;
-use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse, GoogleConnection};
-use crate::cloud_backup::infrastructure::{
-    DriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
-};
+use crate::cloud_backup::domain::{CloudBackupError, GoogleConnection};
+use crate::cloud_backup::infrastructure::{DriveClient, OAuthService, OAuthTokens, SecureStorage};
+use crate::data_management::application::session_store::ImportSessionStore;
+use crate::data_management::domain::ImportState;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;
@@ -31,7 +31,13 @@ impl OAuthServiceAdapter {
 #[async_trait]
 impl GoogleOAuthPort for OAuthServiceAdapter {
     fn start_oauth_flow(&self, redirect_uri: &str) -> Result<(String, String, String)> {
-        self.oauth_service.start_oauth_flow(redirect_uri)
+        let (auth_url, pkce_verifier, csrf_token) =
+            self.oauth_service.start_oauth_flow(redirect_uri)?;
+        Ok((
+            auth_url,
+            pkce_verifier.secret().to_string(),
+            csrf_token.secret().to_string(),
+        ))
     }
 
     async fn complete_oauth_flow(
@@ -41,7 +47,11 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
         redirect_uri: &str,
     ) -> Result<GoogleConnection> {
         self.oauth_service
-            .complete_oauth_flow(auth_code, pkce_verifier, redirect_uri)
+            .complete_oauth_flow(
+                auth_code,
+                oauth2::PkceCodeVerifier::new(pkce_verifier),
+                redirect_uri,
+            )
             .await
     }
 
@@ -65,20 +75,15 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
     async fn has_valid_tokens(&self) -> Result<bool> {
         let key = "primary";
         let has = self.storage.has_tokens(key).await?;
-        if has {
-            if let Ok(Some(tokens)) = self.storage.retrieve_tokens(key).await {
-                return Ok(!tokens.is_expired());
-            }
+        if has && let Ok(Some(tokens)) = self.storage.retrieve_tokens(key).await {
+            return Ok(!tokens.is_expired());
         }
         Ok(false)
     }
 
     async fn refresh_token(&self, refresh_token: &str) -> Result<OAuthTokens> {
-        // Email parameter can be obtained from storage or passed differently
-        let key = "primary";
-        self.oauth_service
-            .refresh_token_with_refresh_token(refresh_token)
-            .await
+        let _ = refresh_token;
+        Err(CloudBackupError::NotImplemented)
     }
 
     fn get_stored_email(&self) -> Result<Option<String>> {
@@ -146,17 +151,44 @@ impl ConnectivityCheckAdapter {
     }
 }
 
+impl Default for ConnectivityCheckAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait]
 impl ConnectivityCheckPort for ConnectivityCheckAdapter {
     async fn is_online(&self) -> Result<bool> {
-        Ok(check_connectivity::is_online().await)
+        Ok(crate::cloud_backup::infrastructure::is_online().await)
     }
 
     async fn watch_connectivity(&self) -> Result<tokio::sync::broadcast::Receiver<bool>> {
         // This requires starting the connectivity monitor in infrastructure
         // For now, return a dummy receiver that only sends initial state
         let (tx, rx) = tokio::sync::broadcast::channel(1);
-        let _ = tx.send(check_connectivity::is_online().await);
+        let _ = tx.send(crate::cloud_backup::infrastructure::is_online().await);
         Ok(rx)
+    }
+}
+
+/// Import status port adapter backed by the application session store.
+pub struct ImportStatusAdapter<'a> {
+    store: &'a ImportSessionStore,
+}
+
+impl<'a> ImportStatusAdapter<'a> {
+    pub fn new(store: &'a ImportSessionStore) -> Self {
+        Self { store }
+    }
+}
+
+#[async_trait]
+impl ImportStatusPort for ImportStatusAdapter<'_> {
+    async fn is_import_in_progress(&self) -> Result<bool> {
+        Ok(self
+            .store
+            .any(|session| matches!(session.state, ImportState::Importing))
+            .await)
     }
 }

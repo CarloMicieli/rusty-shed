@@ -23,7 +23,6 @@ fn extract_auth_code(url: &str) -> Option<String> {
 /// to receive the authorization code after the user grants consent in the browser.
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn connect_google<P: GoogleOAuthPort>(
-    app_handle: Option<std::any::Any>, // Placeholder for Tauri AppHandle
     oauth_port: Arc<P>,
 ) -> Result<ConnectionStatusResponse> {
     // Create oneshot channel — the OAuth callback will send the auth code here.
@@ -70,7 +69,6 @@ pub async fn connect_google<P: GoogleOAuthPort>(
 
     // Open the user's browser.
     let _ = tauri_plugin_opener::open_url(&auth_url, None::<&str>);
-    let _ = &app_handle; // ensure app is used (needed for Android path)
 
     // Wait for the callback with a 5-minute timeout.
     let auth_code = tokio::select! {
