@@ -8,6 +8,9 @@ use crate::sellers::application::merge_seller::MergeSeller;
 use crate::sellers::application::seller_view::SellerView;
 use crate::sellers::application::update_seller::{UpdateSellerInput, UpdateSellerUseCase};
 use crate::sellers::domain::seller_id::SellerId;
+use crate::sellers::infrastructure::seller_ports_impl::{
+    SqliteSellerDeletionPort, SqliteSellerMergePort,
+};
 use crate::sellers::interface::{CreateSellerPayload, Seller, UpdateSellerPayload};
 use crate::state::AppState;
 use garde::Validate;
@@ -241,7 +244,10 @@ pub async fn delete_seller_inner(state: &AppState, id: SellerId) -> Result<(), C
             .acquire()
             .await
             .map_err(CommandError::from)?;
-        DeleteSellerWithLock::ensure_deletable(&mut conn, &id)
+        let deletion_port = SqliteSellerDeletionPort::new(&mut conn);
+        let mut use_case = DeleteSellerWithLock::new(deletion_port);
+        use_case
+            .ensure_deletable(&id)
             .await
             .map_err(CommandError::from)?;
     }
@@ -302,7 +308,10 @@ pub async fn merge_sellers_inner(
 ) -> Result<SellerMergeResult, CommandError> {
     let mut tx = state.db_pool().begin().await.map_err(CommandError::from)?;
 
-    let relinked_count = MergeSeller::execute(&mut tx, &args.source_id, &args.target_id)
+    let merge_port = SqliteSellerMergePort::new(&mut tx);
+    let mut use_case = MergeSeller::new(merge_port);
+    let relinked_count = use_case
+        .execute(&args.source_id, &args.target_id)
         .await
         .map_err(CommandError::from)?;
 

@@ -1393,11 +1393,11 @@ impl ImportRepository for SqliteImportRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data_management::domain::DuplicateCheckResult;
     use crate::data_management::domain::{
         CollectionItemRecord, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
         PurchaseRecord, RailwayCompanyRecord, RailwayModelRecord,
     };
-    use crate::data_management::infrastructure::DuplicateCheckResult;
     use sqlx::SqlitePool;
 
     fn empty_duplicates() -> AllDuplicates {

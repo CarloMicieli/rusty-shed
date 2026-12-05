@@ -20,6 +20,7 @@ mod owned_rolling_stock_view;
 pub(crate) mod purchase_condition;
 mod purchase_info;
 mod purchase_info_id;
+mod remove_collection_item_input;
 mod repository;
 
 pub use box_condition::BoxCondition;
@@ -48,6 +49,7 @@ pub use purchase_condition::PurchaseCondition;
 pub use purchase_info::PurchaseInfo;
 pub use purchase_info::{PreOrderInfo, PurchasedInfo, SoldInfo};
 pub use purchase_info_id::PurchaseInfoId;
+pub use remove_collection_item_input::RemoveCollectionItemInput;
 pub use repository::CollectionRepository;
 pub use repository::CollectionUowExt;
 

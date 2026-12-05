@@ -2,46 +2,22 @@ use crate::cloud_backup::domain::{
     CloudBackupError, Result,
     dtos::{BackupListItem, BackupListResponse, ListBackupsArgs},
 };
-use crate::cloud_backup::infrastructure::{
-    google_drive::{DriveFile, GoogleDriveClient},
-    oauth_service::OAuthService,
-    secure_storage::SecureStorage,
-};
+use crate::cloud_backup::application::ports::CloudBackupStoragePort;
+use crate::cloud_backup::infrastructure::DriveFile;
 use chrono::DateTime;
-
-const GOOGLE_CLIENT_ID: &str = "YOUR_CLIENT_ID_HERE"; // TODO: Load from config
+use std::sync::Arc;
 
 /// List all backups available in Google Drive
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn list_backups(
+pub async fn list_backups<P: CloudBackupStoragePort>(
     _args: ListBackupsArgs,
-    oauth_service: &OAuthService,
-    storage: &dyn SecureStorage,
-    user_email: &str,
+    storage_port: Arc<P>,
 ) -> Result<BackupListResponse> {
-    // Get access token
-    let tokens = storage
-        .retrieve_tokens(user_email)
-        .await?
-        .ok_or(CloudBackupError::NotConnected)?;
-
-    // Refresh if expired
-    let access_token = if tokens.is_expired() {
-        let refreshed = oauth_service.refresh_token(user_email).await?;
-        storage.store_tokens(user_email, &refreshed).await?;
-        refreshed.access_token_str().to_string()
-    } else {
-        tokens.access_token_str().to_string()
-    };
-
-    // Create Drive client
-    let drive_client = GoogleDriveClient::new(GOOGLE_CLIENT_ID.to_string(), access_token);
-
     // Get backup folder
-    let folder_id = drive_client.get_or_create_backup_folder().await?;
+    let folder_id = storage_port.get_or_create_backup_folder().await?;
 
     // List all files in folder
-    let files = drive_client.list_files(&folder_id).await?;
+    let files = storage_port.list_files(&folder_id).await?;
 
     let backups = map_drive_files(files);
 
@@ -112,13 +88,9 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cloud_backup::domain::CloudBackupError;
-    use crate::cloud_backup::infrastructure::{
-        OAuthTokens, SecureStorage, google_drive::DriveFile,
-    };
+    use crate::cloud_backup::infrastructure::{UploadedFile, DriveFile};
     use async_trait::async_trait;
     use serde_json::json;
-    use std::sync::Arc;
 
     #[test]
     fn test_format_bytes() {
@@ -129,74 +101,49 @@ mod tests {
         assert_eq!(format_bytes(1_073_741_824), "1.0 GB");
     }
 
-    struct TestStorage {
-        tokens: Option<OAuthTokens>,
-    }
-
-    impl TestStorage {
-        fn new(tokens: Option<OAuthTokens>) -> Self {
-            Self { tokens }
-        }
+    struct TestStoragePort {
+        files: Vec<DriveFile>,
     }
 
     #[async_trait]
-    impl SecureStorage for TestStorage {
-        async fn store_tokens(&self, _user_id: &str, _tokens: &OAuthTokens) -> Result<()> {
+    impl CloudBackupStoragePort for TestStoragePort {
+        async fn get_or_create_backup_folder(&self) -> Result<String> {
+            Ok("folder-id".to_string())
+        }
+
+        async fn upload_file(
+            &self,
+            _folder_id: &str,
+            _file_name: &str,
+            _file_data: Vec<u8>,
+            _metadata: serde_json::Value,
+        ) -> Result<UploadedFile> {
+            Err(CloudBackupError::NotImplemented)
+        }
+
+        async fn download_file(&self, _file_id: &str) -> Result<Vec<u8>> {
+            Err(CloudBackupError::NotImplemented)
+        }
+
+        async fn list_files(&self, _folder_id: &str) -> Result<Vec<DriveFile>> {
+            Ok(self.files.clone())
+        }
+
+        async fn delete_file(&self, _file_id: &str) -> Result<()> {
             Ok(())
         }
 
-        async fn retrieve_tokens(&self, _user_id: &str) -> Result<Option<OAuthTokens>> {
-            Ok(self.tokens.clone())
-        }
-
-        async fn delete_tokens(&self, _user_id: &str) -> Result<()> {
+        async fn rename_file(&self, _file_id: &str, _new_name: &str) -> Result<()> {
             Ok(())
         }
-
-        async fn has_tokens(&self, _user_id: &str) -> Result<bool> {
-            Ok(self.tokens.is_some())
-        }
     }
 
-    #[tokio::test]
-    async fn list_backups_returns_not_connected_when_no_tokens() {
-        let storage = Arc::new(TestStorage::new(None));
-        let oauth_service = OAuthService::new("test-client".to_string(), storage.clone());
-
-        let err = list_backups(
-            ListBackupsArgs {},
-            &oauth_service,
-            storage.as_ref(),
-            "user@test",
-        )
-        .await
-        .expect_err("missing tokens should fail");
-
-        assert!(matches!(err, CloudBackupError::NotConnected));
-    }
-
-    #[tokio::test]
-    async fn list_backups_returns_token_expired_when_refresh_token_missing() {
-        let expired_tokens = OAuthTokens::new(
-            "expired-access".to_string(),
-            None,
-            chrono::Utc::now().timestamp() - 60,
-            "Bearer".to_string(),
-        );
-
-        let storage = Arc::new(TestStorage::new(Some(expired_tokens)));
-        let oauth_service = OAuthService::new("test-client".to_string(), storage.clone());
-
-        let err = list_backups(
-            ListBackupsArgs {},
-            &oauth_service,
-            storage.as_ref(),
-            "user@test",
-        )
-        .await
-        .expect_err("expired token without refresh token should fail");
-
-        assert!(matches!(err, CloudBackupError::TokenExpired));
+    #[test]
+    fn test_format_bytes_coverage() {
+        assert_eq!(format_bytes(0), "0 B");
+        assert_eq!(format_bytes(1), "1.0 B");
+        assert_eq!(format_bytes(1024), "1.0 KB");
+        assert_eq!(format_bytes(1_048_576), "1.0 MB");
     }
 
     #[test]

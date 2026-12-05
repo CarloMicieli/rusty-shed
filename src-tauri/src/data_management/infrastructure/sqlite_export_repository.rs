@@ -38,6 +38,27 @@ impl ExportRepository for SqliteExportRepository {
     ) -> Result<Vec<PathBuf>, ExportError> {
         media_collector::collect_media_files(&self.pool, selection, media_dir).await
     }
+
+    async fn validate_disk_space(
+        &self,
+        destination_dir: &Path,
+        estimated_size_bytes: u64,
+    ) -> Result<(), ExportError> {
+        use crate::data_management::infrastructure::disk_space_checker;
+        disk_space_checker::validate_disk_space(destination_dir, estimated_size_bytes)
+            .map_err(|e| ExportError::InvalidPath(e.to_string()))
+    }
+
+    async fn create_archive(
+        &self,
+        dest_dir: &Path,
+        manifest: &Value,
+        media_files: Vec<PathBuf>,
+        filename: &str,
+    ) -> Result<PathBuf, ExportError> {
+        use crate::data_management::infrastructure::archive_writer;
+        archive_writer::create_archive(dest_dir, manifest, media_files, filename).await
+    }
 }
 
 impl ExportUowExt for SqliteUnitOfWork {

@@ -1,9 +1,10 @@
 /// Tauri command handlers for the export feature.
 use crate::core::infrastructure::error::CommandError;
 use crate::data_management::application::execute_export;
-use crate::data_management::application::preview_export::{self, ExportPreview};
+use crate::data_management::application::preview_export;
+use crate::data_management::domain::ExportPreview;
 use crate::data_management::domain::{ExportEntitySelection, ExportResult};
-use crate::data_management::infrastructure::file_picker;
+use crate::data_management::infrastructure::{SqliteDatabaseExportAccess, file_picker};
 use crate::state::AppState;
 use tauri::{Manager, State};
 use tracing::info;
@@ -29,7 +30,8 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_wishlists: true,
     };
 
-    preview_export::get_export_preview(&state.db_pool(), &selection)
+    let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
+    preview_export::get_export_preview(&access_port, &selection)
         .await
         .map_err(|e| CommandError::unknown(e.to_string()))
 }

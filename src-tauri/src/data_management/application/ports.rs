@@ -1,8 +1,9 @@
 use crate::data_management::domain::{
-    DataContainerDto, DataManagementError, ImageFailure, RecordCounts,
+    DataContainerDto, DataManagementError, DuplicateCheckResult, ExportEntitySelection,
+    ExportPreview, ImageFailure, RecordCounts,
 };
-use crate::data_management::infrastructure::DuplicateCheckResult;
 use async_trait::async_trait;
+use serde_json::Value;
 use std::path::Path;
 
 /// All duplicate-check results grouped for a single import run.
@@ -53,4 +54,106 @@ pub trait ImportRepository: Send + Sync {
         archive_path: &Path,
         media_dir: &Path,
     ) -> Result<PersistResult, DataManagementError>;
+}
+
+/// Port for database export operations.
+///
+/// Abstracts low-level database access for export and preview operations.
+#[async_trait]
+pub trait DatabaseExportAccessPort: Send + Sync {
+    /// Count records in the database that match the given selection.
+    ///
+    /// Returns the count for each entity type selected.
+    async fn get_export_preview(
+        &self,
+        selection: &ExportEntitySelection,
+    ) -> Result<ExportPreview, DataManagementError>;
+
+    /// Export the entire database to a file using VACUUM INTO.
+    ///
+    /// # Arguments
+    /// * `destination_path` - Target file path for the exported database
+    ///
+    /// # Returns
+    /// A tuple of (file_path, file_size_bytes, duration_ms)
+    async fn export_database(
+        &self,
+        destination_path: &Path,
+    ) -> Result<(String, u64, u64), DataManagementError>;
+}
+
+/// Port for file-based database import operations.
+///
+/// Abstracts file system operations for importing databases.
+#[async_trait]
+pub trait DatabaseImportAccessPort: Send + Sync {
+    /// Import (restore) a database from a backup file.
+    ///
+    /// # Arguments
+    /// * `source_path` - Path to the backup file to import
+    /// * `destination_path` - Path to overwrite with the backup
+    /// * `confirmation` - Confirmation token (must match expected value)
+    ///
+    /// # Returns
+    /// A tuple of (file_path, file_size_bytes, duration_ms, requires_restart)
+    async fn import_database(
+        &self,
+        source_path: &Path,
+        destination_path: &Path,
+        confirmation: &str,
+    ) -> Result<(String, u64, u64, bool), DataManagementError>;
+}
+
+/// Port for archive and package manipulation operations.
+///
+/// Abstracts low-level archive I/O, schema validation, and manifest processing.
+#[async_trait]
+pub trait PackageManipulationPort: Send + Sync {
+    /// Extract the manifest JSON from an archive file.
+    ///
+    /// Supports both ZIP and tar.gz formats.
+    async fn extract_manifest(&self, package_path: &Path) -> Result<Vec<u8>, DataManagementError>;
+
+    /// Normalize manifest values to canonical form.
+    ///
+    /// Converts old enum formats (SCREAMING_SNAKE_CASE) to expected schema format.
+    fn normalize_manifest(&self, manifest: &mut Value) -> Result<(), DataManagementError>;
+
+    /// Validate a manifest against the schema.
+    ///
+    /// Returns detailed error messages if validation fails.
+    async fn validate_manifest(&self, manifest: &Value) -> Result<(), DataManagementError>;
+
+    /// Collect media files from an archive for import.
+    ///
+    /// Returns paths to all image files in the archive.
+    async fn collect_media_files(
+        &self,
+        package_path: &Path,
+        media_entries: &[String],
+    ) -> Result<Vec<(String, Vec<u8>)>, DataManagementError>;
+
+    /// Create an export archive with the given manifest and media files.
+    ///
+    /// Returns the path to the created archive.
+    async fn create_archive(
+        &self,
+        output_dir: &Path,
+        manifest: &serde_json::Value,
+        media_files: Vec<(String, Vec<u8>)>,
+        filename: &str,
+    ) -> Result<String, DataManagementError>;
+
+    /// List all files in an archive.
+    ///
+    /// Returns a vec of file paths within the archive.
+    async fn list_archive_files(
+        &self,
+        archive_path: &Path,
+    ) -> Result<Vec<String>, DataManagementError>;
+
+    /// Check if a file has a valid image extension.
+    ///
+    /// Valid extensions: .png, .jpg, .jpeg
+    fn is_valid_image_extension(&self, filename: &str) -> bool;
 }
