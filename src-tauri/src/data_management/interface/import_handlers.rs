@@ -3,8 +3,9 @@ use crate::data_management::application::{
     ExecuteImportUseCase, PreviewImportUseCase, ValidatePackageUseCase,
 };
 use crate::data_management::domain::{ArchiveFormat, ImportSession, ImportState, ManifestDto};
-use crate::data_management::infrastructure::ArchiveExtractor;
-use crate::data_management::infrastructure::SqliteImportRepository;
+use crate::data_management::infrastructure::{
+    ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
+};
 use crate::data_management::interface::types::{
     AnalyzeImportPackageArgs, AnalyzeImportPackageResponse, CancelImportSessionArgs,
     CancelImportSessionResponse, ExecuteImportArgs, GetImportPreviewArgs, ImageFailureDto,
@@ -37,11 +38,16 @@ pub async fn analyze_import_package_inner(
         return Err(CommandError::unknown("Invalid archive format".to_string()));
     };
 
+    // Create package manipulation port
+    let pkg_port = InfrastructurePackageManipulation;
+
     // Validate package using application layer
     let (_detected_format, manifest, record_counts) =
-        ValidatePackageUseCase::execute(&path).await.map_err(|e| {
-            CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
-        })?;
+        ValidatePackageUseCase::execute(&pkg_port, &path)
+            .await
+            .map_err(|e| {
+                CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
+            })?;
 
     // Create and store session — cache the parsed manifest to avoid re-extracting later
     let mut session = ImportSession::new(path, format);
@@ -110,7 +116,8 @@ pub async fn get_import_preview_inner(
 
     // Generate preview using application layer
     let repo = Arc::new(SqliteImportRepository::new(state.db_pool()));
-    let preview_use_case = PreviewImportUseCase::new(repo)
+    let pkg_port = Arc::new(InfrastructurePackageManipulation);
+    let preview_use_case = PreviewImportUseCase::new(repo, pkg_port)
         .map_err(|e| CommandError::unknown(format!("Failed to initialize preview: {}", e)))?;
     let preview = preview_use_case
         .execute(manifest_json, source_path.map(|p| p.as_path()))

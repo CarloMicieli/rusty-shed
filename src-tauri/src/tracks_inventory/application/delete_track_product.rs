@@ -1,6 +1,4 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::core::infrastructure::error::CommandError;
-use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::tracks_inventory::application::DeleteTrackProductInput;
 use crate::tracks_inventory::domain::TrackProductUowExt;
 
@@ -9,25 +7,28 @@ pub struct DeleteTrackProductUseCase;
 
 impl DeleteTrackProductUseCase {
     /// Executes the use case to delete a track product.
+    ///
+    /// # Returns
+    /// Ok(()) on success, or a domain error if the product does not exist or deletion fails.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute(
         uow: &mut impl TrackProductUowExt,
         input: DeleteTrackProductInput,
-    ) -> Result<(), CommandError> {
+    ) -> Result<(), DomainError> {
         let mut repo = uow.track_products_repo();
 
         let existing = repo.find_by_id(&input.track_id).await?;
         if existing.is_none() {
-            return Err(CommandError::from(DomainError::NotFound {
+            return Err(DomainError::NotFound {
                 id: crate::core::domain::ErrorId::generate(),
                 resource: "TrackProduct".to_string(),
                 identifier: input.track_id.to_string(),
-            }));
+            });
         }
 
         repo.delete_track(&input.track_id).await?;
 
-        Ok(()).record_trace_err()
+        Ok(())
     }
 }
 
@@ -90,7 +91,7 @@ mod tests {
         let result = DeleteTrackProductUseCase::execute(&mut uow, input).await;
 
         assert!(
-            matches!(result, Err(CommandError::NotFound { .. })),
+            matches!(result, Err(DomainError::NotFound { .. })),
             "{result:?}"
         );
     }
@@ -118,7 +119,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_delete_error_to_command_error() {
+    async fn execute_maps_repository_delete_error_to_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();
@@ -135,7 +136,7 @@ mod tests {
         let result = DeleteTrackProductUseCase::execute(&mut uow, input).await;
 
         assert!(
-            matches!(result, Err(CommandError::DatabaseError { message: ref msg, .. }) if msg.contains("db write failed")),
+            matches!(result, Err(DomainError::Infrastructure { message: ref msg, .. }) if msg.contains("db write failed")),
             "{result:?}"
         );
     }

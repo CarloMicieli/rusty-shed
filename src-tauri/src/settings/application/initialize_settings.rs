@@ -1,21 +1,21 @@
 use crate::core::domain::Language;
+use crate::settings::application::ports::{OSLanguageDetector, SettingsPort};
 use crate::settings::domain::user_settings::UserSettings;
-use crate::settings::infrastructure::os_language::detect_os_language;
-use crate::settings::infrastructure::{SettingsRepository, StoreSettingsRepository};
-use tauri::AppHandle;
 
 /// Initialize settings on first run with OS language detection
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub fn initialize_settings(app: &AppHandle) -> Result<UserSettings, String> {
-    let repository = StoreSettingsRepository::new();
-
+pub async fn initialize_settings<P: SettingsPort, D: OSLanguageDetector>(
+    port: P,
+    detector: D,
+) -> Result<UserSettings, String> {
     // Load existing settings (or get defaults if none exist)
-    let settings = repository.load(app)?;
+    let settings = port.load().await?;
 
-    let (settings, should_save) = bootstrap_settings_language(settings, detect_os_language);
+    let (settings, should_save) =
+        bootstrap_settings_language(settings, || detector.detect_language());
 
     if should_save {
-        repository.save(app, &settings)?;
+        port.save(&settings).await?;
     }
 
     Ok(settings)

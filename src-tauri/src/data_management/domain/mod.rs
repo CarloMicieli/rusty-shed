@@ -1,3 +1,4 @@
+mod duplicate_check_result;
 mod error;
 mod export_domain;
 mod export_repository;
@@ -9,6 +10,7 @@ mod session;
 mod validation_error;
 mod warning;
 
+pub use duplicate_check_result::*;
 pub use error::*;
 pub use export_domain::*;
 pub use export_repository::*;

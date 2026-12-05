@@ -1,5 +1,8 @@
 use crate::cloud_backup::application;
 use crate::cloud_backup::domain::*;
+use crate::cloud_backup::infrastructure::adapters::{
+    CloudBackupStorageAdapter, ConnectivityCheckAdapter, ImportStatusAdapter, OAuthServiceAdapter,
+};
 use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
     create_platform_storage,
@@ -70,8 +73,13 @@ pub async fn cloud_backup_get_connection_status_inner(
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
     let user_email = state.connected_email();
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
-    let mut response = application::get_connection_status(storage, user_email)
+    let mut response = application::get_connection_status(oauth_port, user_email)
         .await
         .map_err(CommandError::from)?;
 
@@ -100,13 +108,17 @@ pub async fn cloud_backup_get_connection_status(
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_connect_google(
-    app: AppHandle,
+    _app: AppHandle,
     state: State<'_, AppState>,
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage));
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
-    let response = application::connect_google(app, oauth_service)
+    let response = application::connect_google(oauth_port)
         .await
         .map_err(CommandError::from)?;
 
@@ -122,14 +134,18 @@ pub async fn cloud_backup_connect_google(
 pub async fn cloud_backup_disconnect_google_inner(
     state: &AppState,
 ) -> std::result::Result<(), CommandError> {
-    let user_email = state
+    let _user_email = state
         .connected_email()
         .ok_or_else(|| CommandError::business_rule("NOT_CONNECTED: Not connected"))?;
 
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage));
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
-    application::disconnect_google(user_email, oauth_service)
+    application::disconnect_google(oauth_port)
         .await
         .map_err(CommandError::from)?;
 
@@ -172,7 +188,7 @@ pub async fn cloud_backup_check_connectivity()
 
 /// Inner implementation for `cloud_backup_sync_now`
 pub async fn cloud_backup_sync_now_inner(
-    app: &tauri::AppHandle,
+    _app: &tauri::AppHandle,
     state: &AppState,
 ) -> std::result::Result<BackupListItem, CommandError> {
     ensure_online_for_sync(crate::cloud_backup::infrastructure::is_online().await)?;
@@ -184,12 +200,46 @@ pub async fn cloud_backup_sync_now_inner(
     let db_pool = state.db_pool();
     let db_path = state.db_path();
 
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(client));
+    let connectivity_port = Arc::new(ConnectivityCheckAdapter::new());
+    let import_port = Arc::new(ImportStatusAdapter::new(&state.import_session_store));
+    let record_count_pool = db_pool.clone();
+    let record_count_fn =
+        move || -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64>> + Send>> {
+            let pool = record_count_pool.clone();
+            Box::pin(async move {
+                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM owned_rolling_stocks")
+                    .fetch_one(&pool)
+                    .await
+                    .map(|count| count as u64)
+                    .map_err(|error| CloudBackupError::UnexpectedError(error.to_string()))
+            })
+        };
+    let schema_version_pool = db_pool.clone();
+    let schema_version_fn =
+        move || -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<i32>> + Send>> {
+            let pool = schema_version_pool.clone();
+            Box::pin(async move {
+                sqlx::query_scalar::<_, i64>("PRAGMA schema_version")
+                    .fetch_one(&pool)
+                    .await
+                    .map(|version| version as i32)
+                    .map_err(|error| CloudBackupError::UnexpectedError(error.to_string()))
+            })
+        };
+
     // Mark operation as in-progress
     state.set_sync_state(None, true, 0.0, "Preparing backup…");
 
-    // Wire progress via app event — sync_backup emits events directly
-    let result =
-        application::sync_backup(app, &db_pool, db_path, client, &state.import_session_store).await;
+    let result = application::sync_backup(
+        db_path,
+        storage_port,
+        connectivity_port,
+        import_port,
+        &record_count_fn,
+        &schema_version_fn,
+    )
+    .await;
 
     finalize_sync_state(state, &result);
 
@@ -271,11 +321,10 @@ pub async fn cloud_backup_list_backups_inner(
         .connected_email()
         .ok_or_else(|| CommandError::from(CloudBackupError::NotConnected))?;
 
-    let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage.clone());
-
     let args = ListBackupsArgs {};
-    application::list_backups(args, &oauth_service, storage.as_ref(), &user_email)
+    let drive_client = build_google_drive_client(load_connected_access_token(&user_email).await?);
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
+    application::list_backups(args, storage_port)
         .await
         .map_err(CommandError::from)
 }
@@ -416,7 +465,7 @@ async fn resolve_restore_access_token_with_storage(
 
 /// Inner implementation for `cloud_backup_restore`
 pub async fn cloud_backup_restore_inner(
-    app: tauri::AppHandle,
+    _app: tauri::AppHandle,
     state: &AppState,
     args: RestoreBackupArgs,
     db_path: std::path::PathBuf,
@@ -427,9 +476,13 @@ pub async fn cloud_backup_restore_inner(
     // The frontend will reload the app via the restore-complete event.
     state.db_pool().close().await;
 
-    application::restore_backup(args, &db_path, drive_client, app)
-        .await
-        .map_err(CommandError::from)
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
+    application::restore_backup(args, &db_path, storage_port, || async {
+        crate::cloud_backup::infrastructure::is_online().await
+    })
+    .await
+    .map_err(CommandError::from)
+    .map(|_| ())
 }
 
 /// Restore database from backup

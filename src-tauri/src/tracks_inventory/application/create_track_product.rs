@@ -1,9 +1,8 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::id_provider::IdProvider;
 use crate::core::domain::length::Length;
 use crate::core::domain::metadata::Metadata;
-use crate::core::infrastructure::error::CommandError;
-use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::tracks_inventory::application::CreateTrackProductInput;
 use crate::tracks_inventory::domain::{
     TrackCode, TrackId, TrackProduct, TrackProductUowExt, TrackType,
@@ -21,13 +20,13 @@ impl CreateTrackProductUseCase {
     /// - `input`: The input data required to create the track product.
     ///
     /// # Returns
-    /// The `TrackId` of the newly created track product.
+    /// The `TrackId` of the newly created track product, or a domain error on failure.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute(
         uow: &mut impl TrackProductUowExt,
         id_provider: impl IdProvider<String>,
         input: CreateTrackProductInput,
-    ) -> Result<TrackId, CommandError> {
+    ) -> Result<TrackId, DomainError> {
         let track_id = TrackId(id_provider.next_id());
 
         let track_product = TrackProduct {
@@ -49,7 +48,7 @@ impl CreateTrackProductUseCase {
                 .await?;
         }
 
-        Ok(track_id).record_trace_err()
+        Ok(track_id)
     }
 }
 

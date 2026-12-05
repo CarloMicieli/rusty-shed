@@ -1,8 +1,8 @@
 use crate::catalog::domain::railway_model::{RailwayModelId, RailwayModelUowExt};
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::media::domain::image_validation::{ImageFormat, ModelImagePath, StorageError};
-use crate::media::infrastructure::FileStorage;
+use crate::media::application::MediaStoragePort;
+use crate::media::domain::image_validation::StorageError;
 
 /// Input for image deletion
 #[derive(Debug, Clone)]
@@ -11,13 +11,13 @@ pub struct DeleteImageInput {
 }
 
 /// Use case for deleting model images
-pub struct DeleteModelImage {
-    storage: FileStorage,
+pub struct DeleteModelImage<S: MediaStoragePort> {
+    storage: S,
 }
 
-impl DeleteModelImage {
-    /// Create a new instance with the given storage
-    pub fn new(storage: FileStorage) -> Self {
+impl<S: MediaStoragePort> DeleteModelImage<S> {
+    /// Create a new instance with the given storage port
+    pub fn new(storage: S) -> Self {
         Self { storage }
     }
 
@@ -25,8 +25,7 @@ impl DeleteModelImage {
     ///
     /// # Steps
     /// 1. Validate model exists
-    /// 2. Try to find and delete image with any supported extension
-    /// 3. Return success (idempotent - no error if image doesn't exist)
+    /// 2. Delete image (idempotent - no error if image doesn't exist)
     ///
     /// # Errors
     /// - DomainError::NotFound: Model doesn't exist
@@ -44,34 +43,20 @@ impl DeleteModelImage {
         self.validate_model_exists(&input.model_id, unit_of_work)
             .await?;
 
-        // Step 2: Try to delete image with any supported extension
-        let mut deleted = false;
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP] {
-            let path =
-                ModelImagePath::new(self.storage.storage_dir(), input.model_id.as_ref(), format);
+        // Step 2: Delete image (idempotent)
+        tracing::debug!(
+            "Attempting to delete image for model {}",
+            input.model_id.as_ref()
+        );
+        self.storage
+            .delete_image(input.model_id.as_ref())
+            .await
+            .map_err(DeleteError::Storage)?;
 
-            if path.exists() {
-                tracing::debug!("Deleting image: {}", path.full_path().display());
-                self.storage
-                    .delete_image(&path)
-                    .await
-                    .map_err(DeleteError::Storage)?;
-                deleted = true;
-                break; // Only one image per model
-            }
-        }
-
-        if deleted {
-            tracing::info!(
-                "Successfully deleted image for model {}",
-                input.model_id.as_ref()
-            );
-        } else {
-            tracing::debug!(
-                "No image found to delete for model {}",
-                input.model_id.as_ref()
-            );
-        }
+        tracing::info!(
+            "Successfully handled deletion for model {}",
+            input.model_id.as_ref()
+        );
 
         Ok(())
     }
@@ -123,8 +108,72 @@ mod tests {
     use crate::catalog::domain::scale::Scale;
     use crate::core::domain::Language;
     use crate::core::domain::identifiers::Identifier;
+    use crate::media::domain::image_validation::ImageFormat;
     use mockall::predicate::*;
-    use tempfile::TempDir;
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
+
+    // Mock storage port for testing
+    #[derive(Clone)]
+    struct MockStoragePort {
+        delete_called: Arc<Mutex<Vec<String>>>,
+        delete_error: Option<StorageError>,
+    }
+
+    impl MockStoragePort {
+        fn new() -> Self {
+            Self {
+                delete_called: Arc::new(Mutex::new(Vec::new())),
+                delete_error: None,
+            }
+        }
+
+        async fn calls(&self) -> Vec<String> {
+            self.delete_called.lock().await.clone()
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl MediaStoragePort for MockStoragePort {
+        async fn store_image_from_path(
+            &self,
+            _model_id: &str,
+            _source_path: &std::path::Path,
+        ) -> Result<ImageFormat, StorageError> {
+            unimplemented!("Not needed for delete tests")
+        }
+
+        async fn store_image_from_bytes(
+            &self,
+            _model_id: &str,
+            _file_name: &str,
+            _data: Vec<u8>,
+        ) -> Result<ImageFormat, StorageError> {
+            unimplemented!("Not needed for delete tests")
+        }
+
+        async fn retrieve_image(&self, _model_id: &str) -> Result<Vec<u8>, StorageError> {
+            unimplemented!("Not needed for delete tests")
+        }
+
+        async fn delete_image(&self, model_id: &str) -> Result<(), StorageError> {
+            self.delete_called.lock().await.push(model_id.to_string());
+
+            if let Some(ref err) = self.delete_error {
+                Err(StorageError::DeleteFailed(err.to_string()))
+            } else {
+                Ok(())
+            }
+        }
+
+        async fn find_image(
+            &self,
+            _model_id: &crate::catalog::domain::railway_model::RailwayModelId,
+            _models_dir: &std::path::Path,
+        ) -> Result<std::path::PathBuf, crate::media::domain::ImageError> {
+            unimplemented!("Not needed for delete tests")
+        }
+    }
 
     // Mock UnitOfWork for testing
     #[derive(Default)]
@@ -175,18 +224,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_delete_image_success_jpeg() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStorage::new(storage_dir.clone()).unwrap();
-
+    async fn test_delete_image_success() {
         let model_id_str = "trn:railway-model:marklin:39216";
 
-        // Create an existing JPEG image
-        let image_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::Jpeg);
-        std::fs::write(image_path.full_path(), b"image data").unwrap();
-        assert!(image_path.exists());
-
         let model_id = RailwayModelId::try_from(model_id_str).unwrap();
 
         let mut mock_repo = MockRailwayModelRepository::new();
@@ -199,89 +239,17 @@ mod tests {
 
         let mut uow = FakeUow::with_railway_models_repo(mock_repo);
 
-        let use_case = DeleteModelImage::new(storage);
+        let storage = MockStoragePort::new();
+        let use_case = DeleteModelImage::new(storage.clone());
         let input = DeleteImageInput { model_id };
 
         let result = use_case.execute(input, &mut uow).await;
         assert!(result.is_ok());
-        assert!(!image_path.exists());
-    }
-
-    #[tokio::test]
-    async fn test_delete_image_success_png() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStorage::new(storage_dir.clone()).unwrap();
-
-        let model_id_str = "trn:railway-model:roco:12345";
-
-        // Create an existing PNG image
-        let image_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::Png);
-        std::fs::write(image_path.full_path(), b"png data").unwrap();
-        assert!(image_path.exists());
-
-        let model_id = RailwayModelId::try_from(model_id_str).unwrap();
-
-        let mut mock_repo = MockRailwayModelRepository::new();
-        let test_model = create_test_railway_model(model_id_str);
-        mock_repo
-            .expect_find_by_id()
-            .withf(move |id, _lang| id.as_ref() == model_id_str)
-            .times(1)
-            .returning(move |_, _| Ok(Some(test_model.clone())));
-
-        let mut uow = FakeUow::with_railway_models_repo(mock_repo);
-
-        let use_case = DeleteModelImage::new(storage);
-        let input = DeleteImageInput { model_id };
-
-        let result = use_case.execute(input, &mut uow).await;
-        assert!(result.is_ok());
-        assert!(!image_path.exists());
-    }
-
-    #[tokio::test]
-    async fn test_delete_image_no_image_exists() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStorage::new(storage_dir.clone()).unwrap();
-
-        // No image exists for this model
-        let model_id_str = "trn:railway-model:fleischmann:4321";
-        let jpeg_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::Jpeg);
-        let png_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::Png);
-        let webp_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::WebP);
-
-        assert!(!jpeg_path.exists());
-        assert!(!png_path.exists());
-        assert!(!webp_path.exists());
-
-        let model_id = RailwayModelId::try_from(model_id_str).unwrap();
-
-        let mut mock_repo = MockRailwayModelRepository::new();
-        let test_model = create_test_railway_model(model_id_str);
-        mock_repo
-            .expect_find_by_id()
-            .withf(move |id, _lang| id.as_ref() == model_id_str)
-            .times(1)
-            .returning(move |_, _| Ok(Some(test_model.clone())));
-
-        let mut uow = FakeUow::with_railway_models_repo(mock_repo);
-
-        let use_case = DeleteModelImage::new(storage);
-        let input = DeleteImageInput { model_id };
-
-        // Should succeed (idempotent operation)
-        let result = use_case.execute(input, &mut uow).await;
-        assert!(result.is_ok());
+        assert_eq!(storage.calls().await, vec![model_id_str]);
     }
 
     #[tokio::test]
     async fn test_delete_image_model_not_found() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStorage::new(storage_dir.clone()).unwrap();
-
         let model_id_str = "trn:railway-model:nonexistent:999";
         let model_id = RailwayModelId::try_from(model_id_str).unwrap();
 
@@ -294,44 +262,12 @@ mod tests {
 
         let mut uow = FakeUow::with_railway_models_repo(mock_repo);
 
+        let storage = MockStoragePort::new();
         let use_case = DeleteModelImage::new(storage);
         let input = DeleteImageInput { model_id };
 
         let result = use_case.execute(input, &mut uow).await;
         assert!(result.is_err());
         assert!(matches!(result, Err(DeleteError::ModelNotFound(_))));
-    }
-
-    #[tokio::test]
-    async fn test_delete_image_finds_any_format() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStorage::new(storage_dir.clone()).unwrap();
-
-        let model_id_str = "trn:railway-model:lima:5678";
-
-        // Create a WebP image (should be found even though we check JPEG and PNG first)
-        let webp_path = ModelImagePath::new(&storage_dir, model_id_str, ImageFormat::WebP);
-        std::fs::write(webp_path.full_path(), b"webp data").unwrap();
-        assert!(webp_path.exists());
-
-        let model_id = RailwayModelId::try_from(model_id_str).unwrap();
-
-        let mut mock_repo = MockRailwayModelRepository::new();
-        let test_model = create_test_railway_model(model_id_str);
-        mock_repo
-            .expect_find_by_id()
-            .withf(move |id, _lang| id.as_ref() == model_id_str)
-            .times(1)
-            .returning(move |_, _| Ok(Some(test_model.clone())));
-
-        let mut uow = FakeUow::with_railway_models_repo(mock_repo);
-
-        let use_case = DeleteModelImage::new(storage);
-        let input = DeleteImageInput { model_id };
-
-        let result = use_case.execute(input, &mut uow).await;
-        assert!(result.is_ok());
-        assert!(!webp_path.exists());
     }
 }

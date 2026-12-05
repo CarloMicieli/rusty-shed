@@ -1,7 +1,7 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::sellers::application::seller_view::SellerView;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_id::SellerId;
+use crate::sellers::domain::views::SellerView;
 
 /// Repository trait for managing sellers in the data store.
 #[cfg_attr(test, mockall::automock)]
