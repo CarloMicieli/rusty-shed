@@ -1,5 +1,6 @@
-use crate::cloud_backup::domain::{CloudBackupError, GoogleConnection};
-use crate::cloud_backup::infrastructure::{DriveFile, OAuthTokens, UploadedFile};
+use crate::cloud_backup::domain::{
+    CloudBackupError, DriveFile, GoogleConnection, OAuthTokens, UploadedFile,
+};
 /// Port definitions for Cloud Backup application layer.
 ///
 /// These traits define the abstraction boundaries between application and infrastructure.

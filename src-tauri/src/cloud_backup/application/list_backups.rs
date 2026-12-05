@@ -1,9 +1,9 @@
 use crate::cloud_backup::application::ports::CloudBackupStoragePort;
+use crate::cloud_backup::domain::DriveFile;
 use crate::cloud_backup::domain::{
     Result,
     dtos::{BackupListItem, BackupListResponse, ListBackupsArgs},
 };
-use crate::cloud_backup::infrastructure::DriveFile;
 use chrono::DateTime;
 use std::sync::Arc;
 
@@ -88,7 +88,6 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cloud_backup::infrastructure::DriveFile;
     use serde_json::json;
 
     #[test]

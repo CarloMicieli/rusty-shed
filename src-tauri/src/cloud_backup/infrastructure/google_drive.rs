@@ -974,35 +974,7 @@ fn parse_drive_files_response(body: &str) -> Result<Vec<DriveFile>> {
     Ok(files)
 }
 
-/// Represents a file from Google Drive
-///
-/// Contains metadata about a file retrieved from the Drive API.
-#[derive(Debug, Clone)]
-pub struct DriveFile {
-    /// Unique Google Drive file ID
-    pub id: String,
-    /// File display name
-    pub name: String,
-    /// File size in bytes
-    pub size: u64,
-    /// Last modified time in RFC3339 format
-    pub modified_time: Option<String>,
-    /// Custom app properties stored with the file
-    pub app_properties: Option<serde_json::Map<String, serde_json::Value>>,
-}
-
-/// Represents an uploaded file
-///
-/// Returned after successfully uploading a file to Google Drive.
-#[derive(Debug, Clone)]
-pub struct UploadedFile {
-    /// Unique Google Drive file ID
-    pub id: String,
-    /// File name in Drive
-    pub name: String,
-    /// File size in bytes
-    pub size: u64,
-}
+pub use crate::cloud_backup::domain::{DriveFile, UploadedFile};
 
 #[cfg(test)]
 mod tests {

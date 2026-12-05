@@ -60,14 +60,14 @@ mod tests {
 
         async fn store_tokens(
             &self,
-            _tokens: &crate::cloud_backup::infrastructure::OAuthTokens,
+            _tokens: &crate::cloud_backup::domain::OAuthTokens,
         ) -> Result<()> {
             Ok(())
         }
 
         async fn retrieve_tokens(
             &self,
-        ) -> Result<Option<crate::cloud_backup::infrastructure::OAuthTokens>> {
+        ) -> Result<Option<crate::cloud_backup::domain::OAuthTokens>> {
             Ok(None)
         }
 
@@ -82,7 +82,7 @@ mod tests {
         async fn refresh_token(
             &self,
             _refresh_token: &str,
-        ) -> Result<crate::cloud_backup::infrastructure::OAuthTokens> {
+        ) -> Result<crate::cloud_backup::domain::OAuthTokens> {
             Err(CloudBackupError::NotImplemented)
         }
 

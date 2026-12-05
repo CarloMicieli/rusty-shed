@@ -168,8 +168,8 @@ async fn replace_database(db_path: &Path, data: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cloud_backup::domain::UploadedFile;
     use crate::cloud_backup::domain::dtos::RestoreBackupArgs;
-    use crate::cloud_backup::infrastructure::UploadedFile;
     use async_trait::async_trait;
     use std::io::Write;
     use std::sync::Arc;
@@ -202,7 +202,7 @@ mod tests {
         async fn list_files(
             &self,
             _folder_id: &str,
-        ) -> Result<Vec<crate::cloud_backup::infrastructure::DriveFile>> {
+        ) -> Result<Vec<crate::cloud_backup::domain::DriveFile>> {
             Ok(Vec::new())
         }
 
