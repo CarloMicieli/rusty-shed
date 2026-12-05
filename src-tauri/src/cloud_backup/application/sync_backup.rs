@@ -146,13 +146,7 @@ pub async fn sync_backup<
         return Err(CloudBackupError::OfflineError);
     }
 
-    sync_backup_core(
-        db_path,
-        storage_port,
-        record_count_fn,
-        schema_version_fn,
-    )
-    .await
+    sync_backup_core(db_path, storage_port, record_count_fn, schema_version_fn).await
 }
 
 async fn sync_backup_core<
@@ -280,9 +274,9 @@ fn compress_database(data: &[u8]) -> Result<Vec<u8>> {
     encoder
         .write_all(data)
         .map_err(|e| CloudBackupError::CompressionError(format!("Failed to compress: {}", e)))?;
-    encoder
-        .finish()
-        .map_err(|e| CloudBackupError::CompressionError(format!("Failed to finish compression: {}", e)))
+    encoder.finish().map_err(|e| {
+        CloudBackupError::CompressionError(format!("Failed to finish compression: {}", e))
+    })
 }
 
 /// Format bytes to human-readable string

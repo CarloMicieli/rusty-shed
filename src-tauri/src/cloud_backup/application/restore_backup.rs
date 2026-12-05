@@ -1,8 +1,8 @@
 use crate::cloud_backup::application::operation_lock::{OperationType, try_acquire_lock};
+use crate::cloud_backup::application::ports::CloudBackupStoragePort;
 use crate::cloud_backup::domain::{
     CloudBackupError, RestoreCompleteEvent, Result, dtos::RestoreBackupArgs,
 };
-use crate::cloud_backup::application::ports::CloudBackupStoragePort;
 use chrono::Utc;
 use flate2::read::GzDecoder;
 use std::future::Future;
@@ -309,5 +309,3 @@ mod tests {
         assert!(matches!(err, CloudBackupError::OfflineError));
     }
 }
-    let compressed_data = drive_client.download_file(&backup_id).await?;
-

@@ -53,7 +53,9 @@ where
         .unwrap_or("rusty-shed-export.zip");
 
     // Create archive
-    let created_path = repo.create_archive(dest_dir, &manifest, media_files, filename).await?;
+    let created_path = repo
+        .create_archive(dest_dir, &manifest, media_files, filename)
+        .await?;
 
     let file_size = tokio::fs::metadata(&created_path).await?.len();
 

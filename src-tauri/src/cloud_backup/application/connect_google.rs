@@ -1,5 +1,5 @@
-use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse};
 use crate::cloud_backup::application::ports::GoogleOAuthPort;
+use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::oneshot;

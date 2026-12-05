@@ -2,15 +2,14 @@
 ///
 /// These adapters wrap the existing infrastructure implementations
 /// to provide clean port-based dependencies for the application layer.
-
 use crate::cloud_backup::application::ports::*;
 use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse, GoogleConnection};
 use crate::cloud_backup::infrastructure::{
     DriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
 };
 use async_trait::async_trait;
-use std::sync::Arc;
 use serde_json::Value;
+use std::sync::Arc;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
 
@@ -77,7 +76,9 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
     async fn refresh_token(&self, refresh_token: &str) -> Result<OAuthTokens> {
         // Email parameter can be obtained from storage or passed differently
         let key = "primary";
-        self.oauth_service.refresh_token_with_refresh_token(refresh_token).await
+        self.oauth_service
+            .refresh_token_with_refresh_token(refresh_token)
+            .await
     }
 
     fn get_stored_email(&self) -> Result<Option<String>> {

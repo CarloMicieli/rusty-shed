@@ -1,5 +1,5 @@
-use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse};
 use crate::cloud_backup::application::ports::GoogleOAuthPort;
+use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse};
 use std::sync::Arc;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
@@ -58,11 +58,16 @@ mod tests {
             Err(CloudBackupError::NotImplemented)
         }
 
-        async fn store_tokens(&self, _tokens: &crate::cloud_backup::infrastructure::OAuthTokens) -> Result<()> {
+        async fn store_tokens(
+            &self,
+            _tokens: &crate::cloud_backup::infrastructure::OAuthTokens,
+        ) -> Result<()> {
             Ok(())
         }
 
-        async fn retrieve_tokens(&self) -> Result<Option<crate::cloud_backup::infrastructure::OAuthTokens>> {
+        async fn retrieve_tokens(
+            &self,
+        ) -> Result<Option<crate::cloud_backup::infrastructure::OAuthTokens>> {
             Ok(None)
         }
 
@@ -74,7 +79,10 @@ mod tests {
             Ok(self.has_valid)
         }
 
-        async fn refresh_token(&self, _refresh_token: &str) -> Result<crate::cloud_backup::infrastructure::OAuthTokens> {
+        async fn refresh_token(
+            &self,
+            _refresh_token: &str,
+        ) -> Result<crate::cloud_backup::infrastructure::OAuthTokens> {
             Err(CloudBackupError::NotImplemented)
         }
 
