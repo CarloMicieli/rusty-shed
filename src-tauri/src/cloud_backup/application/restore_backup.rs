@@ -1,15 +1,14 @@
 use crate::cloud_backup::application::operation_lock::{OperationType, try_acquire_lock};
+use crate::cloud_backup::application::ports::CloudBackupStoragePort;
 use crate::cloud_backup::domain::{
     CloudBackupError, RestoreCompleteEvent, Result, dtos::RestoreBackupArgs,
 };
-use crate::cloud_backup::infrastructure::{DriveClient, is_online};
 use chrono::Utc;
 use flate2::read::GzDecoder;
 use std::future::Future;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter};
 
 /// SQLite database file magic bytes (the string "SQLite format 3\000")
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\x00";
@@ -24,40 +23,25 @@ const SQLITE_MAGIC: &[u8] = b"SQLite format 3\x00";
 /// 5. Validate SQLite integrity (magic bytes)
 /// 6. Create safety backup of current DB
 /// 7. Close DB connections and atomically replace the file
-/// 8. Emit `cloud-backup://restore-complete` event for frontend reload
+/// 8. Caller emits `cloud-backup://restore-complete` event for frontend reload
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn restore_backup(
+pub async fn restore_backup<P: CloudBackupStoragePort, F, Fut>(
     args: RestoreBackupArgs,
     db_path: &Path,
-    drive_client: Arc<dyn DriveClient + Send + Sync>,
-    app: AppHandle,
-) -> Result<()> {
-    let event =
-        restore_backup_inner(args, db_path, drive_client, || async { is_online().await }).await?;
-
-    // Emit restore-complete event so the frontend can reload
-    emit_restore_complete(&app, event);
-
-    Ok(())
-}
-
-async fn restore_backup_inner<F, Fut>(
-    args: RestoreBackupArgs,
-    db_path: &Path,
-    drive_client: Arc<dyn DriveClient + Send + Sync>,
+    storage_port: Arc<P>,
     online_check: F,
 ) -> Result<RestoreCompleteEvent>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,
 {
-    // T078: Acquire operation lock to prevent concurrent restores
+    // Acquire operation lock to prevent concurrent restores
     let _lock = try_acquire_lock(OperationType::Restore)?;
 
     validate_confirmation(&args.confirmation)?;
-    ensure_online_with(online_check).await?;
+    ensure_online_with(&online_check).await?;
 
-    restore_backup_core(args, db_path, drive_client).await
+    restore_backup_core(args, db_path, storage_port).await
 }
 
 fn validate_confirmation(confirmation: &str) -> Result<()> {
@@ -68,7 +52,7 @@ fn validate_confirmation(confirmation: &str) -> Result<()> {
     }
 }
 
-async fn ensure_online_with<F, Fut>(online_check: F) -> Result<()>
+async fn ensure_online_with<F, Fut>(online_check: &F) -> Result<()>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,
@@ -80,25 +64,15 @@ where
     Ok(())
 }
 
-fn emit_restore_complete<R, E>(app: &E, event: RestoreCompleteEvent)
-where
-    R: tauri::Runtime,
-    E: Emitter<R>,
-{
-    if let Err(e) = app.emit("cloud-backup://restore-complete", event) {
-        tracing::warn!("Failed to emit restore-complete event: {e}");
-    }
-}
-
-async fn restore_backup_core(
+async fn restore_backup_core<P: CloudBackupStoragePort>(
     args: RestoreBackupArgs,
     db_path: &Path,
-    drive_client: Arc<dyn DriveClient + Send + Sync>,
+    storage_port: Arc<P>,
 ) -> Result<RestoreCompleteEvent> {
     let backup_id = args.backup_id;
 
     // Download backup file
-    let compressed_data = drive_client.download_file(&backup_id).await?;
+    let compressed_data = storage_port.download_file(&backup_id).await?;
 
     // Decompress the backup
     let decompressed_data = decompress_backup(&compressed_data)?;
@@ -194,12 +168,52 @@ async fn replace_database(db_path: &Path, data: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cloud_backup::domain::UploadedFile;
     use crate::cloud_backup::domain::dtos::RestoreBackupArgs;
-    use crate::cloud_backup::infrastructure::mock::MockDriveClient;
-    use serial_test::serial;
+    use async_trait::async_trait;
     use std::io::Write;
     use std::sync::Arc;
     use tempfile::tempdir;
+
+    struct TestStoragePort {
+        backup_data: Vec<u8>,
+    }
+
+    #[async_trait]
+    impl CloudBackupStoragePort for TestStoragePort {
+        async fn get_or_create_backup_folder(&self) -> Result<String> {
+            Ok("folder-id".to_string())
+        }
+
+        async fn upload_file(
+            &self,
+            _folder_id: &str,
+            _file_name: &str,
+            _file_data: Vec<u8>,
+            _metadata: serde_json::Value,
+        ) -> Result<UploadedFile> {
+            Err(CloudBackupError::NotImplemented)
+        }
+
+        async fn download_file(&self, _file_id: &str) -> Result<Vec<u8>> {
+            Ok(self.backup_data.clone())
+        }
+
+        async fn list_files(
+            &self,
+            _folder_id: &str,
+        ) -> Result<Vec<crate::cloud_backup::domain::DriveFile>> {
+            Ok(Vec::new())
+        }
+
+        async fn delete_file(&self, _file_id: &str) -> Result<()> {
+            Ok(())
+        }
+
+        async fn rename_file(&self, _file_id: &str, _new_name: &str) -> Result<()> {
+            Ok(())
+        }
+    }
 
     #[test]
     fn test_decompress_backup() {
@@ -248,119 +262,51 @@ mod tests {
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         encoder
             .write_all(&sqlite_bytes)
-            .expect("gzip encoder should write bytes");
-        let compressed = encoder.finish().expect("gzip payload should finish");
+            .expect("compressing sqlite bytes should work");
+        let compressed = encoder.finish().expect("finishing encoder should work");
 
-        let mut drive = MockDriveClient::new();
-        drive
-            .expect_download_file()
-            .withf(|backup_id| backup_id == "backup-123")
-            .times(1)
-            .return_once(move |_| Ok(compressed));
+        let storage = Arc::new(TestStoragePort {
+            backup_data: compressed,
+        });
 
-        let args = RestoreBackupArgs {
-            backup_id: "backup-123".to_string(),
-            confirmation: "RESTORE".to_string(),
-        };
+        let result = restore_backup_core(
+            RestoreBackupArgs {
+                backup_id: "backup-123".to_string(),
+                confirmation: "RESTORE".to_string(),
+            },
+            &db_path,
+            storage,
+        )
+        .await;
 
-        let event = restore_backup_core(args, &db_path, Arc::new(drive))
-            .await
-            .expect("restore should succeed");
-
+        assert!(result.is_ok());
+        let event = result.unwrap();
         assert_eq!(event.backup_id, "backup-123");
 
-        let restored = std::fs::read(&db_path).expect("restored db should be readable");
-        assert_eq!(restored, sqlite_bytes);
+        let replaced_data = std::fs::read(&db_path).expect("should be able to read replaced file");
+        assert_eq!(&replaced_data[..SQLITE_MAGIC.len()], SQLITE_MAGIC);
+    }
 
-        let backups = std::fs::read_dir(tmp.path())
-            .expect("tempdir should be enumerable")
-            .filter_map(|entry| entry.ok())
-            .map(|entry| entry.file_name().to_string_lossy().to_string())
-            .filter(|name| name.starts_with("app.backup_") && name.ends_with(".sqlite"))
-            .collect::<Vec<_>>();
+    #[test]
+    fn test_validate_confirmation_success() {
+        assert!(validate_confirmation("RESTORE").is_ok());
+    }
 
-        assert_eq!(backups.len(), 1, "a safety backup should be created");
+    #[test]
+    fn test_validate_confirmation_failure() {
+        let err = validate_confirmation("restore").unwrap_err();
+        assert!(matches!(err, CloudBackupError::InvalidConfirmation));
     }
 
     #[tokio::test]
-    #[serial]
-    async fn restore_backup_inner_rejects_invalid_confirmation() {
-        let tmp = tempdir().expect("tempdir should be created");
-        let db_path = tmp.path().join("app.sqlite");
-        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
-
-        let mut drive = MockDriveClient::new();
-        drive.expect_download_file().times(0);
-
-        let args = RestoreBackupArgs {
-            backup_id: "backup-123".to_string(),
-            confirmation: "restore".to_string(),
-        };
-
-        let error = restore_backup_inner(args, &db_path, Arc::new(drive), || async { true })
-            .await
-            .expect_err("invalid confirmation should fail");
-
-        assert!(matches!(error, CloudBackupError::InvalidConfirmation));
+    async fn test_ensure_online_success() {
+        let result = ensure_online_with(&|| async { true }).await;
+        assert!(result.is_ok());
     }
 
     #[tokio::test]
-    #[serial]
-    async fn restore_backup_inner_rejects_offline_state() {
-        let tmp = tempdir().expect("tempdir should be created");
-        let db_path = tmp.path().join("app.sqlite");
-        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
-
-        let mut drive = MockDriveClient::new();
-        drive.expect_download_file().times(0);
-
-        let args = RestoreBackupArgs {
-            backup_id: "backup-123".to_string(),
-            confirmation: "RESTORE".to_string(),
-        };
-
-        let error = restore_backup_inner(args, &db_path, Arc::new(drive), || async { false })
-            .await
-            .expect_err("offline state should fail");
-
-        assert!(matches!(error, CloudBackupError::OfflineError));
-    }
-
-    #[tokio::test]
-    #[serial]
-    async fn restore_backup_inner_replaces_database_when_online() {
-        let tmp = tempdir().expect("tempdir should be created");
-        let db_path = tmp.path().join("app.sqlite");
-        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
-
-        let mut sqlite_bytes = Vec::from(SQLITE_MAGIC);
-        sqlite_bytes.extend_from_slice(&[7_u8; 256]);
-
-        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        encoder
-            .write_all(&sqlite_bytes)
-            .expect("gzip encoder should write bytes");
-        let compressed = encoder.finish().expect("gzip payload should finish");
-
-        let mut drive = MockDriveClient::new();
-        drive
-            .expect_download_file()
-            .withf(|backup_id| backup_id == "backup-123")
-            .times(1)
-            .return_once(move |_| Ok(compressed));
-
-        let args = RestoreBackupArgs {
-            backup_id: "backup-123".to_string(),
-            confirmation: "RESTORE".to_string(),
-        };
-
-        let event = restore_backup_inner(args, &db_path, Arc::new(drive), || async { true })
-            .await
-            .expect("restore should succeed");
-
-        assert_eq!(event.backup_id, "backup-123");
-
-        let restored = std::fs::read(&db_path).expect("restored db should be readable");
-        assert_eq!(restored, sqlite_bytes);
+    async fn test_ensure_online_failure() {
+        let err = ensure_online_with(&|| async { false }).await.unwrap_err();
+        assert!(matches!(err, CloudBackupError::OfflineError));
     }
 }

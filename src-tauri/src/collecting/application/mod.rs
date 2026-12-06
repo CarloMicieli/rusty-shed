@@ -9,6 +9,7 @@ mod sell_collection_item;
 mod testing;
 mod update_collection_item;
 
+pub use crate::collecting::domain::RemoveCollectionItemInput;
 pub use add_collection_item::AddCollectionItem;
 pub use add_collection_item::AddCollectionItemInput;
 pub use get_collection::GetCollection;
@@ -19,7 +20,6 @@ pub use record_acquisition::AcquisitionItemInput;
 pub use record_acquisition::RecordAcquisition;
 pub use record_acquisition::RecordAcquisitionInput;
 pub use remove_collection_item::RemoveCollectionItem;
-pub use remove_collection_item::RemoveCollectionItemInput;
 pub use sell_collection_item::SellCollectionItem;
 pub use sell_collection_item::SellCollectionItemInput;
 pub use update_collection_item::UpdateCollectionItem;

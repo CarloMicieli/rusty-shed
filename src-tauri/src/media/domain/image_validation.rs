@@ -131,12 +131,15 @@ pub enum ValidationError {
     #[error("Corrupted or invalid image file")]
     CorruptedImage,
 
+    #[error("Invalid image dimensions")]
+    InvalidDimensions { width: u32, height: u32 },
+
     #[error("IO error: {0}")]
     IoError(String),
 }
 
 /// Storage errors for file operations
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum StorageError {
     #[error("Failed to create storage directory: {0}")]
     DirectoryCreation(String),
@@ -150,8 +153,14 @@ pub enum StorageError {
     #[error("Failed to delete file: {0}")]
     DeleteFailed(String),
 
+    #[error("Failed to read file: {0}")]
+    ReadFailed(String),
+
     #[error("File not found: {0}")]
     FileNotFound(String),
+
+    #[error("Validation failed: {0}")]
+    ValidationFailed(String),
 
     #[error("IO error: {0}")]
     IoError(String),

@@ -1,5 +1,4 @@
-use crate::core::infrastructure::error::CommandError;
-use crate::core::infrastructure::tracing::RecordTraceErrExt;
+use crate::core::domain::domain_error::DomainError;
 use crate::tracks_inventory::application::DeleteTrackProductTranslationInput;
 use crate::tracks_inventory::domain::TrackProductUowExt;
 
@@ -8,16 +7,19 @@ pub struct DeleteTrackProductTranslationUseCase;
 
 impl DeleteTrackProductTranslationUseCase {
     /// Executes the use case to delete one translation row.
+    ///
+    /// # Returns
+    /// Ok(()) on success, or a domain error if deletion fails.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute(
         uow: &mut impl TrackProductUowExt,
         input: DeleteTrackProductTranslationInput,
-    ) -> Result<(), CommandError> {
+    ) -> Result<(), DomainError> {
         let mut repo = uow.track_products_repo();
 
         repo.delete_translation(&input.track_id, input.lang).await?;
 
-        Ok(()).record_trace_err()
+        Ok(())
     }
 }
 
@@ -73,7 +75,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_error_to_command_error() {
+    async fn execute_maps_repository_error_to_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();
@@ -90,7 +92,7 @@ mod tests {
         let result = DeleteTrackProductTranslationUseCase::execute(&mut uow, input).await;
 
         assert!(
-            matches!(result, Err(CommandError::DatabaseError { message: ref msg, .. }) if msg.contains("db delete failed")),
+            matches!(result, Err(DomainError::Infrastructure { message: ref msg, .. }) if msg.contains("db delete failed")),
             "{result:?}"
         );
     }

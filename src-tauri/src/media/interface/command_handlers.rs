@@ -6,7 +6,7 @@ use crate::media::application::{
 };
 use crate::media::domain::ImageError;
 use crate::media::domain::image_validation::{StorageError, ValidationError};
-use crate::media::infrastructure::FileStorage;
+use crate::media::infrastructure::FileStoragePortImpl;
 use crate::media::interface::RailwayModelImageResponse;
 use crate::state::AppState;
 use garde::Validate;
@@ -24,25 +24,19 @@ pub async fn get_railway_model_image_inner(
     );
 
     let models_dir = state.models_dir();
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
     let use_case = GetRailwayModelImage;
 
-    match use_case.execute(&railway_model_id, models_dir).await {
+    match use_case
+        .execute(&railway_model_id, models_dir, &storage)
+        .await
+    {
         Ok(image) => {
-            debug!(
-                "Found image for model {}: {:?}",
-                railway_model_id.as_ref(),
-                image.path()
-            );
+            debug!("Found image for model: {}", railway_model_id.as_ref());
 
-            let path_str = image
-                .path()
-                .to_str()
-                .ok_or_else(|| {
-                    CommandError::unknown("Failed to convert path to string".to_string())
-                })?
-                .to_string();
-
-            Ok(RailwayModelImageResponse::with_image(path_str))
+            Ok(RailwayModelImageResponse::with_image(
+                image.path().to_string_lossy().to_string(),
+            ))
         }
         Err(ImageError::NotFound(_)) => {
             warn!(
@@ -168,10 +162,10 @@ pub async fn upload_model_image_inner(
         CommandError::business_rule(err_msg)
     })?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
     debug!("Using models directory: {:?}", models_dir);
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = UploadModelImage::new(storage);
@@ -239,9 +233,9 @@ pub async fn upload_model_image_bytes_inner(
     let model_id = RailwayModelId::try_from(args.model_id.as_str())
         .map_err(|e| CommandError::business_rule(format!("Invalid model ID: {}", e)))?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = UploadModelImageBytes::new(storage);
@@ -303,9 +297,9 @@ pub async fn delete_model_image_inner(
     let model_id = RailwayModelId::try_from(args.model_id.as_str())
         .map_err(|e| CommandError::business_rule(format!("Invalid model ID: {}", e)))?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = DeleteModelImage::new(storage);
@@ -430,6 +424,10 @@ fn map_validation_error_message(err: &ValidationError) -> String {
             format
         ),
         ValidationError::CorruptedImage => "Image file is corrupted or invalid".to_string(),
+        ValidationError::InvalidDimensions { width, height } => format!(
+            "Image dimensions ({}x{}) are invalid or not supported",
+            width, height
+        ),
         ValidationError::IoError(_) => {
             unreachable!("io errors are handled in map_validation_error")
         }
@@ -451,7 +449,13 @@ fn map_storage_error(err: StorageError) -> CommandError {
         StorageError::DeleteFailed(msg) => {
             CommandError::unknown(format!("Failed to delete file: {}", msg))
         }
+        StorageError::ReadFailed(msg) => {
+            CommandError::unknown(format!("Failed to read file: {}", msg))
+        }
         StorageError::FileNotFound(msg) => CommandError::not_found(msg),
+        StorageError::ValidationFailed(msg) => {
+            CommandError::unknown(format!("Validation failed: {}", msg))
+        }
         StorageError::IoError(msg) => CommandError::unknown(msg),
     }
 }

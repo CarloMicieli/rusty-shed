@@ -1,5 +1,5 @@
-use crate::collecting::application::RemoveCollectionItemInput;
 use crate::collecting::domain::CollectionSummary;
+use crate::collecting::domain::RemoveCollectionItemInput;
 use crate::collecting::domain::collection_events::OwnedRollingStockIds;
 use crate::collecting::domain::{
     CollectionEvent, CollectionId, CollectionItemId, OwnedRollingStock, OwnedRollingStockId,

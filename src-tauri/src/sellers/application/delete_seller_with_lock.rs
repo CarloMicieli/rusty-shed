@@ -1,46 +1,33 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::core::infrastructure::usage_queries::canonical_party_usage_count;
+use crate::sellers::application::ports::SellerDeletionPort;
 use crate::sellers::domain::seller_id::SellerId;
 
 /// Guard use case that validates whether a seller can be safely deleted.
-pub struct DeleteSellerWithLock;
+///
+/// This use case is generic over a `SellerDeletionPort` implementation,
+/// allowing it to remain decoupled from infrastructure concerns.
+/// The port handles all database operations and constraint validation.
+pub struct DeleteSellerWithLock<P: SellerDeletionPort> {
+    port: P,
+}
 
-impl DeleteSellerWithLock {
+impl<P: SellerDeletionPort> DeleteSellerWithLock<P> {
+    /// Constructs a new instance with the given deletion port.
+    pub fn new(port: P) -> Self {
+        Self { port }
+    }
+
     /// Ensures that the seller exists, is not protected, and is not referenced by other
     /// entities.
-    pub async fn ensure_deletable(
-        executor: &mut sqlx::SqliteConnection,
-        id: &SellerId,
-    ) -> Result<(), DomainError> {
-        let is_seeded = sqlx::query_scalar::<_, i64>(
-            r#"SELECT is_system_seeded FROM sellers WHERE id = ?1 LIMIT 1"#,
-        )
-        .bind(id.as_ref())
-        .fetch_optional(&mut *executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?
-        .ok_or_else(|| DomainError::NotFound {
-            id: crate::core::domain::ErrorId::generate(),
-            resource: "Seller".to_string(),
-            identifier: id.to_string(),
-        })?;
-
-        if is_seeded != 0 {
-            return Err(DomainError::business_rule(
-                "Protected entity cannot be deleted".to_string(),
-            ));
-        }
-
-        let usage_count = canonical_party_usage_count(&mut *executor, id.as_ref())
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-        if usage_count > 0 {
-            return Err(DomainError::business_rule(format!(
-                "Entity is still in use ({usage_count})"
-            )));
-        }
-
-        Ok(())
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The identifier of the seller to validate
+    ///
+    /// # Errors
+    ///
+    /// Returns `DomainError` if validation fails (seller not found, protected, or in use).
+    pub async fn ensure_deletable(&mut self, id: &SellerId) -> Result<(), DomainError> {
+        self.port.ensure_seller_deletable(id).await
     }
 }
