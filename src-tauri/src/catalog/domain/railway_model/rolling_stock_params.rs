@@ -1,11 +1,11 @@
-use crate::catalog::application::{
-    CouplingInput, CreateRollingStockInput, LengthOverBuffersInput, TechnicalSpecificationsInput,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     Control, Coupling, CouplingSocket, DccInterface, ElectricMultipleUnitType, FreightCarType,
     LengthOverBuffers, LocomotiveType, PassengerCarType, Radius, RailcarType, ServiceLevel,
     TechnicalSpecifications,
+};
+use crate::catalog::domain::railway_model::{
+    CouplingInput, CreateRollingStockInput, LengthOverBuffersInput, TechnicalSpecificationsInput,
 };
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::validation::ValidationContext;

@@ -1,5 +1,5 @@
+use crate::data_management::application::ports::PackageManipulationPort;
 use crate::data_management::domain::{ArchiveFormat, ManifestDto, RecordCounts, ValidationError};
-use crate::data_management::infrastructure::{ArchiveExtractor, Normalizer, SchemaValidator};
 use serde_json::Value;
 use std::path::Path;
 
@@ -13,22 +13,24 @@ use std::path::Path;
 pub struct ValidatePackageUseCase;
 
 impl ValidatePackageUseCase {
-    /// Validate a package archive.
+    /// Validate a package archive using a package manipulation port.
     ///
     /// # Arguments
+    /// * `port` - Port for package manipulation operations
     /// * `package_path` - Absolute path to the .zip or .tar.gz file
     ///
     /// # Returns
-    /// A tuple of (archive_format, manifest, record_counts, validation_errors)
+    /// A tuple of (archive_format, manifest, record_counts)
     ///
     /// # Errors
     /// Returns `Err(ValidationError)` if archive cannot be read or manifest is missing.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute(
+        port: &dyn PackageManipulationPort,
         package_path: &Path,
     ) -> Result<(ArchiveFormat, ManifestDto, RecordCounts), ValidationError> {
         // Extract manifest JSON from archive
-        let manifest_bytes = ArchiveExtractor::extract_manifest(package_path).map_err(|e| {
+        let manifest_bytes = port.extract_manifest(package_path).await.map_err(|e| {
             ValidationError::new(
                 "archive",
                 "archive_error",
@@ -55,18 +57,16 @@ impl ValidatePackageUseCase {
 
         // Normalize old-format enum values (SCREAMING_SNAKE_CASE → schema canonical)
         // so archives exported before the normalization fix can still be imported.
-        Normalizer::normalize_manifest(&mut manifest_value);
-
-        // Validate against schema
-        let validator = SchemaValidator::new().map_err(|e| {
+        port.normalize_manifest(&mut manifest_value).map_err(|e| {
             ValidationError::new(
-                "schema",
-                "schema_load_error",
-                format!("Schema validation setup failed: {}", e),
+                "manifest",
+                "normalization_error",
+                format!("Failed to normalize manifest: {}", e),
             )
         })?;
 
-        validator.validate(&manifest_value).map_err(|e| {
+        // Validate against schema
+        port.validate_manifest(&manifest_value).await.map_err(|e| {
             ValidationError::new(
                 "manifest",
                 "schema_validation_error",

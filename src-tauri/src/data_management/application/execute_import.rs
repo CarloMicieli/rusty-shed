@@ -54,8 +54,8 @@ impl ExecuteImportUseCase {
 mod tests {
     use super::*;
     use crate::data_management::application::ports::{AllDuplicates, PersistResult};
+    use crate::data_management::domain::DuplicateCheckResult;
     use crate::data_management::domain::{ArchiveFormat, DataContainerDto, RecordCounts};
-    use crate::data_management::infrastructure::DuplicateCheckResult;
     use async_trait::async_trait;
 
     struct FakeImportRepository;

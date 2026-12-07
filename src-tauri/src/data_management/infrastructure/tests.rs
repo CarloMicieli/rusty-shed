@@ -14,7 +14,9 @@ mod roundtrip {
     use crate::data_management::application::execute_export::export_to_archive;
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::data_management::domain::{ExportEntitySelection, ImportResult, ImportSession};
-    use crate::data_management::infrastructure::SqliteImportRepository;
+    use crate::data_management::infrastructure::{
+        InfrastructurePackageManipulation, SqliteImportRepository,
+    };
     use std::path::Path;
     use std::sync::Arc;
 
@@ -324,9 +326,11 @@ mod roundtrip {
         archive_path: &Path,
         import_media_dir: &Path,
     ) -> ImportResult {
-        let (format, manifest, _counts) = ValidatePackageUseCase::execute(archive_path)
-            .await
-            .expect("ValidatePackageUseCase should succeed");
+        let package_port = InfrastructurePackageManipulation;
+        let (format, manifest, _counts) =
+            ValidatePackageUseCase::execute(&package_port, archive_path)
+                .await
+                .expect("ValidatePackageUseCase should succeed");
 
         let repo = SqliteImportRepository::new(import_pool.clone());
         let use_case = ExecuteImportUseCase::new(Arc::new(repo));

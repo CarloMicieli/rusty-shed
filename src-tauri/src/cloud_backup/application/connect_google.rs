@@ -1,8 +1,7 @@
+use crate::cloud_backup::application::ports::GoogleOAuthPort;
 use crate::cloud_backup::domain::{CloudBackupError, ConnectionStatusResponse};
-use crate::cloud_backup::infrastructure::OAuthService;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::AppHandle;
 use tokio::sync::oneshot;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
@@ -23,9 +22,8 @@ fn extract_auth_code(url: &str) -> Option<String> {
 /// On desktop this starts a localhost callback server via `tauri-plugin-oauth`
 /// to receive the authorization code after the user grants consent in the browser.
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn connect_google(
-    app: AppHandle,
-    oauth_service: Arc<OAuthService>,
+pub async fn connect_google<P: GoogleOAuthPort>(
+    oauth_port: Arc<P>,
 ) -> Result<ConnectionStatusResponse> {
     // Create oneshot channel — the OAuth callback will send the auth code here.
     let (tx, rx) = oneshot::channel::<Result<String>>();
@@ -67,11 +65,10 @@ pub async fn connect_google(
     };
 
     // Build the authorization URL with the dynamic redirect URI.
-    let (auth_url, pkce_verifier, _csrf_token) = oauth_service.start_oauth_flow(&redirect_uri)?;
+    let (auth_url, pkce_verifier, _csrf_token) = oauth_port.start_oauth_flow(&redirect_uri)?;
 
     // Open the user's browser.
     let _ = tauri_plugin_opener::open_url(&auth_url, None::<&str>);
-    let _ = &app; // ensure app is used (needed for Android path)
 
     // Wait for the callback with a 5-minute timeout.
     let auth_code = tokio::select! {
@@ -84,7 +81,7 @@ pub async fn connect_google(
     };
 
     // Exchange the authorization code for tokens and fetch the user email.
-    let connection = oauth_service
+    let connection = oauth_port
         .complete_oauth_flow(auth_code, pkce_verifier, &redirect_uri)
         .await?;
 

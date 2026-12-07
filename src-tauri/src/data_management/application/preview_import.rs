@@ -1,6 +1,5 @@
-use crate::data_management::application::ports::ImportRepository;
+use crate::data_management::application::ports::{ImportRepository, PackageManipulationPort};
 use crate::data_management::domain::{ImportPreview, ImportWarning, RecordCounts};
-use crate::data_management::infrastructure::{ArchiveExtractor, SchemaValidator};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
@@ -11,19 +10,17 @@ use std::sync::Arc;
 /// This shows users what will be imported, identifies duplicates, and reports validation issues.
 pub struct PreviewImportUseCase {
     repo: Arc<dyn ImportRepository>,
-    /// Schema validator constructed once to avoid re-parsing the embedded JSON schema per request.
-    schema_validator: SchemaValidator,
+    /// Port for package manipulation operations (archive I/O, schema validation).
+    pkg_port: Arc<dyn PackageManipulationPort>,
 }
 
 impl PreviewImportUseCase {
     /// Create a new preview import use case.
-    pub fn new(repo: Arc<dyn ImportRepository>) -> Result<Self, PreviewImportError> {
-        let schema_validator =
-            SchemaValidator::new().map_err(|e| PreviewImportError::SchemaLoad(e.to_string()))?;
-        Ok(Self {
-            repo,
-            schema_validator,
-        })
+    pub fn new(
+        repo: Arc<dyn ImportRepository>,
+        pkg_port: Arc<dyn PackageManipulationPort>,
+    ) -> Result<Self, PreviewImportError> {
+        Ok(Self { repo, pkg_port })
     }
 
     /// Generate a preview of what would be imported from the manifest.
@@ -40,17 +37,11 @@ impl PreviewImportUseCase {
         manifest_json: Value,
         archive_path: Option<&Path>,
     ) -> Result<ImportPreview, PreviewImportError> {
-        let validation_errors = match self.schema_validator.validate_detailed(&manifest_json) {
-            Ok(_) => Vec::new(),
-            Err(errors) => errors,
-        };
-
-        // If there are validation errors, return early with can_import = false
-        if !validation_errors.is_empty() {
-            let mut preview = ImportPreview::new();
-            preview.errors = validation_errors;
-            return Ok(preview);
-        }
+        // Validate against schema
+        self.pkg_port
+            .validate_manifest(&manifest_json)
+            .await
+            .map_err(|e| PreviewImportError::SchemaValidation(e.to_string()))?;
 
         // Deserialize manifest
         let manifest: crate::data_management::domain::ManifestDto =
@@ -141,7 +132,7 @@ impl PreviewImportUseCase {
 
         // Check for missing images if archive path is provided
         if let Some(path) = archive_path {
-            let image_warnings = Self::check_missing_images(path, &manifest).await?;
+            let image_warnings = self.check_missing_images(path, &manifest).await?;
             preview.warnings.extend(image_warnings);
         }
 
@@ -150,11 +141,14 @@ impl PreviewImportUseCase {
 
     /// Check for missing images referenced in the manifest.
     async fn check_missing_images(
+        &self,
         archive_path: &Path,
         manifest: &crate::data_management::domain::ManifestDto,
     ) -> Result<Vec<ImportWarning>, PreviewImportError> {
-        // List all files in the archive via spawn_blocking to avoid blocking the async runtime
-        let archive_files = ArchiveExtractor::list_files_async(archive_path.to_path_buf())
+        // List all files in the archive
+        let archive_files = self
+            .pkg_port
+            .list_archive_files(archive_path)
             .await
             .map_err(|e| {
                 PreviewImportError::Archive(format!("Failed to list archive files: {}", e))
@@ -165,7 +159,11 @@ impl PreviewImportUseCase {
         // Build a set of archive file paths for O(1) lookup
         let archive_file_set: HashSet<String> = archive_files.into_iter().collect();
 
-        Ok(build_image_warnings(&archive_file_set, referenced_images))
+        Ok(build_image_warnings(
+            self.pkg_port.as_ref(),
+            &archive_file_set,
+            referenced_images,
+        ))
     }
 }
 
@@ -190,6 +188,7 @@ fn collect_referenced_images(
 }
 
 fn build_image_warnings(
+    pkg_port: &dyn PackageManipulationPort,
     archive_file_set: &HashSet<String>,
     referenced_images: HashSet<String>,
 ) -> Vec<ImportWarning> {
@@ -202,7 +201,7 @@ fn build_image_warnings(
 
             if !found {
                 Some(ImportWarning::missing_image(&image_filename))
-            } else if !ArchiveExtractor::is_valid_image_extension(&image_filename) {
+            } else if !pkg_port.is_valid_image_extension(&image_filename) {
                 Some(ImportWarning {
                     code: "invalid_image_extension".to_string(),
                     message: format!(
@@ -223,6 +222,9 @@ pub enum PreviewImportError {
     #[error("Failed to load schema: {0}")]
     SchemaLoad(String),
 
+    #[error("Schema validation failed: {0}")]
+    SchemaValidation(String),
+
     #[error("Manifest deserialization failed: {0}")]
     Deserialization(String),
 
@@ -240,11 +242,12 @@ mod tests {
         AllDuplicates, ImportRepository, PersistResult,
     };
     use crate::data_management::domain::DataManagementError;
+    use crate::data_management::domain::DuplicateCheckResult;
     use crate::data_management::domain::{
         CollectionItemRecord, DataContainerDto, LocalizedTextRecord, ManifestDto,
         RailwayModelRecord,
     };
-    use crate::data_management::infrastructure::DuplicateCheckResult;
+    use crate::data_management::infrastructure::InfrastructurePackageManipulation;
     use std::io::Write;
     use std::path::Path;
     use tempfile::{Builder, NamedTempFile};
@@ -389,6 +392,15 @@ mod tests {
         temp_file
     }
 
+    fn test_use_case() -> PreviewImportUseCase {
+        let repo = Arc::new(FakeImportRepository {
+            duplicates: empty_duplicates(),
+            fail_duplicates: false,
+        });
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize")
+    }
+
     #[test]
     fn test_preview_error_display() {
         let err = PreviewImportError::SchemaLoad("test error".to_string());
@@ -419,7 +431,8 @@ mod tests {
         let archive = create_zip_archive(&[("manifest.json", b"{}")]);
         let manifest = make_manifest(vec![Some("missing.png")], vec![]);
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("missing image check should complete");
 
@@ -439,7 +452,8 @@ mod tests {
             vec![Some("found-at-root.png")],
         );
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("image check should succeed");
 
@@ -451,7 +465,8 @@ mod tests {
         let archive = create_zip_archive(&[("images/photo.gif", b"gif")]);
         let manifest = make_manifest(vec![Some("photo.gif")], vec![]);
 
-        let warnings = PreviewImportUseCase::check_missing_images(archive.path(), &manifest)
+        let warnings = test_use_case()
+            .check_missing_images(archive.path(), &manifest)
             .await
             .expect("image check should succeed");
 
@@ -465,7 +480,8 @@ mod tests {
         let manifest = make_manifest(vec![Some("photo.png")], vec![]);
         let invalid_path = std::path::PathBuf::from("/tmp/not-an-archive.txt");
 
-        let error = PreviewImportUseCase::check_missing_images(&invalid_path, &manifest)
+        let error = test_use_case()
+            .check_missing_images(&invalid_path, &manifest)
             .await
             .expect_err("invalid archive should error");
 
@@ -476,21 +492,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_execute_returns_validation_errors_without_repository_call() {
+    async fn test_execute_returns_schema_validation_error_without_repository_call() {
         let repo = Arc::new(FakeImportRepository {
             duplicates: empty_duplicates(),
             fail_duplicates: true,
         });
-        let use_case = PreviewImportUseCase::new(repo).expect("use case should initialize");
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        let use_case =
+            PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize");
 
         // Not a valid manifest schema payload, so execute must return early with errors.
-        let preview = use_case
+        let error = use_case
             .execute(serde_json::json!({"invalid": true}), None)
             .await
-            .expect("validation failure should still return ImportPreview");
+            .expect_err("invalid manifest should fail schema validation");
 
-        assert!(!preview.errors.is_empty());
-        assert!(!preview.can_import());
+        assert!(matches!(error, PreviewImportError::SchemaValidation(_)));
     }
 
     #[tokio::test]
@@ -499,7 +516,9 @@ mod tests {
             duplicates: empty_duplicates(),
             fail_duplicates: false,
         });
-        let use_case = PreviewImportUseCase::new(repo).expect("use case should initialize");
+        let pkg_port = Arc::new(InfrastructurePackageManipulation);
+        let use_case =
+            PreviewImportUseCase::new(repo, pkg_port).expect("use case should initialize");
 
         let mut manifest_json: serde_json::Value =
             serde_json::from_str(include_str!("../../../fixtures/test_import_manifest.json"))

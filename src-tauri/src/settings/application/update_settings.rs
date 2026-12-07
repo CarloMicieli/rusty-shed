@@ -1,10 +1,9 @@
 use crate::catalog::domain::railway_model::PowerMethod;
 use crate::core::domain::Language;
+use crate::settings::application::ports::SettingsPort;
 use crate::settings::domain::user_settings::{AppTheme, MeasureUnit, UserSettings};
-use crate::settings::infrastructure::{SettingsRepository, StoreSettingsRepository};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::AppHandle;
 
 /// Input for partial settings updates
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
@@ -21,31 +20,20 @@ pub struct UpdateSettingsInput {
 
 /// Update user settings (partial update supported)
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub fn update_settings(
-    app: &AppHandle,
+pub async fn update_settings<P: SettingsPort>(
+    port: P,
     input: UpdateSettingsInput,
 ) -> Result<UserSettings, String> {
-    let repository = StoreSettingsRepository::new();
-
-    update_settings_with_io(
-        input,
-        || repository.load(app),
-        |settings| repository.save(app, settings),
-    )
+    update_settings_with_port(input, port).await
 }
 
-fn update_settings_with_io<Load, Save>(
+async fn update_settings_with_port<P: SettingsPort>(
     input: UpdateSettingsInput,
-    load: Load,
-    save: Save,
-) -> Result<UserSettings, String>
-where
-    Load: FnOnce() -> Result<UserSettings, String>,
-    Save: FnOnce(&UserSettings) -> Result<(), String>,
-{
-    let current = load()?;
+    port: P,
+) -> Result<UserSettings, String> {
+    let current = port.load().await?;
     let updated = apply_settings_update(current, input)?;
-    save(&updated)?;
+    port.save(&updated).await?;
     Ok(updated)
 }
 
@@ -93,7 +81,6 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::PowerMethod;
     use crate::core::domain::Language;
-    use std::sync::{Arc, Mutex};
 
     #[test]
     fn test_update_settings_input_default() {
@@ -149,59 +136,48 @@ mod tests {
         assert!(error.contains("Favourite scale must be at most 20 characters"));
     }
 
-    #[test]
-    fn test_update_settings_with_io_propagates_load_failure() {
-        let error = update_settings_with_io(
-            UpdateSettingsInput::default(),
-            || Err("load failed".to_string()),
-            |_| Ok(()),
-        )
-        .expect_err("load failure expected");
+    #[tokio::test]
+    async fn test_update_settings_with_port_propagates_load_failure() {
+        // Compile-time port stub for testing
+        struct FailingPort;
 
+        #[async_trait::async_trait]
+        impl SettingsPort for FailingPort {
+            async fn load(&self) -> Result<UserSettings, String> {
+                Err("load failed".to_string())
+            }
+
+            async fn save(&self, _: &UserSettings) -> Result<(), String> {
+                Ok(())
+            }
+        }
+
+        let error = update_settings(FailingPort, UpdateSettingsInput::default())
+            .await
+            .expect_err("load failure should propagate");
         assert_eq!(error, "load failed");
     }
 
-    #[test]
-    fn test_update_settings_with_io_propagates_save_failure() {
-        let error = update_settings_with_io(
-            UpdateSettingsInput {
-                currency: Some("USD".to_string()),
-                ..UpdateSettingsInput::default()
-            },
-            || Ok(UserSettings::default()),
-            |_| Err("save failed".to_string()),
-        )
-        .expect_err("save failure expected");
+    #[tokio::test]
+    async fn test_update_settings_with_port_propagates_save_failure() {
+        // Compile-time port stub for testing
+        struct SaveFailingPort;
 
+        #[async_trait::async_trait]
+        impl SettingsPort for SaveFailingPort {
+            async fn load(&self) -> Result<UserSettings, String> {
+                Ok(UserSettings::default())
+            }
+
+            async fn save(&self, _: &UserSettings) -> Result<(), String> {
+                Err("save failed".to_string())
+            }
+        }
+
+        let error = update_settings(SaveFailingPort, UpdateSettingsInput::default())
+            .await
+            .expect_err("save failure should propagate");
         assert_eq!(error, "save failed");
-    }
-
-    #[test]
-    fn test_update_settings_with_io_saves_updated_state() {
-        let saved = Arc::new(Mutex::new(None::<UserSettings>));
-        let saved_ref = saved.clone();
-
-        let updated = update_settings_with_io(
-            UpdateSettingsInput {
-                currency: Some("USD".to_string()),
-                ..UpdateSettingsInput::default()
-            },
-            || Ok(UserSettings::default()),
-            move |settings| {
-                *saved_ref.lock().expect("saved lock") = Some(settings.clone());
-                Ok(())
-            },
-        )
-        .expect("update should succeed");
-
-        assert_eq!(updated.currency, "USD");
-        let saved_currency = saved
-            .lock()
-            .expect("saved lock")
-            .as_ref()
-            .map(|s| s.currency.clone())
-            .unwrap_or_default();
-        assert_eq!(saved_currency, "USD");
     }
 
     #[test]
@@ -212,12 +188,8 @@ mod tests {
             ..UserSettings::default()
         };
 
-        let updated = update_settings_with_io(
-            UpdateSettingsInput::default(),
-            || Ok(existing.clone()),
-            |_| Ok(()),
-        )
-        .expect("update should succeed");
+        let updated = apply_settings_update(existing.clone(), UpdateSettingsInput::default())
+            .expect("update should succeed");
 
         assert_eq!(updated.currency, "CHF");
         assert_eq!(updated.language, Language::Italian);

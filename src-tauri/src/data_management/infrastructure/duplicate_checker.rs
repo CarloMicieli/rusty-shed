@@ -1,7 +1,7 @@
 use crate::data_management::domain::{
-    CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, FormationCategoryRecord,
-    ManufacturerRecord, PrototypeRecord, RailwayModelRecord, SellerRecord, TrackInventoryRecord,
-    TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
+    FormationCategoryRecord, ManufacturerRecord, PrototypeRecord, RailwayModelRecord, SellerRecord,
+    TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use sqlx::SqlitePool;
 use std::collections::HashSet;
@@ -12,32 +12,6 @@ use std::collections::HashSet;
 #[derive(Debug, Clone)]
 pub struct DuplicateChecker {
     pool: SqlitePool,
-}
-
-/// Result of duplicate checking for a single entity type.
-#[derive(Debug, Clone, Default)]
-pub struct DuplicateCheckResult {
-    /// IDs from the manifest that already exist in the database
-    pub duplicate_ids: Vec<String>,
-    /// IDs from the manifest that are new (not in database)
-    pub new_ids: Vec<String>,
-}
-
-impl DuplicateCheckResult {
-    /// Count of duplicates found
-    pub fn duplicate_count(&self) -> usize {
-        self.duplicate_ids.len()
-    }
-
-    /// Count of new records
-    pub fn new_count(&self) -> usize {
-        self.new_ids.len()
-    }
-
-    /// Total count (duplicates + new)
-    pub fn total_count(&self) -> usize {
-        self.duplicate_ids.len() + self.new_ids.len()
-    }
 }
 
 impl DuplicateChecker {
