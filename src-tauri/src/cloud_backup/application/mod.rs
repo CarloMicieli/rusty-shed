@@ -15,7 +15,7 @@ pub use list_backups::list_backups;
 pub use operation_lock::{OperationLockGuard, OperationType, try_acquire_lock};
 pub use ports::{
     CloudBackupStoragePort, ConnectivityCheckPort, GoogleOAuthPort, ImportStatusPort,
-    OperationLockPort,
+    OAuthAuthorizationFlowPort, OperationLockPort,
 };
 pub use restore_backup::restore_backup;
 pub use sync_backup::{SyncProgress, SyncStage, sync_backup};

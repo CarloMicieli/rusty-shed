@@ -1,8 +1,13 @@
 # ADR 4 Violations Fix Plan: Cloud Backup Module
 
-**Status:** Planning Phase  
-**Violations to Fix:** 6 files  
+**Status:** Completed (historical plan)  
+**Violations to Fix:** 6 files (Cloud Backup scope from PR #145)  
 **Strategy:** Dependency Injection via Port Traits
+
+> This document is retained as a historical implementation plan for PR #145.
+> Follow-up work completed the remaining Cloud Backup boundary cleanup and
+> architecture guardrails; current source-of-truth enforcement is in
+> [`src-tauri/tests/architecture/`](../src-tauri/tests/architecture/).
 
 ## 1. Executive Summary
 
@@ -437,18 +442,18 @@ pub trait ConnectivityPort: Send + Sync {
 
 ---
 
-## 6. Verification Checklist
+## 6. Verification Checklist (final status)
 
-- [ ] No imports of `crate::cloud_backup::infrastructure` in application layer
-- [ ] No imports of `external::tauri` in application layer
-- [ ] All 6 violations resolved
-- [ ] Ports defined in application layer
-- [ ] Port implementations in infrastructure layer
-- [ ] Commands wire dependencies (interface layer)
-- [ ] All tests pass: `cargo test --lib cloud_backup`
-- [ ] No clippy warnings
-- [ ] Code formatted: `cargo fmt`
-- [ ] Architecture test validates no violations
+- [x] No imports of `crate::cloud_backup::infrastructure` in application layer
+- [x] No imports of `external::tauri`/`external::tauri_plugin_*` in application layer
+- [x] All 6 violations resolved
+- [x] Ports defined in application layer
+- [x] Port implementations in infrastructure layer
+- [x] Commands wire dependencies (interface layer)
+- [x] Cloud Backup use cases covered by unit/integration checks
+- [x] No clippy warnings in backend verification
+- [x] Code formatted with `cargo fmt`
+- [x] Architecture tests validate no outward-dependency debt
 
 ---
 

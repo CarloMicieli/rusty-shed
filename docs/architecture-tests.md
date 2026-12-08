@@ -16,13 +16,13 @@ and pushes to `main`.
 
 ## Enforced rules
 
-| Rule                                                                                         | ADRs             |
-| -------------------------------------------------------------------------------------------- | ---------------- |
-| Domain source files may not depend on the Tauri runtime                                      | 0004, 0011       |
-| Domain/application internal-layer debt cannot grow; application Tauri/SQLx edges cannot grow | 0004, 0011       |
-| Tauri commands remain in interface/command modules or the crate bootstrap                    | 0001, 0002, 0004 |
-| Every Tauri command participates in Specta type generation                                   | 0002, 0010       |
-| Every Tauri command has structured tracing and redacts transport/state payloads              | 0012             |
+| Rule                                                                                                      | ADRs             |
+| --------------------------------------------------------------------------------------------------------- | ---------------- |
+| Domain source files may not depend on the Tauri runtime                                                   | 0004, 0011       |
+| Domain/application internal-layer debt cannot grow; application Tauri/Tauri plugin/SQLx edges cannot grow | 0004, 0011       |
+| Tauri commands remain in interface/command modules or the crate bootstrap                                 | 0001, 0002, 0004 |
+| Every Tauri command participates in Specta type generation                                                | 0002, 0010       |
+| Every Tauri command has structured tracing and redacts transport/state payloads                           | 0012             |
 
 The dependency rules cover the current feature layout (`domain`,
 `application`, `infrastructure`, and `interface`) rather than enforcing a
@@ -31,21 +31,21 @@ renaming the architecture cannot silently make a test pass.
 
 ## Known-dependency ratchet
 
-Some bounded contexts predate the strictest wording of ADR 0004. They already
-use Tauri, SQLx, interface types, or concrete infrastructure from application
-and domain modules. Those exact source/dependency classes are listed in
 `KNOWN_OUTWARD_DEPENDENCIES` in
-`src-tauri/tests/architecture/known_debt.rs`.
+`src-tauri/tests/architecture/known_debt.rs` is currently empty. The ratchet
+still applies unchanged: any newly introduced outward dependency in
+domain/application fails the suite, and stale entries (if temporarily added for
+an approved migration) must be removed as soon as the dependency is eliminated.
 
 The ratchet is intentionally two-sided:
 
 - introducing an unlisted outward dependency fails the suite;
 - removing a dependency also fails until its stale ratchet entry is deleted.
 
-Do not add an entry merely to make a new architecture test pass. New code should
-define a port in the inner layer and implement or compose it at the outer edge.
-An existing list entry may only be removed after its dependency is actually
-eliminated.
+Do not add an entry merely to make a new architecture test pass. New code
+should define a port in the inner layer and implement or compose it at the
+outer edge. Any temporary entry may only be added for an explicitly approved
+migration and must be removed once the dependency is eliminated.
 
 ## Tooling
 

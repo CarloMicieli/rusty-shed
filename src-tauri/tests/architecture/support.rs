@@ -133,7 +133,9 @@ pub fn observed_outward_dependencies(sources: &[RustSource]) -> BTreeSet<Depende
 }
 
 fn classify_dependency(source_layer: &str, path: &[String]) -> Option<String> {
-    if path.first().is_some_and(|part| part == "tauri")
+    if path
+        .first()
+        .is_some_and(|part| part == "tauri" || part.starts_with("tauri_plugin_"))
         || (source_layer == "application" && path.first().is_some_and(|part| part == "sqlx"))
     {
         return Some(format!("external::{}", path.first()?));

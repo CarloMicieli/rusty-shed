@@ -2,6 +2,7 @@ use crate::cloud_backup::application;
 use crate::cloud_backup::domain::*;
 use crate::cloud_backup::infrastructure::adapters::{
     CloudBackupStorageAdapter, ConnectivityCheckAdapter, ImportStatusAdapter, OAuthServiceAdapter,
+    TauriOAuthFlowAdapter,
 };
 use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
@@ -117,8 +118,9 @@ pub async fn cloud_backup_connect_google(
         storage.clone(),
     ));
     let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
+    let oauth_flow_port = Arc::new(TauriOAuthFlowAdapter::new());
 
-    let response = application::connect_google(oauth_port)
+    let response = application::connect_google(oauth_port, oauth_flow_port)
         .await
         .map_err(CommandError::from)?;
 

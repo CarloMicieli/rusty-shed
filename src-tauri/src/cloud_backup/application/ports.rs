@@ -8,6 +8,7 @@ use crate::cloud_backup::domain::{
 /// Architecture isolation.
 use async_trait::async_trait;
 use serde_json::Value;
+use std::sync::Arc;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
 
@@ -48,6 +49,19 @@ pub trait GoogleOAuthPort: Send + Sync {
 
     /// Get the user's email from stored connection data.
     fn get_stored_email(&self) -> Result<Option<String>>;
+}
+
+/// Port that drives user-facing OAuth authorization flow.
+///
+/// Implementations handle transport-specific concerns such as opening the
+/// browser and listening for OAuth callback redirects.
+#[async_trait]
+pub trait OAuthAuthorizationFlowPort: Send + Sync {
+    /// Run the full OAuth authorization flow and return the established connection.
+    async fn complete_connection(
+        &self,
+        oauth_port: Arc<dyn GoogleOAuthPort>,
+    ) -> Result<GoogleConnection>;
 }
 
 /// Port for Google Drive storage operations.
