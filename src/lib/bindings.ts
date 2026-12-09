@@ -1466,10 +1466,20 @@ export type CheckDccAddressDuplicateArgs_Serialize = {
 	excludeId: string | null,
 };
 
-/**  Result of checking for duplicate DCC addresses */
+/**
+ *  Result of checking for duplicate DCC addresses.
+ *
+ *  Used to validate that a DCC address is not already in use by another rolling stock
+ *  when creating or modifying a digital rolling stock assignment.
+ */
 export type CheckDuplicateAddressResult = CheckDuplicateAddressResult_Serialize | CheckDuplicateAddressResult_Deserialize;
 
-/**  Result of checking for duplicate DCC addresses */
+/**
+ *  Result of checking for duplicate DCC addresses.
+ *
+ *  Used to validate that a DCC address is not already in use by another rolling stock
+ *  when creating or modifying a digital rolling stock assignment.
+ */
 export type CheckDuplicateAddressResult_Deserialize = {
 	/**  True if the address is already in use by another rolling stock */
 	is_duplicate: boolean,
@@ -1477,7 +1487,12 @@ export type CheckDuplicateAddressResult_Deserialize = {
 	existing_rolling_stock_id?: DigitalRollingStockId | null,
 };
 
-/**  Result of checking for duplicate DCC addresses */
+/**
+ *  Result of checking for duplicate DCC addresses.
+ *
+ *  Used to validate that a DCC address is not already in use by another rolling stock
+ *  when creating or modifying a digital rolling stock assignment.
+ */
 export type CheckDuplicateAddressResult_Serialize = {
 	/**  True if the address is already in use by another rolling stock */
 	is_duplicate: boolean,
@@ -2816,10 +2831,20 @@ export type DigitalProtocol = "DCC" | "MFX" | "SELECTRIX" | "MOTOROLA" | "FMZ" |
  */
 export type DigitalRollingStockId = string;
 
-/**  View representation returned by queries */
+/**
+ *  View representation returned by queries for a digitalized rolling stock.
+ *
+ *  This is a read-model projection optimized for displaying complete digital rolling stock
+ *  information with related catalog and collection details.
+ */
 export type DigitalRollingStockView = DigitalRollingStockView_Serialize | DigitalRollingStockView_Deserialize;
 
-/**  View representation returned by queries */
+/**
+ *  View representation returned by queries for a digitalized rolling stock.
+ *
+ *  This is a read-model projection optimized for displaying complete digital rolling stock
+ *  information with related catalog and collection details.
+ */
 export type DigitalRollingStockView_Deserialize = {
 	/**  The unique identifier of the digital rolling stock */
 	id: DigitalRollingStockId,
@@ -2845,7 +2870,12 @@ export type DigitalRollingStockView_Deserialize = {
 	description?: string | null,
 };
 
-/**  View representation returned by queries */
+/**
+ *  View representation returned by queries for a digitalized rolling stock.
+ *
+ *  This is a read-model projection optimized for displaying complete digital rolling stock
+ *  information with related catalog and collection details.
+ */
 export type DigitalRollingStockView_Serialize = {
 	/**  The unique identifier of the digital rolling stock */
 	id: DigitalRollingStockId,
@@ -2881,7 +2911,11 @@ export type DigitalSetup = {
 	installed_decoder_id: DecoderId,
 };
 
-/**  Summary statistics for digital rolling stock inventory */
+/**
+ *  Summary statistics for digital rolling stock inventory.
+ *
+ *  Provides aggregate counts and percentages for the digital rolling stock collection.
+ */
 export type DigitalSummary = {
 	/**  Total number of non-dummy rolling stocks in the collection */
 	total_non_dummy: number,
@@ -2993,15 +3027,15 @@ export type ExportDatabaseResponse = {
 
 /**  Export preview information */
 export type ExportPreview = {
-	railway_model_count: number,
-	collection_item_count: number,
-	seller_count: number,
-	maintenance_log_count: number,
-	dcc_roster_count: number,
-	train_formation_count: number,
-	image_count: number,
-	orphaned_image_count: number,
-	estimated_size_bytes: number,
+	railwayModelCount: number,
+	collectionItemCount: number,
+	sellerCount: number,
+	maintenanceLogCount: number,
+	dccRosterCount: number,
+	trainFormationCount: number,
+	imageCount: number,
+	orphanedImageCount: number,
+	estimatedSizeBytes: number,
 	warnings: string[],
 };
 
@@ -3507,10 +3541,20 @@ export type ImportWarning_Serialize = {
 	context: string | null,
 };
 
-/**  View representation of rolling stock that can have a decoder installed */
+/**
+ *  View representation of rolling stock that can have a decoder installed.
+ *
+ *  Used to display candidates for decoder installation, filtering out dummy rolling stocks
+ *  and including information about existing decoder assignments.
+ */
 export type InstallableRollingStockView = InstallableRollingStockView_Serialize | InstallableRollingStockView_Deserialize;
 
-/**  View representation of rolling stock that can have a decoder installed */
+/**
+ *  View representation of rolling stock that can have a decoder installed.
+ *
+ *  Used to display candidates for decoder installation, filtering out dummy rolling stocks
+ *  and including information about existing decoder assignments.
+ */
 export type InstallableRollingStockView_Deserialize = {
 	/**  The owned rolling stock identifier */
 	owned_rolling_stock_id: OwnedRollingStockId,
@@ -3528,7 +3572,12 @@ export type InstallableRollingStockView_Deserialize = {
 	dcc_interface?: DccInterface | null,
 };
 
-/**  View representation of rolling stock that can have a decoder installed */
+/**
+ *  View representation of rolling stock that can have a decoder installed.
+ *
+ *  Used to display candidates for decoder installation, filtering out dummy rolling stocks
+ *  and including information about existing decoder assignments.
+ */
 export type InstallableRollingStockView_Serialize = {
 	/**  The owned rolling stock identifier */
 	owned_rolling_stock_id: OwnedRollingStockId,

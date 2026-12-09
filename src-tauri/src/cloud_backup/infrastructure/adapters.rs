@@ -9,7 +9,9 @@ use crate::data_management::application::session_store::ImportSessionStore;
 use crate::data_management::domain::ImportState;
 use async_trait::async_trait;
 use serde_json::Value;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::oneshot;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
 
@@ -90,6 +92,95 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
         // This would need access to the actual stored email
         // For now, we'll return None; the commands layer should track this
         Ok(None)
+    }
+}
+
+/// Adapter that handles transport-specific OAuth authorization flow for desktop.
+pub struct TauriOAuthFlowAdapter;
+
+impl TauriOAuthFlowAdapter {
+    pub fn new() -> Self {
+        Self
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn extract_auth_code(url: &str) -> Option<String> {
+        url::Url::parse(url).ok().and_then(|parsed| {
+            parsed
+                .query_pairs()
+                .find(|(k, _)| k == "code")
+                .map(|(_, v)| v.to_string())
+        })
+    }
+}
+
+impl Default for TauriOAuthFlowAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[async_trait]
+impl OAuthAuthorizationFlowPort for TauriOAuthFlowAdapter {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    async fn complete_connection(
+        &self,
+        oauth_port: Arc<dyn GoogleOAuthPort>,
+    ) -> Result<GoogleConnection> {
+        #[cfg(not(target_os = "android"))]
+        {
+            let (tx, rx) = oneshot::channel::<Result<String>>();
+            let tx_cell = Arc::new(Mutex::new(Some(tx)));
+            let tx_for_closure = tx_cell.clone();
+
+            let port = tauri_plugin_oauth::start(move |url| {
+                let maybe_sender = match tx_for_closure.lock() {
+                    Ok(mut sender) => sender.take(),
+                    Err(_) => {
+                        tracing::warn!("OAuth callback sender mutex is poisoned");
+                        None
+                    }
+                };
+
+                if let Some(sender) = maybe_sender {
+                    let send_result = match Self::extract_auth_code(&url) {
+                        Some(code) => sender.send(Ok(code)),
+                        None => sender.send(Err(CloudBackupError::OAuthFailed(
+                            "No authorization code in callback URL".to_string(),
+                        ))),
+                    };
+                    if send_result.is_err() {
+                        tracing::warn!("OAuth callback receiver dropped before completion");
+                    }
+                }
+            })
+            .map_err(|error| {
+                CloudBackupError::OAuthFailed(format!("Failed to start OAuth server: {error}"))
+            })?;
+
+            let redirect_uri = format!("http://127.0.0.1:{port}");
+            let (auth_url, pkce_verifier, _csrf_token) =
+                oauth_port.start_oauth_flow(&redirect_uri)?;
+
+            tauri_plugin_opener::open_url(&auth_url, None::<&str>).map_err(|error| {
+                CloudBackupError::OAuthFailed(format!("Failed to open OAuth URL: {error}"))
+            })?;
+
+            let auth_code = tokio::select! {
+                result = rx => result.map_err(|_| CloudBackupError::OAuthCancelled)??,
+                _ = tokio::time::sleep(Duration::from_secs(300)) => return Err(CloudBackupError::OAuthTimeout),
+            };
+
+            return oauth_port
+                .complete_oauth_flow(auth_code, pkce_verifier, &redirect_uri)
+                .await;
+        }
+
+        #[cfg(target_os = "android")]
+        {
+            let _ = oauth_port;
+            Err(CloudBackupError::NotImplemented)
+        }
     }
 }
 
