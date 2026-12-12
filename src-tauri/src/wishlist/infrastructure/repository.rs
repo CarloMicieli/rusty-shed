@@ -281,15 +281,16 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .await
             .with_domain_context("Error finding wishlist by id")?;
 
-        if wishlist_row.is_none() {
-            return Ok(None);
-        }
+        let wishlist_row = match wishlist_row {
+            Some(row) => row,
+            None => return Ok(None),
+        };
 
         let wishlist_item_rows = database::find_wishlist_items_by_id(&mut *self.executor, id)
             .await
             .with_domain_context("Error finding wishlist items by wishlist id")?;
 
-        let mut wishlist = Wishlist::try_from(wishlist_row.unwrap())
+        let mut wishlist = Wishlist::try_from(wishlist_row)
             .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
 
         for item_row in wishlist_item_rows {

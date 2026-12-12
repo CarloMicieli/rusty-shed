@@ -3,24 +3,15 @@ use serde_json::Value;
 use std::collections::HashSet;
 
 /// Error type for schema validation operations.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum SchemaValidationError {
     /// Schema validation failed with details
+    #[error("Schema validation failed: {0}")]
     Invalid(String),
     /// Schema loading/parsing error
+    #[error("Schema load error: {0}")]
     LoadError(String),
 }
-
-impl std::fmt::Display for SchemaValidationError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Invalid(msg) => write!(f, "Schema validation failed: {}", msg),
-            Self::LoadError(msg) => write!(f, "Schema load error: {}", msg),
-        }
-    }
-}
-
-impl std::error::Error for SchemaValidationError {}
 
 /// Validates manifest JSON against the embedded schema.
 #[derive(Debug, Clone)]
