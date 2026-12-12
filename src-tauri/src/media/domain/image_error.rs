@@ -2,16 +2,17 @@
 //!
 //! Domain-level errors for image operations.
 
-use std::fmt;
+use thiserror::Error;
 
 /// Errors that can occur during image operations.
 ///
 /// These errors represent domain-level failures when working with railway model images.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ImageError {
     /// Image file was not found in the filesystem.
     ///
     /// Contains the path that was checked.
+    #[error("Image not found: {0}")]
     NotFound(String),
 
     /// Path validation failed (potential security issue).
@@ -20,31 +21,21 @@ pub enum ImageError {
     /// - Path contains traversal attempts (..)
     /// - Path has non-normal components
     /// - Path is outside allowed directory
+    #[error("Invalid path: {0}")]
     InvalidPath(String),
 
     /// I/O operation failed.
     ///
     /// Contains the error message from the underlying I/O operation.
+    #[error("I/O error: {0}")]
     IoError(String),
 
     /// Model ID is invalid or malformed.
     ///
     /// This error occurs when the model ID doesn't match expected format.
+    #[error("Invalid model ID: {0}")]
     InvalidModelId(String),
 }
-
-impl fmt::Display for ImageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ImageError::NotFound(path) => write!(f, "Image not found: {}", path),
-            ImageError::InvalidPath(msg) => write!(f, "Invalid path: {}", msg),
-            ImageError::IoError(msg) => write!(f, "I/O error: {}", msg),
-            ImageError::InvalidModelId(msg) => write!(f, "Invalid model ID: {}", msg),
-        }
-    }
-}
-
-impl std::error::Error for ImageError {}
 
 impl From<std::io::Error> for ImageError {
     fn from(err: std::io::Error) -> Self {
