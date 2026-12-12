@@ -66,93 +66,93 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_formation_elements_position_unique
 --    ```
 --
 -- 3. Reorder elements after the deleted one (decrement position):
-//    ```rust
-//    sqlx::query(
-//        "UPDATE formation_elements 
-//         SET position_order = position_order - 1 
-//         WHERE formation_id = ? AND position_order > ?"
-//    )
-//    .bind(&formation_id)
-//    .bind(position)
-//    .execute(&self.db)
-//    .await?;
-//    ```
-//
-// This ensures positions remain 1, 2, 3... after any deletion.
-//
-// If instead you want to allow sparse positions (1, 2, 4...) to avoid reordering,
-// remove this unique index and handle duplicates differently. Current behavior
-// assumes contiguous numbering for display/sorting purposes.
+--    ```rust
+--    sqlx::query(
+--        "UPDATE formation_elements 
+--         SET position_order = position_order - 1 
+--         WHERE formation_id = ? AND position_order > ?"
+--    )
+--    .bind(&formation_id)
+--    .bind(position)
+--    .execute(&self.db)
+--    .await?;
+--    ```
+--
+-- This ensures positions remain 1, 2, 3... after any deletion.
+--
+-- If instead you want to allow sparse positions (1, 2, 4...) to avoid reordering,
+-- remove this unique index and handle duplicates differently. Current behavior
+-- assumes contiguous numbering for display/sorting purposes.
 
 -- ============================================================================
 -- Repository Pattern: Handling Default Wishlist Assignment
 -- ============================================================================
 -- Only one wishlist can be default. When setting a new default, clear the old one.
-//
-// Implementation strategy (Rust side):
-//
-// ```rust
-// pub async fn set_default_wishlist(
-//    &self, 
-//    wishlist_id: &str
-// ) -> Result<(), DomainError> {
-//    // 1. Clear any existing defaults (atomic operation)
-//    sqlx::query("UPDATE wishlists SET is_default = 0 WHERE is_default = 1")
-//        .execute(&self.db)
-//        .await
-//        .map_err(|e| DomainError::database(e))?;
-//    
-//    // 2. Set new default (will fail if wishlist_id doesn't exist)
-//    let rows = sqlx::query("UPDATE wishlists SET is_default = 1 WHERE id = ?")
-//        .bind(wishlist_id)
-//        .execute(&self.db)
-//        .await
-//        .map_err(|e| DomainError::database(e))?
-//        .rows_affected();
-//    
-//    if rows == 0 {
-//        return Err(DomainError::NotFound {
-//            id: ErrorId::generate(),
-//            resource: "Wishlist".to_string(),
-//            identifier: wishlist_id.to_string(),
-//        });
-//    }
-//    
-//    Ok(())
-// }
-// ```
-//
-// Alternative: Use a transaction if atomicity across reads/updates is needed:
-// ```rust
-// let mut tx = self.db.begin().await?;
-// sqlx::query("UPDATE wishlists SET is_default = 0 WHERE is_default = 1")
-//    .execute(&mut *tx).await?;
-// sqlx::query("UPDATE wishlists SET is_default = 1 WHERE id = ?")
-//    .bind(wishlist_id)
-//    .execute(&mut *tx).await?;
-// tx.commit().await?;
-// ```
+--
+-- Implementation strategy (Rust side):
+--
+-- ```rust
+-- pub async fn set_default_wishlist(
+--    &self, 
+--    wishlist_id: &str
+-- ) -> Result<(), DomainError> {
+--    // 1. Clear any existing defaults (atomic operation)
+--    sqlx::query("UPDATE wishlists SET is_default = 0 WHERE is_default = 1")
+--        .execute(&self.db)
+--        .await
+--        .map_err(|e| DomainError::database(e))?;
+--    
+--    // 2. Set new default (will fail if wishlist_id doesn't exist)
+--    let rows = sqlx::query("UPDATE wishlists SET is_default = 1 WHERE id = ?")
+--        .bind(wishlist_id)
+--        .execute(&self.db)
+--        .await
+--        .map_err(|e| DomainError::database(e))?
+--        .rows_affected();
+--    
+--    if rows == 0 {
+--        return Err(DomainError::NotFound {
+--            id: ErrorId::generate(),
+--            resource: "Wishlist".to_string(),
+--            identifier: wishlist_id.to_string(),
+--        });
+--    }
+--    
+--    Ok(())
+-- }
+-- ```
+--
+-- Alternative: Use a transaction if atomicity across reads/updates is needed:
+-- ```rust
+-- let mut tx = self.db.begin().await?;
+-- sqlx::query("UPDATE wishlists SET is_default = 0 WHERE is_default = 1")
+--    .execute(&mut *tx).await?;
+-- sqlx::query("UPDATE wishlists SET is_default = 1 WHERE id = ?")
+--    .bind(wishlist_id)
+--    .execute(&mut *tx).await?;
+-- tx.commit().await?;
+-- ```
 
 -- ============================================================================
 -- Summary of Unique Constraints Added
 -- ============================================================================
 -- 1. wishlists (1) WHERE is_default = 1: Ensures only one default wishlist
 -- 2. formation_elements (formation_id, position_order): Ensures position uniqueness
-//
-// Impact:
-//   - Wishlist queries: Guaranteed single default via unique index
-//   - Formation rendering: Positions are unique within formation, allowing proper ordering
-//   - Data integrity: Ambiguous formation or wishlist state is impossible
-//
-// Rust Side:
-//   - Wishlist service must call set_default_wishlist() when changing default
-//   - Formation service must reorder elements on deletion (see repository pattern above)
-//   - Both patterns should be tested in src-tauri/tests/
-//
-// Testing Checklist:
-//   - Try INSERT duplicate default wishlist; expect UNIQUE constraint violation
-//   - Try INSERT duplicate (formation_id, position_order); expect UNIQUE constraint violation
-//   - Create formation with elements 1, 2, 3; delete element 2; verify remaining are 1, 2 (not 1, 3)
-//   - Set wishlist A as default; set wishlist B as default; verify A.is_default=0, B.is_default=1
-//   - Run cargo test to verify all wishlist/formation tests pass
-//   - Run pnpm specta:generate (no type changes)
+--
+-- Impact:
+--   - Wishlist queries: Guaranteed single default via unique index
+--   - Formation rendering: Positions are unique within formation, allowing proper ordering
+--   - Data integrity: Ambiguous formation or wishlist state is impossible
+--
+-- Rust Side:
+--   - Wishlist service must call set_default_wishlist() when changing default
+--   - Formation service must reorder elements on deletion (see repository pattern above)
+--   - Both patterns should be tested in src-tauri/tests/
+--
+-- Testing Checklist:
+--   - Try INSERT duplicate default wishlist; expect UNIQUE constraint violation
+--   - Try INSERT duplicate (formation_id, position_order); expect UNIQUE constraint violation
+--   - Create formation with elements 1, 2, 3; delete element 2; verify remaining are 1, 2 (not 1, 3)
+--   - Set wishlist A as default; set wishlist B as default; verify A.is_default=0, B.is_default=1
+--   - Run cargo test to verify all wishlist/formation tests pass
+--   - Run pnpm specta:generate (no type changes)
