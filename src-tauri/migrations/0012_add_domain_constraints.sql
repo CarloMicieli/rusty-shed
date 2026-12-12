@@ -12,7 +12,7 @@
 -- 1. DCC addresses must be 1-10239 (from dcc_address.rs)
 -- 2. Boolean flags must be 0 or 1
 -- 3. Dates must be ISO-8601 format YYYY-MM-DD where stored as dates
--- 4. Formation position_order must be >= 1
+-- 4. Formation position_order must be >= 0
 -- 5. Monetary amounts must be positive (handled by existing > 0 or >= 0 checks)
 
 PRAGMA foreign_keys = OFF;
@@ -78,7 +78,7 @@ CREATE TABLE formation_elements_new (
     owned_rolling_stock_id  TEXT,
     snapshot_series_code    TEXT,
     snapshot_company_name   TEXT,
-    position_order          INTEGER NOT NULL CHECK (position_order >= 1),
+    position_order          INTEGER NOT NULL CHECK (position_order >= 0),
     traction_override       INTEGER NOT NULL DEFAULT 0 CHECK (traction_override IN (0, 1)),
     created_at              TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at              TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -209,7 +209,7 @@ PRAGMA foreign_keys = ON;
 -- 1. owned_rolling_stocks.dcc_address: CHECK (IS NULL OR (>= 1 AND <= 10239))
 -- 2. wishlists.is_default: CHECK (IN (0, 1))
 -- 3. formation_elements.traction_override: CHECK (IN (0, 1))
--- 4. formation_elements.position_order: CHECK (>= 1)
+-- 4. formation_elements.position_order: CHECK (>= 0)
 -- 5. purchase_infos.purchase_date: CHECK (GLOB YYYY-MM-DD)
 -- 6. purchase_infos.sale_date: CHECK (IS NULL OR GLOB YYYY-MM-DD)
 -- 7. purchase_infos.expected_date: CHECK (IS NULL OR GLOB YYYY-MM-DD)
@@ -224,7 +224,7 @@ PRAGMA foreign_keys = ON;
 --
 -- Rust Side:
 --   - DccAddress domain type already validates 1-10239 in new(); DB constraint is safety net
---   - Formation position_order insertion code should respect >= 1
+--   - Formation position_order insertion code should respect >= 0
 --   - Date formatting in UoW should produce YYYY-MM-DD strings
 --   - If existing data violates these constraints, migration will fail (run audit first)
 --
