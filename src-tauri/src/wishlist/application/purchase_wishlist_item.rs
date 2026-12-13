@@ -114,7 +114,7 @@ impl PurchaseWishlistItemService {
 
         // 5. Persist the wishlist changes (reacquire repo after collecting use-case)
         let mut wishlist_repo = unit_of_work.wishlist_repository();
-        wishlist_repo.save_wishlist(&wishlist).await?;
+        wishlist_repo.save_wishlist(&mut wishlist).await?;
 
         Ok(())
     }

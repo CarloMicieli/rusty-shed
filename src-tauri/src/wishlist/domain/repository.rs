@@ -34,9 +34,10 @@ pub trait WishlistRepository: Send + Sync {
     /// Persist changes for an existing wishlist aggregate by replaying
     /// emitted domain events.
     ///
-    /// Implementations should keep a single source of truth for writes
-    /// and avoid applying overlapping direct state updates.
-    async fn save_wishlist(&mut self, wishlist: &Wishlist) -> Result<(), DomainError>;
+    /// Implementations must clear acknowledged events only after every event
+    /// has been persisted successfully. If persistence fails, pending events
+    /// must remain available for a retry.
+    async fn save_wishlist(&mut self, wishlist: &mut Wishlist) -> Result<(), DomainError>;
 
     /// Rename an existing wishlist.
     async fn rename_wishlist(&mut self, id: &WishlistId, name: &str) -> Result<(), DomainError>;

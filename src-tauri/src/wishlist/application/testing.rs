@@ -77,7 +77,7 @@ impl<'a> WishlistRepository for WishlistRepoRef<'a> {
 
     async fn save_wishlist(
         &mut self,
-        wishlist: &crate::wishlist::domain::wishlist::Wishlist,
+        wishlist: &mut crate::wishlist::domain::wishlist::Wishlist,
     ) -> Result<(), crate::core::domain::domain_error::DomainError> {
         self.inner.save_wishlist(wishlist).await
     }

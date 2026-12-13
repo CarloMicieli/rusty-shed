@@ -41,7 +41,7 @@ impl RenameWishlistUseCase {
         })?;
 
         wishlist.rename(&input.name);
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
         Ok(())
     }
 }

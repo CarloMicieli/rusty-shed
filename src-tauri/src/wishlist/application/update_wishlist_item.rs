@@ -61,7 +61,7 @@ impl UpdateWishlistItemUseCase {
             })?
             .clone();
 
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
 
         Ok(updated_item)
     }

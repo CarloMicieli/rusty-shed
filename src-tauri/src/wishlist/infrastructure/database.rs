@@ -209,29 +209,43 @@ pub async fn delete_wishlist(
 pub async fn set_default_wishlist(
     executor: &mut sqlx::SqliteConnection,
     id: &WishlistId,
-) -> Result<(), sqlx::Error> {
+) -> Result<u64, sqlx::Error> {
+    let target_exists =
+        sqlx::query_scalar::<_, i64>("SELECT EXISTS(SELECT 1 FROM wishlists WHERE id = ?)")
+            .bind(id.to_string())
+            .fetch_one(&mut *executor)
+            .await?;
+
+    if target_exists == 0 {
+        return Ok(0);
+    }
+
     // Clear existing defaults, then set the target as default within the same transaction.
     sqlx::query("UPDATE wishlists SET is_default = 0")
         .execute(&mut *executor)
         .await?;
 
-    sqlx::query("UPDATE wishlists SET is_default = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(id.to_string())
-        .execute(executor)
-        .await?;
+    let result = sqlx::query(
+        "UPDATE wishlists SET is_default = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+    .bind(id.to_string())
+    .execute(executor)
+    .await?;
 
-    Ok(())
+    Ok(result.rows_affected())
 }
 
 pub async fn unset_default_wishlist(
     executor: &mut sqlx::SqliteConnection,
     id: &WishlistId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE wishlists SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(id.to_string())
-        .execute(executor)
-        .await?;
-    Ok(())
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE wishlists SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+    .bind(id.to_string())
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
 }
 
 /// Touch the `updated_at` timestamp of a wishlist, recording that it was modified now.
