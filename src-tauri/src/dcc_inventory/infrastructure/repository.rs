@@ -176,6 +176,7 @@ impl DccInventoryUowExt for SqliteUnitOfWork {
 mod tests {
     use super::*;
     use crate::collecting::domain::OwnedRollingStockId;
+    use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::dcc_inventory::domain::DecoderId;
     use crate::dcc_inventory::domain::DigitalRollingStockId;
     use sqlx::SqlitePool;
@@ -199,10 +200,8 @@ mod tests {
 
         let drs = res.unwrap();
         assert_eq!(
-            drs.id
-                .as_ref()
-                .replace("trn:digital-rolling-stock:", "trn:owned-rolling-stock:"),
-            id.as_ref()
+            drs.id.as_ref(),
+            "trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111"
         );
 
         let views = repo
@@ -278,16 +277,29 @@ mod tests {
         let decoder_id = DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id");
         let dcc_address = DccAddress::new(777).expect("valid dcc address");
 
-        let drs = DigitalRollingStock::new(id.clone(), owned_id, dcc_address, decoder_id);
+        let drs = DigitalRollingStock::new(
+            id.clone(),
+            owned_id.clone(),
+            dcc_address,
+            decoder_id.clone(),
+        );
         repo.save(drs)
             .await
             .expect("save should insert created aggregate");
 
-        let saved = repo.find_by_id(&id).await.expect("query should run");
-        assert!(
-            saved.is_some(),
-            "expected created aggregate to be persisted"
+        let saved = repo
+            .find_by_id(&id)
+            .await
+            .expect("query should run")
+            .expect("expected created aggregate to be persisted");
+
+        assert_eq!(
+            saved.id.as_ref(),
+            "trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111"
         );
+        assert_eq!(saved.owned_rolling_stock_id, owned_id);
+        assert_eq!(saved.dcc_address, dcc_address);
+        assert_eq!(saved.decoder_id, decoder_id);
     }
 
     #[sqlx::test(
@@ -359,5 +371,158 @@ mod tests {
         .expect("row should be queryable");
 
         assert_eq!(updated_address, 501);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_check_duplicate_address_with_and_without_exclusion(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let free = repo
+            .check_address_exists(DccAddress::new(777).expect("valid dcc address"), None)
+            .await
+            .expect("query should succeed");
+        assert!(!free.is_duplicate);
+        assert!(free.existing_rolling_stock_id.is_none());
+
+        let duplicate = repo
+            .check_address_exists(DccAddress::new(500).expect("valid dcc address"), None)
+            .await
+            .expect("query should succeed");
+        assert!(duplicate.is_duplicate);
+        assert_eq!(
+            duplicate
+                .existing_rolling_stock_id
+                .as_ref()
+                .map(AsRef::as_ref),
+            Some("trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111")
+        );
+
+        let excluded = repo
+            .check_address_exists(
+                DccAddress::new(500).expect("valid dcc address"),
+                Some(
+                    DigitalRollingStockId::try_from(
+                        "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111",
+                    )
+                    .expect("valid id"),
+                ),
+            )
+            .await
+            .expect("query should succeed");
+        assert!(!excluded.is_duplicate);
+        assert!(excluded.existing_rolling_stock_id.is_none());
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_find_installable_rolling_stocks_with_decoder_flag(pool: SqlitePool) {
+        sqlx::query(
+            "INSERT INTO collection_items (id, collection_id, railway_model_id, added_date) VALUES (?1, ?2, ?3, ?4)",
+        )
+        .bind("trn:collection-item:test-2")
+        .bind("trn:collection:test")
+        .bind("trn:railway-model:test")
+        .bind("2026-01-02")
+        .execute(&pool)
+        .await
+        .expect("insert collection item");
+
+        sqlx::query(
+            "INSERT INTO owned_rolling_stocks (id, rolling_stock_id, collection_item_id, dcc_address, installed_decoder_id) VALUES (?1, ?2, ?3, ?4, ?5)",
+        )
+        .bind("trn:owned-rolling-stock:22222222-2222-2222-2222-222222222222")
+        .bind("trn:rolling-stock:test")
+        .bind("trn:collection-item:test-2")
+        .bind(777_i64)
+        .bind(Option::<String>::None)
+        .execute(&pool)
+        .await
+        .expect("insert owned rolling stock");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let rows = repo
+            .find_installable_rolling_stocks()
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(rows.len(), 2);
+
+        let first = rows
+            .iter()
+            .find(|row| {
+                row.owned_rolling_stock_id
+                    .as_ref()
+                    .ends_with("111111111111")
+            })
+            .expect("expected first seeded rolling stock");
+        assert!(first.has_decoder);
+
+        let second = rows
+            .iter()
+            .find(|row| {
+                row.owned_rolling_stock_id
+                    .as_ref()
+                    .ends_with("222222222222")
+            })
+            .expect("expected second seeded rolling stock");
+        assert!(!second.has_decoder);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_rollback_failed_multi_event_save_when_uow_is_not_committed(
+        pool: SqlitePool,
+    ) {
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+
+        let id = DigitalRollingStockId::try_from(
+            "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111",
+        )
+        .expect("valid id");
+        let owned_id = OwnedRollingStockId::try_from(
+            "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111",
+        )
+        .expect("valid owned id");
+        let valid_decoder =
+            DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id");
+        let invalid_decoder =
+            DecoderId::try_from("trn:decoder:acme:not-existing").expect("valid decoder urn shape");
+
+        let mut aggregate = DigitalRollingStock::new(
+            id.clone(),
+            owned_id,
+            DccAddress::new(777).expect("valid dcc address"),
+            valid_decoder,
+        );
+        aggregate.change_decoder(invalid_decoder);
+
+        let result = {
+            let mut repo = uow.digital_rolling_stocks_repository();
+            repo.save(aggregate).await
+        };
+        assert!(result.is_err(), "save should fail on invalid decoder FK");
+
+        drop(uow);
+
+        let persisted: (i64, Option<String>) = sqlx::query_as(
+            "SELECT dcc_address, installed_decoder_id FROM owned_rolling_stocks WHERE id = ?1",
+        )
+        .bind("trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111")
+        .fetch_one(&pool)
+        .await
+        .expect("row should be queryable");
+
+        assert_eq!(persisted.0, 500);
+        assert_eq!(persisted.1.as_deref(), Some("trn:decoder:acme:d-100"));
     }
 }
