@@ -6,6 +6,7 @@ use crate::dashboard::domain::{
 use crate::dashboard::infrastructure::entities::{
     DashboardRecentItemRow, DashboardTotalsRow, ModelCardRow, PurchaseGroupRow,
 };
+use crate::media::domain::ImageError;
 use crate::media::infrastructure::ImageRepository;
 use sqlx::SqliteConnection;
 use std::path::Path;
@@ -26,7 +27,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
     /// * `executor` - A mutable reference to the database connection/executor.
     ///
     /// # Returns
-    /// A new `SqliteManufacturerRepository` instance.
+    /// A new `SqliteDashboardRepository` instance.
     pub fn new(executor: &'conn mut SqliteConnection) -> Self {
         Self { executor }
     }
@@ -76,7 +77,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
         number_of_items: u8,
     ) -> Result<Vec<DashboardRecentItemRow>, DomainError> {
         let sql = r#"
-            SELECT
+            SELECT DISTINCT
                 rm.id,
                 rm.category AS title,
                 t.description AS subtitle,
@@ -84,6 +85,8 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 rm.created_at
             FROM railway_models rm
             LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = 'en'
+            JOIN collection_items ci ON ci.railway_model_id = rm.id
+            WHERE ci.removed_date IS NULL
             ORDER BY rm.created_at DESC
             LIMIT ?1
         "#;
@@ -114,7 +117,6 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 pi.purchase_date,
                 pi.seller_id,
                 s.name AS seller_name,
-                ci.notes,
                 COUNT(DISTINCT ci.id) AS model_count
             FROM purchase_infos pi
             JOIN collection_items ci ON pi.collection_item_id = ci.id
@@ -175,11 +177,34 @@ impl<'conn> SqliteDashboardRepository<'conn> {
             // Resolve images
             let image_repo = ImageRepository;
             for model in &mut models {
-                if let Ok(path) = image_repo
+                match image_repo
                     .find_image(&model.railway_model_id, models_dir)
                     .await
                 {
-                    model.image_path = path.to_str().map(String::from);
+                    Ok(path) => {
+                        model.image_path = match path.to_str() {
+                            Some(path) => Some(path.to_owned()),
+                            None => {
+                                tracing::warn!(
+                                    model_id = %model.railway_model_id,
+                                    path = %path.display(),
+                                    "model image path is not valid UTF-8"
+                                );
+                                None
+                            }
+                        };
+                    }
+                    Err(ImageError::NotFound(_)) => {
+                        model.image_path = None;
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            model_id = %model.railway_model_id,
+                            error = %error,
+                            "failed to resolve optional model image"
+                        );
+                        model.image_path = None;
+                    }
                 }
             }
 
@@ -255,7 +280,7 @@ mod tests {
         assert_eq!(totals.collection_items, 0);
         assert_eq!(totals.wishlists, 0);
         assert_eq!(totals.maintenance_due, 0);
-        assert_eq!(totals.total_value.is_none(), true);
+        assert!(totals.total_value.is_none());
 
         let recent_items = summary.recent_items;
         assert_eq!(recent_items.len(), 0);
@@ -283,7 +308,7 @@ mod tests {
         assert_eq!(totals.collection_items, 2);
         assert_eq!(totals.wishlists, 0);
         assert_eq!(totals.maintenance_due, 0);
-        assert_eq!(totals.total_value.is_some(), true);
+        assert!(totals.total_value.is_some());
 
         let total_value = totals.total_value.unwrap();
         assert_eq!(total_value.amount, 20000);
@@ -297,10 +322,333 @@ mod tests {
 
         let first_group = &purchase_groups[0];
         assert_eq!(first_group.model_cards.len(), 1);
+        assert_eq!(first_group.total_count, 1);
+        assert!(first_group.model_cards[0].thumbnail_path.is_none());
 
         let expected_collection_item_id =
             CollectionItemId::try_from("trn:collection-item:a6d749a5-f3e9-44e1-9963-35ad90d4b83a")
                 .expect("fixture should contain a valid collection item id");
         assert_eq!(first_group.model_cards[0].id, expected_collection_item_id);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn purchase_groups_should_group_by_seller_and_limit_cards(pool: sqlx::SqlitePool) {
+        sqlx::query("INSERT INTO sellers (id, name, type) VALUES (?1, 'Test Shop', 'SHOP')")
+            .bind("trn:seller:test")
+            .execute(&pool)
+            .await
+            .expect("insert seller");
+
+        sqlx::query("UPDATE purchase_infos SET purchase_date = '2025-12-28', seller_id = ?1")
+            .bind("trn:seller:test")
+            .execute(&pool)
+            .await
+            .expect("update purchase dates");
+
+        sqlx::query(
+            "INSERT INTO collection_items (
+                id, collection_id, railway_model_id, added_date, purchase_condition
+             ) VALUES
+                ('trn:collection-item:preview-1', 'trn:collection:1', 'trn:railway-model:acme:60100', '2025-12-28', 'NEW'),
+                ('trn:collection-item:preview-2', 'trn:collection:1', 'trn:railway-model:rivarossi:hr4315', '2025-12-28', 'NEW'),
+                ('trn:collection-item:preview-removed', 'trn:collection:1', 'trn:railway-model:acme:60100', '2025-12-28', 'NEW')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert preview collection items");
+
+        sqlx::query(
+            "INSERT INTO purchase_infos (
+                id, collection_item_id, purchase_type, purchase_date, seller_id
+             ) VALUES
+                ('trn:purchase:preview-1', 'trn:collection-item:preview-1', 'PURCHASED', '2025-12-28', 'trn:seller:test'),
+                ('trn:purchase:preview-2', 'trn:collection-item:preview-2', 'PURCHASED', '2025-12-28', 'trn:seller:test'),
+                ('trn:purchase:preview-removed', 'trn:collection-item:preview-removed', 'PURCHASED', '2025-12-28', 'trn:seller:test')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert preview purchase infos");
+
+        sqlx::query(
+            "UPDATE collection_items SET removed_date = '2025-12-29'
+             WHERE id = 'trn:collection-item:preview-removed'",
+        )
+        .execute(&pool)
+        .await
+        .expect("remove preview item");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        assert_eq!(summary.purchase_groups.len(), 1);
+        let group = &summary.purchase_groups[0];
+        assert_eq!(group.seller_name.as_deref(), Some("Test Shop"));
+        assert_eq!(group.total_count, 4);
+        assert_eq!(group.model_cards.len(), 3);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn purchase_groups_should_separate_sellers(pool: sqlx::SqlitePool) {
+        sqlx::query("INSERT INTO sellers (id, name, type) VALUES (?1, 'Shop A', 'SHOP')")
+            .bind("trn:seller:a")
+            .execute(&pool)
+            .await
+            .expect("insert first seller");
+        sqlx::query("INSERT INTO sellers (id, name, type) VALUES (?1, 'Shop B', 'SHOP')")
+            .bind("trn:seller:b")
+            .execute(&pool)
+            .await
+            .expect("insert second seller");
+        sqlx::query(
+            "UPDATE purchase_infos
+             SET purchase_date = '2025-12-28',
+                 seller_id = CASE
+                     WHEN collection_item_id LIKE '%d20a1a95%' THEN 'trn:seller:a'
+                     ELSE 'trn:seller:b'
+                 END",
+        )
+        .execute(&pool)
+        .await
+        .expect("assign sellers");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        assert_eq!(summary.purchase_groups.len(), 2);
+        assert_eq!(summary.totals.collection_items, 2);
+        assert!(
+            summary
+                .purchase_groups
+                .iter()
+                .all(|group| group.seller_name.as_deref().is_some())
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn purchase_groups_should_group_purchases_without_a_seller(pool: sqlx::SqlitePool) {
+        sqlx::query("UPDATE purchase_infos SET purchase_date = '2025-12-28', seller_id = NULL")
+            .execute(&pool)
+            .await
+            .expect("remove sellers and align purchase dates");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        assert_eq!(summary.purchase_groups.len(), 1);
+        let group = &summary.purchase_groups[0];
+        assert!(group.seller_name.is_none());
+        assert_eq!(group.total_count, 2);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn purchase_groups_should_represent_same_model_purchases_as_separate_items(
+        pool: sqlx::SqlitePool,
+    ) {
+        sqlx::query(
+            "INSERT INTO collection_items (
+                id, collection_id, railway_model_id, added_date, purchase_condition
+             ) VALUES (
+                'trn:collection-item:duplicate-acme',
+                'trn:collection:1',
+                'trn:railway-model:acme:60100',
+                '2025-12-30',
+                'USED'
+             )",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert second collection item for the same model");
+
+        sqlx::query(
+            "INSERT INTO purchase_infos (
+                id, collection_item_id, purchase_type, purchase_date,
+                purchased_price_amount, purchased_price_currency
+             ) VALUES (
+                'trn:purchase:duplicate-acme',
+                'trn:collection-item:duplicate-acme',
+                'PURCHASED',
+                '2025-12-30',
+                12000,
+                'EUR'
+             )",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert purchase for duplicate model");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        let group = summary
+            .purchase_groups
+            .iter()
+            .find(|group| group.purchase_date == "2025-12-30")
+            .expect("duplicate purchase group should exist");
+
+        assert_eq!(group.total_count, 1);
+        assert_eq!(group.model_cards.len(), 1);
+        assert_eq!(
+            group.model_cards[0].id,
+            CollectionItemId::try_from("trn:collection-item:duplicate-acme")
+                .expect("valid collection item id")
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn purchase_groups_should_be_limited_to_three_most_recent(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "UPDATE purchase_infos
+             SET purchase_date = CASE
+                 WHEN collection_item_id LIKE '%d20a1a95%' THEN '2025-12-26'
+                 ELSE '2025-12-27'
+             END",
+        )
+        .execute(&pool)
+        .await
+        .expect("set first fixture purchase dates");
+
+        sqlx::query(
+            "INSERT INTO collection_items (
+                id, collection_id, railway_model_id, added_date, purchase_condition
+             ) VALUES
+                ('trn:collection-item:group-28', 'trn:collection:1', 'trn:railway-model:acme:60100', '2025-12-28', 'NEW'),
+                ('trn:collection-item:group-29', 'trn:collection:1', 'trn:railway-model:rivarossi:hr4315', '2025-12-29', 'NEW'),
+                ('trn:collection-item:group-30', 'trn:collection:1', 'trn:railway-model:acme:60100', '2025-12-30', 'NEW')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert collection items for additional groups");
+
+        sqlx::query(
+            "INSERT INTO purchase_infos (
+                id, collection_item_id, purchase_type, purchase_date
+             ) VALUES
+                ('trn:purchase:group-28', 'trn:collection-item:group-28', 'PURCHASED', '2025-12-28'),
+                ('trn:purchase:group-29', 'trn:collection-item:group-29', 'PURCHASED', '2025-12-29'),
+                ('trn:purchase:group-30', 'trn:collection-item:group-30', 'PURCHASED', '2025-12-30')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert additional purchase groups");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        assert_eq!(summary.purchase_groups.len(), 3);
+        assert_eq!(summary.purchase_groups[0].purchase_date, "2025-12-30");
+        assert_eq!(summary.purchase_groups[1].purchase_date, "2025-12-29");
+        assert_eq!(summary.purchase_groups[2].purchase_date, "2025-12-28");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn missing_model_image_should_leave_dashboard_card_without_thumbnail(
+        pool: sqlx::SqlitePool,
+    ) {
+        let temp_dir = tempfile::TempDir::new().expect("create empty image directory");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: temp_dir.path().to_path_buf(),
+            })
+            .await
+            .expect("retrieve dashboard summary with missing images");
+
+        assert!(
+            summary
+                .purchase_groups
+                .iter()
+                .flat_map(|group| &group.model_cards)
+                .all(|card| card.thumbnail_path.is_none())
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn missing_translation_should_return_empty_description(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "DELETE FROM railway_model_translations
+             WHERE railway_model_id = 'trn:railway-model:acme:60100'
+               AND language_code = 'en'",
+        )
+        .execute(&pool)
+        .await
+        .expect("remove English translation");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        let summary = repo
+            .find_summary(QueryParams {
+                number_of_recent_items: 10,
+                models_dir: std::path::PathBuf::from("/tmp"),
+            })
+            .await
+            .expect("retrieve dashboard summary");
+
+        let acme_card = summary
+            .purchase_groups
+            .iter()
+            .flat_map(|group| &group.model_cards)
+            .find(|card| card.product_code == "60100");
+
+        assert!(acme_card.is_some());
+        assert_eq!(acme_card.map(|card| card.description.as_str()), Some(""));
     }
 }
