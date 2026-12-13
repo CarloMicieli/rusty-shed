@@ -92,7 +92,7 @@ impl TryFrom<MaintenanceEventRow> for MaintenanceEvent {
         let maintenance_type = match row.maintenance_type {
             Some(s) => s
                 .parse::<MaintenanceType>()
-                .unwrap_or(MaintenanceType::Other),
+                .map_err(|_| format!("Invalid maintenance type: {s}"))?,
             None => MaintenanceType::Other,
         };
 
