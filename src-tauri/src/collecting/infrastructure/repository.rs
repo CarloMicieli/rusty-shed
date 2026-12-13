@@ -14,7 +14,7 @@ use crate::collecting::infrastructure::entities::{OwnedRollingStockRow, Purchase
 use crate::collecting::infrastructure::mappers::CollectionMapper;
 #[allow(unused)]
 use crate::core::domain::Language;
-use crate::core::domain::{Currency, MonetaryAmount, domain_error::DomainError};
+use crate::core::domain::{MonetaryAmount, domain_error::DomainError};
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::sellers::domain::seller_id::SellerId;
@@ -170,44 +170,14 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         Ok(())
     }
 
-    async fn update_collection_summary(
+    async fn refresh_collection_derived_data(
         &mut self,
         collection_id: &CollectionId,
-        collection_summary: &CollectionSummary,
-        total_value: Option<&MonetaryAmount>,
     ) -> Result<(), DomainError> {
-        let update_cmd = r#"
-            UPDATE collections
-            SET electric_multiple_units_count = ?1,
-                freight_cars_count = ?2,
-                locomotives_count = ?3,
-                passenger_cars_count = ?4,
-                railcars_count = ?5,
-                starter_sets_count = ?6,
-                train_sets_count = ?7,
-                total_value_amount = ?8,
-                total_value_currency = ?9
-            WHERE id = ?10;
-        "#;
-
-        let amount: Option<i64> = total_value.map(|mv| mv.amount);
-        let currency: Option<Currency> = total_value.map(|mv| mv.currency);
-
-        sqlx::query(update_cmd)
-            .bind(collection_summary.electric_multiple_units_count)
-            .bind(collection_summary.freight_cars_count)
-            .bind(collection_summary.locomotives_count)
-            .bind(collection_summary.passenger_cars_count)
-            .bind(collection_summary.railcars_count)
-            .bind(collection_summary.starter_sets_count)
-            .bind(collection_summary.train_sets_count)
-            .bind(amount)
-            .bind(currency)
-            .bind(collection_id)
-            .execute(&mut *self.executor)
-            .await
-            .with_domain_context("Error inserting the collection summary")?;
-
+        self.recalculate_collection_summary(collection_id).await?;
+        self.recalculate_collection_total_value(collection_id)
+            .await?;
+        self.update_collection_metadata(collection_id).await?;
         Ok(())
     }
 
@@ -412,6 +382,28 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         &mut self,
         collection_id: &CollectionId,
     ) -> Result<(), DomainError> {
+        let currency_count = sqlx::query_scalar::<_, i64>(
+            r#"
+            SELECT COUNT(DISTINCT pi.purchased_price_currency)
+              FROM purchase_infos pi
+              JOIN collection_items ci ON ci.id = pi.collection_item_id
+             WHERE ci.collection_id = ?1
+               AND ci.removed_date IS NULL
+               AND pi.purchase_type = 'PURCHASED'
+               AND pi.purchased_price_currency IS NOT NULL
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_one(&mut *self.executor)
+        .await
+        .with_domain_context("Error checking collection value currencies")?;
+
+        if currency_count > 1 {
+            return Err(DomainError::business_rule(
+                "Collection value cannot be aggregated across different currencies".to_string(),
+            ));
+        }
+
         let sql = r#"
             UPDATE collections
                SET total_value_amount = COALESCE((
@@ -420,7 +412,7 @@ impl<'conn> SqliteCollectionRepository<'conn> {
                          JOIN collection_items ci ON ci.id = pi.collection_item_id
                         WHERE ci.collection_id = ?1
                           AND ci.removed_date IS NULL
-                          AND pi.purchase_type != 'PREORDER'
+                          AND pi.purchase_type = 'PURCHASED'
                    ), 0),
                    total_value_currency = COALESCE((
                        SELECT MAX(pi.purchased_price_currency)
@@ -428,7 +420,7 @@ impl<'conn> SqliteCollectionRepository<'conn> {
                          JOIN collection_items ci ON ci.id = pi.collection_item_id
                         WHERE ci.collection_id = ?1
                           AND ci.removed_date IS NULL
-                          AND pi.purchase_type != 'PREORDER'
+                          AND pi.purchase_type = 'PURCHASED'
                           AND pi.purchased_price_currency IS NOT NULL
                    ), total_value_currency)
              WHERE id = ?1;
@@ -601,8 +593,9 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
 
     /// Saves the current state of the collection.
     async fn save(&mut self, collection: &mut Collection) -> Result<(), DomainError> {
-        for envelope in collection.pull_events() {
-            match &*envelope {
+        let pending_events = collection.pending_events.clone();
+        for envelope in &pending_events {
+            match &**envelope {
                 CollectionEvent::CollectionCreated { aggregate_id, .. } => {
                     self.insert_collection(aggregate_id, &collection.name)
                         .await?;
@@ -625,13 +618,6 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     notes,
                     ..
                 } => {
-                    self.update_collection_summary(
-                        aggregate_id,
-                        &collection.summary,
-                        collection.total_value.as_ref(),
-                    )
-                    .await?;
-
                     self.insert_collection_item(
                         aggregate_id,
                         collection_item_id,
@@ -662,8 +648,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                         purchase_date,
                     )
                     .await?;
-
-                    self.update_collection_metadata(aggregate_id).await?;
+                    self.refresh_collection_derived_data(aggregate_id).await?;
                 }
                 CollectionEvent::RailwayModelRemoved {
                     aggregate_id,
@@ -671,25 +656,19 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     removed_date,
                     ..
                 } => {
-                    // Persist updated summary/total first (collection.summary already mutated)
-                    self.update_collection_summary(
-                        aggregate_id,
-                        &collection.summary,
-                        collection.total_value.as_ref(),
-                    )
-                    .await?;
-
-                    // Set removed_date on the collection item row
                     self.update_collection_item_removed_date(collection_item_id, removed_date)
                         .await?;
-
-                    self.update_collection_metadata(aggregate_id).await?;
+                    self.refresh_collection_derived_data(aggregate_id).await?;
                 }
-                CollectionEvent::RailwayModelSold { .. } => {}
+                CollectionEvent::RailwayModelSold { .. } => {
+                    return Err(DomainError::business_rule(
+                        "Sales must use the sell_item repository operation".to_string(),
+                    ));
+                }
             }
         }
 
-        // `pull_events()` already cleared `pending_events` by taking ownership.
+        collection.pending_events.clear();
         Ok(())
     }
 
@@ -819,11 +798,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             .await?;
         self.update_purchase_info_sale(collection_item_id, sale_date, &sale_price, buyer_id)
             .await?;
-        self.recalculate_collection_summary(&CollectionId::default())
-            .await?;
-        self.recalculate_collection_total_value(&CollectionId::default())
-            .await?;
-        self.update_collection_metadata(&CollectionId::default())
+        self.refresh_collection_derived_data(&CollectionId::default())
             .await?;
 
         Ok(())
@@ -906,14 +881,28 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         )
         .map_err(|err| DomainError::validation(err.to_string()))?;
 
+        let summary_count = |value: i64, field: &str| -> Result<u16, DomainError> {
+            u16::try_from(value).map_err(|_| {
+                DomainError::validation(format!(
+                    "Collection {field} count {value} is outside the supported range"
+                ))
+            })
+        };
+
         let summary = CollectionSummary {
-            locomotives_count: collection_row.locomotives_count as u16,
-            passenger_cars_count: collection_row.passenger_cars_count as u16,
-            freight_cars_count: collection_row.freight_cars_count as u16,
-            train_sets_count: collection_row.train_sets_count as u16,
-            railcars_count: collection_row.railcars_count as u16,
-            electric_multiple_units_count: collection_row.electric_multiple_units_count as u16,
-            starter_sets_count: 0u16,
+            locomotives_count: summary_count(collection_row.locomotives_count, "locomotive")?,
+            passenger_cars_count: summary_count(
+                collection_row.passenger_cars_count,
+                "passenger car",
+            )?,
+            freight_cars_count: summary_count(collection_row.freight_cars_count, "freight car")?,
+            train_sets_count: summary_count(collection_row.train_sets_count, "train set")?,
+            railcars_count: summary_count(collection_row.railcars_count, "railcar")?,
+            electric_multiple_units_count: summary_count(
+                collection_row.electric_multiple_units_count,
+                "electric multiple unit",
+            )?,
+            starter_sets_count: summary_count(collection_row.starter_sets_count, "starter set")?,
         };
 
         let collection = Collection {
@@ -944,9 +933,19 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                       deposit_currency = NULL,
                       preorder_total_amount = NULL,
                       preorder_total_currency = NULL,
-                      expected_date = NULL
+                      expected_date = NULL,
+                      sale_date = NULL,
+                      sale_price_amount = NULL,
+                      sale_price_currency = NULL,
+                      buyer_id = NULL
                 WHERE collection_item_id = ?2
-                  AND purchase_type = 'PREORDER'"#,
+                  AND purchase_type = 'PREORDER'
+                  AND EXISTS (
+                      SELECT 1
+                        FROM collection_items ci
+                       WHERE ci.id = purchase_infos.collection_item_id
+                         AND ci.removed_date IS NULL
+                  )"#,
         )
         .bind(received_date)
         .bind(collection_item_id)
@@ -962,11 +961,8 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             });
         }
 
-        let collection_id = CollectionId::default();
-        self.recalculate_collection_summary(&collection_id).await?;
-        self.recalculate_collection_total_value(&collection_id)
+        self.refresh_collection_derived_data(&CollectionId::default())
             .await?;
-        self.update_collection_metadata(&collection_id).await?;
 
         Ok(())
     }
@@ -989,8 +985,19 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                       preorder_total_currency = ?4,
                       expected_date = ?5,
                       purchased_price_amount = NULL,
-                      purchased_price_currency = NULL
-                WHERE collection_item_id = ?6"#,
+                      purchased_price_currency = NULL,
+                      sale_date = NULL,
+                      sale_price_amount = NULL,
+                      sale_price_currency = NULL,
+                      buyer_id = NULL
+                WHERE collection_item_id = ?6
+                  AND purchase_type = 'PURCHASED'
+                  AND EXISTS (
+                      SELECT 1
+                        FROM collection_items ci
+                       WHERE ci.id = purchase_infos.collection_item_id
+                         AND ci.removed_date IS NULL
+                  )"#,
         )
         .bind(deposit_amount)
         .bind(deposit_currency)
@@ -1010,41 +1017,109 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             });
         }
 
-        // Recalculate — preorders are excluded from summary/value counts
-        let collection_id = CollectionId::default();
-        self.recalculate_collection_summary(&collection_id).await?;
-        self.recalculate_collection_total_value(&collection_id)
+        self.refresh_collection_derived_data(&CollectionId::default())
             .await?;
-        self.update_collection_metadata(&collection_id).await?;
 
         Ok(())
     }
 
-    async fn get_stats(&mut self) -> Result<CollectionStats, DomainError> {
+    async fn get_stats(
+        &mut self,
+        collection_id: &CollectionId,
+    ) -> Result<CollectionStats, DomainError> {
+        let investment_currency_count = sqlx::query_scalar::<_, i64>(
+            r#"
+            SELECT COUNT(DISTINCT pi.deposit_currency)
+              FROM purchase_infos pi
+              JOIN collection_items ci ON ci.id = pi.collection_item_id
+             WHERE ci.collection_id = ?1
+               AND ci.removed_date IS NULL
+               AND pi.purchase_type = 'PREORDER'
+               AND pi.deposit_currency IS NOT NULL
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_one(&mut *self.executor)
+        .await
+        .with_domain_context("Error checking preorder currencies")?;
+
+        if investment_currency_count > 1 {
+            return Err(DomainError::business_rule(
+                "Investment at risk cannot be aggregated across different currencies".to_string(),
+            ));
+        }
+
+        let incompatible_sale_count = sqlx::query_scalar::<_, i64>(
+            r#"
+            SELECT COUNT(*)
+              FROM purchase_infos pi
+              JOIN collection_items ci ON ci.id = pi.collection_item_id
+             WHERE ci.collection_id = ?1
+               AND ci.removed_date IS NOT NULL
+               AND pi.purchase_type = 'SOLD'
+               AND pi.purchased_price_currency IS NOT NULL
+               AND pi.sale_price_currency IS NOT NULL
+               AND pi.purchased_price_currency <> pi.sale_price_currency
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_one(&mut *self.executor)
+        .await
+        .with_domain_context("Error checking sold item currencies")?;
+
+        if incompatible_sale_count > 0 {
+            return Err(DomainError::business_rule(
+                "Realized profit cannot be calculated when purchase and sale currencies differ"
+                    .to_string(),
+            ));
+        }
+
+        let profit_currency_count = sqlx::query_scalar::<_, i64>(
+            r#"
+            SELECT COUNT(DISTINCT pi.sale_price_currency)
+              FROM purchase_infos pi
+              JOIN collection_items ci ON ci.id = pi.collection_item_id
+             WHERE ci.collection_id = ?1
+               AND ci.removed_date IS NOT NULL
+               AND pi.purchase_type = 'SOLD'
+               AND pi.sale_price_currency IS NOT NULL
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_one(&mut *self.executor)
+        .await
+        .with_domain_context("Error checking realized profit currencies")?;
+
+        if profit_currency_count > 1 {
+            return Err(DomainError::business_rule(
+                "Realized profit cannot be aggregated across different currencies".to_string(),
+            ));
+        }
+
         let sql = r#"
             SELECT
                 COALESCE(SUM(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN 1 ELSE 0 END), 0)
                     AS preordered_count,
                 COALESCE(SUM(CASE WHEN pi.purchase_type = 'PURCHASED' AND ci.removed_date IS NULL THEN 1 ELSE 0 END), 0)
                     AS active_count,
-                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' THEN 1 ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN 1 ELSE 0 END), 0)
                     AS sold_count,
                 COALESCE(SUM(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN COALESCE(pi.deposit_amount, 0) ELSE 0 END), 0)
                     AS investment_at_risk_amount,
                 MAX(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN pi.deposit_currency ELSE NULL END)
                     AS investment_at_risk_currency,
-                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' THEN (COALESCE(pi.sale_price_amount, 0) - COALESCE(pi.purchased_price_amount, 0)) ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN (COALESCE(pi.sale_price_amount, 0) - COALESCE(pi.purchased_price_amount, 0)) ELSE 0 END), 0)
                     AS realized_profit_amount,
-                MAX(CASE WHEN pi.purchase_type = 'SOLD' THEN pi.sale_price_currency ELSE NULL END)
+                MAX(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN pi.sale_price_currency ELSE NULL END)
                     AS realized_profit_currency
             FROM collection_items ci
-            JOIN collections c ON c.id = ci.collection_id
             LEFT JOIN purchase_infos pi ON pi.collection_item_id = ci.id
-            WHERE c.id = (SELECT id FROM collections LIMIT 1)
+            WHERE ci.collection_id = ?1
         "#;
 
         use sqlx::Row as _;
         let row = sqlx::query(sql)
+            .bind(collection_id)
             .fetch_one(&mut *self.executor)
             .await
             .with_domain_context("Error fetching collection stats")?;
@@ -1240,6 +1315,51 @@ mod tests {
         let row = saved.unwrap();
         assert_eq!(row.id, CollectionId::default());
         assert_eq!(row.name, "My Collection");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn failed_save_preserves_pending_events(conn: sqlx::SqlitePool) {
+        sqlx::query("INSERT INTO collections (id, name) VALUES (?1, 'Existing')")
+            .bind(CollectionId::default())
+            .execute(&conn)
+            .await
+            .expect("insert existing collection");
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+        let mut collection = Collection::default();
+
+        let result = unit_of_work
+            .collections_repository()
+            .save(&mut collection)
+            .await;
+
+        assert!(result.is_err());
+        assert_eq!(collection.pending_events.len(), 1);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn sale_event_requires_authoritative_sell_operation(conn: sqlx::SqlitePool) {
+        let mut unit_of_work = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+        let mut collection = Collection::default();
+        collection.pending_events = vec![crate::core::domain::EventEnvelope::new(
+            CollectionEvent::RailwayModelSold {
+                aggregate_id: collection.id.clone(),
+                collection_item_id: CollectionItemId::default(),
+                removed_date: NaiveDate::from_ymd_opt(2025, 6, 1).unwrap(),
+            },
+        )];
+
+        let result = unit_of_work
+            .collections_repository()
+            .save(&mut collection)
+            .await;
+
+        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert_eq!(collection.pending_events.len(), 1);
     }
 
     #[sqlx::test(
@@ -1565,6 +1685,12 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn it_should_find_collection_by_id(conn: sqlx::SqlitePool) {
+        sqlx::query("UPDATE collections SET starter_sets_count = 3 WHERE id = ?1")
+            .bind(CollectionId::default())
+            .execute(&conn)
+            .await
+            .expect("set starter set count");
+
         let mut unit_of_work = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -1578,6 +1704,7 @@ mod tests {
 
         assert_eq!(coll.id, CollectionId::default());
         assert!(!coll.items.is_empty());
+        assert_eq!(coll.summary.starter_sets_count, 3);
     }
 
     #[sqlx::test(
@@ -1613,6 +1740,58 @@ mod tests {
                 .expect("query total value");
 
         assert_eq!(updated_amount, 20_000);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn update_price_rejects_mixed_collection_currencies(conn: sqlx::SqlitePool) {
+        let existing_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
+        let mixed_item_id = "trn:collection-item:00000000-0000-0000-0000-000000000001";
+
+        sqlx::query(
+            r#"INSERT INTO collection_items (
+                   id, collection_id, railway_model_id, added_date
+               ) VALUES (?1, ?2, ?3, '2025-01-01')"#,
+        )
+        .bind(mixed_item_id)
+        .bind(CollectionId::default())
+        .bind("trn:railway-model:acme:60100")
+        .execute(&conn)
+        .await
+        .expect("insert mixed currency item");
+
+        sqlx::query(
+            r#"INSERT INTO purchase_infos (
+                   id, collection_item_id, purchase_type, purchase_date,
+                   purchased_price_amount, purchased_price_currency
+               ) VALUES ('trn:purchase:mixed-currency', ?1, 'PURCHASED', '2025-01-01', 10000, 'USD')"#,
+        )
+        .bind(mixed_item_id)
+        .execute(&conn)
+        .await
+        .expect("insert mixed currency purchase");
+
+        sqlx::query(
+            "UPDATE purchase_infos SET purchased_price_currency = 'EUR' WHERE collection_item_id = ?1",
+        )
+        .bind(existing_item_id)
+        .execute(&conn)
+        .await
+        .expect("set existing currency");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+        let input = UpdateCollectionItemInput {
+            collection_item_id: CollectionItemId::try_from(existing_item_id).expect("valid id"),
+            update: CollectionItemUpdate::Price(Some(MonetaryAmount::new(20_000, Currency::EUR))),
+        };
+
+        let result = uow.collections_repository().update_item(&input).await;
+
+        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
     }
 
     #[sqlx::test(
@@ -1784,6 +1963,46 @@ mod tests {
         );
     }
 
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn receive_preorder_rejects_removed_item(conn: sqlx::SqlitePool) {
+        let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
+
+        sqlx::query(
+            r#"UPDATE purchase_infos
+                SET purchase_type = 'PREORDER',
+                    deposit_amount = 5000,
+                    deposit_currency = 'EUR',
+                    preorder_total_amount = 17500,
+                    preorder_total_currency = 'EUR'
+                WHERE collection_item_id = ?1"#,
+        )
+        .bind(collection_item_id)
+        .execute(&conn)
+        .await
+        .expect("patch preorder");
+
+        sqlx::query("UPDATE collection_items SET removed_date = '2025-06-01' WHERE id = ?1")
+            .bind(collection_item_id)
+            .execute(&conn)
+            .await
+            .expect("remove item");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+
+        let item_id = CollectionItemId::try_from(collection_item_id).expect("valid id");
+        let result = uow
+            .collections_repository()
+            .receive_preorder(&item_id, NaiveDate::from_ymd_opt(2025, 6, 1).unwrap())
+            .await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
     // ── convert_to_preorder ─────────────────────────────────────────────────
 
     #[sqlx::test(
@@ -1863,6 +2082,44 @@ mod tests {
         );
     }
 
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn convert_to_preorder_rejects_sold_item(conn: sqlx::SqlitePool) {
+        let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
+        sqlx::query(
+            r#"UPDATE purchase_infos
+                SET purchase_type = 'SOLD',
+                    sale_date = '2025-06-01',
+                    sale_price_amount = 20000,
+                    sale_price_currency = 'EUR'
+                WHERE collection_item_id = ?1"#,
+        )
+        .bind(collection_item_id)
+        .execute(&conn)
+        .await
+        .expect("patch sold purchase");
+
+        sqlx::query("UPDATE collection_items SET removed_date = '2025-06-01' WHERE id = ?1")
+            .bind(collection_item_id)
+            .execute(&conn)
+            .await
+            .expect("remove sold item");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+        let item_id = CollectionItemId::try_from(collection_item_id).expect("valid id");
+
+        let result = uow
+            .collections_repository()
+            .convert_to_preorder(&item_id, 5000, "EUR", 17500, "EUR", None)
+            .await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
     // ── get_stats ───────────────────────────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
@@ -1880,7 +2137,7 @@ mod tests {
 
         let stats = uow
             .collections_repository()
-            .get_stats()
+            .get_stats(&CollectionId::default())
             .await
             .expect("get_stats should succeed");
 
@@ -1897,6 +2154,34 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
+    async fn get_stats_uses_the_requested_collection(conn: sqlx::SqlitePool) {
+        let second_collection_id =
+            CollectionId::try_from("trn:collection:00000000-0000-0000-0000-000000000001")
+                .expect("valid collection id");
+        sqlx::query("INSERT INTO collections (id, name) VALUES (?1, 'Second')")
+            .bind(&second_collection_id)
+            .execute(&conn)
+            .await
+            .expect("insert second collection");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("create unit of work");
+        let stats = uow
+            .collections_repository()
+            .get_stats(&second_collection_id)
+            .await
+            .expect("get stats");
+
+        assert_eq!(stats.preordered_count, 0);
+        assert_eq!(stats.active_count, 0);
+        assert_eq!(stats.sold_count, 0);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
     async fn get_stats_counts_one_active_item(conn: sqlx::SqlitePool) {
         // test_collection.sql has 1 PURCHASED (active) item
         let mut uow = SqliteUnitOfWork::new(&conn)
@@ -1905,7 +2190,7 @@ mod tests {
 
         let stats = uow
             .collections_repository()
-            .get_stats()
+            .get_stats(&CollectionId::default())
             .await
             .expect("get_stats should succeed");
 
@@ -1936,7 +2221,7 @@ mod tests {
 
         let stats = uow
             .collections_repository()
-            .get_stats()
+            .get_stats(&CollectionId::default())
             .await
             .expect("get_stats should succeed");
 
@@ -1976,7 +2261,7 @@ mod tests {
 
         let stats = uow
             .collections_repository()
-            .get_stats()
+            .get_stats(&CollectionId::default())
             .await
             .expect("get_stats should succeed");
 

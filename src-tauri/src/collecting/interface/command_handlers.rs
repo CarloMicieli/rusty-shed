@@ -537,7 +537,10 @@ pub async fn add_railway_model_to_collection(
 
 pub async fn get_collection_stats_inner(state: &AppState) -> Result<CollectionStats, CommandError> {
     let mut unit_of_work = state.unit_of_work().await?;
-    let stats = unit_of_work.collections_repository().get_stats().await?;
+    let stats = unit_of_work
+        .collections_repository()
+        .get_stats(&crate::collecting::domain::CollectionId::default())
+        .await?;
     unit_of_work.commit().await?;
     Ok(stats)
 }
