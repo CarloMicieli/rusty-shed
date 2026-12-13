@@ -20,12 +20,12 @@ name = "rusty_shed_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build                  = { version = "2.8.0", features = [] }
+tauri-build                  = { version = "2.8.1", features = [] }
 
 [dependencies]
 anyhow                       = "1.0.105"
 async-trait                  = "0.1.92"
-chrono                       = { version = "0.4.45", features = ["serde"] }
+chrono                       = { version = "0.4.46", features = ["serde"] }
 csv                          = "1.4.0"
 flate2                       = "1.1.11"
 garde                        = { version = "0.23.0", features = ["derive", "regex"] }
@@ -44,8 +44,8 @@ reqwest                      = { version = "0.13.5", default-features = false, f
 rust_decimal                 = { version = "1.43.0", features = ["serde-with-float"] }
 rust_decimal_macros          = "1.40.0"
 secrecy                      = { version = "0.10", features = ["serde"] }
-serde                        = { version = "1.0.229", features = ["derive"] }
-serde_json                   = "1.0.154"
+serde                        = { version = "1.0.230", features = ["derive"] }
+serde_json                   = "1.0.157"
 sha2                         = "0.11.3"
 slug                         = "0.1.6"
 specta                       = { version = "=2.0.0-rc.28", features = ["derive", "chrono", "rust_decimal", "uuid", "url"] }
@@ -54,7 +54,7 @@ sqlx                         = { version = "0.9.1", features = ["sqlite", "runti
 strum                        = "0.28.0"
 strum_macros                 = "0.28.0"
 tar                          = "0.4.46"
-tauri                        = { version = "2.13.0", features = ["protocol-asset", "image-png"] }
+tauri                        = { version = "2.13.1", features = ["protocol-asset", "image-png"] }
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-dialog          = "2.9.0"
 tauri-plugin-fs              = "2.8.0"
@@ -68,7 +68,7 @@ tauri-plugin-store           = "2.5.1"
 tauri-plugin-window-state    = "2.5.1"
 tauri-specta                 = { version = "2.0.0-rc.29", features = ["typescript"] }
 thiserror                    = "2.0.21"
-tokio                        = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs"] }
+tokio                        = { version = "1.54.2", features = ["rt-multi-thread", "macros", "fs"] }
 tracing                      = { version = "0.1.44", features = ["log"] }
 tracing-subscriber           = { version = "0.3.23", features = ["env-filter", "fmt"] }
 url                          = { version = "2.5.9", features = ["serde"] }
@@ -86,9 +86,9 @@ archunit                     = "0.0.4"
 fake                         = { version = "5.1.0", features = ["derive"] }
 mockall                      = "0.15.0"
 pretty_assertions            = "1.4.1"
-rand                         = "0.10.4"
+rand                         = "0.10.5"
 rstest                       = "0.29.1"
-serde_derive                 = "1.0.229"
+serde_derive                 = "1.0.230"
 serial_test                  = "4.0.1"
 syn                          = { version = "2", features = ["full", "visit"] }
 
