@@ -18,8 +18,9 @@ use crate::core::domain::{Language, domain_error::DomainError};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::search::infrastructure::rebuild_search_index;
 use chrono::TimeZone;
-use sqlx::Row;
+use rust_decimal::prelude::ToPrimitive;
 use sqlx::SqliteConnection;
+use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
 /// An SQLite-specific implementation of the `RailwayModelRepository`.
@@ -145,7 +146,8 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 rs.is_dummy 
             FROM rolling_stocks AS rs
             JOIN railway_companies AS rc ON rs.railway_company_id = rc.id
-            WHERE rs.railway_model_id = ?1"#;
+            WHERE rs.railway_model_id = ?1
+            ORDER BY rs.id"#;
 
         let rows = sqlx::query_as::<_, RollingStockRow>(sql)
             .bind(railway_model_id)
@@ -186,12 +188,19 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
             }
         };
 
-        sqlx::query(query)
+        let result = sqlx::query(query)
             .bind(value)
             .bind(rolling_stock_id)
             .execute(&mut *self.executor)
             .await
             .map_err(DomainError::from)?;
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -250,13 +259,23 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         let company_id = map
             .get("railway_company_id")
             .and_then(|v| v.as_str())
-            .unwrap_or("");
-        sqlx::query("UPDATE rolling_stocks SET railway_company_id = ?1 WHERE id = ?2")
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                DomainError::validation("railway_company_id must be a non-empty string".to_string())
+            })?;
+        let result = sqlx::query("UPDATE rolling_stocks SET railway_company_id = ?1 WHERE id = ?2")
             .bind(company_id)
             .bind(rolling_stock_id)
             .execute(&mut *self.executor)
             .await
             .map_err(DomainError::from)?;
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
         Ok(())
     }
 
@@ -265,77 +284,66 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         rolling_stock_id: &RollingStockId,
         map: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), DomainError> {
-        let series_code = map
-            .get("series_code")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let road_number = map.get("road_number").and_then(|v| v.as_str());
-        let livery = map.get("livery").and_then(|v| v.as_str());
-        let depot = map.get("depot").and_then(|v| v.as_str());
-        let series = map.get("series").and_then(|v| v.as_str());
-        let friendly_name = map.get("friendly_name").and_then(|v| v.as_str());
-        let flywheel = map.get("flywheel_fitted").and_then(|v| v.as_str());
-        let body_shell = map.get("body_shell").and_then(|v| v.as_str());
-        let chassis = map.get("chassis").and_then(|v| v.as_str());
-        let interior_lights = map.get("interior_lights").and_then(|v| v.as_str());
-        let lights = map.get("lights").and_then(|v| v.as_str());
-        let sprung_buffers = map.get("sprung_buffers").and_then(|v| v.as_str());
-        let dcc_interface = map.get("dcc_interface").and_then(|v| v.as_str());
-        let control = map.get("control").and_then(|v| v.as_str());
-        let coupling_socket = map.get("coupling_socket").and_then(|v| v.as_str());
-        let close_couplers = map.get("close_couplers").and_then(|v| v.as_str());
-        let digital_shunting = map.get("digital_shunting").and_then(|v| v.as_str());
-        let is_dummy = map
-            .get("is_dummy")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
+        let mut has_update = false;
+        let columns = [
+            ("series_code", "series_code"),
+            ("road_number", "road_number"),
+            ("livery", "livery"),
+            ("depot", "depot"),
+            ("series", "series"),
+            ("friendly_name", "friendly_name"),
+            ("flywheel_fitted", "technical_flywheel_fitted"),
+            ("body_shell", "technical_body_shell"),
+            ("chassis", "technical_chassis"),
+            ("interior_lights", "technical_interior_lights"),
+            ("lights", "technical_lights"),
+            ("sprung_buffers", "technical_sprung_buffers"),
+            ("dcc_interface", "dcc_interface"),
+            ("control", "control"),
+            ("coupling_socket", "technical_coupling_socket"),
+            ("close_couplers", "technical_coupling_close_couplers"),
+            ("digital_shunting", "technical_coupling_digital_shunting"),
+        ];
 
-        sqlx::query(
-            r#"
-                UPDATE rolling_stocks
-                SET series_code = ?1,
-                    road_number = ?2,
-                    livery = ?3,
-                    depot = ?4,
-                    series = ?5,
-                    friendly_name = ?6,
-                    technical_flywheel_fitted = ?7,
-                    technical_body_shell = ?8,
-                    technical_chassis = ?9,
-                    technical_interior_lights = ?10,
-                    technical_lights = ?11,
-                    technical_sprung_buffers = ?12,
-                    dcc_interface = ?13,
-                    control = ?14,
-                    technical_coupling_socket = ?15,
-                    technical_coupling_close_couplers = ?16,
-                    technical_coupling_digital_shunting = ?17,
-                    is_dummy = ?18
-                WHERE id = ?19
-            "#,
-        )
-        .bind(series_code)
-        .bind(road_number)
-        .bind(livery)
-        .bind(depot)
-        .bind(series)
-        .bind(friendly_name)
-        .bind(flywheel)
-        .bind(body_shell)
-        .bind(chassis)
-        .bind(interior_lights)
-        .bind(lights)
-        .bind(sprung_buffers)
-        .bind(dcc_interface)
-        .bind(control)
-        .bind(coupling_socket)
-        .bind(close_couplers)
-        .bind(digital_shunting)
-        .bind(is_dummy)
-        .bind(rolling_stock_id)
-        .execute(&mut *self.executor)
-        .await
-        .map_err(DomainError::from)?;
+        for (key, column) in columns {
+            if let Some(value) = map.get(key) {
+                if has_update {
+                    query.push(", ");
+                }
+                let text = value.as_str();
+                query.push(column).push(" = ").push_bind(text);
+                has_update = true;
+            }
+        }
+
+        if let Some(value) = map.get("is_dummy") {
+            if has_update {
+                query.push(", ");
+            }
+            let is_dummy = value.as_bool();
+            query.push("is_dummy = ").push_bind(is_dummy);
+            has_update = true;
+        }
+
+        if !has_update {
+            return Ok(());
+        }
+
+        query.push(" WHERE id = ").push_bind(rolling_stock_id);
+        let result = query
+            .build()
+            .execute(&mut *self.executor)
+            .await
+            .map_err(DomainError::from)?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -345,39 +353,77 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         rolling_stock_id: &RollingStockId,
         map: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), DomainError> {
-        let control = map.get("dcc_control").and_then(|v| v.as_str());
-        let dcc_interface = map.get("dcc_interface").and_then(|v| v.as_str());
-        let length_mm = map.get("dcc_length_mm").and_then(|v| {
-            if let Some(num) = v.as_f64() {
-                Some(num)
-            } else if let Some(s) = v.as_str() {
-                s.parse::<f64>().ok()
-            } else {
-                None
-            }
-        });
+        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
+        let mut has_update = false;
 
-        sqlx::query(
-            r#"
-                UPDATE rolling_stocks
-                SET control           = ?1,
-                    dcc_interface     = ?2,
-                    length_millimeters = ?3,
-                    length_inches     = CASE
-                        WHEN ?3 IS NOT NULL
-                        THEN ROUND(?3 / 25.4, 4)
-                        ELSE NULL
-                    END
-                WHERE id = ?4
-                "#,
-        )
-        .bind(control)
-        .bind(dcc_interface)
-        .bind(length_mm)
-        .bind(rolling_stock_id)
-        .execute(&mut *self.executor)
-        .await
-        .map_err(DomainError::from)?;
+        if let Some(value) = map.get("dcc_control") {
+            if has_update {
+                query.push(", ");
+            }
+            let control = value.as_str();
+            query.push("control = ").push_bind(control);
+            has_update = true;
+        }
+
+        if let Some(value) = map.get("dcc_interface") {
+            if has_update {
+                query.push(", ");
+            }
+            let dcc_interface = value.as_str();
+            query.push("dcc_interface = ").push_bind(dcc_interface);
+            has_update = true;
+        }
+
+        if let Some(value) = map.get("dcc_length_mm") {
+            let length_mm = if value.is_null() {
+                None
+            } else {
+                let parsed = match value {
+                    serde_json::Value::Number(number) => number.as_f64(),
+                    serde_json::Value::String(text) => text.parse::<f64>().ok(),
+                    _ => None,
+                };
+                let parsed = parsed.ok_or_else(|| {
+                    DomainError::validation("dcc_length_mm must be a finite number".to_string())
+                })?;
+                if !parsed.is_finite() || parsed < 0.0 {
+                    return Err(DomainError::validation(
+                        "dcc_length_mm must be non-negative and finite".to_string(),
+                    ));
+                }
+                Some(parsed)
+            };
+
+            if has_update {
+                query.push(", ");
+            }
+            let length_inches = length_mm.map(|length| (length / 25.4 * 10000.0).round() / 10000.0);
+            query
+                .push("length_millimeters = ")
+                .push_bind(length_mm)
+                .push(", length_inches = ")
+                .push_bind(length_inches);
+            has_update = true;
+        }
+
+        if !has_update {
+            return Ok(());
+        }
+
+        query.push(" WHERE id = ").push_bind(rolling_stock_id);
+        let result = query
+            .build()
+            .execute(&mut *self.executor)
+            .await
+            .map_err(DomainError::from)?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -390,14 +436,26 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         let category = map
             .get("rolling_stock_category")
             .and_then(|v| v.as_str())
-            .unwrap_or("");
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                DomainError::validation(
+                    "rolling_stock_category must be a non-empty string".to_string(),
+                )
+            })?;
 
-        sqlx::query("UPDATE rolling_stocks SET category = ?1 WHERE id = ?2")
+        let result = sqlx::query("UPDATE rolling_stocks SET category = ?1 WHERE id = ?2")
             .bind(category)
             .bind(rolling_stock_id)
             .execute(&mut *self.executor)
             .await
             .map_err(DomainError::from)?;
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -407,32 +465,55 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         rolling_stock_id: &RollingStockId,
         map: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), DomainError> {
-        let series_code = map
-            .get("series_code")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let road_number = map.get("road_number").and_then(|v| v.as_str());
-        let livery = map.get("livery").and_then(|v| v.as_str());
-        let depot = map.get("depot").and_then(|v| v.as_str());
+        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
+        let mut has_update = false;
 
-        sqlx::query(
-            r#"
-                UPDATE rolling_stocks
-                SET series_code = ?1,
-                    road_number = ?2,
-                    livery = ?3,
-                    depot = ?4
-                WHERE id = ?5
-            "#,
-        )
-        .bind(series_code)
-        .bind(road_number)
-        .bind(livery)
-        .bind(depot)
-        .bind(rolling_stock_id)
-        .execute(&mut *self.executor)
-        .await
-        .map_err(DomainError::from)?;
+        for (key, column) in [
+            ("series_code", "series_code"),
+            ("road_number", "road_number"),
+            ("livery", "livery"),
+            ("depot", "depot"),
+        ] {
+            if let Some(value) = map.get(key) {
+                if has_update {
+                    query.push(", ");
+                }
+                if key == "series_code" {
+                    let series_code = value.as_str().ok_or_else(|| {
+                        DomainError::validation("series_code must be a string".to_string())
+                    })?;
+                    if series_code.trim().is_empty() {
+                        return Err(DomainError::validation(
+                            "series_code must not be empty".to_string(),
+                        ));
+                    }
+                    query.push(column).push(" = ").push_bind(series_code);
+                } else {
+                    let text = value.as_str();
+                    query.push(column).push(" = ").push_bind(text);
+                }
+                has_update = true;
+            }
+        }
+
+        if !has_update {
+            return Ok(());
+        }
+
+        query.push(" WHERE id = ").push_bind(rolling_stock_id);
+        let result = query
+            .build()
+            .execute(&mut *self.executor)
+            .await
+            .map_err(DomainError::from)?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -534,6 +615,20 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         railway_model_id: &RailwayModelId,
         rolling_stock: &RollingStockParams,
     ) -> Result<(), DomainError> {
+        let length_inches = rolling_stock
+            .length_over_buffers()
+            .and_then(|length| length.inches())
+            .and_then(|length| length.quantity().to_f64());
+        let length_millimeters = rolling_stock
+            .length_over_buffers()
+            .and_then(|length| length.millimeters())
+            .and_then(|length| length.quantity().to_f64());
+        let technical_minimum_radius_mm = rolling_stock
+            .technical_specifications()
+            .and_then(|specifications| specifications.minimum_radius)
+            .map(|radius| radius.value().quantity())
+            .and_then(|radius| radius.to_f64());
+
         let (
             technical_coupling,
             technical_flywheel_fitted,
@@ -604,9 +699,9 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                     .bind(RollingStockCategory::ElectricMultipleUnit)
                     .bind(railway_company_id)
                     .bind(livery)
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //technical_minimum_radius_mm
+                    .bind(length_inches)
+                    .bind(length_millimeters)
+                    .bind(technical_minimum_radius_mm)
                     .bind(technical_coupling_socket)
                     .bind(technical_coupling_close_couplers)
                     .bind(technical_coupling_digital_shunting)
@@ -661,9 +756,9 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                     .bind(RollingStockCategory::Locomotive)
                     .bind(railway_company_id)
                     .bind(livery)
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //technical_minimum_radius_mm
+                    .bind(length_inches)
+                    .bind(length_millimeters)
+                    .bind(technical_minimum_radius_mm)
                     .bind(technical_coupling_socket)
                     .bind(technical_coupling_close_couplers)
                     .bind(technical_coupling_digital_shunting)
@@ -715,9 +810,9 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                     .bind(RollingStockCategory::PassengerCar)
                     .bind(railway_company_id)
                     .bind(livery)
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //technical_minimum_radius_mm
+                    .bind(length_inches)
+                    .bind(length_millimeters)
+                    .bind(technical_minimum_radius_mm)
                     .bind(technical_coupling_socket)
                     .bind(technical_coupling_close_couplers)
                     .bind(technical_coupling_digital_shunting)
@@ -762,12 +857,12 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 sqlx::query(insert_cmd)
                     .bind(id)
                     .bind(railway_model_id)
-                    .bind(RollingStockCategory::PassengerCar)
+                    .bind(RollingStockCategory::FreightCar)
                     .bind(railway_company_id)
                     .bind(livery)
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //technical_minimum_radius_mm
+                    .bind(length_inches)
+                    .bind(length_millimeters)
+                    .bind(technical_minimum_radius_mm)
                     .bind(technical_coupling_socket)
                     .bind(technical_coupling_close_couplers)
                     .bind(technical_coupling_digital_shunting)
@@ -818,9 +913,9 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                     .bind(RollingStockCategory::Railcar)
                     .bind(railway_company_id)
                     .bind(livery)
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //length_inches
-                    .bind(None::<f64>) //technical_minimum_radius_mm
+                    .bind(length_inches)
+                    .bind(length_millimeters)
+                    .bind(technical_minimum_radius_mm)
                     .bind(technical_coupling_socket)
                     .bind(technical_coupling_close_couplers)
                     .bind(technical_coupling_digital_shunting)
@@ -869,62 +964,67 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         let serde_json::Value::Object(map) = changed else {
             return Ok(());
         };
+        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE railway_models SET ");
+        let mut has_update = false;
 
-        if let Some(serde_json::Value::String(availability)) = map.get("availability_status") {
-            let update_cmd = r#"UPDATE railway_models SET availability_status = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2;"#;
-            sqlx::query(update_cmd)
-                .bind(availability)
-                .bind(railway_model_id)
-                .execute(&mut *self.executor)
-                .await
-                .map_err(DomainError::from)?;
+        for (key, column) in [
+            ("availability_status", "availability_status"),
+            ("epoch", "epoch"),
+            ("category", "category"),
+            ("power_method", "power_method"),
+        ] {
+            if let Some(value) = map.get(key) {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| DomainError::validation(format!("{key} must be a string")))?;
+                if has_update {
+                    query.push(", ");
+                }
+                query.push(column).push(" = ").push_bind(text);
+                has_update = true;
+            }
         }
 
-        if let Some(serde_json::Value::String(scale_str)) = map.get("scale") {
-            let scale = Scale::try_from(scale_str.as_str())
-                .map_err(|e| DomainError::validation(e.to_string()))?;
-            let update_cmd = r#"UPDATE railway_models SET scale = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2;"#;
-            sqlx::query(update_cmd)
-                .bind(&scale)
-                .bind(railway_model_id)
-                .execute(&mut *self.executor)
-                .await
-                .map_err(DomainError::from)?;
+        if let Some(value) = map.get("scale") {
+            let scale_text = value
+                .as_str()
+                .ok_or_else(|| DomainError::validation("scale must be a string".to_string()))?;
+            let scale = Scale::try_from(scale_text)
+                .map_err(|error| DomainError::validation(error.to_string()))?;
+            if has_update {
+                query.push(", ");
+            }
+            query.push("scale = ").push_bind(&scale);
+            has_update = true;
         }
 
-        if let Some(serde_json::Value::String(epoch)) = map.get("epoch") {
-            let update_cmd = r#"UPDATE railway_models SET epoch = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2;"#;
-            sqlx::query(update_cmd)
-                .bind(epoch)
-                .bind(railway_model_id)
-                .execute(&mut *self.executor)
-                .await
-                .map_err(DomainError::from)?;
+        if let Some(value) = map.get("delivery_date") {
+            let date_text = value.as_str();
+            if has_update {
+                query.push(", ");
+            }
+            query.push("delivery_date = ").push_bind(date_text);
+            has_update = true;
         }
 
-        if let Some(serde_json::Value::String(category)) = map.get("category") {
-            let update_cmd = r#"UPDATE railway_models SET category = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2;"#;
-            sqlx::query(update_cmd)
-                .bind(category)
-                .bind(railway_model_id)
-                .execute(&mut *self.executor)
-                .await
-                .map_err(DomainError::from)?;
+        if !has_update {
+            return Ok(());
         }
 
-        if map.contains_key("delivery_date") {
-            let date_val = map.get("delivery_date");
-            let date_str = match date_val {
-                Some(serde_json::Value::String(s)) => Some(s.as_str()),
-                _ => None,
-            };
-            let update_cmd = r#"UPDATE railway_models SET delivery_date = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2;"#;
-            sqlx::query(update_cmd)
-                .bind(date_str)
-                .bind(railway_model_id)
-                .execute(&mut *self.executor)
-                .await
-                .map_err(DomainError::from)?;
+        query.push(", updated_at = CURRENT_TIMESTAMP, version = version + 1");
+        query.push(" WHERE id = ").push_bind(railway_model_id);
+        let result = query
+            .build()
+            .execute(&mut *self.executor)
+            .await
+            .map_err(DomainError::from)?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RailwayModel".to_string(),
+                identifier: railway_model_id.to_string(),
+            });
         }
 
         Ok(())
@@ -938,14 +1038,36 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         details: Option<String>,
     ) -> Result<(), DomainError> {
         let lang_str = lang.to_string();
-        let desc_empty = description.as_deref().map(|s| s.is_empty()).unwrap_or(true);
-        let details_empty = details.as_deref().map(|s| s.is_empty()).unwrap_or(true);
 
         if description.is_none() && details.is_none() {
             return Ok(());
         }
 
-        if desc_empty && details_empty {
+        let existing = sqlx::query_as::<_, (Option<String>, Option<String>)>(
+            r#"SELECT description, details
+               FROM railway_model_translations
+               WHERE railway_model_id = ?1 AND language_code = ?2"#,
+        )
+        .bind(railway_model_id)
+        .bind(&lang_str)
+        .fetch_optional(&mut *self.executor)
+        .await
+        .map_err(DomainError::from)?;
+
+        let (existing_description, existing_details) = existing.unwrap_or((None, None));
+
+        let final_description = match description.as_deref() {
+            None => existing_description,
+            Some("") => None,
+            Some(value) => Some(value.to_string()),
+        };
+        let final_details = match details.as_deref() {
+            None => existing_details,
+            Some("") => None,
+            Some(value) => Some(value.to_string()),
+        };
+
+        if final_description.is_none() && final_details.is_none() {
             sqlx::query(
                 r#"DELETE FROM railway_model_translations
                    WHERE railway_model_id = ?1 AND language_code = ?2"#,
@@ -965,14 +1087,14 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                VALUES (?1, ?2, ?3, ?4, CURRENT_TIMESTAMP)
                ON CONFLICT(railway_model_id, language_code)
                DO UPDATE SET
-                   description = CASE WHEN ?3 IS NOT NULL THEN ?3 ELSE description END,
-                   details     = CASE WHEN ?4 IS NOT NULL THEN ?4 ELSE details END,
+                   description = ?3,
+                   details     = ?4,
                    updated_at  = CURRENT_TIMESTAMP"#,
         )
         .bind(railway_model_id)
         .bind(&lang_str)
-        .bind(&description)
-        .bind(&details)
+        .bind(&final_description)
+        .bind(&final_details)
         .execute(&mut *self.executor)
         .await
         .map_err(DomainError::from)?;
@@ -995,11 +1117,18 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         rolling_stock_id: &RollingStockId,
     ) -> Result<(), DomainError> {
         let delete_cmd = r#"DELETE FROM rolling_stocks WHERE id = ?1;"#;
-        sqlx::query(delete_cmd)
+        let result = sqlx::query(delete_cmd)
             .bind(rolling_stock_id)
             .execute(&mut *self.executor)
             .await
             .map_err(DomainError::from)?;
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "RollingStock".to_string(),
+                identifier: rolling_stock_id.to_string(),
+            });
+        }
 
         Ok(())
     }
@@ -1177,7 +1306,12 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
             };
 
             let metadata = crate::core::domain::metadata::Metadata {
-                version: row.version as u8,
+                version: u8::try_from(row.version).map_err(|error| {
+                    DomainError::infrastructure(format!(
+                        "invalid railway model metadata version {}: {error}",
+                        row.version
+                    ))
+                })?,
                 created_at: chrono::Utc.from_utc_datetime(&row.created_at),
                 updated_at: chrono::Utc.from_utc_datetime(&row.updated_at),
             };
@@ -1211,14 +1345,16 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
     }
 
     async fn save(&mut self, aggregate: &mut RailwayModel) -> Result<(), DomainError> {
-        // Pull pending events from the aggregate and apply them to the DB using
-        // the same executor (the UnitOfWork provides the transaction/executor).
-        let events = aggregate.pull_events();
+        // Snapshot pending events without consuming them. They remain retryable
+        // until the surrounding Unit of Work successfully completes.
+        let events = aggregate.pending_events.clone();
+        let mut search_changed = false;
 
         for ev in events.into_iter() {
             match ev {
                 RailwayModelEvent::RailwayModelCreated { params, .. } => {
                     self.apply_railway_model_created(&params).await?;
+                    search_changed = true;
                 }
                 RailwayModelEvent::RailwayModelUpdated {
                     railway_model_id,
@@ -1227,6 +1363,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 } => {
                     self.apply_railway_model_updated(&railway_model_id, &changed)
                         .await?;
+                    search_changed = true;
                 }
                 RailwayModelEvent::TranslationUpserted {
                     railway_model_id,
@@ -1237,6 +1374,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 } => {
                     self.apply_translation_upserted(&railway_model_id, lang, description, details)
                         .await?;
+                    search_changed = true;
                 }
                 RailwayModelEvent::RollingStockAdded {
                     railway_model_id,
@@ -1250,11 +1388,13 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                         &rolling_stock_params,
                     )
                     .await?;
+                    search_changed = true;
                 }
                 RailwayModelEvent::RollingStockRemoved {
                     rolling_stock_id, ..
                 } => {
                     self.apply_rolling_stock_removed(&rolling_stock_id).await?;
+                    search_changed = true;
                 }
                 RailwayModelEvent::RollingStockUpdated {
                     rolling_stock_id,
@@ -1263,14 +1403,17 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 } => {
                     self.apply_rolling_stock_updated(&rolling_stock_id, &changed)
                         .await?;
+                    search_changed = true;
                 }
             }
         }
 
-        // Rebuild the FTS5 search index for this model within the same transaction.
-        // This keeps the full-text search index in sync with all domain mutations applied above.
-        rebuild_search_index(aggregate.id.as_ref(), self.executor).await?;
+        if search_changed {
+            // Rebuild the FTS5 search index for this model within the same transaction.
+            rebuild_search_index(aggregate.id.as_ref(), self.executor).await?;
+        }
 
+        aggregate.pending_events.clear();
         Ok(())
     }
 
@@ -1368,11 +1511,14 @@ mod tests {
     use crate::catalog::domain::railway_model::AvailabilityStatus;
     use crate::catalog::domain::railway_model::Control;
     use crate::catalog::domain::railway_model::DccInterface;
+    use crate::catalog::domain::railway_model::LengthOverBuffers;
     use crate::catalog::domain::railway_model::LocalizedField;
+    use crate::catalog::domain::railway_model::Radius;
     use crate::catalog::domain::railway_model::RailwayModel;
     use crate::catalog::domain::railway_model::RailwayModelEvent;
     use crate::catalog::domain::railway_model::RollingStockId;
     use crate::catalog::domain::railway_model::RollingStockParams;
+    use crate::catalog::domain::railway_model::TechnicalSpecifications;
     use crate::catalog::domain::railway_model::{
         Category, DeliveryDate, Epoch, PowerMethod, ProductCode, ServiceLevel,
     };
@@ -1383,6 +1529,7 @@ mod tests {
     use crate::core::domain::Language;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
+    use rust_decimal_macros::dec;
     use serde_json::json;
     use sqlx::Row;
     use uuid::Uuid;
@@ -1833,8 +1980,22 @@ mod tests {
         let params = RollingStockParams::FreightCarParams {
             railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
             livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
+            length_over_buffers: Some(
+                LengthOverBuffers::new(Some(dec!(0.65)), Some(dec!(16.51)))
+                    .expect("length should be valid"),
+            ),
+            technical_specifications: Some(TechnicalSpecifications {
+                minimum_radius: Some(
+                    Radius::from_millimeters(dec!(360.0)).expect("radius should be valid"),
+                ),
+                coupling: None,
+                flywheel_fitted: None,
+                body_shell: None,
+                chassis: None,
+                interior_lights: None,
+                lights: None,
+                sprung_buffers: None,
+            }),
             friendly_name: "Blue Loco".to_string(),
             series_code: Some("SC".to_string()),
             road_number: Some("RN100".to_string()),
@@ -1863,6 +2024,10 @@ mod tests {
         let road_number: Option<String> = row.get("road_number");
         let freight_car_type: Option<String> = row.get("freight_car_type");
         let is_dummy: i64 = row.get("is_dummy");
+        let category: String = row.get("category");
+        let length_inches: Option<f64> = row.get("length_inches");
+        let length_millimeters: Option<f64> = row.get("length_millimeters");
+        let technical_minimum_radius_mm: Option<f64> = row.get("technical_minimum_radius_mm");
 
         assert_eq!(company, "trn:railway-company:fs");
         assert_eq!(series_code, Some("SC".to_string()));
@@ -1872,6 +2037,10 @@ mod tests {
         assert_eq!(freight_car_type, Some("AUTO_TRANSPORT_CARS".to_string()));
         assert_eq!(livery, Some("Blue".to_string()));
         assert_eq!(is_dummy, 0);
+        assert_eq!(category, "FREIGHT_CAR");
+        assert_eq!(length_inches, Some(0.65));
+        assert_eq!(length_millimeters, Some(16.51));
+        assert_eq!(technical_minimum_radius_mm, Some(360.0));
     }
 
     #[sqlx::test(
@@ -2149,9 +2318,7 @@ mod tests {
 
         let patch = serde_json::json!({
             "series_code": "SC-IDENT",
-            "road_number": "RN200",
-            "livery": "Red",
-            "depot": "New Depot"
+            "road_number": "RN200"
         });
 
         repo.update_rolling_stock_from_patch(&rs_id, &patch)
@@ -2174,8 +2341,8 @@ mod tests {
 
         assert_eq!(series_code, Some("SC-IDENT".to_string()));
         assert_eq!(road_number, Some("RN200".to_string()));
-        assert_eq!(livery, Some("Red".to_string()));
-        assert_eq!(depot, Some("New Depot".to_string()));
+        assert_eq!(livery, Some("Blue".to_string()));
+        assert_eq!(depot, Some("Depot".to_string()));
         assert_eq!(friendly_name, "Blue Loco");
     }
 
@@ -2382,38 +2549,3 @@ mod tests {
         );
     }
 }
-
-/*
-    mod railway_model_repo_tests {
-        use super::*;
-        use crate::catalog::domain::railway_model::Category;
-        use pretty_assertions::assert_eq;
-
-        #[sqlx::test(migrations = "./migrations", fixtures("test_railway_model"))]
-        async fn it_should_retrieve_railway_model_from_db(pool: sqlx::SqlitePool) {
-            let mut conn = pool.acquire().await.expect("should acquire connection");
-
-            let id = RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap();
-            let result = get_railway_model_by_id(&mut conn, &id)
-                .await
-                .expect("should run query without errors");
-
-            assert!(result.is_some());
-
-            let railway_model = result.unwrap();
-            assert_eq!(railway_model.id, id);
-            assert_eq!(
-                railway_model.manufacturer.to_string(),
-                "trn:manufacturer:acme"
-            );
-            assert_eq!(railway_model.product_code.to_string(), "60100");
-            assert_eq!(
-                railway_model.description,
-                "Locomotiva elettrica E.444.005 Tartaruga"
-            );
-            assert_eq!(railway_model.rolling_stocks.len(), 1);
-            assert_eq!(railway_model.category, Category::Locomotives)
-        }
-    }
-
-*/

@@ -62,7 +62,12 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
             website_url,
             is_system_seeded: row.is_system_seeded != 0,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u8::try_from(row.version).map_err(|error| {
+                    DomainError::infrastructure(format!(
+                        "invalid manufacturer metadata version {}: {error}",
+                        row.version
+                    ))
+                })?,
                 created_at,
                 updated_at,
             },
@@ -227,7 +232,12 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
             registered_company_name: row.registered_company_name,
             country_code: row.country_code,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u8::try_from(row.version).map_err(|error| {
+                    DomainError::infrastructure(format!(
+                        "invalid railway company metadata version {}: {error}",
+                        row.version
+                    ))
+                })?,
                 created_at,
                 updated_at,
             },
