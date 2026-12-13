@@ -165,9 +165,7 @@ where
 {
     let monthly_spending = {
         let mut repo = unit_of_work.budget_repo();
-        repo.get_monthly_spending(year, currency_code)
-            .await
-            .map_err(DomainError::infrastructure)?
+        repo.get_monthly_spending(year, currency_code).await?
     };
 
     let mut spending_totals = [0i64; 12];
@@ -370,8 +368,7 @@ where
     let all_spending = {
         let mut repo = unit_of_work.budget_repo();
         repo.get_multi_year_monthly_spending(start_year, current_year, currency_code)
-            .await
-            .map_err(DomainError::infrastructure)?
+            .await?
     };
 
     let owned_current_year_records = if current_year_records.is_none() {

@@ -14,23 +14,15 @@ pub struct SqliteBudgetRepository<'conn> {
     executor: &'conn mut SqliteConnection,
 }
 
-enum BudgetEventRoute<'a> {
-    BudgetConfigured(&'a BudgetEvent),
-    ExtraBudgetAdded {
-        extra_budget_id: &'a ExtraBudgetId,
-        year: i32,
-        month: u8,
-        amount: &'a crate::core::domain::MonetaryAmount,
-        reason: &'a Option<String>,
-        timestamp: &'a chrono::DateTime<chrono::Utc>,
-    },
-    ExtraBudgetRemoved {
-        extra_budget_id: &'a ExtraBudgetId,
-    },
-    AnnualResetPerformed {
-        year: i32,
-        timestamp: &'a chrono::DateTime<chrono::Utc>,
-    },
+struct ExtraBudgetPersistence<'a> {
+    id: &'a str,
+    year: i32,
+    month: i32,
+    amount: i64,
+    currency: &'a str,
+    reason: Option<&'a str>,
+    created_at: &'a str,
+    version: u32,
 }
 
 impl<'conn> SqliteBudgetRepository<'conn> {
@@ -84,16 +76,37 @@ impl<'conn> SqliteBudgetRepository<'conn> {
         reason: &Option<String>,
         timestamp: &chrono::DateTime<chrono::Utc>,
     ) -> Result<(), DomainError> {
+        let created_at = timestamp.to_rfc3339();
+        self.persist_extra_budget(ExtraBudgetPersistence {
+            id: extra_budget_id.as_ref(),
+            year,
+            month: month as i32,
+            amount: amount.amount,
+            currency: amount.currency.to_code(),
+            reason: reason.as_deref(),
+            created_at: &created_at,
+            version: 0,
+        })
+        .await
+    }
+
+    async fn persist_extra_budget(
+        &mut self,
+        fields: ExtraBudgetPersistence<'_>,
+    ) -> Result<(), DomainError> {
+        let version = i32::try_from(fields.version)
+            .map_err(|_| DomainError::validation("Extra budget version exceeds database range"))?;
+
         database::add_extra_budget(
             self.executor,
-            extra_budget_id.as_ref(),
-            year,
-            month as i32,
-            amount.amount,
-            amount.currency.to_code(),
-            reason.as_deref(),
-            &timestamp.to_rfc3339(),
-            0,
+            fields.id,
+            fields.year,
+            fields.month,
+            fields.amount,
+            fields.currency,
+            fields.reason,
+            fields.created_at,
+            version,
         )
         .await
     }
@@ -115,75 +128,16 @@ impl<'conn> SqliteBudgetRepository<'conn> {
             SET last_reset_year = ?1, updated_at = ?2
             WHERE id = 1
         "#;
-        sqlx::query(sql)
+        let result = sqlx::query(sql)
             .bind(year)
             .bind(timestamp.to_rfc3339())
             .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
+            .await?;
+
+        if result.rows_affected() != 1 {
+            return Err(DomainError::not_found("BudgetConfiguration", "singleton"));
+        }
         Ok(())
-    }
-
-    fn classify_event(event: &BudgetEvent) -> BudgetEventRoute<'_> {
-        match event {
-            BudgetEvent::BudgetConfigured { .. } => BudgetEventRoute::BudgetConfigured(event),
-            BudgetEvent::ExtraBudgetAdded {
-                extra_budget_id,
-                year,
-                month,
-                amount,
-                reason,
-                timestamp,
-            } => BudgetEventRoute::ExtraBudgetAdded {
-                extra_budget_id,
-                year: *year,
-                month: *month,
-                amount,
-                reason,
-                timestamp,
-            },
-            BudgetEvent::ExtraBudgetRemoved {
-                extra_budget_id, ..
-            } => BudgetEventRoute::ExtraBudgetRemoved { extra_budget_id },
-            BudgetEvent::AnnualResetPerformed { year, timestamp } => {
-                BudgetEventRoute::AnnualResetPerformed {
-                    year: *year,
-                    timestamp,
-                }
-            }
-        }
-    }
-
-    async fn apply_event_route(&mut self, route: BudgetEventRoute<'_>) -> Result<(), DomainError> {
-        match route {
-            BudgetEventRoute::BudgetConfigured(event) => {
-                self.handle_budget_configured_event(event).await
-            }
-            BudgetEventRoute::ExtraBudgetAdded {
-                extra_budget_id,
-                year,
-                month,
-                amount,
-                reason,
-                timestamp,
-            } => {
-                self.handle_extra_budget_added(
-                    extra_budget_id,
-                    year,
-                    month,
-                    amount,
-                    reason,
-                    timestamp,
-                )
-                .await
-            }
-            BudgetEventRoute::ExtraBudgetRemoved { extra_budget_id } => {
-                self.handle_extra_budget_removed(extra_budget_id).await
-            }
-            BudgetEventRoute::AnnualResetPerformed { year, timestamp } => {
-                self.handle_annual_reset(year, timestamp).await
-            }
-        }
     }
 
     /// Route a single domain event to the correct SQL operation.
@@ -195,7 +149,35 @@ impl<'conn> SqliteBudgetRepository<'conn> {
     /// For example, BudgetMode enum is converted to DB-compatible string ("YEARLY"/"MONTHLY")
     /// here, not in the domain layer.
     async fn handle_event(&mut self, event: &BudgetEvent) -> Result<(), DomainError> {
-        self.apply_event_route(Self::classify_event(event)).await
+        match event {
+            BudgetEvent::BudgetConfigured { .. } => {
+                self.handle_budget_configured_event(event).await
+            }
+            BudgetEvent::ExtraBudgetAdded {
+                extra_budget_id,
+                year,
+                month,
+                amount,
+                reason,
+                timestamp,
+            } => {
+                self.handle_extra_budget_added(
+                    extra_budget_id,
+                    *year,
+                    *month,
+                    amount,
+                    reason,
+                    timestamp,
+                )
+                .await
+            }
+            BudgetEvent::ExtraBudgetRemoved {
+                extra_budget_id, ..
+            } => self.handle_extra_budget_removed(extra_budget_id).await,
+            BudgetEvent::AnnualResetPerformed { year, timestamp } => {
+                self.handle_annual_reset(*year, timestamp).await
+            }
+        }
     }
 }
 
@@ -205,10 +187,12 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
     ///
     /// Events are applied in order within the caller's transaction. No aggregate
     /// fields are read directly — all SQL data comes from the event payload.
-    async fn save(&mut self, mut config: BudgetConfiguration) -> Result<(), DomainError> {
-        for event in config.drain_events() {
-            self.handle_event(&event).await?;
+    async fn save(&mut self, config: &mut BudgetConfiguration) -> Result<(), DomainError> {
+        let events = config.pending_events().to_vec();
+        for event in &events {
+            self.handle_event(event).await?;
         }
+        config.clear_events();
         Ok(())
     }
 
@@ -234,50 +218,42 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
     async fn get_extra_budget_by_id(
         &mut self,
         id: &ExtraBudgetId,
-    ) -> Result<Option<ExtraBudgetEntry>, String> {
-        let row = database::get_extra_budget_by_id(self.executor, id.as_ref())
-            .await
-            .map_err(|e| format!("Failed to get extra budget by id: {}", e))?;
+    ) -> Result<Option<ExtraBudgetEntry>, DomainError> {
+        let row = database::get_extra_budget_by_id(self.executor, id.as_ref()).await?;
 
         match row {
-            Some(r) => Ok(Some(row_to_extra_budget(r).map_err(|e| e.to_string())?)),
+            Some(r) => Ok(Some(
+                row_to_extra_budget(r).map_err(DomainError::validation)?,
+            )),
             None => Ok(None),
         }
     }
-    async fn add_extra_budget(&mut self, entry: &ExtraBudgetEntry) -> Result<(), String> {
-        database::add_extra_budget(
-            self.executor,
-            entry.id.as_ref(),
-            entry.year.value(),
-            entry.month.value() as i32,
-            entry.amount.amount,
-            entry.amount.currency.to_code(),
-            entry.reason.as_deref(),
-            &entry.created_at.to_rfc3339(),
-            entry.version as i32,
-        )
-        .await
-        .map_err(|e| format!("Failed to add extra budget: {}", e))?;
 
-        Ok(())
+    async fn add_extra_budget(&mut self, entry: &ExtraBudgetEntry) -> Result<(), DomainError> {
+        let created_at = entry.created_at.to_rfc3339();
+        self.persist_extra_budget(ExtraBudgetPersistence {
+            id: entry.id.as_ref(),
+            year: entry.year.value(),
+            month: entry.month.value() as i32,
+            amount: entry.amount.amount,
+            currency: entry.amount.currency.to_code(),
+            reason: entry.reason.as_deref(),
+            created_at: &created_at,
+            version: entry.version,
+        })
+        .await
     }
 
-    async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), String> {
-        database::remove_extra_budget(self.executor, id.as_ref())
-            .await
-            .map_err(|e| format!("Failed to remove extra budget: {}", e))?;
-
-        Ok(())
+    async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), DomainError> {
+        database::remove_extra_budget(self.executor, id.as_ref()).await
     }
 
     async fn get_monthly_spending(
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i64)>, String> {
-        database::get_monthly_spending(self.executor, year, currency)
-            .await
-            .map_err(|e| format!("Failed to get monthly spending: {}", e))
+    ) -> Result<Vec<(i32, i64)>, DomainError> {
+        database::get_monthly_spending(self.executor, year, currency).await
     }
 
     async fn get_multi_year_monthly_spending(
@@ -285,20 +261,17 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
         start_year: i32,
         end_year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i32, i64)>, String> {
+    ) -> Result<Vec<(i32, i32, i64)>, DomainError> {
         database::get_multi_year_monthly_spending(self.executor, start_year, end_year, currency)
             .await
-            .map_err(|e| format!("Failed to get multi-year monthly spending: {}", e))
     }
 
     async fn get_quarterly_spending_by_category(
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, String, i64)>, String> {
-        database::get_quarterly_spending_by_category(self.executor, year, currency)
-            .await
-            .map_err(|e| format!("Failed to get quarterly spending: {}", e))
+    ) -> Result<Vec<(i32, String, i64)>, DomainError> {
+        database::get_quarterly_spending_by_category(self.executor, year, currency).await
     }
 }
 
@@ -314,6 +287,7 @@ mod tests {
     use crate::budget::domain::{BudgetMode, ExtraBudgetEntry};
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::{Currency, MonetaryAmount};
+    use chrono::Utc;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_none_when_budget_configuration_is_missing(conn: sqlx::SqlitePool) {
@@ -335,13 +309,13 @@ mod tests {
 
         {
             let mut repo = uow.budget_repo();
-            let config = BudgetConfiguration::new(
+            let mut config = BudgetConfiguration::new(
                 BudgetMode::Monthly,
                 MonetaryAmount::new(120_000, Currency::EUR),
             )
             .expect("test: valid config");
 
-            repo.save(config).await.expect("save should succeed");
+            repo.save(&mut config).await.expect("save should succeed");
         }
 
         {
@@ -572,7 +546,8 @@ mod tests {
 
         {
             let mut repo = uow.budget_repo();
-            repo.save(config).await.expect("save should succeed");
+            repo.save(&mut config).await.expect("save should succeed");
+            assert!(config.pending_events().is_empty());
 
             let loaded_config = repo
                 .get_config()
@@ -581,6 +556,14 @@ mod tests {
                 .expect("config should exist");
             assert_eq!(loaded_config.mode, BudgetMode::Monthly);
             assert_eq!(loaded_config.base_amount.amount, 240_000);
+            assert_eq!(
+                loaded_config.last_reset_year.value(),
+                Utc::now()
+                    .format("%Y")
+                    .to_string()
+                    .parse::<i32>()
+                    .expect("year")
+            );
 
             let removed_extra = repo
                 .get_extra_budget_by_id(&extra.id)
@@ -618,7 +601,7 @@ mod tests {
                 .expect_err("add should fail")
         };
 
-        assert!(err.starts_with("Failed to add extra budget:"), "{err}");
+        assert!(matches!(err, DomainError::Infrastructure { .. }), "{err:?}");
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -641,10 +624,7 @@ mod tests {
                 .expect_err("lookup should fail")
         };
 
-        assert!(
-            err.starts_with("Failed to get extra budget by id:"),
-            "{err}"
-        );
+        assert!(matches!(err, DomainError::Infrastructure { .. }), "{err:?}");
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -667,7 +647,7 @@ mod tests {
                 .expect_err("remove should fail")
         };
 
-        assert!(err.starts_with("Failed to remove extra budget:"), "{err}");
+        assert!(matches!(err, DomainError::Infrastructure { .. }), "{err:?}");
     }
 
     #[sqlx::test(
@@ -691,7 +671,7 @@ mod tests {
                 .expect_err("query should fail")
         };
 
-        assert!(err.starts_with("Failed to get monthly spending:"), "{err}");
+        assert!(matches!(err, DomainError::Infrastructure { .. }), "{err:?}");
     }
 
     #[sqlx::test(
@@ -722,12 +702,142 @@ mod tests {
         };
 
         assert!(
-            multi_year_err.starts_with("Failed to get multi-year monthly spending:"),
-            "{multi_year_err}"
+            matches!(multi_year_err, DomainError::Infrastructure { .. }),
+            "{multi_year_err:?}"
         );
         assert!(
-            quarterly_err.starts_with("Failed to get quarterly spending:"),
-            "{quarterly_err}"
+            matches!(quarterly_err, DomainError::Infrastructure { .. }),
+            "{quarterly_err:?}"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn failed_save_preserves_events_and_rolls_back_partial_changes(conn: sqlx::SqlitePool) {
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
+
+        sqlx::query("DROP TABLE extra_budgets")
+            .execute(&conn)
+            .await
+            .expect("drop should succeed");
+
+        let mut config = BudgetConfiguration::new(
+            BudgetMode::Monthly,
+            MonetaryAmount::new(100_000, Currency::EUR),
+        )
+        .expect("valid config");
+        let extra = ExtraBudgetEntry::new(
+            Year::try_from(2026).expect("valid year"),
+            Month::try_from(4).expect("valid month"),
+            MonetaryAmount::new(5_000, Currency::EUR),
+            Some("gift".to_string()),
+        )
+        .expect("valid extra budget");
+        config.add_extra_budget(&extra);
+
+        {
+            let mut repo = uow.budget_repo();
+            let result = repo.save(&mut config).await;
+            assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
+        }
+
+        assert_eq!(config.pending_events().len(), 2);
+        drop(uow);
+
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM budget_config")
+            .fetch_one(&conn)
+            .await
+            .expect("count should succeed");
+        assert_eq!(count, 0);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn annual_reset_without_configuration_returns_not_found(conn: sqlx::SqlitePool) {
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
+        let mut config = BudgetConfiguration::new(
+            BudgetMode::Monthly,
+            MonetaryAmount::new(100_000, Currency::EUR),
+        )
+        .expect("valid config");
+        config.drain_events();
+        config.last_reset_year = Year::try_from(2020).expect("valid reset year");
+        config
+            .perform_annual_reset()
+            .expect("annual reset should succeed");
+
+        let error = {
+            let mut repo = uow.budget_repo();
+            repo.save(&mut config)
+                .await
+                .expect_err("annual reset should fail without configuration")
+        };
+
+        assert!(
+            matches!(
+                error,
+                DomainError::NotFound {
+                    ref resource,
+                    ref identifier,
+                    ..
+                } if resource == "BudgetConfiguration" && identifier == "singleton"
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn duplicate_extra_budget_returns_conflict(conn: sqlx::SqlitePool) {
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
+        let entry = ExtraBudgetEntry::new(
+            Year::try_from(2026).expect("valid year"),
+            Month::try_from(4).expect("valid month"),
+            MonetaryAmount::new(5_000, Currency::EUR),
+            Some("gift".to_string()),
+        )
+        .expect("valid extra budget");
+
+        let error = {
+            let mut repo = uow.budget_repo();
+            repo.add_extra_budget(&entry)
+                .await
+                .expect("first insert should succeed");
+            repo.add_extra_budget(&entry)
+                .await
+                .expect_err("duplicate insert should fail")
+        };
+
+        assert!(matches!(error, DomainError::Conflict { .. }), "{error:?}");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn extra_budget_version_overflow_returns_validation(conn: sqlx::SqlitePool) {
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
+        let mut entry = ExtraBudgetEntry::new(
+            Year::try_from(2026).expect("valid year"),
+            Month::try_from(4).expect("valid month"),
+            MonetaryAmount::new(5_000, Currency::EUR),
+            None,
+        )
+        .expect("valid extra budget");
+        entry.version = u32::MAX;
+
+        let error = {
+            let mut repo = uow.budget_repo();
+            repo.add_extra_budget(&entry)
+                .await
+                .expect_err("version overflow should fail")
+        };
+
+        assert!(
+            matches!(error, DomainError::Validation { ref message, .. } if message.contains("version")),
+            "{error:?}"
         );
     }
 }

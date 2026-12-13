@@ -72,7 +72,7 @@ impl AddExtraBudgetUseCase {
 
         {
             let mut repo = uow.budget_repo();
-            repo.save(config).await?;
+            repo.save(&mut config).await?;
         }
 
         Ok(entry)

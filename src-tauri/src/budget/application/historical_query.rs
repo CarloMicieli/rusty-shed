@@ -29,8 +29,7 @@ where
     let rows = {
         let mut repo = unit_of_work.budget_repo();
         repo.get_quarterly_spending_by_category(year.value(), currency_code)
-            .await
-            .map_err(DomainError::infrastructure)?
+            .await?
     };
 
     let mut quarterly_data: HashMap<i32, Vec<(Category, i64)>> = HashMap::new();
@@ -184,7 +183,7 @@ mod tests {
         let mut mock = MockBudgetRepository::new();
         mock.expect_get_quarterly_spending_by_category()
             .once()
-            .returning(|_, _| Err("db read error".to_string()));
+            .returning(|_, _| Err(DomainError::infrastructure("db read error")));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock);
         let year = Year::try_from(2025).unwrap();

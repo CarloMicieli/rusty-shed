@@ -118,7 +118,7 @@ pub async fn add_extra_budget(
         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
     "#;
 
-    sqlx::query(sql)
+    if let Err(error) = sqlx::query(sql)
         .bind(id)
         .bind(year)
         .bind(month)
@@ -128,7 +128,17 @@ pub async fn add_extra_budget(
         .bind(created_at)
         .bind(version)
         .execute(executor)
-        .await?;
+        .await
+    {
+        if let sqlx::Error::Database(db_error) = &error
+            && db_error.is_unique_violation()
+        {
+            return Err(DomainError::conflict(format!(
+                "Extra budget entry already exists: {id}"
+            )));
+        }
+        return Err(DomainError::from(error));
+    }
 
     Ok(())
 }

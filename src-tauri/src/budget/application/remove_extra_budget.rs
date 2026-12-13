@@ -21,10 +21,7 @@ impl RemoveExtraBudgetUseCase {
     {
         let mut repo = unit_of_work.budget_repo();
 
-        let entry = repo
-            .get_extra_budget_by_id(&id)
-            .await
-            .map_err(DomainError::infrastructure)?;
+        let entry = repo.get_extra_budget_by_id(&id).await?;
         if entry.is_none() {
             return Err(DomainError::NotFound {
                 id: crate::core::domain::ErrorId::generate(),
@@ -33,9 +30,7 @@ impl RemoveExtraBudgetUseCase {
             });
         }
 
-        repo.remove_extra_budget(&id)
-            .await
-            .map_err(DomainError::infrastructure)?;
+        repo.remove_extra_budget(&id).await?;
 
         Ok(())
     }
@@ -101,7 +96,7 @@ mod tests {
             .returning(move |_| Ok(Some(entry.clone())));
         mock.expect_remove_extra_budget()
             .once()
-            .returning(|_| Err("database error".to_string()));
+            .returning(|_| Err(DomainError::infrastructure("database error")));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock);
 
@@ -121,7 +116,7 @@ mod tests {
         let mut mock = MockBudgetRepository::new();
         mock.expect_get_extra_budget_by_id()
             .once()
-            .returning(|_| Err("lookup failed".to_string()));
+            .returning(|_| Err(DomainError::infrastructure("lookup failed")));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock);
 

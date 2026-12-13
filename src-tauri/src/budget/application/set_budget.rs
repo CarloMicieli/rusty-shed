@@ -28,7 +28,7 @@ impl SetBudgetUseCase {
             repo.get_config().await?
         };
 
-        let config = match existing_config {
+        let mut config = match existing_config {
             Some(mut existing) => {
                 existing.update(input.mode, input.base_amount);
                 existing
@@ -39,7 +39,7 @@ impl SetBudgetUseCase {
 
         {
             let mut repo = unit_of_work.budget_repo();
-            repo.save(config.clone()).await?;
+            repo.save(&mut config).await?;
         }
 
         Ok(config)
