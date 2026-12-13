@@ -110,16 +110,25 @@ xvfb-run pnpm test:e2e
 
 The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package.
 
-## Committing
+Committing
 
-This repository follows Conventional Commits. Use the provided Commitizen config to compose messages that follow the project's commit rules:
+This repository follows "Conventional Commits" (https://www.conventionalcommits.org/). Commit messages are composed using "Commitizen" (https://commitizen-tools.github.io/commitizen/), configured through the repository's ".cz.toml" file.
+
+Install Commitizen using "uv" (https://docs.astral.sh/uv/) if you haven't already:
 
 ```bash
-pnpm install
-pnpm commit
+uv tool install commitizen
 ```
 
-This will launch the interactive Commitizen prompt which enforces the allowed commit prefixes (eg. `feat`, `fix`, `docs`, `chore`, etc.).
+To create a commit, run:
+
+```bash
+cz commit
+```
+
+This launches an interactive prompt that guides you through composing a commit message using the project's configured prefixes (e.g. "feat", "fix", "docs", "chore").
+
+The configuration is maintained in `.cz.toml` at the repository root.
 
 ## Releasing
 
