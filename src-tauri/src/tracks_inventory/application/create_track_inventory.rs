@@ -36,9 +36,9 @@ impl CreateTrackInventoryUseCase {
 
         let id = id_provider.next_id();
 
-        let aggregate = TrackInventory::new(id.clone(), input.name, input.description);
+        let mut aggregate = TrackInventory::new(id.clone(), input.name, input.description);
 
-        repo.save(aggregate).await.map(|_| id)
+        repo.save(&mut aggregate).await.map(|_| id)
     }
 }
 

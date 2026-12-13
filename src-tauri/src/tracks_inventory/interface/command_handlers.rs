@@ -350,9 +350,6 @@ pub async fn set_item_required_inner(
 ) -> Result<(), CommandError> {
     info!("Setting required quantity: {:?}", input);
 
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    // Validate required quantity
     if input.required < 0 {
         return Err(CommandError::validation_field(
             "required",
@@ -360,18 +357,32 @@ pub async fn set_item_required_inner(
         ));
     }
 
-    let updated = {
+    let mut unit_of_work = state.unit_of_work().await?;
+
+    {
         let mut repo = unit_of_work.track_inventories_repo();
-        repo.set_item_required(&input.inventory_id, &input.track_id, input.required)
+        let inventory = repo
+            .find_by_id(&input.inventory_id)
             .await
             .map_err(CommandError::from)?
-    };
+            .ok_or_else(|| {
+                CommandError::not_found(format!("Track inventory {} not found", input.inventory_id))
+            })?;
+        let mut inventory = inventory;
+        inventory
+            .set_item_required(input.track_id.clone(), input.required)
+            .map_err(CommandError::from)?;
 
-    if !updated {
-        return Err(CommandError::not_found(format!(
-            "Track item {} not found in inventory {}",
-            input.track_id, input.inventory_id
-        )));
+        if !inventory.inventory.contains_key(&input.track_id) {
+            return Err(CommandError::not_found(format!(
+                "Track item {} not found in inventory {}",
+                input.track_id, input.inventory_id
+            )));
+        }
+
+        repo.save(&mut inventory)
+            .await
+            .map_err(CommandError::from)?;
     }
 
     unit_of_work.commit().await?;

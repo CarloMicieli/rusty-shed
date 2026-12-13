@@ -23,4 +23,7 @@ pub enum TrackInventoryEvent {
 
     /// A purchase record was added to the inventory's history.
     PurchaseAdded { purchase: TrackPurchase },
+
+    /// A track item's required quantity was set.
+    ItemRequiredSet { track_id: TrackId, required: i64 },
 }

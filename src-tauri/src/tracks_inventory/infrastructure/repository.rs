@@ -66,13 +66,14 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
     ///
     /// Each event variant maps to one or more targeted SQL operations.
     /// When there are no pending events the method is a no-op.
-    async fn save(&mut self, inventory: TrackInventory) -> Result<(), DomainError> {
-        let mut inventory = inventory;
-        let events = inventory.pull_events();
+    async fn save(&mut self, inventory: &mut TrackInventory) -> Result<(), DomainError> {
+        let events = inventory.pending_events().to_vec();
 
         if events.is_empty() {
             return Ok(());
         }
+
+        let mut needs_timestamp_touch = false;
 
         for ev in events {
             match ev {
@@ -104,6 +105,7 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
                 }
 
                 TrackInventoryEvent::ItemQuantitySet { track_id, quantity } => {
+                    needs_timestamp_touch = true;
                     if quantity <= 0 {
                         database::delete_track_inventory_item(
                             &mut *self.executor,
@@ -125,7 +127,8 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
                 }
 
                 TrackInventoryEvent::PurchaseAdded { purchase } => {
-                    database::insert_track_purchase(
+                    needs_timestamp_touch = true;
+                    let inserted = database::insert_track_purchase(
                         &mut *self.executor,
                         &inventory.id,
                         purchase.track_purchase_id.as_ref(),
@@ -139,25 +142,45 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
                     .await
                     .map_err(DomainError::from)?;
 
-                    // Increment the item quantity without clobbering the
-                    // user-managed `required` column.
-                    database::increment_inventory_item_quantity(
+                    if inserted {
+                        database::increment_inventory_item_quantity(
+                            &mut *self.executor,
+                            &inventory.id,
+                            &purchase.track_id,
+                            purchase.quantity,
+                        )
+                        .await
+                        .map_err(DomainError::from)?;
+                    }
+                }
+                TrackInventoryEvent::ItemRequiredSet { track_id, required } => {
+                    needs_timestamp_touch = true;
+                    let rows = database::set_inventory_item_required(
                         &mut *self.executor,
                         &inventory.id,
-                        &purchase.track_id,
-                        purchase.quantity,
+                        &track_id,
+                        required,
                     )
                     .await
                     .map_err(DomainError::from)?;
+
+                    if rows == 0 {
+                        return Err(DomainError::not_found(
+                            "Track inventory item",
+                            track_id.to_string(),
+                        ));
+                    }
                 }
             }
         }
 
-        // Bump the header timestamp to reflect the latest mutations.
-        database::touch_inventory_updated_at(&mut *self.executor, &inventory.id)
-            .await
-            .map_err(DomainError::from)?;
+        if needs_timestamp_touch {
+            database::touch_inventory_updated_at(&mut *self.executor, &inventory.id)
+                .await
+                .map_err(DomainError::from)?;
+        }
 
+        inventory.clear_events();
         Ok(())
     }
 
@@ -169,27 +192,6 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
         database::delete_track_inventory(&mut *self.executor, id)
             .await
             .map_err(DomainError::from)
-    }
-
-    /// Updates the `required` quantity for a specific item within an inventory.
-    ///
-    /// Returns `true` if the row was found and updated, `false` otherwise.
-    async fn set_item_required(
-        &mut self,
-        inventory_id: &TrackInventoryId,
-        track_id: &TrackId,
-        required: i64,
-    ) -> Result<bool, DomainError> {
-        let rows = database::set_inventory_item_required(
-            &mut *self.executor,
-            inventory_id,
-            track_id,
-            required,
-        )
-        .await
-        .map_err(DomainError::from)?;
-
-        Ok(rows > 0)
     }
 
     /// Returns summary list items for all inventories (item count + total
@@ -244,6 +246,18 @@ impl<'conn> SqliteTrackProductRepository<'conn> {
     pub fn new(executor: &'conn mut SqliteConnection) -> Self {
         Self { executor }
     }
+
+    fn sqlite_length(value: Option<rust_decimal::Decimal>) -> Result<Option<i32>, DomainError> {
+        value
+            .map(|length| {
+                length.to_i32().ok_or_else(|| {
+                    DomainError::validation_general(
+                        "Track length/radius exceeds the supported i32 range",
+                    )
+                })
+            })
+            .transpose()
+    }
 }
 
 #[async_trait::async_trait]
@@ -292,14 +306,17 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
 
     /// Inserts a [`TrackProduct`] master record.
     async fn insert_track(&mut self, track: &TrackProduct) -> Result<(), DomainError> {
-        database::upsert_track_product(
+        let length_mm = Self::sqlite_length(track.length.map(|length| length.quantity()))?;
+        let radius_mm = Self::sqlite_length(track.radius.map(|radius| radius.quantity()))?;
+
+        database::insert_track_product(
             &mut *self.executor,
             &track.track_id,
             track.manufacturer_id.as_ref(),
             &track.product_code,
             if track.with_roadbed { 1 } else { 0 },
-            track.length.map(|l| l.quantity().to_i32().unwrap_or(0)),
-            track.radius.map(|r| r.quantity().to_i32().unwrap_or(0)),
+            length_mm,
+            radius_mm,
             track.track_code.clone(),
             track.track_type.clone(),
         )
@@ -315,14 +332,17 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
 
     /// Updates an existing [`TrackProduct`] master record.
     async fn update_track(&mut self, track: &TrackProduct) -> Result<(), DomainError> {
+        let length_mm = Self::sqlite_length(track.length.map(|length| length.quantity()))?;
+        let radius_mm = Self::sqlite_length(track.radius.map(|radius| radius.quantity()))?;
+
         database::update_track_product(
             &mut *self.executor,
             &track.track_id,
             track.manufacturer_id.as_ref(),
             &track.product_code,
             if track.with_roadbed { 1 } else { 0 },
-            track.length.map(|l| l.quantity().to_i32().unwrap_or(0)),
-            track.radius.map(|r| r.quantity().to_i32().unwrap_or(0)),
+            length_mm,
+            radius_mm,
             track.track_code.clone(),
             track.track_type.clone(),
         )
@@ -342,7 +362,7 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
             .await
             .map_err(DomainError::from)?;
 
-        database::rebuild_track_product_search_index(&mut *self.executor, track_id)
+        database::delete_track_product_search_index(&mut *self.executor, track_id)
             .await
             .map_err(DomainError::from)?;
 
@@ -458,5 +478,38 @@ mod tests {
             repo.find_by_id(&missing_id).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn inventory_save_failure_keeps_required_event(pool: sqlx::SqlitePool) {
+        let mut uow = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("unit of work creation should succeed");
+
+        let inventory_id = crate::tracks_inventory::domain::TrackInventoryId::default();
+        let mut inventory = crate::tracks_inventory::domain::TrackInventory::new(
+            inventory_id.clone(),
+            "Test Inventory".to_string(),
+            None,
+        );
+
+        {
+            let mut repo = uow.track_inventories_repo();
+            repo.save(&mut inventory)
+                .await
+                .expect("created inventory should persist");
+        }
+
+        let track_id =
+            crate::tracks_inventory::domain::TrackId::try_from("trn:track:acme:60100").unwrap();
+        inventory
+            .set_item_required(track_id, 3)
+            .expect("required quantity should be valid");
+
+        let mut repo = uow.track_inventories_repo();
+        let result = repo.save(&mut inventory).await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+        assert_eq!(inventory.pending_events().len(), 1);
     }
 }

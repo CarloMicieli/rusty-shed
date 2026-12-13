@@ -55,7 +55,7 @@ impl AddTrackPurchaseUseCase {
 
         inventory.add_purchase(purchase);
 
-        repo.save(inventory).await.map(|_| new_purchase_id)
+        repo.save(&mut inventory).await.map(|_| new_purchase_id)
     }
 }
 

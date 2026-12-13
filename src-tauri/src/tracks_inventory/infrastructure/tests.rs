@@ -227,6 +227,53 @@ mod add_purchase {
                 .any(|p| p.track_id.to_string() == "trn:track:acme:60100" && p.quantity == 2)
         );
     }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_not_duplicate_repeated_purchase_id(pool: sqlx::SqlitePool) {
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("should create unit of work");
+        let inventory_id =
+            TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-000000000001")
+                .unwrap();
+        let fixed_purchase_id =
+            TrackPurchaseId::try_from("trn:track-purchase:00000000-0000-0000-0000-000000000010")
+                .unwrap();
+
+        for _ in 0..2 {
+            let input = AddTrackPurchaseInput {
+                id: inventory_id.clone(),
+                track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
+                quantity: 2,
+                price: MonetaryAmount::new(1234, Currency::EUR),
+                seller_id: None,
+                purchase_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            };
+            AddTrackPurchaseUseCase::execute(
+                &mut unit_of_work,
+                MockIdProvider::new(fixed_purchase_id.clone()),
+                input,
+            )
+            .await
+            .expect("purchase should be accepted");
+        }
+
+        let mut repo = unit_of_work.track_inventories_repo();
+        let reloaded = repo
+            .find_by_id(&inventory_id)
+            .await
+            .expect("find")
+            .expect("inventory exists");
+
+        assert_eq!(reloaded.purchase_history.len(), 1);
+        assert_eq!(
+            reloaded.inventory[&TrackId::try_from("trn:track:acme:60100").unwrap()].quantity,
+            3
+        );
+    }
 }
 
 #[cfg(test)]

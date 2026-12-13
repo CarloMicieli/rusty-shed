@@ -63,20 +63,10 @@ pub trait TrackInventoryRepository: Send + Sync {
     ) -> Result<Option<TrackInventory>, DomainError>;
 
     /// Persist a `TrackInventory` aggregate.
-    async fn save(&mut self, inventory: TrackInventory) -> Result<(), DomainError>;
+    async fn save(&mut self, inventory: &mut TrackInventory) -> Result<(), DomainError>;
 
     /// Delete a track inventory (cascades to items and purchases via DB constraints).
     async fn delete(&mut self, id: &TrackInventoryId) -> Result<(), DomainError>;
-
-    /// Update the `required` quantity for a specific track item in an inventory.
-    ///
-    /// Returns `true` if the row was found and updated, `false` otherwise.
-    async fn set_item_required(
-        &mut self,
-        inventory_id: &TrackInventoryId,
-        track_id: &TrackId,
-        required: i64,
-    ) -> Result<bool, DomainError>;
 
     /// Return all inventories as summary list items (with item/quantity counts).
     async fn find_all_summaries(&mut self) -> Result<Vec<TrackInventoryListItem>, DomainError>;

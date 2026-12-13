@@ -38,7 +38,7 @@ impl RenameTrackInventoryUseCase {
 
         inventory.rename(input.new_name);
 
-        repo.save(inventory).await
+        repo.save(&mut inventory).await
     }
 }
 
