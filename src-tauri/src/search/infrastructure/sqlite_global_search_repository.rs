@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use sqlx::SqliteConnection;
+use std::collections::HashMap;
 
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::Language;
@@ -61,15 +62,21 @@ pub async fn rebuild_search_index(
             COALESCE(rmt.details, ''),
             COALESCE(m.name, ''),
             COALESCE(
-                (SELECT group_concat(
-                    COALESCE(rs.road_number, '') || ' ' ||
-                    COALESCE(rs.series_code, '') || ' ' ||
-                    COALESCE(rs.livery, '') || ' ' ||
-                    COALESCE(rs.depot, ''),
-                    ' '
-                 )
-                 FROM rolling_stocks rs
-                 WHERE rs.railway_model_id = ?1),
+                (
+                    SELECT group_concat(trim(search_text), ' ')
+                    FROM (
+                        SELECT trim(
+                            COALESCE(rs.road_number, '') || ' ' ||
+                            COALESCE(rs.series_code, '') || ' ' ||
+                            COALESCE(rs.livery, '') || ' ' ||
+                            COALESCE(rs.depot, '')
+                        ) AS search_text
+                        FROM rolling_stocks rs
+                        WHERE rs.railway_model_id = ?1
+                        ORDER BY rs.id
+                    )
+                    WHERE search_text <> ''
+                ),
                 ''
             )
         FROM railway_model_translations rmt
@@ -86,15 +93,34 @@ pub async fn rebuild_search_index(
     Ok(())
 }
 
+/// Remove all FTS5 rows for a railway model within the caller's transaction.
+pub async fn remove_search_index(
+    model_id: &str,
+    executor: &mut SqliteConnection,
+) -> Result<(), DomainError> {
+    sqlx::query("DELETE FROM railway_model_search_idx WHERE railway_model_id = ?1")
+        .bind(model_id)
+        .execute(&mut *executor)
+        .await
+        .map_err(DomainError::from)?;
+
+    Ok(())
+}
+
 /// Row type used internally to map the FTS5 search query results.
 #[derive(Debug, sqlx::FromRow)]
 struct SearchResultRow {
     railway_model_id: String,
-    collection_item_id: Option<String>,
-    wishlist_item_id: Option<String>,
+    item_id: String,
     wishlist_id: Option<String>,
     display_name: Option<String>,
     manufacturer_name: String,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct MatchedModelRow {
+    railway_model_id: String,
+    rank: f64,
 }
 
 #[async_trait]
@@ -104,80 +130,149 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
         query: &str,
         lang: Language,
     ) -> Result<Vec<GlobalSearchResult>, DomainError> {
-        let sql = r#"
+        let matched_rows = sqlx::query_as::<_, MatchedModelRow>(
+            r#"
             SELECT
                 si.railway_model_id,
-                ci.id           AS collection_item_id,
-                wi.id           AS wishlist_item_id,
-                wi.wishlist_id  AS wishlist_id,
+                bm25(railway_model_search_idx) AS rank
+            FROM railway_model_search_idx si
+            WHERE railway_model_search_idx MATCH ?1
+              AND si.language_code IN (?2, 'en')
+            "#,
+        )
+        .bind(query)
+        .bind(lang.to_string())
+        .fetch_all(&mut *self.executor)
+        .await
+        .map_err(DomainError::from)?;
+
+        let mut ranks: HashMap<String, f64> = HashMap::new();
+        for row in matched_rows {
+            ranks
+                .entry(row.railway_model_id)
+                .and_modify(|rank| {
+                    if row.rank < *rank {
+                        *rank = row.rank;
+                    }
+                })
+                .or_insert(row.rank);
+        }
+
+        if ranks.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let model_ids = ranks.keys().cloned().collect::<Vec<_>>();
+        let model_ids_json = serde_json::to_string(&model_ids)
+            .map_err(|error| DomainError::infrastructure(error.to_string()))?;
+
+        let collection_sql = r#"
+            SELECT
+                ci.railway_model_id,
+                ci.id AS item_id,
+                NULL AS wishlist_id,
                 COALESCE(
                     (SELECT description
                      FROM railway_model_translations
-                     WHERE railway_model_id = si.railway_model_id
+                     WHERE railway_model_id = ci.railway_model_id
                        AND language_code = ?2
                      LIMIT 1),
                     (SELECT description
                      FROM railway_model_translations
-                     WHERE railway_model_id = si.railway_model_id
+                     WHERE railway_model_id = ci.railway_model_id
                        AND language_code = 'en'
                      LIMIT 1),
                     ''
-                )               AS display_name,
-                m.name          AS manufacturer_name,
-                bm25(railway_model_search_idx) AS rank
-            FROM railway_model_search_idx si
-            JOIN railway_models rm ON rm.id = si.railway_model_id
-            JOIN manufacturers m   ON m.id  = rm.manufacturer_id
-            LEFT JOIN collection_items ci
-                ON ci.railway_model_id = si.railway_model_id
-               AND ci.removed_date IS NULL
-            LEFT JOIN wishlist_items wi
-                ON wi.railway_model_id = si.railway_model_id
-               AND wi.removed_date IS NULL
-            WHERE railway_model_search_idx MATCH ?1
-              AND si.language_code = ?2
-              AND (ci.id IS NOT NULL OR wi.id IS NOT NULL)
-            ORDER BY rank
-            LIMIT 50
+                ) AS display_name,
+                m.name AS manufacturer_name
+            FROM collection_items ci
+            JOIN railway_models rm ON rm.id = ci.railway_model_id
+            JOIN manufacturers m ON m.id = rm.manufacturer_id
+            WHERE ci.removed_date IS NULL
+              AND ci.railway_model_id IN (SELECT value FROM json_each(?1))
         "#;
-
-        let rows = sqlx::query_as::<_, SearchResultRow>(sql)
-            .bind(query)
+        let collection_rows = sqlx::query_as::<_, SearchResultRow>(collection_sql)
+            .bind(&model_ids_json)
             .bind(lang.to_string())
             .fetch_all(&mut *self.executor)
             .await
             .map_err(DomainError::from)?;
 
-        let mut results = Vec::with_capacity(rows.len() * 2);
+        let wishlist_sql = r#"
+            SELECT
+                wi.railway_model_id,
+                wi.id AS item_id,
+                wi.wishlist_id AS wishlist_id,
+                COALESCE(
+                    (SELECT description
+                     FROM railway_model_translations
+                     WHERE railway_model_id = wi.railway_model_id
+                       AND language_code = ?2
+                     LIMIT 1),
+                    (SELECT description
+                     FROM railway_model_translations
+                     WHERE railway_model_id = wi.railway_model_id
+                       AND language_code = 'en'
+                     LIMIT 1),
+                    ''
+                ) AS display_name,
+                m.name AS manufacturer_name
+            FROM wishlist_items wi
+            JOIN railway_models rm ON rm.id = wi.railway_model_id
+            JOIN manufacturers m ON m.id = rm.manufacturer_id
+            WHERE wi.removed_date IS NULL
+              AND wi.railway_model_id IN (SELECT value FROM json_each(?1))
+        "#;
+        let wishlist_rows = sqlx::query_as::<_, SearchResultRow>(wishlist_sql)
+            .bind(&model_ids_json)
+            .bind(lang.to_string())
+            .fetch_all(&mut *self.executor)
+            .await
+            .map_err(DomainError::from)?;
 
-        for row in rows {
+        let mut ranked_results = Vec::with_capacity(collection_rows.len() + wishlist_rows.len());
+        for row in collection_rows.into_iter().chain(wishlist_rows) {
             let railway_model_id = RailwayModelId::try_from(row.railway_model_id.as_str())
                 .map_err(|e| DomainError::validation(format!("invalid railway model id: {e}")))?;
-            let display_name = row.display_name.unwrap_or_default();
+            let rank = ranks
+                .get(row.railway_model_id.as_str())
+                .copied()
+                .unwrap_or(f64::INFINITY);
+            let source = if row.wishlist_id.is_some() {
+                SearchSource::Wishlist
+            } else {
+                SearchSource::Collection
+            };
 
-            // Emit a result for each source this model appears in.
-            if let Some(item_id) = row.collection_item_id {
-                results.push(GlobalSearchResult {
-                    railway_model_id: railway_model_id.clone(),
-                    source: SearchSource::Collection,
-                    item_id,
-                    parent_id: None,
-                    display_name: display_name.clone(),
-                    manufacturer_name: row.manufacturer_name.clone(),
-                });
-            }
-
-            if let Some(item_id) = row.wishlist_item_id {
-                results.push(GlobalSearchResult {
+            ranked_results.push((
+                rank,
+                GlobalSearchResult {
                     railway_model_id,
-                    source: SearchSource::Wishlist,
-                    item_id,
+                    source,
+                    item_id: row.item_id,
                     parent_id: row.wishlist_id,
-                    display_name,
+                    display_name: row.display_name.unwrap_or_default(),
                     manufacturer_name: row.manufacturer_name,
-                });
-            }
+                },
+            ));
         }
+
+        ranked_results.sort_by(|(left_rank, left), (right_rank, right)| {
+            left_rank
+                .total_cmp(right_rank)
+                .then_with(|| {
+                    left.railway_model_id
+                        .to_string()
+                        .cmp(&right.railway_model_id.to_string())
+                })
+                .then_with(|| left.item_id.cmp(&right.item_id))
+        });
+        let mut results = ranked_results
+            .into_iter()
+            .take(50)
+            .map(|(_, result)| result)
+            .collect::<Vec<_>>();
+        results.shrink_to_fit();
 
         Ok(results)
     }
@@ -476,6 +571,157 @@ mod tests {
             found,
             "should find item by road number in rolling_stocks_text"
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_return_one_result_per_collection_and_wishlist_item(pool: SqlitePool) {
+        let model_id = "trn:railway-model:mixed:mixed-001";
+        let manufacturer_id = "trn:manufacturer:mixed";
+
+        seed_test_data(&pool, model_id, manufacturer_id).await;
+        for index in 1..=2 {
+            seed_collection(&pool, &format!("mixed-collection-{index}"), model_id).await;
+        }
+        for index in 1..=3 {
+            let wishlist_id = format!("mixed-wishlist-{index}");
+            let item_id = format!("mixed-wishlist-item-{index}");
+            seed_wishlist_and_item(&pool, &wishlist_id, &item_id, model_id).await;
+        }
+
+        let mut conn = pool.acquire().await.unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.global_search_repo();
+        let results = repo
+            .search("\"Test locomotive\"*", Language::English)
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 5);
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| result.source == SearchSource::Collection)
+                .count(),
+            2
+        );
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| result.source == SearchSource::Wishlist)
+                .count(),
+            3
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_exclude_removed_wishlist_items(pool: SqlitePool) {
+        let model_id = "trn:railway-model:removedwishlist:removed-001";
+        let manufacturer_id = "trn:manufacturer:removedwishlist";
+
+        seed_test_data(&pool, model_id, manufacturer_id).await;
+        seed_wishlist_and_item(&pool, "removed-wishlist", "removed-wishlist-item", model_id).await;
+
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("UPDATE wishlist_items SET removed_date = '2024-12-01' WHERE id = ?1")
+            .bind("removed-wishlist-item")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.global_search_repo();
+        let results = repo
+            .search("\"Test locomotive\"*", Language::English)
+            .await
+            .unwrap();
+
+        assert!(
+            results
+                .iter()
+                .all(|result| result.item_id != "removed-wishlist-item")
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_search_english_when_italian_translation_is_missing(pool: SqlitePool) {
+        let model_id = "trn:railway-model:fallback:fallback-001";
+        let manufacturer_id = "trn:manufacturer:fallback";
+
+        seed_test_data(&pool, model_id, manufacturer_id).await;
+        seed_collection(&pool, "fallback-collection-item", model_id).await;
+
+        let mut conn = pool.acquire().await.unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.global_search_repo();
+        let results = repo
+            .search("\"Test locomotive\"*", Language::Italian)
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].display_name, "Test locomotive description");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_prefer_selected_translation_without_duplicate_matches(pool: SqlitePool) {
+        let model_id = "trn:railway-model:bilingual:bilingual-001";
+        let manufacturer_id = "trn:manufacturer:bilingual";
+
+        seed_test_data(&pool, model_id, manufacturer_id).await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description, details) \
+             VALUES (?1, 'it', 'Locomotiva di prova', 'Dettagli di prova')",
+        )
+        .bind(model_id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        seed_collection(&pool, "bilingual-collection-item", model_id).await;
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.global_search_repo();
+        let results = repo
+            .search("\"locomotiva\"*", Language::Italian)
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].display_name, "Locomotiva di prova");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_limit_complete_domain_results_to_fifty(pool: SqlitePool) {
+        let model_id = "trn:railway-model:limit:limit-001";
+        let manufacturer_id = "trn:manufacturer:limit";
+
+        seed_test_data(&pool, model_id, manufacturer_id).await;
+        for index in 1..=55 {
+            seed_collection(&pool, &format!("limit-collection-{index:02}"), model_id).await;
+        }
+
+        let mut conn = pool.acquire().await.unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.global_search_repo();
+        let results = repo
+            .search("\"Test locomotive\"*", Language::English)
+            .await
+            .unwrap();
+
+        assert_eq!(results.len(), 50);
     }
 
     #[sqlx::test(migrations = "./migrations")]

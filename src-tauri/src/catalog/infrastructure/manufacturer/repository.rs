@@ -5,6 +5,7 @@ use crate::catalog::infrastructure::entities::ManufacturerRow;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::core::infrastructure::usage_queries::manufacturer_usage_count;
+use crate::search::infrastructure::rebuild_search_index;
 use sqlx::SqliteConnection;
 
 /// An SQLite-specific implementation of the `ManufacturerRepository`.
@@ -26,6 +27,16 @@ impl<'conn> SqliteManufacturerRepository<'conn> {
     /// A new `SqliteManufacturerRepository` instance.
     pub fn new(executor: &'conn mut SqliteConnection) -> Self {
         Self { executor }
+    }
+
+    async fn rebuild_affected_search_indexes(
+        &mut self,
+        model_ids: Vec<String>,
+    ) -> Result<(), DomainError> {
+        for model_id in model_ids {
+            rebuild_search_index(&model_id, self.executor).await?;
+        }
+        Ok(())
     }
 }
 
@@ -110,6 +121,13 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         source_id: &ManufacturerId,
         target_id: &ManufacturerId,
     ) -> Result<i64, DomainError> {
+        let model_ids = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
+        )
+        .bind(source_id.as_ref())
+        .fetch_all(&mut *self.executor)
+        .await?;
+
         let sql = r#"
             UPDATE railway_models
             SET manufacturer_id = ?2
@@ -122,6 +140,8 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
             .execute(&mut *self.executor)
             .await?
             .rows_affected() as i64;
+
+        self.rebuild_affected_search_indexes(model_ids).await?;
 
         Ok(rows)
     }
@@ -233,6 +253,14 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .fetch_one(&mut *self.executor)
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        let model_ids = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
+        )
+        .bind(id.as_ref())
+        .fetch_all(&mut *self.executor)
+        .await?;
+        self.rebuild_affected_search_indexes(model_ids).await?;
 
         Manufacturer::try_from(row)
     }

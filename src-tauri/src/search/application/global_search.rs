@@ -43,13 +43,25 @@ impl GlobalSearch {
             ));
         }
 
-        // Transform query to FTS5 prefix format: wrap in quotes and append `*`
-        // so "diesel loco" becomes `"diesel loco"*` (phrase + prefix matching).
-        let fts_query = format!("\"{}\"*", input.query.trim());
+        let fts_query = to_fts_query(input.query.trim());
+        if fts_query.is_empty() {
+            return Err(DomainError::validation(
+                "search query must contain searchable text".to_string(),
+            ));
+        }
 
         let mut repo = unit_of_work.global_search_repo();
         repo.search(&fts_query, input.lang).await
     }
+}
+
+fn to_fts_query(input: &str) -> String {
+    input
+        .split_whitespace()
+        .filter(|token| !token.is_empty())
+        .map(|token| format!("\"{}\"*", token.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" AND ")
 }
 
 #[cfg(test)]
@@ -94,7 +106,7 @@ mod tests {
 
     #[tokio::test]
     async fn transforms_query_to_fts_prefix_and_returns_results() {
-        let expected = "\"diesel loco\"*".to_string();
+        let expected = "\"diesel\"* AND \"loco\"*".to_string();
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search()
             .times(1)
@@ -113,5 +125,18 @@ mod tests {
 
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(result.unwrap().len(), 1);
+    }
+
+    #[test]
+    fn quotes_and_prefixes_each_fts_token() {
+        assert_eq!(
+            to_fts_query("  E636 \"special\"  locomotive  "),
+            "\"E636\"* AND \"\"\"special\"\"\"* AND \"locomotive\"*"
+        );
+    }
+
+    #[test]
+    fn returns_empty_query_for_whitespace_only() {
+        assert!(to_fts_query("   ").is_empty());
     }
 }
