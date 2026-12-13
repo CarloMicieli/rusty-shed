@@ -110,7 +110,7 @@ xvfb-run pnpm test:e2e
 
 The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package.
 
-Committing
+## Committing
 
 This repository follows "Conventional Commits" (https://www.conventionalcommits.org/). Commit messages are composed using "Commitizen" (https://commitizen-tools.github.io/commitizen/), configured through the repository's ".cz.toml" file.
 
