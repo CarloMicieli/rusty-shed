@@ -551,8 +551,9 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             return Ok(CollectionView::default());
         }
 
-        let collection_row =
-            collection_row.expect("Expect collection row to be present after None check");
+        let Some(collection_row) = collection_row else {
+            return Ok(CollectionView::default());
+        };
 
         let owned_rolling_stock_rows = database::get_owned_rolling_stocks_including_removed(
             &mut *self.executor,
@@ -684,7 +685,11 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             });
         }
 
-        let collection_row = collection_row.expect("Expect collection row to be present");
+        let Some(collection_row) = collection_row else {
+            return Ok(DepotView {
+                rolling_stocks: Vec::new(),
+            });
+        };
 
         let owned_rolling_stock_rows =
             database::get_owned_rolling_stocks(&mut *self.executor, &collection_row.id).await?;
@@ -812,7 +817,9 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             return Ok(None);
         }
 
-        let collection_row = collection_row.expect("Expect collection row to be present");
+        let Some(collection_row) = collection_row else {
+            return Ok(None);
+        };
 
         let owned_rolling_stock_rows = database::get_owned_rolling_stocks_including_removed(
             &mut *self.executor,

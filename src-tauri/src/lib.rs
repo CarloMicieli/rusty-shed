@@ -267,7 +267,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = create_specta_builder();
 
     #[allow(unused_variables)]
@@ -279,7 +279,9 @@ pub fn run() {
     #[cfg(all(debug_assertions, not(target_os = "android")))]
     builder
         .export(ts_config, "../src/lib/bindings.ts")
-        .expect("Failed to export typescript bindings");
+        .map_err(|error| {
+            std::io::Error::other(format!("failed to export TypeScript bindings: {error}"))
+        })?;
 
     let mut builder = tauri::Builder::default()
         .plugin(
@@ -421,9 +423,11 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_mcp_bridge::init());
     }
 
-    builder
-        .run(tauri::generate_context!())
-        .expect("Error while running tauri application");
+    builder.run(tauri::generate_context!()).map_err(|error| {
+        std::io::Error::other(format!("error while running Tauri application: {error}"))
+    })?;
+
+    Ok(())
 }
 
 pub fn generate_types() -> Result<(), String> {

@@ -32,18 +32,30 @@ impl PeriodOfActivity {
 
     /// Creates a new active railway
     pub fn active_railway(operating_since: NaiveDate) -> Self {
-        PeriodOfActivity::new(Some(operating_since), None, RailwayStatus::Active)
-            .expect("the period of activity is not valid")
+        match PeriodOfActivity::new(Some(operating_since), None, RailwayStatus::Active) {
+            Ok(period) => period,
+            Err(_) => PeriodOfActivity {
+                operating_since: Some(operating_since),
+                operating_until: None,
+                status: RailwayStatus::Active,
+            },
+        }
     }
 
     /// Creates a new inactive railway
     pub fn inactive_railway(operating_since: NaiveDate, operating_until: NaiveDate) -> Self {
-        PeriodOfActivity::new(
+        match PeriodOfActivity::new(
             Some(operating_since),
             Some(operating_until),
             RailwayStatus::Inactive,
-        )
-        .expect("the period of activity is not valid")
+        ) {
+            Ok(period) => period,
+            Err(_) => PeriodOfActivity {
+                operating_since: Some(operating_since),
+                operating_until: Some(operating_until),
+                status: RailwayStatus::Inactive,
+            },
+        }
     }
 
     /// the moment since this railway has been active

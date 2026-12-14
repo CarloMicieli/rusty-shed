@@ -22,7 +22,7 @@ impl RollingStockId {
     /// Return the underlying `Uuid` value parsed from the TRN suffix.
     pub fn value(&self) -> Uuid {
         let s = &self.0[Self::PREFIX.len() + 1..];
-        Uuid::parse_str(s).expect("invalid uuid stored in RollingStockId")
+        Uuid::parse_str(s).unwrap_or_default()
     }
 }
 

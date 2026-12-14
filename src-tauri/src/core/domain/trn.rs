@@ -88,25 +88,28 @@ impl Trn {
 
     /// Creates a new Train Resource Name (TRN) for an instance
     pub fn instance(id: &Uuid) -> Self {
-        Trn::new("instance", &id.to_string()).unwrap()
+        let id = id.to_string();
+        Trn {
+            nid: "instance".to_string(),
+            nss: id,
+        }
     }
 }
 
 fn nid_is_valid(nid: &str) -> bool {
-    static RE_NID: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new("^[0-9a-z][0-9a-z-]{0,30}[0-9a-z]$").expect("Invalid NID Regex")
-    });
+    static RE_NID: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new("^[0-9a-z][0-9a-z-]{0,30}[0-9a-z]$").ok());
 
-    RE_NID.is_match(nid)
+    RE_NID.as_ref().is_some_and(|regex| regex.is_match(nid))
 }
 
 fn nss_is_valid(nss: &str) -> bool {
-    static RE_NSS: LazyLock<Regex> = LazyLock::new(|| {
+    static RE_NSS: LazyLock<Option<Regex>> = LazyLock::new(|| {
         Regex::new(r"^(([\-a-zA-Z0-9/]|%[0-9a-fA-F]{2})*)+(\?\w+(=([\-a-zA-Z0-9/]|%[0-9a-fA-F]{2})*)?(&\w+(=([\-a-zA-Z0-9/]|%[0-9a-fA-F]{2})*)?)*)?\*?$")
-            .expect("Invalid NSS Regex")
+            .ok()
     });
 
-    RE_NSS.is_match(nss)
+    RE_NSS.as_ref().is_some_and(|regex| regex.is_match(nss))
 }
 impl FromStr for Trn {
     type Err = TrnError;

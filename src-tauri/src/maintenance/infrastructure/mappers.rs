@@ -32,7 +32,7 @@ impl TryFrom<MaintenanceCardRow> for MaintenanceCard {
             chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
                 .or_else(|_| {
                     chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                        .map(|d| d.and_hms_opt(0, 0, 0).unwrap())
+                        .map(|d| d.and_hms_opt(0, 0, 0).unwrap_or_default())
                 })
                 .map(|dt| DateTime::from_naive_utc_and_offset(dt, Utc))
                 .unwrap_or_else(|_| Utc::now())

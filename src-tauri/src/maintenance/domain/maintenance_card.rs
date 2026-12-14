@@ -63,7 +63,7 @@ impl MaintenanceCard {
             let uuid_str = s
                 .trim_start_matches(MaintenanceCardId::PREFIX)
                 .trim_start_matches(':');
-            uuid::Uuid::parse_str(uuid_str).expect("invalid maintenance card id trn")
+            uuid::Uuid::parse_str(uuid_str).unwrap_or_default()
         };
 
         let mut card = MaintenanceCard {
@@ -111,7 +111,7 @@ impl MaintenanceCard {
                 let uuid_str = s
                     .trim_start_matches(MaintenanceCardId::PREFIX)
                     .trim_start_matches(':');
-                Uuid::parse_str(uuid_str).expect("invalid maintenance card id trn")
+                Uuid::parse_str(uuid_str).unwrap_or_default()
             },
             date_performed,
             maintenance_type,

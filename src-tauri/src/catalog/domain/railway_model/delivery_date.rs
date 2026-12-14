@@ -81,13 +81,12 @@ impl FromStr for DeliveryDate {
 }
 
 // Regular expressions used by the parser. Compiled once for efficiency.
-static RE_YEAR: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"^(?P<year>\d{4})$").expect("invalid RE_YEAR regex"));
-static RE_YM: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"^(?P<year>\d{4})/(?P<month>\d{1,2})$").expect("invalid RE_YM regex"));
+static RE_YEAR: Lazy<Result<Regex, regex::Error>> = Lazy::new(|| Regex::new(r"^(?P<year>\d{4})$"));
+static RE_YM: Lazy<Result<Regex, regex::Error>> =
+    Lazy::new(|| Regex::new(r"^(?P<year>\d{4})/(?P<month>\d{1,2})$"));
 // Case-insensitive quarter match (e.g. Q1 or q1)
-static RE_YQ: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)^(?P<year>\d{4})/Q(?P<q>[1-4])$").expect("invalid RE_YQ regex"));
+static RE_YQ: Lazy<Result<Regex, regex::Error>> =
+    Lazy::new(|| Regex::new(r"(?i)^(?P<year>\d{4})/Q(?P<q>[1-4])$"));
 
 impl DeliveryDate {
     /// Parses a delivery date from a string.
@@ -118,7 +117,8 @@ impl DeliveryDate {
         }
 
         // Year-only: match with regex
-        if let Some(caps) = RE_YEAR.captures(s)
+        if let Ok(regex) = RE_YEAR.as_ref()
+            && let Some(caps) = regex.captures(s)
             && let Some(year_str) = caps.name("year")
             && let Ok(year) = year_str.as_str().parse::<i32>()
             && (1000..=9999).contains(&year)
@@ -127,15 +127,14 @@ impl DeliveryDate {
         }
 
         // Year/Quarter (case-insensitive Q)
-        if let Some(caps) = RE_YQ.captures(s) {
-            let year_str = caps
-                .name("year")
-                .expect("regex matched but 'year' capture missing")
-                .as_str();
-            let q_str = caps
-                .name("q")
-                .expect("regex matched but 'q' capture missing")
-                .as_str();
+        if let Ok(regex) = RE_YQ.as_ref()
+            && let Some(caps) = regex.captures(s)
+        {
+            let (Some(year_match), Some(q_match)) = (caps.name("year"), caps.name("q")) else {
+                return Err("delivery date regex capture missing".to_string());
+            };
+            let year_str = year_match.as_str();
+            let q_str = q_match.as_str();
             if let Ok(year) = year_str.parse::<i32>()
                 && let Ok(qn) = q_str.parse::<u8>()
             {
@@ -151,15 +150,15 @@ impl DeliveryDate {
         }
 
         // Year/Month
-        if let Some(caps) = RE_YM.captures(s) {
-            let year_str = caps
-                .name("year")
-                .expect("regex matched but 'year' capture missing")
-                .as_str();
-            let month_str = caps
-                .name("month")
-                .expect("regex matched but 'month' capture missing")
-                .as_str();
+        if let Ok(regex) = RE_YM.as_ref()
+            && let Some(caps) = regex.captures(s)
+        {
+            let (Some(year_match), Some(month_match)) = (caps.name("year"), caps.name("month"))
+            else {
+                return Err("delivery date regex capture missing".to_string());
+            };
+            let year_str = year_match.as_str();
+            let month_str = month_match.as_str();
             if let Ok(year) = year_str.parse::<i32>()
                 && let Ok(month) = month_str.parse::<u8>()
                 && (1..=12).contains(&month)

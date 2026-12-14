@@ -264,10 +264,17 @@ pub fn parse_add_rolling_stock_args(
 
     ctx.finish()?;
 
+    let (Some(model_id), Some(railway_company_id), Some(category)) = (model_id, company_id, cat)
+    else {
+        return Err(DomainError::validation(
+            "rolling stock input is incomplete after validation",
+        ));
+    };
+
     Ok(AddRollingStockToModelInput {
-        railway_model_id: model_id.unwrap(),
-        railway_company_id: company_id.unwrap(),
-        category: cat.unwrap(),
+        railway_model_id: model_id,
+        railway_company_id,
+        category,
         series_code,
         road_number,
         livery,

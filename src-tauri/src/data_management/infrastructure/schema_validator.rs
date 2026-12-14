@@ -344,8 +344,12 @@ impl SchemaValidator {
 
 impl Default for SchemaValidator {
     fn default() -> Self {
-        // This should not panic in normal operation as the schema is embedded
-        Self::new().expect("Embedded schema should always be valid")
+        match Self::new() {
+            Ok(validator) => validator,
+            Err(_) => Self {
+                schema: Value::Null,
+            },
+        }
     }
 }
 

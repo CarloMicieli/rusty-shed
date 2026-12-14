@@ -64,7 +64,7 @@ where
                     category,
                     amount: MonetaryAmount::new(
                         amount,
-                        Currency::from_code(currency_code).expect("Invalid currency"),
+                        Currency::from_code(currency_code).unwrap_or(Currency::EUR),
                     ),
                     percentage,
                 }

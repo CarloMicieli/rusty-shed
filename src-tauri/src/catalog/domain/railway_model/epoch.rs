@@ -168,12 +168,18 @@ impl TryFrom<&str> for EpochKind {
 
         // single with optional half (e.g., Ia, Ib)
         if s.len() >= 2 {
-            let last = s.chars().last().unwrap();
+            let last = s.chars().next_back();
+            let Some(last) = last else {
+                return Err(anyhow::anyhow!(INVALID_EPOCH));
+            };
             if last == 'a' || last == 'b' || last == 'A' || last == 'B' {
                 let (base, half_ch) = s.split_at(s.len() - 1);
                 let base_epoch =
                     BaseEpoch::from_str(base).map_err(|_| anyhow::anyhow!(INVALID_EPOCH))?;
-                let half = match half_ch.chars().next().unwrap().to_ascii_lowercase() {
+                let Some(half_char) = half_ch.chars().next() else {
+                    return Err(anyhow::anyhow!(INVALID_EPOCH));
+                };
+                let half = match half_char.to_ascii_lowercase() {
                     'a' => Half::A,
                     'b' => Half::B,
                     _ => return Err(anyhow::anyhow!(INVALID_EPOCH)),

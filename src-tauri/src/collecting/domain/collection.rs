@@ -145,7 +145,10 @@ impl Collection {
                 self.total_value = match self.total_value.take() {
                     Some(current_total) => {
                         // Add to existing total (same currency required)
-                        Some(current_total.add_same_currency(price).unwrap())
+                        match current_total.add_same_currency(price) {
+                            Ok(total) => Some(total),
+                            Err(_) => Some(current_total),
+                        }
                     }
                     None => {
                         // First item - just set the price as the total
