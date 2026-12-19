@@ -10,6 +10,7 @@
   import { CalendarDate } from '@internationalized/date';
   import { CurrencyInput } from '$lib/components';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
   import { cn } from '$lib/utils.js';
   import { isOpenItem } from '../utils/wishlist-items';
@@ -105,10 +106,11 @@
       desiredPriceAmount: number | null | undefined;
       desiredPriceCurrency: string | null;
       addedDate: string | null;
+      notes: string | null;
     }>,
     optimisticUpdate: () => void,
     rollback: () => void
-  ): Promise<void> {
+  ): Promise<boolean> {
     optimisticUpdate();
     activeField = null;
     datePopoverOpen = false;
@@ -121,7 +123,9 @@
         status: partialArgs.status ?? null,
         desiredPriceAmount: partialArgs.desiredPriceAmount,
         desiredPriceCurrency: partialArgs.desiredPriceCurrency ?? null,
-        addedDate: partialArgs.addedDate ?? null
+        addedDate: partialArgs.addedDate ?? null,
+        // Left out unless given, as null clears the notes
+        notes: partialArgs.notes
       });
       if (
         result !== null &&
@@ -135,10 +139,11 @@
     } catch {
       rollback();
       toaster.error(m.wishlist_item_error());
-      return;
+      return false;
     }
 
     onUpdate?.();
+    return true;
   }
 
   // ── Priority save ────────────────────────────────────────────────────────
@@ -169,6 +174,24 @@
         item = { ...item, status: prev };
       }
     );
+  }
+
+  // ── Notes save ───────────────────────────────────────────────────────────
+  async function saveNotes(value: string): Promise<void> {
+    const notes = value.trim() || null;
+    const prev = item.notes;
+    if (notes === prev) return;
+    const saved = await saveField(
+      { notes },
+      () => {
+        item = { ...item, notes };
+      },
+      () => {
+        item = { ...item, notes: prev };
+      }
+    );
+    // Throwing keeps the editor open, so the text isn't lost
+    if (!saved) throw new Error(m.wishlist_item_error());
   }
 
   // ── Price save ───────────────────────────────────────────────────────────
@@ -392,11 +415,16 @@
         </Popover.Root>
       </dd>
     </div>
-    {#if item.notes}
-      <div class="py-2.5">
-        <dt class="text-muted-foreground">{m.wishlist_item_notes()}</dt>
-        <dd class="mt-1 break-words whitespace-pre-line">{item.notes}</dd>
-      </div>
-    {/if}
+    <div class="py-2.5">
+      <dt class="text-muted-foreground">{m.wishlist_item_notes()}</dt>
+      <dd>
+        <InPlaceEdit
+          value={item.notes ?? ''}
+          placeholder={m.collection_item_not_recorded()}
+          multiline={true}
+          onSave={saveNotes}
+        />
+      </dd>
+    </div>
   </dl>
 </section>

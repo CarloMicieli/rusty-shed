@@ -6860,7 +6860,7 @@ export type UpdateTrainFormationArgs_Serialize = {
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs = UpdateWishlistItemArgs_Serialize | UpdateWishlistItemArgs_Deserialize;
 
@@ -6868,7 +6868,7 @@ export type UpdateWishlistItemArgs = UpdateWishlistItemArgs_Serialize | UpdateWi
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs_Deserialize = {
 	/**  UUID of the parent wishlist. */
@@ -6885,13 +6885,15 @@ export type UpdateWishlistItemArgs_Deserialize = {
 	desiredPriceCurrency?: string | null,
 	/**  New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged. */
 	addedDate?: string | null,
+	/**  `null` or blank text clears the notes; other text sets them; absent = unchanged. */
+	notes?: string | null,
 };
 
 /**
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs_Serialize = {
 	/**  UUID of the parent wishlist. */
@@ -6908,6 +6910,8 @@ export type UpdateWishlistItemArgs_Serialize = {
 	desiredPriceCurrency: string | null,
 	/**  New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged. */
 	addedDate: string | null,
+	/**  `null` or blank text clears the notes; other text sets them; absent = unchanged. */
+	notes: string | null,
 };
 
 /**  Arguments for uploading a model image from file path */

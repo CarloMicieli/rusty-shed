@@ -172,9 +172,17 @@ impl<'conn> SqliteWishlistRepository<'conn> {
                 status,
                 desired_price,
                 added_date,
+                notes,
             } => {
-                self.apply_item_updated_event(item_id, priority, status, desired_price, *added_date)
-                    .await
+                self.apply_item_updated_event(
+                    item_id,
+                    priority,
+                    status,
+                    desired_price,
+                    *added_date,
+                    notes,
+                )
+                .await
             }
         }
     }
@@ -252,6 +260,7 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         status: &Option<WishlistStatus>,
         desired_price: &Option<Option<crate::core::domain::MonetaryAmount>>,
         added_date: Option<chrono::NaiveDate>,
+        notes: &Option<Option<String>>,
     ) -> Result<(), DomainError> {
         let priority_str = priority
             .as_ref()
@@ -266,6 +275,7 @@ impl<'conn> SqliteWishlistRepository<'conn> {
             status_str,
             price,
             added_date,
+            notes.clone(),
         )
         .await
         .with_domain_context("Error updating wishlist item fields")?;
@@ -738,6 +748,7 @@ mod tests {
             status: None,              // unchanged
             desired_price: Some(None), // clear
             added_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 6, 1).unwrap()),
+            notes: None,
         };
         wishlist.pending_events.push(event);
 
@@ -794,6 +805,7 @@ mod tests {
             status: Some(WishlistStatus::OnOrder),
             desired_price: None, // unchanged — price stays 12345 EUR
             added_date: None,
+            notes: None,
         };
         wishlist.pending_events.push(event);
 
@@ -1092,6 +1104,7 @@ mod tests {
                 status: Some(WishlistStatus::OnOrder),
                 desired_price: Some(Some(MonetaryAmount::new(30000, Currency::USD))),
                 added_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid date")),
+                notes: None,
             },
         )
         .await?;
@@ -1183,6 +1196,7 @@ mod tests {
             status: None,
             desired_price: None,
             added_date: None,
+            notes: None,
         });
 
         let result = repo.save_wishlist(&mut wishlist).await;

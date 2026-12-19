@@ -606,9 +606,48 @@ mod tests {
             desired_price_amount: None,
             desired_price_currency: None,
             added_date: None,
+            notes: None,
         };
         let item = update_wishlist_item_inner(&state, args).await?;
         assert_eq!(item.priority, WishlistPriority::High);
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn update_wishlist_item_stores_keeps_and_clears_notes(pool: SqlitePool) -> Result<()> {
+        use crate::wishlist::domain::wishlist_priority::WishlistPriority;
+
+        let item_id = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25";
+        let state = app_state(pool.clone());
+        let args = |priority, notes| UpdateWishlistItemArgs {
+            wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
+            item_id: item_id.to_string(),
+            priority,
+            status: None,
+            desired_price_amount: None,
+            desired_price_currency: None,
+            added_date: None,
+            notes,
+        };
+        let text = Some("With sound".to_string());
+
+        for (priority, notes, stored) in [
+            (None, Some(text.clone()), text.clone()),
+            // Changing another field must not touch the notes
+            (Some(WishlistPriority::High), None, text),
+            (None, Some(None), None),
+        ] {
+            update_wishlist_item_inner(&state, args(priority, notes)).await?;
+            let saved: Option<String> =
+                sqlx::query_scalar("SELECT notes FROM wishlist_items WHERE id = ?")
+                    .bind(item_id)
+                    .fetch_one(&pool)
+                    .await?;
+            assert_eq!(saved, stored);
+        }
         Ok(())
     }
 

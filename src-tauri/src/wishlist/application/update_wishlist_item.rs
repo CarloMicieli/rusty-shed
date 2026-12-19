@@ -46,6 +46,7 @@ impl UpdateWishlistItemUseCase {
             input.status,
             input.desired_price,
             input.added_date,
+            input.notes,
         )?;
 
         // The item has been updated in-memory by apply_event; clone it before
@@ -140,6 +141,7 @@ mod tests {
             status: None,
             desired_price: None,
             added_date: None,
+            notes: None,
         };
 
         let result = UpdateWishlistItemUseCase::execute(&mut uow, input).await;
@@ -169,6 +171,7 @@ mod tests {
             status: None,
             desired_price: None,
             added_date: None,
+            notes: None,
         };
 
         let result = UpdateWishlistItemUseCase::execute(&mut uow, input).await;
