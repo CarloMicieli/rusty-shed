@@ -82,8 +82,9 @@
   <span class="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary"></span>
 {/snippet}
 
+<!-- Below the z-40 backdrops, so that drawers and dialogs cover the bar and keep their buttons reachable -->
 <div
-  class="fixed right-0 bottom-0 left-0 z-50 border-t border-border-subtle bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+  class="fixed right-0 bottom-0 left-0 z-30 border-t border-border-subtle bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
 >
   <nav aria-label={m.app_nav_main()} class="flex h-16 items-center">
     {#each leadingItems as item (item.id)}
@@ -124,7 +125,10 @@
       <span class="max-w-full truncate">{m.app_more()}</span>
     </button>
   </nav>
+</div>
 
+<!-- Outside the bar: inside it they would be limited to its layer -->
+<div class="lg:hidden">
   <AddMenu
     open={addMenuOpen}
     onClose={() => (addMenuOpen = false)}

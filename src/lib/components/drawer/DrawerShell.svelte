@@ -187,7 +187,7 @@
     </div>
 
     <!-- Sticky footer -->
-    <div class="border-t border-border">
+    <div class="border-t border-border pb-[env(safe-area-inset-bottom)]">
       {@render footer({ requestClose: handleCloseRequest })}
     </div>
   </div>
