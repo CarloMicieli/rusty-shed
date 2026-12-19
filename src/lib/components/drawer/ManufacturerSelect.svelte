@@ -55,9 +55,9 @@
             aria-label={m.wishlist_modal_manufacturer()}
           >
             {#if selectedManufacturer}
-              {selectedManufacturer.name}
+              <span class="truncate">{selectedManufacturer.name}</span>
             {:else}
-              <span class="text-muted-foreground"
+              <span class="truncate text-muted-foreground"
                 >{m.wishlist_modal_manufacturer_placeholder()}</span
               >
             {/if}

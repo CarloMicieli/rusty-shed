@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CollectionItemView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
-  import ModelThumbnail from './ModelThumbnail.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 
   interface Props {

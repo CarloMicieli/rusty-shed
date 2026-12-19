@@ -4,7 +4,7 @@ import type { CollectionItemView } from '$lib/bindings';
 import CollectionTableView from '$lib/features/collection/components/CollectionTableView.svelte';
 import CollectionItemPanel from '$lib/features/collection/components/CollectionItemPanel.svelte';
 
-vi.mock('$lib/features/collection/utils/model-image', () => ({
+vi.mock('$lib/utils/model-image', () => ({
   loadModelImage: vi.fn().mockResolvedValue(null)
 }));
 

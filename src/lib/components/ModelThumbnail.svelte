@@ -3,7 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { cn } from '$lib/utils.js';
   import { getCachedImage } from '$lib/state/image-cache';
-  import { loadModelImage } from '../utils/model-image';
+  import { loadModelImage } from '$lib/utils/model-image';
 
   interface Props {
     modelId: string;

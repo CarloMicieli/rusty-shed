@@ -422,6 +422,7 @@
         open={showLogMaintenanceDrawer}
         initialLocoId={maintenanceLocoId}
         onClose={() => (showLogMaintenanceDrawer = false)}
+        onSuccess={() => void dashboardState.loadDueMaintenance()}
       />
     {/if}
   </Tooltip.Provider>

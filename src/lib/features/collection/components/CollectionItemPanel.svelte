@@ -5,7 +5,7 @@
   import { Button } from '$lib/components/ui/button';
   import { categoryLabel } from '$lib/utils/enum-options';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import ModelThumbnail from './ModelThumbnail.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import { collectionItemToCardData, isSoldItem } from '../utils/cardDataMapper';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 

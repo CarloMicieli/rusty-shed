@@ -43,12 +43,12 @@
   });
 </script>
 
-<div class="grid grid-cols-2 gap-4">
+<div class="grid grid-cols-2 gap-3 sm:gap-4">
   <!-- Seller -->
-  <div class="space-y-1">
+  <div class="min-w-0 space-y-1">
     <label
       for="acq-seller"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.acquisition_seller_label()}
     </label>
@@ -76,10 +76,10 @@
   </div>
 
   <!-- Purchase Date -->
-  <div class="space-y-1">
+  <div class="min-w-0 space-y-1">
     <label
       for="acq-date"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.acquisition_date_label()}
     </label>
@@ -92,10 +92,10 @@
   </div>
 
   <!-- Default Scale -->
-  <div class="space-y-1">
+  <div class="min-w-0 space-y-1">
     <label
       for="acq-batch-scale"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.acquisition_batch_scale_label()}
     </label>
@@ -121,10 +121,10 @@
   </div>
 
   <!-- Default Power Method -->
-  <div class="space-y-1">
+  <div class="min-w-0 space-y-1">
     <label
       for="acq-batch-power"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.acquisition_batch_power_label()}
     </label>

@@ -49,17 +49,17 @@
   );
 </script>
 
-<div class="space-y-3 rounded-xl border border-white/10 bg-zinc-900/50 p-4">
+<div class="space-y-3 rounded-xl border border-border bg-card p-4">
   <!-- Top row: item title + action icons -->
   <div class="flex items-center justify-between">
     <span class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
-      Item {index + 1}
+      {m.acquisition_item_title({ number: index + 1 })}
     </span>
     <div class="flex items-center gap-1">
       <button
         type="button"
         onclick={() => onDuplicate(item.uid)}
-        class="rounded p-1.5 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300"
+        class="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         aria-label={m.action_duplicate_item()}
       >
         <Copy size={14} />
@@ -68,7 +68,7 @@
         <button
           type="button"
           onclick={() => onRemove(item.uid)}
-          class="rounded p-1.5 text-zinc-500 transition-colors hover:bg-destructive/10 hover:text-destructive"
+          class="rounded p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
           aria-label={m.action_remove_item()}
         >
           <Trash2 size={14} />
@@ -77,8 +77,8 @@
     </div>
   </div>
 
-  <!-- Fields in 2-column grid -->
-  <div class="grid grid-cols-2 items-start gap-3">
+  <!-- Two columns where they fit, one on phones -->
+  <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
     <!-- Manufacturer -->
     <div class="min-w-0 space-y-1">
       <label for="item-{item.uid}-manufacturer" class={LABEL_CLASS}>
@@ -100,9 +100,9 @@
                 : undefined}
             >
               {#if selectedManufacturer}
-                {selectedManufacturer.name}
+                <span class="truncate">{selectedManufacturer.name}</span>
               {:else}
-                <span class="text-muted-foreground"
+                <span class="truncate text-muted-foreground"
                   >{m.acquisition_item_manufacturer_placeholder()}</span
                 >
               {/if}
@@ -155,7 +155,7 @@
     </div>
 
     <!-- Description (full width) -->
-    <div class="col-span-2 space-y-1">
+    <div class="space-y-1 sm:col-span-2">
       <label for="item-{item.uid}-description" class={LABEL_CLASS}>
         {m.acquisition_item_description_label()}
       </label>
@@ -170,7 +170,7 @@
     </div>
 
     <!-- Category -->
-    <div class="space-y-1">
+    <div class="min-w-0 space-y-1">
       <label for="item-{item.uid}-category" class={LABEL_CLASS}>
         {m.acquisition_item_category_label()}
       </label>
@@ -186,9 +186,11 @@
           aria-describedby={errors.category ? `item-${item.uid}-category-error` : undefined}
         >
           {#if item.category}
-            {categoryLabel(item.category)}
+            <span class="truncate">{categoryLabel(item.category)}</span>
           {:else}
-            <span class="text-muted-foreground">{m.acquisition_item_category_placeholder()}</span>
+            <span class="truncate text-muted-foreground"
+              >{m.acquisition_item_category_placeholder()}</span
+            >
           {/if}
         </Select.Trigger>
         <Select.Content class={SELECT_CONTENT_CLASS}>
@@ -205,7 +207,7 @@
     </div>
 
     <!-- Epoch -->
-    <div class="col-span-2 space-y-1">
+    <div class="space-y-1 sm:col-span-2">
       <EpochPicker
         label={m.acquisition_item_epoch_label()}
         value={item.epoch}
@@ -214,7 +216,7 @@
     </div>
 
     <!-- Price (full width) -->
-    <div class="col-span-2 space-y-1">
+    <div class="space-y-1 sm:col-span-2">
       <label for="item-{item.uid}-price" class={LABEL_CLASS}>
         {m.acquisition_item_price_label()}
       </label>
