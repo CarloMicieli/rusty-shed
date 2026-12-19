@@ -1621,5 +1621,12 @@
   "app_add_service_hint": "Lavoro svolto su un modello che possiedi",
   "collection_filter_sheet_title": "Filtra collezione",
   "collection_filters_active_aria": "Filtri, {count} attivi",
-  "collection_filters_show_results": "Mostra risultati ({count})"
+  "collection_filters_show_results": "Mostra risultati ({count})",
+  "collection_table_photo": "Foto",
+  "collection_table_model": "Modello",
+  "collection_table_company": "Impresa",
+  "collection_panel_aria": "Modello selezionato",
+  "collection_panel_open": "Apri modello",
+  "collection_panel_log_service": "Registra manutenzione",
+  "collection_result_count": "Modelli: {count}"
 }

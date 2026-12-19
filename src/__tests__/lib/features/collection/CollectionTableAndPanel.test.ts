@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import type { CollectionItemView } from '$lib/bindings';
+import CollectionTableView from '$lib/features/collection/components/CollectionTableView.svelte';
+import CollectionItemPanel from '$lib/features/collection/components/CollectionItemPanel.svelte';
+
+vi.mock('$lib/features/collection/utils/model-image', () => ({
+  loadModelImage: vi.fn().mockResolvedValue(null)
+}));
+
+function makeItem(id: string, overrides: Partial<CollectionItemView> = {}): CollectionItemView {
+  return {
+    id,
+    railwayModel: {
+      railwayModelId: `model-${id}`,
+      manufacturer: 'ACME',
+      productCode: '60100',
+      scale: 'H0',
+      epoch: 'IV',
+      description: `Tartaruga ${id}`,
+      category: 'LOCOMOTIVES',
+      powerMethod: 'DC'
+    },
+    addedDate: '2025-12-26',
+    removedDate: null,
+    purchaseCondition: null,
+    modelCondition: null,
+    boxCondition: null,
+    notes: null,
+    purchaseInfo: null,
+    rollingStocks: [
+      {
+        id: `owned-${id}`,
+        rollingStockId: 'rs',
+        roadNumber: 'E.444.005',
+        railwayCompanyName: 'FS',
+        control: 'DCC_READY'
+      }
+    ],
+    ...overrides
+  } as CollectionItemView;
+}
+
+describe('CollectionTableView', () => {
+  beforeEach(() => {
+    cleanup();
+  });
+
+  it('selects once per click and marks the selected row', async () => {
+    const onRowClick = vi.fn();
+    const items = [makeItem('1'), makeItem('2')];
+    render(CollectionTableView, { props: { items, selectedId: '2', onRowClick } });
+
+    const first = screen.getByRole('button', { name: /Tartaruga 1/ });
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Tartaruga 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await fireEvent.click(first);
+    expect(onRowClick).toHaveBeenCalledOnce();
+    expect(onRowClick).toHaveBeenCalledWith(items[0]);
+  });
+
+  it('opens a model on double click', async () => {
+    const onRowOpen = vi.fn();
+    const items = [makeItem('1')];
+    render(CollectionTableView, {
+      props: { items, selectedId: '1', onRowClick: vi.fn(), onRowOpen }
+    });
+
+    await fireEvent.dblClick(screen.getByText('E.444.005'));
+    expect(onRowOpen).toHaveBeenCalledWith(items[0]);
+  });
+});
+
+describe('CollectionItemPanel', () => {
+  beforeEach(() => {
+    cleanup();
+  });
+
+  it('shows the details it knows and starts a service for that vehicle', async () => {
+    const onLogMaintenance = vi.fn();
+    render(CollectionItemPanel, {
+      props: { item: makeItem('1'), onOpen: vi.fn(), onLogMaintenance }
+    });
+
+    const panel = screen.getByRole('complementary', { name: 'Selected model' });
+    expect(within(panel).getByText('E.444.005')).toBeInTheDocument();
+    expect(within(panel).getByText('DCC Ready')).toBeInTheDocument();
+    expect(within(panel).queryByText('Price')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Log service' }));
+    expect(onLogMaintenance).toHaveBeenCalledWith('owned-1');
+  });
+
+  it('does not offer a service for a model that was removed', () => {
+    render(CollectionItemPanel, {
+      props: {
+        item: makeItem('1', { removedDate: '2026-01-01' }),
+        onOpen: vi.fn(),
+        onLogMaintenance: vi.fn()
+      }
+    });
+
+    expect(screen.queryByRole('button', { name: 'Log service' })).not.toBeInTheDocument();
+  });
+});

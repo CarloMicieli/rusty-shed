@@ -40,6 +40,8 @@ const mockCollectionState = vi.hoisted(() => ({
   availableEpochs: [] as string[],
   hasActiveFilters: false,
   activeFilterCount: 0,
+  statusCounts: { active: 5, preordered: 2, sold: 1, all: 8 },
+  categoryCounts: {} as Record<string, number>,
   filterCount: 0,
   fetchCollection: vi.fn().mockResolvedValue(undefined),
   setFilter: vi.fn(),
@@ -84,8 +86,8 @@ vi.mock('$lib/features/collection/components/DeleteModal.svelte', () => ({
   default: function DeleteModalStub() {}
 }));
 
-vi.mock('$lib/features/collection/components/ControlPanel.svelte', () => ({
-  default: function ControlPanelStub() {}
+vi.mock('$lib/features/collection/components/CollectionItemPanel.svelte', () => ({
+  default: function CollectionItemPanelStub() {}
 }));
 
 vi.mock('$lib/components/RailwayModelPreviewCard.svelte', () => ({
@@ -187,7 +189,7 @@ describe('routes/collection/+page.svelte', () => {
     mockCollectionState.availableScaleIds = ['H0'];
     mockCollectionState.filters.scales = new Set(['H0']);
     mockCollectionState.filters.companies = new Set(['Roco']);
-    mockCollectionState.filters.categories = new Set(['LOCOMOTIVE']);
+    mockCollectionState.filters.categories = new Set(['LOCOMOTIVES']);
     mockCollectionState.filters.epochs = new Set(['VI']);
     mockCollectionState.filters.tags = new Set(['featured']);
     render(CollectionPage);
@@ -200,23 +202,35 @@ describe('routes/collection/+page.svelte', () => {
     await fireEvent.click(removeButtons[1]);
     expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('VI');
     await fireEvent.click(removeButtons[2]);
-    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVE');
+    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
     await fireEvent.click(removeButtons[3]);
     expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('Roco');
     await fireEvent.click(removeButtons[4]);
     expect(mockCollectionState.toggleTag).toHaveBeenCalledWith('featured');
   });
 
-  it('changes lifecycle status from active lifecycle chips', async () => {
+  it('changes status from the status menu', async () => {
     mockCollectionState.rawItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     render(CollectionPage);
 
-    await fireEvent.click(screen.getByRole('button', { name: /collection_stats_preordered/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /^collection_filter_status/ }));
+    await fireEvent.click(await screen.findByRole('radio', { name: /status_preordered/ }));
     expect(mockCollectionState.setStatus).toHaveBeenCalledWith('preordered');
 
-    await fireEvent.click(screen.getByRole('button', { name: /collection_stats_sold/i }));
+    await fireEvent.click(screen.getByRole('radio', { name: /status_sold/ }));
     expect(mockCollectionState.setStatus).toHaveBeenCalledWith('sold');
+  });
+
+  it('filters by category from chips that show how many models each has', async () => {
+    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.filteredItems = [{ id: 'item-1' }];
+    mockCollectionState.availableCategories = ['LOCOMOTIVES'];
+    mockCollectionState.categoryCounts = { LOCOMOTIVES: 4 };
+    render(CollectionPage);
+
+    await fireEvent.click(screen.getByRole('button', { name: /category.*locomotives 4/i }));
+    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
   });
 
   it('switches between grid and table view modes', async () => {
@@ -246,7 +260,7 @@ describe('routes/collection/+page.svelte', () => {
     expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('FS');
     await fireEvent.click(screen.getByRole('button', { name: 'IV' }));
     expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('IV');
-    await fireEvent.click(screen.getByRole('button', { name: 'collection_filter_status_sold' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^collection_filter_status_sold/ }));
     expect(mockCollectionState.setStatus).toHaveBeenCalledWith('sold');
 
     await fireEvent.click(screen.getByRole('button', { name: 'collection_filters_show_results' }));

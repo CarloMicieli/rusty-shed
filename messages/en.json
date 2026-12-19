@@ -1621,5 +1621,12 @@
   "app_add_service_hint": "Work done on a model you own",
   "collection_filter_sheet_title": "Filter collection",
   "collection_filters_active_aria": "Filters, {count} active",
-  "collection_filters_show_results": "Show results ({count})"
+  "collection_filters_show_results": "Show results ({count})",
+  "collection_table_photo": "Photo",
+  "collection_table_model": "Model",
+  "collection_table_company": "Company",
+  "collection_panel_aria": "Selected model",
+  "collection_panel_open": "Open model",
+  "collection_panel_log_service": "Log service",
+  "collection_result_count": "Models: {count}"
 }

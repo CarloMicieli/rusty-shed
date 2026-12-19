@@ -50,6 +50,7 @@
   let showAcquisitionDrawer = $state(false);
   let showWishlistDrawer = $state(false);
   let showLogMaintenanceDrawer = $state(false);
+  let maintenanceLocoId = $state<string | null>(null);
   let sidebarCollapsed = $state(false);
   let { children } = $props();
 
@@ -79,7 +80,8 @@
   });
 
   // Expose open function so any child route can open the log maintenance drawer
-  setContext('openLogMaintenanceDrawer', () => {
+  setContext('openLogMaintenanceDrawer', (ownedRollingStockId?: string) => {
+    maintenanceLocoId = ownedRollingStockId ?? null;
     showLogMaintenanceDrawer = true;
   });
 
@@ -153,6 +155,7 @@
           showAcquisitionDrawer = true;
         });
         const u2 = await listen('open-maintenance-drawer', () => {
+          maintenanceLocoId = null;
           showLogMaintenanceDrawer = true;
         });
 
@@ -417,6 +420,7 @@
     {#if showLogMaintenanceDrawer}
       <LogMaintenanceDrawer
         open={showLogMaintenanceDrawer}
+        initialLocoId={maintenanceLocoId}
         onClose={() => (showLogMaintenanceDrawer = false)}
       />
     {/if}

@@ -271,14 +271,15 @@
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex min-w-0 items-center gap-1 whitespace-nowrap">
-          <span class="truncate text-xs font-semibold text-zinc-200">{displayManufacturer}</span>
+          <span class="truncate text-xs font-semibold text-foreground">{displayManufacturer}</span>
           {#if model.productCode}
-            <span class="shrink-0 text-zinc-600" aria-hidden="true">·</span>
-            <span class="shrink-0 font-mono text-xs text-zinc-500">{model.productCode}</span>
+            <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
+            <span class="shrink-0 font-mono text-xs text-muted-foreground">{model.productCode}</span
+            >
           {/if}
         </div>
         {#if displayDescription}
-          <h3 class="line-clamp-2 text-sm leading-tight font-medium text-zinc-100">
+          <h3 class="line-clamp-2 text-sm leading-tight font-medium text-foreground">
             {displayDescription}
           </h3>
         {/if}
@@ -321,7 +322,7 @@
       {:else}
         <!-- Category placeholder icon: dimmed for the "blueprint" feel -->
         <div class="flex h-full w-full items-center justify-center">
-          <PlaceholderIcon class="size-12 text-zinc-600/70" />
+          <PlaceholderIcon class="size-12 text-muted-foreground/60" />
         </div>
       {/if}
 
@@ -337,14 +338,14 @@
                 class="rounded-full bg-background/70 p-1"
                 title={m.railway_model_sound_equipped_title()}
               >
-                <Volume2 class="h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
+                <Volume2 class="h-3.5 w-3.5 text-foreground" aria-hidden="true" />
               </div>
             {:else if feature === 'DCC'}
               <div
                 class="rounded-full bg-background/70 p-1"
                 title={m.railway_model_dcc_equipped_title()}
               >
-                <Zap class="h-3.5 w-3.5 text-zinc-300" aria-hidden="true" />
+                <Zap class="h-3.5 w-3.5 text-foreground" aria-hidden="true" />
               </div>
             {/if}
           {/each}
@@ -364,7 +365,7 @@
 
       {#if model.unitCount && model.unitCount > 1}
         <div class="absolute bottom-2 left-2 z-20">
-          <Badge class="border-transparent bg-zinc-800/90 px-1.5 py-0.5 text-xs text-zinc-300">
+          <Badge class="border-transparent bg-background/80 px-1.5 py-0.5 text-xs text-foreground">
             ×{model.unitCount}
           </Badge>
         </div>

@@ -1,7 +1,9 @@
 <script lang="ts">
+  /** @deprecated The collection screen now uses FilterMenu and FilterChip above the results */
   import X from '@lucide/svelte/icons/x';
   import * as m from '$lib/paraglide/messages.js';
-  import FilterGroups, { type FilterGroupsProps } from './FilterGroups.svelte';
+  import type { FilterGroupsProps } from '../utils/filter-groups';
+  import FilterGroups from './FilterGroups.svelte';
 
   interface Props extends FilterGroupsProps {
     hasActiveFilters: boolean;

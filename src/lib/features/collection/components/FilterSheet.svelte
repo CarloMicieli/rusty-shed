@@ -2,9 +2,10 @@
   import * as m from '$lib/paraglide/messages.js';
   import BottomSheet from '$lib/components/BottomSheet.svelte';
   import { Button } from '$lib/components/ui/button';
-  import FilterGroups, { type FilterGroupsProps } from './FilterGroups.svelte';
+  import type { FilterGroupsProps } from '../utils/filter-groups';
+  import FilterGroups from './FilterGroups.svelte';
 
-  interface Props extends Omit<FilterGroupsProps, 'touch'> {
+  interface Props extends FilterGroupsProps {
     open: boolean;
     hasActiveFilters: boolean;
     resultCount: number;

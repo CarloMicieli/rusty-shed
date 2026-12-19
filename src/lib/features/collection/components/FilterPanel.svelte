@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** @deprecated Use FilterSheet (mobile) or ControlPanel (desktop) instead */
+  /** @deprecated Use FilterSheet (mobile) or FilterMenu and FilterChip (desktop) instead */
   import { resolveTagMeta, tagIcon } from '$lib/config/tags';
   import * as m from '$lib/paraglide/messages.js';
   import type { FilterState } from '$lib/features/collection/CollectionState.svelte';

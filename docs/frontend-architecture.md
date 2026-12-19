@@ -1285,27 +1285,24 @@ Use Tailwind breakpoints and conditional rendering:
   import { useCollectionContext } from '../collection.context';
 
   const collection = useCollectionContext();
-  let showSidebar = $state(true);
+  let showFilterSheet = $state(false);
 </script>
 
-<!-- Desktop: sidebar + main content -->
-<div class="hidden gap-4 lg:grid lg:grid-cols-4">
-  <aside class="lg:col-span-1">
-    <CollectionFilters />
-  </aside>
-  <main class="lg:col-span-3">
-    <CollectionGrid />
-  </main>
+<!-- Desktop: filter bar above the results, details panel beside them -->
+<div class="hidden space-y-4 lg:block">
+  <CollectionFilterBar />
+  <div class="flex gap-6">
+    <CollectionTable class="flex-1" />
+    <CollectionItemPanel />
+  </div>
 </div>
 
-<!-- Mobile: stacked layout with toggle -->
+<!-- Mobile: filters in a bottom sheet -->
 <div class="lg:hidden">
-  <button onclick={() => (showSidebar = !showSidebar)}>Filters</button>
-  {#if showSidebar}
-    <CollectionFilters />
-  {/if}
+  <button onclick={() => (showFilterSheet = true)}>Filters</button>
   <CollectionGrid />
 </div>
+<FilterSheet bind:open={showFilterSheet} />
 ```
 
 ### 10.3 Platform-Specific Infrastructure

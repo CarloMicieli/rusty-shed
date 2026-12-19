@@ -1101,7 +1101,7 @@ Filtering is a core interaction pattern in rusty-shed. It allows users to effici
 
 **Desktop**
 
-- Use a persistent filter bar above the results: category chips first, then compact multi-select menus for the remaining criteria.
+- Use a persistent filter bar above the results: search and compact menus (status, scale, company, epoch) first, then category chips with counts.
 - Do not place filters in a sidebar. Reserve the side column for the details panel of the selected item.
 - Keep filters visible while browsing results.
 - Display active filter selections.
