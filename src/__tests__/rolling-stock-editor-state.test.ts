@@ -272,7 +272,7 @@ describe('useRollingStockEditor', () => {
             dcc_interface: null,
             control: null,
             locomotive_type: 'ELECTRIC',
-            technical_specifications: null
+            technical_specifications: { minimum_radius: '420.5' }
           }
         }
       ]
@@ -287,7 +287,8 @@ describe('useRollingStockEditor', () => {
     expect(commandMocks.updateRollingStockSpecifications).toHaveBeenCalledWith(
       expect.objectContaining({
         rollingStockId: 'unit-1',
-        bodyShell: 'Plastic'
+        bodyShell: 'Plastic',
+        minimumRadius: 420.5
       })
     );
     expect(onModelUpdated).toHaveBeenCalledTimes(1);

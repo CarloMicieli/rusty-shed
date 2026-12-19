@@ -1,309 +1,310 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/stores';
-  import * as m from '$lib/paraglide/messages.js';
-  import Sparkles from '@lucide/svelte/icons/sparkles';
   import Heart from '@lucide/svelte/icons/heart';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
-  import Table from '@lucide/svelte/icons/table';
   import PackagePlus from '@lucide/svelte/icons/package-plus';
-  import { onMount } from 'svelte';
-  import { getWishlistContext } from './WishlistState.svelte';
-  import { Button } from '$lib/components';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Rows3 from '@lucide/svelte/icons/rows-3';
+  import { commands, type WishlistItem, type WishlistPreview } from '$lib/bindings';
+  import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
+  import EmptyState from '$lib/components/EmptyState.svelte';
   import PageHeader from '$lib/components/PageHeader.svelte';
-  import WishlistDashboardHeader from './components/WishlistDashboardHeader.svelte';
-  import WishlistHeader from './components/WishlistHeader.svelte';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { Button } from '$lib/components/ui/button';
+  import AddWishlistItemDrawer from './AddWishlistItemDrawer.svelte';
+  import MoveModelModal from './components/MoveModelModal.svelte';
+  import PurchaseDialog from './components/PurchaseDialog.svelte';
   import WishlistItems from './components/WishlistItems.svelte';
   import WishlistTableView from './components/WishlistTableView.svelte';
-  import AddWishlistItemDrawer from './AddWishlistItemDrawer.svelte';
-  import PurchaseDialog from './components/PurchaseDialog.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import type { WishlistItem } from '$lib/bindings';
+  import WishlistTabs from './components/WishlistTabs.svelte';
+  import WishlistTotals from './components/WishlistTotals.svelte';
+  import { getWishlistContext } from './WishlistState.svelte';
+  import { groupWishlistItems } from './utils/wishlist-items';
+
+  /** The dialog on screen, if any; only one can be open at a time */
+  type OpenDialog =
+    | { kind: 'purchase'; item: WishlistItem; name: string }
+    | { kind: 'move'; item: WishlistItem }
+    | { kind: 'remove'; item: WishlistItem; name: string }
+    | { kind: 'deleteList'; wishlist: WishlistPreview };
 
   const wishlistService = getWishlistContext();
+  // The table needs more width than a phone has, so phones always get the compact rows
+  const fitsTable = new MediaQuery('min-width: 768px');
 
   const wishlists = $derived(wishlistService.wishlists);
   const activeWishlist = $derived(wishlistService.activeWishlist);
   const activeWishlistId = $derived(wishlistService.activeWishlistId);
-  const wishlistItems = $derived(wishlistService.wishlistItems);
+  const items = $derived(wishlistService.wishlistItems);
+  const groups = $derived(groupWishlistItems(items));
   const otherTargets = $derived(wishlists.filter((w) => w.id !== activeWishlistId));
 
-  // Drawer state
+  const viewMode = $derived<'grid' | 'table'>(
+    $page.url.searchParams.get('view') === 'table' ? 'table' : 'grid'
+  );
+
   let showAddModelDrawer = $state(false);
+  let isSwitching = $state(false);
+  let dialog = $state.raw<OpenDialog | null>(null);
 
-  const viewMode = $derived.by((): 'grid' | 'table' => {
-    const current = $page.url.searchParams.get('view');
-    return current === 'table' ? 'table' : 'grid';
+  const isLoading = $derived((wishlistService.isLoading || isSwitching) && items.length === 0);
+
+  onMount(async () => {
+    await wishlistService.fetchWishlists();
+    await selectFallback();
   });
 
-  // Purchase dialog state
-  let purchaseDialogOpen = $state(false);
-  let purchaseDialogItem = $state<WishlistItem | null>(null);
+  async function handleSelect(id: string) {
+    isSwitching = true;
+    try {
+      await wishlistService.selectWishlist(id);
+    } finally {
+      isSwitching = false;
+    }
+  }
 
-  onMount(() => {
-    void wishlistService.fetchWishlists();
-  });
+  /** Without a selected list (no default one, or it was just deleted), opens another. */
+  async function selectFallback() {
+    if (wishlistService.activeWishlistId) return;
+    const next = wishlistService.defaultWishlist ?? wishlistService.wishlists[0];
+    if (next) await handleSelect(next.id);
+  }
 
-  /**
-   * Generate the next available wishlist name following the pattern:
-   * "My Wish List (1)", "My Wish List (2)", etc.
-   * The base name is localized (e.g., "La Mia Lista dei Desideri" in Italian).
-   */
+  /** First free name in the series "My Wish List (1)", "My Wish List (2)"… */
   function getNextWishlistName(): string {
     const baseName = m.wishlists_default_name();
     const pattern = new RegExp(`^${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\((\\d+)\\)$`);
+    const numbers = wishlists.map((w) => Number(w.name.match(pattern)?.[1] ?? 0));
+    return `${baseName} (${Math.max(0, ...numbers) + 1})`;
+  }
 
-    // Find all existing wishlist names that match the pattern
-    const numbers: number[] = [];
-    for (const wishlist of wishlists) {
-      const match = wishlist.name.match(pattern);
-      if (match && match[1]) {
-        numbers.push(parseInt(match[1], 10));
-      }
+  async function handleCreate() {
+    const created = await wishlistService.createWishlist(getNextWishlistName());
+    if (created) await handleSelect(created.id);
+  }
+
+  async function getModelName(item: WishlistItem): Promise<string> {
+    try {
+      const model = await commands.getRailwayModelById(item.railwayModelId, getLocale());
+      return model?.description ?? item.railwayModelId;
+    } catch {
+      return item.railwayModelId;
     }
-
-    // Find the next available number
-    const nextNumber = numbers.length > 0 ? Math.max(...numbers) + 1 : 1;
-    return `${baseName} (${nextNumber})`;
   }
 
-  function handleCreate() {
-    const name = getNextWishlistName();
-    void wishlistService.createWishlist(name);
-  }
-
-  function handleSelect(id: string) {
-    void wishlistService.selectWishlist(id);
-  }
-
-  function _handleDelete(id: string) {
-    console.log('Wishlist delete clicked', id);
-    void wishlistService.deleteWishlist(id);
-  }
-
-  function handleRename(name: string) {
-    if (!activeWishlist) return;
-    console.log('WishlistsDashboard: handleRename', { activeId: activeWishlist?.id, name });
-    void wishlistService.renameWishlist(activeWishlist.id, name);
-  }
-
-  function handleSetDefault() {
-    if (!activeWishlist) return;
-    void wishlistService.setDefaultWishlist(activeWishlist.id);
-  }
-
-  function handleRemove(detail: { itemId: string; wishlistId: string }) {
-    const { itemId, wishlistId } = detail;
-    void wishlistService.removeItem(wishlistId, itemId);
-  }
-
-  function handleMove(detail: { itemId: string; fromId: string; toId: string }) {
-    const { itemId, fromId, toId } = detail;
-    void wishlistService.moveItemToList(itemId, fromId, toId);
-  }
-
-  function handlePurchaseTrigger(itemId: string) {
-    const item = wishlistItems.find((i) => i.id === itemId) ?? null;
+  async function openItemDialog(kind: 'purchase' | 'move' | 'remove', itemId: string) {
+    const item = items.find((i) => i.id === itemId);
     if (!item) return;
-    purchaseDialogItem = item;
-    purchaseDialogOpen = true;
+    dialog = kind === 'move' ? { kind, item } : { kind, item, name: await getModelName(item) };
   }
 
-  function handlePurchaseClose() {
-    purchaseDialogOpen = false;
-    purchaseDialogItem = null;
+  function closeDialog() {
+    dialog = null;
+  }
+
+  function handleMove(toId: string) {
+    if (dialog?.kind !== 'move' || !activeWishlistId) return;
+    void wishlistService.moveItemToList(dialog.item.id, activeWishlistId, toId);
+    closeDialog();
+  }
+
+  async function handleConfirm() {
+    const confirmed = dialog;
+    closeDialog();
+    if (confirmed?.kind === 'remove' && activeWishlistId) {
+      await wishlistService.removeItem(activeWishlistId, confirmed.item.id);
+    } else if (confirmed?.kind === 'deleteList') {
+      await wishlistService.deleteWishlist(confirmed.wishlist.id);
+      await selectFallback();
+    }
   }
 
   async function handlePurchaseSuccess() {
-    handlePurchaseClose();
-    if (activeWishlistId) {
-      await wishlistService.onPurchaseSuccess(activeWishlistId);
-    }
-  }
-
-  function openAddModelDrawer() {
-    showAddModelDrawer = true;
-  }
-
-  function closeAddModelDrawer() {
-    showAddModelDrawer = false;
-  }
-
-  function handleAddModelSuccess() {
-    closeAddModelDrawer();
-    // Refresh handled by WishlistState method
+    closeDialog();
+    if (activeWishlistId) await wishlistService.onPurchaseSuccess(activeWishlistId);
   }
 
   function setViewMode(mode: 'grid' | 'table') {
     if (viewMode === mode) return;
-
     const url = new URL($page.url);
     url.searchParams.set('view', mode);
-    const query = url.searchParams.toString();
-    replaceState(`${resolve('/wishlists')}${query.length > 0 ? `?${query}` : ''}`, $page.state);
+    replaceState(resolve(`/wishlists?${url.searchParams.toString()}`), $page.state);
   }
 </script>
+
+{#snippet ItemList(list: WishlistItem[])}
+  {@const handlers = {
+    onRemove: (id: string) => void openItemDialog('remove', id),
+    onMove: otherTargets.length > 0 ? (id: string) => void openItemDialog('move', id) : undefined,
+    onPurchase: (id: string) => void openItemDialog('purchase', id)
+  }}
+  {#if viewMode === 'table' && fitsTable.current}
+    <WishlistTableView items={list} {activeWishlistId} {...handlers} />
+  {:else}
+    <WishlistItems items={list} wishlistId={activeWishlistId ?? ''} {...handlers} />
+  {/if}
+{/snippet}
+
+{#snippet ViewButton(mode: 'grid' | 'table', label: string, Icon: typeof LayoutGrid)}
+  <button
+    type="button"
+    class={[
+      'flex size-8 cursor-pointer items-center justify-center rounded transition-colors',
+      viewMode === mode ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
+    ]}
+    onclick={() => setViewMode(mode)}
+    title={label}
+    aria-label={label}
+    aria-pressed={viewMode === mode}
+  >
+    <Icon size={16} />
+  </button>
+{/snippet}
 
 <svelte:head>
   <title>{m.app_wishlists()}</title>
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <!-- Page Header -->
   <div
-    class="-mx-4 -mt-4 border-b border-layout-border bg-layout-surface px-6 py-4 lg:-mx-8 lg:-mt-8"
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
   >
     <PageHeader
+      compact
       title={m.wishlists_title()}
       subtitle={m.wishlists_subtitle()}
       description={m.wishlists_description()}
     >
       {#snippet actions()}
-        {#if wishlists.length > 0}
-          <Button onclick={handleCreate} size="sm">
-            <Sparkles size={18} />
-            {m.wishlists_create_button()}
+        {#if activeWishlist}
+          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (showAddModelDrawer = true)}>
+            <Plus size={18} aria-hidden="true" />
+            {m.wishlist_add_model_button()}
           </Button>
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="-mx-4 flex min-h-screen flex-col lg:-mx-8">
-    <!-- Integrated Dashboard Header -->
+  <div class="space-y-4 pt-4 md:pt-6">
     {#if wishlists.length > 0}
-      <div class="border-b border-layout-border px-6 py-4">
-        <WishlistDashboardHeader
-          {wishlists}
-          {activeWishlist}
-          {activeWishlistId}
-          items={wishlistItems}
-          onSelect={handleSelect}
-          onRename={handleRename}
-          onSetDefault={handleSetDefault}
-          onDelete={_handleDelete}
-        />
-      </div>
+      <WishlistTabs
+        {wishlists}
+        {activeWishlist}
+        onSelect={(id) => void handleSelect(id)}
+        onCreate={() => void handleCreate()}
+        onRename={(id, name) => void wishlistService.renameWishlist(id, name)}
+        onSetDefault={(id) => void wishlistService.setDefaultWishlist(id)}
+        onDelete={(wishlist) => (dialog = { kind: 'deleteList', wishlist })}
+      />
     {/if}
 
-    <!-- Wishlist Content Area -->
-    <div class="flex-1 bg-background">
-      <div class="p-6">
-        {#if wishlistService.isLoading}
-          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {#each Array.from({ length: 8 }) as _, i (i)}
-              <div
-                class="aspect-[3/4] animate-pulse space-y-4 overflow-hidden rounded-[8px] border border-layout-border bg-layout-surface p-4"
-              >
-                <div class="h-2 w-1/2 rounded bg-layout-border"></div>
-                <div class="h-4 w-3/4 rounded bg-layout-border"></div>
-                <div class="aspect-[4/3] rounded-[8px] bg-layout-border"></div>
-                <div class="flex gap-2">
-                  <div class="h-8 flex-1 rounded-[8px] bg-layout-border"></div>
-                  <div class="h-8 flex-1 rounded-[8px] bg-layout-border"></div>
-                </div>
-              </div>
-            {/each}
-          </div>
-        {:else if activeWishlist}
-          <div class="space-y-4">
-            <WishlistHeader wishlist={activeWishlist} onAddModel={openAddModelDrawer} />
-
-            <!-- View Mode Toggle -->
-            <div class="flex items-center justify-end gap-1">
-              <button
-                type="button"
-                title={m.wishlist_view_grid()}
-                class={[
-                  'rounded-[8px] border p-1.5 transition-colors',
-                  viewMode === 'grid'
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-layout-border text-muted-foreground hover:border-primary/40 hover:text-primary'
-                ].join(' ')}
-                onclick={() => setViewMode('grid')}
-              >
-                <LayoutGrid size={16} />
-              </button>
-              <button
-                type="button"
-                title={m.wishlist_view_table()}
-                class={[
-                  'rounded-[8px] border p-1.5 transition-colors',
-                  viewMode === 'table'
-                    ? 'border-primary bg-primary/15 text-primary'
-                    : 'border-layout-border text-muted-foreground hover:border-primary/40 hover:text-primary'
-                ].join(' ')}
-                onclick={() => setViewMode('table')}
-              >
-                <Table size={16} />
-              </button>
-            </div>
-
-            <!-- Items: Grid or Table -->
-            {#if viewMode === 'grid'}
-              <WishlistItems
-                items={wishlistItems}
-                {activeWishlistId}
-                {otherTargets}
-                onRemove={handleRemove}
-                onMove={handleMove}
-                onPurchase={handlePurchaseTrigger}
-              />
-            {:else}
-              <WishlistTableView
-                items={wishlistItems}
-                {activeWishlistId}
-                {viewMode}
-                {otherTargets}
-                onRemove={handleRemove}
-                onMove={handleMove}
-                onPurchase={handlePurchaseTrigger}
-              />
-            {/if}
-          </div>
-        {:else if wishlists.length > 0}
-          <!-- Has wishlists but none is active-selected -->
-          <EmptyState
-            icon={PackagePlus}
-            title={m.wishlists_no_model_title()}
-            description={m.wishlists_no_model_description()}
-            ctaLabel={m.wishlists_add_model_button()}
-            onCta={openAddModelDrawer}
-          />
-        {:else}
-          <!-- No wishlists at all -->
-          <EmptyState
-            icon={Heart}
-            title={m.wishlists_empty_title()}
-            description={m.wishlists_empty_state()}
-            ctaLabel={m.wishlists_create_button()}
-            onCta={handleCreate}
-          />
-        {/if}
+    {#if isLoading}
+      <div class="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        {#each Array.from({ length: 8 }, (_, i) => i) as i (i)}
+          <div class="h-24 animate-pulse rounded-xl bg-muted sm:h-72"></div>
+        {/each}
       </div>
-    </div>
+    {:else if activeWishlist}
+      <div class="flex min-h-9 items-center justify-between gap-4">
+        {#if groups.open.length > 0}
+          <WishlistTotals items={groups.open} />
+        {/if}
+        <div class="ml-auto hidden gap-1 rounded-lg border border-border p-0.5 md:flex">
+          {@render ViewButton('grid', m.wishlist_view_grid(), LayoutGrid)}
+          {@render ViewButton('table', m.wishlist_view_table(), Rows3)}
+        </div>
+      </div>
+
+      {#if items.length === 0}
+        <EmptyState
+          icon={PackagePlus}
+          title={m.wishlists_no_model_title()}
+          description={m.wishlists_no_model_description()}
+          ctaLabel={m.wishlists_add_model_button()}
+          onCta={() => (showAddModelDrawer = true)}
+        />
+      {:else if groups.open.length === 0}
+        <p class="py-6 text-center text-sm text-muted-foreground">{m.wishlists_all_closed()}</p>
+      {:else}
+        {@render ItemList(groups.open)}
+      {/if}
+
+      {#if groups.closed.length > 0}
+        <DisclosureSection
+          title={m.wishlists_closed_section()}
+          summary={String(groups.closed.length)}
+          class="border-t border-border pt-2"
+        >
+          {@render ItemList(groups.closed)}
+        </DisclosureSection>
+      {/if}
+    {:else if wishlists.length === 0}
+      <EmptyState
+        icon={Heart}
+        title={m.wishlists_empty_title()}
+        description={m.wishlists_empty_state()}
+        ctaLabel={m.wishlists_create_button()}
+        onCta={() => void handleCreate()}
+      />
+    {/if}
   </div>
 </div>
 
-<!-- Add Railway Model Drawer -->
 <AddWishlistItemDrawer
   open={showAddModelDrawer}
   preselectedWishlistId={activeWishlistId}
-  onClose={closeAddModelDrawer}
-  onSaved={handleAddModelSuccess}
+  onClose={() => (showAddModelDrawer = false)}
+  onSaved={() => (showAddModelDrawer = false)}
 />
 
-{#if purchaseDialogOpen && purchaseDialogItem && activeWishlistId}
+<MoveModelModal
+  open={dialog?.kind === 'move'}
+  {otherTargets}
+  onClose={closeDialog}
+  onMove={handleMove}
+/>
+
+{#if dialog?.kind === 'purchase' && activeWishlistId}
   <PurchaseDialog
-    open={purchaseDialogOpen}
+    open
     wishlistId={activeWishlistId}
-    wishlistItemId={purchaseDialogItem.id}
-    itemName={purchaseDialogItem.railwayModelId}
-    initialPriceAmount={purchaseDialogItem.desiredPrice
-      ? Number(purchaseDialogItem.desiredPrice.amount)
-      : null}
-    onClose={handlePurchaseClose}
+    wishlistItemId={dialog.item.id}
+    itemName={dialog.name}
+    initialPriceAmount={dialog.item.desiredPrice ? Number(dialog.item.desiredPrice.amount) : null}
+    onClose={closeDialog}
     onSuccess={handlePurchaseSuccess}
   />
+{/if}
+
+{#if dialog?.kind === 'remove' || dialog?.kind === 'deleteList'}
+  <AlertDialog.Root open onOpenChange={(open) => !open && closeDialog()}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        {#if dialog.kind === 'remove'}
+          <AlertDialog.Title>{m.wishlists_remove_item_confirm_title()}</AlertDialog.Title>
+          <AlertDialog.Description>{dialog.name}</AlertDialog.Description>
+        {:else}
+          <AlertDialog.Title>
+            {m.wishlists_delete_list_confirm_title({ name: dialog.wishlist.name })}
+          </AlertDialog.Title>
+          <AlertDialog.Description>
+            {m.wishlists_delete_list_confirm_message({ count: dialog.wishlist.count })}
+          </AlertDialog.Description>
+        {/if}
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action onclick={() => void handleConfirm()}>
+          {dialog.kind === 'remove' ? m.wishlists_remove_item_confirm_action() : m.common_delete()}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 {/if}

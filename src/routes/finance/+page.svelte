@@ -14,6 +14,7 @@
   import BudgetMonthRow from '$lib/features/budget/components/BudgetMonthRow.svelte';
   import ExtraBudgetModal from '$lib/features/budget/components/ExtraBudgetModal.svelte';
   import FinanceSettingsButton from '$lib/features/budget/components/FinanceSettingsButton.svelte';
+  import DashboardCharts from '$lib/features/dashboard/components/DashboardCharts.svelte';
   import { financeState } from '$lib/state/finance.svelte';
 
   const SELECTED_YEAR_STORAGE_KEY = 'finance:selected-year';
@@ -85,6 +86,23 @@
       remainingAmount: budgetState.formatAmount(remainingAmount),
       remainingPercentage,
       totalAvailable: budgetState.formatAmount(totalAvailable)
+    };
+  });
+
+  // With a budget the chart follows the selected year; without one only this year is known
+  const spending = $derived.by(() => {
+    const records = budgetState.hasConfig ? (budgetState.monthlyRecords ?? []) : [];
+    const points =
+      records.length > 0
+        ? records.map((record) => ({ month: record.month, amount: record.actualSpend }))
+        : (financeState.data?.monthlySpending ?? []);
+    return {
+      year: records[0]?.year ?? currentYear,
+      currencyCode: records[0]?.currency ?? financeState.data?.currency ?? 'EUR',
+      monthlySpending: points.map((point) => ({
+        month: point.month - 1,
+        amount: Number(point.amount) / 100
+      }))
     };
   });
 
@@ -334,6 +352,15 @@
   </Card>
 {/snippet}
 
+{#snippet spendingChart()}
+  <DashboardCharts
+    spendingOnly
+    year={spending.year}
+    currencyCode={spending.currencyCode}
+    data={{ monthlySpending: spending.monthlySpending }}
+  />
+{/snippet}
+
 <div class="flex w-full max-w-none flex-col">
   <div
     class="-mx-4 -mt-4 mb-6 border-b border-border bg-card/50 px-6 py-4 lg:-mx-8 lg:-mt-8 lg:mb-8"
@@ -395,6 +422,8 @@
             )}
             {@render remainingGaugeCard()}
           </div>
+
+          {@render spendingChart()}
 
           <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
             <CardHeader class="border-b border-border/50 pb-4">
@@ -460,6 +489,7 @@
         ctaLabel={m.dashboard_chart_budget_set_cta()}
         onCta={() => (configSheetOpen = true)}
       />
+      {@render spendingChart()}
     {/if}
   </div>
 </div>

@@ -76,6 +76,7 @@
     digitalShunting: 'NOT_APPLICABLE',
     selectedCouplerTypeId: null,
     lengthMm: null,
+    minimumRadius: null,
     isDummy: 'NOT_APPLICABLE'
   };
 
@@ -206,6 +207,7 @@
       digitalShunting: ts?.coupling?.digital_shunting ?? 'NOT_APPLICABLE',
       selectedCouplerTypeId: null,
       lengthMm: lob?.millimeters ? Number(lob.millimeters) : null,
+      minimumRadius: ts?.minimum_radius ? Number(ts.minimum_radius) : null,
       isDummy: 'is_dummy' in rs ? (rs.is_dummy ? 'YES' : 'NO') : 'NOT_APPLICABLE'
     };
   }
@@ -310,7 +312,8 @@
           $form.closeCouplers === 'YES' ? true : $form.closeCouplers === 'NO' ? false : null,
         digitalShunting:
           $form.digitalShunting === 'YES' ? true : $form.digitalShunting === 'NO' ? false : null,
-        isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null
+        isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
+        minimumRadius: $form.minimumRadius ?? null
       });
 
       // Save railway company separately if it changed.
@@ -410,6 +413,7 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        bind:minimumRadius={$form.minimumRadius}
         category={$form.category}
         {bodyShellOptions}
         {chassisOptions}

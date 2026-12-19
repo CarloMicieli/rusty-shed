@@ -5,6 +5,7 @@ import scales from '$lib/data/constants/scales.json';
 import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '$lib/config/tags';
 import { SvelteSet } from 'svelte/reactivity';
 import type {
+  CollectionItemView,
   CollectionView,
   AddRailwayModelToCollectionArgs,
   ReceivePreorderArgs
@@ -26,6 +27,20 @@ export type FilterState = {
 };
 
 export const availableScales = scales as { id: string; display: string }[];
+
+function hasStatus(item: CollectionItemView, status: StatusFilter): boolean {
+  const isPreorder = item.purchaseInfo?.kind === 'preOrdered';
+  switch (status) {
+    case 'active':
+      return item.removedDate === null && !isPreorder;
+    case 'preordered':
+      return isPreorder;
+    case 'sold':
+      return item.removedDate !== null && item.purchaseInfo?.kind === 'sold';
+    case 'all':
+      return true;
+  }
+}
 
 function randomId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -108,6 +123,18 @@ export class CollectionState {
     return [...seen].sort();
   });
 
+  /** Number of selected filter values, not counting the text search */
+  get activeFilterCount(): number {
+    const f = this.#filters;
+    return (
+      f.scales.size +
+      f.companies.size +
+      f.categories.size +
+      f.epochs.size +
+      (f.status !== 'active' ? 1 : 0)
+    );
+  }
+
   /** True when at least one filter dimension is active */
   get hasActiveFilters(): boolean {
     const f = this.#filters;
@@ -122,42 +149,66 @@ export class CollectionState {
     );
   }
 
-  filteredItems = $derived.by(() => {
-    const items = this.#collection?.items ?? [];
+  /**
+   * Whether an item passes the filters. `ignore` leaves one filter out, to count what
+   * each of its options would show.
+   */
+  #matches(item: CollectionItemView, ignore?: 'status' | 'categories'): boolean {
     const { query, scales, companies, categories, epochs, status } = this.#filters;
+
+    if (ignore !== 'status' && !hasStatus(item, status)) return false;
+    if (scales.size > 0 && !scales.has(item.railwayModel.scale)) return false;
+    if (
+      ignore !== 'categories' &&
+      categories.size > 0 &&
+      !categories.has(item.railwayModel.category)
+    ) {
+      return false;
+    }
+    if (epochs.size > 0 && !epochs.has(item.railwayModel.epoch)) return false;
+    if (companies.size > 0) {
+      const itemCompanies = item.rollingStocks
+        .map((rs) => rs.railwayCompanyName)
+        .filter((c): c is string => c !== null);
+      if (!itemCompanies.some((c) => companies.has(c))) return false;
+    }
+
     const q = query.trim().toLowerCase();
+    if (q) {
+      const manufacturer =
+        typeof item.railwayModel.manufacturer === 'object'
+          ? ((item.railwayModel.manufacturer as { name?: string }).name ?? '')
+          : item.railwayModel.manufacturer;
+      const haystack =
+        `${manufacturer} ${item.railwayModel.productCode} ${item.railwayModel.description}`.toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  }
 
-    return items.filter((item) => {
-      // Status filter
-      const isPreorder = item.purchaseInfo?.kind === 'preOrdered';
-      const isSold = item.removedDate !== null && item.purchaseInfo?.kind === 'sold';
-      const isActive = item.removedDate === null && !isPreorder;
+  filteredItems = $derived.by(() => this.rawItems.filter((item) => this.#matches(item)));
 
-      if (status === 'active' && !isActive) return false;
-      if (status === 'preordered' && !isPreorder) return false;
-      if (status === 'sold' && !isSold) return false;
-      // 'all' passes every item through
+  /** Models each status would show, given the other filters */
+  statusCounts = $derived.by((): Record<StatusFilter, number> => {
+    const items = this.rawItems.filter((item) => this.#matches(item, 'status'));
+    const count = (status: StatusFilter) => items.filter((item) => hasStatus(item, status)).length;
+    return {
+      active: count('active'),
+      preordered: count('preordered'),
+      sold: count('sold'),
+      all: items.length
+    };
+  });
 
-      if (scales.size > 0 && !scales.has(item.railwayModel.scale)) return false;
-      if (categories.size > 0 && !categories.has(item.railwayModel.category)) return false;
-      if (epochs.size > 0 && !epochs.has(item.railwayModel.epoch)) return false;
-      if (companies.size > 0) {
-        const itemCompanies = item.rollingStocks
-          .map((rs) => rs.railwayCompanyName)
-          .filter((c): c is string => c !== null);
-        if (!itemCompanies.some((c) => companies.has(c))) return false;
-      }
-      if (q) {
-        const manufacturer =
-          typeof item.railwayModel.manufacturer === 'object'
-            ? ((item.railwayModel.manufacturer as { name?: string }).name ?? '')
-            : item.railwayModel.manufacturer;
-        const haystack =
-          `${manufacturer} ${item.railwayModel.productCode} ${item.railwayModel.description}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
+  /** Models in each category, given the other filters */
+  categoryCounts = $derived.by((): Record<string, number> => {
+    const counts: Record<string, number> = {};
+    for (const item of this.rawItems) {
+      if (!this.#matches(item, 'categories')) continue;
+      const { category } = item.railwayModel;
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+    return counts;
   });
 
   totalCount = $derived(this.#collection?.items.length ?? 0);

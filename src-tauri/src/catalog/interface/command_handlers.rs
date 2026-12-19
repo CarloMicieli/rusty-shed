@@ -909,6 +909,7 @@ mod tests {
             close_couplers: None,
             digital_shunting: None,
             is_dummy: None,
+            minimum_radius: None,
         };
 
         let result = update_rolling_stock_specifications_inner(&state, args).await;

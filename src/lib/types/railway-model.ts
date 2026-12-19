@@ -4,7 +4,7 @@
  *
  * TODO: Map from RailwayModelView (bindings.ts) to this simplified structure
  */
-import type { Language } from '$lib/bindings';
+import type { AvailabilityStatus, Language } from '$lib/bindings';
 
 export interface RailwayModel {
   id: string;
@@ -15,6 +15,7 @@ export interface RailwayModel {
   power_method: string | null;
   category: string | null;
   delivery_date: string | null;
+  availability_status?: AvailabilityStatus | null;
   description: string | null;
   descriptionLang: Language;
   details: string | null;
@@ -45,4 +46,6 @@ export interface RollingStock {
   coupling_type: string | null;
   close_couplers: boolean | null;
   digital_shunting: boolean | null;
+  /** Set on the owned vehicle only */
+  dcc_address?: number | null;
 }

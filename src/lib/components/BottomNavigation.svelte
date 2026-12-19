@@ -1,6 +1,9 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+  import { getContext } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Settings from '@lucide/svelte/icons/settings';
   import { page } from '$app/stores';
   import { resolve } from '$app/paths';
   import * as m from '$lib/paraglide/messages.js';
@@ -8,73 +11,130 @@
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
   import { PRIMARY_ITEMS, SECONDARY_ITEMS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
+  import type { NavigationItem } from './navigation/types';
+  import AddMenu from './navigation/AddMenu.svelte';
   import MoreMenu from './navigation/MoreMenu.svelte';
 
   const wishlistService = getWishlistContext();
+  const openAcquisitionDrawer = getContext<() => void>('openAcquisitionDrawer');
+  const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
+  const openLogMaintenanceDrawer = getContext<() => void>('openLogMaintenanceDrawer');
 
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
   const pathname = $derived($page.url.pathname as string);
 
+  // Home and Collection sit left of the Add button, the rest to its right
+  const leadingItems = PRIMARY_ITEMS.slice(0, 2);
+  const trailingItems = PRIMARY_ITEMS.slice(2);
+
+  // The sidebar footer holds Settings on desktop; on mobile this menu is the only way in
+  const moreItems: NavigationItem[] = [
+    ...SECONDARY_ITEMS,
+    {
+      id: 'settings',
+      label: () => m.app_settings(),
+      icon: Settings,
+      href: '/settings',
+      isPrimary: false,
+      usePrefixMatch: true
+    }
+  ];
+
+  let addMenuOpen = $state(false);
   let moreMenuOpen = $state(false);
 
-  function toggleMoreMenu() {
-    moreMenuOpen = !moreMenuOpen;
+  const moreActive = $derived(isMoreButtonActive(moreItems, pathname));
+
+  function addWishlistItem() {
+    if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
+    openWishlistDrawer();
   }
 
-  function closeMoreMenu() {
-    moreMenuOpen = false;
-  }
+  const slotClass =
+    'relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors';
 
-  // Helper function to get inactive text color
-  function getInactiveClass(active: boolean) {
-    return active ? 'text-primary' : 'text-muted-foreground';
+  function colorClass(active: boolean) {
+    return active ? 'text-[color:var(--primary-text,var(--primary))]' : 'text-muted-foreground';
   }
 </script>
 
+{#snippet navLink(item: NavigationItem)}
+  {@const active = isActive(item, pathname)}
+  <a
+    href={resolve(item.href as '/dashboard')}
+    class={[slotClass, colorClass(active)]}
+    aria-current={active ? 'page' : undefined}
+  >
+    {#if active}
+      {@render activeMark()}
+    {/if}
+    <item.icon size={22} />
+    <span class="max-w-full truncate">{(item.shortLabel ?? item.label)()}</span>
+    {#if item.id === 'wishlists' && defaultWishlist}
+      <Badge variant="outline" class="absolute top-1 left-1/2 ml-2 bg-card px-1.5 text-xs">
+        {defaultWishlist.count}
+      </Badge>
+    {/if}
+  </a>
+{/snippet}
+
+{#snippet activeMark()}
+  <span class="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary"></span>
+{/snippet}
+
+<!-- Below the z-40 backdrops, so that drawers and dialogs cover the bar and keep their buttons reachable -->
 <div
-  class="pb-safe-area fixed right-0 bottom-0 left-0 z-50 border-t border-border-subtle bg-card lg:hidden"
+  class="fixed right-0 bottom-0 left-0 z-30 border-t border-border-subtle bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
 >
-  <div class="flex h-16 items-center justify-around">
-    {#each PRIMARY_ITEMS as item (item.id)}
-      <a
-        href={resolve(item.href as '/dashboard')}
-        class="relative flex h-full w-full flex-col items-center justify-center gap-1 transition-all active:scale-95 {getInactiveClass(
-          isActive(item, pathname)
-        )}"
-        aria-current={isActive(item, pathname) ? 'page' : undefined}
-      >
-        {#if isActive(item, pathname)}
-          <div
-            class="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary"
-          ></div>
-        {/if}
-        <item.icon size={20} />
-        <span class="text-[10px] font-bold tracking-wider uppercase">{item.label()}</span>
-        {#if item.id === 'wishlists' && defaultWishlist}
-          <Badge variant="outline" class="text-[9px]">{defaultWishlist.count}</Badge>
-        {/if}
-      </a>
+  <nav aria-label={m.app_nav_main()} class="flex h-16 items-center">
+    {#each leadingItems as item (item.id)}
+      {@render navLink(item)}
     {/each}
 
-    <!-- More button as 5th slot -->
     <button
-      onclick={toggleMoreMenu}
-      class="relative flex h-full w-full flex-col items-center justify-center gap-1 transition-all active:scale-95 {getInactiveClass(
-        isMoreButtonActive(SECONDARY_ITEMS, pathname)
-      )}"
-      aria-label={m.app_more_aria()}
-      aria-expanded={moreMenuOpen}
+      type="button"
+      class={[slotClass, 'text-foreground']}
+      aria-haspopup="dialog"
+      aria-expanded={addMenuOpen}
+      onclick={() => (addMenuOpen = true)}
     >
-      {#if isMoreButtonActive(SECONDARY_ITEMS, pathname)}
-        <div
-          class="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary"
-        ></div>
-      {/if}
-      <Ellipsis size={20} />
-      <span class="text-[10px] font-bold tracking-wider uppercase">{m.app_more()}</span>
+      <span
+        class="flex h-7 w-12 items-center justify-center rounded-full bg-primary text-foreground"
+      >
+        <Plus size={22} />
+      </span>
+      <span class="max-w-full truncate">{m.app_add()}</span>
     </button>
-  </div>
 
-  <!-- More Menu Bottom Sheet -->
-  <MoreMenu open={moreMenuOpen} onClose={closeMoreMenu} items={SECONDARY_ITEMS} />
+    {#each trailingItems as item (item.id)}
+      {@render navLink(item)}
+    {/each}
+
+    <button
+      type="button"
+      class={[slotClass, colorClass(moreActive)]}
+      aria-label={m.app_more_aria()}
+      aria-haspopup="dialog"
+      aria-expanded={moreMenuOpen}
+      onclick={() => (moreMenuOpen = !moreMenuOpen)}
+    >
+      {#if moreActive}
+        {@render activeMark()}
+      {/if}
+      <Ellipsis size={22} />
+      <span class="max-w-full truncate">{m.app_more()}</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Outside the bar: inside it they would be limited to its layer -->
+<div class="lg:hidden">
+  <AddMenu
+    open={addMenuOpen}
+    onClose={() => (addMenuOpen = false)}
+    onAddModel={() => openAcquisitionDrawer()}
+    onAddWishlistItem={addWishlistItem}
+    onLogMaintenance={() => openLogMaintenanceDrawer()}
+  />
+  <MoreMenu open={moreMenuOpen} onClose={() => (moreMenuOpen = false)} items={moreItems} />
 </div>

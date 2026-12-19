@@ -18,7 +18,7 @@
     {getFlag(unit.country_code)}
   </span>
   {#if unit.railway_company}
-    <span class="font-bebas tracking-widest text-muted-foreground uppercase">
+    <span class="text-sm text-muted-foreground">
       {unit.railway_company}
     </span>
   {/if}

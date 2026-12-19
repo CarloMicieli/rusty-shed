@@ -146,6 +146,7 @@ mod tests {
                     close_couplers: None,
                     digital_shunting: None,
                     is_dummy: None,
+                    minimum_radius: None,
                 },
             },
         )
@@ -195,6 +196,7 @@ mod tests {
                     close_couplers: None,
                     digital_shunting: None,
                     is_dummy: None,
+                    minimum_radius: None,
                 },
             },
         )

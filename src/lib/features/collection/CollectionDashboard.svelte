@@ -1,40 +1,48 @@
 <script lang="ts">
   import TrainFront from '@lucide/svelte/icons/train-front';
   import X from '@lucide/svelte/icons/x';
-  import Filter from '@lucide/svelte/icons/filter';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import * as m from '$lib/paraglide/messages.js';
-  import { onMount } from 'svelte';
+  import { getContext, onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { collectionState, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
-  import { Button, Badge } from '$lib/components';
+  import { Button, Badge, Input } from '$lib/components';
   import PageHeader from '$lib/components/PageHeader.svelte';
-  import { commands } from '$lib/bindings';
 
   const collectionService = collectionState;
 
-  import type {
-    CollectionStats,
-    CollectionSummary as CollectionSummaryType,
-    CollectionItemView
-  } from '$lib/bindings';
+  import type { Category, CollectionItemView } from '$lib/bindings';
+  import { categoryLabel } from '$lib/utils/enum-options';
 
   import RailwayModelPreviewCard from '$lib/components/RailwayModelPreviewCard.svelte';
   import VirtualGrid from '$lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
-  import FilterPanel from './components/FilterPanel.svelte';
-  import ControlPanel from './components/ControlPanel.svelte';
+  import FilterSheet from './components/FilterSheet.svelte';
+  import FilterChip from './components/FilterChip.svelte';
+  import FilterMenu from './components/FilterMenu.svelte';
+  import CollectionItemPanel from './components/CollectionItemPanel.svelte';
+  import { buildFilterGroups, type FilterGroupsProps } from './utils/filter-groups';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
 
+  const openLogMaintenanceDrawer = getContext<((ownedRollingStockId?: string) => void) | undefined>(
+    'openLogMaintenanceDrawer'
+  );
+
+  // Matches the breakpoint where the navigation sidebar appears
+  const isWide = new MediaQuery('min-width: 1024px');
+
   function useCollectionUI() {
     let showDrawer = $state(false);
-    let showFilterSidebar = $state(true);
-    let viewMode = $state<'grid' | 'table'>('grid');
+    let showFilterSheet = $state(false);
+    // Until the user picks one: table where there is room for the details panel
+    let chosenView = $state<'grid' | 'table' | null>(null);
+    const viewMode = $derived(chosenView ?? (isWide.current ? 'table' : 'grid'));
     let editing = $state<CollectionItemView | null>(null);
 
     const startCreate = () => {
@@ -52,12 +60,8 @@
       editing = null;
     };
 
-    const toggleFilterSidebar = () => {
-      showFilterSidebar = !showFilterSidebar;
-    };
-
     const setViewMode = (mode: 'grid' | 'table') => {
-      viewMode = mode;
+      chosenView = mode;
     };
 
     return {
@@ -67,8 +71,11 @@
       set showDrawer(value: boolean) {
         showDrawer = value;
       },
-      get showFilterSidebar() {
-        return showFilterSidebar;
+      get showFilterSheet() {
+        return showFilterSheet;
+      },
+      set showFilterSheet(value: boolean) {
+        showFilterSheet = value;
       },
       get viewMode() {
         return viewMode;
@@ -79,38 +86,15 @@
       startCreate,
       edit,
       closeDrawer,
-      toggleFilterSidebar,
       setViewMode
     };
   }
 
   const ui = useCollectionUI();
 
-  const defaultSummary = $state<CollectionSummaryType>({
-    locomotivesCount: 0,
-    passengerCarsCount: 0,
-    freightCarsCount: 0,
-    trainSetsCount: 0,
-    railcarsCount: 0,
-    electricMultipleUnitsCount: 0,
-    starterSetsCount: 0
-  });
-  const defaultCollectionStats: CollectionStats = {
-    preorderedCount: 0,
-    activeCount: 0,
-    soldCount: 0,
-    investmentAtRiskAmount: 0,
-    investmentAtRiskCurrency: null,
-    realizedProfitAmount: 0,
-    realizedProfitCurrency: null
-  };
-  const summaryData = $derived(collectionService.summary ?? defaultSummary);
-  let collectionStats = $state<CollectionStats>(defaultCollectionStats);
-
   const rawItems = $derived(collectionService.rawItems);
   const filteredItems = $derived(collectionService.filteredItems);
   const filters = $derived(collectionService.filters);
-  const availableTags = $derived(collectionService.availableTags);
   const isLoading = $derived(collectionService.isLoading);
   const isCollectionEmpty = $derived(rawItems.length === 0);
 
@@ -123,22 +107,14 @@
   const availableCategories = $derived(collectionService.availableCategories);
   const availableEpochs = $derived(collectionService.availableEpochs);
   const hasActiveFilters = $derived(collectionService.hasActiveFilters);
+  const activeFilterCount = $derived(collectionService.activeFilterCount);
 
   onMount(() => {
     void collectionService.fetchCollection();
-    void loadCollectionStats();
   });
-
-  async function loadCollectionStats() {
-    collectionStats = await commands.getCollectionStats();
-  }
 
   function handleSearch(query: string) {
     collectionService.setQuery(query);
-  }
-
-  function handleScale(scale: string | null) {
-    collectionService.setScale(scale);
   }
 
   function handleToggleScale(scale: string) {
@@ -161,21 +137,68 @@
     collectionService.setStatus(status);
   }
 
-  function handleLifecycleChipClick(status: StatusFilter) {
-    collectionService.setStatus(status);
-  }
-
-  function handleTag(tag: string) {
-    collectionService.toggleTag(tag);
-  }
-
   function handleClear() {
     collectionService.clearFilters();
   }
 
-  function handleCardClick(item: CollectionItemView) {
+  function openItem(item: CollectionItemView) {
     goto(`/collection/${item.id.split(':').pop()}`);
   }
+
+  const filterProps = $derived<FilterGroupsProps>({
+    filters,
+    availableScales: availableScaleOptions,
+    availableCompanies,
+    availableCategories,
+    availableEpochs,
+    statusCounts: collectionService.statusCounts,
+    categoryCounts: collectionService.categoryCounts,
+    onToggleScale: handleToggleScale,
+    onToggleCompany: handleToggleCompany,
+    onToggleCategory: handleToggleCategory,
+    onToggleEpoch: handleToggleEpoch,
+    onSetStatus: handleSetStatus
+  });
+  const filterGroups = $derived(buildFilterGroups(filterProps));
+  const filterMenus = $derived(filterGroups.filter((group) => group.id !== 'categories'));
+  const categoryOptions = $derived(
+    filterGroups.find((group) => group.id === 'categories')?.options ?? []
+  );
+
+  const activeFilters = $derived([
+    ...[...filters.scales].map((scale) => ({
+      key: `scale-${scale}`,
+      label: availableScales.find((s) => s.id === scale)?.display ?? scale,
+      remove: () => collectionService.toggleScale(scale)
+    })),
+    ...[...filters.epochs].map((epoch) => ({
+      key: `epoch-${epoch}`,
+      label: `${m.depot_era()} ${epoch}`,
+      remove: () => collectionService.toggleEpoch(epoch)
+    })),
+    ...[...filters.categories].map((category) => ({
+      key: `category-${category}`,
+      label: categoryLabel(category as Category),
+      remove: () => collectionService.toggleCategory(category)
+    })),
+    ...[...filters.companies].map((company) => ({
+      key: `company-${company}`,
+      label: company,
+      remove: () => collectionService.toggleCompany(company)
+    })),
+    ...[...filters.tags].map((tag) => ({
+      key: `tag-${tag}`,
+      label: tag,
+      remove: () => collectionService.toggleTag(tag)
+    }))
+  ]);
+
+  let selectedId = $state<string | null>(null);
+  const showPanel = $derived(isWide.current && ui.viewMode === 'table');
+  // Falls back to the first result when the selected model is filtered out
+  const selectedItem = $derived(
+    filteredItems.find((item) => item.id === selectedId) ?? filteredItems[0] ?? null
+  );
 </script>
 
 {#snippet LoadingSkeleton()}
@@ -234,326 +257,170 @@
             <TrainFront size={18} />
             {m.collection_add_model()}
           </Button>
-          <!-- Mobile-only filter toggle -->
-          <Button
-            onclick={ui.toggleFilterSidebar}
-            variant="outline"
-            size="sm"
-            class="md:hidden"
-            title={m.collection_toggle_filters_title()}
-          >
-            <Filter size={18} />
-          </Button>
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <!-- Content Area with Sidebar -->
-  <div class="relative -mx-4 flex flex-1 flex-col md:flex-row lg:-mx-8">
-    <!-- Main Content -->
-    <div class="flex-1">
-      <div class="px-4 py-6 sm:px-6">
-        {#if !isCollectionEmpty && !isLoading}
-          <div
-            class="mb-6 grid grid-cols-2 gap-3 rounded-2xl border border-border/50 bg-muted/30 p-4 sm:grid-cols-3 lg:grid-cols-6"
-          >
-            {@render StatChip(m.category_value_locomotives(), summaryData.locomotivesCount)}
-            {@render StatChip(m.category_value_passenger_cars(), summaryData.passengerCarsCount)}
-            {@render StatChip(m.category_value_freight_cars(), summaryData.freightCarsCount)}
-            {@render StatChip(m.category_value_train_sets(), summaryData.trainSetsCount)}
-            {@render StatChip(m.category_value_railcars(), summaryData.railcarsCount)}
-            {@render StatChip(
-              m.category_value_electric_multiple_units(),
-              summaryData.electricMultipleUnitsCount
-            )}
-          </div>
-          <div class="mb-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="border-warning-600/30 bg-warning-600/10 text-warning-700 hover:bg-warning-600/20 min-h-11 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9"
-              onclick={() => handleLifecycleChipClick('preordered')}
-            >
-              {collectionStats.preorderedCount}
-              {m.collection_stats_preordered()}
-            </button>
-            <button
-              type="button"
-              class="border-success-600/30 bg-success-600/10 text-success-700 hover:bg-success-600/20 min-h-11 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9"
-              onclick={() => handleLifecycleChipClick('active')}
-            >
-              {collectionStats.activeCount}
-              {m.collection_stats_active()}
-            </button>
-            <button
-              type="button"
-              class="min-h-11 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20 sm:min-h-9"
-              onclick={() => handleLifecycleChipClick('sold')}
-            >
-              {collectionStats.soldCount}
-              {m.collection_stats_sold()}
-            </button>
-          </div>
-        {/if}
-        {#if isLoading && rawItems.length === 0}
-          {@render LoadingSkeleton()}
-        {:else if !isLoading && rawItems.length === 0}
-          {@render CollectionEmptyState()}
-        {:else if !isLoading && rawItems.length > 0 && filteredItems.length === 0}
-          {@render NoResults()}
-        {:else}
-          <!-- Filter Chips Row -->
-          {#if hasActiveFilters}
-            <div class="mb-4 flex flex-wrap gap-2">
-              <!-- Scale chips -->
-              {#if filters.scales.size > 0}
-                {#each Array.from(filters.scales) as scale (scale)}
-                  <Badge variant="default" class="flex items-center gap-1.5 pr-1 pl-2.5">
-                    <span class="text-xs"
-                      >{availableScales.find((s) => s.id === scale)?.display || scale}</span
-                    >
-                    <button
-                      type="button"
-                      onclick={() => collectionService.toggleScale(scale)}
-                      class="rounded-sm p-0.5 transition-colors hover:bg-white/20"
-                      aria-label={m.collection_remove_filter({ filter: scale })}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Badge>
-                {/each}
-              {/if}
-
-              <!-- Epoch chips -->
-              {#if filters.epochs.size > 0}
-                {#each Array.from(filters.epochs) as epoch (epoch)}
-                  <Badge variant="default" class="flex items-center gap-1.5 pr-1 pl-2.5">
-                    <span class="text-xs">Epoch {epoch}</span>
-                    <button
-                      type="button"
-                      onclick={() => collectionService.toggleEpoch(epoch)}
-                      class="rounded-sm p-0.5 transition-colors hover:bg-white/20"
-                      aria-label={m.collection_remove_filter({ filter: `Epoch ${epoch}` })}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Badge>
-                {/each}
-              {/if}
-
-              <!-- Category chips -->
-              {#if filters.categories.size > 0}
-                {#each Array.from(filters.categories) as category (category)}
-                  <Badge variant="default" class="flex items-center gap-1.5 pr-1 pl-2.5">
-                    <span class="text-xs">{category}</span>
-                    <button
-                      type="button"
-                      onclick={() => collectionService.toggleCategory(category)}
-                      class="rounded-sm p-0.5 transition-colors hover:bg-white/20"
-                      aria-label={m.collection_remove_filter({ filter: category })}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Badge>
-                {/each}
-              {/if}
-
-              <!-- Company chips -->
-              {#if filters.companies.size > 0}
-                {#each Array.from(filters.companies) as company (company)}
-                  <Badge variant="default" class="flex items-center gap-1.5 pr-1 pl-2.5">
-                    <span class="text-xs">{company}</span>
-                    <button
-                      type="button"
-                      onclick={() => collectionService.toggleCompany(company)}
-                      class="rounded-sm p-0.5 transition-colors hover:bg-white/20"
-                      aria-label={m.collection_remove_filter({ filter: company })}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Badge>
-                {/each}
-              {/if}
-
-              <!-- Tag chips -->
-              {#if filters.tags.size > 0}
-                {#each Array.from(filters.tags) as tag (tag)}
-                  <Badge variant="default" class="flex items-center gap-1.5 pr-1 pl-2.5">
-                    <span class="text-xs">{tag}</span>
-                    <button
-                      type="button"
-                      onclick={() => collectionService.toggleTag(tag)}
-                      class="rounded-sm p-0.5 transition-colors hover:bg-white/20"
-                      aria-label={m.collection_remove_filter({ filter: tag })}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Badge>
-                {/each}
-              {/if}
-            </div>
-          {/if}
-
-          <!-- View mode toolbar -->
-          <div class="mb-4 flex items-center justify-end">
-            <div class="flex items-center gap-1 rounded-lg border border-border/60 p-0.5">
-              <button
-                type="button"
-                class="rounded p-1.5 transition-colors {ui.viewMode === 'grid'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'}"
-                onclick={() => ui.setViewMode('grid')}
-                title={m.view_grid()}
-                aria-pressed={ui.viewMode === 'grid'}
-              >
-                <LayoutGrid size={14} />
-              </button>
-              <button
-                type="button"
-                class="rounded p-1.5 transition-colors {ui.viewMode === 'table'
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'}"
-                onclick={() => ui.setViewMode('table')}
-                title={m.view_table()}
-                aria-pressed={ui.viewMode === 'table'}
-              >
-                <Rows3 size={14} />
-              </button>
-            </div>
-          </div>
-
-          {#if ui.viewMode === 'grid'}
-            <!--
-              VirtualGrid renders only the rows currently visible in the scroll
-              viewport. itemHeight is an estimate of the card's rendered height;
-              overscan keeps a few extra rows mounted to prevent blank flashes.
-            -->
-            <VirtualGrid
-              items={filteredItems}
-              itemHeight={340}
-              itemMinWidth={240}
-              gap={16}
-              overscan={3}
-            >
-              {#snippet children(item, _idx)}
-                <div
-                  role="button"
-                  tabindex={0}
-                  class="cursor-pointer"
-                  onclick={() => handleCardClick(item)}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleCardClick(item);
-                    }
-                  }}
-                >
-                  <RailwayModelPreviewCard
-                    model={collectionItemToCardData(item)}
-                    onDelete={() => void collectionService.deleteItem(item.id)}
-                  />
-                </div>
-              {/snippet}
-            </VirtualGrid>
-          {:else}
-            <CollectionTableView items={filteredItems} onRowClick={handleCardClick} />
-          {/if}
-        {/if}
-      </div>
-    </div>
-
-    <!-- Sidebar (Right) — persistent on desktop, toggled on mobile -->
-    {#if ui.showFilterSidebar}
-      <!-- Mobile: full-width panel below content -->
-      <aside class="w-full flex-shrink-0 border-t border-border bg-card md:hidden">
-        <FilterPanel
-          {filters}
-          {availableTags}
-          {availableScales}
-          onSearch={handleSearch}
-          onSetScale={handleScale}
-          onToggleTag={handleTag}
-          onClear={handleClear}
-          onToggleSidebar={ui.toggleFilterSidebar}
+  <div class="space-y-4 pt-6">
+    {#if !isCollectionEmpty}
+      <div class="flex flex-wrap gap-2">
+        <Input
+          type="search"
+          class="h-11 min-w-0 flex-1 md:h-9 md:min-w-56"
+          aria-label={m.collection_search_placeholder()}
+          placeholder={m.collection_search_placeholder()}
+          value={filters.query}
+          oninput={(e) => handleSearch(e.currentTarget.value)}
         />
-      </aside>
+        <!-- Mobile: every filter lives in a bottom sheet -->
+        <Button
+          variant="outline"
+          class="h-11 md:hidden"
+          aria-haspopup="dialog"
+          aria-expanded={ui.showFilterSheet}
+          aria-label={activeFilterCount > 0
+            ? m.collection_filters_active_aria({ count: activeFilterCount })
+            : undefined}
+          onclick={() => (ui.showFilterSheet = true)}
+        >
+          <SlidersHorizontal size={18} />
+          {m.collection_filters_title()}
+          {#if activeFilterCount > 0}
+            <Badge variant="default">{activeFilterCount}</Badge>
+          {/if}
+        </Button>
+        <div class="hidden flex-wrap gap-2 md:flex">
+          {#each filterMenus as group (group.id)}
+            <FilterMenu {group} />
+          {/each}
+          {#if hasActiveFilters}
+            <Button variant="ghost" onclick={handleClear}>{m.controlpanel_clear_all()}</Button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div
+          role="group"
+          aria-label={m.controlpanel_section_categories()}
+          class="hidden flex-wrap gap-2 md:flex"
+        >
+          {#each categoryOptions as option (option.value)}
+            <FilterChip {option} />
+          {/each}
+        </div>
+        <p class="text-sm whitespace-nowrap text-muted-foreground md:ml-auto" aria-live="polite">
+          {m.collection_result_count({ count: filteredItems.length })}
+        </p>
+        <div class="ml-auto flex gap-1 rounded-lg border border-border p-0.5 md:ml-0">
+          {@render ViewButton('grid', m.view_grid(), LayoutGrid)}
+          {@render ViewButton('table', m.view_table(), Rows3)}
+        </div>
+      </div>
+
+      {#if activeFilters.length > 0}
+        <div class="flex flex-wrap gap-2">
+          {#each activeFilters as filter (filter.key)}
+            <Badge variant="default" class="gap-1.5 pr-1 pl-2.5 text-xs">
+              {filter.label}
+              <button
+                type="button"
+                onclick={filter.remove}
+                class="cursor-pointer rounded-sm p-0.5 transition-colors hover:bg-background/20"
+                aria-label={m.collection_remove_filter({ filter: filter.label })}
+              >
+                <X size={14} />
+              </button>
+            </Badge>
+          {/each}
+        </div>
+      {/if}
     {/if}
 
-    <!-- Desktop: always-visible command center sidebar (narrows to icon rail when collapsed) -->
-    {#if !isCollectionEmpty}
-      <aside
-        class="sticky top-0 hidden h-dvh flex-shrink-0 flex-col overflow-hidden border-l border-layout-border bg-card md:flex"
-        style="width: {ui.showFilterSidebar
-          ? '280px'
-          : '60px'}; transition: width 280ms cubic-bezier(0.4, 0, 0.2, 1);"
-      >
-        <!-- Sidebar header — always visible -->
-        <div
-          class="flex flex-shrink-0 items-center border-b border-layout-border px-2 py-3"
-          class:justify-between={ui.showFilterSidebar}
-          class:justify-center={!ui.showFilterSidebar}
-        >
-          <span
-            class="text-[10px] font-semibold tracking-widest whitespace-nowrap text-muted-foreground uppercase transition-[opacity,width] duration-200"
-            style="opacity: {ui.showFilterSidebar ? '1' : '0'}; width: {ui.showFilterSidebar
-              ? 'auto'
-              : '0'}; overflow: hidden;"
+    {#if isLoading && rawItems.length === 0}
+      {@render LoadingSkeleton()}
+    {:else if rawItems.length === 0}
+      {@render CollectionEmptyState()}
+    {:else if filteredItems.length === 0}
+      {@render NoResults()}
+    {:else if ui.viewMode === 'grid'}
+      <!--
+        VirtualGrid renders only the rows currently visible in the scroll
+        viewport. itemHeight is an estimate of the card's rendered height;
+        overscan keeps a few extra rows mounted to prevent blank flashes.
+      -->
+      <VirtualGrid items={filteredItems} itemHeight={340} itemMinWidth={240} gap={16} overscan={3}>
+        {#snippet children(item, _idx)}
+          <div
+            role="button"
+            tabindex={0}
+            class="cursor-pointer"
+            onclick={() => openItem(item)}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openItem(item);
+              }
+            }}
           >
-            Filters
-          </span>
-          <button
-            type="button"
-            class="rounded p-1 text-muted-foreground transition-colors hover:text-primary"
-            onclick={ui.toggleFilterSidebar}
-            title={m.collection_toggle_filters_title()}
-            aria-expanded={ui.showFilterSidebar}
-          >
-            <SlidersHorizontal size={14} />
-          </button>
-        </div>
-
-        <!-- Sidebar content — fades in after sidebar expands -->
-        <div
-          class="flex-1 overflow-y-auto transition-opacity duration-200"
-          style="opacity: {ui.showFilterSidebar ? '1' : '0'}; pointer-events: {ui.showFilterSidebar
-            ? 'auto'
-            : 'none'};"
-        >
-          <ControlPanel
-            {filters}
-            availableScales={availableScaleOptions}
-            {availableCompanies}
-            {availableCategories}
-            {availableEpochs}
-            {hasActiveFilters}
-            onToggleScale={handleToggleScale}
-            onToggleCompany={handleToggleCompany}
-            onToggleCategory={handleToggleCategory}
-            onToggleEpoch={handleToggleEpoch}
-            onSetStatus={handleSetStatus}
-            onClear={handleClear}
-            onToggleSidebar={ui.toggleFilterSidebar}
+            <RailwayModelPreviewCard
+              model={collectionItemToCardData(item)}
+              onDelete={() => void collectionService.deleteItem(item.id)}
+            />
+          </div>
+        {/snippet}
+      </VirtualGrid>
+    {:else if showPanel}
+      <div class="flex items-start gap-6">
+        <div class="min-w-0 flex-1">
+          <CollectionTableView
+            items={filteredItems}
+            selectedId={selectedItem?.id ?? null}
+            onRowClick={(item) => (selectedId = item.id)}
+            onRowOpen={openItem}
           />
         </div>
-      </aside>
+        {#if selectedItem}
+          <div class="sticky top-0 w-72 shrink-0 xl:w-80">
+            <CollectionItemPanel
+              item={selectedItem}
+              onOpen={openItem}
+              onLogMaintenance={openLogMaintenanceDrawer}
+            />
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <CollectionTableView items={filteredItems} onRowClick={openItem} />
     {/if}
   </div>
 </div>
 
-<AddCollectionItemDrawer
-  open={ui.showDrawer}
-  onClose={ui.closeDrawer}
-  onSuccess={() => {
-    ui.closeDrawer();
-    void loadCollectionStats();
-  }}
+<FilterSheet
+  bind:open={ui.showFilterSheet}
+  {...filterProps}
+  {hasActiveFilters}
+  resultCount={filteredItems.length}
+  onClear={handleClear}
 />
 
-{#snippet StatChip(label: string, count: number)}
-  <div
-    class="flex flex-col justify-between rounded-xl border border-border/50 bg-muted/20 px-4 py-3 transition-colors hover:bg-muted/40"
+<AddCollectionItemDrawer open={ui.showDrawer} onClose={ui.closeDrawer} onSuccess={ui.closeDrawer} />
+
+{#snippet ViewButton(mode: 'grid' | 'table', label: string, Icon: typeof LayoutGrid)}
+  <button
+    type="button"
+    class={[
+      'flex size-10 cursor-pointer items-center justify-center rounded transition-colors md:size-8',
+      ui.viewMode === mode
+        ? 'bg-muted text-foreground'
+        : 'text-muted-foreground hover:text-foreground'
+    ]}
+    onclick={() => ui.setViewMode(mode)}
+    title={label}
+    aria-label={label}
+    aria-pressed={ui.viewMode === mode}
   >
-    <p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{label}</p>
-    <p class="mt-1 text-lg font-bold text-primary">{count}</p>
-  </div>
+    <Icon size={16} />
+  </button>
 {/snippet}

@@ -92,4 +92,24 @@ describe('DashboardCharts', () => {
 
     expect(screen.getByText('180%')).toBeInTheDocument();
   });
+
+  it('draws compact bars in proportion, with none for a month without spending', () => {
+    const { container } = render(DashboardCharts, {
+      props: {
+        compact: true,
+        spendingOnly: true,
+        data: {
+          monthlySpending: [
+            { month: 0, amount: 0 },
+            { month: 1, amount: 50 },
+            { month: 2, amount: 200 }
+          ]
+        }
+      }
+    });
+
+    const bars = [...container.querySelectorAll<HTMLElement>('[title]')];
+    expect(bars.map((bar) => bar.style.height)).toEqual(['0%', '25%', '100%']);
+    expect(screen.queryByText('dashboard_chart_budget_title')).not.toBeInTheDocument();
+  });
 });

@@ -12,6 +12,7 @@ use crate::catalog::domain::railway_model::coupling_socket::CouplingSocket;
 use crate::catalog::domain::railway_model::dcc_interface::DccInterface;
 use crate::catalog::domain::railway_model::feature_flag::FeatureFlag;
 use crate::catalog::domain::railway_model::length_over_buffers::LengthOverBuffers;
+use crate::catalog::domain::railway_model::radius::Radius;
 use crate::catalog::domain::railway_model::rolling_stock_id::RollingStockId;
 use crate::catalog::domain::railway_model::technical_specifications::TechnicalSpecifications;
 use crate::core::domain::domain_error::DomainError;
@@ -59,6 +60,8 @@ pub struct RollingStockSpecPatch {
     pub digital_shunting: Option<FeatureFlag>,
     /// Optional dummy unit flag.
     pub is_dummy: Option<bool>,
+    /// Optional minimum radius the rolling stock can negotiate.
+    pub minimum_radius: Option<Radius>,
 }
 
 /// A focused patch for control type, DCC interface, and length — applied without
@@ -637,6 +640,7 @@ impl RollingStock {
         let close_couplers = spec.close_couplers;
         let digital_shunting = spec.digital_shunting;
         let is_dummy = spec.is_dummy;
+        let minimum_radius = spec.minimum_radius;
 
         let coupling = if coupling_socket.is_some()
             || close_couplers.is_some()
@@ -652,7 +656,7 @@ impl RollingStock {
         };
 
         let tech_specs = TechnicalSpecifications {
-            minimum_radius: None,
+            minimum_radius,
             coupling,
             flywheel_fitted,
             body_shell,
@@ -766,6 +770,7 @@ impl RollingStock {
             "close_couplers": close_couplers.map(|f| f.to_string()),
             "digital_shunting": digital_shunting.map(|f| f.to_string()),
             "is_dummy": is_dummy,
+            "minimum_radius": minimum_radius.map(|r| r.value().quantity()),
         })
     }
 

@@ -138,7 +138,7 @@
   onclick={open}
   onkeydown={handleTriggerKeydown}
 >
-  <span class="font-mono text-xs text-foreground">{displayValue}</span>
+  <span class="text-sm text-foreground">{displayValue}</span>
   <Pencil
     size={10}
     class="text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
@@ -148,8 +148,8 @@
 <!-- Picker panel: position:fixed so it never affects document flow or scroll containers -->
 {#if isOpen}
   <div
-    class="fixed z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
-    style="top: {panelTop}px; left: {panelLeft}px;"
+    class="fixed z-50 max-w-[13.5rem] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
+    style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
   >
     <div class="flex items-center justify-between border-b border-border px-2 py-1">
       <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"

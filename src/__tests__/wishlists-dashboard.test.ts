@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockWishlistState = vi.hoisted(() => ({
   wishlists: [] as unknown[],
   activeWishlist: null as unknown,
   activeWishlistId: null as string | null,
+  defaultWishlist: null as unknown,
   wishlistItems: [] as unknown[],
   isLoading: false,
   fetchWishlists: vi.fn().mockResolvedValue(undefined),
@@ -36,12 +38,6 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
 vi.mock('$lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/WishlistDashboardHeader.svelte', () => ({
-  default: function WishlistDashboardHeaderStub() {}
-}));
-vi.mock('$lib/features/wishlists/components/WishlistHeader.svelte', () => ({
-  default: function WishlistHeaderStub() {}
-}));
 vi.mock('$lib/features/wishlists/components/WishlistItems.svelte', () => ({
   default: function WishlistItemsStub() {}
 }));
@@ -65,6 +61,7 @@ describe('WishlistsDashboard', () => {
     mockWishlistState.wishlists = [];
     mockWishlistState.activeWishlist = null;
     mockWishlistState.activeWishlistId = null;
+    mockWishlistState.defaultWishlist = null;
     mockWishlistState.wishlistItems = [];
     mockWishlistState.isLoading = false;
     (page as unknown as { set: (value: unknown) => void }).set({
@@ -125,5 +122,82 @@ describe('WishlistsDashboard', () => {
     render(WishlistsDashboard);
 
     expect(screen.getByTitle('wishlist_view_table')).toBeInTheDocument();
+  });
+
+  describe('with a list open', () => {
+    const main = { id: 'wishlist-1', name: 'Main', isDefault: true, count: 3 };
+    const fair = { id: 'wishlist-2', name: 'Fair', isDefault: false, count: 0 };
+    const item = (id: string, status: string, amount: number | null) => ({
+      id,
+      railwayModelId: `model-${id}`,
+      priority: 'NORMAL',
+      status,
+      desiredPrice: amount === null ? null : { amount, currency: 'EUR' },
+      purchasedPrice: null
+    });
+
+    beforeEach(() => {
+      mockWishlistState.wishlists = [main, fair];
+      mockWishlistState.activeWishlist = main;
+      mockWishlistState.activeWishlistId = main.id;
+    });
+
+    it('keeps bought models out of the total and in their own section', () => {
+      mockWishlistState.wishlistItems = [
+        item('a', 'WANTED', 25000),
+        item('b', 'ON_ORDER', 18000),
+        item('c', 'PURCHASED', 9000)
+      ];
+      render(WishlistsDashboard);
+
+      expect(screen.getByText(/430[.,]00/)).toBeInTheDocument();
+      expect(screen.getByText('wishlists_closed_section')).toBeInTheDocument();
+    });
+
+    it('switches list from the tabs', async () => {
+      render(WishlistsDashboard);
+      await fireEvent.click(screen.getByRole('button', { name: /Fair/ }));
+      expect(mockWishlistState.selectWishlist).toHaveBeenCalledWith('wishlist-2');
+    });
+
+    it('asks before deleting a list', async () => {
+      const user = userEvent.setup();
+      render(WishlistsDashboard);
+
+      await user.click(screen.getByRole('button', { name: 'wishlists_list_actions' }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'wishlist_header_delete_list' })
+      );
+
+      const confirm = await screen.findByRole('button', { name: 'common_delete' });
+      expect(mockWishlistState.deleteWishlist).not.toHaveBeenCalled();
+      await user.click(confirm);
+      await waitFor(() =>
+        expect(mockWishlistState.deleteWishlist).toHaveBeenCalledWith('wishlist-1')
+      );
+    });
+
+    it('renames the open list', async () => {
+      const user = userEvent.setup();
+      render(WishlistsDashboard);
+
+      await user.click(screen.getByRole('button', { name: 'wishlists_list_actions' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'wishlist_header_rename' }));
+      const input = await screen.findByRole('textbox', { name: 'wishlists_rename_label' });
+      await user.clear(input);
+      await user.type(input, 'Christmas{Enter}');
+
+      await waitFor(() =>
+        expect(mockWishlistState.renameWishlist).toHaveBeenCalledWith('wishlist-1', 'Christmas')
+      );
+    });
+  });
+
+  it('opens the first list when none is the default', async () => {
+    mockWishlistState.wishlists = [{ id: 'wishlist-9', name: 'Only', isDefault: false, count: 0 }];
+    render(WishlistsDashboard);
+    await waitFor(() =>
+      expect(mockWishlistState.selectWishlist).toHaveBeenCalledWith('wishlist-9')
+    );
   });
 });

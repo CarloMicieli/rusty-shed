@@ -379,6 +379,7 @@ pub async fn update_wishlist_item_fields(
     status: Option<String>,
     price: PriceUpdate,
     added_date: Option<chrono::NaiveDate>,
+    notes: Option<Option<String>>,
 ) -> Result<u64, sqlx::Error> {
     let sql = r#"
         UPDATE wishlist_items
@@ -387,7 +388,8 @@ pub async fn update_wishlist_item_fields(
             status               = CASE WHEN ? IS NOT NULL THEN ? ELSE status END,
             desired_price_amount = CASE ? WHEN 0 THEN desired_price_amount WHEN 1 THEN NULL ELSE ? END,
             desired_price_currency = CASE ? WHEN 0 THEN desired_price_currency WHEN 1 THEN NULL ELSE ? END,
-            added_date           = CASE WHEN ? IS NOT NULL THEN ? ELSE added_date END
+            added_date           = CASE WHEN ? IS NOT NULL THEN ? ELSE added_date END,
+            notes                = CASE WHEN ? THEN ? ELSE notes END
         WHERE id = ?
     "#;
 
@@ -402,6 +404,8 @@ pub async fn update_wishlist_item_fields(
         .bind(price.currency)
         .bind(added_date)
         .bind(added_date)
+        .bind(notes.is_some())
+        .bind(notes.flatten())
         .bind(item_id.to_string())
         .execute(executor)
         .await?;

@@ -20,11 +20,13 @@
 
   interface Props {
     open: boolean;
+    /** Owned rolling stock to select when the drawer opens */
+    initialLocoId?: string | null;
     onClose: () => void;
     onSuccess?: () => void;
   }
 
-  let { open, onClose, onSuccess }: Props = $props();
+  let { open, initialLocoId = null, onClose, onSuccess }: Props = $props();
 
   function getTodayLocal(): string {
     const now = new Date();
@@ -36,7 +38,7 @@
 
   function createInitialFormState() {
     return {
-      selectedLocoId: null as string | null,
+      selectedLocoId: initialLocoId,
       datePerformed: getTodayLocal(),
       maintenanceType: null as string | null,
       notes: '',

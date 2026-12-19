@@ -237,4 +237,22 @@ describe('routes/finance/+page.svelte', () => {
       expect(mockBudgetState.loadMonthlyRecords).not.toHaveBeenCalled();
     });
   });
+
+  it('shows monthly spending without a budget, and for the selected year with one', async () => {
+    mockFinanceState.hasFetched = true;
+    const { unmount } = render(FinancePage);
+    expect(screen.getByText(/^dashboard_chart_spending_title/)).toHaveTextContent(
+      String(new Date().getFullYear())
+    );
+    unmount();
+
+    mockBudgetState.hasConfig = true;
+    mockBudgetState.monthlyRecords = [
+      { year: 2024, month: 1, actualSpend: 5000, currency: 'EUR', available: 0, remaining: 0 }
+    ];
+    render(FinancePage);
+    await waitFor(() => {
+      expect(screen.getByText(/^dashboard_chart_spending_title/)).toHaveTextContent('2024');
+    });
+  });
 });

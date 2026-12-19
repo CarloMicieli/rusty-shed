@@ -31,6 +31,24 @@ pub fn calculate_min_size(physical_width: u32) -> (f64, f64) {
     }
 }
 
+/// Smallest logical window size in development builds: a small phone, so the mobile
+/// layout can be tested by narrowing the desktop window.
+#[cfg(not(mobile))]
+const DEV_MIN_SIZE: (f64, f64) = (360.0, 640.0);
+
+/// Returns how small the user may make the window.
+///
+/// Release builds never go below the initial size; development builds go down to
+/// [`DEV_MIN_SIZE`].
+#[cfg(not(mobile))]
+fn smallest_allowed_size(initial_size: (f64, f64), is_dev_build: bool) -> (f64, f64) {
+    if is_dev_build {
+        DEV_MIN_SIZE
+    } else {
+        initial_size
+    }
+}
+
 /// Sets up the viewport for the given window based on the current monitor's dimensions.
 ///
 /// This function detects the physical width of the monitor and applies appropriate
@@ -81,6 +99,7 @@ impl<R: Runtime> ViewportWindow for WebviewWindow<R> {
 #[cfg(not(mobile))]
 fn setup_viewport_for_window(
     window: &impl ViewportWindow,
+    is_dev_build: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let physical_width = window.current_monitor_width()?;
 
@@ -94,7 +113,8 @@ fn setup_viewport_for_window(
         height
     );
 
-    window.set_min_size(width, height)?;
+    let (min_width, min_height) = smallest_allowed_size((width, height), is_dev_build);
+    window.set_min_size(min_width, min_height)?;
     window.set_size(width, height)?;
 
     Ok(())
@@ -104,7 +124,7 @@ fn setup_viewport_for_window(
 pub fn setup_viewport<R: Runtime>(
     window: &WebviewWindow<R>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    setup_viewport_for_window(window)?;
+    setup_viewport_for_window(window, cfg!(debug_assertions))?;
 
     Ok(())
 }
@@ -219,9 +239,23 @@ mod tests {
             ..Default::default()
         };
 
-        setup_viewport_for_window(&window).expect("setup should succeed");
+        setup_viewport_for_window(&window, false).expect("setup should succeed");
 
         assert_eq!(*window.min_size.borrow(), Some((1280.0, 800.0)));
+        assert_eq!(*window.size.borrow(), Some((1280.0, 800.0)));
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn test_dev_build_can_shrink_to_phone_size_but_starts_at_desktop_size() {
+        let window = FakeWindow {
+            monitor_width: Some(2560),
+            ..Default::default()
+        };
+
+        setup_viewport_for_window(&window, true).expect("setup should succeed");
+
+        assert_eq!(*window.min_size.borrow(), Some((360.0, 640.0)));
         assert_eq!(*window.size.borrow(), Some((1280.0, 800.0)));
     }
 
@@ -230,7 +264,7 @@ mod tests {
     fn test_setup_viewport_for_window_fails_without_monitor() {
         let window = FakeWindow::default();
 
-        let result = setup_viewport_for_window(&window);
+        let result = setup_viewport_for_window(&window, false);
 
         assert!(result.is_err());
     }

@@ -1,115 +1,141 @@
 import type { RollingStockCategory } from '$lib/bindings';
+import * as m from '$lib/paraglide/messages';
 
-export const CATEGORY_OPTIONS: { id: string; label: string }[] = [
-  { id: 'LOCOMOTIVE', label: 'Locomotive' },
-  { id: 'FREIGHT_CAR', label: 'Freight Car' },
-  { id: 'PASSENGER_CAR', label: 'Passenger Car' },
-  { id: 'ELECTRIC_MULTIPLE_UNIT', label: 'Electric Multiple Unit' },
-  { id: 'RAILCAR', label: 'Railcar' }
-];
+export interface LabelledOption {
+  id: string;
+  label: string;
+}
 
-export const LOCOMOTIVE_TYPE_OPTIONS: { id: string; label: string }[] = [
-  { id: 'STEAM_LOCOMOTIVE', label: 'Steam Locomotive' },
-  { id: 'DIESEL_LOCOMOTIVE', label: 'Diesel Locomotive' },
-  { id: 'ELECTRIC_LOCOMOTIVE', label: 'Electric Locomotive' }
-];
+// The labels are translated, so these lists are functions: a constant would keep the language
+// that was active when the module was first loaded.
 
-export const FREIGHT_CAR_TYPE_OPTIONS: { id: string; label: string }[] = [
-  { id: '', label: '—' },
-  { id: 'AUTO_TRANSPORT_CARS', label: 'Auto Transport Cars' },
-  { id: 'BRAKE_WAGON', label: 'Brake Wagon' },
-  { id: 'CLOSED_CARGO_VEHICLE', label: 'Closed Cargo Vehicle' },
-  { id: 'CONTAINER_CARS', label: 'Container Cars' },
-  { id: 'COVERED_FREIGHT_CARS', label: 'Covered Freight Cars' },
-  { id: 'DEEP_WELL_FLAT_CARS', label: 'Deep Well Flat Cars' },
-  { id: 'DUMP_CARS', label: 'Dump Cars' },
-  { id: 'FLAT_WAGON', label: 'Flat Wagon' },
-  { id: 'GONDOLA', label: 'Gondola' },
-  { id: 'HEAVY_GOODS_WAGONS', label: 'Heavy Goods Wagons' },
-  { id: 'HINGED_COVER_WAGONS', label: 'Hinged Cover Wagons' },
-  { id: 'HOPPER_WAGON', label: 'Hopper Wagon' },
-  { id: 'REFRIGERATOR_CARS', label: 'Refrigerator Cars' },
-  { id: 'SILO_CONTAINER_CARS', label: 'Silo Container Cars' },
-  { id: 'SLIDE_TARPAULIN_WAGON', label: 'Slide Tarpaulin Wagon' },
-  { id: 'SLIDING_WALL_BOXCARS', label: 'Sliding Wall Boxcars' },
-  { id: 'SPECIAL_TRANSPORT', label: 'Special Transport' },
-  { id: 'STAKE_WAGONS', label: 'Stake Wagons' },
-  { id: 'SWING_ROOF_WAGON', label: 'Swing Roof Wagon' },
-  { id: 'TANK_CARS', label: 'Tank Cars' },
-  { id: 'TELESCOPE_HOOD_WAGONS', label: 'Telescope Hood Wagons' }
-];
+export function getCategoryOptions(): LabelledOption[] {
+  return [
+    { id: 'LOCOMOTIVE', label: m.constants_rolling_stock_categories_locomotive() },
+    { id: 'FREIGHT_CAR', label: m.constants_rolling_stock_categories_freight_car() },
+    { id: 'PASSENGER_CAR', label: m.constants_rolling_stock_categories_passenger_car() },
+    {
+      id: 'ELECTRIC_MULTIPLE_UNIT',
+      label: m.constants_rolling_stock_categories_electric_multiple_unit()
+    },
+    { id: 'RAILCAR', label: m.constants_rolling_stock_categories_railcar() }
+  ];
+}
 
-export const PASSENGER_CAR_TYPE_OPTIONS: { id: string; label: string }[] = [
-  { id: '', label: '—' },
-  { id: 'BAGGAGE_CAR', label: 'Baggage Car' },
-  { id: 'BUFFET_CAR', label: 'Buffet Car' },
-  { id: 'COMBINE_CAR', label: 'Combine Car' },
-  { id: 'COMPARTMENT_COACH', label: 'Compartment Coach' },
-  { id: 'DINING_CAR', label: 'Dining Car' },
-  { id: 'DOUBLE_DECKER', label: 'Double Decker' },
-  { id: 'DOME_CAR', label: 'Dome Car' },
-  { id: 'DRIVING_TRAILER', label: 'Driving Trailer' },
-  { id: 'LOUNGE', label: 'Lounge' },
-  { id: 'OBSERVATION', label: 'Observation' },
-  { id: 'OPEN_COACH', label: 'Open Coach' },
-  { id: 'RAILWAY_POST_OFFICE', label: 'Railway Post Office' },
-  { id: 'SLEEPING_CAR', label: 'Sleeping Car' },
-  { id: 'SLEEPERETTE', label: 'Sleeperette' }
-];
+function getLocomotiveTypeOptions(): LabelledOption[] {
+  return [
+    { id: 'STEAM_LOCOMOTIVE', label: m.constants_locomotive_types_steam_locomotive() },
+    { id: 'DIESEL_LOCOMOTIVE', label: m.constants_locomotive_types_diesel_locomotive() },
+    { id: 'ELECTRIC_LOCOMOTIVE', label: m.constants_locomotive_types_electric_locomotive() }
+  ];
+}
 
-export const EMU_TYPE_OPTIONS: { id: string; label: string }[] = [
-  { id: 'DRIVING_CAR', label: 'Driving Car' },
-  { id: 'HIGH_SPEED_TRAIN', label: 'High Speed Train' },
-  { id: 'MOTOR_CAR', label: 'Motor Car' },
-  { id: 'POWER_CAR', label: 'Power Car' },
-  { id: 'TRAILER_CAR', label: 'Trailer Car' },
-  { id: 'TRAIN_SET', label: 'Train Set' }
-];
+function getFreightCarTypeOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'AUTO_TRANSPORT_CARS', label: m.constants_freight_car_types_auto_transport_cars() },
+    { id: 'BRAKE_WAGON', label: m.constants_freight_car_types_brake_wagon() },
+    { id: 'CLOSED_CARGO_VEHICLE', label: m.constants_freight_car_types_closed_cargo_vehicle() },
+    { id: 'CONTAINER_CARS', label: m.constants_freight_car_types_container_cars() },
+    { id: 'COVERED_FREIGHT_CARS', label: m.constants_freight_car_types_covered_freight_cars() },
+    { id: 'DEEP_WELL_FLAT_CARS', label: m.constants_freight_car_types_deep_well_flat_cars() },
+    { id: 'DUMP_CARS', label: m.constants_freight_car_types_dump_cars() },
+    { id: 'FLAT_WAGON', label: m.constants_freight_car_types_flat_wagon() },
+    { id: 'GONDOLA', label: m.constants_freight_car_types_gondola() },
+    { id: 'HEAVY_GOODS_WAGONS', label: m.constants_freight_car_types_heavy_goods_wagons() },
+    { id: 'HINGED_COVER_WAGONS', label: m.constants_freight_car_types_hinged_cover_wagons() },
+    { id: 'HOPPER_WAGON', label: m.constants_freight_car_types_hopper_wagon() },
+    { id: 'REFRIGERATOR_CARS', label: m.constants_freight_car_types_refrigerator_cars() },
+    { id: 'SILO_CONTAINER_CARS', label: m.constants_freight_car_types_silo_container_cars() },
+    { id: 'SLIDE_TARPAULIN_WAGON', label: m.constants_freight_car_types_slide_tarpaulin_wagon() },
+    { id: 'SLIDING_WALL_BOXCARS', label: m.constants_freight_car_types_sliding_wall_boxcars() },
+    { id: 'SPECIAL_TRANSPORT', label: m.constants_freight_car_types_special_transport() },
+    { id: 'STAKE_WAGONS', label: m.constants_freight_car_types_stake_wagons() },
+    { id: 'SWING_ROOF_WAGON', label: m.constants_freight_car_types_swing_roof_wagon() },
+    { id: 'TANK_CARS', label: m.constants_freight_car_types_tank_cars() },
+    { id: 'TELESCOPE_HOOD_WAGONS', label: m.constants_freight_car_types_telescope_hood_wagons() }
+  ];
+}
 
-export const RAILCAR_TYPE_OPTIONS: { id: string; label: string }[] = [
-  { id: 'POWER_CAR', label: 'Power Car' },
-  { id: 'TRAILER_CAR', label: 'Trailer Car' },
-  { id: 'TRAILER_BAGGAGE_CAR', label: 'Trailer Baggage Car' }
-];
+function getPassengerCarTypeOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'BAGGAGE_CAR', label: m.constants_passenger_car_types_baggage_car() },
+    { id: 'BUFFET_CAR', label: m.constants_passenger_car_types_buffet_car() },
+    { id: 'COMBINE_CAR', label: m.constants_passenger_car_types_combine_car() },
+    { id: 'COMPARTMENT_COACH', label: m.constants_passenger_car_types_compartment_coach() },
+    { id: 'DINING_CAR', label: m.constants_passenger_car_types_dining_car() },
+    { id: 'DOUBLE_DECKER', label: m.constants_passenger_car_types_double_decker() },
+    { id: 'DOME_CAR', label: m.constants_passenger_car_types_dome_car() },
+    { id: 'DRIVING_TRAILER', label: m.constants_passenger_car_types_driving_trailer() },
+    { id: 'LOUNGE', label: m.constants_passenger_car_types_lounge() },
+    { id: 'OBSERVATION', label: m.constants_passenger_car_types_observation() },
+    { id: 'OPEN_COACH', label: m.constants_passenger_car_types_open_coach() },
+    { id: 'RAILWAY_POST_OFFICE', label: m.constants_passenger_car_types_railway_post_office() },
+    { id: 'SLEEPING_CAR', label: m.constants_passenger_car_types_sleeping_car() },
+    { id: 'SLEEPERETTE', label: m.constants_passenger_car_types_sleeperette() }
+  ];
+}
 
-export const SERVICE_LEVEL_OPTIONS: { id: string; label: string }[] = [
-  { id: '', label: '—' },
-  { id: 'FIRST', label: '1st Class' },
-  { id: 'SECOND', label: '2nd Class' },
-  { id: 'THIRD', label: '3rd Class' },
-  { id: 'FIRST_SECOND', label: '1st/2nd Class' },
-  { id: 'SECOND_THIRD', label: '2nd/3rd Class' },
-  { id: 'FIRST_SECOND_THIRD', label: '1st/2nd/3rd Class' }
-];
+function getElectricMultipleUnitTypeOptions(): LabelledOption[] {
+  return [
+    { id: 'DRIVING_CAR', label: m.constants_electric_multiple_unit_types_driving_car() },
+    { id: 'HIGH_SPEED_TRAIN', label: m.constants_electric_multiple_unit_types_high_speed_train() },
+    { id: 'MOTOR_CAR', label: m.constants_electric_multiple_unit_types_motor_car() },
+    { id: 'POWER_CAR', label: m.constants_electric_multiple_unit_types_power_car() },
+    { id: 'TRAILER_CAR', label: m.constants_electric_multiple_unit_types_trailer_car() },
+    { id: 'TRAIN_SET', label: m.constants_electric_multiple_unit_types_train_set() }
+  ];
+}
 
-export function getSubcategoryOptions(
-  category: RollingStockCategory | null
-): { id: string; label: string }[] {
+function getRailcarTypeOptions(): LabelledOption[] {
+  return [
+    { id: 'POWER_CAR', label: m.constants_railcar_types_power_car() },
+    { id: 'TRAILER_CAR', label: m.constants_railcar_types_trailer_car() },
+    { id: 'TRAILER_BAGGAGE_CAR', label: m.constants_railcar_types_trailer_baggage_car() }
+  ];
+}
+
+export function getServiceLevelOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'FIRST', label: m.constants_service_levels_first() },
+    { id: 'SECOND', label: m.constants_service_levels_second() },
+    { id: 'THIRD', label: m.constants_service_levels_third() },
+    { id: 'FIRST_SECOND', label: m.constants_service_levels_first_second() },
+    { id: 'SECOND_THIRD', label: m.constants_service_levels_second_third() },
+    { id: 'FIRST_SECOND_THIRD', label: m.constants_service_levels_first_second_third() }
+  ];
+}
+
+export function getSubcategoryOptions(category: RollingStockCategory | null): LabelledOption[] {
   switch (category) {
     case 'LOCOMOTIVE':
-      return LOCOMOTIVE_TYPE_OPTIONS;
+      return getLocomotiveTypeOptions();
     case 'FREIGHT_CAR':
-      return FREIGHT_CAR_TYPE_OPTIONS;
+      return getFreightCarTypeOptions();
     case 'PASSENGER_CAR':
-      return PASSENGER_CAR_TYPE_OPTIONS;
+      return getPassengerCarTypeOptions();
     case 'ELECTRIC_MULTIPLE_UNIT':
-      return EMU_TYPE_OPTIONS;
+      return getElectricMultipleUnitTypeOptions();
     case 'RAILCAR':
-      return RAILCAR_TYPE_OPTIONS;
+      return getRailcarTypeOptions();
     default:
       return [];
   }
 }
 
-export const CONTROL_OPTIONS: { id: string; label: string }[] = [
-  { id: '', label: '—' },
-  { id: 'DCC_READY', label: 'DCC Ready' },
-  { id: 'DCC_FITTED', label: 'DCC Fitted' },
-  { id: 'DCC_SOUND', label: 'DCC Sound' },
-  { id: 'NO_DCC', label: 'Analogue (No DCC)' }
-];
+export function getControlOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'DCC_READY', label: m.model_detail_control_dcc_ready() },
+    { id: 'DCC_FITTED', label: m.model_detail_control_dcc_fitted() },
+    { id: 'DCC_SOUND', label: m.model_detail_control_dcc_sound() },
+    { id: 'NO_DCC', label: m.model_detail_control_analogue() }
+  ];
+}
 
-export const DCC_INTERFACE_OPTIONS: { id: string; label: string }[] = [
+export const DCC_INTERFACE_OPTIONS: LabelledOption[] = [
   { id: '', label: '—' },
   { id: 'NEM_651', label: 'NEM 651' },
   { id: 'NEM_652', label: 'NEM 652' },

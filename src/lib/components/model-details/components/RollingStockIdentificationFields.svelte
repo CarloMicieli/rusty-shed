@@ -49,20 +49,20 @@
     onFieldDeactivate
   }: Props = $props();
 
-  import { CONTROL_OPTIONS, DCC_INTERFACE_OPTIONS, getSubcategoryOptions } from './constants';
+  import {
+    DCC_INTERFACE_OPTIONS,
+    getCategoryOptions,
+    getControlOptions,
+    getSubcategoryOptions
+  } from './constants';
 
   const subTypeOptions = $derived(
     getSubcategoryOptions(localCategory).map((o) => ({ value: o.id, label: o.label }))
   );
   const hasSubTypes = $derived(subTypeOptions.length > 0);
 
-  const CATEGORY_OPTIONS = [
-    { value: 'LOCOMOTIVE', label: 'Locomotive' },
-    { value: 'ELECTRIC_MULTIPLE_UNIT', label: 'Electric Multiple Unit' },
-    { value: 'FREIGHT_CAR', label: 'Freight Car' },
-    { value: 'PASSENGER_CAR', label: 'Passenger Car' },
-    { value: 'RAILCAR', label: 'Railcar' }
-  ] as const;
+  const categoryOptions = getCategoryOptions().map((o) => ({ value: o.id, label: o.label }));
+  const controlOptions = getControlOptions();
 </script>
 
 <!-- Row 0: Category -->
@@ -74,9 +74,9 @@
     {#if canEdit && localCategory !== null}
       <InPlaceSelectEdit
         value={localCategory}
-        displayLabel={CATEGORY_OPTIONS.find((o) => o.value === localCategory)?.label ??
+        displayLabel={categoryOptions.find((o) => o.value === localCategory)?.label ??
           localCategory}
-        options={[...CATEGORY_OPTIONS]}
+        options={categoryOptions}
         onSave={async (v) => {
           await onSaveCategory(v as RollingStockCategory);
         }}
@@ -85,7 +85,7 @@
       />
     {:else}
       <span class="text-sm {localCategory ? 'text-foreground' : 'text-muted-foreground italic'}">
-        {CATEGORY_OPTIONS.find((o) => o.value === localCategory)?.label ?? localCategory ?? '—'}
+        {categoryOptions.find((o) => o.value === localCategory)?.label ?? localCategory ?? '—'}
       </span>
     {/if}
   </div>
@@ -188,12 +188,12 @@
       {m.rolling_stock_field_control_type()}
     </p>
     {#if canEdit}
-      <BadgePicker value={localControl ?? ''} options={CONTROL_OPTIONS} onSelect={onSaveControl} />
+      <BadgePicker value={localControl ?? ''} options={controlOptions} onSelect={onSaveControl} />
     {:else}
       <span class="font-mono text-sm text-foreground">
         {localControl === 'NO_DCC'
           ? '—'
-          : (CONTROL_OPTIONS.find((o) => o.id === localControl)?.label ?? '—')}
+          : (controlOptions.find((o) => o.id === localControl)?.label ?? '—')}
       </span>
     {/if}
   </div>

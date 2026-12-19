@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCollectionState = vi.hoisted(() => ({
@@ -6,12 +6,23 @@ const mockCollectionState = vi.hoisted(() => ({
   forceRefresh: vi.fn().mockResolvedValue(undefined),
   getItemById: vi.fn()
 }));
+const mockDashboard = vi.hoisted(() => ({
+  dueMaintenance: [] as unknown[],
+  loadDueMaintenance: vi.fn().mockResolvedValue(undefined)
+}));
 const mockCommands = vi.hoisted(() => ({
-  getCollectionItemDetails: vi.fn()
+  getCollectionItemDetails: vi.fn(),
+  getCollectionItemMaintenance: vi.fn()
 }));
 
 vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
   collectionState: mockCollectionState
+}));
+vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+  getDashboardContext: () => mockDashboard
+}));
+vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+  regionalManager: { formatDate: (date: string) => date }
 }));
 vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
 vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
@@ -47,6 +58,8 @@ const collectionItem = {
     railwayModelId: 'trn:railway-model:model-1',
     description: 'Test locomotive'
   },
+  removedDate: null,
+  rollingStocks: [{ id: 'owned-1', roadNumber: 'E.444.005', series: 'E.444' }],
   purchaseInfo: null
 };
 
@@ -54,6 +67,8 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    mockDashboard.dueMaintenance = [];
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([]);
     (page as unknown as { set: (value: unknown) => void }).set({
       url: new URL('http://localhost/collection/item-1'),
       params: { itemId: 'item-1' },
@@ -108,5 +123,99 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
         'en'
       );
     });
+  });
+
+  function renderItem(item: object) {
+    const openLogMaintenanceDrawer = vi.fn();
+    mockCollectionState.fetchCollection.mockResolvedValue(undefined);
+    mockCollectionState.getItemById.mockReturnValue(item);
+    mockCommands.getCollectionItemDetails.mockResolvedValue({
+      model: { id: 'model-1' },
+      image: null,
+      seller: null
+    });
+    render(CollectionItemPage, {
+      context: new Map([['openLogMaintenanceDrawer', openLogMaintenanceDrawer]])
+    });
+    return openLogMaintenanceDrawer;
+  }
+
+  const dueCard = {
+    id: 'card-1',
+    ownedRollingStockId: 'owned-1',
+    nextMaintenanceDate: '2026-10-01',
+    events: []
+  };
+
+  it('offers to log a service without a notice when nothing is due', async () => {
+    mockDashboard.dueMaintenance = [{ ...dueCard, ownedRollingStockId: 'someone-elses' }];
+    const openDrawer = renderItem(collectionItem);
+
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'collection_panel_log_service' })
+    );
+    expect(openDrawer).toHaveBeenCalledWith('owned-1');
+    expect(screen.queryByText('model_service_due_title')).toBeNull();
+  });
+
+  it('shows a due service once, with the vehicle that needs it', async () => {
+    mockDashboard.dueMaintenance = [{ ...dueCard, ownedRollingStockId: 'owned-2' }];
+    const openDrawer = renderItem({
+      ...collectionItem,
+      rollingStocks: [...collectionItem.rollingStocks, { id: 'owned-2', roadNumber: 'Bn 1' }]
+    });
+
+    expect(await screen.findByText('model_service_due_title · Bn 1')).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: 'collection_panel_log_service' });
+    expect(buttons).toHaveLength(1);
+    await fireEvent.click(buttons[0]);
+    expect(openDrawer).toHaveBeenCalledWith('owned-2');
+  });
+
+  it('offers no service for a sold model', async () => {
+    mockDashboard.dueMaintenance = [dueCard];
+    renderItem({ ...collectionItem, removedDate: '2026-11-20' });
+
+    await waitFor(() => expect(mockCommands.getCollectionItemDetails).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'collection_panel_log_service' })).toBeNull();
+  });
+
+  const pastService = {
+    ...dueCard,
+    lastMaintenanceDate: '2026-03-01',
+    events: [
+      { id: 'e1', datePerformed: '2026-03-01', maintenanceType: 'LUBRICATION', notes: 'Oiled' }
+    ]
+  };
+
+  it('asks for the history of this item and shows the last service', async () => {
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([pastService]);
+    renderItem(collectionItem);
+
+    expect(await screen.findByText('maintenance_type_lubrication')).toBeInTheDocument();
+    expect(mockCommands.getCollectionItemMaintenance).toHaveBeenCalledWith(
+      'trn:collection-item:item-1'
+    );
+  });
+
+  it('keeps the page usable when the history cannot be loaded', async () => {
+    mockCommands.getCollectionItemMaintenance.mockRejectedValue(new Error('no table'));
+    renderItem(collectionItem);
+
+    expect((await screen.findAllByText('model_service_history_error')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'collection_panel_log_service' })).toBeVisible();
+  });
+
+  it('shows the history of a sold model only when it has one', async () => {
+    const sold = { ...collectionItem, removedDate: '2026-11-20' };
+    renderItem(sold);
+    await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
+    expect(screen.queryByText('maintenance_title')).toBeNull();
+
+    cleanup();
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([pastService]);
+    renderItem(sold);
+    expect(await screen.findByText('maintenance_title')).toBeInTheDocument();
   });
 });

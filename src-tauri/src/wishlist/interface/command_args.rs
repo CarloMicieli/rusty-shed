@@ -397,10 +397,18 @@ fn validate_opt_price_amount(value: &Option<Option<i64>>, _: &()) -> garde::Resu
     Ok(())
 }
 
+/// Garde validator for the double-option notes: same limit as when the item is added.
+fn validate_opt_notes(value: &Option<Option<String>>, _: &()) -> garde::Result {
+    if matches!(value, Some(Some(notes)) if notes.chars().count() > 2000) {
+        return Err(garde::Error::new("error_notes_too_long"));
+    }
+    Ok(())
+}
+
 /// Arguments for updating editable fields on a specific wishlist item.
 ///
 /// Only provided (non-`null`) fields are changed; omitted fields are left untouched.
-/// For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+/// For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
@@ -426,6 +434,11 @@ pub struct UpdateWishlistItemArgs {
     /// New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged.
     #[garde(custom(validate_opt_not_future_date))]
     pub added_date: Option<NaiveDate>,
+    /// `null` or blank text clears the notes; other text sets them; absent = unchanged.
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[specta(type = Option<String>)]
+    #[garde(custom(validate_opt_notes))]
+    pub notes: Option<Option<String>>,
 }
 
 impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
@@ -466,6 +479,11 @@ impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
             status: input.status,
             desired_price,
             added_date: input.added_date,
+            notes: input.notes.map(|notes| {
+                notes
+                    .map(|text| text.trim().to_string())
+                    .filter(|text| !text.is_empty())
+            }),
         })
     }
 }
@@ -690,6 +708,7 @@ mod garde_tests {
             desired_price_amount: Some(Some(-5)),
             desired_price_currency: Some("EUR".to_string()),
             added_date: None,
+            notes: None,
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -711,6 +730,7 @@ mod garde_tests {
             desired_price_amount: None,
             desired_price_currency: Some("E".to_string()),
             added_date: None,
+            notes: None,
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -733,8 +753,42 @@ mod garde_tests {
             desired_price_amount: Some(None),
             desired_price_currency: None,
             added_date: None,
+            notes: None,
         };
         assert!(args.validate().is_ok());
+    }
+
+    fn notes_args(notes: serde_json::Value) -> UpdateWishlistItemArgs {
+        let mut json = serde_json::json!({
+            "wishlistId": "trn:wishlist:550e8400-e29b-41d4-a716-446655440000",
+            "itemId": "trn:wishlist-item:550e8400-e29b-41d4-a716-446655440001",
+        });
+        if notes != serde_json::json!("<absent>") {
+            json["notes"] = notes;
+        }
+        serde_json::from_value(json).expect("valid args")
+    }
+
+    #[test]
+    fn update_wishlist_item_notes_tell_absent_from_cleared() {
+        for (notes, expected) in [
+            (serde_json::json!("<absent>"), None),
+            (serde_json::Value::Null, Some(None)),
+            (serde_json::json!("   "), Some(None)),
+            (
+                serde_json::json!(" With sound "),
+                Some(Some("With sound".to_string())),
+            ),
+        ] {
+            let input = UpdateWishlistItemInput::try_from(notes_args(notes)).expect("valid input");
+            assert_eq!(input.notes, expected);
+        }
+    }
+
+    #[test]
+    fn update_wishlist_item_too_long_notes_fail() {
+        assert!(notes_args("à".repeat(2000).into()).validate().is_ok());
+        assert!(notes_args("à".repeat(2001).into()).validate().is_err());
     }
 }
 

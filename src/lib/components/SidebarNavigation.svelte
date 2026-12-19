@@ -10,7 +10,7 @@
   import { Badge } from '$lib/components/ui/badge';
   import { appState } from '$lib/stores/app.svelte';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
-  import { NAVIGATION_ITEMS } from './navigation/config';
+  import { NAVIGATION_GROUPS } from './navigation/config';
   import { isActive } from './navigation/utils';
   import type { SidebarNavigationProps } from './navigation/types';
   import AppLogo from './AppLogo.svelte';
@@ -29,11 +29,14 @@
   }
 </script>
 
-<nav class="relative flex h-full w-full flex-col overflow-hidden bg-sidebar">
+<nav
+  aria-label={m.app_nav_main()}
+  class="relative flex h-full w-full flex-col overflow-hidden bg-sidebar"
+>
   <!-- Content -->
   <div class="relative z-10 flex h-full flex-col p-4">
     <!-- Logo -->
-    <div class="mb-8 flex items-center {collapsed ? 'justify-center px-0' : 'gap-3 px-4'}">
+    <div class="mb-4 flex items-center {collapsed ? 'justify-center px-0' : 'gap-3 px-4'}">
       <AppLogo size={32} class="shrink-0 text-sidebar-primary" />
       {#if !collapsed}
         <h1
@@ -46,38 +49,55 @@
     </div>
 
     <!-- Nav items -->
-    <ul class="space-y-2">
-      {#each NAVIGATION_ITEMS as item (item.id)}
-        <li class="relative overflow-hidden">
-          {#if isActive(item, pathname)}
-            <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
+    <div class="min-h-0 flex-1 overflow-y-auto pb-4 {collapsed ? 'space-y-2' : 'space-y-3'}">
+      {#each NAVIGATION_GROUPS as group, index (group.id)}
+        {#if collapsed}
+          {#if index > 0}
+            <div class="border-t border-sidebar-border"></div>
           {/if}
-          <a
-            href={resolve(item.href as '/dashboard')}
-            class="flex min-h-11 w-full items-center rounded-lg py-2.5 text-sm font-medium transition-colors {collapsed
-              ? 'justify-center px-2'
-              : 'justify-start gap-3 px-4'} {navLinkClass(isActive(item, pathname))}"
-            aria-current={isActive(item, pathname) ? 'page' : undefined}
-            title={collapsed ? item.label() : undefined}
-          >
-            <item.icon size={20} class="shrink-0" />
-            {#if !collapsed}
-              <span class="tracking-wide">{item.label()}</span>
-              {#if item.id === 'wishlists' && defaultWishlist}
-                <Badge variant="outline" class="ml-auto">{defaultWishlist.count}</Badge>
+        {:else}
+          <p id="nav-group-{group.id}" class="mb-1 px-4 text-xs text-muted-foreground">
+            {group.label()}
+          </p>
+        {/if}
+        <ul
+          class="space-y-0.5"
+          aria-label={collapsed ? group.label() : undefined}
+          aria-labelledby={collapsed ? undefined : `nav-group-${group.id}`}
+        >
+          {#each group.items as item (item.id)}
+            <li class="relative overflow-hidden">
+              {#if isActive(item, pathname)}
+                <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
               {/if}
-            {/if}
-          </a>
-        </li>
+              <a
+                href={resolve(item.href as '/dashboard')}
+                class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
+                  ? 'justify-center px-2'
+                  : 'justify-start gap-3 px-4'} {navLinkClass(isActive(item, pathname))}"
+                aria-current={isActive(item, pathname) ? 'page' : undefined}
+                title={collapsed ? item.label() : undefined}
+              >
+                <item.icon size={20} class="shrink-0" />
+                {#if !collapsed}
+                  <span class="tracking-wide">{item.label()}</span>
+                  {#if item.id === 'wishlists' && defaultWishlist}
+                    <Badge variant="outline" class="ml-auto">{defaultWishlist.count}</Badge>
+                  {/if}
+                {/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
       {/each}
-    </ul>
+    </div>
 
     <!-- Footer -->
-    <div class="mt-auto space-y-2 border-t border-sidebar-border pt-4">
+    <div class="shrink-0 space-y-0.5 border-t border-sidebar-border pt-2">
       <!-- Toggle button -->
       <button
         onclick={onToggle}
-        class="mb-2 flex min-h-11 w-full items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground {collapsed
+        class="flex min-h-10 w-full items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground {collapsed
           ? 'justify-center'
           : 'justify-end px-4'}"
         aria-label={collapsed ? m.app_sidebar_expand() : m.app_sidebar_collapse()}
@@ -96,7 +116,7 @@
         {/if}
         <a
           href={resolve('/settings')}
-          class="flex min-h-11 w-full items-center rounded-lg py-2.5 text-sm font-medium transition-colors {collapsed
+          class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
             ? 'justify-center px-2'
             : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/settings')}"
           aria-current={pathname === '/settings' ? 'page' : undefined}
@@ -116,7 +136,7 @@
         {/if}
         <a
           href={resolve('/debug')}
-          class="flex min-h-11 w-full items-center rounded-lg py-2.5 text-sm font-medium transition-colors {collapsed
+          class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
             ? 'justify-center px-2'
             : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/debug')}"
           aria-current={pathname === '/debug' ? 'page' : undefined}

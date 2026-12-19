@@ -1,4 +1,4 @@
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::maintenance::application::AddMaintenanceCard;
@@ -83,6 +83,39 @@ pub async fn get_maintenance_dashboard(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
     get_maintenance_dashboard_inner(&state).await
+}
+
+pub async fn get_collection_item_maintenance_inner(
+    state: &AppState,
+    collection_item_id: CollectionItemId,
+) -> Result<Vec<MaintenanceCardView>, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let mut repo = unit_of_work.maintenance_repository();
+    let views = repo
+        .list_card_views_by_collection_item_id(&collection_item_id)
+        .await
+        .map_err(CommandError::from)?;
+    drop(repo);
+    unit_of_work.commit().await?;
+    Ok(views)
+}
+
+/// Command handler to retrieve the maintenance history of a collection item.
+///
+/// # Arguments
+/// - `state`: The application state.
+/// - `collection_item_id`: The ID of the collection item.
+///
+/// # Returns
+/// One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+#[specta::specta]
+pub async fn get_collection_item_maintenance(
+    state: tauri::State<'_, AppState>,
+    collection_item_id: CollectionItemId,
+) -> Result<Vec<MaintenanceCardView>, CommandError> {
+    get_collection_item_maintenance_inner(&state, collection_item_id).await
 }
 
 pub async fn add_maintenance_card_inner(

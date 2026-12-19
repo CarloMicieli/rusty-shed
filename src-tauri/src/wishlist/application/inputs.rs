@@ -95,4 +95,6 @@ pub struct UpdateWishlistItemInput {
     pub desired_price: Option<Option<MonetaryAmount>>,
     /// New added date, or `None` to leave unchanged.
     pub added_date: Option<NaiveDate>,
+    /// Double-option notes: `None` = unchanged, `Some(None)` = clear, `Some(Some(v))` = set.
+    pub notes: Option<Option<String>>,
 }

@@ -269,6 +269,31 @@ describe('CollectionState', () => {
       expect(state.filteredItems[0].id).toBe('1');
     });
 
+    it('counts each status and category against the other filters', async () => {
+      const preorder = {
+        ...makeItem('2', { scale: 'N' }),
+        purchaseInfo: { kind: 'preOrdered', data: {} }
+      };
+      const coach = makeItem('3');
+      const items = [
+        makeItem('1'),
+        preorder,
+        { ...coach, railwayModel: { ...coach.railwayModel, category: 'PASSENGER_CARS' } }
+      ] as CollectionView['items'];
+      mockInvoke.mockResolvedValueOnce(makeCollection(items));
+      const state = createCollectionState();
+      await state.fetchCollection();
+
+      expect(state.statusCounts).toEqual({ active: 2, preordered: 1, sold: 0, all: 3 });
+      expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 1, PASSENGER_CARS: 1 });
+
+      // Choosing a category narrows the status counts but not the category counts
+      flushSync(() => state.toggleCategory('LOCOMOTIVES'));
+      expect(state.statusCounts).toEqual({ active: 1, preordered: 1, sold: 0, all: 2 });
+      expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 1, PASSENGER_CARS: 1 });
+      expect(state.activeFilterCount).toBe(1);
+    });
+
     it('filters by company, category and epoch together', async () => {
       const withCompany = {
         ...makeItem('1', { scale: 'H0' }),

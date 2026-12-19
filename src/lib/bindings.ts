@@ -188,6 +188,17 @@ export const commands = {
 	 */
 	getMaintenanceCard: (cardId: MaintenanceCardId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize | null>("get_maintenance_card", { cardId }, options),
 	/**
+	 *  Command handler to retrieve the maintenance history of a collection item.
+	 *
+	 *  # Arguments
+	 *  - `state`: The application state.
+	 *  - `collection_item_id`: The ID of the collection item.
+	 *
+	 *  # Returns
+	 *  One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
+	 */
+	getCollectionItemMaintenance: (collectionItemId: CollectionItemId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_collection_item_maintenance", { collectionItemId }, options),
+	/**
 	 *  Command handler to add a maintenance event and update the card.
 	 *
 	 *  # Arguments
@@ -6661,6 +6672,8 @@ export type UpdateRollingStockSpecificationsArgs_Deserialize = {
 	closeCouplers?: boolean | null,
 	digitalShunting?: boolean | null,
 	isDummy?: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius?: number | null,
 };
 
 /**
@@ -6692,6 +6705,8 @@ export type UpdateRollingStockSpecificationsArgs_Serialize = {
 	closeCouplers: boolean | null,
 	digitalShunting: boolean | null,
 	isDummy: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius: number | null,
 };
 
 /**  Arguments for changing the subcategory (type field) of a rolling stock unit. */
@@ -6845,7 +6860,7 @@ export type UpdateTrainFormationArgs_Serialize = {
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs = UpdateWishlistItemArgs_Serialize | UpdateWishlistItemArgs_Deserialize;
 
@@ -6853,7 +6868,7 @@ export type UpdateWishlistItemArgs = UpdateWishlistItemArgs_Serialize | UpdateWi
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs_Deserialize = {
 	/**  UUID of the parent wishlist. */
@@ -6870,13 +6885,15 @@ export type UpdateWishlistItemArgs_Deserialize = {
 	desiredPriceCurrency?: string | null,
 	/**  New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged. */
 	addedDate?: string | null,
+	/**  `null` or blank text clears the notes; other text sets them; absent = unchanged. */
+	notes?: string | null,
 };
 
 /**
  *  Arguments for updating editable fields on a specific wishlist item.
  *
  *  Only provided (non-`null`) fields are changed; omitted fields are left untouched.
- *  For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+ *  For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
  */
 export type UpdateWishlistItemArgs_Serialize = {
 	/**  UUID of the parent wishlist. */
@@ -6893,6 +6910,8 @@ export type UpdateWishlistItemArgs_Serialize = {
 	desiredPriceCurrency: string | null,
 	/**  New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged. */
 	addedDate: string | null,
+	/**  `null` or blank text clears the notes; other text sets them; absent = unchanged. */
+	notes: string | null,
 };
 
 /**  Arguments for uploading a model image from file path */

@@ -7,6 +7,7 @@ import type { Manufacturer } from '$lib/bindings';
 vi.mock('$lib/paraglide/messages.js', () => ({
   action_duplicate_item: () => 'duplicate-item',
   action_remove_item: () => 'remove-item',
+  acquisition_item_title: ({ number }: { number: number }) => `Item ${number}`,
   acquisition_item_manufacturer_label: () => 'Manufacturer',
   acquisition_item_manufacturer_placeholder: () => 'Select manufacturer',
   acquisition_item_product_code_label: () => 'Product code',

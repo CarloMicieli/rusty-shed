@@ -16,7 +16,7 @@
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import RollingStockCardHeader from './components/RollingStockCardHeader.svelte';
   import RollingStockIdentificationFields from './components/RollingStockIdentificationFields.svelte';
-  import { CONTROL_OPTIONS, DCC_INTERFACE_OPTIONS } from './components/constants';
+  import { getControlOptions, DCC_INTERFACE_OPTIONS } from './components/constants';
   import RollingStockTechnicalSpecs from './components/RollingStockTechnicalSpecs.svelte';
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
   import { getEditContext } from './editContext.svelte';
@@ -115,6 +115,8 @@
   let localSprungBuffers = $state<'YES' | 'NO' | null>(null);
   let localBodyShell = $state<string | null>(null);
   let localChassis = $state<string | null>(null);
+  /** Not edited here, but sent with every save so that it is not cleared. */
+  let minimumRadius: number | null = null;
   let localInteriorLights = $state<'YES' | 'NO' | null>(null);
   let localLights = $state<'YES' | 'NO' | null>(null);
   let localCouplingSocket = $state<string | null>(null);
@@ -289,6 +291,7 @@
       ts?.sprung_buffers === 'YES' ? 'YES' : ts?.sprung_buffers === 'NO' ? 'NO' : null;
     localBodyShell = ts?.body_shell ?? null;
     localChassis = ts?.chassis ?? null;
+    minimumRadius = ts?.minimum_radius ? Number(ts.minimum_radius) : null;
     localInteriorLights =
       ts?.interior_lights === 'YES' ? 'YES' : ts?.interior_lights === 'NO' ? 'NO' : null;
     localLights = ts?.lights === 'YES' ? 'YES' : ts?.lights === 'NO' ? 'NO' : null;
@@ -444,7 +447,8 @@
       couplingSocket: localCouplingSocket || null,
       closeCouplers: featureFlagToBool(localCloseCouplers),
       digitalShunting: featureFlagToBool(localDigitalShunting),
-      isDummy: localIsDummy
+      isDummy: localIsDummy,
+      minimumRadius
     });
   }
 
@@ -628,7 +632,7 @@
           <span class="font-mono text-xs text-foreground">
             {localControl === 'NO_DCC'
               ? '—'
-              : (CONTROL_OPTIONS.find((o) => o.id === localControl)?.label ?? '—')}
+              : (getControlOptions().find((o) => o.id === localControl)?.label ?? '—')}
           </span>
         </div>
         <div class="flex flex-col gap-1">

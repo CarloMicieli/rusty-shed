@@ -5,7 +5,7 @@
   interface Props {
     openAcquisitionDrawer?: () => void;
     openWishlistDrawer?: () => void;
-    openLogMaintenanceDrawer?: () => void;
+    openLogMaintenanceDrawer?: (ownedRollingStockId?: string) => void;
   }
 
   let {
@@ -16,7 +16,7 @@
 
   setContext('openAcquisitionDrawer', () => openAcquisitionDrawer());
   setContext('openWishlistDrawer', () => openWishlistDrawer());
-  setContext('openLogMaintenanceDrawer', () => openLogMaintenanceDrawer());
+  setContext('openLogMaintenanceDrawer', (id?: string) => openLogMaintenanceDrawer(id));
 </script>
 
 <DashboardPage />

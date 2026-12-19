@@ -16,7 +16,8 @@ vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
 vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
   regionalManager: {
     locale: 'en-US',
-    getCurrencySymbol: () => 'EUR '
+    getCurrencySymbol: () => 'EUR ',
+    formatDate: (date: string) => date
   }
 }));
 vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en-US' }));

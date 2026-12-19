@@ -26,14 +26,14 @@
 </script>
 
 <div
-  class="flex {leading
+  class="flex flex-wrap {leading
     ? 'justify-between'
     : 'justify-end'} items-center gap-3 border-t border-border px-4 py-3 sm:px-6 sm:py-4"
 >
   {#if leading}
     <div>{@render leading()}</div>
   {/if}
-  <div class="flex gap-3">
+  <div class="ml-auto flex gap-3">
     <Button type="button" variant="ghost" onclick={onCancel} disabled={submitting}>
       {cancelLabel}
     </Button>

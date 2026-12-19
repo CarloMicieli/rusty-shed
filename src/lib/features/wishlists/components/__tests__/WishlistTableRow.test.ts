@@ -50,6 +50,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_priority_high: () => 'High',
   wishlist_priority_normal: () => 'Normal',
   wishlist_priority_low: () => 'Low',
+  wishlist_item_card_purchase: () => 'Purchase',
+  wishlists_item_actions: () => 'More actions',
   wishlist_table_row_move_title: () => 'Move to another list',
   wishlist_table_row_remove_title: () => 'Remove from list'
 }));
@@ -246,10 +248,9 @@ describe('WishlistTableRow', () => {
 
   it('hides purchase button for PURCHASED items', () => {
     const item = makeItem({ status: 'PURCHASED' });
-    const { container } = render(WishlistTableRow, {
+    render(WishlistTableRow, {
       props: { item, wishlistId: 'wl-1', onPurchase: vi.fn() }
     });
-    // 'Purchased' title button (ShoppingCart) should not appear
-    expect(container.querySelector('button[title="Purchased"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Purchase' })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type FeatureFlag } from '$lib/bindings';
+  import * as m from '$lib/paraglide/messages';
 
   interface Props {
     id?: string;
@@ -44,11 +45,11 @@
   const getAriaLabel = () => {
     switch (value) {
       case 'YES':
-        return `${label}: Yes`;
+        return `${label}: ${m.boolean_yes()}`;
       case 'NO':
-        return `${label}: No`;
+        return `${label}: ${m.boolean_no()}`;
       case 'NOT_APPLICABLE':
-        return `${label}: Not Applicable`;
+        return `${label}: ${m.boolean_not_applicable()}`;
       default:
         return label;
     }
@@ -87,9 +88,9 @@
   <button
     {id}
     type="button"
-    class="group flex items-center gap-3 rounded-sm border border-border bg-card px-3 transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {compact
-      ? 'h-7 border-none bg-transparent p-0'
-      : 'h-9 w-full'}"
+    class="group flex items-center gap-3 rounded-sm border border-border bg-card transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {compact
+      ? 'h-7 border-none bg-transparent'
+      : 'h-9 w-full px-3'}"
     onclick={cycleState}
     onkeydown={handleKeyDown}
     aria-label={getAriaLabel()}
@@ -105,14 +106,14 @@
         ? 'text-primary'
         : value === 'NO'
           ? 'text-muted-foreground'
-          : 'text-muted-foreground/30'}"
+          : 'text-muted-foreground/70'}"
     >
       {#if value === 'YES'}
-        Yes
+        {m.boolean_yes()}
       {:else if value === 'NO'}
-        No
+        {m.boolean_no()}
       {:else}
-        N/A
+        {m.boolean_not_applicable_short()}
       {/if}
     </span>
   </button>

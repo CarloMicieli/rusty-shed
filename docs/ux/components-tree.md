@@ -15,24 +15,9 @@ This document provides a structural audit and component mapping for all "Page" c
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
       _Summary:_ Renders the dashboard's main header.
-    - **StatsCard**  
-      _Location:_ src/lib/components/StatsCard.svelte  
-      _Summary:_ Displays key statistics in card format.
-    - **QuickActionButtons**  
-      _Location:_ src/lib/components/QuickActionButtons.svelte  
-      _Summary:_ Renders a set of quick action buttons for dashboard tasks.
     - **DashboardCharts**  
       _Location:_ src/lib/features/dashboard/DashboardCharts.svelte  
       _Summary:_ Visualizes dashboard data (charts/graphs).
-    - **PurchaseGroupCard**  
-      _Location:_ src/lib/features/dashboard/PurchaseGroupCard.svelte  
-      _Summary:_ Shows grouped purchase information.
-    - **DashboardAction**  
-      _Location:_ src/lib/features/dashboard/components/DashboardAction.svelte  
-      _Summary:_ Represents a single dashboard action.
-    - **DashboardSectionHeader**  
-      _Location:_ src/lib/features/dashboard/components/DashboardSectionHeader.svelte  
-      _Summary:_ Section header for dashboard groupings.
 
 ---
 

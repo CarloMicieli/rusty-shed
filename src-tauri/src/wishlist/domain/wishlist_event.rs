@@ -45,12 +45,13 @@ pub enum WishlistEvent {
     /// Emitted when one or more editable fields on a wishlist item are updated.
     ///
     /// Only the fields wrapped in `Some` are changed; `None` means "leave unchanged".
-    /// For `desired_price`: `None` = unchanged, `Some(None)` = clear, `Some(Some(v))` = set.
+    /// For `desired_price` and `notes`: `None` = unchanged, `Some(None)` = clear, `Some(Some(v))` = set.
     ItemUpdated {
         item_id: WishlistItemId,
         priority: Option<WishlistPriority>,
         status: Option<WishlistStatus>,
         desired_price: Option<Option<MonetaryAmount>>,
         added_date: Option<NaiveDate>,
+        notes: Option<Option<String>>,
     },
 }

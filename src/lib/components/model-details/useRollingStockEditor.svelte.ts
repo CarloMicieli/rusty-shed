@@ -7,13 +7,6 @@ import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-
 
 export interface RsFormState extends RollingStockUnitSpecsFormState {
   series: string;
-  friendlyName: string;
-  flywheelFitted: boolean | null;
-  sprungBuffers: boolean | null;
-  bodyShell: string;
-  chassis: string;
-  interiorLights: string;
-  lights: string;
   isDummy: boolean | null;
 }
 
@@ -31,6 +24,7 @@ function getEmptyRsForm(): RsFormState {
     chassis: '',
     interiorLights: '',
     lights: '',
+    minimumRadius: '',
     dccInterface: '',
     control: '',
     couplingSocket: '',
@@ -93,6 +87,7 @@ function extractRsDataFromView(view: RollingStockView): RsFormState {
     chassis: ts?.chassis ?? '',
     interiorLights: ts?.interior_lights ?? '',
     lights: ts?.lights ?? '',
+    minimumRadius: ts?.minimum_radius ? String(ts.minimum_radius) : '',
     dccInterface: 'dcc_interface' in rs ? (rs.dcc_interface ?? '') : '',
     control: 'control' in rs ? (rs.control ?? '') : '',
     couplingSocket: ts?.coupling?.socket ?? '',
@@ -254,7 +249,8 @@ export function useRollingStockEditor(
       couplingSocket: form.couplingSocket || null,
       closeCouplers: form.closeCouplers,
       digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy
+      isDummy: form.isDummy,
+      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
     });
 
     await onModelUpdated();
@@ -291,7 +287,8 @@ export function useRollingStockEditor(
       couplingSocket: form.couplingSocket || null,
       closeCouplers: form.closeCouplers,
       digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy
+      isDummy: form.isDummy,
+      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
     });
 
     await onModelUpdated();
