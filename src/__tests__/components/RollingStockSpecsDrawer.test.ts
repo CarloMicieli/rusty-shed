@@ -20,6 +20,8 @@ vi.mock('$lib/bindings', () => ({
 // ── Mock Paraglide messages ──────────────────────────────────────────────────
 // NOTE: vi.mock is hoisted so factories must be fully self-contained.
 vi.mock('$lib/paraglide/messages', () => ({
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
   model_detail_chassis_plastic: () => 'Plastic',
   model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
   model_detail_control_dcc_ready: () => 'DCC Ready',
@@ -81,6 +83,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
   model_detail_chassis_plastic: () => 'Plastic',
   model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
   model_detail_control_dcc_ready: () => 'DCC Ready',

@@ -34,6 +34,9 @@
 
     /** When true, hides collection-only fields like Coupler Type. */
     isWishlist?: boolean;
+
+    /** Set to false where the page already shows the status elsewhere */
+    showStatus?: boolean;
   }
 
   let {
@@ -43,7 +46,8 @@
     onImageUploaded,
     onError,
     onModelUpdated,
-    isWishlist = false
+    isWishlist = false,
+    showStatus = true
   }: RailwayModelCardProps = $props();
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -105,7 +109,22 @@
   // Derived
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Power method display label (amber badge)
+  const availabilityLabel = $derived.by((): string | null => {
+    switch (model.availability_status) {
+      case 'ANNOUNCED':
+        return m.constants_availability_status_announced();
+      case 'AVAILABLE':
+        return m.constants_availability_status_available();
+      case 'CANCELLED':
+        return m.constants_availability_status_cancelled();
+      case 'DISCONTINUED':
+        return m.constants_availability_status_discontinued();
+      default:
+        return null;
+    }
+  });
+
+  // Power method display label
   const powerMethodLabel = $derived.by((): string => {
     if (!model.power_method) return '';
     const labels: Record<string, string> = {
@@ -266,86 +285,11 @@
   }
 </script>
 
-<div class="railway-model-card rounded-2xl border border-border bg-card {className}">
-  <!-- ═══ Header ════════════════════════════════════════════════════════════ -->
-  <div class="p-4 pb-3">
-    <RailwayModelCardHeader
-      {model}
-      {editable}
-      {powerMethodLabel}
-      onDescriptionSave={editable ? saveDescription : undefined}
-    />
-  </div>
-
-  <!-- ═══ Grid-pattern image area ═══════════════════════════════════════════ -->
-  <div class="mx-4">
-    <RailwayModelImagePanel
-      {model}
-      {editable}
-      {imageVersion}
-      onBrowseImage={editable ? handleBrowseImage : undefined}
-      onImageDropped={editable ? handleImageDropped : undefined}
-      {onError}
-    />
-  </div>
-
-  <!-- ═══ Specs bar ════════════════════════════════════════════════════════ -->
-  <div
-    data-testid="specs"
-    class="mx-4 mt-3 grid grid-cols-[2fr_1fr_1fr_1fr_1fr] divide-x divide-border rounded-lg border border-border bg-card/40 py-2"
-  >
-    <div class="flex flex-col items-center gap-1 px-2">
-      <span
-        class="h-3 text-[9px] leading-none font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.railway_model_field_category() || ' '}</span
-      >
-      <div class="flex h-4 items-center justify-center">
-        {#if editable}
-          <BadgePicker
-            value={localCategory || '—'}
-            options={categoryOptions}
-            onSelect={saveCategory}
-          />
-        {:else}
-          <span class="text-xs leading-none text-foreground">{model.category ?? '—'}</span>
-        {/if}
-      </div>
-    </div>
-
-    <div class="flex flex-col items-center gap-1 px-2">
-      <span
-        class="h-3 text-[9px] leading-none font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.railway_model_field_scale() || ' '}</span
-      >
-      <div class="flex h-4 items-center justify-center">
-        {#if editable}
-          <BadgePicker value={localScale || '—'} options={scaleOptions} onSelect={saveScale} />
-        {:else}
-          <span class="font-mono text-xs leading-none text-foreground">{model.scale ?? '—'}</span>
-        {/if}
-      </div>
-    </div>
-
-    <div class="flex flex-col items-center gap-1 px-2">
-      <span
-        class="h-3 text-[9px] leading-none font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.railway_model_field_era() || ' '}</span
-      >
-      <div class="flex h-4 items-center justify-center">
-        {#if editable}
-          <BadgePicker value={localEra || '—'} options={eraOptions} onSelect={saveEra} />
-        {:else}
-          <span class="font-mono text-xs leading-none text-foreground">{model.era ?? '—'}</span>
-        {/if}
-      </div>
-    </div>
-
-    <div class="flex flex-col items-center gap-1 px-2">
-      <span
-        class="h-3 text-[9px] leading-none font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.railway_model_field_delivery_date() || ' '}</span
-      >
-      <div class="flex h-4 items-center justify-center">
+{#snippet modelFacts()}
+  <dl class="mt-3 divide-y divide-border px-1 text-sm">
+    <div class="flex items-center justify-between gap-4 py-1.5">
+      <dt class="text-muted-foreground">{m.railway_model_field_delivery_date()}</dt>
+      <dd class="pr-1 text-right text-foreground">
         {#if editable}
           <InPlaceEdit
             value={localDeliveryDate}
@@ -353,29 +297,109 @@
             onSave={saveDeliveryDate}
           />
         {:else}
-          <span class="font-mono text-xs leading-none text-foreground"
-            >{model.delivery_date ?? '—'}</span
-          >
+          {model.delivery_date ?? '—'}
         {/if}
-      </div>
+      </dd>
     </div>
-
-    <div class="flex flex-col items-center gap-1 px-2">
-      <span
-        class="h-3 text-[9px] leading-none font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.railway_model_field_status() || ' '}</span
-      >
-      <div class="flex h-4 items-center justify-center">
-        <span class="text-xs leading-none text-foreground"
-          >{model.status === 'InCollection' ? 'In Collection' : model.status}</span
-        >
+    {#if availabilityLabel}
+      <div class="flex items-center justify-between gap-4 py-2.5">
+        <dt class="text-muted-foreground">{m.form_new_model_availability_status()}</dt>
+        <dd class="text-right text-foreground">{availabilityLabel}</dd>
       </div>
-    </div>
-  </div>
+    {/if}
+    {#if showStatus}
+      <div class="flex items-center justify-between gap-4 py-2.5">
+        <dt class="text-muted-foreground">{m.railway_model_field_status()}</dt>
+        <dd class="text-right text-foreground">
+          {model.status === 'InCollection'
+            ? m.collection_filter_status_active()
+            : m.railway_model_status_wishlist()}
+        </dd>
+      </div>
+    {/if}
+  </dl>
+{/snippet}
 
-  <!-- ═══ Tabs ══════════════════════════════════════════════════════════════ -->
-  <div data-testid="tabs-box" class="mx-4 mt-3 mb-4">
-    <RailwayModelTabsContainer {model} {editable} {onModelUpdated} {onError} {isWishlist} />
+<div
+  class="railway-model-card @container space-y-4 rounded-lg border border-border bg-card p-4 {className}"
+>
+  <RailwayModelImagePanel
+    {model}
+    {editable}
+    {imageVersion}
+    onBrowseImage={editable ? handleBrowseImage : undefined}
+    onImageDropped={editable ? handleImageDropped : undefined}
+    {onError}
+  />
+
+  <RailwayModelCardHeader
+    {model}
+    {editable}
+    onDescriptionSave={editable ? saveDescription : undefined}
+  />
+
+  <!-- The facts that identify a model at a glance; everything else is one step away -->
+  <dl
+    data-testid="specs"
+    class="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border py-3 @md:grid-cols-4"
+  >
+    <div class="min-w-0">
+      <dt class="text-xs text-muted-foreground">{m.railway_model_field_category()}</dt>
+      <dd class="text-sm text-foreground">
+        {#if editable}
+          <div class="-mx-1.5">
+            <BadgePicker
+              value={localCategory || '—'}
+              options={categoryOptions}
+              onSelect={saveCategory}
+            />
+          </div>
+        {:else}
+          {model.category ?? '—'}
+        {/if}
+      </dd>
+    </div>
+    <div class="min-w-0">
+      <dt class="text-xs text-muted-foreground">{m.railway_model_field_scale()}</dt>
+      <dd class="text-sm text-foreground">
+        {#if editable}
+          <div class="-mx-1.5">
+            <BadgePicker value={localScale || '—'} options={scaleOptions} onSelect={saveScale} />
+          </div>
+        {:else}
+          {model.scale ?? '—'}
+        {/if}
+      </dd>
+    </div>
+    <div class="min-w-0">
+      <dt class="text-xs text-muted-foreground">{m.railway_model_field_era()}</dt>
+      <dd class="text-sm text-foreground">
+        {#if editable}
+          <div class="-mx-1.5">
+            <BadgePicker value={localEra || '—'} options={eraOptions} onSelect={saveEra} />
+          </div>
+        {:else}
+          {model.era ?? '—'}
+        {/if}
+      </dd>
+    </div>
+    {#if model.power_method}
+      <div class="min-w-0">
+        <dt class="text-xs text-muted-foreground">{m.form_new_model_power_method()}</dt>
+        <dd class="py-0.5 text-sm text-foreground">{powerMethodLabel}</dd>
+      </div>
+    {/if}
+  </dl>
+
+  <div data-testid="tabs-box">
+    <RailwayModelTabsContainer
+      {model}
+      {editable}
+      {onModelUpdated}
+      {onError}
+      {isWishlist}
+      {modelFacts}
+    />
   </div>
 
   <!-- ═══ Crop dialogs ════════════════════════════════════════════════════ -->

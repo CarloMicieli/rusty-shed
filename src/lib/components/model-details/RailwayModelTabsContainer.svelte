@@ -12,6 +12,10 @@
   import { useRollingStockEditor } from './useRollingStockEditor.svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import { toaster } from '$lib/toaster';
+  import { Button } from '$lib/components/ui/button';
+
+  import type { Snippet } from 'svelte';
+  import type { InstalledParts } from './components/rolling-stock-unit-specs-form-state';
 
   interface _Props {
     model: RailwayModel;
@@ -20,9 +24,18 @@
     onError?: (error: string) => void;
     /** When true, hides collection-specific fields (e.g. Coupler Type). */
     isWishlist?: boolean;
+    /** Lesser facts about the model, shown under its description */
+    modelFacts?: Snippet;
   }
 
-  const { model, editable = false, onModelUpdated, onError, isWishlist = false }: _Props = $props();
+  const {
+    model,
+    editable = false,
+    onModelUpdated,
+    onError,
+    isWishlist = false,
+    modelFacts
+  }: _Props = $props();
 
   const currentLocale = getLocale() as Language;
 
@@ -61,6 +74,47 @@
   const isSingleUnit = $derived(localRollingStock.length === 1);
 
   let createDrawerOpen = $state(false);
+
+  let couplerNames = $state.raw<Record<string, string>>({});
+  let decoderNames = $state.raw<Record<string, string>>({});
+  const hasCoupler = $derived(localRollingStock.some((unit) => unit.currentCouplerId));
+  const hasDecoder = $derived(localRollingStock.some((unit) => unit.dcc_address));
+
+  // Names of the fitted parts are extras: without them the rest of the page still works.
+  $effect(() => {
+    if (!hasCoupler) return;
+    commands
+      .getCouplerTypes(null)
+      .then((types) => {
+        couplerNames = Object.fromEntries(
+          types.map((type) => [type.id, `${type.manufacturer} ${type.name}`])
+        );
+      })
+      .catch((err: unknown) => console.error('Failed to load coupler names:', err));
+  });
+
+  $effect(() => {
+    if (!hasDecoder) return;
+    commands
+      .getDigitalRollingStocks()
+      .then((vehicles) => {
+        decoderNames = Object.fromEntries(
+          vehicles.map((vehicle) => [
+            vehicle.owned_rolling_stock_id,
+            `${vehicle.decoder.manufacturer} ${vehicle.decoder.product_code}`
+          ])
+        );
+      })
+      .catch((err: unknown) => console.error('Failed to load decoder names:', err));
+  });
+
+  function installedParts(unit: RailwayModel['rolling_stock'][number]): InstalledParts {
+    return {
+      dccAddress: unit.dcc_address ?? null,
+      decoder: decoderNames[unit.ownedRollingStockId] ?? null,
+      coupler: unit.currentCouplerId ? (couplerNames[unit.currentCouplerId] ?? null) : null
+    };
+  }
 
   // Option lists for rolling stock fields
   const controlOptions: { id: string; label: string }[] = [
@@ -139,17 +193,18 @@
   <TabsList class="grid h-auto w-full grid-cols-2 rounded-lg border border-border bg-card p-1">
     <TabsTrigger
       value="details"
-      class="rounded-md text-xs text-muted-foreground transition-colors
-        data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none"
+      class="min-h-9 rounded-md text-sm text-muted-foreground transition-colors
+        data-[state=active]:bg-primary/10 data-[state=active]:text-[color:var(--primary-text,var(--primary))] data-[state=active]:shadow-none"
     >
       {m.railway_model_details()}
     </TabsTrigger>
     <TabsTrigger
       value="rolling-stock"
-      class="rounded-md text-xs text-muted-foreground transition-colors
-        data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none"
+      class="min-h-9 rounded-md text-sm text-muted-foreground transition-colors
+        data-[state=active]:bg-primary/10 data-[state=active]:text-[color:var(--primary-text,var(--primary))] data-[state=active]:shadow-none"
     >
       {m.rolling_stock_list()}
+      {#if localRollingStock.length > 1}({localRollingStock.length}){/if}
     </TabsTrigger>
   </TabsList>
 
@@ -162,6 +217,7 @@
       {editable}
       onSave={saveDetails}
     />
+    {@render modelFacts?.()}
   </TabsContent>
 
   <!-- ── Tab 2: Rolling Stock ───────────────────────────────────────────── -->
@@ -171,6 +227,7 @@
         {@const unit = localRollingStock[0]}
         <RollingStockSingleUnit
           {unit}
+          installed={installedParts(unit)}
           {editable}
           railwayModelId={model.id}
           formState={rs.formState.get(unit.id)}
@@ -196,6 +253,7 @@
       {:else}
         <RollingStockMultiUnit
           units={localRollingStock}
+          {installedParts}
           {editable}
           railwayModelId={model.id}
           rollingStockFormState={rs.formState}
@@ -225,30 +283,18 @@
 
       {#if editable}
         <div class="mt-4 flex justify-start">
-          <button
-            type="button"
-            class="variant-steampunk-lever flex items-center gap-2 rounded-sm border border-border bg-background px-3 py-1 text-[10px] font-bold tracking-widest text-muted-foreground uppercase transition-all hover:border-primary/50 hover:bg-primary/5 hover:text-primary active:scale-95"
-            onclick={() => {
-              createDrawerOpen = true;
-            }}
-          >
-            <Plus size={12} />
+          <Button variant="outline" size="sm" onclick={() => (createDrawerOpen = true)}>
+            <Plus aria-hidden="true" />
             {m.rolling_stock_add_more()}
-          </button>
+          </Button>
         </div>
       {/if}
     {:else if editable}
       <div class="rounded-lg border border-dashed border-border p-8 text-center">
-        <button
-          type="button"
-          class="variant-steampunk-lever flex items-center gap-2 rounded-sm border border-border bg-background px-3 py-1 text-[10px] font-bold tracking-widest text-muted-foreground uppercase transition-all hover:border-primary/50 hover:bg-primary/5 hover:text-primary active:scale-95"
-          onclick={() => {
-            createDrawerOpen = true;
-          }}
-        >
-          <Plus size={12} />
+        <Button variant="outline" size="sm" onclick={() => (createDrawerOpen = true)}>
+          <Plus aria-hidden="true" />
           {m.rolling_stock_add_cta()}
-        </button>
+        </Button>
       </div>
     {:else}
       <div class="rounded-lg border border-border bg-card/40 p-4">

@@ -33,6 +33,10 @@ vi.mock('$lib/paraglide/runtime.js', () => ({
 // NOTE: vi.mock is hoisted so we cannot reference top-level variables here.
 //       The factory must be fully self-contained — no external const references.
 vi.mock('$lib/paraglide/messages', () => ({
+  boolean_yes: () => 'Yes',
+  boolean_no: () => 'No',
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
   model_detail_control: () => 'Control',
   model_detail_interface: () => 'Interface',
   model_detail_length: () => 'Length',
@@ -113,6 +117,10 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  boolean_yes: () => 'Yes',
+  boolean_no: () => 'No',
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
   model_detail_control: () => 'Control',
   model_detail_interface: () => 'Interface',
   model_detail_length: () => 'Length',

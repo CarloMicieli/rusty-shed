@@ -95,6 +95,35 @@ vi.mock('$lib/paraglide/messages', () => ({
   railway_model_field_delivery_date: () => 'Delivery Date',
   form_new_model_delivery_date_placeholder: () => 'YYYY/QQ',
   railway_model_field_status: () => 'Status',
+  collection_filter_status_active: () => 'In Collection',
+  railway_model_status_wishlist: () => 'Wishlist',
+  form_new_model_power_method: () => 'Power Method',
+  form_new_model_availability_status: () => 'Availability Status',
+  constants_availability_status_announced: () => 'Announced',
+  constants_availability_status_available: () => 'Available',
+  constants_availability_status_cancelled: () => 'Cancelled',
+  constants_availability_status_discontinued: () => 'Discontinued',
+  app_loading: () => 'Loading...',
+  boolean_yes: () => 'Yes',
+  boolean_no: () => 'No',
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
+  digital_roster_decoder_label: () => 'Decoder',
+  digital_roster_table_address: () => 'DCC Address',
+  specs_drawer_field_body_material: () => 'Body Material',
+  specs_drawer_field_chassis_material: () => 'Chassis Material',
+  specs_drawer_field_flywheel: () => 'Flywheel',
+  specs_drawer_field_lighting: () => 'Lighting',
+  specs_drawer_field_sprung_buffers: () => 'Sprung Buffers',
+  collection_item_not_recorded: () => 'Not recorded',
+  vehicle_technical_details: () => 'Technical details',
+  vehicle_specs_recorded: ({ recorded, total }: { recorded: number; total: number }) =>
+    `${recorded} of ${total} recorded`,
+  vehicle_show_details: () => 'Show details',
+  vehicle_hide_details: () => 'Hide details',
+  vehicle_minimum_radius: () => 'Minimum radius',
+  vehicle_fitted_coupler: () => 'Fitted coupler',
+  vehicle_interior_lights: () => 'Interior lights',
   railway_model_field_details: () => 'Details',
   rolling_stock_field_length: () => 'Length',
   rolling_stock_field_close_couplers: () => 'Close Couplers',
@@ -346,6 +375,14 @@ describe('RailwayModelCard', () => {
       expect(img.classList.contains('object-contain')).toBe(true);
       expect(img.classList.contains('w-full')).toBe(true);
       expect(img.classList.contains('h-full')).toBe(true);
+    });
+
+    it('leaves the status out when the page shows it elsewhere', () => {
+      const { container } = render(RailwayModelCard, {
+        props: { model: mockModelSingleUnit, showStatus: false }
+      });
+      expect(container.textContent).not.toContain('In Collection');
+      expect(container.textContent).toContain('Delivery Date');
     });
 
     it('displays Wishlist status badge correctly', () => {

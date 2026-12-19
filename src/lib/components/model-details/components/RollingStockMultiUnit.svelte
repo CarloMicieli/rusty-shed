@@ -9,10 +9,14 @@
   import { untrack } from 'svelte';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
-  import type { RollingStockUnitSpecsFormState } from './rolling-stock-unit-specs-form-state';
+  import type {
+    InstalledParts,
+    RollingStockUnitSpecsFormState
+  } from './rolling-stock-unit-specs-form-state';
 
   interface Props {
     units: RollingStock[];
+    installedParts: (unit: RollingStock) => InstalledParts;
     editable: boolean;
     railwayModelId: RailwayModelId;
     rollingStockFormState: Map<string, RollingStockUnitSpecsFormState>;
@@ -42,6 +46,7 @@
 
   const {
     units,
+    installedParts,
     editable,
     railwayModelId,
     rollingStockFormState,
@@ -94,8 +99,8 @@
         >
           {#snippet extraActions()}
             <AccordionPrimitive.Trigger
-              class="flex items-center justify-center rounded-sm border border-border p-0.5 text-muted-foreground transition-colors outline-none hover:border-primary hover:text-primary"
-              aria-label={isOpen ? 'Collapse' : 'Expand'}
+              class="flex size-8 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors outline-none hover:border-primary hover:text-primary"
+              aria-label={isOpen ? m.vehicle_hide_details() : m.vehicle_show_details()}
             >
               <ChevronDown
                 class="h-4 w-4 transition-transform duration-300 {isOpen ? 'rotate-180' : ''}"
@@ -105,9 +110,10 @@
         </RollingStockListItemHeader>
       </AccordionPrimitive.Header>
 
-      <Accordion.Content class="px-4 pt-2.5 pb-4">
+      <Accordion.Content class="px-3 pt-3 pb-0">
         <RollingStockUnitSpecsGrid
           {unit}
+          installed={installedParts(unit)}
           {editable}
           {formState}
           {specLoaded}
@@ -119,7 +125,6 @@
           onSaveBoolSpec={(field, value) => onSaveBoolSpec(unit.id, field, value)}
           onSaveLength={(value) => onSaveLength(unit.id, value)}
           onSaveServiceLevel={(sl) => onSaveServiceLevel(unit.id, sl)}
-          liveryTruncate={true}
         />
       </Accordion.Content>
     </AccordionPrimitive.Item>

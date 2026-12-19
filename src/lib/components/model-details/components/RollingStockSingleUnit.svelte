@@ -5,10 +5,14 @@
   import * as m from '$lib/paraglide/messages';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
-  import type { RollingStockUnitSpecsFormState } from './rolling-stock-unit-specs-form-state';
+  import type {
+    InstalledParts,
+    RollingStockUnitSpecsFormState
+  } from './rolling-stock-unit-specs-form-state';
 
   interface Props {
     unit: RollingStock;
+    installed: InstalledParts;
     editable: boolean;
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
@@ -36,6 +40,7 @@
 
   const {
     unit,
+    installed,
     editable,
     formState,
     specLoaded,
@@ -78,9 +83,10 @@
     />
   </div>
 
-  <div class="p-4">
+  <div class="px-3 pt-3">
     <RollingStockUnitSpecsGrid
       {unit}
+      {installed}
       {editable}
       {formState}
       {specLoaded}

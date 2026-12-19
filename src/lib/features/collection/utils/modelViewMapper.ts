@@ -46,6 +46,7 @@ export function toRailwayModel(
     power_method: modelView.powerMethod,
     category: modelView.category,
     delivery_date: formatDeliveryDate(modelView.deliveryDate),
+    availability_status: modelView.availabilityStatus ?? null,
     description: modelView.description,
     descriptionLang: modelView.descriptionLang,
     details: modelView.details ?? null,
@@ -140,10 +141,11 @@ function transformOwnedRollingStock(
       livery: common?.livery ?? null,
       length_mm: common?.length_mm ?? null,
       control_type: owned.control ?? null,
-      dcc_interface: owned.digital?.interface ?? null,
+      dcc_interface: owned.digital?.interface ?? owned.dccInterface ?? null,
       coupling_type: common?.coupling_socket ?? null,
       close_couplers: common?.close_couplers ?? null,
-      digital_shunting: common?.digital_shunting ?? null
+      digital_shunting: common?.digital_shunting ?? null,
+      dcc_address: owned.digital?.dcc_address ?? null
     };
   });
 }

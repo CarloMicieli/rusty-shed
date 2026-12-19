@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { onMount } from 'svelte';
+  import { getContext, onMount } from 'svelte';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { commands } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
@@ -9,6 +10,10 @@
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import DetailBackLink from '$lib/components/DetailBackLink.svelte';
   import CollectionItemSidebar from '$lib/features/collection/components/CollectionItemSidebar.svelte';
+  import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
+  import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
+  import { Button } from '$lib/components/ui/button';
   import type {
     RailwayModelView,
     RailwayModelImageResponse,
@@ -28,6 +33,23 @@
 
   const displayModel = $derived(
     model ? toRailwayModel(model, collectionItem, imageResponse) : null
+  );
+
+  const dashboard = getDashboardContext();
+  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
+    'openLogMaintenanceDrawer'
+  );
+
+  /** Vehicles on the shelf: a preorder hasn't arrived and a sold one is someone else's to service */
+  const serviceableIds = $derived(
+    collectionItem &&
+      collectionItem.purchaseInfo?.kind !== 'preOrdered' &&
+      !isSoldItem(collectionItem.purchaseInfo, collectionItem.removedDate)
+      ? collectionItem.rollingStocks.map((vehicle) => vehicle.id)
+      : []
+  );
+  const dueCards = $derived(
+    dashboard.dueMaintenance.filter((card) => serviceableIds.includes(card.ownedRollingStockId))
   );
 
   async function loadData(options: { forceCollectionRefresh?: boolean } = {}) {
@@ -84,6 +106,7 @@
   }
 
   onMount(async () => {
+    void dashboard.loadDueMaintenance();
     try {
       await loadData();
     } catch (e) {
@@ -124,17 +147,32 @@
   </div>
 {:else if collectionItem}
   <div class="w-full max-w-full">
-    <!-- Back button -->
-    <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} class="mb-6" />
+    <div class="mb-4 flex items-center justify-between gap-4">
+      <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
+      {#if serviceableIds.length > 0 && dueCards.length === 0}
+        <Button variant="outline" onclick={() => openLogMaintenanceDrawer(serviceableIds[0])}>
+          <Wrench aria-hidden="true" />
+          {m.collection_panel_log_service()}
+        </Button>
+      {/if}
+    </div>
 
-    <!-- Two-panel layout -->
-    <div class="flex flex-col gap-6 lg:flex-row">
+    {#if dueCards.length > 0}
+      <div class="mb-4 space-y-2">
+        {#each dueCards as card (card.id)}
+          <ServiceDueNotice item={collectionItem} {card} onLogService={openLogMaintenanceDrawer} />
+        {/each}
+      </div>
+    {/if}
+
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
       <!-- Left panel: Railway model card -->
       <div class="min-w-0 flex-1">
         {#if displayModel}
           <RailwayModelCard
             model={displayModel}
             editable={true}
+            showStatus={false}
             onModelUpdated={handleModelUpdated}
           />
         {/if}
