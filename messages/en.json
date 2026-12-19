@@ -658,6 +658,7 @@
   "wishlist_item_loading": "Loading item details...",
   "wishlist_item_error": "Failed to load item",
   "wishlist_item_section_details": "Details",
+  "wishlist_item_section_in_list": "In your list",
   "wishlist_item_wishlist_name": "List name",
   "wishlist_item_status": "Status",
   "wishlist_item_purchased_price": "Purchased Price",

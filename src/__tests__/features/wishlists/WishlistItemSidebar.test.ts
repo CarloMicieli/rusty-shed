@@ -27,14 +27,14 @@ vi.mock('$lib/toaster', () => ({
 }));
 
 vi.mock('$lib/paraglide/messages.js', () => ({
-  wishlist_item_section_details: () => 'Wish List Details',
+  wishlist_item_section_in_list: () => 'In your list',
+  purchase_dialog_submit: () => 'Record purchase',
   wishlist_item_wishlist_name: () => 'List',
   wishlist_field_priority: () => 'Priority',
   wishlist_item_status: () => 'Status',
   wishlist_field_desired_price: () => 'Desired Price',
   wishlist_item_price_not_set: () => 'Not set',
   wishlist_item_purchased_price: () => 'Purchased Price',
-  wishlist_item_section_personal_context: () => 'Personal Context',
   wishlist_item_added_date: () => 'Added',
   wishlist_item_notes: () => 'Notes',
   wishlist_priority_low: () => 'Low',
@@ -323,5 +323,20 @@ describe('WishlistItemSidebar — US4 Added Date calendar', () => {
     const btn = screen.getByRole('button', { name: /Edit Added/i });
     // Date is present in the button
     expect(btn.textContent?.trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe('WishlistItemSidebar — recording a purchase', () => {
+  it('offers it while the model is still to buy', async () => {
+    const user = userEvent.setup();
+    const onPurchase = vi.fn();
+    renderSidebar({ ...baseItem, status: 'ON_ORDER' }, { onPurchase });
+    await user.click(screen.getByRole('button', { name: 'Record purchase' }));
+    expect(onPurchase).toHaveBeenCalledOnce();
+  });
+
+  it.each(['PURCHASED', 'IGNORED'] as const)('hides it once the model is %s', (status) => {
+    renderSidebar({ ...baseItem, status }, { onPurchase: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Record purchase' })).toBeNull();
   });
 });

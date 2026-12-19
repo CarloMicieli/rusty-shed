@@ -1,8 +1,8 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { commands } from '$lib/bindings';
-  import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
@@ -12,7 +12,6 @@
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import WishlistItemSidebar from '$lib/features/wishlists/components/WishlistItemSidebar.svelte';
   import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.svelte';
-  import { Button } from '$lib/components';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
   import type {
     RailwayModelView,
@@ -42,6 +41,10 @@
   const backQuery = $derived.by(() => {
     return backView ? { view: backView } : undefined;
   });
+
+  // Wide windows have room for the panel beside the model; on phones it goes inside the card,
+  // after the name and main facts
+  const isWide = new MediaQuery('min-width: 1024px');
 
   const displayModel = $derived(model ? toRailwayModel(model, null, imageResponse) : null);
 
@@ -128,6 +131,24 @@
   </title>
 </svelte:head>
 
+{#snippet panel(className?: string)}
+  {#if wishlistItem}
+    <WishlistItemSidebar
+      item={wishlistItem}
+      {wishlistId}
+      {wishlistName}
+      defaultCurrency={settingsState.settings.currency as Currency}
+      onUpdate={handleSidebarUpdated}
+      onPurchase={() => (purchaseDialogOpen = true)}
+      class={className}
+    />
+  {/if}
+{/snippet}
+
+{#snippet panelInCard()}
+  {@render panel('rounded-none border-0 border-b p-0 pb-2')}
+{/snippet}
+
 {#if loading}
   <div class="flex h-64 items-center justify-center">
     <div class="flex flex-col items-center gap-3">
@@ -150,44 +171,29 @@
   </div>
 {:else if wishlistItem}
   <div class="w-full max-w-full">
-    <!-- Back button -->
     <DetailBackLink
       path="/wishlists"
       ariaLabel={m.wishlist_item_back()}
       query={backQuery}
-      class="mb-6"
+      class="mb-4"
     />
 
-    <!-- Two-panel layout -->
-    <div class="flex flex-col gap-6 lg:flex-row">
-      <!-- Left panel: Railway model card -->
-      <div class="min-w-0 flex-1">
-        {#if displayModel}
+    <div class="flex items-start gap-4">
+      {#if displayModel}
+        <div class="min-w-0 flex-1">
           <RailwayModelCard
             model={displayModel}
             editable={true}
             isWishlist={true}
+            showStatus={false}
             onModelUpdated={handleModelUpdated}
+            beforeDetails={isWide.current ? undefined : panelInCard}
           />
-        {/if}
-      </div>
-
-      <!-- Right panel: Sidebar -->
-      <div class="flex w-full shrink-0 flex-col gap-4 lg:w-80">
-        <WishlistItemSidebar
-          item={wishlistItem}
-          {wishlistId}
-          {wishlistName}
-          defaultCurrency={settingsState.settings.currency as Currency}
-          onUpdate={handleSidebarUpdated}
-        />
-        {#if wishlistItem.status === 'WANTED' || wishlistItem.status === 'ON_ORDER'}
-          <Button variant="default" class="w-full" onclick={() => (purchaseDialogOpen = true)}>
-            <ShoppingCart class="h-4 w-4" />
-            {m.purchase_dialog_submit()}
-          </Button>
-        {/if}
-      </div>
+        </div>
+      {/if}
+      {#if isWide.current || !displayModel}
+        <div class="w-full shrink-0 lg:w-80">{@render panel()}</div>
+      {/if}
     </div>
   </div>
 
@@ -197,6 +203,9 @@
       {wishlistId}
       wishlistItemId={itemId}
       itemName={model?.description ?? itemId}
+      initialPriceAmount={wishlistItem.desiredPrice
+        ? Number(wishlistItem.desiredPrice.amount)
+        : null}
       onClose={() => (purchaseDialogOpen = false)}
       onSuccess={handlePurchaseSuccess}
     />

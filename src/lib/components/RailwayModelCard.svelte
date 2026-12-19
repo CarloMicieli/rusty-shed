@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { RailwayModel } from '$lib/types/railway-model';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
@@ -34,6 +35,8 @@
 
     /** When true, hides collection-only fields like Coupler Type. */
     isWishlist?: boolean;
+    /** Shown after the main facts, before the detail tabs */
+    beforeDetails?: Snippet;
 
     /** Set to false where the page already shows the status elsewhere */
     showStatus?: boolean;
@@ -47,6 +50,7 @@
     onError,
     onModelUpdated,
     isWishlist = false,
+    beforeDetails,
     showStatus = true
   }: RailwayModelCardProps = $props();
 
@@ -390,6 +394,8 @@
       </div>
     {/if}
   </dl>
+
+  {@render beforeDetails?.()}
 
   <div data-testid="tabs-box">
     <RailwayModelTabsContainer
