@@ -2,7 +2,7 @@
   import type { RollingStock } from '$lib/types/railway-model';
   import type { RollingStockCategory } from '$lib/bindings';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
-  import { CATEGORY_OPTIONS, getSubcategoryOptions } from './constants';
+  import { getCategoryOptions, getSubcategoryOptions } from './constants';
   import type { RollingStockUnitSpecsFormState } from './rolling-stock-unit-specs-form-state';
 
   interface Props {
@@ -24,7 +24,7 @@
   <div class="flex items-center gap-1">
     <BadgePicker
       value={formState?.category ?? unit.category ?? ''}
-      options={CATEGORY_OPTIONS}
+      options={getCategoryOptions()}
       onSelect={onSaveCategory}
     />
     {#if subcategoryOpts.length > 0}
@@ -42,7 +42,9 @@
   </div>
 {:else}
   {@const catLabel =
-    CATEGORY_OPTIONS.find((o) => o.id === unit.category)?.label ?? unit.rolling_stock_type ?? ''}
+    getCategoryOptions().find((o) => o.id === unit.category)?.label ??
+    unit.rolling_stock_type ??
+    ''}
   {@const subcatOpts = getSubcategoryOptions(unit.category as RollingStockCategory | null)}
   {@const subcatLabel = subcatOpts.find((o) => o.id === unit.subcategory)?.label ?? null}
   <div class="flex items-center">

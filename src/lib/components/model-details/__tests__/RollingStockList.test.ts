@@ -14,6 +14,14 @@ vi.mock('$lib/bindings', () => ({
 
 // Mock paraglide messages
 vi.mock('$lib/paraglide/messages.js', () => ({
+  constants_rolling_stock_categories_locomotive: () => 'Locomotive',
+  constants_rolling_stock_categories_freight_car: () => 'Freight Car',
+  constants_rolling_stock_categories_passenger_car: () => 'Passenger Car',
+  constants_rolling_stock_categories_electric_multiple_unit: () => 'Electric Multiple Unit',
+  constants_rolling_stock_categories_railcar: () => 'Railcar',
+  constants_locomotive_types_steam_locomotive: () => 'Steam Locomotive',
+  constants_locomotive_types_diesel_locomotive: () => 'Diesel Locomotive',
+  constants_locomotive_types_electric_locomotive: () => 'Electric Locomotive',
   model_detail_control: () => 'Control',
   model_detail_interface: () => 'Interface',
   model_detail_length: () => 'Length',

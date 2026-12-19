@@ -326,6 +326,16 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
             has_update = true;
         }
 
+        if let Some(value) = map.get("minimum_radius") {
+            if has_update {
+                query.push(", ");
+            }
+            query
+                .push("technical_minimum_radius_mm = ")
+                .push_bind(parse_patch_millimeters("minimum_radius", value)?);
+            has_update = true;
+        }
+
         if !has_update {
             return Ok(());
         }
@@ -375,24 +385,7 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         }
 
         if let Some(value) = map.get("dcc_length_mm") {
-            let length_mm = if value.is_null() {
-                None
-            } else {
-                let parsed = match value {
-                    serde_json::Value::Number(number) => number.as_f64(),
-                    serde_json::Value::String(text) => text.parse::<f64>().ok(),
-                    _ => None,
-                };
-                let parsed = parsed.ok_or_else(|| {
-                    DomainError::validation("dcc_length_mm must be a finite number".to_string())
-                })?;
-                if !parsed.is_finite() || parsed < 0.0 {
-                    return Err(DomainError::validation(
-                        "dcc_length_mm must be non-negative and finite".to_string(),
-                    ));
-                }
-                Some(parsed)
-            };
+            let length_mm = parse_patch_millimeters("dcc_length_mm", value)?;
 
             if has_update {
                 query.push(", ");
@@ -1503,6 +1496,27 @@ impl RailwayModelUowExt for SqliteUnitOfWork {
     }
 }
 
+/// Read an optional millimeters value from a rolling stock patch; `null` clears the column.
+fn parse_patch_millimeters(
+    field: &str,
+    value: &serde_json::Value,
+) -> Result<Option<f64>, DomainError> {
+    let parsed = match value {
+        serde_json::Value::Null => return Ok(None),
+        serde_json::Value::Number(number) => number.as_f64(),
+        serde_json::Value::String(text) => text.parse::<f64>().ok(),
+        _ => None,
+    };
+    let parsed = parsed
+        .ok_or_else(|| DomainError::validation(format!("{field} must be a finite number")))?;
+    if !parsed.is_finite() || parsed < 0.0 {
+        return Err(DomainError::validation(format!(
+            "{field} must be non-negative and finite"
+        )));
+    }
+    Ok(Some(parsed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2261,6 +2275,59 @@ mod tests {
 
         let is_dummy: i64 = row.get("is_dummy");
         assert_eq!(is_dummy, 1, "is_dummy should be persisted as 1 (true)");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn it_should_set_keep_and_clear_minimum_radius_through_spec_patch(
+        pool: sqlx::SqlitePool,
+    ) {
+        let railway_model_id =
+            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let rs_id = RollingStockId::default();
+        SqliteRailwayModelRepository::new(&mut conn)
+            .insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
+            .await
+            .expect("should insert rolling stock");
+
+        let radius = Radius::from_millimeters(dec!(420.5)).expect("radius should be valid");
+        let steps = [
+            (
+                serde_json::json!({
+                    "series_code": "SC",
+                    "flywheel_fitted": "YES",
+                    "minimum_radius": radius.value().quantity(),
+                }),
+                Some(420.5),
+            ),
+            (
+                serde_json::json!({ "series_code": "SC", "flywheel_fitted": "NO" }),
+                Some(420.5),
+            ),
+            (
+                serde_json::json!({ "series_code": "SC", "flywheel_fitted": "NO", "minimum_radius": null }),
+                None,
+            ),
+        ];
+
+        for (patch, expected) in steps {
+            SqliteRailwayModelRepository::new(&mut conn)
+                .update_rolling_stock_from_patch(&rs_id, &patch)
+                .await
+                .expect("should apply patch");
+
+            let stored: Option<f64> = sqlx::query_scalar(
+                "SELECT technical_minimum_radius_mm FROM rolling_stocks WHERE id = ?1",
+            )
+            .bind(&rs_id)
+            .fetch_one(&mut *conn)
+            .await
+            .expect("should fetch updated row");
+            assert_eq!(stored, expected, "after patch {patch}");
+        }
     }
 
     #[sqlx::test(

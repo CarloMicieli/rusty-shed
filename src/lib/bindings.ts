@@ -6661,6 +6661,8 @@ export type UpdateRollingStockSpecificationsArgs_Deserialize = {
 	closeCouplers?: boolean | null,
 	digitalShunting?: boolean | null,
 	isDummy?: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius?: number | null,
 };
 
 /**
@@ -6692,6 +6694,8 @@ export type UpdateRollingStockSpecificationsArgs_Serialize = {
 	closeCouplers: boolean | null,
 	digitalShunting: boolean | null,
 	isDummy: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius: number | null,
 };
 
 /**  Arguments for changing the subcategory (type field) of a rolling stock unit. */

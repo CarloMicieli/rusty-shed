@@ -249,7 +249,8 @@ export function useRollingStockEditor(
       couplingSocket: form.couplingSocket || null,
       closeCouplers: form.closeCouplers,
       digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy
+      isDummy: form.isDummy,
+      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
     });
 
     await onModelUpdated();
@@ -286,7 +287,8 @@ export function useRollingStockEditor(
       couplingSocket: form.couplingSocket || null,
       closeCouplers: form.closeCouplers,
       digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy
+      isDummy: form.isDummy,
+      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
     });
 
     await onModelUpdated();

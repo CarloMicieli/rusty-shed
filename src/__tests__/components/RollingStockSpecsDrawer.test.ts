@@ -20,6 +20,11 @@ vi.mock('$lib/bindings', () => ({
 // ── Mock Paraglide messages ──────────────────────────────────────────────────
 // NOTE: vi.mock is hoisted so factories must be fully self-contained.
 vi.mock('$lib/paraglide/messages', () => ({
+  specs_drawer_field_headlights: () => 'Headlights',
+  specs_drawer_field_coupler_type: () => 'Coupler type',
+  specs_drawer_select_socket_first: () => 'Select a socket first…',
+  vehicle_interior_lights: () => 'Interior lights',
+  vehicle_minimum_radius: () => 'Minimum radius',
   boolean_not_applicable: () => 'Not Applicable',
   boolean_not_applicable_short: () => 'N/A',
   model_detail_chassis_plastic: () => 'Plastic',
@@ -83,6 +88,11 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  specs_drawer_field_headlights: () => 'Headlights',
+  specs_drawer_field_coupler_type: () => 'Coupler type',
+  specs_drawer_select_socket_first: () => 'Select a socket first…',
+  vehicle_interior_lights: () => 'Interior lights',
+  vehicle_minimum_radius: () => 'Minimum radius',
   boolean_not_applicable: () => 'Not Applicable',
   boolean_not_applicable_short: () => 'N/A',
   model_detail_chassis_plastic: () => 'Plastic',
@@ -417,6 +427,62 @@ describe('RollingStockSpecsDrawer', () => {
       // Entered values should be preserved in the form
       const stillVisible = container.querySelector('#proto-series-code') as HTMLInputElement;
       expect(stillVisible?.value).toBe('E.646');
+    });
+  });
+
+  describe('Minimum radius', () => {
+    async function openAndSave(stored: string | null, typed: string | null) {
+      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.getRailwayModelById).mockResolvedValue({
+        ...mockRailwayModelView,
+        rollingStock: [
+          {
+            locomotive: {
+              ...mockLocomotive,
+              technical_specifications: {
+                ...mockLocomotive.technical_specifications,
+                minimum_radius: stored
+              }
+            }
+          }
+        ]
+      } as never);
+      render(RollingStockSpecsDrawer, {
+        props: {
+          open: true,
+          railwayModelId: RAILWAY_MODEL_ID,
+          rollingStockId: ROLLING_STOCK_ID,
+          ownedRollingStockId: 'owned-rs-1',
+          onClose: vi.fn()
+        }
+      });
+      const seriesCode = await screen.findByDisplayValue('E.656');
+
+      if (typed === null) {
+        await fireEvent.input(seriesCode, { target: { value: 'E.646' } });
+      } else {
+        await fireEvent.click(screen.getByRole('button', { name: 'Technical' }));
+        await fireEvent.input(await screen.findByLabelText('Minimum radius (mm)'), {
+          target: { value: typed }
+        });
+      }
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(commands.updateRollingStockSpecifications).toHaveBeenCalledTimes(1);
+      });
+      return vi.mocked(commands.updateRollingStockSpecifications).mock.calls[0][0].minimumRadius;
+    }
+
+    it('saves the value typed in', async () => {
+      expect(await openAndSave(null, '360')).toBe(360);
+    });
+
+    it('keeps the stored value when another field changes', async () => {
+      expect(await openAndSave('420.5', null)).toBe(420.5);
+    });
+
+    it('clears the stored value when the field is emptied', async () => {
+      expect(await openAndSave('420.5', '')).toBeNull();
     });
   });
 

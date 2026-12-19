@@ -20,8 +20,9 @@
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter, FormSelect } from '$lib/components/drawer';
   import {
-    CONTROL_OPTIONS,
     DCC_INTERFACE_OPTIONS,
+    getCategoryOptions,
+    getControlOptions,
     getSubcategoryOptions
   } from '$lib/components/model-details/components/constants';
   import { superForm } from 'sveltekit-superforms';
@@ -70,6 +71,7 @@
       lights: 'NOT_APPLICABLE' as FeatureFlag,
       digitalShunting: 'NOT_APPLICABLE' as FeatureFlag,
       lengthMm: null as number | null,
+      minimumRadius: null as number | null,
       selectedCouplerTypeId: null as string | null,
       isDummy: 'NOT_APPLICABLE' as FeatureFlag
     };
@@ -192,19 +194,19 @@
   // ── Option lists ─────────────────────────────────────────────────────────────
   const bodyShellOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const chassisOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const couplingSocketOptions = [
     { value: '', label: '—' },
-    { value: 'NONE', label: 'None' },
+    { value: 'NONE', label: m.model_detail_coupler_none() },
     { value: 'NEM_355', label: 'NEM 355' },
     { value: 'NEM_356', label: 'NEM 356' },
     { value: 'NEM_357', label: 'NEM 357' },
@@ -224,16 +226,12 @@
 
   const controlOptions = [
     { value: '', label: '—' },
-    ...CONTROL_OPTIONS.filter((o) => o.id !== '').map((o) => ({ value: o.id, label: o.label }))
+    ...getControlOptions()
+      .filter((o) => o.id !== '')
+      .map((o) => ({ value: o.id, label: o.label }))
   ] as const;
 
-  const categoryOptions = [
-    { value: 'LOCOMOTIVE', label: 'Locomotive' },
-    { value: 'ELECTRIC_MULTIPLE_UNIT', label: 'Electric Multiple Unit' },
-    { value: 'PASSENGER_CAR', label: 'Passenger Car' },
-    { value: 'FREIGHT_CAR', label: 'Freight Car' },
-    { value: 'RAILCAR', label: 'Railcar' }
-  ] as const;
+  const categoryOptions = getCategoryOptions().map((o) => ({ value: o.id, label: o.label }));
 
   // ── Prototype autofill ────────────────────────────────────────────────────────
   function handlePrototypeSelect(p: PrototypeView) {
@@ -297,6 +295,7 @@
         $form.interiorLights !== 'NOT_APPLICABLE' ||
         $form.lights !== 'NOT_APPLICABLE' ||
         $form.digitalShunting !== 'NOT_APPLICABLE' ||
+        ($form.minimumRadius ?? null) !== null ||
         $form.series;
 
       if (hasExtendedSpecs) {
@@ -330,7 +329,8 @@
             : null,
           digitalShunting:
             $form.digitalShunting === 'YES' ? true : $form.digitalShunting === 'NO' ? false : null,
-          isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null
+          isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
+          minimumRadius: ($form.minimumRadius as number | null) ?? null
         });
       }
 
@@ -397,7 +397,7 @@
         <FormSelect
           id="create-category"
           label={m.rolling_stock_field_category()}
-          options={[...categoryOptions]}
+          options={categoryOptions}
           bind:value={$form.category}
           placeholder={m.rolling_stock_select_category()}
           required
@@ -446,6 +446,7 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        bind:minimumRadius={$form.minimumRadius}
         {bodyShellOptions}
         {chassisOptions}
         controlOptions={[...controlOptions]}

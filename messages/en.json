@@ -1661,5 +1661,22 @@
   "railway_model_status_wishlist": "Wishlist",
   "model_service_due_title": "Service due",
   "boolean_not_applicable": "Not Applicable",
-  "boolean_not_applicable_short": "N/A"
+  "boolean_not_applicable_short": "N/A",
+  "constants_rolling_stock_categories_locomotive": "Locomotive",
+  "constants_rolling_stock_categories_freight_car": "Freight car",
+  "constants_rolling_stock_categories_passenger_car": "Passenger car",
+  "constants_rolling_stock_categories_electric_multiple_unit": "Electric multiple unit",
+  "constants_rolling_stock_categories_railcar": "Railcar",
+  "constants_railcar_types_power_car": "Power car",
+  "constants_railcar_types_trailer_car": "Trailer car",
+  "constants_railcar_types_trailer_baggage_car": "Trailer baggage car",
+  "constants_service_levels_first": "1st class",
+  "constants_service_levels_second": "2nd class",
+  "constants_service_levels_third": "3rd class",
+  "constants_service_levels_first_second": "1st/2nd class",
+  "constants_service_levels_second_third": "2nd/3rd class",
+  "constants_service_levels_first_second_third": "1st/2nd/3rd class",
+  "specs_drawer_field_headlights": "Headlights",
+  "specs_drawer_field_coupler_type": "Coupler type",
+  "specs_drawer_select_socket_first": "Select a socket first…"
 }

@@ -29,6 +29,7 @@ export const rollingStockSpecsSchema = z.object({
   digitalShunting: featureFlagSchema.default('NOT_APPLICABLE'),
   selectedCouplerTypeId: z.string().nullable().default(null),
   lengthMm: z.number().nullable().default(null),
+  minimumRadius: z.number().nonnegative().nullable().default(null),
   isDummy: featureFlagSchema.default('NOT_APPLICABLE')
 });
 

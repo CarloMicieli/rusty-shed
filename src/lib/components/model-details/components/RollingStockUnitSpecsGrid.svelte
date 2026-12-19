@@ -6,7 +6,7 @@
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import FeatureFlagSwitch from '$lib/components/FeatureFlagSwitch.svelte';
   import * as m from '$lib/paraglide/messages';
-  import { SERVICE_LEVEL_OPTIONS } from './constants';
+  import { getServiceLevelOptions } from './constants';
   import type {
     InstalledParts,
     RollingStockUnitSpecsFormState
@@ -176,7 +176,7 @@
 {#snippet serviceLevel()}
   <BadgePicker
     value={formState?.serviceLevel ?? ''}
-    options={SERVICE_LEVEL_OPTIONS}
+    options={getServiceLevelOptions()}
     onSelect={onSaveServiceLevel}
   />
 {/snippet}
