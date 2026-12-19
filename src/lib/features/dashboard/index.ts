@@ -17,7 +17,4 @@ export {
 
 // Components
 export { default as DashboardCharts } from './components/DashboardCharts.svelte';
-export { default as StatsCard } from './components/StatsCard.svelte';
 export { default as RecentItemCard } from './components/RecentItemCard.svelte';
-export { default as ModelCard } from './components/ModelCard.svelte';
-export { default as PurchaseGroupCard } from './components/PurchaseGroupCard.svelte';
