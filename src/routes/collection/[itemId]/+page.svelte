@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import { getContext, onMount } from 'svelte';
+  import { getContext, onMount, untrack } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { commands } from '$lib/bindings';
@@ -10,6 +10,7 @@
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import DetailBackLink from '$lib/components/DetailBackLink.svelte';
   import CollectionItemSidebar from '$lib/features/collection/components/CollectionItemSidebar.svelte';
+  import ServiceHistory from '$lib/features/collection/components/ServiceHistory.svelte';
   import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
   import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
@@ -18,7 +19,8 @@
     RailwayModelView,
     RailwayModelImageResponse,
     SellerView,
-    CollectionItemView
+    CollectionItemView,
+    MaintenanceCardView
   } from '$lib/bindings';
 
   const itemId = `trn:collection-item:${$page.params.itemId}`;
@@ -51,6 +53,32 @@
   const dueCards = $derived(
     dashboard.dueMaintenance.filter((card) => serviceableIds.includes(card.ownedRollingStockId))
   );
+
+  let serviceCards = $state.raw<MaintenanceCardView[]>([]);
+  let serviceHistoryFailed = $state(false);
+  let serviceHistoryRequest = 0;
+
+  /** A sold model keeps its past services, but an empty history would be of no use there */
+  const showServiceHistory = $derived(serviceableIds.length > 0 || serviceCards.length > 0);
+
+  async function loadServiceHistory() {
+    const request = ++serviceHistoryRequest;
+    try {
+      const cards = await commands.getCollectionItemMaintenance(itemId);
+      if (request !== serviceHistoryRequest) return;
+      serviceCards = cards;
+      serviceHistoryFailed = false;
+    } catch {
+      if (request === serviceHistoryRequest) serviceHistoryFailed = true;
+    }
+  }
+
+  // The layout reloads the due list after a service is logged, from here or from the Add menu,
+  // so a new list is the signal that the history may have changed too
+  $effect(() => {
+    void dashboard.dueMaintenance;
+    untrack(() => void loadServiceHistory());
+  });
 
   async function loadData(options: { forceCollectionRefresh?: boolean } = {}) {
     const { forceCollectionRefresh = false } = options;
@@ -179,7 +207,16 @@
       </div>
 
       <!-- Right panel: Sidebar -->
-      <CollectionItemSidebar item={collectionItem} {seller} onItemUpdated={handleModelUpdated} />
+      <div class="w-full shrink-0 space-y-4 lg:w-80">
+        <CollectionItemSidebar item={collectionItem} {seller} onItemUpdated={handleModelUpdated} />
+        {#if showServiceHistory}
+          <ServiceHistory
+            item={collectionItem}
+            cards={serviceCards}
+            failed={serviceHistoryFailed}
+          />
+        {/if}
+      </div>
     </div>
   </div>
 {/if}

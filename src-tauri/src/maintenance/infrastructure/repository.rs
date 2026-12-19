@@ -1,4 +1,4 @@
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
@@ -12,6 +12,7 @@ use crate::maintenance::domain::read_models::{
 use crate::maintenance::domain::{MaintenanceCard, MaintenanceEventId};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
 use crate::maintenance::infrastructure::database;
+use crate::maintenance::infrastructure::entities::MaintenanceCardWithDisplayInfoRow;
 use async_trait::async_trait;
 use sqlx::SqliteConnection;
 
@@ -44,11 +45,46 @@ async fn load_domain_events_for_card(
         .collect()
 }
 
+/// Build the view of a card from its row, loading its event history (most recent first).
+async fn load_card_view(
+    executor: &mut SqliteConnection,
+    r: MaintenanceCardWithDisplayInfoRow,
+) -> Result<MaintenanceCardView, DomainError> {
+    let event_rows = database::load_events_for_card(executor, r.id.as_ref())
+        .await
+        .with_domain_context("Error listing maintenance events for view")?;
+
+    let events = map_event_rows_to_views(event_rows)?;
+
+    let display_info = if r.manufacturer_name.is_some()
+        || r.product_code.is_some()
+        || r.series_code.is_some()
+        || r.road_number.is_some()
+    {
+        Some(RollingStockDisplayInfo {
+            manufacturer_name: r.manufacturer_name,
+            product_code: r.product_code,
+            series_code: r.series_code,
+            road_number: r.road_number,
+            rolling_stock_category: r.rolling_stock_category,
+        })
+    } else {
+        None
+    };
+
+    Ok(MaintenanceCardView {
+        id: r.id,
+        owned_rolling_stock_id: r.owned_rolling_stock_id,
+        last_maintenance_date: r.last_maintenance_date,
+        next_maintenance_date: r.next_maintenance_date,
+        events,
+        display_info,
+    })
+}
+
 /// Convert a slice of [`MaintenanceEventRow`]s into [`MaintenanceCardEventView`]s.
 ///
-/// Extracted to de-duplicate the identical mapping block used by both
-/// [`find_view_by_id`](SqliteMaintenanceRepository::find_view_by_id) and
-/// [`list_due_card_views`](SqliteMaintenanceRepository::list_due_card_views).
+/// Used by [`load_card_view`].
 fn map_event_rows_to_views(
     rows: Vec<crate::maintenance::infrastructure::entities::MaintenanceEventRow>,
 ) -> Result<Vec<MaintenanceCardEventView>, DomainError> {
@@ -151,43 +187,10 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
             .await
             .with_domain_context("Error fetching maintenance card by id for view")?;
 
-        let maybe = match row {
-            Some(r) => {
-                let event_rows = database::load_events_for_card(&mut *self.executor, r.id.as_ref())
-                    .await
-                    .with_domain_context("Error listing maintenance events for view")?;
-
-                let events = map_event_rows_to_views(event_rows)?;
-
-                let display_info = if r.manufacturer_name.is_some()
-                    || r.product_code.is_some()
-                    || r.series_code.is_some()
-                    || r.road_number.is_some()
-                {
-                    Some(RollingStockDisplayInfo {
-                        manufacturer_name: r.manufacturer_name,
-                        product_code: r.product_code,
-                        series_code: r.series_code,
-                        road_number: r.road_number,
-                        rolling_stock_category: r.rolling_stock_category,
-                    })
-                } else {
-                    None
-                };
-
-                Some(MaintenanceCardView {
-                    id: r.id,
-                    owned_rolling_stock_id: r.owned_rolling_stock_id,
-                    last_maintenance_date: r.last_maintenance_date,
-                    next_maintenance_date: r.next_maintenance_date,
-                    events,
-                    display_info,
-                })
-            }
-            None => None,
-        };
-
-        Ok(maybe)
+        match row {
+            Some(r) => Ok(Some(load_card_view(&mut *self.executor, r).await?)),
+            None => Ok(None),
+        }
     }
 
     /// Persist changes for a maintenance card by consuming its pending domain events.
@@ -347,36 +350,27 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
         let mut views = Vec::with_capacity(rows.len());
 
         for r in rows {
-            let event_rows = database::load_events_for_card(&mut *self.executor, r.id.as_ref())
+            views.push(load_card_view(&mut *self.executor, r).await?);
+        }
+
+        Ok(views)
+    }
+
+    /// Return the view models of all the cards that belong to a collection item.
+    async fn list_card_views_by_collection_item_id(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Vec<MaintenanceCardView>, DomainError> {
+        let trn = collection_item_id.to_string();
+        let rows =
+            database::find_maintenance_card_views_by_collection_item_id(&mut *self.executor, &trn)
                 .await
-                .with_domain_context("Error listing maintenance events for view")?;
+                .with_domain_context("Error fetching maintenance cards by collection item")?;
 
-            let events = map_event_rows_to_views(event_rows)?;
+        let mut views = Vec::with_capacity(rows.len());
 
-            let display_info = if r.manufacturer_name.is_some()
-                || r.product_code.is_some()
-                || r.series_code.is_some()
-                || r.road_number.is_some()
-            {
-                Some(RollingStockDisplayInfo {
-                    manufacturer_name: r.manufacturer_name,
-                    product_code: r.product_code,
-                    series_code: r.series_code,
-                    road_number: r.road_number,
-                    rolling_stock_category: r.rolling_stock_category,
-                })
-            } else {
-                None
-            };
-
-            views.push(MaintenanceCardView {
-                id: r.id,
-                owned_rolling_stock_id: r.owned_rolling_stock_id,
-                last_maintenance_date: r.last_maintenance_date,
-                next_maintenance_date: r.next_maintenance_date,
-                events,
-                display_info,
-            });
+        for r in rows {
+            views.push(load_card_view(&mut *self.executor, r).await?);
         }
 
         Ok(views)
@@ -396,7 +390,7 @@ mod tests {
     use sqlx::SqlitePool;
     use uuid::Uuid;
 
-    use crate::collecting::domain::OwnedRollingStockId;
+    use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::maintenance::domain::MaintenanceCard;
     use crate::maintenance::domain::MaintenanceCardId;
@@ -761,6 +755,42 @@ mod tests {
             Some("60100"),
             "product_code should match fixture"
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_list_card_views_by_collection_item_id(pool: SqlitePool) {
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("should create unit of work");
+        let mut repo = unit_of_work.maintenance_repository();
+
+        let item_id =
+            CollectionItemId::try_from("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+                .expect("should parse collection item id");
+        let views = repo
+            .list_card_views_by_collection_item_id(&item_id)
+            .await
+            .expect("should list cards");
+
+        assert_eq!(views.len(), 1);
+        let dates: Vec<String> = views[0]
+            .events
+            .iter()
+            .map(|e| e.date_performed.to_string())
+            .collect();
+        assert_eq!(dates, ["2025-03-01", "2025-01-01"], "most recent first");
+
+        let other_id =
+            CollectionItemId::try_from("trn:collection-item:00000000-0000-4000-8000-000000000000")
+                .expect("should parse collection item id");
+        let views = repo
+            .list_card_views_by_collection_item_id(&other_id)
+            .await
+            .expect("should list cards");
+        assert!(views.is_empty());
     }
 
     #[sqlx::test(

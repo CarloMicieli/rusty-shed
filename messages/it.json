@@ -1678,5 +1678,9 @@
   "constants_service_levels_first_second_third": "1ª/2ª/3ª classe",
   "specs_drawer_field_headlights": "Fari",
   "specs_drawer_field_coupler_type": "Tipo di gancio",
-  "specs_drawer_select_socket_first": "Scegli prima la presa d'aggancio…"
+  "specs_drawer_select_socket_first": "Scegli prima la presa d'aggancio…",
+  "model_service_history_last": "Ultima: {date}",
+  "model_service_history_next": "Prossima manutenzione: {date}",
+  "model_service_history_show_all": "Mostra tutti i {count} interventi",
+  "model_service_history_error": "Cronologia non disponibile"
 }

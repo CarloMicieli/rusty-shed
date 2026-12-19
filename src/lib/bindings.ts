@@ -188,6 +188,17 @@ export const commands = {
 	 */
 	getMaintenanceCard: (cardId: MaintenanceCardId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize | null>("get_maintenance_card", { cardId }, options),
 	/**
+	 *  Command handler to retrieve the maintenance history of a collection item.
+	 *
+	 *  # Arguments
+	 *  - `state`: The application state.
+	 *  - `collection_item_id`: The ID of the collection item.
+	 *
+	 *  # Returns
+	 *  One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
+	 */
+	getCollectionItemMaintenance: (collectionItemId: CollectionItemId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_collection_item_maintenance", { collectionItemId }, options),
+	/**
 	 *  Command handler to add a maintenance event and update the card.
 	 *
 	 *  # Arguments

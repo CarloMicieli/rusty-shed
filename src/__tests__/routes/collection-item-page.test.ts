@@ -11,7 +11,8 @@ const mockDashboard = vi.hoisted(() => ({
   loadDueMaintenance: vi.fn().mockResolvedValue(undefined)
 }));
 const mockCommands = vi.hoisted(() => ({
-  getCollectionItemDetails: vi.fn()
+  getCollectionItemDetails: vi.fn(),
+  getCollectionItemMaintenance: vi.fn()
 }));
 
 vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
@@ -67,6 +68,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     cleanup();
     vi.clearAllMocks();
     mockDashboard.dueMaintenance = [];
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([]);
     (page as unknown as { set: (value: unknown) => void }).set({
       url: new URL('http://localhost/collection/item-1'),
       params: { itemId: 'item-1' },
@@ -177,5 +179,43 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     await waitFor(() => expect(mockCommands.getCollectionItemDetails).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
     expect(screen.queryByRole('button', { name: 'collection_panel_log_service' })).toBeNull();
+  });
+
+  const pastService = {
+    ...dueCard,
+    lastMaintenanceDate: '2026-03-01',
+    events: [
+      { id: 'e1', datePerformed: '2026-03-01', maintenanceType: 'LUBRICATION', notes: 'Oiled' }
+    ]
+  };
+
+  it('asks for the history of this item and shows the last service', async () => {
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([pastService]);
+    renderItem(collectionItem);
+
+    expect(await screen.findByText('maintenance_type_lubrication')).toBeInTheDocument();
+    expect(mockCommands.getCollectionItemMaintenance).toHaveBeenCalledWith(
+      'trn:collection-item:item-1'
+    );
+  });
+
+  it('keeps the page usable when the history cannot be loaded', async () => {
+    mockCommands.getCollectionItemMaintenance.mockRejectedValue(new Error('no table'));
+    renderItem(collectionItem);
+
+    expect((await screen.findAllByText('model_service_history_error')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'collection_panel_log_service' })).toBeVisible();
+  });
+
+  it('shows the history of a sold model only when it has one', async () => {
+    const sold = { ...collectionItem, removedDate: '2026-11-20' };
+    renderItem(sold);
+    await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
+    expect(screen.queryByText('maintenance_title')).toBeNull();
+
+    cleanup();
+    mockCommands.getCollectionItemMaintenance.mockResolvedValue([pastService]);
+    renderItem(sold);
+    expect(await screen.findByText('maintenance_title')).toBeInTheDocument();
   });
 });

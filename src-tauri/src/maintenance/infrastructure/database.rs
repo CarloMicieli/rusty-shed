@@ -83,6 +83,37 @@ pub async fn find_maintenance_card_with_display_by_id(
         .await
 }
 
+/// Fetch the [`MaintenanceCardWithDisplayInfoRow`]s of every vehicle in a collection item.
+///
+/// Vehicles without a maintenance card produce no row.
+pub async fn find_maintenance_card_views_by_collection_item_id(
+    executor: &mut SqliteConnection,
+    collection_item_trn: &str,
+) -> Result<Vec<MaintenanceCardWithDisplayInfoRow>, sqlx::Error> {
+    let sql = r#"SELECT
+        mc.id,
+        mc.owned_rolling_stock_id,
+        mc.last_maintenance_date,
+        mc.next_maintenance_date,
+        mfr.name            AS manufacturer_name,
+        rm.product_code     AS product_code,
+        rs.series_code      AS series_code,
+        rs.road_number      AS road_number,
+        rs.category         AS rolling_stock_category
+    FROM maintenance_cards mc
+    INNER JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
+    LEFT JOIN rolling_stocks rs         ON ors.rolling_stock_id = rs.id
+    LEFT JOIN railway_models rm         ON rs.railway_model_id = rm.id
+    LEFT JOIN manufacturers mfr         ON rm.manufacturer_id = mfr.id
+    WHERE ors.collection_item_id = ?
+    ORDER BY mc.id"#;
+
+    sqlx::query_as::<_, MaintenanceCardWithDisplayInfoRow>(sql)
+        .bind(collection_item_trn)
+        .fetch_all(executor)
+        .await
+}
+
 /// Load all [`MaintenanceEventRow`]s for a given maintenance card TRN, ordered most-recent first.
 ///
 /// Used by both the domain hydration path and the view-model path.

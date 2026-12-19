@@ -1678,5 +1678,9 @@
   "constants_service_levels_first_second_third": "1st/2nd/3rd class",
   "specs_drawer_field_headlights": "Headlights",
   "specs_drawer_field_coupler_type": "Coupler type",
-  "specs_drawer_select_socket_first": "Select a socket first…"
+  "specs_drawer_select_socket_first": "Select a socket first…",
+  "model_service_history_last": "Last: {date}",
+  "model_service_history_next": "Next service: {date}",
+  "model_service_history_show_all": "Show all {count} services",
+  "model_service_history_error": "Couldn't load the history"
 }

@@ -1,4 +1,4 @@
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::domain::domain_error::DomainError;
 use crate::maintenance::domain::MaintenanceCard;
 use crate::maintenance::domain::MaintenanceEventId;
@@ -94,6 +94,13 @@ pub trait MaintenanceRepository {
 
     /// List lightweight view representations for maintenance cards that are due or overdue.
     async fn list_due_card_views(&mut self) -> Result<Vec<MaintenanceCardView>, DomainError>;
+
+    /// List view representations, with their full event history, for every vehicle of a
+    /// collection item. Vehicles that were never given a maintenance card are left out.
+    async fn list_card_views_by_collection_item_id(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Vec<MaintenanceCardView>, DomainError>;
 
     /// Delete a single maintenance event by its identifier.
     ///
