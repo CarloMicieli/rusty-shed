@@ -1605,5 +1605,21 @@
   "onboarding_skip_start_fresh": "Salta e Inizia da Zero",
   "onboarding_skip_start_fresh_helper": "Salta la migrazione per ora e inizializza un pannello di comando pulito.",
   "settings_language_option_german": "Tedesco",
-  "settings_language_option_french": "Francese"
+  "settings_language_option_french": "Francese",
+  "app_nav_main": "Navigazione principale",
+  "app_nav_group_models": "I tuoi modelli",
+  "app_nav_group_workshop": "Officina",
+  "app_nav_group_layout": "Plastico",
+  "app_nav_group_money": "Denaro",
+  "app_nav_wishlists_short": "Desideri",
+  "app_add": "Aggiungi",
+  "app_add_model": "Modello",
+  "app_add_model_hint": "Qualcosa che hai acquistato o preordinato",
+  "app_add_wishlist": "Articolo desiderato",
+  "app_add_wishlist_hint": "Qualcosa che vuoi trovare",
+  "app_add_service": "Manutenzione",
+  "app_add_service_hint": "Lavoro svolto su un modello che possiedi",
+  "collection_filter_sheet_title": "Filtra collezione",
+  "collection_filters_active_aria": "Filtri, {count} attivi",
+  "collection_filters_show_results": "Mostra risultati ({count})"
 }

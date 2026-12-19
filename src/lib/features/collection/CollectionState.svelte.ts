@@ -108,6 +108,18 @@ export class CollectionState {
     return [...seen].sort();
   });
 
+  /** Number of selected filter values, not counting the text search */
+  get activeFilterCount(): number {
+    const f = this.#filters;
+    return (
+      f.scales.size +
+      f.companies.size +
+      f.categories.size +
+      f.epochs.size +
+      (f.status !== 'active' ? 1 : 0)
+    );
+  }
+
   /** True when at least one filter dimension is active */
   get hasActiveFilters(): boolean {
     const f = this.#filters;

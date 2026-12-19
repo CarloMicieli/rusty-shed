@@ -17,6 +17,11 @@ export interface NavigationItem {
   label: () => string;
 
   /**
+   * Optional: Shorter label for the mobile bottom bar, where space is tight
+   */
+  shortLabel?: () => string;
+
+  /**
    * Lucide icon component
    * @example LayoutDashboard, TrainFront, Wallet
    */
@@ -51,6 +56,26 @@ export interface NavigationItem {
    * @example ['/collection'] for the 'collection' nav item to stay active on detail pages
    */
   additionalPrefixes?: string[];
+}
+
+/**
+ * A labelled section of the desktop sidebar
+ */
+export interface NavigationGroup {
+  id: string;
+  label: () => string;
+  items: NavigationItem[];
+}
+
+/**
+ * Props for the AddMenu component
+ */
+export interface AddMenuProps {
+  open: boolean;
+  onClose: () => void;
+  onAddModel: () => void;
+  onAddWishlistItem: () => void;
+  onLogMaintenance: () => void;
 }
 
 /**

@@ -1605,5 +1605,21 @@
   "onboarding_skip_start_fresh": "Skip and Start Fresh",
   "onboarding_skip_start_fresh_helper": "Bypass migration for now and initialize a clean command deck.",
   "settings_language_option_german": "German",
-  "settings_language_option_french": "French"
+  "settings_language_option_french": "French",
+  "app_nav_main": "Main navigation",
+  "app_nav_group_models": "Your models",
+  "app_nav_group_workshop": "Workshop",
+  "app_nav_group_layout": "Layout",
+  "app_nav_group_money": "Money",
+  "app_nav_wishlists_short": "Wishlists",
+  "app_add": "Add",
+  "app_add_model": "Model",
+  "app_add_model_hint": "Something you bought or preordered",
+  "app_add_wishlist": "Wishlist item",
+  "app_add_wishlist_hint": "Something you want to find",
+  "app_add_service": "Service",
+  "app_add_service_hint": "Work done on a model you own",
+  "collection_filter_sheet_title": "Filter collection",
+  "collection_filters_active_aria": "Filters, {count} active",
+  "collection_filters_show_results": "Show results ({count})"
 }

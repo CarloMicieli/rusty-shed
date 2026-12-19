@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { NAVIGATION_ITEMS } from '$lib/components/navigation/config';
+import {
+  NAVIGATION_GROUPS,
+  NAVIGATION_ITEMS,
+  PRIMARY_ITEMS
+} from '$lib/components/navigation/config';
 import { isActive } from '$lib/components/navigation/utils';
 
 /**
@@ -29,5 +33,20 @@ describe('Navigation config - wishlists additionalPrefixes', () => {
     expect(isActive(wishlistsItem!, '/collection')).toBe(false);
     expect(isActive(wishlistsItem!, '/dashboard')).toBe(false);
     expect(isActive(wishlistsItem!, '/finance')).toBe(false);
+  });
+});
+
+describe('Navigation config - groups', () => {
+  it('groups the sections by what the user is doing', () => {
+    expect(NAVIGATION_GROUPS.map((g) => [g.id, g.items.map((i) => i.id)])).toEqual([
+      ['models', ['home', 'collection', 'wishlists']],
+      ['workshop', ['maintenance', 'depot', 'digital-dcc']],
+      ['layout', ['railway-tracks', 'train-formations']],
+      ['money', ['finance']]
+    ]);
+  });
+
+  it('keeps home, collection and wishlists in the mobile bar', () => {
+    expect(PRIMARY_ITEMS.map((i) => i.id)).toEqual(['home', 'collection', 'wishlists']);
   });
 });

@@ -39,6 +39,7 @@ const mockCollectionState = vi.hoisted(() => ({
   availableCategories: [] as string[],
   availableEpochs: [] as string[],
   hasActiveFilters: false,
+  activeFilterCount: 0,
   filterCount: 0,
   fetchCollection: vi.fn().mockResolvedValue(undefined),
   setFilter: vi.fn(),
@@ -81,10 +82,6 @@ vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', ()
 
 vi.mock('$lib/features/collection/components/DeleteModal.svelte', () => ({
   default: function DeleteModalStub() {}
-}));
-
-vi.mock('$lib/features/collection/components/FilterPanel.svelte', () => ({
-  default: function FilterPanelStub() {}
 }));
 
 vi.mock('$lib/features/collection/components/ControlPanel.svelte', () => ({
@@ -136,6 +133,7 @@ describe('routes/collection/+page.svelte', () => {
     mockCollectionState.availableCategories = [];
     mockCollectionState.availableEpochs = [];
     mockCollectionState.hasActiveFilters = false;
+    mockCollectionState.activeFilterCount = 0;
     mockCollectionState.fetchCollection.mockResolvedValue(undefined);
     mockCommands.getCollectionStats.mockResolvedValue({
       preorderedCount: 2,
@@ -231,5 +229,35 @@ describe('routes/collection/+page.svelte', () => {
 
     await fireEvent.click(screen.getByTitle('view_grid'));
     expect(screen.getByTitle('view_grid')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps filters closed until asked, then toggles every filter group', async () => {
+    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.filteredItems = [{ id: 'item-1' }];
+    mockCollectionState.availableCompanies = ['FS'];
+    mockCollectionState.availableEpochs = ['IV'];
+    render(CollectionPage);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'collection_filters_title' }));
+    await screen.findByRole('dialog', { name: 'collection_filter_sheet_title' });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'FS' }));
+    expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('FS');
+    await fireEvent.click(screen.getByRole('button', { name: 'IV' }));
+    expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('IV');
+    await fireEvent.click(screen.getByRole('button', { name: 'collection_filter_status_sold' }));
+    expect(mockCollectionState.setStatus).toHaveBeenCalledWith('sold');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'collection_filters_show_results' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('searches the collection from the mobile toolbar', async () => {
+    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    render(CollectionPage);
+
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'E.444' } });
+    expect(mockCollectionState.setQuery).toHaveBeenCalledWith('E.444');
   });
 });

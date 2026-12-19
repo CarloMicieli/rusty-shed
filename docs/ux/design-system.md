@@ -932,8 +932,9 @@ interface NavItem {
 
 **Navigation density rule:**
 
-- Keep the primary navigation limited to four core items in the mobile shell.
-- The “More” action opens a secondary submenu containing the remaining entries.
+- The mobile bottom bar holds Home, Collection, Add, Wishlists and More. Add opens a sheet to add a model, wishlist item or service.
+- Desktop sidebar items are grouped under labelled headings (Your models, Workshop, Layout, Money).
+- The “More” action opens a secondary submenu containing the remaining entries, including Settings.
 - The same pattern may be used in compact desktop layouts when space is constrained, but the desktop shell should remain a true sidebar rather than a mobile-like bottom bar.
 
 **Collection-scale workflows:**
@@ -1100,7 +1101,8 @@ Filtering is a core interaction pattern in rusty-shed. It allows users to effici
 
 **Desktop**
 
-- Use a persistent, collapsible sidebar.
+- Use a persistent filter bar above the results: category chips first, then compact multi-select menus for the remaining criteria.
+- Do not place filters in a sidebar. Reserve the side column for the details panel of the selected item.
 - Keep filters visible while browsing results.
 - Display active filter selections.
 - Allow individual filters to be removed.
@@ -1143,7 +1145,7 @@ The toolbar must remain compact and must not unnecessarily reduce the available 
 
 #### Filter Panel Architecture
 
-The filter panel must contain three regions.
+This applies to the tablet and mobile filter panels; desktop uses the filter bar described above. The filter panel must contain three regions.
 
 **Header**
 

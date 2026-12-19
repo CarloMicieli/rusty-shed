@@ -1,7 +1,6 @@
 <script lang="ts">
   import TrainFront from '@lucide/svelte/icons/train-front';
   import X from '@lucide/svelte/icons/x';
-  import Filter from '@lucide/svelte/icons/filter';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -10,7 +9,7 @@
   import { goto } from '$app/navigation';
   import { collectionState, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
-  import { Button, Badge } from '$lib/components';
+  import { Button, Badge, Input } from '$lib/components';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import { commands } from '$lib/bindings';
 
@@ -25,7 +24,7 @@
   import RailwayModelPreviewCard from '$lib/components/RailwayModelPreviewCard.svelte';
   import VirtualGrid from '$lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
-  import FilterPanel from './components/FilterPanel.svelte';
+  import FilterSheet from './components/FilterSheet.svelte';
   import ControlPanel from './components/ControlPanel.svelte';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
@@ -34,6 +33,7 @@
   function useCollectionUI() {
     let showDrawer = $state(false);
     let showFilterSidebar = $state(true);
+    let showFilterSheet = $state(false);
     let viewMode = $state<'grid' | 'table'>('grid');
     let editing = $state<CollectionItemView | null>(null);
 
@@ -69,6 +69,12 @@
       },
       get showFilterSidebar() {
         return showFilterSidebar;
+      },
+      get showFilterSheet() {
+        return showFilterSheet;
+      },
+      set showFilterSheet(value: boolean) {
+        showFilterSheet = value;
       },
       get viewMode() {
         return viewMode;
@@ -110,7 +116,6 @@
   const rawItems = $derived(collectionService.rawItems);
   const filteredItems = $derived(collectionService.filteredItems);
   const filters = $derived(collectionService.filters);
-  const availableTags = $derived(collectionService.availableTags);
   const isLoading = $derived(collectionService.isLoading);
   const isCollectionEmpty = $derived(rawItems.length === 0);
 
@@ -123,6 +128,7 @@
   const availableCategories = $derived(collectionService.availableCategories);
   const availableEpochs = $derived(collectionService.availableEpochs);
   const hasActiveFilters = $derived(collectionService.hasActiveFilters);
+  const activeFilterCount = $derived(collectionService.activeFilterCount);
 
   onMount(() => {
     void collectionService.fetchCollection();
@@ -135,10 +141,6 @@
 
   function handleSearch(query: string) {
     collectionService.setQuery(query);
-  }
-
-  function handleScale(scale: string | null) {
-    collectionService.setScale(scale);
   }
 
   function handleToggleScale(scale: string) {
@@ -163,10 +165,6 @@
 
   function handleLifecycleChipClick(status: StatusFilter) {
     collectionService.setStatus(status);
-  }
-
-  function handleTag(tag: string) {
-    collectionService.toggleTag(tag);
   }
 
   function handleClear() {
@@ -234,16 +232,6 @@
             <TrainFront size={18} />
             {m.collection_add_model()}
           </Button>
-          <!-- Mobile-only filter toggle -->
-          <Button
-            onclick={ui.toggleFilterSidebar}
-            variant="outline"
-            size="sm"
-            class="md:hidden"
-            title={m.collection_toggle_filters_title()}
-          >
-            <Filter size={18} />
-          </Button>
         {/if}
       {/snippet}
     </PageHeader>
@@ -254,6 +242,35 @@
     <!-- Main Content -->
     <div class="flex-1">
       <div class="px-4 py-6 sm:px-6">
+        {#if !isCollectionEmpty}
+          <!-- Mobile toolbar: search, then filters in a bottom sheet -->
+          <div class="mb-4 flex gap-2 md:hidden">
+            <Input
+              type="search"
+              class="h-11 min-w-0 flex-1"
+              aria-label={m.collection_search_placeholder()}
+              placeholder={m.collection_search_placeholder()}
+              value={filters.query}
+              oninput={(e) => handleSearch(e.currentTarget.value)}
+            />
+            <Button
+              variant="outline"
+              class="h-11"
+              aria-haspopup="dialog"
+              aria-expanded={ui.showFilterSheet}
+              aria-label={activeFilterCount > 0
+                ? m.collection_filters_active_aria({ count: activeFilterCount })
+                : undefined}
+              onclick={() => (ui.showFilterSheet = true)}
+            >
+              <SlidersHorizontal size={18} />
+              {m.collection_filters_title()}
+              {#if activeFilterCount > 0}
+                <Badge variant="default">{activeFilterCount}</Badge>
+              {/if}
+            </Button>
+          </div>
+        {/if}
         {#if !isCollectionEmpty && !isLoading}
           <div
             class="mb-6 grid grid-cols-2 gap-3 rounded-2xl border border-border/50 bg-muted/30 p-4 sm:grid-cols-3 lg:grid-cols-6"
@@ -462,23 +479,6 @@
       </div>
     </div>
 
-    <!-- Sidebar (Right) — persistent on desktop, toggled on mobile -->
-    {#if ui.showFilterSidebar}
-      <!-- Mobile: full-width panel below content -->
-      <aside class="w-full flex-shrink-0 border-t border-border bg-card md:hidden">
-        <FilterPanel
-          {filters}
-          {availableTags}
-          {availableScales}
-          onSearch={handleSearch}
-          onSetScale={handleScale}
-          onToggleTag={handleTag}
-          onClear={handleClear}
-          onToggleSidebar={ui.toggleFilterSidebar}
-        />
-      </aside>
-    {/if}
-
     <!-- Desktop: always-visible command center sidebar (narrows to icon rail when collapsed) -->
     {#if !isCollectionEmpty}
       <aside
@@ -539,6 +539,23 @@
     {/if}
   </div>
 </div>
+
+<FilterSheet
+  bind:open={ui.showFilterSheet}
+  {filters}
+  availableScales={availableScaleOptions}
+  {availableCompanies}
+  {availableCategories}
+  {availableEpochs}
+  {hasActiveFilters}
+  resultCount={filteredItems.length}
+  onToggleScale={handleToggleScale}
+  onToggleCompany={handleToggleCompany}
+  onToggleCategory={handleToggleCategory}
+  onToggleEpoch={handleToggleEpoch}
+  onSetStatus={handleSetStatus}
+  onClear={handleClear}
+/>
 
 <AddCollectionItemDrawer
   open={ui.showDrawer}
