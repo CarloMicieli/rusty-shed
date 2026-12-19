@@ -1647,5 +1647,8 @@
   "home_preorder_balance": "{amount} da saldare",
   "home_log_service": "Registra",
   "home_open": "Apri",
-  "acquisition_item_title": "Articolo {number}"
+  "acquisition_item_title": "Articolo {number}",
+  "home_value_hide": "Nascondi valore",
+  "home_value_show": "Mostra valore",
+  "home_value_hidden": "Valore nascosto"
 }

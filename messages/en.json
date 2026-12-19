@@ -1647,5 +1647,8 @@
   "home_preorder_balance": "{amount} left to pay",
   "home_log_service": "Log service",
   "home_open": "Open",
-  "acquisition_item_title": "Item {number}"
+  "acquisition_item_title": "Item {number}",
+  "home_value_hide": "Hide value",
+  "home_value_show": "Show value",
+  "home_value_hidden": "Value hidden"
 }

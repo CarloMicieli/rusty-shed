@@ -15,6 +15,7 @@
   import { Button, Card, CardContent, Skeleton } from '$lib/components';
   import PageHeader from '$lib/components/PageHeader.svelte';
   import AttentionList from '$lib/features/dashboard/components/AttentionList.svelte';
+  import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
   import LatestArrivals from '$lib/features/dashboard/components/LatestArrivals.svelte';
   import { attentionItems, latestArrivals, ownedItems } from '$lib/features/dashboard/home-items';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
@@ -44,15 +45,10 @@
   );
 
   const glance = $derived.by(() => {
-    const value = collectionState.collection?.totalValue;
     const budget = dashboard.budgetData;
     const format = regionalManager.formatCurrencyWith.bind(regionalManager);
     const rows: { label: string; value: string; note?: string }[] = [
-      { label: m.home_models(), value: String(ownedItems(items).length) },
-      {
-        label: m.home_collection_value(),
-        value: value ? format(value.amount, value.currency) : '—'
-      }
+      { label: m.home_models(), value: String(ownedItems(items).length) }
     ];
     if (budget?.remainingAmount != null) {
       rows.push({
@@ -136,6 +132,29 @@
     </div>
 
     <div class="w-full max-w-none space-y-10">
+      {#if isLoading}
+        <Skeleton class="h-16 w-56" />
+      {:else}
+        <CollectionValue value={collectionState.collection?.totalValue ?? null} />
+      {/if}
+
+      <section aria-labelledby="home-glance">
+        <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
+        <dl class="flex flex-wrap gap-x-12 gap-y-4">
+          {#each glance as row (row.label)}
+            <div>
+              <dt class="text-sm text-muted-foreground">{row.label}</dt>
+              <dd>
+                <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span>
+                {#if row.note}
+                  <span class="text-sm text-muted-foreground">{row.note}</span>
+                {/if}
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      </section>
+
       <section aria-labelledby="home-arrivals">
         <div class="mb-4 flex items-baseline justify-between gap-4">
           <h2 id="home-arrivals" class="text-xl font-semibold">{m.home_latest_arrivals()}</h2>
@@ -168,47 +187,27 @@
         {/if}
       </section>
 
-      <div class="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="home-attention">
-          <div class="mb-4 flex items-baseline justify-between gap-4">
-            <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
-            {#if hiddenServices}
-              <a href={resolve('/maintenance')} class={linkClass}>{m.home_attention_all()}</a>
-            {/if}
-          </div>
-          {#if attention.length > 0}
-            <AttentionList
-              items={attention.slice(0, ATTENTION_SHOWN)}
-              onLogService={openLogMaintenanceDrawer}
-            />
-          {:else if !dashboard.dueMaintenanceFailed}
-            <p class="text-muted-foreground">{m.home_attention_empty()}</p>
+      <section aria-labelledby="home-attention">
+        <div class="mb-4 flex items-baseline justify-between gap-4">
+          <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
+          {#if hiddenServices}
+            <a href={resolve('/maintenance')} class={linkClass}>{m.home_attention_all()}</a>
           {/if}
-          {#if dashboard.dueMaintenanceFailed}
-            <p class="mt-3 text-sm text-muted-foreground" role="status">
-              {m.home_attention_error()}
-            </p>
-          {/if}
-        </section>
-
-        <section aria-labelledby="home-glance">
-          <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
-          <dl class="divide-y divide-border border-y border-border">
-            {#each glance as row (row.label)}
-              <div class="flex items-baseline justify-between gap-4 py-3">
-                <dt class="text-muted-foreground">{row.label}</dt>
-                <dd class="text-right">
-                  <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span
-                  >
-                  {#if row.note}
-                    <span class="block text-sm text-muted-foreground">{row.note}</span>
-                  {/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
-        </section>
-      </div>
+        </div>
+        {#if attention.length > 0}
+          <AttentionList
+            items={attention.slice(0, ATTENTION_SHOWN)}
+            onLogService={openLogMaintenanceDrawer}
+          />
+        {:else if !dashboard.dueMaintenanceFailed}
+          <p class="text-muted-foreground">{m.home_attention_empty()}</p>
+        {/if}
+        {#if dashboard.dueMaintenanceFailed}
+          <p class="mt-3 text-sm text-muted-foreground" role="status">
+            {m.home_attention_error()}
+          </p>
+        {/if}
+      </section>
     </div>
   </div>
 {/if}
