@@ -1,3 +1,4 @@
+pub mod adapters;
 pub mod connectivity;
 pub mod google_drive;
 pub mod oauth_service;

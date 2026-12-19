@@ -37,6 +37,7 @@ impl UpdateRailwayModelText {
     /// - [`DomainError::NotFound`] when no railway model with the given id exists.
     /// - [`DomainError::Validation`] when `field == Description` and `value` is empty.
     /// - [`DomainError::Infrastructure`] on database failure.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateRailwayModelTextInput,
@@ -50,6 +51,7 @@ impl UpdateRailwayModelText {
             .find_by_id(&input.railway_model_id, input.lang)
             .await?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "RailwayModel".to_string(),
                 identifier: input.railway_model_id.to_string(),
             })?;
@@ -168,7 +170,7 @@ mod tests {
         .expect_err("empty description should fail");
 
         assert!(
-            matches!(err, DomainError::Validation(_)),
+            matches!(err, DomainError::Validation { .. }),
             "expected Validation error, got {err:?}"
         );
     }

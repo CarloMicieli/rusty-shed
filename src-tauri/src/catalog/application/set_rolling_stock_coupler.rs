@@ -20,6 +20,7 @@ pub struct SetRollingStockCouplerInput {
 pub struct SetRollingStockCoupler;
 
 impl SetRollingStockCoupler {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: SetRollingStockCouplerInput,
@@ -182,7 +183,7 @@ mod tests {
             .expect_set_current_coupler()
             .times(1)
             .returning(|_, _| {
-                Err(DomainError::Infrastructure(
+                Err(DomainError::infrastructure(
                     "db connection lost".to_string(),
                 ))
             });
@@ -201,7 +202,7 @@ mod tests {
         .expect_err("coupler persistence failure should propagate");
 
         assert!(
-            matches!(err, DomainError::Infrastructure(_)),
+            matches!(err, DomainError::Infrastructure { .. }),
             "expected Infrastructure error, got {err:?}"
         );
     }

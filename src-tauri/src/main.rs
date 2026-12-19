@@ -2,5 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    rusty_shed_lib::run()
+    if let Err(error) = rusty_shed_lib::run() {
+        eprintln!("Rusty Shed failed to run: {error}");
+        std::process::exit(1);
+    }
 }

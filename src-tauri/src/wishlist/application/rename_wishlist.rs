@@ -21,6 +21,7 @@ impl RenameWishlistUseCase {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `WishlistUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: RenameWishlistInput,
@@ -34,12 +35,13 @@ impl RenameWishlistUseCase {
         // the aggregate via the repository which will process events.
         let maybe = repo.find_by_id(&input.id).await?;
         let mut wishlist = maybe.ok_or(DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "Wishlist".to_string(),
             identifier: input.id.to_string(),
         })?;
 
         wishlist.rename(&input.name);
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
         Ok(())
     }
 }

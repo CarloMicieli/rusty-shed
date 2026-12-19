@@ -17,6 +17,7 @@ impl ChangeDecoderUseCase {
     ///
     /// # Type Parameters
     /// - `U`: Unit-of-work type that implements `DccInventoryUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: ChangeDecoderInput,
@@ -28,6 +29,7 @@ impl ChangeDecoderUseCase {
 
         let maybe = repo.find_by_id(&input.id).await?;
         let mut drs = maybe.ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "DigitalRollingStock".to_string(),
             identifier: input.id.to_string(),
         })?;

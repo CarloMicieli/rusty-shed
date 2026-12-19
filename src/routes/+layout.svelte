@@ -7,7 +7,7 @@
   import BottomNavigation from '$lib/components/BottomNavigation.svelte';
   import SearchBar from '$lib/components/SearchBar.svelte';
   import SignalFailureView from '$lib/components/signal-failure/SignalFailureView.svelte';
-  import { TrainFront } from 'lucide-svelte';
+  import TrainFront from '@lucide/svelte/icons/train-front';
   import { fade } from 'svelte/transition';
   import { appState } from '$lib/stores/app.svelte';
   import { themeState } from '$lib/stores/themeStore.svelte';
@@ -33,7 +33,6 @@
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { collectionStore } from '$lib/state/collection.svelte';
   import { listen } from '@tauri-apps/api/event';
   import AcquisitionDrawer from '$lib/features/acquisition/AcquisitionDrawer.svelte';
   import AddWishlistItemDrawer from '$lib/features/wishlists/AddWishlistItemDrawer.svelte';
@@ -51,6 +50,7 @@
   let showAcquisitionDrawer = $state(false);
   let showWishlistDrawer = $state(false);
   let showLogMaintenanceDrawer = $state(false);
+  let maintenanceLocoId = $state<string | null>(null);
   let sidebarCollapsed = $state(false);
   let { children } = $props();
 
@@ -80,7 +80,8 @@
   });
 
   // Expose open function so any child route can open the log maintenance drawer
-  setContext('openLogMaintenanceDrawer', () => {
+  setContext('openLogMaintenanceDrawer', (ownedRollingStockId?: string) => {
+    maintenanceLocoId = ownedRollingStockId ?? null;
     showLogMaintenanceDrawer = true;
   });
 
@@ -154,6 +155,7 @@
           showAcquisitionDrawer = true;
         });
         const u2 = await listen('open-maintenance-drawer', () => {
+          maintenanceLocoId = null;
           showLogMaintenanceDrawer = true;
         });
 
@@ -242,7 +244,7 @@
         const initialFinanceYear = getInitialFinanceYear();
         await Promise.all([
           dashboardState.load(),
-          collectionStore.fetch(),
+          collectionState.fetchCollection(),
           wishlistState.fetchWishlists(),
           financeState.ensureLoaded()
         ]);
@@ -311,7 +313,7 @@
 
         const initialFinanceYear = getInitialFinanceYear();
         await Promise.all([
-          collectionStore.fetch(),
+          collectionState.fetchCollection(),
           wishlistState.fetchWishlists(),
           financeState.ensureLoaded()
         ]);
@@ -399,7 +401,7 @@
         onClose={() => (showAcquisitionDrawer = false)}
         onSuccess={() => {
           showAcquisitionDrawer = false;
-          void collectionStore.refresh();
+          void collectionState.forceRefresh();
           void collectionState.forceRefresh();
           void dashboardState.load();
           void dashboardState.loadBudget();
@@ -418,7 +420,9 @@
     {#if showLogMaintenanceDrawer}
       <LogMaintenanceDrawer
         open={showLogMaintenanceDrawer}
+        initialLocoId={maintenanceLocoId}
         onClose={() => (showLogMaintenanceDrawer = false)}
+        onSuccess={() => void dashboardState.loadDueMaintenance()}
       />
     {/if}
   </Tooltip.Provider>

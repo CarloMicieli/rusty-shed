@@ -15,6 +15,7 @@ impl SetBudgetUseCase {
     /// # Returns
     /// - `Ok(BudgetConfiguration)` if successful.
     /// - `Err(DomainError)` if an error occurred.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: SetBudgetInput,
@@ -27,18 +28,18 @@ impl SetBudgetUseCase {
             repo.get_config().await?
         };
 
-        let config = match existing_config {
+        let mut config = match existing_config {
             Some(mut existing) => {
                 existing.update(input.mode, input.base_amount);
                 existing
             }
             None => BudgetConfiguration::new(input.mode, input.base_amount)
-                .map_err(DomainError::Validation)?,
+                .map_err(DomainError::validation)?,
         };
 
         {
             let mut repo = unit_of_work.budget_repo();
-            repo.save(config.clone()).await?;
+            repo.save(&mut config).await?;
         }
 
         Ok(config)
@@ -122,14 +123,14 @@ mod tests {
         mock_get
             .expect_get_config()
             .once()
-            .returning(|| Err(DomainError::Infrastructure("db failure".to_string())));
+            .returning(|| Err(DomainError::infrastructure("db failure".to_string())));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock_get);
 
         let result = SetBudgetUseCase::execute(&mut uow, valid_input()).await;
 
         assert!(
-            matches!(result, Err(DomainError::Infrastructure(_))),
+            matches!(result, Err(DomainError::Infrastructure { .. })),
             "Expected Infrastructure error, got: {:?}",
             result
         );
@@ -144,7 +145,7 @@ mod tests {
         mock_save
             .expect_save()
             .once()
-            .returning(|_| Err(DomainError::Infrastructure("write failed".to_string())));
+            .returning(|_| Err(DomainError::infrastructure("write failed".to_string())));
 
         let mut uow = FakeBudgetUow::new()
             .with_repo(mock_get)
@@ -153,7 +154,7 @@ mod tests {
         let result = SetBudgetUseCase::execute(&mut uow, valid_input()).await;
 
         assert!(
-            matches!(result, Err(DomainError::Infrastructure(_))),
+            matches!(result, Err(DomainError::Infrastructure { .. })),
             "Expected Infrastructure error, got: {:?}",
             result
         );

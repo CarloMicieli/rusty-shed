@@ -24,6 +24,7 @@ impl UpdateSellerUseCase {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `SellersUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateSellerInput,
@@ -58,12 +59,13 @@ impl UpdateSellerUseCase {
             website_url: input.website_url,
             address,
             metadata,
+            is_system_seeded: false,
             pending_events: Vec::new(),
         };
 
         let derived = SellerId::new_from_parts(&[&seller.name]);
         if seller.id != derived {
-            return Err(DomainError::BusinessRule(
+            return Err(DomainError::business_rule(
                 "seller id is immutable and must match slug".to_string(),
             ));
         }
@@ -154,6 +156,6 @@ mod tests {
         let mut uow = FakeUow::with_sellers_repo(Box::new(repo));
         let result = UpdateSellerUseCase::execute(&mut uow, input).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule(_))));
+        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
     }
 }

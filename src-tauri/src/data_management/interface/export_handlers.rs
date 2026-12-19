@@ -1,9 +1,10 @@
 /// Tauri command handlers for the export feature.
 use crate::core::infrastructure::error::CommandError;
 use crate::data_management::application::execute_export;
-use crate::data_management::application::preview_export::{self, ExportPreview};
+use crate::data_management::application::preview_export;
+use crate::data_management::domain::ExportPreview;
 use crate::data_management::domain::{ExportEntitySelection, ExportResult};
-use crate::data_management::infrastructure::file_picker;
+use crate::data_management::infrastructure::{SqliteDatabaseExportAccess, file_picker};
 use crate::state::AppState;
 use tauri::{Manager, State};
 use tracing::info;
@@ -29,7 +30,8 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_wishlists: true,
     };
 
-    preview_export::get_export_preview(&state.db_pool(), &selection)
+    let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
+    preview_export::get_export_preview(&access_port, &selection)
         .await
         .map_err(|e| CommandError::unknown(e.to_string()))
 }
@@ -38,6 +40,7 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
 ///
 /// Returns counts for each entity type and estimated archive size.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_export_preview(state: State<'_, AppState>) -> Result<ExportPreview, CommandError> {
     get_export_preview_inner(&state).await
@@ -66,6 +69,7 @@ where
 ///
 /// Returns the selected path as a string, or null if the user cancelled.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn open_export_file_dialog(
     app: tauri::AppHandle,
@@ -117,6 +121,7 @@ pub async fn execute_export_inner(
 /// # Arguments
 /// * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`)
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn execute_export(
     destination_path: String,

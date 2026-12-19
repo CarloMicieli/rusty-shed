@@ -24,6 +24,7 @@ impl NewDigitalRollingStockUseCase {
     /// # Type Parameters
     /// - `U`: Unit-of-work type that implements `DccInventoryUowExt` and `Send`.
     /// - `P`: `IdProvider` implementation that yields `DigitalRollingStockId` values.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P>(
         unit_of_work: &mut U,
         id_provider: P,
@@ -37,7 +38,7 @@ impl NewDigitalRollingStockUseCase {
 
         let dup = repo.check_address_exists(input.dcc_address, None).await?;
         if dup.is_duplicate {
-            return Err(DomainError::Conflict(format!(
+            return Err(DomainError::conflict(format!(
                 "DCC address {} is already in use",
                 *input.dcc_address
             )));
@@ -150,6 +151,6 @@ mod tests {
         };
 
         let res = NewDigitalRollingStockUseCase::execute(&mut uow, id_provider, input).await;
-        assert!(matches!(res, Err(DomainError::Conflict(_))));
+        assert!(matches!(res, Err(DomainError::Conflict { .. })));
     }
 }

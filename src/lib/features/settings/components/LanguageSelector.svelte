@@ -12,7 +12,9 @@
 
   const options: { value: Language; label: string }[] = [
     { value: 'en', label: 'English' },
-    { value: 'it', label: 'Italiano' }
+    { value: 'it', label: 'Italiano' },
+    { value: 'de', label: 'Deutsch' },
+    { value: 'fr', label: 'Français' }
   ];
 
   function handleChange(event: Event) {

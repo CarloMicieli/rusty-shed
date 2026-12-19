@@ -52,6 +52,7 @@ impl AddRollingStockToModel {
     /// # Errors
     /// - [`DomainError::NotFound`] when no railway model with the given id exists.
     /// - [`DomainError::Infrastructure`] on database failure.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: AddRollingStockToModelInput,
@@ -65,6 +66,7 @@ impl AddRollingStockToModel {
             .find_by_id(&input.railway_model_id, Language::English)
             .await?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "RailwayModel".to_string(),
                 identifier: input.railway_model_id.to_string(),
             })?;
@@ -262,10 +264,17 @@ pub fn parse_add_rolling_stock_args(
 
     ctx.finish()?;
 
+    let (Some(model_id), Some(railway_company_id), Some(category)) = (model_id, company_id, cat)
+    else {
+        return Err(DomainError::validation(
+            "rolling stock input is incomplete after validation",
+        ));
+    };
+
     Ok(AddRollingStockToModelInput {
-        railway_model_id: model_id.unwrap(),
-        railway_company_id: company_id.unwrap(),
-        category: cat.unwrap(),
+        railway_model_id: model_id,
+        railway_company_id,
+        category,
         series_code,
         road_number,
         livery,
@@ -453,7 +462,7 @@ mod tests {
         .expect_err("empty series_code should fail");
 
         assert!(
-            matches!(err, DomainError::ValidationError(_)),
+            matches!(err, DomainError::ValidationError { .. }),
             "expected ValidationError, got {err:?}"
         );
     }

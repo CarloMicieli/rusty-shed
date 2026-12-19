@@ -160,6 +160,11 @@ impl BudgetConfiguration {
     pub fn pending_events(&self) -> &[BudgetEvent] {
         &self.pending_events
     }
+
+    /// Clear pending events after successful persistence.
+    pub fn clear_events(&mut self) {
+        self.pending_events.clear();
+    }
 }
 
 #[cfg(test)]

@@ -48,9 +48,9 @@ fn map_monthly_budget_record_dto(
     };
 
     let year = Year::try_from(record.year)
-        .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?;
+        .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
     let month = Month::try_from(record.month)
-        .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?;
+        .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
 
     Ok(MonthlyBudgetRecordDto {
         year,
@@ -171,7 +171,7 @@ pub async fn get_monthly_budget_records_inner(
     let year = match args.year {
         Some(y) => y,
         None => Year::try_from(chrono::Utc::now().year())
-            .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?,
+            .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?,
     };
 
     info!("Fetching monthly budget records for year {}", year.value());
@@ -211,7 +211,7 @@ pub async fn get_budget_bootstrap_inner(
     let year = match args.year {
         Some(year) => year,
         None => Year::try_from(chrono::Utc::now().year())
-            .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?,
+            .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?,
     };
 
     info!(
@@ -285,7 +285,7 @@ pub async fn remove_extra_budget_inner(
     info!("Removing extra budget entry: {}", args.id);
 
     let id =
-        ExtraBudgetId::try_from(args.id).map_err(|e| DomainError::Validation(e.to_string()))?;
+        ExtraBudgetId::try_from(args.id).map_err(|e| DomainError::validation(e.to_string()))?;
 
     let mut unit_of_work = state.unit_of_work().await?;
     RemoveExtraBudgetUseCase::execute(&mut unit_of_work, id).await?;
@@ -351,7 +351,7 @@ fn resolve_quarterly_year(input: Option<Year>) -> Result<Year, CommandError> {
     match input {
         Some(year) => Ok(year),
         None => Year::try_from(chrono::Utc::now().year())
-            .map_err(|e| CommandError::from(DomainError::Validation(e.to_string()))),
+            .map_err(|e| CommandError::from(DomainError::validation(e.to_string()))),
     }
 }
 
@@ -395,6 +395,7 @@ async fn resolve_budget_currency(
 ///
 /// Returns `None` if no configuration has been set yet.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_budget_config(
     state: tauri::State<'_, AppState>,
@@ -404,6 +405,7 @@ pub async fn get_budget_config(
 
 /// Tauri command to set or update the budget configuration.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn set_budget_config(
     app: tauri::AppHandle,
@@ -424,6 +426,7 @@ pub async fn set_budget_config(
 /// Returns 12 monthly budget records with rollover calculations.
 /// If year is not specified, uses the current year.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_monthly_budget_records(
     state: tauri::State<'_, AppState>,
@@ -438,6 +441,7 @@ pub async fn get_monthly_budget_records(
 /// Budget-specific fields will be None if budget is not configured, but spending data
 /// will still be populated using the user's preferred currency from settings.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_budget_dashboard(
     app: tauri::AppHandle,
@@ -454,6 +458,7 @@ pub async fn get_budget_dashboard(
 /// Returns the config, dashboard summary, and selected-year monthly records in a single
 /// response so the Finance page can hydrate without a request waterfall.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_budget_bootstrap(
     app: tauri::AppHandle,
@@ -478,6 +483,7 @@ pub async fn get_budget_bootstrap(
 /// # Returns
 /// The created extra budget entry as a DTO.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn add_extra_budget(
     app: tauri::AppHandle,
@@ -494,6 +500,7 @@ pub async fn add_extra_budget(
 /// * `state` - App state for database access
 /// * `args` - Arguments containing the extra budget ID
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn remove_extra_budget(
     state: tauri::State<'_, AppState>,
@@ -511,6 +518,7 @@ pub async fn remove_extra_budget(
 /// # Returns
 /// List of extra budget entries for the specified year.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_extra_budgets(
     state: tauri::State<'_, AppState>,
@@ -528,6 +536,7 @@ pub async fn get_extra_budgets(
 /// # Returns
 /// List of quarterly summaries for the specified year, each with category breakdown.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_quarterly_summaries(
     app: tauri::AppHandle,
@@ -759,7 +768,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -854,7 +863,7 @@ mod tests {
         };
 
         let result = map_monthly_budget_record_dto(record);
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[test]
@@ -872,7 +881,7 @@ mod tests {
         };
 
         let result = map_monthly_budget_record_dto(record);
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[test]

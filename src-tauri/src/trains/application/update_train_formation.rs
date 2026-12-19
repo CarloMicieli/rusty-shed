@@ -5,6 +5,7 @@ pub struct UpdateTrainFormationUseCase;
 
 impl UpdateTrainFormationUseCase {
     #[allow(clippy::too_many_arguments)]
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         id: String,
@@ -73,6 +74,7 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_find_formation_by_id().times(1).returning(|id| {
             Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "TrainFormation".into(),
                 identifier: id.to_string(),
             })

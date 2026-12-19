@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import SidebarNavigation from '$lib/components/SidebarNavigation.svelte';
 
 // Mock $app/stores
@@ -24,6 +24,11 @@ vi.mock('$app/paths', () => ({
 // Mock paraglide messages with new navigation keys
 vi.mock('$lib/paraglide/messages.js', () => ({
   app_name: () => 'Rusty Shed',
+  app_nav_main: () => 'Main navigation',
+  app_nav_group_models: () => 'Your models',
+  app_nav_group_workshop: () => 'Workshop',
+  app_nav_group_layout: () => 'Layout',
+  app_nav_group_money: () => 'Money',
   app_home: () => 'Home',
   app_collection: () => 'Collection',
   app_finance: () => 'Finance',
@@ -35,7 +40,9 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   app_train_formations: () => 'Train Formations',
   app_settings: () => 'Settings',
   app_debug: () => 'Debug',
-  app_version_prefix: () => 'v.'
+  app_version_prefix: () => 'v.',
+  app_sidebar_expand: () => 'Expand sidebar',
+  app_sidebar_collapse: () => 'Collapse sidebar'
 }));
 
 // Mock Badge component
@@ -172,5 +179,20 @@ describe('SidebarNavigation', () => {
     links.forEach((link) => {
       expect(link.tagName).toBe('A');
     });
+  });
+
+  it('labels each group of links', () => {
+    render(SidebarNavigation);
+
+    const workshop = screen.getByRole('list', { name: 'Workshop' });
+    expect(within(workshop).getAllByRole('link')).toHaveLength(3);
+    expect(within(workshop).getByText('Maintenance')).toBeInTheDocument();
+  });
+
+  it('keeps group names available to screen readers when collapsed', () => {
+    render(SidebarNavigation, { props: { collapsed: true } });
+
+    expect(screen.queryByText('Workshop')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Workshop' })).toBeInTheDocument();
   });
 });

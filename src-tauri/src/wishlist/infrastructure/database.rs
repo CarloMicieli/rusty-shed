@@ -209,29 +209,43 @@ pub async fn delete_wishlist(
 pub async fn set_default_wishlist(
     executor: &mut sqlx::SqliteConnection,
     id: &WishlistId,
-) -> Result<(), sqlx::Error> {
+) -> Result<u64, sqlx::Error> {
+    let target_exists =
+        sqlx::query_scalar::<_, i64>("SELECT EXISTS(SELECT 1 FROM wishlists WHERE id = ?)")
+            .bind(id.to_string())
+            .fetch_one(&mut *executor)
+            .await?;
+
+    if target_exists == 0 {
+        return Ok(0);
+    }
+
     // Clear existing defaults, then set the target as default within the same transaction.
     sqlx::query("UPDATE wishlists SET is_default = 0")
         .execute(&mut *executor)
         .await?;
 
-    sqlx::query("UPDATE wishlists SET is_default = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(id.to_string())
-        .execute(executor)
-        .await?;
+    let result = sqlx::query(
+        "UPDATE wishlists SET is_default = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+    .bind(id.to_string())
+    .execute(executor)
+    .await?;
 
-    Ok(())
+    Ok(result.rows_affected())
 }
 
 pub async fn unset_default_wishlist(
     executor: &mut sqlx::SqliteConnection,
     id: &WishlistId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE wishlists SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(id.to_string())
-        .execute(executor)
-        .await?;
-    Ok(())
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE wishlists SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+    )
+    .bind(id.to_string())
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
 }
 
 /// Touch the `updated_at` timestamp of a wishlist, recording that it was modified now.
@@ -365,6 +379,7 @@ pub async fn update_wishlist_item_fields(
     status: Option<String>,
     price: PriceUpdate,
     added_date: Option<chrono::NaiveDate>,
+    notes: Option<Option<String>>,
 ) -> Result<u64, sqlx::Error> {
     let sql = r#"
         UPDATE wishlist_items
@@ -373,7 +388,8 @@ pub async fn update_wishlist_item_fields(
             status               = CASE WHEN ? IS NOT NULL THEN ? ELSE status END,
             desired_price_amount = CASE ? WHEN 0 THEN desired_price_amount WHEN 1 THEN NULL ELSE ? END,
             desired_price_currency = CASE ? WHEN 0 THEN desired_price_currency WHEN 1 THEN NULL ELSE ? END,
-            added_date           = CASE WHEN ? IS NOT NULL THEN ? ELSE added_date END
+            added_date           = CASE WHEN ? IS NOT NULL THEN ? ELSE added_date END,
+            notes                = CASE WHEN ? THEN ? ELSE notes END
         WHERE id = ?
     "#;
 
@@ -388,6 +404,8 @@ pub async fn update_wishlist_item_fields(
         .bind(price.currency)
         .bind(added_date)
         .bind(added_date)
+        .bind(notes.is_some())
+        .bind(notes.flatten())
         .bind(item_id.to_string())
         .execute(executor)
         .await?;

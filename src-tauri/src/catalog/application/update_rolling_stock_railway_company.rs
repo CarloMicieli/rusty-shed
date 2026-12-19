@@ -27,6 +27,7 @@ impl UpdateRollingStockRailwayCompany {
     /// - [`DomainError::NotFound`] when no railway model with the given id exists.
     /// - [`DomainError::NotFound`] when no rolling stock with `rolling_stock_id` exists.
     /// - [`DomainError::Infrastructure`] on database failure.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateRollingStockRailwayCompanyInput,
@@ -41,6 +42,7 @@ impl UpdateRollingStockRailwayCompany {
                 .find_by_id(&input.railway_company_id)
                 .await?
                 .ok_or_else(|| DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
                     resource: "RailwayCompany".to_string(),
                     identifier: input.railway_company_id.to_string(),
                 })?;
@@ -52,6 +54,7 @@ impl UpdateRollingStockRailwayCompany {
             .find_by_id(&input.railway_model_id, Language::English)
             .await?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "RailwayModel".to_string(),
                 identifier: input.railway_model_id.to_string(),
             })?;

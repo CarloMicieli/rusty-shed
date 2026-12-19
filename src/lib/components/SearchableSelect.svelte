@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Search, ChevronDown, Check } from 'lucide-svelte';
+  import Search from '@lucide/svelte/icons/search';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Check from '@lucide/svelte/icons/check';
   import type { Component, Snippet } from 'svelte';
   import * as Popover from '$lib/components/ui/popover';
 
@@ -25,7 +27,7 @@
     disabled?: boolean;
     /** HTML id applied to the trigger button */
     id?: string;
-    /** Optional lucide-svelte icon rendered left of the selected label */
+    /** Optional Lucide icon rendered left of the selected label */
     icon?: Component<{ size?: number | undefined; class?: string | undefined }>;
     /** Optional callback fired when a selection is made */
     onSelect?: (value: string) => void;

@@ -3,6 +3,7 @@ use super::track_inventory_event::TrackInventoryEvent;
 use super::track_inventory_id::TrackInventoryId;
 use super::track_purchase::TrackPurchase;
 use super::track_quantity::TrackQuantity;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -60,6 +61,16 @@ impl TrackInventory {
         mem::take(&mut self.pending_events)
     }
 
+    /// Returns the pending events without consuming them.
+    pub fn pending_events(&self) -> &[TrackInventoryEvent] {
+        &self.pending_events
+    }
+
+    /// Clears all pending events after persistence succeeds.
+    pub fn clear_events(&mut self) {
+        self.pending_events.clear();
+    }
+
     /// Append a domain event to the aggregate's pending queue.
     fn push_event(&mut self, ev: TrackInventoryEvent) {
         self.pending_events.push(ev);
@@ -98,6 +109,22 @@ impl TrackInventory {
         }
 
         self.push_event(TrackInventoryEvent::ItemQuantitySet { track_id, quantity });
+    }
+
+    /// Sets the required quantity for an inventory item.
+    pub fn set_item_required(
+        &mut self,
+        track_id: TrackId,
+        required: i64,
+    ) -> Result<(), DomainError> {
+        if required < 0 {
+            return Err(DomainError::validation_general(
+                "Required quantity cannot be negative",
+            ));
+        }
+
+        self.push_event(TrackInventoryEvent::ItemRequiredSet { track_id, required });
+        Ok(())
     }
 
     /// Construct a new `TrackInventory` aggregate with the provided identity,
@@ -172,7 +199,7 @@ mod tests {
     fn it_should_add_purchase_appends_and_emits() {
         let id = TrackInventoryId::default();
         let mut inv = TrackInventory::new(id, "Inv".to_string(), None);
-        inv.pull_events(); // consume Created
+        inv.pull_events();
 
         let purchase = TrackPurchase {
             track_purchase_id: TrackPurchaseId::default(),
@@ -197,5 +224,31 @@ mod tests {
             TrackInventoryEvent::PurchaseAdded { purchase: p } => assert_eq!(p.quantity, 3),
             other => panic!("expected PurchaseAdded event, got: {:?}", other),
         }
+    }
+
+    #[test]
+    fn it_should_keep_required_quantity_events_in_the_pending_queue() {
+        let id = TrackInventoryId::default();
+        let mut inv = TrackInventory::new(id, "Inv".to_string(), None);
+        inv.pull_events();
+
+        inv.set_item_required(TrackId::try_from("trn:track:acme:60100").unwrap(), 3)
+            .expect("required quantity should be valid");
+
+        assert_eq!(inv.pending_events().len(), 1);
+        inv.clear_events();
+        assert!(inv.pending_events().is_empty());
+    }
+
+    #[test]
+    fn it_should_reject_negative_required_quantity() {
+        let id = TrackInventoryId::default();
+        let mut inv = TrackInventory::new(id, "Inv".to_string(), None);
+        inv.pull_events();
+
+        let result = inv.set_item_required(TrackId::try_from("trn:track:acme:60100").unwrap(), -1);
+
+        assert!(matches!(result, Err(DomainError::ValidationError { .. })));
+        assert!(inv.pending_events().is_empty());
     }
 }

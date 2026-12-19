@@ -57,6 +57,7 @@ pub struct ImportDatabaseResponse {
 /// Returns [`CommandError`] if the destination path is empty, the directory does not exist,
 /// or the VACUUM INTO operation fails.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn export_database(
     args: ExportDatabaseArgs,
@@ -72,7 +73,10 @@ pub async fn export_database(
     let destination = std::path::Path::new(&args.destination_path);
 
     use crate::data_management::application::export_database::export_database as run_export;
-    let result = run_export(&state.db_pool(), destination)
+    use crate::data_management::infrastructure::SqliteDatabaseExportAccess;
+
+    let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
+    let result = run_export(&access_port, destination)
         .await
         .map_err(CommandError::from)?;
 
@@ -90,6 +94,7 @@ pub async fn export_database(
 /// Returns [`CommandError`] if the source path is empty, confirmation is wrong,
 /// the file is not a valid SQLite database, or the copy fails.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn import_database(
     app: AppHandle,
@@ -125,7 +130,10 @@ async fn import_database_inner(
     let source = std::path::Path::new(&args.source_path);
 
     use crate::data_management::application::import_database::import_database as run_import;
-    let result = run_import(source, db_path, &args.confirmation)
+    use crate::data_management::infrastructure::SqliteDatabaseImportAccess;
+
+    let access_port = SqliteDatabaseImportAccess;
+    let result = run_import(&access_port, source, db_path, &args.confirmation)
         .await
         .map_err(CommandError::from)?;
 
@@ -194,7 +202,7 @@ mod tests {
             .await
             .expect_err("empty source path should fail");
 
-        assert!(matches!(error, CommandError::ValidationError(_)));
+        assert!(matches!(error, CommandError::ValidationError { .. }));
     }
 
     #[tokio::test]
@@ -210,7 +218,7 @@ mod tests {
             .await
             .expect_err("invalid confirmation should fail");
 
-        assert!(matches!(error, CommandError::ValidationError(_)));
+        assert!(matches!(error, CommandError::ValidationError { .. }));
     }
 
     #[tokio::test]

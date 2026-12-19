@@ -19,6 +19,7 @@ pub struct UpdateManufacturer;
 impl UpdateManufacturer {
     /// Enforces the seeded-name-immutability business rule, then persists the
     /// update and returns the updated [`Manufacturer`] aggregate.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateManufacturerInput,
@@ -32,12 +33,13 @@ impl UpdateManufacturer {
             repo.find_seeded_and_name(&input.id)
                 .await?
                 .ok_or_else(|| DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
                     resource: "Manufacturer".to_string(),
                     identifier: input.id.to_string(),
                 })?;
 
         if is_seeded && current_name.trim() != input.name.trim() {
-            return Err(DomainError::BusinessRule(
+            return Err(DomainError::business_rule(
                 "System-seeded manufacturer names cannot be edited".to_string(),
             ));
         }

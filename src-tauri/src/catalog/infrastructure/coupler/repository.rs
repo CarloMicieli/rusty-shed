@@ -55,12 +55,12 @@ impl CouplerRepository for SqliteCouplerRepository<'_> {
                 .await
             }
         }
-        .map_err(|e| DomainError::Infrastructure(e.to_string()))?;
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
         rows.into_iter()
             .map(|r| {
                 CouplerTypeId::try_from(r.id.as_str())
-                    .map_err(|e| DomainError::Validation(e.to_string()))
+                    .map_err(|e| DomainError::validation(e.to_string()))
                     .map(|id| CouplerType {
                         id,
                         manufacturer: r.manufacturer,
@@ -75,22 +75,23 @@ impl CouplerRepository for SqliteCouplerRepository<'_> {
         &mut self,
         owned_rs_id: &OwnedRollingStockId,
     ) -> Result<Option<CouplerTypeId>, DomainError> {
-        let row: Option<(String,)> =
+        let row: Option<(Option<String>,)> =
             sqlx::query_as("SELECT current_coupler_id FROM owned_rolling_stocks WHERE id = ?")
                 .bind(owned_rs_id.as_ref())
                 .fetch_optional(&mut *self.executor)
                 .await
-                .map_err(|e| DomainError::Infrastructure(e.to_string()))?;
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-        row.and_then(|(id,)| {
-            if id.is_empty() {
-                None
-            } else {
-                CouplerTypeId::try_from(id.as_str()).ok()
-            }
-        })
-        .map(Ok)
-        .transpose()
+        match row {
+            None => Err(DomainError::not_found(
+                "OwnedRollingStock",
+                owned_rs_id.as_ref(),
+            )),
+            Some((None,)) => Ok(None),
+            Some((Some(id),)) => CouplerTypeId::try_from(id.as_str())
+                .map(Some)
+                .map_err(|e| DomainError::validation(e.to_string())),
+        }
     }
 
     async fn set_current_coupler(
@@ -98,18 +99,312 @@ impl CouplerRepository for SqliteCouplerRepository<'_> {
         owned_rs_id: &OwnedRollingStockId,
         coupler_id: Option<CouplerTypeId>,
     ) -> Result<(), DomainError> {
-        sqlx::query("UPDATE owned_rolling_stocks SET current_coupler_id = ? WHERE id = ?")
-            .bind(coupler_id.as_ref().map(|c| c.as_ref().to_owned()))
-            .bind(owned_rs_id.as_ref())
-            .execute(&mut *self.executor)
-            .await
-            .map(|_| ())
-            .map_err(|e| DomainError::Infrastructure(e.to_string()))
+        let result =
+            sqlx::query("UPDATE owned_rolling_stocks SET current_coupler_id = ? WHERE id = ?")
+                .bind(coupler_id.as_ref().map(|c| c.as_ref().to_owned()))
+                .bind(owned_rs_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::not_found(
+                "OwnedRollingStock",
+                owned_rs_id.as_ref(),
+            ));
+        }
+
+        Ok(())
     }
 }
 
 impl CouplerUowExt for SqliteUnitOfWork {
     fn coupler_repository(&mut self) -> Box<dyn CouplerRepository + '_> {
         Box::new(SqliteCouplerRepository::new(&mut self.tx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    const ORS_WITH_COUPLER_ID: &str = "trn:owned-rolling-stock:coupler-test-1";
+    const ORS_WITHOUT_COUPLER_ID: &str = "trn:owned-rolling-stock:coupler-test-2";
+    const COUPLER_ACME_CLOSE_ID: &str = "trn:coupler:acme:close";
+    const COUPLER_ACME_UNIVERSAL_ID: &str = "trn:coupler:acme:universal";
+    const COUPLER_ROCO_STANDARD_ID: &str = "trn:coupler:roco:standard";
+    const COUPLER_ZETA_HOOK_ID: &str = "trn:coupler:zeta:hook";
+
+    fn owned_rs_id(value: &str) -> OwnedRollingStockId {
+        OwnedRollingStockId::try_from(value).expect("owned rolling stock id should be valid")
+    }
+
+    fn coupler_type_id(value: &str) -> CouplerTypeId {
+        CouplerTypeId::try_from(value).expect("coupler type id should be valid")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn find_all_returns_all_couplers_sorted(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+
+        let result = repository
+            .find_all(None)
+            .await
+            .expect("find_all should succeed");
+
+        let ids = result
+            .into_iter()
+            .map(|coupler| coupler.id.to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            ids,
+            vec![
+                COUPLER_ACME_CLOSE_ID.to_string(),
+                COUPLER_ACME_UNIVERSAL_ID.to_string(),
+                COUPLER_ROCO_STANDARD_ID.to_string(),
+                COUPLER_ZETA_HOOK_ID.to_string(),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn find_all_filters_by_socket(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+
+        let result = repository
+            .find_all(Some(CouplingSocket::Nem362))
+            .await
+            .expect("find_all should succeed");
+
+        let ids = result
+            .into_iter()
+            .map(|coupler| coupler.id.to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            ids,
+            vec![
+                COUPLER_ACME_CLOSE_ID.to_string(),
+                COUPLER_ACME_UNIVERSAL_ID.to_string(),
+                COUPLER_ROCO_STANDARD_ID.to_string(),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn find_all_returns_validation_error_for_invalid_coupler_id(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+
+        sqlx::query(
+            "INSERT INTO coupler_types (id, manufacturer, name, compatible_socket) VALUES (?1, ?2, ?3, ?4)",
+        )
+        .bind("invalid-coupler-id")
+        .bind("BROKEN")
+        .bind("Broken")
+        .bind("NEM_362")
+        .execute(&mut *conn)
+        .await
+        .expect("invalid coupler row should be inserted");
+
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let result = repository.find_all(None).await;
+
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn get_current_coupler_returns_assigned_coupler(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITH_COUPLER_ID);
+
+        let result = repository
+            .get_current_coupler(&owned_id)
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(result, Some(coupler_type_id(COUPLER_ACME_CLOSE_ID)));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn get_current_coupler_returns_none_when_assignment_is_null(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
+
+        let result = repository
+            .get_current_coupler(&owned_id)
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(result, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn get_current_coupler_returns_not_found_for_missing_owned_stock(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id("trn:owned-rolling-stock:missing");
+
+        let result = repository.get_current_coupler(&owned_id).await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn get_current_coupler_returns_validation_error_for_invalid_persisted_id(
+        pool: sqlx::SqlitePool,
+    ) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
+
+        sqlx::query("PRAGMA foreign_keys = OFF")
+            .execute(&mut *conn)
+            .await
+            .expect("foreign key checks should be disabled");
+        sqlx::query("UPDATE owned_rolling_stocks SET current_coupler_id = ?1 WHERE id = ?2")
+            .bind("")
+            .bind(owned_id.as_ref())
+            .execute(&mut *conn)
+            .await
+            .expect("invalid coupler id should be persisted for test");
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&mut *conn)
+            .await
+            .expect("foreign key checks should be re-enabled");
+
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let result = repository.get_current_coupler(&owned_id).await;
+
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn set_current_coupler_assigns_coupler(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
+        let coupler_id = coupler_type_id(COUPLER_ROCO_STANDARD_ID);
+
+        repository
+            .set_current_coupler(&owned_id, Some(coupler_id))
+            .await
+            .expect("set_current_coupler should succeed");
+
+        let persisted: Option<String> =
+            sqlx::query_scalar("SELECT current_coupler_id FROM owned_rolling_stocks WHERE id = ?1")
+                .bind(owned_id.as_ref())
+                .fetch_one(&mut *conn)
+                .await
+                .expect("assigned coupler should be queryable");
+
+        assert_eq!(persisted.as_deref(), Some(COUPLER_ROCO_STANDARD_ID));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn set_current_coupler_clears_assignment(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITH_COUPLER_ID);
+
+        repository
+            .set_current_coupler(&owned_id, None)
+            .await
+            .expect("set_current_coupler should succeed");
+
+        let persisted: Option<String> =
+            sqlx::query_scalar("SELECT current_coupler_id FROM owned_rolling_stocks WHERE id = ?1")
+                .bind(owned_id.as_ref())
+                .fetch_one(&mut *conn)
+                .await
+                .expect("assigned coupler should be queryable");
+
+        assert_eq!(persisted, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn set_current_coupler_returns_not_found_for_missing_owned_stock(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id("trn:owned-rolling-stock:missing");
+        let coupler_id = coupler_type_id(COUPLER_ROCO_STANDARD_ID);
+
+        let result = repository
+            .set_current_coupler(&owned_id, Some(coupler_id))
+            .await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn set_current_coupler_rejects_nonexistent_coupler_type(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
+        let missing_coupler_id = coupler_type_id("trn:coupler:ghost:not-found");
+
+        let result = repository
+            .set_current_coupler(&owned_id, Some(missing_coupler_id))
+            .await;
+
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_coupler_repository.sql")
+    )]
+    async fn set_current_then_get_current_roundtrips(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteCouplerRepository::new(&mut conn);
+        let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
+        let expected = coupler_type_id(COUPLER_ACME_UNIVERSAL_ID);
+
+        repository
+            .set_current_coupler(&owned_id, Some(expected.clone()))
+            .await
+            .expect("set_current_coupler should succeed");
+
+        let result = repository
+            .get_current_coupler(&owned_id)
+            .await
+            .expect("get_current_coupler should succeed");
+
+        assert_eq!(result, Some(expected));
     }
 }

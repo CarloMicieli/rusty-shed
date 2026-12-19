@@ -1,4 +1,4 @@
-import type { SvelteComponent } from 'svelte';
+import type { Component } from 'svelte';
 
 /**
  * Represents a single navigation feature
@@ -17,11 +17,15 @@ export interface NavigationItem {
   label: () => string;
 
   /**
-   * lucide-svelte icon component
+   * Optional: Shorter label for the mobile bottom bar, where space is tight
+   */
+  shortLabel?: () => string;
+
+  /**
+   * Lucide icon component
    * @example LayoutDashboard, TrainFront, Wallet
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  icon: typeof SvelteComponent<any>;
+  icon: Component;
 
   /**
    * Route path for navigation
@@ -52,6 +56,26 @@ export interface NavigationItem {
    * @example ['/collection'] for the 'collection' nav item to stay active on detail pages
    */
   additionalPrefixes?: string[];
+}
+
+/**
+ * A labelled section of the desktop sidebar
+ */
+export interface NavigationGroup {
+  id: string;
+  label: () => string;
+  items: NavigationItem[];
+}
+
+/**
+ * Props for the AddMenu component
+ */
+export interface AddMenuProps {
+  open: boolean;
+  onClose: () => void;
+  onAddModel: () => void;
+  onAddWishlistItem: () => void;
+  onLogMaintenance: () => void;
 }
 
 /**

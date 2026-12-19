@@ -23,6 +23,7 @@ impl CreateSeller {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `SellersUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: CreateSellerInput,
@@ -49,6 +50,7 @@ impl CreateSeller {
             website_url: input.website_url,
             address,
             metadata: Metadata::default(),
+            is_system_seeded: false,
             pending_events: Vec::new(),
         };
 

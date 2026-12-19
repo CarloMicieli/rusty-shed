@@ -27,6 +27,12 @@ sudo apt install -y \
 	librsvg2-dev
 ```
 
+If you want to run the native end-to-end tests locally on Linux, install the WebDriver and X11 helpers used by the test harness as well:
+
+```bash
+sudo apt install -y webkit2gtk-driver xvfb
+```
+
 ## Development
 
 1. Install JS and Rust deps:
@@ -55,16 +61,80 @@ pnpm build
 pnpm tauri build
 ```
 
-## Committing
+## Testing
 
-This repository follows Conventional Commits. Use the provided Commitizen config to compose messages that follow the project's commit rules:
+Run the frontend test suite with Vitest:
 
 ```bash
-pnpm install
-pnpm commit
+pnpm test
 ```
 
-This will launch the interactive Commitizen prompt which enforces the allowed commit prefixes (eg. `feat`, `fix`, `docs`, `chore`, etc.).
+Run frontend and backend coverage independently:
+
+```bash
+pnpm test:frontend:coverage
+pnpm test:backend:coverage
+```
+
+Frontend reports are generated in `coverage/frontend/`. Backend coverage
+requires `cargo-llvm-cov` and the Rust `llvm-tools-preview` component, and its
+reports are generated in `coverage/backend/`.
+
+```bash
+cargo install cargo-llvm-cov --locked
+rustup component add llvm-tools-preview
+```
+
+Run the complete local validation suite, including both coverage tasks:
+
+```bash
+scripts/check.sh
+```
+
+Run the Rust architecture safeguards independently:
+
+```bash
+pnpm rust:architecture
+```
+
+These tests enforce the backend boundaries documented in the ADRs and are
+executed automatically in CI. See
+[docs/architecture-tests.md](docs/architecture-tests.md) for the enforced rules
+and instructions for adding new checks.
+
+Run the native end-to-end test against the Tauri app bundle on Linux:
+
+```bash
+xvfb-run pnpm test:e2e
+```
+
+The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package.
+
+## Committing
+
+This repository follows "Conventional Commits" (https://www.conventionalcommits.org/). Commit messages are composed using "Commitizen" (https://commitizen-tools.github.io/commitizen/), configured through the repository's ".cz.toml" file.
+
+Install Commitizen using "uv" (https://docs.astral.sh/uv/) if you haven't already:
+
+```bash
+uv tool install commitizen
+```
+
+To create a commit, run:
+
+```bash
+cz commit
+```
+
+This launches an interactive prompt that guides you through composing a commit message using the project's configured prefixes (e.g. "feat", "fix", "docs", "chore").
+
+The configuration is maintained in `.cz.toml` at the repository root.
+
+## Releasing
+
+Follow [the release checklist](docs/releasing.md) to validate `main`, prepare
+and commit the version, create the `vMAJOR.MINOR.PATCH` tag, and verify the
+GitHub release.
 
 ## Rust Commands
 
@@ -77,6 +147,7 @@ pnpm run rust:fmt     # runs `cargo fmt --manifest-path src-tauri/Cargo.toml`
 pnpm run rust:build   # runs `cargo build --manifest-path src-tauri/Cargo.toml`
 pnpm run rust:run     # runs `cargo run --manifest-path src-tauri/Cargo.toml`
 pnpm run rust:test    # runs `cargo test --manifest-path src-tauri/Cargo.toml`
+pnpm run rust:architecture # runs the dedicated ADR-based architecture tests
 pnpm run rust:clean   # runs `cargo clean --manifest-path src-tauri/Cargo.toml`
 pnpm run rust:clippy  # runs `cargo clippy --manifest-path src-tauri/Cargo.toml`
 ```

@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages.js';
-  import { Heart } from 'lucide-svelte';
+  import Heart from '@lucide/svelte/icons/heart';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import { commands } from '$lib/bindings';
@@ -82,8 +82,7 @@
   const formError = $derived(
     asyncError ??
       (($errors.manufacturerId?.[0] ?? $errors.productCode?.[0] ?? $errors.description?.[0]) as
-        | string
-        | undefined) ??
+        string | undefined) ??
       null
   );
 
@@ -110,10 +109,17 @@
 
   onMount(async () => {
     isLoadingData = true;
-    const result = await commands.getManufacturers();
-    if (result.status === 'ok') {
-      manufacturers = result.data;
-    }
+    const result: unknown = await commands.getManufacturers();
+    manufacturers = Array.isArray(result)
+      ? (result as typeof manufacturers)
+      : result !== null &&
+          typeof result === 'object' &&
+          'status' in result &&
+          result.status === 'ok' &&
+          'data' in result &&
+          Array.isArray(result.data)
+        ? (result.data as typeof manufacturers)
+        : [];
     isLoadingData = false;
   });
 

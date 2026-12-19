@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages.js';
-  import { Cpu } from 'lucide-svelte';
+  import Cpu from '@lucide/svelte/icons/cpu';
   import { commands } from '$lib/bindings';
   import type {
     Decoder,
@@ -156,11 +156,9 @@
         commands.getManufacturers()
       ]);
 
-      if (installableResult.status === 'ok') installableRollingStocks = installableResult.data;
-      if (decodersResult.status === 'ok') {
-        decoders = decodersResult.data.filter((d) => d.decoderType !== 'FUNCTION');
-      }
-      if (manufacturersResult.status === 'ok') manufacturers = manufacturersResult.data;
+      installableRollingStocks = installableResult;
+      decoders = decodersResult.filter((d) => d.decoderType !== 'FUNCTION');
+      manufacturers = manufacturersResult;
     } catch (error) {
       console.error('Error loading reference data:', error);
     } finally {

@@ -6,6 +6,7 @@ pub struct UpdateCollectionItem;
 
 impl UpdateCollectionItem {
     /// Execute a single-field update for an existing collection item.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateCollectionItemInput,
@@ -57,12 +58,12 @@ mod tests {
         collection_repo
             .expect_update_item()
             .times(1)
-            .returning(|_| Err(DomainError::Infrastructure("write failed".into())));
+            .returning(|_| Err(DomainError::infrastructure("write failed")));
 
         let railway_repo = MockRailwayModelRepository::new();
         let mut uow = FakeUow::new(collection_repo, railway_repo);
         let result = UpdateCollectionItem::execute(&mut uow, make_input()).await;
 
-        assert!(matches!(result, Err(DomainError::Infrastructure(_))));
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }
 }

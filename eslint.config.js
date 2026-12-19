@@ -14,6 +14,9 @@ const allowDefaultProject = [
   'eslint.config.js',
   'svelte.config.js',
   'vitest.config.ts',
+  'wdio.conf.js',
+  'test/e2e/*.js',
+  'scripts/*.mjs',
   'tools/*.js',
   'src/lib/types/*.d.ts'
 ];
@@ -112,6 +115,43 @@ export default defineConfig(
     files: ['**/*.d.ts'],
 
     rules: {
+      '@typescript-eslint/no-unsafe-return': 'off'
+    }
+  },
+  {
+    files: ['src/lib/shared/**/*.ts', 'src/lib/shared/**/*.svelte'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: ['$lib/features/**', '../features/**', '../../features/**']
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/lib/features/**/*.ts', 'src/lib/features/**/*.svelte'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '$lib/features/*/components/**',
+            '$lib/features/*/services/**',
+            '$lib/features/*/domain/**'
+          ]
+        }
+      ]
+    }
+  },
+  {
+    files: ['wdio.conf.js', 'test/e2e/**/*.js'],
+
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-return': 'off'
     }
   },

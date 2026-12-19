@@ -1,7 +1,7 @@
 import { setContext, getContext } from 'svelte';
 import { toaster } from '$lib/toaster';
 import { safeInvoke, getErrorMessage } from '$lib/services';
-import type { DashboardSummary, QueryCriteria } from '$lib/bindings';
+import type { DashboardSummary, MaintenanceCardView, QueryCriteria } from '$lib/bindings';
 import { financeState } from '$lib/state/finance.svelte';
 
 function toastError(message?: string) {
@@ -21,6 +21,8 @@ export class DashboardState {
   #data = $state<DashboardSummary | null>(null);
   #isLoading = $state(false);
   #error = $state<string | null>(null);
+  #dueMaintenance = $state.raw<MaintenanceCardView[]>([]);
+  #dueMaintenanceFailed = $state(false);
 
   // 2. Getters (providing read-only reactive access)
   get data() {
@@ -34,6 +36,12 @@ export class DashboardState {
   }
   get error() {
     return this.#error;
+  }
+  get dueMaintenance() {
+    return this.#dueMaintenance;
+  }
+  get dueMaintenanceFailed() {
+    return this.#dueMaintenanceFailed;
   }
 
   // 3. Derived Logic (equivalent to Svelte 4 derived stores)
@@ -67,6 +75,19 @@ export class DashboardState {
     }
 
     this.#isLoading = false;
+  }
+
+  /**
+   * Loads the maintenance cards that are due. The totals in the summary don't count them.
+   */
+  async loadDueMaintenance() {
+    const result = await safeInvoke<MaintenanceCardView[]>('get_maintenance_dashboard');
+    this.#dueMaintenanceFailed = !result.ok;
+    if (result.ok) {
+      this.#dueMaintenance = result.data;
+    } else {
+      console.error('Failed to load due maintenance:', getErrorMessage(result.error));
+    }
   }
 
   /**

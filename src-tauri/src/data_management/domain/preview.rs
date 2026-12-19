@@ -2,6 +2,46 @@ use crate::data_management::domain::{ImportWarning, RecordCounts, ValidationErro
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+/// Export preview information
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportPreview {
+    pub railway_model_count: u32,
+    pub collection_item_count: u32,
+    pub seller_count: u32,
+    pub maintenance_log_count: u32,
+    pub dcc_roster_count: u32,
+    pub train_formation_count: u32,
+    pub image_count: u32,
+    pub orphaned_image_count: u32,
+    pub estimated_size_bytes: u64,
+    pub warnings: Vec<String>,
+}
+
+impl ExportPreview {
+    /// Create a new export preview
+    pub fn new() -> Self {
+        ExportPreview {
+            railway_model_count: 0,
+            collection_item_count: 0,
+            seller_count: 0,
+            maintenance_log_count: 0,
+            dcc_roster_count: 0,
+            train_formation_count: 0,
+            image_count: 0,
+            orphaned_image_count: 0,
+            estimated_size_bytes: 0,
+            warnings: Vec::new(),
+        }
+    }
+}
+
+impl Default for ExportPreview {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Details of duplicate records found during preview
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
 #[serde(rename_all = "camelCase")]

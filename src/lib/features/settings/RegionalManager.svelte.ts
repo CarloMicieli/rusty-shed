@@ -1,8 +1,8 @@
 /**
  * RegionalManager — singleton for locale-aware formatting.
  *
- * Tracks the OS locale (detected at startup via Tauri) and derives currency /
- * unit-system preferences from SettingsState. Provides reactive Intl-based
+ * Combines the app language with the region of the OS locale (detected at startup
+ * via Tauri), and derives currency / unit-system preferences from SettingsState. Provides reactive Intl-based
  * formatters for dates, currency amounts, and lengths.
  */
 
@@ -10,8 +10,23 @@ import { settingsState } from './SettingsState.svelte';
 import { commands } from '$lib/bindings';
 import { log } from '$lib/tauri-logger';
 
+/**
+ * The app language with the region of the OS, e.g. Italian on a US system gives `it-US`:
+ * Italian month names, so that dates never mix languages with the text around them.
+ */
+export function resolveLocale(language: string, systemLocale: string): string {
+  try {
+    const { region } = new Intl.Locale(systemLocale);
+    return new Intl.Locale(language, { region }).toString();
+  } catch {
+    return language;
+  }
+}
+
 class RegionalManager {
-  locale = $state('en-US');
+  #systemLocale = $state('en-US');
+
+  locale = $derived(resolveLocale(settingsState.settings.language, this.#systemLocale));
 
   // Derived directly from SettingsState — stay in sync automatically
   currency = $derived(settingsState.settings.currency);
@@ -32,7 +47,7 @@ class RegionalManager {
   async init(): Promise<void> {
     try {
       const locale = await commands.getLocale();
-      if (locale) this.locale = locale;
+      if (locale) this.#systemLocale = locale;
     } catch (e) {
       log.warn(`RegionalManager: could not detect OS locale, using default. ${e}`);
     }

@@ -192,10 +192,20 @@ impl TryFrom<AddCollectionItemArgs> for AddCollectionItemInput {
         // Check for errors before unwrapping
         ctx.finish()?;
 
-        // SAFE UNWRAPS: Guaranteed by ctx.finish()?
+        let Some(railway_model_id) = railway_model_id else {
+            return Err(DomainError::validation(
+                "railway_model_id is required after validation",
+            ));
+        };
+        let Some(currency) = currency else {
+            return Err(DomainError::validation(
+                "currency is required after validation",
+            ));
+        };
+
         Ok(AddCollectionItemInput {
-            railway_model_id: railway_model_id.unwrap(),
-            price: MonetaryAmount::new(input.price_amount, currency.unwrap()),
+            railway_model_id,
+            price: MonetaryAmount::new(input.price_amount, currency),
             seller_id,
             added_date: input.added_date,
             purchase_date: input.purchase_date,

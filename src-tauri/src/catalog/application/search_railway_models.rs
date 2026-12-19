@@ -16,6 +16,7 @@ impl SearchRailwayModels {
     /// # Errors
     /// - [`DomainError::Validation`] when `query` is shorter than 2 characters.
     /// - [`DomainError::Infrastructure`] on database failure.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: SearchRailwayModelsInput,
@@ -24,7 +25,7 @@ impl SearchRailwayModels {
         U: RailwayModelUowExt + Send,
     {
         if input.query.trim().len() < 2 {
-            return Err(DomainError::Validation(
+            return Err(DomainError::validation(
                 "search query must be at least 2 characters".to_string(),
             ));
         }
@@ -82,7 +83,7 @@ mod tests {
         .expect_err("empty query should fail validation");
 
         assert!(
-            matches!(err, DomainError::Validation(_)),
+            matches!(err, DomainError::Validation { .. }),
             "expected Validation, got {err:?}"
         );
     }
@@ -102,7 +103,7 @@ mod tests {
         .expect_err("single-char query should fail validation");
 
         assert!(
-            matches!(err, DomainError::Validation(_)),
+            matches!(err, DomainError::Validation { .. }),
             "expected Validation, got {err:?}"
         );
     }

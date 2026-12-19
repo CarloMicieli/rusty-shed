@@ -18,6 +18,7 @@ impl GetDashboardSummary {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `DashboardUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         number_of_recent_items: u8,
@@ -116,7 +117,7 @@ mod tests {
         let mut mock = MockDashboardRepository::new();
         mock.expect_find_summary()
             .times(1)
-            .returning(|_| Err(DomainError::Infrastructure("db error".to_string())));
+            .returning(|_| Err(DomainError::infrastructure("db error".to_string())));
 
         let mut uow = FakeDashboardUow::new(mock);
         let err = GetDashboardSummary::execute(&mut uow, 5, std::path::PathBuf::from("/tmp"))
@@ -124,7 +125,7 @@ mod tests {
             .expect_err("repository error should propagate");
 
         assert!(
-            matches!(err, DomainError::Infrastructure(_)),
+            matches!(err, DomainError::Infrastructure { .. }),
             "expected Infrastructure error, got {err:?}"
         );
     }

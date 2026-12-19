@@ -7,29 +7,31 @@ pub struct DeleteManufacturer;
 
 impl DeleteManufacturer {
     /// Checks business-rule guards and then deletes the manufacturer row.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(unit_of_work: &mut U, id: &ManufacturerId) -> Result<(), DomainError>
     where
         U: ManufacturerUowExt + Send,
     {
         let mut repo = unit_of_work.manufacturers_repo();
 
-        let is_seeded =
-            repo.find_is_system_seeded(id)
-                .await?
-                .ok_or_else(|| DomainError::NotFound {
-                    resource: "Manufacturer".to_string(),
-                    identifier: id.to_string(),
-                })?;
+        let manufacturer = repo
+            .find_by_id(id)
+            .await?
+            .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "Manufacturer".to_string(),
+                identifier: id.to_string(),
+            })?;
 
-        if is_seeded {
-            return Err(DomainError::BusinessRule(
+        if manufacturer.is_system_seeded {
+            return Err(DomainError::business_rule(
                 "Protected entity cannot be deleted".to_string(),
             ));
         }
 
         let usage_count = repo.find_usage_count(id).await?;
         if usage_count > 0 {
-            return Err(DomainError::BusinessRule(format!(
+            return Err(DomainError::business_rule(format!(
                 "Entity is still in use ({usage_count})"
             )));
         }
@@ -37,6 +39,7 @@ impl DeleteManufacturer {
         let affected = repo.delete_by_id(id).await?;
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Manufacturer".to_string(),
                 identifier: id.to_string(),
             });
@@ -50,19 +53,36 @@ impl DeleteManufacturer {
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::manufacturer::MockManufacturerRepository;
+    use crate::catalog::domain::manufacturer::{
+        Manufacturer, ManufacturerStatus, MockManufacturerRepository,
+    };
     use crate::core::domain::identifiers::Identifier;
+    use crate::core::domain::metadata::Metadata;
     use mockall::predicate::eq;
+
+    fn make_manufacturer(id: ManufacturerId, is_system_seeded: bool) -> Manufacturer {
+        Manufacturer {
+            id,
+            name: "Test".to_string(),
+            registered_company_name: None,
+            country_code: None,
+            status: ManufacturerStatus::Active,
+            website_url: None,
+            is_system_seeded,
+            metadata: Metadata::default(),
+        }
+    }
 
     #[tokio::test]
     async fn delete_manufacturer_happy_path() -> Result<(), DomainError> {
         let id = ManufacturerId::new_from_parts(&["m1"]);
         let mut repo = MockManufacturerRepository::new();
 
-        let id_for_seeded = id.clone();
-        repo.expect_find_is_system_seeded()
-            .with(eq(id_for_seeded))
-            .returning(|_| Ok(Some(false)));
+        let id_for_find = id.clone();
+        let m = make_manufacturer(id.clone(), false);
+        repo.expect_find_by_id()
+            .with(eq(id_for_find))
+            .returning(move |_| Ok(Some(m.clone())));
 
         let id_for_usage = id.clone();
         repo.expect_find_usage_count()
@@ -85,9 +105,8 @@ mod tests {
         let id = ManufacturerId::new_from_parts(&["missing"]);
         let mut repo = MockManufacturerRepository::new();
 
-        let id_for_seeded = id.clone();
-        repo.expect_find_is_system_seeded()
-            .with(eq(id_for_seeded))
+        repo.expect_find_by_id()
+            .with(eq(id.clone()))
             .returning(|_| Ok(None));
 
         let mut uow = FakeUow::with_manufacturers_repo(repo);
@@ -101,15 +120,15 @@ mod tests {
         let id = ManufacturerId::new_from_parts(&["seeded"]);
         let mut repo = MockManufacturerRepository::new();
 
-        let id_for_seeded = id.clone();
-        repo.expect_find_is_system_seeded()
-            .with(eq(id_for_seeded))
-            .returning(|_| Ok(Some(true)));
+        let m = make_manufacturer(id.clone(), true);
+        repo.expect_find_by_id()
+            .with(eq(id.clone()))
+            .returning(move |_| Ok(Some(m.clone())));
 
         let mut uow = FakeUow::with_manufacturers_repo(repo);
         let result = DeleteManufacturer::execute(&mut uow, &id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule(_))));
+        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
     }
 
     #[tokio::test]
@@ -117,10 +136,10 @@ mod tests {
         let id = ManufacturerId::new_from_parts(&["in-use"]);
         let mut repo = MockManufacturerRepository::new();
 
-        let id_for_seeded = id.clone();
-        repo.expect_find_is_system_seeded()
-            .with(eq(id_for_seeded))
-            .returning(|_| Ok(Some(false)));
+        let m = make_manufacturer(id.clone(), false);
+        repo.expect_find_by_id()
+            .with(eq(id.clone()))
+            .returning(move |_| Ok(Some(m.clone())));
 
         let id_for_usage = id.clone();
         repo.expect_find_usage_count()
@@ -130,7 +149,7 @@ mod tests {
         let mut uow = FakeUow::with_manufacturers_repo(repo);
         let result = DeleteManufacturer::execute(&mut uow, &id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule(_))));
+        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
     }
 
     #[tokio::test]
@@ -138,10 +157,10 @@ mod tests {
         let id = ManufacturerId::new_from_parts(&["gone"]);
         let mut repo = MockManufacturerRepository::new();
 
-        let id_for_seeded = id.clone();
-        repo.expect_find_is_system_seeded()
-            .with(eq(id_for_seeded))
-            .returning(|_| Ok(Some(false)));
+        let m = make_manufacturer(id.clone(), false);
+        repo.expect_find_by_id()
+            .with(eq(id.clone()))
+            .returning(move |_| Ok(Some(m.clone())));
 
         let id_for_usage = id.clone();
         repo.expect_find_usage_count()

@@ -1,7 +1,7 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::sellers::application::seller_view::SellerView;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_id::SellerId;
+use crate::sellers::domain::views::SellerView;
 
 /// Repository trait for managing sellers in the data store.
 #[cfg_attr(test, mockall::automock)]
@@ -31,16 +31,6 @@ pub trait SellersRepository: Send + Sync {
     /// corresponding database operations. The method takes a mutable reference
     /// so that `pull_events()` can clear the aggregate's pending events.
     async fn save(&mut self, seller: &mut Seller) -> Result<(), DomainError>;
-
-    /// Returns the `(name, is_system_seeded)` pair for the given seller, or
-    /// `None` when no matching row exists.
-    ///
-    /// Used to enforce business rules (e.g. seeded-name immutability) before
-    /// mutating a seller without loading the full aggregate.
-    async fn find_seeded_and_name(
-        &mut self,
-        id: &SellerId,
-    ) -> Result<Option<(String, bool)>, DomainError>;
 
     /// Returns the total number of purchase records that reference this party
     /// as either a seller or buyer.

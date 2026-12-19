@@ -1,7 +1,6 @@
 import { browser } from '$app/environment';
-import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { BudgetDashboardSummary } from '$lib/bindings';
+import { commands, type BudgetDashboardSummary } from '$lib/bindings';
 
 class FinanceState {
   data = $state<BudgetDashboardSummary | null>(null);
@@ -52,8 +51,7 @@ class FinanceState {
 
     this.#inFlight = (async () => {
       try {
-        console.debug('Invoking get_budget_dashboard');
-        const summary = await invoke<BudgetDashboardSummary>('get_budget_dashboard');
+        const summary = await commands.getBudgetDashboard();
         this.data = summary;
         this.hasFetched = true;
         return summary;

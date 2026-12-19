@@ -27,16 +27,18 @@ vi.mock('$lib/toaster', () => ({
 }));
 
 vi.mock('$lib/paraglide/messages.js', () => ({
-  wishlist_item_section_details: () => 'Wish List Details',
+  wishlist_item_section_in_list: () => 'In your list',
+  purchase_dialog_submit: () => 'Record purchase',
   wishlist_item_wishlist_name: () => 'List',
   wishlist_field_priority: () => 'Priority',
   wishlist_item_status: () => 'Status',
   wishlist_field_desired_price: () => 'Desired Price',
   wishlist_item_price_not_set: () => 'Not set',
   wishlist_item_purchased_price: () => 'Purchased Price',
-  wishlist_item_section_personal_context: () => 'Personal Context',
   wishlist_item_added_date: () => 'Added',
   wishlist_item_notes: () => 'Notes',
+  collection_item_not_recorded: () => 'Not recorded',
+  edit_save_error: () => 'Save failed',
   wishlist_priority_low: () => 'Low',
   wishlist_priority_normal: () => 'Normal',
   wishlist_priority_high: () => 'High',
@@ -323,5 +325,78 @@ describe('WishlistItemSidebar — US4 Added Date calendar', () => {
     const btn = screen.getByRole('button', { name: /Edit Added/i });
     // Date is present in the button
     expect(btn.textContent?.trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe('WishlistItemSidebar — recording a purchase', () => {
+  it('offers it while the model is still to buy', async () => {
+    const user = userEvent.setup();
+    const onPurchase = vi.fn();
+    renderSidebar({ ...baseItem, status: 'ON_ORDER' }, { onPurchase });
+    await user.click(screen.getByRole('button', { name: 'Record purchase' }));
+    expect(onPurchase).toHaveBeenCalledOnce();
+  });
+
+  it.each(['PURCHASED', 'IGNORED'] as const)('hides it once the model is %s', (status) => {
+    renderSidebar({ ...baseItem, status }, { onPurchase: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Record purchase' })).toBeNull();
+  });
+});
+
+describe('WishlistItemSidebar — notes', () => {
+  beforeEach(() => {
+    mockUpdateWishlistItem.mockReset().mockResolvedValue(baseItem);
+  });
+
+  async function editNotes(current: string, text: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: current }));
+    const input = await screen.findByRole('textbox');
+    await user.clear(input);
+    if (text) await user.type(input, text);
+    await user.tab();
+  }
+
+  it('adds notes to a model without any', async () => {
+    renderSidebar();
+    await editNotes('Not recorded', ' With sound ');
+    await waitFor(() =>
+      expect(mockUpdateWishlistItem).toHaveBeenCalledWith(
+        expect.objectContaining({ itemId: TEST_ITEM_ID, notes: 'With sound' })
+      )
+    );
+    expect(await screen.findByText('With sound')).toBeInTheDocument();
+  });
+
+  it('clears the notes when the text is removed', async () => {
+    renderSidebar({ ...baseItem, notes: 'Old note' });
+    await editNotes('Old note', '');
+    await waitFor(() =>
+      expect(mockUpdateWishlistItem).toHaveBeenCalledWith(expect.objectContaining({ notes: null }))
+    );
+  });
+
+  it('does not save unchanged notes', async () => {
+    renderSidebar({ ...baseItem, notes: 'Old note' });
+    await editNotes('Old note', 'Old note');
+    expect(await screen.findByRole('button', { name: 'Old note' })).toBeInTheDocument();
+    expect(mockUpdateWishlistItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text on screen when saving fails', async () => {
+    mockUpdateWishlistItem.mockRejectedValue(new Error('offline'));
+    renderSidebar();
+    await editNotes('Not recorded', 'With sound');
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('With sound');
+  });
+
+  it('leaves the notes out when another field changes', async () => {
+    const user = userEvent.setup();
+    renderSidebar({ ...baseItem, notes: 'Old note' });
+    await user.click(screen.getByLabelText(/Edit Priority/i));
+    await user.click(await screen.findByRole('option', { name: 'High' }));
+    await waitFor(() => expect(mockUpdateWishlistItem).toHaveBeenCalled());
+    expect(mockUpdateWishlistItem.mock.calls[0][0].notes).toBeUndefined();
   });
 });

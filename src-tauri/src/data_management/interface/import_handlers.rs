@@ -3,8 +3,9 @@ use crate::data_management::application::{
     ExecuteImportUseCase, PreviewImportUseCase, ValidatePackageUseCase,
 };
 use crate::data_management::domain::{ArchiveFormat, ImportSession, ImportState, ManifestDto};
-use crate::data_management::infrastructure::ArchiveExtractor;
-use crate::data_management::infrastructure::SqliteImportRepository;
+use crate::data_management::infrastructure::{
+    ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
+};
 use crate::data_management::interface::types::{
     AnalyzeImportPackageArgs, AnalyzeImportPackageResponse, CancelImportSessionArgs,
     CancelImportSessionResponse, ExecuteImportArgs, GetImportPreviewArgs, ImageFailureDto,
@@ -37,11 +38,16 @@ pub async fn analyze_import_package_inner(
         return Err(CommandError::unknown("Invalid archive format".to_string()));
     };
 
+    // Create package manipulation port
+    let pkg_port = InfrastructurePackageManipulation;
+
     // Validate package using application layer
     let (_detected_format, manifest, record_counts) =
-        ValidatePackageUseCase::execute(&path).await.map_err(|e| {
-            CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
-        })?;
+        ValidatePackageUseCase::execute(&pkg_port, &path)
+            .await
+            .map_err(|e| {
+                CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
+            })?;
 
     // Create and store session — cache the parsed manifest to avoid re-extracting later
     let mut session = ImportSession::new(path, format);
@@ -70,6 +76,7 @@ pub async fn analyze_import_package_inner(
 /// 3. Creates an import session
 /// 4. Returns validation results and record counts
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn analyze_import_package(
     args: AnalyzeImportPackageArgs,
@@ -109,7 +116,8 @@ pub async fn get_import_preview_inner(
 
     // Generate preview using application layer
     let repo = Arc::new(SqliteImportRepository::new(state.db_pool()));
-    let preview_use_case = PreviewImportUseCase::new(repo)
+    let pkg_port = Arc::new(InfrastructurePackageManipulation);
+    let preview_use_case = PreviewImportUseCase::new(repo, pkg_port)
         .map_err(|e| CommandError::unknown(format!("Failed to initialize preview: {}", e)))?;
     let preview = preview_use_case
         .execute(manifest_json, source_path.map(|p| p.as_path()))
@@ -207,6 +215,7 @@ pub async fn get_import_preview_inner(
 /// 2. Checks for duplicate records
 /// 3. Returns record counts and any validation errors
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_import_preview(
     args: GetImportPreviewArgs,
@@ -313,6 +322,7 @@ pub async fn execute_import_inner(
 /// 3. Writes new records to the database
 /// 4. Returns import results with added/skipped counts
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn execute_import(
     args: ExecuteImportArgs,
@@ -349,6 +359,7 @@ pub async fn cancel_import_session_inner(
 /// 2. Transitions it to failed state
 /// 3. Cleans up temporary files
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cancel_import_session(
     args: CancelImportSessionArgs,

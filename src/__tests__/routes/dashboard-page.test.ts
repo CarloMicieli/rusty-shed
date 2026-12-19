@@ -22,7 +22,10 @@ const { mockDashboardState, mockWishlistState } = vi.hoisted(() => ({
     data: null as null | { totals: null; purchaseGroups: [] },
     budgetData: null as null | object,
     load: vi.fn().mockResolvedValue(undefined),
-    loadBudget: vi.fn().mockResolvedValue(undefined)
+    loadBudget: vi.fn().mockResolvedValue(undefined),
+    dueMaintenance: [] as unknown[],
+    dueMaintenanceFailed: false,
+    loadDueMaintenance: vi.fn().mockResolvedValue(undefined)
   },
   mockWishlistState: {
     wishlists: [] as unknown[],
@@ -52,17 +55,6 @@ vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
 vi.mock('$lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
-vi.mock('$lib/components/StatsCard.svelte', () => ({
-  default: function StatsCardStub() {}
-}));
-vi.mock('$lib/features/dashboard', () => ({
-  DashboardCharts: function DashboardChartsStub() {},
-  PurchaseGroupCard: function PurchaseGroupCardStub() {}
-}));
-vi.mock('$lib/features/dashboard/components/DashboardSectionHeader.svelte', () => ({
-  default: function DashboardSectionHeaderStub() {}
-}));
-
 // ── Test target ───────────────────────────────────────────────
 
 import DashboardPageHarness from './DashboardPageHarness.svelte';
@@ -73,6 +65,8 @@ describe('routes/dashboard/+page.svelte', () => {
     mockDashboardState.isLoading = false;
     mockDashboardState.data = null;
     mockDashboardState.budgetData = null;
+    mockDashboardState.dueMaintenance = [];
+    mockDashboardState.dueMaintenanceFailed = false;
   });
 
   it('renders without throwing', () => {
@@ -118,5 +112,32 @@ describe('routes/dashboard/+page.svelte', () => {
 
     expect(mockWishlistState.fetchWishlists).toHaveBeenCalledTimes(1);
     expect(openWishlistDrawer).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks for due services and logs one for the vehicle that needs it', async () => {
+    const openLogMaintenanceDrawer = vi.fn();
+    mockDashboardState.dueMaintenance = [
+      {
+        id: 'card-1',
+        ownedRollingStockId: 'owned-1',
+        lastMaintenanceDate: null,
+        nextMaintenanceDate: '2025-01-01',
+        events: [],
+        displayInfo: { seriesCode: 'E.444', roadNumber: 'E.444.005' }
+      }
+    ];
+    render(DashboardPageHarness, { openLogMaintenanceDrawer });
+
+    expect(mockDashboardState.loadDueMaintenance).toHaveBeenCalledOnce();
+    await fireEvent.click(screen.getByRole('button', { name: /log_service: E\.444 E\.444\.005/ }));
+    expect(openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
+  });
+
+  it('does not claim all is well when the due services could not be read', () => {
+    mockDashboardState.dueMaintenanceFailed = true;
+    render(DashboardPageHarness);
+
+    expect(screen.getByText('home_attention_error')).toBeInTheDocument();
+    expect(screen.queryByText('home_attention_empty')).not.toBeInTheDocument();
   });
 });

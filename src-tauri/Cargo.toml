@@ -1,11 +1,11 @@
 [package]
 name = "rusty-shed"
-version = "0.2.0"
+version = "0.6.0"
 description = "The ultimate companion app for scale modelers and collectors"
 authors = ["Carlo Micieli <piovarolo@gmail.com>"]
 edition = "2024"
 license = "Apache-2.0"
-rust-version = "1.96.0"
+rust-version = "1.100.0"
 default-run = "rusty-shed"
 
 [[bin]]
@@ -20,72 +20,88 @@ name = "rusty_shed_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build                  = { version = "2.6.3", features = [] }
+tauri-build                  = { version = "2.8.1", features = [] }
 
 [dependencies]
-anyhow                       = "1.0.103"
-async-trait                  = "0.1.89"
-chrono                       = { version = "0.4.45", features = ["serde"] }
+anyhow                       = "1.0.105"
+async-trait                  = "0.1.92"
+chrono                       = { version = "0.4.46", features = ["serde"] }
 csv                          = "1.4.0"
-flate2                       = "1.1.9"
-garde                        = { version = "0.22.1", features = ["derive", "regex"] }
+flate2                       = "1.1.11"
+garde                        = { version = "0.23.0", features = ["derive", "regex"] }
 image                        = "0.25.10"
-infer                        = "0.19.0"
+infer                        = "0.22.0"
 isocountry                   = "0.3.2"
-itertools                    = "0.14.0"
-jsonschema                   = { version = "0.45.1", default-features = false }
+itertools                    = "0.15.0"
+jsonschema                   = { version = "0.63.2", default-features = false }
 libc                         = "0.2"
 oauth2                       = { version = "5", features = ["reqwest"] }
 once_cell                    = "1.21.4"
-parking_lot                  = "0.12.5"
+parking_lot                  = "0.13.0"
 online                       = { version = "4.0.2", default-features = false, features = ["tokio", "tokio-runtime"] }
-regex                        = "1.12.4"
-reqwest                      = { version = "0.13.4", default-features = false, features = ["json", "rustls", "query", "form"] }
-rust_decimal                 = { version = "1.42.1", features = ["serde-with-float"] }
+regex                        = "1.13.2"
+reqwest                      = { version = "0.13.5", default-features = false, features = ["json", "rustls", "query", "form"] }
+rust_decimal                 = { version = "1.43.0", features = ["serde-with-float"] }
 rust_decimal_macros          = "1.40.0"
 secrecy                      = { version = "0.10", features = ["serde"] }
-serde                        = { version = "1.0.228", features = ["derive"] }
-serde_json                   = "1.0.150"
-sha2                         = "0.11.0"
+serde                        = { version = "1.0.230", features = ["derive"] }
+serde_json                   = "1.0.157"
+sha2                         = "0.11.3"
 slug                         = "0.1.6"
-specta                       = { version = "=2.0.0-rc.25", features = ["derive", "chrono", "rust_decimal", "uuid", "url"] }
-specta-typescript            = "=0.0.12"
-sqlx                         = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "macros", "chrono", "uuid", "rust_decimal"] }
+specta                       = { version = "=2.0.0-rc.28", features = ["derive", "chrono", "rust_decimal", "uuid", "url"] }
+specta-typescript            = "=0.0.15"
+sqlx                         = { version = "0.9.1", features = ["sqlite", "runtime-tokio", "tls-rustls", "macros", "chrono", "uuid", "rust_decimal"] }
 strum                        = "0.28.0"
 strum_macros                 = "0.28.0"
 tar                          = "0.4.46"
-tauri                        = { version = "2.11.3", features = ["protocol-asset", "image-png"] }
-tauri-plugin-global-shortcut = "2.3.2"
-tauri-plugin-dialog          = "2.7.1"
-tauri-plugin-fs              = "2.5.1"
-tauri-plugin-http            = "2.5.9"
-tauri-plugin-log             = "2.8.0"
-tauri-plugin-mcp-bridge      = "0.10.0"
-tauri-plugin-oauth           = "2.0.0"
-tauri-plugin-opener          = "2.5.4"
-tauri-plugin-os              = "2.3.2"
-tauri-plugin-store           = "2.4.3"
-tauri-plugin-window-state    = "2.4.1"
-tauri-specta                 = { version = "2.0.0-rc.25", features = ["typescript"] }
-thiserror                    = "2.0.18"
-tokio                        = { version = "1.52.3", features = ["rt-multi-thread", "macros", "fs"] }
+tauri                        = { version = "2.13.1", features = ["protocol-asset", "image-png"] }
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-dialog          = "2.9.0"
+tauri-plugin-fs              = "2.8.0"
+tauri-plugin-http            = "2.10.0"
+tauri-plugin-log             = "2.10.2"
+tauri-plugin-mcp-bridge      = "0.13.3"
+tauri-plugin-oauth           = "2.1.0"
+tauri-plugin-opener          = "2.7.3"
+tauri-plugin-os              = "2.4.0"
+tauri-plugin-store           = "2.5.1"
+tauri-plugin-window-state    = "2.5.1"
+tauri-specta                 = { version = "2.0.0-rc.29", features = ["typescript"] }
+thiserror                    = "2.0.21"
+tokio                        = { version = "1.54.2", features = ["rt-multi-thread", "macros", "fs"] }
 tracing                      = { version = "0.1.44", features = ["log"] }
 tracing-subscriber           = { version = "0.3.23", features = ["env-filter", "fmt"] }
-url                          = { version = "2.5.8", features = ["serde"] }
+url                          = { version = "2.5.9", features = ["serde"] }
 urlencoding                  = "2.1.3"
 tempfile                     = "3.27.0"
-uuid                         = { version = "1.23.4", features = ["v4", "serde", "fast-rng"] }
-zeroize                      = { version = "1.9.0", features = ["derive"] }
-zip                          = "8.6.0"
+uuid                         = { version = "1.29.3", features = ["v4", "serde", "fast-rng"] }
+zeroize                      = { version = "1.9.2", features = ["derive"] }
+zip                          = "9.9.0"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-keyring                      = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust"] }
+keyring                      = { version = "4.2.0", features = ["windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
 
 [dev-dependencies]
+archunit                     = "0.0.4"
 fake                         = { version = "5.1.0", features = ["derive"] }
-mockall                      = "0.14.0"
+mockall                      = "0.15.0"
 pretty_assertions            = "1.4.1"
-rand                         = "0.10.1"
-rstest                       = "0.26.1"
-serde_derive                 = "1.0.228"
-serial_test                  = "3.5.0"
+rand                         = "0.10.5"
+rstest                       = "0.29.1"
+serde_derive                 = "1.0.230"
+serial_test                  = "4.0.1"
+syn                          = { version = "2", features = ["full", "visit"] }
+
+[profile.dev]
+debug = "line-tables-only"
+incremental = true
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+

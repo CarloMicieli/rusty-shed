@@ -14,26 +14,23 @@ impl RemoveExtraBudgetUseCase {
     /// # Errors
     /// - `NotFound`: If the budget configuration or extra budget entry doesn't exist
     /// - `Infrastructure`: If database operation fails
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(unit_of_work: &mut U, id: ExtraBudgetId) -> Result<(), DomainError>
     where
         U: BudgetUowExt + Send,
     {
         let mut repo = unit_of_work.budget_repo();
 
-        let entry = repo
-            .get_extra_budget_by_id(&id)
-            .await
-            .map_err(DomainError::Infrastructure)?;
+        let entry = repo.get_extra_budget_by_id(&id).await?;
         if entry.is_none() {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "ExtraBudget".to_string(),
                 identifier: id.as_ref().to_string(),
             });
         }
 
-        repo.remove_extra_budget(&id)
-            .await
-            .map_err(DomainError::Infrastructure)?;
+        repo.remove_extra_budget(&id).await?;
 
         Ok(())
     }
@@ -99,14 +96,14 @@ mod tests {
             .returning(move |_| Ok(Some(entry.clone())));
         mock.expect_remove_extra_budget()
             .once()
-            .returning(|_| Err("database error".to_string()));
+            .returning(|_| Err(DomainError::infrastructure("database error")));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock);
 
         let result = RemoveExtraBudgetUseCase::execute(&mut uow, id).await;
 
         assert!(
-            matches!(result, Err(DomainError::Infrastructure(_))),
+            matches!(result, Err(DomainError::Infrastructure { .. })),
             "Expected Infrastructure error, got: {:?}",
             result
         );
@@ -119,14 +116,14 @@ mod tests {
         let mut mock = MockBudgetRepository::new();
         mock.expect_get_extra_budget_by_id()
             .once()
-            .returning(|_| Err("lookup failed".to_string()));
+            .returning(|_| Err(DomainError::infrastructure("lookup failed")));
 
         let mut uow = FakeBudgetUow::new().with_repo(mock);
 
         let result = RemoveExtraBudgetUseCase::execute(&mut uow, id).await;
 
         assert!(
-            matches!(result, Err(DomainError::Infrastructure(_))),
+            matches!(result, Err(DomainError::Infrastructure { .. })),
             "Expected Infrastructure error, got: {:?}",
             result
         );

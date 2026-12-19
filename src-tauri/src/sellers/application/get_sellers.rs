@@ -16,6 +16,7 @@ impl GetSellers {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `SellersUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(unit_of_work: &mut U) -> Result<Vec<SellerView>, DomainError>
     where
         U: SellersUowExt + Send,
@@ -61,6 +62,7 @@ mod tests {
             website_url: None,
             address: None,
             metadata: Metadata::default(),
+            is_system_seeded: false,
             pending_events: Vec::new(),
         };
 

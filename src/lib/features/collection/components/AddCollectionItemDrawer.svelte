@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages.js';
-  import { TrainFront } from 'lucide-svelte';
+  import TrainFront from '@lucide/svelte/icons/train-front';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { addCollectionSchema } from '$lib/schemas/collection-form';
@@ -147,9 +147,9 @@
         commands.getSellers()
       ]);
 
-      manufacturers = mfgResult.status === 'ok' ? mfgResult.data : [];
-      railwayCompanies = rcResult.status === 'ok' ? rcResult.data : [];
-      sellers = sellerResult.status === 'ok' ? sellerResult.data : [];
+      manufacturers = mfgResult;
+      railwayCompanies = rcResult;
+      sellers = sellerResult;
     } catch (e) {
       console.error('Error loading reference data:', e);
     } finally {

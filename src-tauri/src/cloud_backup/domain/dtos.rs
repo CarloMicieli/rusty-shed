@@ -1,5 +1,102 @@
 use garde::Validate;
+use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
+
+fn serialize_secret<S>(secret: &SecretString, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.serialize_str(secret.expose_secret())
+}
+
+fn deserialize_secret<'de, D>(deserializer: D) -> Result<SecretString, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = String::deserialize(deserializer)?;
+    Ok(SecretString::new(value.into_boxed_str()))
+}
+
+fn serialize_secret_option<S>(
+    secret: &Option<SecretString>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    match secret {
+        Some(value) => serializer.serialize_some(value.expose_secret()),
+        None => serializer.serialize_none(),
+    }
+}
+
+fn deserialize_secret_option<'de, D>(deserializer: D) -> Result<Option<SecretString>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(value.map(|value| SecretString::new(value.into_boxed_str())))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Zeroize)]
+#[zeroize(drop)]
+pub struct OAuthTokens {
+    #[serde(serialize_with = "serialize_secret")]
+    #[serde(deserialize_with = "deserialize_secret")]
+    pub access_token: SecretString,
+    #[serde(serialize_with = "serialize_secret_option")]
+    #[serde(deserialize_with = "deserialize_secret_option")]
+    pub refresh_token: Option<SecretString>,
+    pub expires_at: i64,
+    pub token_type: String,
+}
+
+impl OAuthTokens {
+    pub fn new(
+        access_token: String,
+        refresh_token: Option<String>,
+        expires_at: i64,
+        token_type: String,
+    ) -> Self {
+        Self {
+            access_token: SecretString::new(access_token.into_boxed_str()),
+            refresh_token: refresh_token.map(|token| SecretString::new(token.into_boxed_str())),
+            expires_at,
+            token_type,
+        }
+    }
+
+    pub fn is_expired(&self) -> bool {
+        chrono::Utc::now().timestamp() >= self.expires_at
+    }
+
+    pub fn access_token_str(&self) -> &str {
+        self.access_token.expose_secret()
+    }
+
+    pub fn refresh_token_str(&self) -> Option<&str> {
+        self.refresh_token
+            .as_ref()
+            .map(|token| token.expose_secret())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DriveFile {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    pub modified_time: Option<String>,
+    pub app_properties: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UploadedFile {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+}
 
 /// Arguments for initiating OAuth flow
 #[derive(Debug, Clone, Validate, specta::Type, Deserialize)]

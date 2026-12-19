@@ -6,7 +6,7 @@ use crate::media::application::{
 };
 use crate::media::domain::ImageError;
 use crate::media::domain::image_validation::{StorageError, ValidationError};
-use crate::media::infrastructure::FileStorage;
+use crate::media::infrastructure::FileStoragePortImpl;
 use crate::media::interface::RailwayModelImageResponse;
 use crate::state::AppState;
 use garde::Validate;
@@ -24,25 +24,19 @@ pub async fn get_railway_model_image_inner(
     );
 
     let models_dir = state.models_dir();
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
     let use_case = GetRailwayModelImage;
 
-    match use_case.execute(&railway_model_id, models_dir).await {
+    match use_case
+        .execute(&railway_model_id, models_dir, &storage)
+        .await
+    {
         Ok(image) => {
-            debug!(
-                "Found image for model {}: {:?}",
-                railway_model_id.as_ref(),
-                image.path()
-            );
+            debug!("Found image for model: {}", railway_model_id.as_ref());
 
-            let path_str = image
-                .path()
-                .to_str()
-                .ok_or_else(|| {
-                    CommandError::unknown("Failed to convert path to string".to_string())
-                })?
-                .to_string();
-
-            Ok(RailwayModelImageResponse::with_image(path_str))
+            Ok(RailwayModelImageResponse::with_image(
+                image.path().to_string_lossy().to_string(),
+            ))
         }
         Err(ImageError::NotFound(_)) => {
             warn!(
@@ -90,7 +84,7 @@ pub async fn get_image_path_inner(
                     .to_str()
                     .map(|s| s.to_string())
                     .ok_or_else(|| CommandError::unknown("Non-Unicode path"))?),
-                _ => Err(CommandError::NotFound(format!(
+                _ => Err(CommandError::not_found(format!(
                     "No image found for railway model {id}"
                 ))),
             }
@@ -103,6 +97,7 @@ pub async fn get_image_path_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_image_path(
     state: tauri::State<'_, AppState>,
@@ -135,6 +130,7 @@ pub async fn get_image_path(
 /// - I/O errors occur
 /// - Model ID is invalid
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_railway_model_image(
     state: tauri::State<'_, AppState>,
@@ -156,20 +152,20 @@ pub async fn upload_model_image_inner(
     args.validate().map_err(|e| {
         let err_msg = format!("Invalid upload arguments: {}", e);
         warn!("{}", err_msg);
-        CommandError::BusinessRule(err_msg)
+        CommandError::business_rule(err_msg)
     })?;
 
     // Parse model ID
     let model_id = RailwayModelId::try_from(args.model_id.as_str()).map_err(|e| {
         let err_msg = format!("Invalid model ID: {}", e);
         warn!("{}", err_msg);
-        CommandError::BusinessRule(err_msg)
+        CommandError::business_rule(err_msg)
     })?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
     debug!("Using models directory: {:?}", models_dir);
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = UploadModelImage::new(storage);
@@ -215,6 +211,7 @@ pub async fn upload_model_image_inner(
 /// - File validation fails (format, size)
 /// - Storage operations fail
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn upload_model_image(
     state: tauri::State<'_, AppState>,
@@ -234,11 +231,11 @@ pub async fn upload_model_image_bytes_inner(
 
     // Parse model ID
     let model_id = RailwayModelId::try_from(args.model_id.as_str())
-        .map_err(|e| CommandError::BusinessRule(format!("Invalid model ID: {}", e)))?;
+        .map_err(|e| CommandError::business_rule(format!("Invalid model ID: {}", e)))?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = UploadModelImageBytes::new(storage);
@@ -278,6 +275,7 @@ pub async fn upload_model_image_bytes_inner(
 /// - File validation fails (format, size)
 /// - Storage operations fail
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn upload_model_image_bytes(
     state: tauri::State<'_, AppState>,
@@ -297,11 +295,11 @@ pub async fn delete_model_image_inner(
 
     // Parse model ID
     let model_id = RailwayModelId::try_from(args.model_id.as_str())
-        .map_err(|e| CommandError::BusinessRule(format!("Invalid model ID: {}", e)))?;
+        .map_err(|e| CommandError::business_rule(format!("Invalid model ID: {}", e)))?;
 
-    // Get storage directory
+    // Get storage port
     let models_dir = state.models_dir();
-    let storage = FileStorage::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
+    let storage = FileStoragePortImpl::new(models_dir.to_path_buf()).map_err(map_storage_error)?;
 
     // Execute use case
     let use_case = DeleteModelImage::new(storage);
@@ -336,6 +334,7 @@ pub async fn delete_model_image_inner(
 /// - Model doesn't exist
 /// - Storage operations fail
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn delete_model_image(
     state: tauri::State<'_, AppState>,
@@ -388,7 +387,7 @@ pub struct UploadModelImageBytesArgs {
 /// Map UploadError to CommandError
 fn map_upload_error(err: UploadError) -> CommandError {
     match err {
-        UploadError::ModelNotFound(msg) => CommandError::NotFound(msg),
+        UploadError::ModelNotFound(msg) => CommandError::not_found(msg),
         UploadError::Validation(e) => map_validation_error(e),
         UploadError::Storage(e) => map_storage_error(e),
         UploadError::Domain(e) => CommandError::from(e),
@@ -398,7 +397,7 @@ fn map_upload_error(err: UploadError) -> CommandError {
 /// Map DeleteError to CommandError
 fn map_delete_error(err: DeleteError) -> CommandError {
     match err {
-        DeleteError::ModelNotFound(msg) => CommandError::NotFound(msg),
+        DeleteError::ModelNotFound(msg) => CommandError::not_found(msg),
         DeleteError::Storage(e) => map_storage_error(e),
         DeleteError::Domain(e) => CommandError::from(e),
     }
@@ -410,7 +409,7 @@ fn map_validation_error(err: ValidationError) -> CommandError {
         return CommandError::unknown(msg);
     }
 
-    CommandError::BusinessRule(map_validation_error_message(&err))
+    CommandError::business_rule(map_validation_error_message(&err))
 }
 
 fn map_validation_error_message(err: &ValidationError) -> String {
@@ -425,6 +424,10 @@ fn map_validation_error_message(err: &ValidationError) -> String {
             format
         ),
         ValidationError::CorruptedImage => "Image file is corrupted or invalid".to_string(),
+        ValidationError::InvalidDimensions { width, height } => format!(
+            "Image dimensions ({}x{}) are invalid or not supported",
+            width, height
+        ),
         ValidationError::IoError(_) => {
             unreachable!("io errors are handled in map_validation_error")
         }
@@ -446,7 +449,13 @@ fn map_storage_error(err: StorageError) -> CommandError {
         StorageError::DeleteFailed(msg) => {
             CommandError::unknown(format!("Failed to delete file: {}", msg))
         }
-        StorageError::FileNotFound(msg) => CommandError::NotFound(msg),
+        StorageError::ReadFailed(msg) => {
+            CommandError::unknown(format!("Failed to read file: {}", msg))
+        }
+        StorageError::FileNotFound(msg) => CommandError::not_found(msg),
+        StorageError::ValidationFailed(msg) => {
+            CommandError::unknown(format!("Validation failed: {}", msg))
+        }
         StorageError::IoError(msg) => CommandError::unknown(msg),
     }
 }
@@ -457,13 +466,13 @@ fn map_storage_error(err: StorageError) -> CommandError {
 /// that the frontend can understand and display to users.
 fn map_image_error(err: ImageError) -> CommandError {
     match err {
-        ImageError::NotFound(msg) => CommandError::NotFound(msg),
+        ImageError::NotFound(msg) => CommandError::not_found(msg),
         ImageError::InvalidPath(msg) => {
-            CommandError::BusinessRule(format!("Invalid image path: {}", msg))
+            CommandError::business_rule(format!("Invalid image path: {}", msg))
         }
-        ImageError::IoError(msg) => CommandError::DatabaseError(format!("I/O error: {}", msg)),
+        ImageError::IoError(msg) => CommandError::database(format!("I/O error: {}", msg)),
         ImageError::InvalidModelId(msg) => {
-            CommandError::BusinessRule(format!("Invalid model ID: {}", msg))
+            CommandError::business_rule(format!("Invalid model ID: {}", msg))
         }
     }
 }
@@ -480,7 +489,7 @@ mod tests {
         let cmd_err = map_image_error(err);
 
         match cmd_err {
-            CommandError::NotFound(msg) => assert_eq!(msg, "test.png"),
+            CommandError::NotFound { message: msg, .. } => assert_eq!(msg, "test.png"),
             _ => panic!("Expected NotFound variant"),
         }
     }
@@ -491,7 +500,9 @@ mod tests {
         let cmd_err = map_image_error(err);
 
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("Invalid image path")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("Invalid image path"))
+            }
             _ => panic!("Expected BusinessRule variant"),
         }
     }
@@ -502,7 +513,7 @@ mod tests {
         let cmd_err = map_image_error(err);
 
         match cmd_err {
-            CommandError::DatabaseError(msg) => assert!(msg.contains("I/O error")),
+            CommandError::DatabaseError { message: msg, .. } => assert!(msg.contains("I/O error")),
             _ => panic!("Expected DatabaseError variant"),
         }
     }
@@ -569,7 +580,7 @@ mod tests {
         let cmd_err = map_storage_error(err);
 
         match cmd_err {
-            CommandError::NotFound(message) => assert_eq!(message, "missing.png"),
+            CommandError::NotFound { message, .. } => assert_eq!(message, "missing.png"),
             _ => panic!("Expected NotFound variant"),
         }
     }
@@ -590,7 +601,7 @@ mod tests {
         let cmd_err = map_validation_error(ValidationError::FileNotFound);
 
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert_eq!(msg, "File not found"),
+            CommandError::BusinessRule { message: msg, .. } => assert_eq!(msg, "File not found"),
             _ => panic!("Expected BusinessRule variant"),
         }
     }
@@ -603,7 +614,7 @@ mod tests {
         });
 
         match cmd_err {
-            CommandError::BusinessRule(msg) => {
+            CommandError::BusinessRule { message: msg, .. } => {
                 assert!(msg.contains("11"));
                 assert!(msg.contains("10"));
             }
@@ -618,7 +629,7 @@ mod tests {
         });
 
         match cmd_err {
-            CommandError::BusinessRule(msg) => {
+            CommandError::BusinessRule { message: msg, .. } => {
                 assert!(msg.contains("Unsupported format"));
                 assert!(msg.contains("gif"));
             }
@@ -631,7 +642,7 @@ mod tests {
         let cmd_err = map_validation_error(ValidationError::CorruptedImage);
 
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("corrupted")),
+            CommandError::BusinessRule { message: msg, .. } => assert!(msg.contains("corrupted")),
             _ => panic!("Expected BusinessRule variant"),
         }
     }
@@ -651,7 +662,7 @@ mod tests {
         let cmd_err = map_upload_error(UploadError::ModelNotFound("missing model".to_string()));
 
         match cmd_err {
-            CommandError::NotFound(message) => assert_eq!(message, "missing model"),
+            CommandError::NotFound { message, .. } => assert_eq!(message, "missing model"),
             _ => panic!("Expected NotFound variant"),
         }
     }
@@ -661,7 +672,7 @@ mod tests {
         let cmd_err = map_upload_error(UploadError::Validation(ValidationError::FileNotFound));
 
         match cmd_err {
-            CommandError::BusinessRule(message) => assert_eq!(message, "File not found"),
+            CommandError::BusinessRule { message, .. } => assert_eq!(message, "File not found"),
             _ => panic!("Expected BusinessRule variant"),
         }
     }
@@ -673,7 +684,7 @@ mod tests {
         )));
 
         match cmd_err {
-            CommandError::NotFound(message) => assert_eq!(message, "missing.png"),
+            CommandError::NotFound { message, .. } => assert_eq!(message, "missing.png"),
             _ => panic!("Expected NotFound variant"),
         }
     }
@@ -681,11 +692,11 @@ mod tests {
     #[test]
     fn test_map_upload_error_domain() {
         let cmd_err = map_upload_error(UploadError::Domain(
-            crate::core::domain::domain_error::DomainError::BusinessRule("boom".to_string()),
+            crate::core::domain::domain_error::DomainError::business_rule("boom".to_string()),
         ));
 
         match cmd_err {
-            CommandError::BusinessRule(message) => assert_eq!(message, "boom"),
+            CommandError::BusinessRule { message, .. } => assert_eq!(message, "boom"),
             _ => panic!("Expected BusinessRule variant"),
         }
     }
@@ -747,7 +758,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[tokio::test]
@@ -757,7 +768,7 @@ mod tests {
 
         let result = get_image_path_inner(&state, "x.png".to_string(), "other".to_string()).await;
 
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[tokio::test]
@@ -772,7 +783,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(CommandError::NotFound(_))));
+        assert!(matches!(result, Err(CommandError::NotFound { .. })));
     }
 
     #[tokio::test]
@@ -826,7 +837,7 @@ mod tests {
         };
 
         let result = upload_model_image_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::BusinessRule(_))));
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
 
     #[tokio::test]
@@ -840,7 +851,7 @@ mod tests {
         };
 
         let result = upload_model_image_bytes_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::BusinessRule(_))));
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
 
     #[tokio::test]
@@ -852,6 +863,6 @@ mod tests {
         };
 
         let result = delete_model_image_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::BusinessRule(_))));
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
 }

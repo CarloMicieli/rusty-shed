@@ -4,6 +4,7 @@ use crate::trains::domain::{PrototypeGroupView, TrainsUowExt};
 pub struct GetPrototypesUseCase;
 
 impl GetPrototypesUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         query: Option<String>,
@@ -66,11 +67,11 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_find_prototypes_by_query()
             .times(1)
-            .returning(|_| Err(DomainError::Infrastructure("db down".into())));
+            .returning(|_| Err(DomainError::infrastructure("db down")));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
         let result = GetPrototypesUseCase::execute(&mut uow, None).await;
 
-        assert!(matches!(result, Err(DomainError::Infrastructure(_))));
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }
 }

@@ -5,6 +5,7 @@ use crate::trains::domain::{TrainFormationView, TrainsUowExt};
 pub struct CreateTrainFormationUseCase;
 
 impl CreateTrainFormationUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         name: String,
@@ -83,7 +84,7 @@ mod tests {
     async fn repo_error_propagates() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_save_formation().times(1).returning(|_| {
-            Err(crate::core::domain::domain_error::DomainError::Infrastructure("db down".into()))
+            Err(crate::core::domain::domain_error::DomainError::infrastructure("db down"))
         });
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);

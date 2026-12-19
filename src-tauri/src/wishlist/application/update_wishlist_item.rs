@@ -23,6 +23,7 @@ impl UpdateWishlistItemUseCase {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `WishlistUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: UpdateWishlistItemInput,
@@ -34,6 +35,7 @@ impl UpdateWishlistItemUseCase {
 
         let maybe = repo.find_by_id(&input.wishlist_id).await?;
         let mut wishlist = maybe.ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "Wishlist".to_string(),
             identifier: input.wishlist_id.to_string(),
         })?;
@@ -44,6 +46,7 @@ impl UpdateWishlistItemUseCase {
             input.status,
             input.desired_price,
             input.added_date,
+            input.notes,
         )?;
 
         // The item has been updated in-memory by apply_event; clone it before
@@ -53,12 +56,13 @@ impl UpdateWishlistItemUseCase {
             .iter()
             .find(|i| i.id == input.item_id)
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "WishlistItem".to_string(),
                 identifier: input.item_id.to_string(),
             })?
             .clone();
 
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
 
         Ok(updated_item)
     }
@@ -137,6 +141,7 @@ mod tests {
             status: None,
             desired_price: None,
             added_date: None,
+            notes: None,
         };
 
         let result = UpdateWishlistItemUseCase::execute(&mut uow, input).await;
@@ -166,6 +171,7 @@ mod tests {
             status: None,
             desired_price: None,
             added_date: None,
+            notes: None,
         };
 
         let result = UpdateWishlistItemUseCase::execute(&mut uow, input).await;

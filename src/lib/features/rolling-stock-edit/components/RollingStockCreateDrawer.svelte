@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Train } from 'lucide-svelte';
+  import Train from '@lucide/svelte/icons/train';
   import * as m from '$lib/paraglide/messages';
   import { toaster } from '$lib/toaster';
   import {
@@ -9,6 +9,7 @@
     type DccInterface,
     type FeatureFlag,
     type PrototypeView,
+    type RailwayCompany,
     type RailwayModelId,
     type RollingStockCategory,
     type RollingStockId
@@ -19,8 +20,9 @@
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter, FormSelect } from '$lib/components/drawer';
   import {
-    CONTROL_OPTIONS,
     DCC_INTERFACE_OPTIONS,
+    getCategoryOptions,
+    getControlOptions,
     getSubcategoryOptions
   } from '$lib/components/model-details/components/constants';
   import { superForm } from 'sveltekit-superforms';
@@ -69,6 +71,7 @@
       lights: 'NOT_APPLICABLE' as FeatureFlag,
       digitalShunting: 'NOT_APPLICABLE' as FeatureFlag,
       lengthMm: null as number | null,
+      minimumRadius: null as number | null,
       selectedCouplerTypeId: null as string | null,
       isDummy: 'NOT_APPLICABLE' as FeatureFlag
     };
@@ -98,21 +101,36 @@
   const hasChanges = $derived(isTainted($tainted));
 
   onMount(async () => {
-    const [companiesResult, couplersResult] = await Promise.all([
+    const [companiesResult, couplersResult]: [unknown, unknown] = await Promise.all([
       commands.getRailwayCompanies(),
       commands.getCouplerTypes(null)
     ]);
-    if (companiesResult.status === 'ok') {
-      companyOptions = companiesResult.data.map((c) => ({
-        value: c.id,
-        label: c.name,
-        countryCode: c.countryCode,
-        registeredCompanyName: c.registeredCompanyName
-      }));
-    }
-    if (couplersResult.status === 'ok') {
-      allCouplers = couplersResult.data;
-    }
+    const companies: RailwayCompany[] = Array.isArray(companiesResult)
+      ? (companiesResult as RailwayCompany[])
+      : companiesResult !== null &&
+          typeof companiesResult === 'object' &&
+          'status' in companiesResult &&
+          companiesResult.status === 'ok' &&
+          'data' in companiesResult &&
+          Array.isArray(companiesResult.data)
+        ? (companiesResult.data as RailwayCompany[])
+        : [];
+    companyOptions = companies.map((c) => ({
+      value: c.id,
+      label: c.name,
+      countryCode: c.countryCode,
+      registeredCompanyName: c.registeredCompanyName
+    }));
+    allCouplers = Array.isArray(couplersResult)
+      ? (couplersResult as CouplerType[])
+      : couplersResult !== null &&
+          typeof couplersResult === 'object' &&
+          'status' in couplersResult &&
+          couplersResult.status === 'ok' &&
+          'data' in couplersResult &&
+          Array.isArray(couplersResult.data)
+        ? (couplersResult.data as CouplerType[])
+        : [];
   });
 
   // ── Reset form when drawer opens ────────────────────────────────────────────
@@ -176,19 +194,19 @@
   // ── Option lists ─────────────────────────────────────────────────────────────
   const bodyShellOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const chassisOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const couplingSocketOptions = [
     { value: '', label: '—' },
-    { value: 'NONE', label: 'None' },
+    { value: 'NONE', label: m.model_detail_coupler_none() },
     { value: 'NEM_355', label: 'NEM 355' },
     { value: 'NEM_356', label: 'NEM 356' },
     { value: 'NEM_357', label: 'NEM 357' },
@@ -208,16 +226,12 @@
 
   const controlOptions = [
     { value: '', label: '—' },
-    ...CONTROL_OPTIONS.filter((o) => o.id !== '').map((o) => ({ value: o.id, label: o.label }))
+    ...getControlOptions()
+      .filter((o) => o.id !== '')
+      .map((o) => ({ value: o.id, label: o.label }))
   ] as const;
 
-  const categoryOptions = [
-    { value: 'LOCOMOTIVE', label: 'Locomotive' },
-    { value: 'ELECTRIC_MULTIPLE_UNIT', label: 'Electric Multiple Unit' },
-    { value: 'PASSENGER_CAR', label: 'Passenger Car' },
-    { value: 'FREIGHT_CAR', label: 'Freight Car' },
-    { value: 'RAILCAR', label: 'Railcar' }
-  ] as const;
+  const categoryOptions = getCategoryOptions().map((o) => ({ value: o.id, label: o.label }));
 
   // ── Prototype autofill ────────────────────────────────────────────────────────
   function handlePrototypeSelect(p: PrototypeView) {
@@ -270,13 +284,7 @@
         isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null
       } as Parameters<typeof commands.addRollingStockToModel>[0]);
 
-      if (result.status === 'error') {
-        console.error('[RollingStockCreateDrawer] addRollingStockToModel error:', result.error);
-        inlineError = m.rolling_stock_create_error();
-        return;
-      }
-
-      const { rollingStockId: newId, ownedRollingStockId } = result.data;
+      const { rollingStockId: newId, ownedRollingStockId } = result;
 
       // Save extended technical specs if any are filled
       const hasExtendedSpecs =
@@ -287,10 +295,11 @@
         $form.interiorLights !== 'NOT_APPLICABLE' ||
         $form.lights !== 'NOT_APPLICABLE' ||
         $form.digitalShunting !== 'NOT_APPLICABLE' ||
+        ($form.minimumRadius ?? null) !== null ||
         $form.series;
 
       if (hasExtendedSpecs) {
-        const specsResult = await commands.updateRollingStockSpecifications({
+        await commands.updateRollingStockSpecifications({
           railwayModelId,
           rollingStockId: newId,
           seriesCode: ($form.seriesCode as string).trim(),
@@ -320,12 +329,9 @@
             : null,
           digitalShunting:
             $form.digitalShunting === 'YES' ? true : $form.digitalShunting === 'NO' ? false : null,
-          isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null
+          isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
+          minimumRadius: ($form.minimumRadius as number | null) ?? null
         });
-        if (specsResult.status === 'error') {
-          inlineError = m.rolling_stock_create_error();
-          return;
-        }
       }
 
       // Save length if provided
@@ -342,19 +348,18 @@
 
       // Save coupler type if selected
       if ($form.selectedCouplerTypeId && ownedRollingStockId !== null) {
-        const couplerResult = await commands.setRollingStockCoupler({
+        await commands.setRollingStockCoupler({
           ownedRollingStockId,
           couplerTypeId: $form.selectedCouplerTypeId as string
         });
-        if (couplerResult.status === 'error') {
-          inlineError = m.rolling_stock_create_error();
-          return;
-        }
       }
 
       toaster.success(m.rolling_stock_create_success());
       onCreated?.(newId);
       onClose();
+    } catch (error) {
+      console.error('[RollingStockCreateDrawer] handleSave error:', error);
+      inlineError = m.rolling_stock_create_error();
     } finally {
       isSaving = false;
     }
@@ -392,7 +397,7 @@
         <FormSelect
           id="create-category"
           label={m.rolling_stock_field_category()}
-          options={[...categoryOptions]}
+          options={categoryOptions}
           bind:value={$form.category}
           placeholder={m.rolling_stock_select_category()}
           required
@@ -441,6 +446,7 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        bind:minimumRadius={$form.minimumRadius}
         {bodyShellOptions}
         {chassisOptions}
         controlOptions={[...controlOptions]}

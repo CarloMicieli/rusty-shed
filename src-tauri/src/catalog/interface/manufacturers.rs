@@ -35,7 +35,7 @@ impl From<DomainManufacturer> for Manufacturer {
             country_code: value.country_code,
             status: value.status,
             website_url: value.website_url,
-            is_system_seeded: false,
+            is_system_seeded: value.is_system_seeded,
             usage_count: 0,
         }
     }
@@ -52,11 +52,6 @@ pub async fn get_manufacturers_inner(state: &AppState) -> Result<Vec<Manufacture
         let id = m.id.clone();
         let mut dto = Manufacturer::from(m);
         let mut repo = uow.manufacturers_repo();
-        dto.is_system_seeded = repo
-            .find_is_system_seeded(&id)
-            .await
-            .map_err(CommandError::from)?
-            .unwrap_or(false);
         dto.usage_count = repo
             .find_usage_count(&id)
             .await
@@ -71,6 +66,7 @@ pub async fn get_manufacturers_inner(state: &AppState) -> Result<Vec<Manufacture
 
 /// Tauri command to retrieve all manufacturers.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_manufacturers(
     state: tauri::State<'_, AppState>,
@@ -94,11 +90,6 @@ pub async fn get_manufacturer_by_id_inner(
     if let Some(value) = dto.as_mut() {
         let id = value.id.clone();
         let mut repo = uow.manufacturers_repo();
-        value.is_system_seeded = repo
-            .find_is_system_seeded(&id)
-            .await
-            .map_err(CommandError::from)?
-            .unwrap_or(false);
         value.usage_count = repo
             .find_usage_count(&id)
             .await
@@ -111,6 +102,7 @@ pub async fn get_manufacturer_by_id_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_manufacturer_by_id(
     state: tauri::State<'_, AppState>,
@@ -171,6 +163,7 @@ pub async fn create_manufacturer_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn create_manufacturer(
     state: tauri::State<'_, AppState>,
@@ -226,11 +219,6 @@ pub async fn update_manufacturer_inner(
     let id = domain.id.clone();
     let mut result = Manufacturer::from(domain);
     let mut repo = uow.manufacturers_repo();
-    result.is_system_seeded = repo
-        .find_is_system_seeded(&id)
-        .await
-        .map_err(CommandError::from)?
-        .unwrap_or(false);
     result.usage_count = repo
         .find_usage_count(&id)
         .await
@@ -241,6 +229,7 @@ pub async fn update_manufacturer_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn update_manufacturer(
     state: tauri::State<'_, AppState>,
@@ -262,6 +251,7 @@ pub async fn delete_manufacturer_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn delete_manufacturer(
     state: tauri::State<'_, AppState>,
@@ -305,6 +295,7 @@ pub async fn merge_manufacturers_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn merge_manufacturers(
     state: tauri::State<'_, AppState>,
@@ -336,7 +327,7 @@ mod tests {
         let state = app_state(pool);
         let result = create_manufacturer_inner(&state, minimal_args(" ")).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -353,7 +344,7 @@ mod tests {
 
         let second = create_manufacturer_inner(&state, minimal_args("acme")).await;
         assert!(
-            matches!(second, Err(CommandError::Conflict(_))),
+            matches!(second, Err(CommandError::Conflict { .. })),
             "Expected Conflict, got: {:?}",
             second
         );
@@ -421,7 +412,7 @@ mod tests {
         .await;
 
         assert!(
-            matches!(result, Err(CommandError::BusinessRule(_))),
+            matches!(result, Err(CommandError::BusinessRule { .. })),
             "Expected BusinessRule, got: {:?}",
             result
         );

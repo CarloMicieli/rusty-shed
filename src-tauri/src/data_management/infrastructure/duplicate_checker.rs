@@ -1,7 +1,7 @@
 use crate::data_management::domain::{
-    CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, FormationCategoryRecord,
-    ManufacturerRecord, PrototypeRecord, RailwayModelRecord, SellerRecord, TrackInventoryRecord,
-    TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
+    FormationCategoryRecord, ManufacturerRecord, PrototypeRecord, RailwayModelRecord, SellerRecord,
+    TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use sqlx::SqlitePool;
 use std::collections::HashSet;
@@ -12,32 +12,6 @@ use std::collections::HashSet;
 #[derive(Debug, Clone)]
 pub struct DuplicateChecker {
     pool: SqlitePool,
-}
-
-/// Result of duplicate checking for a single entity type.
-#[derive(Debug, Clone, Default)]
-pub struct DuplicateCheckResult {
-    /// IDs from the manifest that already exist in the database
-    pub duplicate_ids: Vec<String>,
-    /// IDs from the manifest that are new (not in database)
-    pub new_ids: Vec<String>,
-}
-
-impl DuplicateCheckResult {
-    /// Count of duplicates found
-    pub fn duplicate_count(&self) -> usize {
-        self.duplicate_ids.len()
-    }
-
-    /// Count of new records
-    pub fn new_count(&self) -> usize {
-        self.new_ids.len()
-    }
-
-    /// Total count (duplicates + new)
-    pub fn total_count(&self) -> usize {
-        self.duplicate_ids.len() + self.new_ids.len()
-    }
 }
 
 impl DuplicateChecker {
@@ -66,7 +40,7 @@ impl DuplicateChecker {
             ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for id in &ids {
             query_builder = query_builder.bind(id);
         }
@@ -125,7 +99,7 @@ impl DuplicateChecker {
                 .join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for key in &composite_keys {
             query_builder = query_builder.bind(key);
         }
@@ -184,7 +158,7 @@ impl DuplicateChecker {
                 .join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for key in &composite_keys {
             query_builder = query_builder.bind(key);
         }
@@ -233,7 +207,7 @@ impl DuplicateChecker {
             ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for id in &ids {
             query_builder = query_builder.bind(id);
         }
@@ -278,7 +252,7 @@ impl DuplicateChecker {
             track_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for id in &track_ids {
             query_builder = query_builder.bind(id);
         }
@@ -322,7 +296,7 @@ impl DuplicateChecker {
             ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for id in &ids {
             query_builder = query_builder.bind(id);
         }
@@ -366,7 +340,7 @@ impl DuplicateChecker {
             names.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for name in &names {
             query_builder = query_builder.bind(name);
         }
@@ -410,7 +384,7 @@ impl DuplicateChecker {
             names.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for name in &names {
             query_builder = query_builder.bind(name);
         }
@@ -454,7 +428,7 @@ impl DuplicateChecker {
             names.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for name in &names {
             query_builder = query_builder.bind(name);
         }
@@ -512,7 +486,7 @@ impl DuplicateChecker {
                 .join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for key in &composite_keys {
             query_builder = query_builder.bind(key);
         }
@@ -560,7 +534,7 @@ impl DuplicateChecker {
             ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for id in &ids {
             query_builder = query_builder.bind(id);
         }
@@ -612,7 +586,7 @@ impl DuplicateChecker {
             owned_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 
-        let mut query_builder = sqlx::query_scalar::<_, String>(&query);
+        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
         for oid in &owned_ids {
             query_builder = query_builder.bind(oid);
         }

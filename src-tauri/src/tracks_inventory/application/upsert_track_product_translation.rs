@@ -1,4 +1,4 @@
-use crate::core::infrastructure::error::CommandError;
+use crate::core::domain::domain_error::DomainError;
 use crate::tracks_inventory::application::UpsertTrackProductTranslationInput;
 use crate::tracks_inventory::domain::TrackProductUowExt;
 
@@ -7,10 +7,14 @@ pub struct UpsertTrackProductTranslationUseCase;
 
 impl UpsertTrackProductTranslationUseCase {
     /// Executes the use case to upsert one translation row.
+    ///
+    /// # Returns
+    /// Ok(()) on success, or a domain error if the upsert operation fails.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute(
         uow: &mut impl TrackProductUowExt,
         input: UpsertTrackProductTranslationInput,
-    ) -> Result<(), CommandError> {
+    ) -> Result<(), DomainError> {
         let mut repo = uow.track_products_repo();
 
         repo.upsert_translation(
@@ -84,14 +88,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_upsert_error_to_command_error() {
+    async fn execute_maps_repository_upsert_error_to_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();
         repo.expect_upsert_translation()
             .once()
             .returning(|_, _, _, _| {
-                Err(DomainError::Infrastructure("db upsert failed".to_string()))
+                Err(DomainError::infrastructure("db upsert failed".to_string()))
             });
 
         let mut uow = FakeTrackProductUow::new(repo);
@@ -105,7 +109,7 @@ mod tests {
         let result = UpsertTrackProductTranslationUseCase::execute(&mut uow, input).await;
 
         assert!(
-            matches!(result, Err(CommandError::DatabaseError(ref msg)) if msg.contains("db upsert failed")),
+            matches!(result, Err(DomainError::Infrastructure { message: ref msg, .. }) if msg.contains("db upsert failed")),
             "{result:?}"
         );
     }

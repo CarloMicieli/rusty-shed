@@ -200,8 +200,16 @@ describe('settingsSchema', () => {
       expect(settingsSchema.parse({ ...validSettings, language: 'it' }).language).toBe('it');
     });
 
+    it('accepts de', () => {
+      expect(settingsSchema.parse({ ...validSettings, language: 'de' }).language).toBe('de');
+    });
+
+    it('accepts fr', () => {
+      expect(settingsSchema.parse({ ...validSettings, language: 'fr' }).language).toBe('fr');
+    });
+
     it('rejects an unsupported language code', () => {
-      expect(() => settingsSchema.parse({ ...validSettings, language: 'de' as unknown })).toThrow();
+      expect(() => settingsSchema.parse({ ...validSettings, language: 'es' as unknown })).toThrow();
     });
 
     it('rejects a missing language', () => {

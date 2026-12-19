@@ -86,13 +86,10 @@
   }
 
   async function saveUpdate(update: CollectionItemUpdateArgs): Promise<void> {
-    const result = await commands.updateCollectionItem({
+    await commands.updateCollectionItem({
       collectionItemId: item.id,
       update
     });
-    if (result.status === 'error') {
-      throw new Error('update_failed');
-    }
     await onItemUpdated?.();
   }
 
@@ -110,56 +107,55 @@
   ]);
 </script>
 
-<div class="overflow-hidden rounded-lg border border-border bg-card">
-  <div class="border-b border-border px-4 py-3">
-    <h3 class="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-      {m.collection_item_section_condition()}
-    </h3>
+<dl class="divide-y divide-border border-t border-border text-sm">
+  <div class="flex items-center justify-between gap-4 py-1.5">
+    <dt class="text-muted-foreground">{m.collection_item_purchase_condition()}</dt>
+    <dd class="text-right">
+      <InPlaceSelectEdit
+        value={item.purchaseCondition ?? ''}
+        displayLabel={item.purchaseCondition
+          ? purchaseConditionLabel(item.purchaseCondition)
+          : m.collection_item_not_recorded()}
+        options={purchaseConditionSelectOptions}
+        placeholder={m.collection_item_not_recorded()}
+        class={item.purchaseCondition && isPositiveCondition(item.purchaseCondition)
+          ? 'text-primary'
+          : ''}
+        onSave={(v) =>
+          saveUpdate({ kind: 'purchaseCondition', data: { purchase_condition: v || null } })}
+      />
+    </dd>
   </div>
-
-  <div class="grid grid-cols-3 grid-rows-[auto_auto] items-start gap-x-3 gap-y-0.5 p-4">
-    <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-      {m.collection_item_purchase_condition()}
-    </span>
-    <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-      {m.collection_item_model_condition()}
-    </span>
-    <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-      {m.collection_item_box_condition()}
-    </span>
-
-    <InPlaceSelectEdit
-      value={item.purchaseCondition ?? ''}
-      displayLabel={item.purchaseCondition
-        ? purchaseConditionLabel(item.purchaseCondition)
-        : m.collection_item_not_recorded()}
-      options={purchaseConditionSelectOptions}
-      placeholder={m.collection_item_not_recorded()}
-      class={item.purchaseCondition && isPositiveCondition(item.purchaseCondition)
-        ? 'text-primary'
-        : ''}
-      onSave={(v) =>
-        saveUpdate({ kind: 'purchaseCondition', data: { purchase_condition: v || null } })}
-    />
-    <InPlaceSelectEdit
-      value={item.modelCondition ?? ''}
-      displayLabel={item.modelCondition
-        ? modelConditionLabel(item.modelCondition)
-        : m.collection_item_not_recorded()}
-      options={modelConditionSelectOptions}
-      placeholder={m.collection_item_not_recorded()}
-      class={item.modelCondition && isPositiveCondition(item.modelCondition) ? 'text-primary' : ''}
-      onSave={(v) => saveUpdate({ kind: 'modelCondition', data: { model_condition: v || null } })}
-    />
-    <InPlaceSelectEdit
-      value={item.boxCondition ?? ''}
-      displayLabel={item.boxCondition
-        ? boxConditionLabel(item.boxCondition)
-        : m.collection_item_not_recorded()}
-      options={boxConditionSelectOptions}
-      placeholder={m.collection_item_not_recorded()}
-      class={item.boxCondition && isPositiveCondition(item.boxCondition) ? 'text-primary' : ''}
-      onSave={(v) => saveUpdate({ kind: 'boxCondition', data: { box_condition: v || null } })}
-    />
+  <div class="flex items-center justify-between gap-4 py-1.5">
+    <dt class="text-muted-foreground">{m.collection_item_model_condition()}</dt>
+    <dd class="text-right">
+      <InPlaceSelectEdit
+        value={item.modelCondition ?? ''}
+        displayLabel={item.modelCondition
+          ? modelConditionLabel(item.modelCondition)
+          : m.collection_item_not_recorded()}
+        options={modelConditionSelectOptions}
+        placeholder={m.collection_item_not_recorded()}
+        class={item.modelCondition && isPositiveCondition(item.modelCondition)
+          ? 'text-primary'
+          : ''}
+        onSave={(v) => saveUpdate({ kind: 'modelCondition', data: { model_condition: v || null } })}
+      />
+    </dd>
   </div>
-</div>
+  <div class="flex items-center justify-between gap-4 py-1.5">
+    <dt class="text-muted-foreground">{m.collection_item_box_condition()}</dt>
+    <dd class="text-right">
+      <InPlaceSelectEdit
+        value={item.boxCondition ?? ''}
+        displayLabel={item.boxCondition
+          ? boxConditionLabel(item.boxCondition)
+          : m.collection_item_not_recorded()}
+        options={boxConditionSelectOptions}
+        placeholder={m.collection_item_not_recorded()}
+        class={item.boxCondition && isPositiveCondition(item.boxCondition) ? 'text-primary' : ''}
+        onSave={(v) => saveUpdate({ kind: 'boxCondition', data: { box_condition: v || null } })}
+      />
+    </dd>
+  </div>
+</dl>

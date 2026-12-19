@@ -5,6 +5,7 @@ use crate::catalog::infrastructure::entities::ManufacturerRow;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::core::infrastructure::usage_queries::manufacturer_usage_count;
+use crate::search::infrastructure::rebuild_search_index;
 use sqlx::SqliteConnection;
 
 /// An SQLite-specific implementation of the `ManufacturerRepository`.
@@ -27,6 +28,16 @@ impl<'conn> SqliteManufacturerRepository<'conn> {
     pub fn new(executor: &'conn mut SqliteConnection) -> Self {
         Self { executor }
     }
+
+    async fn rebuild_affected_search_indexes(
+        &mut self,
+        model_ids: Vec<String>,
+    ) -> Result<(), DomainError> {
+        for model_id in model_ids {
+            rebuild_search_index(&model_id, self.executor).await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait::async_trait]
@@ -41,7 +52,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
     /// - Returns a [`DomainError::DatabaseError`] if the query fails.
     async fn find_all(&mut self) -> Result<Vec<Manufacturer>, DomainError> {
         let sql = r#"
-            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version
+            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded
             FROM manufacturers
             ORDER BY name
         "#;
@@ -72,7 +83,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         id: &ManufacturerId,
     ) -> Result<Option<Manufacturer>, DomainError> {
         let sql = r#"
-            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version
+            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded
             FROM manufacturers
             WHERE id = ?1 
             LIMIT 1"#;
@@ -91,26 +102,6 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         }
     }
 
-    async fn find_is_system_seeded(
-        &mut self,
-        id: &ManufacturerId,
-    ) -> Result<Option<bool>, DomainError> {
-        let sql = r#"
-            SELECT is_system_seeded
-            FROM manufacturers
-            WHERE id = ?1
-            LIMIT 1
-        "#;
-
-        let seeded = sqlx::query_scalar::<_, i64>(sql)
-            .bind(id.as_ref())
-            .fetch_optional(&mut *self.executor)
-            .await?
-            .map(|value| value != 0);
-
-        Ok(seeded)
-    }
-
     async fn find_seeded_and_name(
         &mut self,
         id: &ManufacturerId,
@@ -122,7 +113,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .fetch_optional(&mut *self.executor)
         .await
         .map(|opt| opt.map(|(name, seeded)| (name, seeded != 0)))
-        .map_err(|e| DomainError::Infrastructure(e.to_string()))
+        .map_err(|e| DomainError::infrastructure(e.to_string()))
     }
 
     async fn relink_railway_models(
@@ -130,6 +121,13 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         source_id: &ManufacturerId,
         target_id: &ManufacturerId,
     ) -> Result<i64, DomainError> {
+        let model_ids = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
+        )
+        .bind(source_id.as_ref())
+        .fetch_all(&mut *self.executor)
+        .await?;
+
         let sql = r#"
             UPDATE railway_models
             SET manufacturer_id = ?2
@@ -142,6 +140,8 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
             .execute(&mut *self.executor)
             .await?
             .rows_affected() as i64;
+
+        self.rebuild_affected_search_indexes(model_ids).await?;
 
         Ok(rows)
     }
@@ -164,7 +164,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
     async fn find_usage_count(&mut self, id: &ManufacturerId) -> Result<i64, DomainError> {
         manufacturer_usage_count(&mut *self.executor, id.as_ref())
             .await
-            .map_err(|e| DomainError::Infrastructure(e.to_string()))
+            .map_err(|e| DomainError::infrastructure(e.to_string()))
     }
 
     async fn insert(
@@ -189,16 +189,16 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
             if let sqlx::Error::Database(db_err) = &err
                 && db_err.is_unique_violation()
             {
-                return Err(DomainError::Conflict(
+                return Err(DomainError::conflict(
                     "A manufacturer with this name already exists".to_string(),
                 ));
             }
-            return Err(DomainError::Infrastructure(err.to_string()));
+            return Err(DomainError::infrastructure(err.to_string()));
         }
 
         let row = sqlx::query_as::<_, ManufacturerRow>(
             r#"SELECT id, name, registered_company_name, status, country_code, website_url,
-                      created_at, updated_at, version
+                      created_at, updated_at, version, is_system_seeded
                FROM manufacturers
                WHERE id = ?1
                LIMIT 1"#,
@@ -206,7 +206,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .bind(id.as_ref())
         .fetch_one(&mut *self.executor)
         .await
-        .map_err(|e| DomainError::Infrastructure(e.to_string()))?;
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
         Manufacturer::try_from(row)
     }
@@ -235,16 +235,16 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
             if let sqlx::Error::Database(db_err) = &err
                 && db_err.is_unique_violation()
             {
-                return Err(DomainError::Conflict(
+                return Err(DomainError::conflict(
                     "A manufacturer with this name already exists".to_string(),
                 ));
             }
-            return Err(DomainError::Infrastructure(err.to_string()));
+            return Err(DomainError::infrastructure(err.to_string()));
         }
 
         let row = sqlx::query_as::<_, ManufacturerRow>(
             r#"SELECT id, name, registered_company_name, status, country_code, website_url,
-                      created_at, updated_at, version
+                      created_at, updated_at, version, is_system_seeded
                FROM manufacturers
                WHERE id = ?1
                LIMIT 1"#,
@@ -252,7 +252,15 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .bind(id.as_ref())
         .fetch_one(&mut *self.executor)
         .await
-        .map_err(|e| DomainError::Infrastructure(e.to_string()))?;
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        let model_ids = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
+        )
+        .bind(id.as_ref())
+        .fetch_all(&mut *self.executor)
+        .await?;
+        self.rebuild_affected_search_indexes(model_ids).await?;
 
         Manufacturer::try_from(row)
     }
@@ -384,7 +392,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_find_seeded_flag(pool: sqlx::SqlitePool) {
+    async fn it_should_find_by_id_with_seeded_flag(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         let id = ManufacturerId::new_from_parts(&["seeded"]);
@@ -401,11 +409,12 @@ mod tests {
 
         let mut repository = SqliteManufacturerRepository::new(&mut conn);
         let result = repository
-            .find_is_system_seeded(&id)
+            .find_by_id(&id)
             .await
-            .expect("seeded query should succeed");
+            .expect("find_by_id should succeed");
 
-        assert_eq!(result, Some(true));
+        let manufacturer = result.expect("should find the seeded manufacturer");
+        assert!(manufacturer.is_system_seeded);
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -546,6 +555,6 @@ mod tests {
             )
             .await;
 
-        assert!(matches!(result, Err(DomainError::Conflict(_))));
+        assert!(matches!(result, Err(DomainError::Conflict { .. })));
     }
 }

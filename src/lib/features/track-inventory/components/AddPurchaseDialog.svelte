@@ -7,7 +7,7 @@
   import PurchaseFormFields from './PurchaseFormFields.svelte';
   import PurchaseDialogHeader from './PurchaseDialogHeader.svelte';
   import PurchaseLoadingState from './PurchaseLoadingState.svelte';
-  import { Loader2 } from 'lucide-svelte';
+  import Loader2 from '@lucide/svelte/icons/loader-2';
   import { Button } from '$lib/components';
   import { localeState } from '$lib/stores/locale.svelte';
 
@@ -48,9 +48,9 @@
         commands.getManufacturers()
       ]);
 
-      if (productsResult.status === 'ok') products = productsResult.data;
-      if (sellersResult.status === 'ok') sellers = sellersResult.data;
-      if (manufacturersResult.status === 'ok') manufacturers = manufacturersResult.data;
+      products = productsResult;
+      sellers = sellersResult;
+      manufacturers = manufacturersResult;
       dataFetched = true;
     } catch (err) {
       console.error('Failed to load data:', err);

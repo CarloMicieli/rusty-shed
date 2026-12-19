@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import BottomNavigation from '$lib/components/BottomNavigation.svelte';
+
+const mockFetchWishlists = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
 // Mock $app/stores
 vi.mock('$app/stores', () => ({
@@ -22,15 +24,10 @@ vi.mock('$app/paths', () => ({
 }));
 
 // Mock paraglide messages with new navigation keys
-vi.mock('$lib/paraglide/messages.js', () => ({
-  app_home: () => 'Home',
-  app_collection: () => 'Collection',
-  app_finance: () => 'Finance',
-  app_wishlists: () => 'Wishlists',
-  app_more: () => 'More',
-  app_more_aria: () => 'Open more features menu',
-  app_settings: () => 'Settings'
-}));
+vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/paraglide/messages.js')>();
+  return { ...actual, app_settings: () => 'Settings' };
+});
 
 // Mock Badge component
 vi.mock('$lib/components', () => ({
@@ -40,7 +37,9 @@ vi.mock('$lib/components', () => ({
 // Mock WishlistState
 vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
   getWishlistContext: () => ({
-    defaultWishlist: null
+    defaultWishlist: null,
+    wishlists: [],
+    fetchWishlists: mockFetchWishlists
   })
 }));
 
@@ -54,19 +53,20 @@ vi.mock('$lib/stores/locale.svelte', () => ({
 
 describe('BottomNavigation', () => {
   beforeEach(() => {
+    cleanup();
     vi.clearAllMocks();
   });
 
-  it('renders 5 slots on mobile (4 primary + More button)', () => {
+  it('renders 5 slots on mobile (3 primary + Add and More buttons)', () => {
     const { container } = render(BottomNavigation);
 
     // Check that we have 5 navigation items in the bottom bar
     const navLinks = container.querySelectorAll('a');
-    const moreButton = container.querySelector('button');
+    const buttons = container.querySelectorAll('button');
 
-    // Should have 4 links (primary items) + 1 button (More)
-    expect(navLinks.length).toBe(4);
-    expect(moreButton).toBeTruthy();
+    // Should have 3 links (primary items) + 2 buttons (Add, More)
+    expect(navLinks.length).toBe(3);
+    expect(buttons.length).toBe(2);
   });
 
   it('applies active state to current primary feature', () => {
@@ -102,12 +102,12 @@ describe('BottomNavigation', () => {
     expect(moreButton).toBeTruthy();
   });
 
-  it('displays all 4 primary feature labels', () => {
+  it('displays the primary feature labels and keeps finance in More', () => {
     render(BottomNavigation);
 
     expect(screen.getByText('Home')).toBeTruthy();
     expect(screen.getByText('Collection')).toBeTruthy();
-    expect(screen.getByText('Finance')).toBeTruthy();
+    expect(screen.queryByText('Finance')).toBeNull();
     expect(screen.getByText('Wishlists')).toBeTruthy();
   });
 
@@ -140,5 +140,30 @@ describe('BottomNavigation', () => {
 
     expect(wrapper?.classList.contains('md:hidden')).toBe(false);
     expect(wrapper?.classList.contains('lg:hidden')).toBe(true);
+  });
+
+  it('offers finance and settings in the More menu', async () => {
+    render(BottomNavigation);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Open more features menu' }));
+
+    expect(screen.getByRole('link', { name: 'Finance' })).toHaveAttribute('href', '/finance');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  it.each([
+    ['Model', 'openAcquisitionDrawer'],
+    ['Wishlist item', 'openWishlistDrawer'],
+    ['Service', 'openLogMaintenanceDrawer']
+  ])('opens the right drawer when adding: %s', async (label, contextKey) => {
+    const open = vi.fn();
+    render(BottomNavigation, { context: new Map([[contextKey, open]]) });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label}`) }));
+
+    expect(open).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mockFetchWishlists).toHaveBeenCalledTimes(label === 'Wishlist item' ? 1 : 0);
   });
 });

@@ -5,16 +5,18 @@
     LengthOverBuffers,
     OwnedRollingStockView,
     RailwayModelId,
+    RailwayModelView_Serialize,
     RollingStockCategory,
     RollingStockView,
     TechnicalSpecifications
   } from '$lib/bindings';
   import { commands } from '$lib/bindings';
   import { getLocale } from '$lib/paraglide/runtime.js';
+  import * as m from '$lib/paraglide/messages';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import RollingStockCardHeader from './components/RollingStockCardHeader.svelte';
   import RollingStockIdentificationFields from './components/RollingStockIdentificationFields.svelte';
-  import { CONTROL_OPTIONS, DCC_INTERFACE_OPTIONS } from './components/constants';
+  import { getControlOptions, DCC_INTERFACE_OPTIONS } from './components/constants';
   import RollingStockTechnicalSpecs from './components/RollingStockTechnicalSpecs.svelte';
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
   import { getEditContext } from './editContext.svelte';
@@ -79,25 +81,28 @@
     resolveOverride(rollingStockOverrides.depot, rollingStock.depot ?? '')
   );
   const localControl = $derived.by(() =>
-    resolveOverride(rollingStockOverrides.control, rollingStock.control)
+    resolveOverride(rollingStockOverrides.control, rollingStock.control ?? null)
   );
   const localDccInterface = $derived.by(() =>
-    resolveOverride(rollingStockOverrides.dccInterface, rollingStock.dccInterface)
+    resolveOverride(rollingStockOverrides.dccInterface, rollingStock.dccInterface ?? null)
   );
   const localCategory = $derived.by(() =>
-    resolveOverride(rollingStockOverrides.category, rollingStock.category)
+    resolveOverride(rollingStockOverrides.category, rollingStock.category ?? null)
   );
   const localSubcategory = $derived.by(() =>
-    resolveOverride(rollingStockOverrides.subcategory, rollingStock.subcategory)
+    resolveOverride(rollingStockOverrides.subcategory, rollingStock.subcategory ?? null)
   );
   let localIsDummy = $state(false);
   const localLengthMm = $derived.by(() =>
-    resolveOverride(rollingStockOverrides.lengthMm, extractMm(rollingStock.lengthOverBuffers))
+    resolveOverride(
+      rollingStockOverrides.lengthMm,
+      extractMm(rollingStock.lengthOverBuffers ?? null)
+    )
   );
   const localLengthInches = $derived.by(() =>
     resolveOverride(
       rollingStockOverrides.lengthInches,
-      extractInches(rollingStock.lengthOverBuffers)
+      extractInches(rollingStock.lengthOverBuffers ?? null)
     )
   );
 
@@ -110,6 +115,8 @@
   let localSprungBuffers = $state<'YES' | 'NO' | null>(null);
   let localBodyShell = $state<string | null>(null);
   let localChassis = $state<string | null>(null);
+  /** Not edited here, but sent with every save so that it is not cleared. */
+  let minimumRadius: number | null = null;
   let localInteriorLights = $state<'YES' | 'NO' | null>(null);
   let localLights = $state<'YES' | 'NO' | null>(null);
   let localCouplingSocket = $state<string | null>(null);
@@ -159,7 +166,7 @@
   let specsDrawerOpen = $state(false);
 
   // ── Helpers ───────────────────────────────────────────────────────────────────
-  function extractMm(lob: LengthOverBuffers | null): string {
+  function extractMm(lob: LengthOverBuffers | null | undefined): string {
     if (!lob?.millimeters) return '';
     const val = lob.millimeters;
     // Runtime: Rust's custom serde serializes Length as a float number directly
@@ -173,7 +180,7 @@
     return '';
   }
 
-  function extractInches(lob: LengthOverBuffers | null): string {
+  function extractInches(lob: LengthOverBuffers | null | undefined): string {
     if (!lob?.inches) return '';
     const val = lob.inches;
     // Runtime: Rust's custom serde serializes Length as a float number directly
@@ -197,12 +204,12 @@
       roadNumber: stock.roadNumber ?? '',
       livery: stock.livery ?? '',
       depot: stock.depot ?? '',
-      control: stock.control,
-      dccInterface: stock.dccInterface,
-      category: stock.category,
-      subcategory: stock.subcategory,
-      lengthMm: extractMm(stock.lengthOverBuffers),
-      lengthInches: extractInches(stock.lengthOverBuffers),
+      control: stock.control ?? null,
+      dccInterface: stock.dccInterface ?? null,
+      category: stock.category ?? null,
+      subcategory: stock.subcategory ?? null,
+      lengthMm: extractMm(stock.lengthOverBuffers ?? null),
+      lengthInches: extractInches(stock.lengthOverBuffers ?? null),
       currentCouplerId: stock.currentCouplerId ?? null
     };
   }
@@ -220,10 +227,18 @@
   // ── Tech spec loading ─────────────────────────────────────────────────────────
   async function loadTechSpecs() {
     specsLoaded = true;
-    const result = await commands.getRailwayModelById(railwayModelId, getLocale());
-    if (result.status !== 'ok' || !result.data) return;
+    const commandResult: unknown = await commands.getRailwayModelById(railwayModelId, getLocale());
+    const result =
+      commandResult !== null &&
+      typeof commandResult === 'object' &&
+      'status' in commandResult &&
+      commandResult.status === 'ok' &&
+      'data' in commandResult
+        ? (commandResult.data as RailwayModelView_Serialize | null)
+        : (commandResult as RailwayModelView_Serialize | null);
+    if (!result) return;
 
-    const rsView = result.data.rollingStock.find((r: RollingStockView) => {
+    const rsView = result.rollingStock.find((r: RollingStockView) => {
       if ('locomotive' in r && r.locomotive) return r.locomotive.id === rollingStock.rollingStockId;
       if ('electricMultipleUnit' in r && r.electricMultipleUnit)
         return r.electricMultipleUnit.id === rollingStock.rollingStockId;
@@ -276,6 +291,7 @@
       ts?.sprung_buffers === 'YES' ? 'YES' : ts?.sprung_buffers === 'NO' ? 'NO' : null;
     localBodyShell = ts?.body_shell ?? null;
     localChassis = ts?.chassis ?? null;
+    minimumRadius = ts?.minimum_radius ? Number(ts.minimum_radius) : null;
     localInteriorLights =
       ts?.interior_lights === 'YES' ? 'YES' : ts?.interior_lights === 'NO' ? 'NO' : null;
     localLights = ts?.lights === 'YES' ? 'YES' : ts?.lights === 'NO' ? 'NO' : null;
@@ -317,7 +333,7 @@
     const livery = field === 'livery' ? value || null : localLivery || null;
     const depot = field === 'depot' ? value || null : localDepot || null;
 
-    const result = await commands.updateRollingStockIdentification({
+    await commands.updateRollingStockIdentification({
       railwayModelId,
       rollingStockId: rollingStock.rollingStockId,
       seriesCode,
@@ -325,8 +341,6 @@
       livery,
       depot
     });
-
-    if (result.status === 'error') throw new Error('Failed to save');
 
     if (field === 'series') rollingStockOverrides.series = value;
     else if (field === 'roadNumber') rollingStockOverrides.roadNumber = value;
@@ -338,12 +352,13 @@
   async function saveCategory(newCategory: RollingStockCategory) {
     const prev = localCategory;
     rollingStockOverrides.category = newCategory;
-    const result = await commands.updateRollingStockCategory({
-      railwayModelId,
-      rollingStockId: rollingStock.rollingStockId,
-      category: newCategory
-    });
-    if (result.status === 'error') {
+    try {
+      await commands.updateRollingStockCategory({
+        railwayModelId,
+        rollingStockId: rollingStock.rollingStockId,
+        category: newCategory
+      });
+    } catch {
       rollingStockOverrides.category = prev;
       throw new Error('Failed to save category');
     }
@@ -354,12 +369,13 @@
   async function saveSubcategory(value: string) {
     const prev = localSubcategory;
     rollingStockOverrides.subcategory = value || null;
-    const result = await commands.updateRollingStockSubcategory({
-      railwayModelId,
-      rollingStockId: rollingStock.rollingStockId,
-      subcategory: value
-    });
-    if (result.status === 'error') {
+    try {
+      await commands.updateRollingStockSubcategory({
+        railwayModelId,
+        rollingStockId: rollingStock.rollingStockId,
+        subcategory: value
+      });
+    } catch {
       rollingStockOverrides.subcategory = prev;
       throw new Error('Failed to save subcategory');
     }
@@ -368,7 +384,7 @@
   // ── Save: DCC / control fields ────────────────────────────────────────────────
   async function saveControl(id: string) {
     const control = id === '' ? null : (id as Control);
-    const result = await commands.updateRollingStockDcc({
+    await commands.updateRollingStockDcc({
       railwayModelId,
       rollingStockId: rollingStock.rollingStockId,
       control,
@@ -376,13 +392,12 @@
       lengthMillimeters: localLengthMm ? parseFloat(localLengthMm) : null,
       lengthInches: localLengthInches ? parseFloat(localLengthInches) : null
     });
-    if (result.status === 'error') throw new Error('Failed to save control');
     rollingStockOverrides.control = control;
   }
 
   async function saveDccInterface(id: string) {
     const dccInterface = id === '' ? null : (id as DccInterface);
-    const result = await commands.updateRollingStockDcc({
+    await commands.updateRollingStockDcc({
       railwayModelId,
       rollingStockId: rollingStock.rollingStockId,
       control: localControl,
@@ -390,7 +405,6 @@
       lengthMillimeters: localLengthMm ? parseFloat(localLengthMm) : null,
       lengthInches: localLengthInches ? parseFloat(localLengthInches) : null
     });
-    if (result.status === 'error') throw new Error('Failed to save DCC interface');
     rollingStockOverrides.dccInterface = dccInterface;
   }
 
@@ -399,7 +413,7 @@
     const isMetric = settingsState.settings.measureUnit === 'Metric';
     const lengthMillimeters = isMetric && !isNaN(num) && num > 0 ? num : null;
     const lengthInches = !isMetric && !isNaN(num) && num > 0 ? num : null;
-    const result = await commands.updateRollingStockDcc({
+    await commands.updateRollingStockDcc({
       railwayModelId,
       rollingStockId: rollingStock.rollingStockId,
       control: localControl,
@@ -407,14 +421,13 @@
       lengthMillimeters,
       lengthInches
     });
-    if (result.status === 'error') throw new Error('Failed to save length');
     if (isMetric) rollingStockOverrides.lengthMm = num > 0 ? String(num) : '';
     else rollingStockOverrides.lengthInches = num > 0 ? String(num) : '';
   }
 
   // ── Save: all spec fields atomically ─────────────────────────────────────────
   async function saveAllSpecs() {
-    const result = await commands.updateRollingStockSpecifications({
+    await commands.updateRollingStockSpecifications({
       railwayModelId,
       rollingStockId: rollingStock.rollingStockId,
       seriesCode: localSeries || rollingStock.series || '',
@@ -434,9 +447,9 @@
       couplingSocket: localCouplingSocket || null,
       closeCouplers: featureFlagToBool(localCloseCouplers),
       digitalShunting: featureFlagToBool(localDigitalShunting),
-      isDummy: localIsDummy
+      isDummy: localIsDummy,
+      minimumRadius
     });
-    if (result.status === 'error') throw new Error('Failed to save specifications');
   }
 
   // ── Tech spec save wrappers ────────────────────────────────────────────────────
@@ -614,17 +627,17 @@
       >
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Control</span
+            >{m.model_detail_control()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {localControl === 'NO_DCC'
               ? '—'
-              : (CONTROL_OPTIONS.find((o) => o.id === localControl)?.label ?? '—')}
+              : (getControlOptions().find((o) => o.id === localControl)?.label ?? '—')}
           </span>
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Interface</span
+            >{m.model_detail_interface()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {DCC_INTERFACE_OPTIONS.find((o) => o.id === localDccInterface)?.label ?? '—'}
@@ -632,7 +645,7 @@
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-            >Length</span
+            >{m.model_detail_length()}</span
           >
           <span class="font-mono text-xs text-foreground">
             {displayLength() || '—'}

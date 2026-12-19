@@ -2,7 +2,7 @@
   import { Button } from '$lib/components/ui/button';
   import type { BackupListItem } from '$lib/bindings';
   import { getCloudBackupController } from '$lib/features/cloud-backup';
-  import RestoreConfirmModal from '$lib/features/cloud-backup/components/RestoreConfirmModal.svelte';
+  import { RestoreConfirmModal } from '$lib/features/cloud-backup';
   import * as m from '$lib/paraglide/messages.js';
 
   interface Props {

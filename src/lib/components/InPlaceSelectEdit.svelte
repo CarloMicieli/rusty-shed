@@ -177,8 +177,8 @@
 <!-- Floating panel: position:fixed so it never affects document flow or container size -->
 {#if isOpen}
   <div
-    class="fixed z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
-    style="top: {panelTop}px; left: {panelLeft}px;"
+    class="fixed z-50 max-w-[13.5rem] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
+    style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
   >
     <ul
       bind:this={listEl}

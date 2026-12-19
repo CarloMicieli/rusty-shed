@@ -116,7 +116,7 @@ impl MeasureUnit {
             (MeasureUnit::Miles, MeasureUnit::Miles) => {
                 MeasureUnitConverter::same_unit(MeasureUnit::Inches)
             }
-            _ => panic!("invalid converter"),
+            _ => MeasureUnitConverter::same_unit(*self),
         }
     }
 

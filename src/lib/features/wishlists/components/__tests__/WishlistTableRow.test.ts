@@ -5,26 +5,20 @@ import type { RailwayModelView_Serialize } from '$lib/bindings';
 vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayModelById: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: 'trn:railway-model:acme:37858',
-        description: 'Class 218 Diesel Locomotive',
-        descriptionLang: 'en',
-        manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-        productCode: '37858',
-        category: 'LOCOMOTIVES',
-        scale: 'H0',
-        epoch: 'IV',
-        powerMethod: 'DC',
-        deliveryDate: null,
-        availabilityStatus: null,
-        details: null
-      } as unknown as RailwayModelView_Serialize
-    }),
-    getRailwayModelImage: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: { hasImage: false, imagePath: null }
-    })
+      id: 'trn:railway-model:acme:37858',
+      description: 'Class 218 Diesel Locomotive',
+      descriptionLang: 'en',
+      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
+      productCode: '37858',
+      category: 'LOCOMOTIVES',
+      scale: 'H0',
+      epoch: 'IV',
+      powerMethod: 'DC',
+      deliveryDate: null,
+      availabilityStatus: null,
+      details: null
+    } as unknown as RailwayModelView_Serialize),
+    getRailwayModelImage: vi.fn().mockResolvedValue({ hasImage: false, imagePath: null })
   }
 }));
 
@@ -56,6 +50,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_priority_high: () => 'High',
   wishlist_priority_normal: () => 'Normal',
   wishlist_priority_low: () => 'Low',
+  wishlist_item_card_purchase: () => 'Purchase',
+  wishlists_item_actions: () => 'More actions',
   wishlist_table_row_move_title: () => 'Move to another list',
   wishlist_table_row_remove_title: () => 'Remove from list'
 }));
@@ -86,25 +82,23 @@ describe('WishlistTableRow', () => {
     vi.clearAllMocks();
     // Reset to default resolved values before each test
     vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: 'trn:railway-model:acme:37858',
-        description: 'Class 218 Diesel Locomotive',
-        descriptionLang: 'en',
-        manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-        productCode: '37858',
-        category: 'LOCOMOTIVES',
-        scale: 'H0',
-        epoch: 'IV',
-        powerMethod: 'DC',
-        deliveryDate: null,
-        availabilityStatus: null,
-        details: null
-      } as unknown as RailwayModelView_Serialize
-    });
+      id: 'trn:railway-model:acme:37858',
+      description: 'Class 218 Diesel Locomotive',
+      descriptionLang: 'en',
+      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
+      productCode: '37858',
+      category: 'LOCOMOTIVES',
+      scale: 'H0',
+      epoch: 'IV',
+      powerMethod: 'DC',
+      deliveryDate: null,
+      availabilityStatus: null,
+      details: null
+    } as unknown as RailwayModelView_Serialize);
     vi.mocked(commands.getRailwayModelImage).mockResolvedValue({
-      status: 'ok',
-      data: { hasImage: false, imagePath: null, placeholderHtml: null }
+      hasImage: false,
+      imagePath: null,
+      placeholderHtml: null
     });
   });
 
@@ -192,7 +186,7 @@ describe('WishlistTableRow', () => {
   // ── Graceful degradation ────────────────────────────────────────────────────
 
   it('falls back to railwayModelId when model fetch returns null', async () => {
-    vi.mocked(commands.getRailwayModelById).mockResolvedValueOnce({ status: 'ok', data: null });
+    vi.mocked(commands.getRailwayModelById).mockResolvedValueOnce(null);
 
     const item = makeItem({ railwayModelId: 'trn:railway-model:acme:xyz' });
     render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } });
@@ -254,10 +248,9 @@ describe('WishlistTableRow', () => {
 
   it('hides purchase button for PURCHASED items', () => {
     const item = makeItem({ status: 'PURCHASED' });
-    const { container } = render(WishlistTableRow, {
+    render(WishlistTableRow, {
       props: { item, wishlistId: 'wl-1', onPurchase: vi.fn() }
     });
-    // 'Purchased' title button (ShoppingCart) should not appear
-    expect(container.querySelector('button[title="Purchased"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Purchase' })).toBeNull();
   });
 });

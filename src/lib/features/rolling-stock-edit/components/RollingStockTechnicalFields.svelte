@@ -27,6 +27,7 @@
     isDummy?: FeatureFlag | null;
     category?: string | null;
     lengthMm?: number | null;
+    minimumRadius?: number | null;
     bodyShellOptions: SelectOption[];
     chassisOptions: SelectOption[];
     controlOptions: SelectOption[];
@@ -54,6 +55,7 @@
     isDummy = $bindable<FeatureFlag | null>(null),
     category = null,
     lengthMm = $bindable<number | null>(null),
+    minimumRadius = $bindable<number | null>(null),
     bodyShellOptions,
     chassisOptions,
     controlOptions,
@@ -131,12 +133,12 @@
         />
         <FeatureFlagSwitch
           id="drawer-interior-lights"
-          label="{m.specs_drawer_field_lighting()} (interior)"
+          label={m.vehicle_interior_lights()}
           bind:value={interiorLights}
         />
         <FeatureFlagSwitch
           id="drawer-lights"
-          label="{m.specs_drawer_field_lighting()} (headlights)"
+          label={m.specs_drawer_field_headlights()}
           bind:value={lights}
         />
         <FeatureFlagSwitch
@@ -151,6 +153,14 @@
           min={0}
           class="font-mono"
           bind:value={lengthMm}
+        />
+        <FormInput
+          id="drawer-minimum-radius"
+          label="{m.vehicle_minimum_radius()} (mm)"
+          type="number"
+          min={0}
+          class="font-mono"
+          bind:value={minimumRadius}
         />
       </div>
     </div>
@@ -234,7 +244,7 @@
               for="drawer-coupler-type"
               class="text-[10px] tracking-tighter text-muted-foreground uppercase"
             >
-              Coupler Type
+              {m.specs_drawer_field_coupler_type()}
             </label>
             <Select.Root
               type="single"
@@ -254,7 +264,7 @@
                   >
                 {:else}
                   <span class="text-xs text-muted-foreground italic">
-                    {couplingSocket ? '—' : 'Select socket first…'}
+                    {couplingSocket ? '—' : m.specs_drawer_select_socket_first()}
                   </span>
                 {/if}
               </Select.Trigger>

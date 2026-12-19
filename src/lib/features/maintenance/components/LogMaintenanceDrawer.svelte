@@ -1,6 +1,6 @@
 <script lang="ts">
   import { slide } from 'svelte/transition';
-  import { Wrench } from 'lucide-svelte';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import {
     commands,
     type MaintenanceType,
@@ -20,11 +20,13 @@
 
   interface Props {
     open: boolean;
+    /** Owned rolling stock to select when the drawer opens */
+    initialLocoId?: string | null;
     onClose: () => void;
     onSuccess?: () => void;
   }
 
-  let { open, onClose, onSuccess }: Props = $props();
+  let { open, initialLocoId = null, onClose, onSuccess }: Props = $props();
 
   function getTodayLocal(): string {
     const now = new Date();
@@ -36,7 +38,7 @@
 
   function createInitialFormState() {
     return {
-      selectedLocoId: null as string | null,
+      selectedLocoId: initialLocoId,
       datePerformed: getTodayLocal(),
       maintenanceType: null as string | null,
       notes: '',
@@ -73,11 +75,7 @@
           if (hasMaintenanceCard && existingCardForLoco) {
             cardId = existingCardForLoco.id;
           } else {
-            const cardResult = await commands.addMaintenanceCard(locoId);
-            if (cardResult.status !== 'ok') {
-              throw new Error(JSON.stringify(cardResult.error));
-            }
-            cardId = cardResult.data;
+            cardId = await commands.addMaintenanceCard(locoId);
           }
 
           const trimmedCondition = !hasMaintenanceCard
@@ -91,16 +89,13 @@
           const nextMaintenanceDate =
             (($form.nextMaintenanceDate as string | null) ?? '').trim() || null;
 
-          const eventResult = await commands.addMaintenanceEvent({
+          await commands.addMaintenanceEvent({
             maintenanceCardId: cardId,
             datePerformed: $form.datePerformed as string,
             maintenanceType: $form.maintenanceType as MaintenanceType | null,
             notes: notesText || null,
             nextMaintenanceDate
           });
-          if (eventResult.status !== 'ok') {
-            throw new Error(JSON.stringify(eventResult.error));
-          }
 
           toaster.success({
             id: crypto.randomUUID(),
@@ -182,10 +177,7 @@
   }
 
   async function loadMaintenanceCards() {
-    const result = await commands.getMaintenanceDashboard();
-    if (result.status === 'ok') {
-      maintenanceCards = result.data;
-    }
+    maintenanceCards = await commands.getMaintenanceDashboard();
   }
 
   function handleSubmit() {

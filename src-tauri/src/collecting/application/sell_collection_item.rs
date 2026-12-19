@@ -7,6 +7,7 @@ pub struct SellCollectionItem;
 
 impl SellCollectionItem {
     /// Execute the sell collection item use case.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: SellCollectionItemInput,
@@ -77,12 +78,12 @@ mod tests {
         collection_repo
             .expect_sell_item()
             .times(1)
-            .returning(|_, _, _, _| Err(DomainError::Infrastructure("write failed".into())));
+            .returning(|_, _, _, _| Err(DomainError::infrastructure("write failed")));
 
         let railway_repo = MockRailwayModelRepository::new();
         let mut uow = FakeUow::new(collection_repo, railway_repo);
         let result = SellCollectionItem::execute(&mut uow, make_input()).await;
 
-        assert!(matches!(result, Err(DomainError::Infrastructure(_))));
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }
 }

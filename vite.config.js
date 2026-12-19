@@ -9,7 +9,11 @@ const host = typeof process !== 'undefined' ? process.env?.TAURI_DEV_HOST : unde
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
-    paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide' }),
+    paraglideVitePlugin({
+      project: './project.inlang',
+      outdir: './src/lib/paraglide',
+      outputStructure: 'locale-modules'
+    }),
     tailwindcss(),
     sveltekit()
   ],
@@ -20,7 +24,7 @@ export default defineConfig({
       external: ['@vinejs/vine'],
       output: {
         // Split large icon library into separate chunk
-        manualChunks: (id) => (id.includes('lucide-svelte') ? 'lucide' : undefined)
+        manualChunks: (id) => (id.includes('@lucide/svelte') ? 'lucide' : undefined)
       }
     },
     // Reduce chunk size warning threshold
@@ -56,6 +60,7 @@ export default defineConfig({
 
   test: {
     expect: { requireAssertions: true },
+    execArgv: ['--no-experimental-webstorage'],
 
     projects: [
       {

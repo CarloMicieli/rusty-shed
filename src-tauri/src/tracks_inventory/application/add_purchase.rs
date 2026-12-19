@@ -21,6 +21,7 @@ impl AddTrackPurchaseUseCase {
     ///
     /// # Type Parameters
     /// * `U` - The type of the unit of work, which must implement `TracksInventoryUowExt` and be `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P>(
         unit_of_work: &mut U,
         id_provider: P,
@@ -36,6 +37,7 @@ impl AddTrackPurchaseUseCase {
 
         let maybe = repo.find_by_id(inventory_id).await?;
         let mut inventory = maybe.ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "TrackInventory".to_string(),
             identifier: inventory_id.to_string(),
         })?;
@@ -53,7 +55,7 @@ impl AddTrackPurchaseUseCase {
 
         inventory.add_purchase(purchase);
 
-        repo.save(inventory).await.map(|_| new_purchase_id)
+        repo.save(&mut inventory).await.map(|_| new_purchase_id)
     }
 }
 

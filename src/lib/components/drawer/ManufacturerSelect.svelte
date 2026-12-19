@@ -2,7 +2,7 @@
   import * as m from '$lib/paraglide/messages.js';
   import * as Select from '$lib/components/ui/select';
   import { Button } from '$lib/components';
-  import { Plus } from 'lucide-svelte';
+  import Plus from '@lucide/svelte/icons/plus';
   import type { Manufacturer } from '$lib/bindings';
 
   interface Props {
@@ -55,9 +55,9 @@
             aria-label={m.wishlist_modal_manufacturer()}
           >
             {#if selectedManufacturer}
-              {selectedManufacturer.name}
+              <span class="truncate">{selectedManufacturer.name}</span>
             {:else}
-              <span class="text-muted-foreground"
+              <span class="truncate text-muted-foreground"
                 >{m.wishlist_modal_manufacturer_placeholder()}</span
               >
             {/if}

@@ -1,11 +1,8 @@
 use crate::core::domain::domain_error::DomainError;
 
-use crate::dcc_inventory::application::{
-    CheckDuplicateAddressResult, DigitalRollingStockView, DigitalSummary,
-    InstallableRollingStockView,
-};
 use crate::dcc_inventory::domain::{
-    DccAddress, Decoder, DigitalRollingStock, DigitalRollingStockId,
+    CheckDuplicateAddressResult, DccAddress, Decoder, DigitalRollingStock, DigitalRollingStockId,
+    DigitalRollingStockView, DigitalSummary, InstallableRollingStockView,
 };
 
 /// Repository trait for accessing and persisting `DigitalRollingStock` aggregates

@@ -78,6 +78,7 @@ pub async fn get_collection_item_details_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_collection_item_details(
     state: tauri::State<'_, AppState>,
@@ -113,6 +114,7 @@ pub async fn get_collection_inner(state: &AppState) -> Result<CollectionView, Co
 /// - `Ok(CollectionView)` when retrieval succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_collection(
     state: tauri::State<'_, AppState>,
@@ -146,6 +148,7 @@ pub async fn get_depot_inner(state: &AppState) -> Result<DepotView, CommandError
 /// - `Ok(DepotView)` when retrieval succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_depot(state: tauri::State<'_, AppState>) -> Result<DepotView, CommandError> {
     get_depot_inner(&state).await
@@ -204,6 +207,7 @@ pub async fn remove_collection_item_inner(
 /// - `Ok(CollectionItemId)` when removal succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn remove_collection_item(
     state: tauri::State<'_, AppState>,
@@ -247,6 +251,7 @@ pub async fn sell_collection_item_inner(
 
 /// Tauri command to sell an item from the collection.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn sell_collection_item(
     state: tauri::State<'_, AppState>,
@@ -306,6 +311,7 @@ pub async fn update_collection_item_inner(
 
 /// Tauri command to update mutable fields of an existing collection item.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn update_collection_item(
     state: tauri::State<'_, AppState>,
@@ -359,6 +365,7 @@ pub async fn add_collection_item_inner(
 /// - `Ok(CollectionItemId)` when addition succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn add_collection_item(
     state: tauri::State<'_, AppState>,
@@ -458,7 +465,7 @@ fn parse_optional_seller_id(raw: Option<String>) -> Result<Option<SellerId>, Com
 
 fn parse_price(price_currency: &str, price_amount: i64) -> Result<MonetaryAmount, CommandError> {
     let currency = Currency::from_code(price_currency)
-        .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?;
+        .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
     Ok(MonetaryAmount::new(price_amount, currency))
 }
 
@@ -519,6 +526,7 @@ fn parse_optional_box_condition(raw: Option<String>) -> Result<Option<BoxConditi
 
 /// Simplified flow: save (merge) the railway model and add it to the default collection.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn add_railway_model_to_collection(
     state: tauri::State<'_, AppState>,
@@ -529,12 +537,16 @@ pub async fn add_railway_model_to_collection(
 
 pub async fn get_collection_stats_inner(state: &AppState) -> Result<CollectionStats, CommandError> {
     let mut unit_of_work = state.unit_of_work().await?;
-    let stats = unit_of_work.collections_repository().get_stats().await?;
+    let stats = unit_of_work
+        .collections_repository()
+        .get_stats(&crate::collecting::domain::CollectionId::default())
+        .await?;
     unit_of_work.commit().await?;
     Ok(stats)
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_collection_stats(
     state: tauri::State<'_, AppState>,
@@ -568,6 +580,7 @@ pub async fn receive_preorder_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn receive_preorder(
     state: tauri::State<'_, AppState>,
@@ -677,6 +690,7 @@ fn parse_acquisition_item(item: AcquisitionItemArgs) -> Result<AcquisitionItemIn
 
 /// Tauri command to record a batch acquisition: upsert catalog entries and add collection items.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn record_acquisition(
     state: tauri::State<'_, AppState>,
@@ -708,7 +722,7 @@ mod tests {
         };
         let result = remove_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -724,7 +738,7 @@ mod tests {
         };
         let result = remove_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -741,7 +755,7 @@ mod tests {
         };
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -758,7 +772,7 @@ mod tests {
         };
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -782,7 +796,7 @@ mod tests {
         };
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -806,7 +820,7 @@ mod tests {
         };
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -892,7 +906,7 @@ mod tests {
 
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -913,7 +927,7 @@ mod tests {
 
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -934,7 +948,7 @@ mod tests {
 
         let result = update_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -959,7 +973,7 @@ mod tests {
         };
         let result = add_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -982,7 +996,7 @@ mod tests {
         };
         let result = add_collection_item_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -1134,7 +1148,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[sqlx::test(
@@ -1153,7 +1167,7 @@ mod tests {
 
         let result = sell_collection_item_inner(&state, args).await;
         assert!(
-            !matches!(result, Err(CommandError::ValidationError(_))),
+            !matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected non-validation result, got: {:?}",
             result
         );
@@ -1172,7 +1186,7 @@ mod tests {
 
         let result = receive_preorder_inner(&state, args).await;
         assert!(
-            !matches!(result, Err(CommandError::ValidationError(_))),
+            !matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected non-validation result, got: {:?}",
             result
         );
@@ -1186,7 +1200,7 @@ mod tests {
 
         let result = record_acquisition_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -1200,7 +1214,7 @@ mod tests {
 
         let result = record_acquisition_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -1214,7 +1228,7 @@ mod tests {
 
         let result = record_acquisition_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -1228,7 +1242,7 @@ mod tests {
 
         let result = record_acquisition_inner(&state, args).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );

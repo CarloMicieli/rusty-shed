@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use crate::data_management::domain::{
     ExportEntitySelection, ExportError, ExportResult, ExportUowExt,
 };
-use crate::data_management::infrastructure::{archive_writer, disk_space_checker};
 
 /// Execute the export operation.
 ///
@@ -35,11 +34,11 @@ where
         return Err(ExportError::InvalidPath(dest_dir.display().to_string()));
     }
 
+    let repo = unit_of_work.export_repo();
+
     // Check available disk space (100 MB estimated)
     const ESTIMATED_SIZE: u64 = 100 * 1024 * 1024;
-    disk_space_checker::validate_disk_space(dest_dir, ESTIMATED_SIZE)?;
-
-    let repo = unit_of_work.export_repo();
+    repo.validate_disk_space(dest_dir, ESTIMATED_SIZE).await?;
 
     // Build manifest from database
     let manifest = repo.build_manifest(selection, media_dir).await?;
@@ -54,8 +53,9 @@ where
         .unwrap_or("rusty-shed-export.zip");
 
     // Create archive
-    let created_path =
-        archive_writer::create_archive(dest_dir, &manifest, media_files, filename).await?;
+    let created_path = repo
+        .create_archive(dest_dir, &manifest, media_files, filename)
+        .await?;
 
     let file_size = tokio::fs::metadata(&created_path).await?.len();
 

@@ -1,6 +1,5 @@
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::identifiers::Identifier;
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::maintenance::domain::MaintenanceCardId;
@@ -13,6 +12,7 @@ use crate::maintenance::domain::read_models::{
 use crate::maintenance::domain::{MaintenanceCard, MaintenanceEventId};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
 use crate::maintenance::infrastructure::database;
+use crate::maintenance::infrastructure::entities::MaintenanceCardWithDisplayInfoRow;
 use async_trait::async_trait;
 use sqlx::SqliteConnection;
 
@@ -41,30 +41,71 @@ async fn load_domain_events_for_card(
         .with_domain_context("Error listing maintenance events for card")?;
 
     rows.into_iter()
-        .map(|er| MaintenanceEvent::try_from(er).map_err(DomainError::Validation))
+        .map(|er| MaintenanceEvent::try_from(er).map_err(DomainError::validation))
         .collect()
+}
+
+/// Build the view of a card from its row, loading its event history (most recent first).
+async fn load_card_view(
+    executor: &mut SqliteConnection,
+    r: MaintenanceCardWithDisplayInfoRow,
+) -> Result<MaintenanceCardView, DomainError> {
+    let event_rows = database::load_events_for_card(executor, r.id.as_ref())
+        .await
+        .with_domain_context("Error listing maintenance events for view")?;
+
+    let events = map_event_rows_to_views(event_rows)?;
+
+    let display_info = if r.manufacturer_name.is_some()
+        || r.product_code.is_some()
+        || r.series_code.is_some()
+        || r.road_number.is_some()
+    {
+        Some(RollingStockDisplayInfo {
+            manufacturer_name: r.manufacturer_name,
+            product_code: r.product_code,
+            series_code: r.series_code,
+            road_number: r.road_number,
+            rolling_stock_category: r.rolling_stock_category,
+        })
+    } else {
+        None
+    };
+
+    Ok(MaintenanceCardView {
+        id: r.id,
+        owned_rolling_stock_id: r.owned_rolling_stock_id,
+        last_maintenance_date: r.last_maintenance_date,
+        next_maintenance_date: r.next_maintenance_date,
+        events,
+        display_info,
+    })
 }
 
 /// Convert a slice of [`MaintenanceEventRow`]s into [`MaintenanceCardEventView`]s.
 ///
-/// Extracted to de-duplicate the identical mapping block used by both
-/// [`find_view_by_id`](SqliteMaintenanceRepository::find_view_by_id) and
-/// [`list_due_card_views`](SqliteMaintenanceRepository::list_due_card_views).
+/// Used by [`load_card_view`].
 fn map_event_rows_to_views(
     rows: Vec<crate::maintenance::infrastructure::entities::MaintenanceEventRow>,
 ) -> Result<Vec<MaintenanceCardEventView>, DomainError> {
     let mut events = Vec::with_capacity(rows.len());
 
     for er in rows {
-        let event_id = MaintenanceEventId::try_from(er.id.as_ref())?;
-        let uuid_str = &event_id.as_ref()[MaintenanceEventId::PREFIX.len() + 1..];
-        let evt_uuid = uuid::Uuid::parse_str(uuid_str)
-            .map_err(|_| DomainError::Infrastructure("invalid event id uuid".to_string()))?;
+        let event_id = MaintenanceEventId::try_from(er.id.as_ref())
+            .map_err(DomainError::invalid_identifier)?;
+        let evt_uuid = event_id
+            .as_uuid()
+            .ok_or_else(|| DomainError::infrastructure("invalid event id uuid".to_string()))?;
 
         let maintenance_type = er
             .maintenance_type
             .as_ref()
-            .and_then(|s| s.parse::<MaintenanceType>().ok());
+            .map(|s| {
+                s.parse::<MaintenanceType>().map_err(|_| {
+                    DomainError::infrastructure(format!("Invalid maintenance type: {s}"))
+                })
+            })
+            .transpose()?;
 
         events.push(MaintenanceCardEventView {
             id: evt_uuid,
@@ -96,7 +137,7 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
         let maybe_card = match row {
             Some(r) => {
                 let card_trn = r.id.clone();
-                let mut card = MaintenanceCard::try_from(r).map_err(DomainError::Validation)?;
+                let mut card = MaintenanceCard::try_from(r).map_err(DomainError::validation)?;
                 card.events =
                     load_domain_events_for_card(&mut *self.executor, card_trn.as_ref()).await?;
                 Some(card)
@@ -124,7 +165,7 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
         let maybe_card = match row {
             Some(r) => {
                 let card_trn = r.id.clone();
-                let mut card = MaintenanceCard::try_from(r).map_err(DomainError::Validation)?;
+                let mut card = MaintenanceCard::try_from(r).map_err(DomainError::validation)?;
                 card.events =
                     load_domain_events_for_card(&mut *self.executor, card_trn.as_ref()).await?;
                 Some(card)
@@ -146,43 +187,10 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
             .await
             .with_domain_context("Error fetching maintenance card by id for view")?;
 
-        let maybe = match row {
-            Some(r) => {
-                let event_rows = database::load_events_for_card(&mut *self.executor, r.id.as_ref())
-                    .await
-                    .with_domain_context("Error listing maintenance events for view")?;
-
-                let events = map_event_rows_to_views(event_rows)?;
-
-                let display_info = if r.manufacturer_name.is_some()
-                    || r.product_code.is_some()
-                    || r.series_code.is_some()
-                    || r.road_number.is_some()
-                {
-                    Some(RollingStockDisplayInfo {
-                        manufacturer_name: r.manufacturer_name,
-                        product_code: r.product_code,
-                        series_code: r.series_code,
-                        road_number: r.road_number,
-                        rolling_stock_category: r.rolling_stock_category,
-                    })
-                } else {
-                    None
-                };
-
-                Some(MaintenanceCardView {
-                    id: r.id,
-                    owned_rolling_stock_id: r.owned_rolling_stock_id,
-                    last_maintenance_date: r.last_maintenance_date,
-                    next_maintenance_date: r.next_maintenance_date,
-                    events,
-                    display_info,
-                })
-            }
-            None => None,
-        };
-
-        Ok(maybe)
+        match row {
+            Some(r) => Ok(Some(load_card_view(&mut *self.executor, r).await?)),
+            None => Ok(None),
+        }
     }
 
     /// Persist changes for a maintenance card by consuming its pending domain events.
@@ -246,10 +254,7 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
                 } => {
                     let event_trn = format!("trn:maintenance-event:{}", id);
                     let card_trn = format!("trn:maintenance-card:{}", maintenance_card_id);
-                    let now_dt = chrono::Local::now()
-                        .naive_local()
-                        .format("%Y-%m-%d %H:%M:%S")
-                        .to_string();
+                    let created_at_str = format!("{} 00:00:00", created_at.format("%Y-%m-%d"));
 
                     // Insert the maintenance card row first (required by the FK constraint
                     // on maintenance_events.maintenance_card_id → maintenance_cards.id).
@@ -257,18 +262,20 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
                         &mut *self.executor,
                         &card_trn,
                         &owned_rolling_stock_trn,
-                        &now_dt,
+                        &created_at_str,
                     )
                     .await;
 
                     if let Err(e) = insert_result {
-                        if e.to_string().contains("UNIQUE constraint failed") {
-                            return Err(DomainError::Conflict(
+                        if let sqlx::Error::Database(db_err) = &e
+                            && db_err.is_unique_violation()
+                        {
+                            return Err(DomainError::conflict(
                                 "A maintenance card already exists for this rolling stock."
                                     .to_string(),
                             ));
                         }
-                        return Err(DomainError::Infrastructure(e.to_string()));
+                        return Err(DomainError::infrastructure(e.to_string()));
                     }
 
                     database::insert_maintenance_event(
@@ -296,7 +303,10 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
 
         let mut cards = Vec::with_capacity(rows.len());
         for r in rows {
-            let card = MaintenanceCard::try_from(r).map_err(DomainError::Validation)?;
+            let card_trn = r.id.clone();
+            let mut card = MaintenanceCard::try_from(r).map_err(DomainError::validation)?;
+            card.events =
+                load_domain_events_for_card(&mut *self.executor, card_trn.as_ref()).await?;
             cards.push(card);
         }
 
@@ -315,6 +325,7 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
             .await
             .with_domain_context("Error finding owning card for maintenance event")?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "MaintenanceEvent".to_string(),
                 identifier: event_trn.clone(),
             })?;
@@ -339,36 +350,27 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
         let mut views = Vec::with_capacity(rows.len());
 
         for r in rows {
-            let event_rows = database::load_events_for_card(&mut *self.executor, r.id.as_ref())
+            views.push(load_card_view(&mut *self.executor, r).await?);
+        }
+
+        Ok(views)
+    }
+
+    /// Return the view models of all the cards that belong to a collection item.
+    async fn list_card_views_by_collection_item_id(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Vec<MaintenanceCardView>, DomainError> {
+        let trn = collection_item_id.to_string();
+        let rows =
+            database::find_maintenance_card_views_by_collection_item_id(&mut *self.executor, &trn)
                 .await
-                .with_domain_context("Error listing maintenance events for view")?;
+                .with_domain_context("Error fetching maintenance cards by collection item")?;
 
-            let events = map_event_rows_to_views(event_rows)?;
+        let mut views = Vec::with_capacity(rows.len());
 
-            let display_info = if r.manufacturer_name.is_some()
-                || r.product_code.is_some()
-                || r.series_code.is_some()
-                || r.road_number.is_some()
-            {
-                Some(RollingStockDisplayInfo {
-                    manufacturer_name: r.manufacturer_name,
-                    product_code: r.product_code,
-                    series_code: r.series_code,
-                    road_number: r.road_number,
-                    rolling_stock_category: r.rolling_stock_category,
-                })
-            } else {
-                None
-            };
-
-            views.push(MaintenanceCardView {
-                id: r.id,
-                owned_rolling_stock_id: r.owned_rolling_stock_id,
-                last_maintenance_date: r.last_maintenance_date,
-                next_maintenance_date: r.next_maintenance_date,
-                events,
-                display_info,
-            });
+        for r in rows {
+            views.push(load_card_view(&mut *self.executor, r).await?);
         }
 
         Ok(views)
@@ -388,10 +390,11 @@ mod tests {
     use sqlx::SqlitePool;
     use uuid::Uuid;
 
-    use crate::collecting::domain::OwnedRollingStockId;
+    use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::maintenance::domain::MaintenanceCard;
     use crate::maintenance::domain::MaintenanceCardId;
+    use crate::maintenance::domain::MaintenanceType;
     use crate::maintenance::domain::MaintenanceUowExt;
 
     use crate::maintenance::domain::maintenance_card_event::MaintenanceCardEvent;
@@ -468,10 +471,139 @@ mod tests {
 
         let due = repo.list_due_cards().await.expect("list due");
         // Fixture has next_maintenance_date = 2025-07-01, which is overdue as of 2026-01-26
-        assert!(due.iter().any(|c: &MaintenanceCard| {
-            c.id.to_string()
-                .contains("3284cc76-1472-4b12-a7d4-62043416adc2")
-        }));
+        let card = due
+            .iter()
+            .find(|c| {
+                c.id.to_string()
+                    .contains("3284cc76-1472-4b12-a7d4-62043416adc2")
+            })
+            .expect("fixture card should be due");
+        assert!(!card.events.is_empty(), "due card should hydrate events");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_save_rolls_back_when_later_event_fails(pool: SqlitePool) {
+        let card_uuid = Uuid::parse_str("3284cc76-1472-4b12-a7d4-62043416adc2").unwrap();
+        let event_uuid = Uuid::parse_str("66666666-6666-6666-6666-666666666666").unwrap();
+        let mut card = MaintenanceCard::from_id(card_uuid);
+        card.pending_events = vec![
+            MaintenanceCardEvent::MaintenanceRecorded {
+                id: event_uuid,
+                maintenance_card_id: card_uuid,
+                date_performed: NaiveDate::from_ymd_opt(2025, 12, 20).unwrap(),
+                maintenance_type: Some(MaintenanceType::GeneralInspection),
+                notes: Some("First event".to_string()),
+            },
+            MaintenanceCardEvent::MaintenanceRecorded {
+                id: event_uuid,
+                maintenance_card_id: card_uuid,
+                date_performed: NaiveDate::from_ymd_opt(2025, 12, 21).unwrap(),
+                maintenance_type: Some(MaintenanceType::Lubrication),
+                notes: Some("Duplicate event id".to_string()),
+            },
+        ];
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("uow");
+        {
+            let mut repo = unit_of_work.maintenance_repository();
+            let result = repo.save(card).await;
+            assert!(
+                result.is_err(),
+                "second event with duplicate id should fail"
+            );
+        }
+        drop(unit_of_work);
+
+        let event_count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM maintenance_events WHERE id = ?")
+                .bind(format!("trn:maintenance-event:{event_uuid}"))
+                .fetch_one(&pool)
+                .await
+                .expect("count rolled-back event");
+        assert_eq!(event_count, 0, "first event should be rolled back");
+
+        let last_date: Option<String> =
+            sqlx::query_scalar("SELECT last_maintenance_date FROM maintenance_cards WHERE id = ?")
+                .bind(format!("trn:maintenance-card:{card_uuid}"))
+                .fetch_one(&pool)
+                .await
+                .expect("load rolled-back projection");
+        assert_eq!(last_date.as_deref(), Some("2025-01-01"));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_created_event_preserves_historical_timestamp(pool: SqlitePool) {
+        let owned_stock_id = "trn:owned-rolling-stock:77777777-7777-7777-7777-777777777777";
+        sqlx::query(
+            "INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id) VALUES (?, ?, ?)",
+        )
+        .bind(owned_stock_id)
+        .bind("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+        .bind("trn:rolling-stock:rs-002")
+        .execute(&pool)
+        .await
+        .expect("insert owned rolling stock");
+
+        let card_uuid = Uuid::parse_str("88888888-8888-8888-8888-888888888888").unwrap();
+        let event_uuid = Uuid::parse_str("99999999-9999-9999-9999-999999999999").unwrap();
+        let created_at = NaiveDate::from_ymd_opt(2024, 2, 3).unwrap();
+        let mut card = MaintenanceCard::from_id(card_uuid);
+        card.owned_rolling_stock_id =
+            OwnedRollingStockId::try_from(owned_stock_id).expect("owned stock id");
+        card.pending_events = vec![MaintenanceCardEvent::Created {
+            id: event_uuid,
+            maintenance_card_id: card_uuid,
+            created_at,
+        }];
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("uow");
+        {
+            let mut repo = unit_of_work.maintenance_repository();
+            repo.save(card).await.expect("save created event");
+        }
+        unit_of_work.commit().await.expect("commit");
+
+        let created_at_db: String =
+            sqlx::query_scalar("SELECT created_at FROM maintenance_cards WHERE id = ?")
+                .bind(format!("trn:maintenance-card:{card_uuid}"))
+                .fetch_one(&pool)
+                .await
+                .expect("load created_at");
+        assert_eq!(created_at_db, "2024-02-03 00:00:00");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_view_rejects_invalid_maintenance_type(pool: SqlitePool) {
+        sqlx::query("UPDATE maintenance_events SET maintenance_type = 'INVALID_TYPE' WHERE id = ?")
+            .bind("trn:maintenance-event:fc82c5f0-6a42-4302-bb41-22a6e67868a0")
+            .execute(&pool)
+            .await
+            .expect("corrupt maintenance type");
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("uow");
+        let mut repo = unit_of_work.maintenance_repository();
+        let card_id = MaintenanceCardId::try_from(
+            "trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2",
+        )
+        .expect("parse card id");
+
+        let result = repo.find_view_by_id(&card_id).await;
+        assert!(
+            matches!(
+                result,
+                Err(crate::core::domain::domain_error::DomainError::Infrastructure { .. })
+            ),
+            "invalid persisted maintenance type should be observable"
+        );
     }
 
     #[sqlx::test(
@@ -577,7 +709,7 @@ mod tests {
         assert!(
             matches!(
                 result,
-                Err(crate::core::domain::domain_error::DomainError::Conflict(_))
+                Err(crate::core::domain::domain_error::DomainError::Conflict { .. })
             ),
             "Expected DomainError::Conflict for duplicate card, got: {:?}",
             result
@@ -623,6 +755,42 @@ mod tests {
             Some("60100"),
             "product_code should match fixture"
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_list_card_views_by_collection_item_id(pool: SqlitePool) {
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("should create unit of work");
+        let mut repo = unit_of_work.maintenance_repository();
+
+        let item_id =
+            CollectionItemId::try_from("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+                .expect("should parse collection item id");
+        let views = repo
+            .list_card_views_by_collection_item_id(&item_id)
+            .await
+            .expect("should list cards");
+
+        assert_eq!(views.len(), 1);
+        let dates: Vec<String> = views[0]
+            .events
+            .iter()
+            .map(|e| e.date_performed.to_string())
+            .collect();
+        assert_eq!(dates, ["2025-03-01", "2025-01-01"], "most recent first");
+
+        let other_id =
+            CollectionItemId::try_from("trn:collection-item:00000000-0000-4000-8000-000000000000")
+                .expect("should parse collection item id");
+        let views = repo
+            .list_card_views_by_collection_item_id(&other_id)
+            .await
+            .expect("should list cards");
+        assert!(views.is_empty());
     }
 
     #[sqlx::test(

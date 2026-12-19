@@ -48,6 +48,7 @@ impl PurchaseWishlistItemService {
     /// 1. Load the wishlist aggregate and call `purchase_item()` to validate and emit the event.
     /// 2. Create an `AddCollectionItemInput` (with condition data) and call `AddCollectionItem::execute`.
     /// 3. Persist the modified wishlist via the wishlist repository.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P, Q>(
         unit_of_work: &mut U,
         collection_item_id_provider: P,
@@ -66,6 +67,7 @@ impl PurchaseWishlistItemService {
                 .find_by_id(&cmd.wishlist_id)
                 .await?
                 .ok_or(DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
                     resource: "Wishlist".to_string(),
                     identifier: cmd.wishlist_id.to_string(),
                 })?
@@ -78,6 +80,7 @@ impl PurchaseWishlistItemService {
                 .iter()
                 .find(|i| i.id == cmd.wishlist_item_id)
                 .ok_or(DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
                     resource: "WishlistItem".to_string(),
                     identifier: cmd.wishlist_item_id.to_string(),
                 })?;
@@ -111,7 +114,7 @@ impl PurchaseWishlistItemService {
 
         // 5. Persist the wishlist changes (reacquire repo after collecting use-case)
         let mut wishlist_repo = unit_of_work.wishlist_repository();
-        wishlist_repo.save_wishlist(&wishlist).await?;
+        wishlist_repo.save_wishlist(&mut wishlist).await?;
 
         Ok(())
     }
@@ -309,7 +312,7 @@ mod tests {
 
         assert!(res.is_err());
         match res.err().unwrap() {
-            DomainError::BusinessRule(_) => {}
+            DomainError::BusinessRule { .. } => {}
             other => panic!("expected BusinessRule, got: {:?}", other),
         }
     }
@@ -484,7 +487,7 @@ mod tests {
         collection_mock
             .expect_save()
             .times(1)
-            .returning(move |_c| Err(DomainError::Infrastructure("row not found".to_string())));
+            .returning(move |_c| Err(DomainError::infrastructure("row not found".to_string())));
 
         let mut railway_mock = MockRailwayModelRepository::new();
         let rm_id = RailwayModelId::try_from("trn:railway-model:rm:test").unwrap();
@@ -522,7 +525,7 @@ mod tests {
 
         assert!(res.is_err());
         match res.err().unwrap() {
-            DomainError::Infrastructure(_) => {}
+            DomainError::Infrastructure { .. } => {}
             other => panic!("unexpected error: {:?}", other),
         }
     }

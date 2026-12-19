@@ -6,9 +6,8 @@
 //! Key points:
 //! - `Length` is a simple tagged enum that stores a decimal quantity and
 //!   the associated unit (inches, millimetres, meters, miles, kilometers).
-//! - Instances are always non-negative; construction via `try_new` will
-//!   return an error for negative values, while `new` will panic on
-//!   invalid input.
+//! - Instances are always non-negative; construction via `try_new` validates
+//!   input, while `new` provides a safe zero fallback for invalid values.
 //! - Conversions between units are available via `get_value_as` which
 //!   uses the `MeasureUnit` conversion utilities.
 //! - The module also provides `serde` helpers to (de)serialize `Length`
@@ -57,11 +56,21 @@ pub enum LengthError {
 impl Length {
     /// Returns a `Length` value with a given measure unit  
     ///
-    /// # Panics
+    /// # Returns
     ///
-    /// This function panics if `value` is < 0.
+    /// This convenience constructor accepts only valid lengths. Invalid values
+    /// are converted to a zero-length value.
     pub fn new(value: Decimal, measure_unit: MeasureUnit) -> Self {
-        Self::try_new(value, measure_unit).expect("invalid length value")
+        match Self::try_new(value, measure_unit) {
+            Ok(length) => length,
+            Err(_) => match measure_unit {
+                MeasureUnit::Inches => Length::Inches(Decimal::ZERO),
+                MeasureUnit::Kilometers => Length::Kilometers(Decimal::ZERO),
+                MeasureUnit::Meters => Length::Meters(Decimal::ZERO),
+                MeasureUnit::Miles => Length::Miles(Decimal::ZERO),
+                MeasureUnit::Millimeters => Length::Millimeters(Decimal::ZERO),
+            },
+        }
     }
 
     /// Checked version of `Length::new`. Will return `Err` instead of panicking at run-time.

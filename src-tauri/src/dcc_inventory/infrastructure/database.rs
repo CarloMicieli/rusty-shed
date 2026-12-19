@@ -4,6 +4,23 @@ use crate::dcc_inventory::infrastructure::entities::{
     DecoderRow, DigitalRollingStockRow, EnrichedRow, InstallableRow, SummaryRow,
 };
 
+async fn ensure_owned_rolling_stock_exists(
+    executor: &mut sqlx::SqliteConnection,
+    owned_rolling_stock_id: &str,
+) -> Result<(), sqlx::Error> {
+    let exists: Option<i64> =
+        sqlx::query_scalar("SELECT 1 FROM owned_rolling_stocks WHERE id = ?1 LIMIT 1")
+            .bind(owned_rolling_stock_id)
+            .fetch_optional(&mut *executor)
+            .await?;
+
+    if exists.is_some() {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
+}
+
 /// Fetch a single `digital_rolling_stocks` row by primary key.
 ///
 /// Returns `Ok(None)` when no row matches.
@@ -32,7 +49,7 @@ pub async fn find_digital_rolling_stock_by_id(
         .await
 }
 
-/// Insert a new row into `digital_rolling_stocks` (handles the `Created` event).
+/// Apply the `Created` event by digitalizing an existing owned rolling stock.
 ///
 /// # Errors
 /// Propagates any [`sqlx::Error`] from the underlying query.
@@ -54,8 +71,10 @@ pub async fn insert_digital_rolling_stock(
         .bind(dcc_address)
         .bind(decoder_id)
         .bind(owned_rolling_stock_id)
-        .execute(executor)
+        .execute(&mut *executor)
         .await?;
+
+    ensure_owned_rolling_stock_exists(executor, owned_rolling_stock_id.as_ref()).await?;
 
     Ok(())
 }
@@ -78,8 +97,13 @@ pub async fn update_digital_rolling_stock_decoder(
     sqlx::query(sql)
         .bind(decoder_id)
         .bind(id)
-        .execute(executor)
+        .execute(&mut *executor)
         .await?;
+
+    let owned_id = id
+        .as_ref()
+        .replace("trn:digital-rolling-stock:", "trn:owned-rolling-stock:");
+    ensure_owned_rolling_stock_exists(executor, &owned_id).await?;
 
     Ok(())
 }
@@ -102,8 +126,13 @@ pub async fn update_digital_rolling_stock_address(
     sqlx::query(sql)
         .bind(dcc_address)
         .bind(id)
-        .execute(executor)
+        .execute(&mut *executor)
         .await?;
+
+    let owned_id = id
+        .as_ref()
+        .replace("trn:digital-rolling-stock:", "trn:owned-rolling-stock:");
+    ensure_owned_rolling_stock_exists(executor, &owned_id).await?;
 
     Ok(())
 }

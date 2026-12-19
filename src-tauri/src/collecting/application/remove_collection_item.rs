@@ -1,6 +1,5 @@
-use crate::catalog::domain::railway_model::Category;
-use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::{CollectionId, CollectionUowExt};
+use crate::collecting::domain::{CollectionItemId, RemoveCollectionItemInput};
 use crate::core::domain::domain_error::DomainError;
 
 /// Use case to remove an item from the collection.
@@ -19,6 +18,7 @@ impl RemoveCollectionItem {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `CollectionUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         remove_cmd: RemoveCollectionItemInput,
@@ -32,6 +32,7 @@ impl RemoveCollectionItem {
         let collection_opt = repo.find_by_id(&collection_id).await?;
 
         let mut collection = collection_opt.ok_or(DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "Collection".to_string(),
             identifier: collection_id.to_string(),
         })?;
@@ -46,17 +47,6 @@ impl RemoveCollectionItem {
         // Return the id of the removed collection item
         Ok(removed_id)
     }
-}
-
-/// Input structure for removing an item from the collection.
-#[derive(Debug, Clone)]
-pub struct RemoveCollectionItemInput {
-    /// The ID of the collection item to remove.
-    pub collection_item_id: CollectionItemId,
-    /// The category of the item.
-    pub category: Category,
-    /// The date the item was removed from the collection.
-    pub removed_date: chrono::NaiveDate,
 }
 
 #[cfg(test)]

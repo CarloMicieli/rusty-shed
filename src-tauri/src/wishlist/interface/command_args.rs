@@ -190,7 +190,7 @@ impl TryFrom<RenameWishlistArgs> for RenameWishlistInput {
 
     fn try_from(input: RenameWishlistArgs) -> Result<Self, Self::Error> {
         let id = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(RenameWishlistInput {
             id,
             name: input.name,
@@ -203,7 +203,7 @@ impl TryFrom<String> for DeleteWishlistInput {
 
     fn try_from(id: String) -> Result<Self, Self::Error> {
         let wid = WishlistId::try_from(id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(DeleteWishlistInput { id: wid })
     }
 }
@@ -213,7 +213,7 @@ impl TryFrom<String> for SetDefaultWishlistInput {
 
     fn try_from(id: String) -> Result<Self, Self::Error> {
         let wid = WishlistId::try_from(id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(SetDefaultWishlistInput { id: wid })
     }
 }
@@ -223,14 +223,14 @@ impl TryFrom<AddToWishlistArgs> for AddToWishlistInput {
 
     fn try_from(input: AddToWishlistArgs) -> Result<Self, Self::Error> {
         let wishlist_id = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         let railway_model_id = RailwayModelId::try_from(input.railway_model_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         let desired_price = match (input.desired_price_amount, input.desired_price_currency) {
             (Some(amount), Some(code)) => {
                 let currency = Currency::from_code(&code)
-                    .map_err(|e| DomainError::Validation(e.to_string()))?;
+                    .map_err(|e| DomainError::validation(e.to_string()))?;
                 Some(MonetaryAmount::new(amount, currency))
             }
             _ => None,
@@ -253,7 +253,7 @@ impl TryFrom<String> for RemoveWishlistItemInput {
 
     fn try_from(id: String) -> Result<Self, Self::Error> {
         let iid = WishlistItemId::try_from(id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(RemoveWishlistItemInput { item_id: iid })
     }
 }
@@ -263,11 +263,11 @@ impl TryFrom<MoveWishlistItemArgs> for MoveWishlistItemInput {
 
     fn try_from(input: MoveWishlistItemArgs) -> Result<Self, Self::Error> {
         let item_id = WishlistItemId::try_from(input.item_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         let dest = WishlistId::try_from(input.destination_wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         let wid = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(MoveWishlistItemInput {
             item_id,
             destination_wishlist_id: dest,
@@ -289,20 +289,20 @@ impl TryFrom<PurchaseWishlistArgs>
         use crate::wishlist::application::purchase_wishlist_item::PurchaseWishlistItemCommand;
 
         let wishlist_id = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         let wishlist_item_id = WishlistItemId::try_from(input.wishlist_item_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         let currency = Currency::from_code(&input.price_currency)
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         let price = MonetaryAmount::new(input.price_amount, currency);
 
         let seller = match input.seller_id {
             Some(s) => Some(
                 SellerId::try_from(s.as_str())
-                    .map_err(|e| DomainError::Validation(e.to_string()))?,
+                    .map_err(|e| DomainError::validation(e.to_string()))?,
             ),
             None => None,
         };
@@ -312,7 +312,7 @@ impl TryFrom<PurchaseWishlistArgs>
             .as_deref()
             .map(|s| {
                 s.parse::<PurchaseCondition>().map_err(|_| {
-                    DomainError::Validation(format!("Unknown purchase_condition: {s}"))
+                    DomainError::validation(format!("Unknown purchase_condition: {s}"))
                 })
             })
             .transpose()?;
@@ -322,7 +322,7 @@ impl TryFrom<PurchaseWishlistArgs>
             .as_deref()
             .map(|s| {
                 s.parse::<ModelCondition>()
-                    .map_err(|_| DomainError::Validation(format!("Unknown model_condition: {s}")))
+                    .map_err(|_| DomainError::validation(format!("Unknown model_condition: {s}")))
             })
             .transpose()?;
 
@@ -331,7 +331,7 @@ impl TryFrom<PurchaseWishlistArgs>
             .as_deref()
             .map(|s| {
                 s.parse::<BoxCondition>()
-                    .map_err(|_| DomainError::Validation(format!("Unknown box_condition: {s}")))
+                    .map_err(|_| DomainError::validation(format!("Unknown box_condition: {s}")))
             })
             .transpose()?;
 
@@ -397,10 +397,18 @@ fn validate_opt_price_amount(value: &Option<Option<i64>>, _: &()) -> garde::Resu
     Ok(())
 }
 
+/// Garde validator for the double-option notes: same limit as when the item is added.
+fn validate_opt_notes(value: &Option<Option<String>>, _: &()) -> garde::Result {
+    if matches!(value, Some(Some(notes)) if notes.chars().count() > 2000) {
+        return Err(garde::Error::new("error_notes_too_long"));
+    }
+    Ok(())
+}
+
 /// Arguments for updating editable fields on a specific wishlist item.
 ///
 /// Only provided (non-`null`) fields are changed; omitted fields are left untouched.
-/// For `desired_price_amount`: absent = unchanged, `null` = clear, number = set.
+/// For `desired_price_amount` and `notes`: absent = unchanged, `null` = clear, value = set.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
@@ -426,6 +434,11 @@ pub struct UpdateWishlistItemArgs {
     /// New added date (ISO 8601 YYYY-MM-DD); must be ≤ today. Omit to leave unchanged.
     #[garde(custom(validate_opt_not_future_date))]
     pub added_date: Option<NaiveDate>,
+    /// `null` or blank text clears the notes; other text sets them; absent = unchanged.
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[specta(type = Option<String>)]
+    #[garde(custom(validate_opt_notes))]
+    pub notes: Option<Option<String>>,
 }
 
 impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
@@ -433,9 +446,9 @@ impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
 
     fn try_from(input: UpdateWishlistItemArgs) -> Result<Self, Self::Error> {
         let wishlist_id = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
         let item_id = WishlistItemId::try_from(input.item_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         // Map double-option price amount + currency into a double-option MonetaryAmount.
         let desired_price: Option<Option<MonetaryAmount>> = match input.desired_price_amount {
@@ -443,18 +456,18 @@ impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
             Some(None) => Some(None), // explicit null — clear the price
             Some(Some(amount)) => {
                 if amount < 0 {
-                    return Err(DomainError::Validation(
+                    return Err(DomainError::validation(
                         "error_invalid_desired_price_amount".to_string(),
                     ));
                 }
                 let code = input.desired_price_currency.as_deref().ok_or_else(|| {
-                    DomainError::Validation(
+                    DomainError::validation(
                         "desired_price_currency is required when desired_price_amount is set"
                             .to_string(),
                     )
                 })?;
                 let currency = Currency::from_code(code)
-                    .map_err(|e| DomainError::Validation(e.to_string()))?;
+                    .map_err(|e| DomainError::validation(e.to_string()))?;
                 Some(Some(MonetaryAmount::new(amount, currency)))
             }
         };
@@ -466,6 +479,11 @@ impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
             status: input.status,
             desired_price,
             added_date: input.added_date,
+            notes: input.notes.map(|notes| {
+                notes
+                    .map(|text| text.trim().to_string())
+                    .filter(|text| !text.is_empty())
+            }),
         })
     }
 }
@@ -690,6 +708,7 @@ mod garde_tests {
             desired_price_amount: Some(Some(-5)),
             desired_price_currency: Some("EUR".to_string()),
             added_date: None,
+            notes: None,
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -711,6 +730,7 @@ mod garde_tests {
             desired_price_amount: None,
             desired_price_currency: Some("E".to_string()),
             added_date: None,
+            notes: None,
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -733,8 +753,42 @@ mod garde_tests {
             desired_price_amount: Some(None),
             desired_price_currency: None,
             added_date: None,
+            notes: None,
         };
         assert!(args.validate().is_ok());
+    }
+
+    fn notes_args(notes: serde_json::Value) -> UpdateWishlistItemArgs {
+        let mut json = serde_json::json!({
+            "wishlistId": "trn:wishlist:550e8400-e29b-41d4-a716-446655440000",
+            "itemId": "trn:wishlist-item:550e8400-e29b-41d4-a716-446655440001",
+        });
+        if notes != serde_json::json!("<absent>") {
+            json["notes"] = notes;
+        }
+        serde_json::from_value(json).expect("valid args")
+    }
+
+    #[test]
+    fn update_wishlist_item_notes_tell_absent_from_cleared() {
+        for (notes, expected) in [
+            (serde_json::json!("<absent>"), None),
+            (serde_json::Value::Null, Some(None)),
+            (serde_json::json!("   "), Some(None)),
+            (
+                serde_json::json!(" With sound "),
+                Some(Some("With sound".to_string())),
+            ),
+        ] {
+            let input = UpdateWishlistItemInput::try_from(notes_args(notes)).expect("valid input");
+            assert_eq!(input.notes, expected);
+        }
+    }
+
+    #[test]
+    fn update_wishlist_item_too_long_notes_fail() {
+        assert!(notes_args("à".repeat(2000).into()).validate().is_ok());
+        assert!(notes_args("à".repeat(2001).into()).validate().is_err());
     }
 }
 
@@ -871,7 +925,7 @@ mod tests {
             let result = crate::wishlist::application::purchase_wishlist_item::PurchaseWishlistItemCommand::try_from(input);
             let err = result.expect_err(label);
 
-            let DomainError::Validation(message) = err else {
+            let DomainError::Validation { message, .. } = err else {
                 panic!("{label}: expected validation error");
             };
 

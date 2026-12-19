@@ -4,6 +4,7 @@ use crate::trains::domain::{TrainFormationDetail, TrainsUowExt};
 pub struct GetTrainFormationUseCase;
 
 impl GetTrainFormationUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         id: String,
@@ -83,6 +84,7 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_formation_detail().times(1).returning(|id| {
             Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "TrainFormation".into(),
                 identifier: id.into(),
             })

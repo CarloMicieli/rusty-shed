@@ -12,6 +12,7 @@ mod dcc_interface;
 mod delivery_date;
 pub(crate) mod epoch;
 pub(crate) mod feature_flag;
+pub(crate) mod input_types;
 mod length_over_buffers;
 pub mod localized_field;
 pub(crate) mod power_method;
@@ -52,6 +53,9 @@ pub use delivery_date::DeliveryDate;
 pub use epoch::Epoch;
 pub use epoch::EpochKind;
 pub use feature_flag::FeatureFlag;
+pub use input_types::{
+    CouplingInput, CreateRollingStockInput, LengthOverBuffersInput, TechnicalSpecificationsInput,
+};
 pub use length_over_buffers::LengthOverBuffers;
 pub use localized_field::LocalizedField;
 pub use power_method::PowerMethod;

@@ -106,10 +106,18 @@ impl TryFrom<NewDigitalRollingStockArgs> for NewDigitalRollingStockInput {
 
         ctx.finish()?;
 
+        let (Some(owned_rolling_stock_id), Some(dcc_address), Some(decoder_id)) =
+            (owned_rolling_stock_id, dcc_address, decoder_id)
+        else {
+            return Err(DomainError::validation(
+                "digital rolling stock input is incomplete after validation",
+            ));
+        };
+
         Ok(NewDigitalRollingStockInput {
-            owned_rolling_stock_id: owned_rolling_stock_id.unwrap(),
-            dcc_address: dcc_address.unwrap(),
-            decoder_id: decoder_id.unwrap(),
+            owned_rolling_stock_id,
+            dcc_address,
+            decoder_id,
         })
     }
 }
@@ -126,9 +134,15 @@ impl TryFrom<ChangeDccAddressArgs> for ChangeDccAddressInput {
 
         ctx.finish()?;
 
+        let (Some(id), Some(new_dcc_address)) = (id, new_dcc_address) else {
+            return Err(DomainError::validation(
+                "DCC address input is incomplete after validation",
+            ));
+        };
+
         Ok(ChangeDccAddressInput {
-            id: id.unwrap(),
-            new_dcc_address: new_dcc_address.unwrap(),
+            id,
+            new_dcc_address,
         })
     }
 }
@@ -144,10 +158,13 @@ impl TryFrom<ChangeDecoderArgs> for ChangeDecoderInput {
 
         ctx.finish()?;
 
-        Ok(ChangeDecoderInput {
-            id: id.unwrap(),
-            decoder_id: decoder_id.unwrap(),
-        })
+        let (Some(id), Some(decoder_id)) = (id, decoder_id) else {
+            return Err(DomainError::validation(
+                "decoder input is incomplete after validation",
+            ));
+        };
+
+        Ok(ChangeDecoderInput { id, decoder_id })
     }
 }
 

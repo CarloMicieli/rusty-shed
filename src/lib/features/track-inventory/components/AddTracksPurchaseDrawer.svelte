@@ -4,7 +4,7 @@
   import { commands } from '$lib/bindings';
   import { getTrackInventoryContext } from '$lib/features/track-inventory';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
-  import { ShoppingCart } from 'lucide-svelte';
+  import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import CreateProductDialog from './CreateProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
   import PurchaseLoadingState from './PurchaseLoadingState.svelte';
@@ -88,8 +88,7 @@
   const formError = $derived(
     asyncError ??
       (($errors.selectedProductId?.[0] ?? $errors.quantity?.[0] ?? $errors.priceAmount?.[0]) as
-        | string
-        | undefined) ??
+        string | undefined) ??
       null
   );
 
@@ -118,9 +117,9 @@
         commands.getManufacturers()
       ]);
 
-      if (productsResult.status === 'ok') products = productsResult.data;
-      if (sellersResult.status === 'ok') sellers = sellersResult.data;
-      if (manufacturersResult.status === 'ok') manufacturers = manufacturersResult.data;
+      products = productsResult;
+      sellers = sellersResult;
+      manufacturers = manufacturersResult;
       dataFetched = true;
     } catch (err) {
       console.error('Failed to load data:', err);

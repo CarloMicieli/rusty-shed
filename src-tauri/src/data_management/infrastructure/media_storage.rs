@@ -19,30 +19,21 @@ pub struct ImageImportResult {
 }
 
 /// Error type for media storage operations.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum MediaStorageError {
     /// I/O error during file operations
+    #[error("I/O error: {0}")]
     IoError(String),
     /// Invalid file extension
+    #[error("Invalid file extension: {0}")]
     InvalidExtension(String),
     /// File not found in archive
+    #[error("File not found: {0}")]
     NotFound(String),
     /// Directory creation failed
+    #[error("Directory error: {0}")]
     DirectoryError(String),
 }
-
-impl std::fmt::Display for MediaStorageError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::IoError(msg) => write!(f, "I/O error: {}", msg),
-            Self::InvalidExtension(msg) => write!(f, "Invalid file extension: {}", msg),
-            Self::NotFound(msg) => write!(f, "File not found: {}", msg),
-            Self::DirectoryError(msg) => write!(f, "Directory error: {}", msg),
-        }
-    }
-}
-
-impl std::error::Error for MediaStorageError {}
 
 /// Manages image storage for imported data with collision avoidance.
 #[derive(Debug)]

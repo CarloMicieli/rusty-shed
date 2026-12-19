@@ -167,4 +167,265 @@ describe('TrainFormationState', () => {
     expect(state.categories).toHaveLength(1);
     expect(state.prototypeGroups).toHaveLength(1);
   });
+
+  it('creates a formation and reloads summaries', async () => {
+    vi.mocked(svc.createTrainFormation).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        id: 'trn:formation:new',
+        name: 'New Formation',
+        category: makeCategory(),
+        start_year: 1974,
+        end_year: null,
+        epoch: 'IV',
+        notes: null,
+        element_count: 0,
+        has_traction: false
+      }
+    });
+    vi.mocked(svc.getTrainFormations).mockResolvedValueOnce({
+      ok: true,
+      data: [makeSummary({ id: 'trn:formation:new', name: 'New Formation' })]
+    });
+    const state = new TrainFormationState();
+
+    const id = await state.create({
+      name: 'New Formation',
+      category_id: 'trn:formation-category:eurocity',
+      epoch: 'IV',
+      start_year: 1974,
+      end_year: null,
+      notes: null
+    });
+
+    expect(id).toBe('trn:formation:new');
+    expect(state.summaries).toHaveLength(1);
+  });
+
+  it('returns null and toasts when creation fails', async () => {
+    vi.mocked(svc.createTrainFormation).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'validation', message: 'Name is required' }
+    });
+    const state = new TrainFormationState();
+
+    await expect(
+      state.create({
+        name: '',
+        category_id: 'trn:formation-category:eurocity',
+        epoch: 'IV',
+        start_year: null,
+        end_year: null,
+        notes: null
+      })
+    ).resolves.toBeNull();
+    expect(mockedToaster.error).toHaveBeenCalledWith('Name is required');
+  });
+
+  it('updates a formation and reloads detail when it is active', async () => {
+    vi.mocked(svc.getTrainFormation).mockResolvedValue({
+      ok: true,
+      data: makeDetail({ id: 'formation-1', name: 'Updated Formation' })
+    });
+    vi.mocked(svc.updateTrainFormation).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        id: 'formation-1',
+        name: 'Updated Formation',
+        category: makeCategory(),
+        start_year: 1974,
+        end_year: null,
+        epoch: 'IV',
+        notes: null,
+        element_count: 1,
+        has_traction: true
+      }
+    });
+    vi.mocked(svc.getTrainFormations).mockResolvedValueOnce({ ok: true, data: [] });
+    const state = new TrainFormationState();
+    await state.loadDetail('formation-1');
+
+    const updated = await state.update('formation-1', {
+      name: 'Updated Formation',
+      category_id: 'trn:formation-category:eurocity',
+      epoch: 'IV',
+      start_year: 1974,
+      end_year: null,
+      notes: null
+    });
+
+    expect(updated).toBe(true);
+    expect(state.detail?.name).toBe('Updated Formation');
+  });
+
+  it('adds and removes elements while preserving active detail behavior', async () => {
+    vi.mocked(svc.getTrainFormation).mockResolvedValue({
+      ok: true,
+      data: makeDetail({ id: 'formation-1', elements: [makeElement({ id: 'element-1' })] })
+    });
+    vi.mocked(svc.addFormationElement).mockResolvedValueOnce({
+      ok: true,
+      data: makeElement({ id: 'element-2' })
+    });
+    vi.mocked(svc.removeFormationElement).mockResolvedValueOnce({ ok: true, data: null });
+    const state = new TrainFormationState();
+    await state.loadDetail('formation-1');
+
+    await expect(
+      state.addElement('formation-1', {
+        prototype_id: 'trn:prototype:1',
+        owned_rolling_stock_id: null
+      })
+    ).resolves.toBe(true);
+    await expect(state.removeElement('element-1')).resolves.toBe(true);
+
+    expect(state.detail?.elements).toEqual([]);
+    expect(mockedToaster.success).toHaveBeenCalledWith('Element removed');
+  });
+
+  it('reports category load and search failures without corrupting state', async () => {
+    vi.mocked(svc.getFormationCategories).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Categories failed' }
+    });
+    vi.mocked(svc.getPrototypes).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'database', message: 'Search failed' }
+    });
+    const state = new TrainFormationState();
+
+    await state.loadCategories();
+    await state.searchPrototypes('unused');
+
+    expect(state.categories).toEqual([]);
+    expect(state.prototypeGroups).toEqual([]);
+  });
+
+  it('assigns an element and quick-assigns with a null owned stock', async () => {
+    const original = makeElement({ id: 'element-1', owned_rolling_stock_id: null });
+    const assigned = makeElement({
+      id: 'element-1',
+      owned_rolling_stock_id: 'trn:owned-rolling-stock:1'
+    });
+    vi.mocked(svc.getTrainFormation).mockResolvedValueOnce({
+      ok: true,
+      data: makeDetail({ id: 'formation-1', elements: [original] })
+    });
+    vi.mocked(svc.assignRollingStockToElement).mockResolvedValue({
+      ok: true,
+      data: assigned
+    });
+    const state = new TrainFormationState();
+    await state.loadDetail('formation-1');
+
+    await expect(
+      state.assignRollingStock('element-1', {
+        owned_rolling_stock_id: 'trn:owned-rolling-stock:1'
+      })
+    ).resolves.toBe(true);
+    await state.quickAssign('element-1');
+
+    expect(state.detail?.elements[0].owned_rolling_stock_id).toBe('trn:owned-rolling-stock:1');
+    expect(vi.mocked(svc.assignRollingStockToElement)).toHaveBeenLastCalledWith('element-1', {
+      owned_rolling_stock_id: null
+    });
+  });
+
+  it('reports failures for detail, update and delete operations', async () => {
+    vi.mocked(svc.getTrainFormation).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'not_found', message: 'Detail missing' }
+    });
+    vi.mocked(svc.updateTrainFormation).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'validation', message: 'Update rejected' }
+    });
+    vi.mocked(svc.deleteTrainFormation).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Delete failed' }
+    });
+    const state = new TrainFormationState();
+
+    await state.loadDetail('missing');
+    await expect(
+      state.update('missing', {
+        name: 'Missing',
+        category_id: 'trn:formation-category:eurocity',
+        epoch: 'IV',
+        start_year: null,
+        end_year: null,
+        notes: null
+      })
+    ).resolves.toBe(false);
+    await expect(state.delete('missing')).resolves.toBe(false);
+
+    expect(mockedToaster.error).toHaveBeenCalledWith('Detail missing');
+    expect(mockedToaster.error).toHaveBeenCalledWith('Update rejected');
+    expect(mockedToaster.error).toHaveBeenCalledWith('Delete failed');
+  });
+
+  it('handles add/remove/assign failures and setTractionOverride errors', async () => {
+    vi.mocked(svc.addFormationElement).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Add failed' }
+    });
+    vi.mocked(svc.removeFormationElement).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Remove failed' }
+    });
+    vi.mocked(svc.assignRollingStockToElement).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Assign failed' }
+    });
+    vi.mocked(svc.setTractionOverride).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Traction failed' }
+    });
+    const state = new TrainFormationState();
+
+    await expect(
+      state.addElement('formation-1', {
+        prototype_id: 'trn:prototype:1',
+        owned_rolling_stock_id: null
+      })
+    ).resolves.toBe(false);
+    await expect(state.removeElement('element-1')).resolves.toBe(false);
+    await expect(
+      state.assignRollingStock('element-1', { owned_rolling_stock_id: 'trn:owned-rolling-stock:1' })
+    ).resolves.toBe(false);
+    await state.setTractionOverride('element-1', 2);
+
+    expect(mockedToaster.error).toHaveBeenCalledWith('Add failed');
+    expect(mockedToaster.error).toHaveBeenCalledWith('Remove failed');
+    expect(mockedToaster.error).toHaveBeenCalledWith('Assign failed');
+    expect(mockedToaster.error).toHaveBeenCalledWith('Traction failed');
+  });
+
+  it('creates custom prototype failures and keeps categories untouched on load failure', async () => {
+    vi.mocked(svc.getFormationCategories).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'unknown', message: 'Categories unavailable' }
+    });
+    vi.mocked(svc.createCustomPrototype).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'validation', message: 'Prototype invalid' }
+    });
+    const state = new TrainFormationState();
+
+    await state.loadCategories();
+    await expect(
+      state.createCustomPrototype({
+        railway_company_id: 'trn:railway-company:fs',
+        series_code: 'E.444',
+        friendly_name: null,
+        is_motorized: true,
+        default_is_dummy: false,
+        notes: null,
+        specification_type: 'LOCOMOTIVE'
+      })
+    ).resolves.toBeNull();
+
+    expect(state.categories).toEqual([]);
+    expect(mockedToaster.error).toHaveBeenCalledWith('Prototype invalid');
+  });
 });

@@ -24,7 +24,7 @@ jobs:
       - name: 🟢 Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: '26'
           cache: 'pnpm'
 
       - name: 🟢 Update Node.js dependencies
@@ -34,7 +34,7 @@ jobs:
           pnpm update
 
       - name: 🦀 Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.99.0
 
       - name: 🦀 Install cargo-edit
         uses: taiki-e/install-action@v2
@@ -42,7 +42,7 @@ jobs:
           tool: cargo-edit
 
       - name: 🦀 Upgrade dependencies
-        run: cargo upgrade --pinned # Updates Cargo.toml
+        run: cargo upgrade --pinned --recursive=false --exclude specta --exclude specta-typescript --exclude tauri-specta # Updates Cargo.toml only
         working-directory: src-tauri
 
       - name: 🦀 Update Cargo.lock

@@ -35,7 +35,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   confirm_delete_image_title: () => 'Delete Image?',
   confirm_delete_image_description: () => 'This action cannot be undone',
   image_deleted: () => 'Image deleted successfully',
-  common_cancel: () => 'Cancel'
+  common_cancel: () => 'Cancel',
+  common_close: () => 'Close'
 }));
 
 import ImageUpload from '../ImageUpload.svelte';
@@ -186,7 +187,7 @@ describe('ImageUpload - Delete Flow', () => {
   });
 
   it('should call deleteModelImage and show success on delete', async () => {
-    vi.mocked(commands.deleteModelImage).mockResolvedValue({ status: 'ok', data: null });
+    vi.mocked(commands.deleteModelImage).mockResolvedValue(null);
     const onUploadSuccess = vi.fn();
 
     const { container } = render(ImageUpload, {

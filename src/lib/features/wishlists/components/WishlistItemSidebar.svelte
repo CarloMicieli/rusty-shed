@@ -1,5 +1,7 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages.js';
+  import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+  import { Button } from '$lib/components/ui/button';
   import * as Popover from '$lib/components/ui/popover';
   import { Calendar } from '$lib/components/ui/calendar';
   import { commands } from '$lib/bindings';
@@ -8,7 +10,10 @@
   import { CalendarDate } from '@internationalized/date';
   import { CurrencyInput } from '$lib/components';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
+  import { cn } from '$lib/utils.js';
+  import { isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
     item: WishlistItem;
@@ -16,6 +21,9 @@
     wishlistName: string;
     defaultCurrency?: Currency;
     onUpdate?: () => void;
+    /** Starts recording the purchase; offered only while the model is still to buy */
+    onPurchase?: () => void;
+    class?: string;
   }
 
   let {
@@ -23,7 +31,9 @@
     wishlistId,
     wishlistName,
     defaultCurrency = 'EUR' as Currency,
-    onUpdate
+    onUpdate,
+    onPurchase,
+    class: className
   }: Props = $props();
 
   // ── Active inline-edit field ─────────────────────────────────────────────
@@ -96,31 +106,44 @@
       desiredPriceAmount: number | null | undefined;
       desiredPriceCurrency: string | null;
       addedDate: string | null;
+      notes: string | null;
     }>,
     optimisticUpdate: () => void,
     rollback: () => void
-  ): Promise<void> {
+  ): Promise<boolean> {
     optimisticUpdate();
     activeField = null;
     datePopoverOpen = false;
 
-    const result = await commands.updateWishlistItem({
-      wishlistId,
-      itemId: item.id,
-      priority: partialArgs.priority ?? null,
-      status: partialArgs.status ?? null,
-      desiredPriceAmount: partialArgs.desiredPriceAmount,
-      desiredPriceCurrency: partialArgs.desiredPriceCurrency ?? null,
-      addedDate: partialArgs.addedDate ?? null
-    });
-
-    if (result.status !== 'ok') {
+    try {
+      const result: unknown = await commands.updateWishlistItem({
+        wishlistId,
+        itemId: item.id,
+        priority: partialArgs.priority ?? null,
+        status: partialArgs.status ?? null,
+        desiredPriceAmount: partialArgs.desiredPriceAmount,
+        desiredPriceCurrency: partialArgs.desiredPriceCurrency ?? null,
+        addedDate: partialArgs.addedDate ?? null,
+        // Left out unless given, as null clears the notes
+        notes: partialArgs.notes
+      });
+      if (
+        result !== null &&
+        typeof result === 'object' &&
+        'status' in result &&
+        result.status === 'error' &&
+        'error' in result
+      ) {
+        throw result.error;
+      }
+    } catch {
       rollback();
-      toaster.error(typeof result.error === 'string' ? result.error : m.wishlist_item_error());
-      return;
+      toaster.error(m.wishlist_item_error());
+      return false;
     }
 
     onUpdate?.();
+    return true;
   }
 
   // ── Priority save ────────────────────────────────────────────────────────
@@ -151,6 +174,24 @@
         item = { ...item, status: prev };
       }
     );
+  }
+
+  // ── Notes save ───────────────────────────────────────────────────────────
+  async function saveNotes(value: string): Promise<void> {
+    const notes = value.trim() || null;
+    const prev = item.notes;
+    if (notes === prev) return;
+    const saved = await saveField(
+      { notes },
+      () => {
+        item = { ...item, notes };
+      },
+      () => {
+        item = { ...item, notes: prev };
+      }
+    );
+    // Throwing keeps the editor open, so the text isn't lost
+    if (!saved) throw new Error(m.wishlist_item_error());
   }
 
   // ── Price save ───────────────────────────────────────────────────────────
@@ -249,197 +290,141 @@
     return new CalendarDate(n.getFullYear(), n.getMonth() + 1, n.getDate());
   });
 
-  // ── Keyboard: Escape closes active field ─────────────────────────────────
-  // Note: Calendar and Popover handle their own escape; this is for Price input.
-  // Using CurrencyInput's onkeydown already handles Enter/Escape in some contexts,
-  // but we can keep logic here if needed. Actually, simple cancelField is good.
+  const editableClass =
+    '-mx-1 flex min-h-8 cursor-pointer items-center rounded px-1 text-left outline-none transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring';
+  const rowClass = 'flex items-center justify-between gap-4 py-1.5';
 </script>
 
-{#snippet detailsSection()}
-  <div class="overflow-hidden rounded-lg border border-border bg-card">
-    <div class="border-b border-border px-4 py-3">
-      <h3 class="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-        {m.wishlist_item_section_details()}
-      </h3>
-    </div>
+<section class={cn('rounded-lg border border-border bg-card p-4 pb-2', className)}>
+  <h2 class="text-base font-semibold text-foreground">{m.wishlist_item_section_in_list()}</h2>
 
-    <div class="space-y-3 p-4">
-      <!-- List name -->
-      <div class="space-y-1">
-        <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-          {m.wishlist_item_wishlist_name()}
-        </span>
-        <div class="text-xs font-semibold text-foreground">
-          {wishlistName}
-        </div>
-      </div>
-
-      <!-- Price & Added Row -->
-      <div class="grid grid-cols-3 gap-x-3 border-t border-border pt-3">
-        <!-- Desired Price -->
-        <div class="flex flex-col gap-0.5">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_field_desired_price()}
+  <div class="mt-3 pb-3">
+    <span class="text-xs text-muted-foreground">{m.wishlist_field_desired_price()}</span>
+    {#if activeField === 'desiredPrice'}
+      <CurrencyInput
+        bind:value={priceInputCents}
+        bind:displayValue={priceDisplayValue}
+        bind:hasInvalidInput={priceHasInvalidInput}
+        symbol={regionalManager.getCurrencySymbol(item.desiredPrice?.currency ?? defaultCurrency)}
+        onblur={commitPrice}
+        onkeydown={handlePriceKeydown}
+        placeholder={m.placeholder_amount()}
+        class="w-full"
+        inputClass="border-primary ring-primary/30"
+        label={m.wishlist_field_desired_price()}
+        autofocus
+      />
+      {#if priceError}
+        <p class="mt-1 text-xs text-destructive" role="alert">{priceError}</p>
+      {/if}
+    {:else}
+      <button
+        type="button"
+        class="{editableClass} w-full"
+        onclick={activateDesiredPrice}
+        aria-label={m.wishlist_item_edit_field_label({ field: m.wishlist_field_desired_price() })}
+      >
+        {#if item.desiredPrice}
+          <span class="text-lg font-semibold text-foreground tabular-nums">
+            {formatPrice(item.desiredPrice.amount, item.desiredPrice.currency)}
           </span>
-          {#if activeField === 'desiredPrice'}
-            <div class="mt-1">
-              <CurrencyInput
-                bind:value={priceInputCents}
-                bind:displayValue={priceDisplayValue}
-                bind:hasInvalidInput={priceHasInvalidInput}
-                symbol={regionalManager.getCurrencySymbol(
-                  item.desiredPrice?.currency ?? defaultCurrency
-                )}
-                onblur={commitPrice}
-                onkeydown={handlePriceKeydown}
-                placeholder={m.placeholder_amount()}
-                class="w-full"
-                inputClass="border-primary ring-primary/30"
-                label={m.wishlist_field_desired_price()}
-                autofocus
-              />
-              {#if priceError}
-                <p class="mt-1 text-[10px] text-red-400" role="alert">{priceError}</p>
-              {/if}
-            </div>
-          {:else}
-            <button
-              type="button"
-              class="-mx-1 flex h-6 w-full cursor-pointer items-center rounded border-0 bg-transparent px-1 text-left transition-colors duration-150 hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15"
-              onclick={activateDesiredPrice}
-              aria-label={m.wishlist_item_edit_field_label({
-                field: m.wishlist_field_desired_price()
-              })}
-            >
-              {#if item.desiredPrice}
-                <span class="text-xs font-semibold text-foreground">
-                  {formatPrice(item.desiredPrice.amount, item.desiredPrice.currency)}
-                </span>
-              {:else}
-                <span class="text-xs text-muted-foreground italic"
-                  >{m.wishlist_item_price_not_set()}</span
-                >
-              {/if}
-            </button>
-          {/if}
-        </div>
-
-        <!-- Empty slot -->
-        <div></div>
-
-        <!-- Added Date -->
-        <div class="flex flex-col gap-0.5">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_item_added_date()}
-          </span>
-          <Popover.Root
-            bind:open={datePopoverOpen}
-            onOpenChange={(open) => {
-              if (!open) cancelField();
-            }}
+        {:else}
+          <span class="text-sm text-muted-foreground italic">{m.wishlist_item_price_not_set()}</span
           >
-            <Popover.Trigger
-              class="group -mx-1 flex h-6 cursor-pointer items-center justify-start rounded px-1 text-left transition-colors duration-150 outline-none hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15"
-              aria-label={m.wishlist_item_edit_field_label({
-                field: m.wishlist_item_added_date()
-              })}
-            >
-              <span class="text-xs font-medium text-foreground">
-                {formatDate(item.addedDate)}
-              </span>
-            </Popover.Trigger>
-            <Popover.Content class="w-auto border-border bg-card p-0" align="end">
-              <Calendar
-                type="single"
-                value={calendarValue}
-                maxValue={today}
-                onValueChange={(v) => handleDateSelect(v as CalendarDate | undefined)}
-              />
-            </Popover.Content>
-          </Popover.Root>
-        </div>
-      </div>
-
-      <!-- Purchased Price (read-only, only shown when non-null) -->
-      {#if item.purchasedPrice}
-        <div class="flex flex-col gap-0.5 border-t border-border pt-3">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_item_purchased_price()}
-          </span>
-          <span class="text-xs font-semibold text-foreground">
-            {formatPrice(item.purchasedPrice.amount, item.purchasedPrice.currency)}
-          </span>
-        </div>
-      {/if}
-    </div>
+        {/if}
+      </button>
+    {/if}
   </div>
-{/snippet}
 
-{#snippet personalContextSection()}
-  <div class="overflow-hidden rounded-lg border border-border bg-card">
-    <div class="border-b border-border px-4 py-3">
-      <h3 class="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-        {m.wishlist_item_section_personal_context()}
-      </h3>
-    </div>
-
-    <div class="space-y-3 p-4">
-      <!-- Priority & Status Row -->
-      <div class="grid grid-cols-3 gap-x-3">
-        <!-- Priority -->
-        <div class="flex flex-col gap-0.5">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_field_priority()}
-          </span>
-          <InPlaceSelectEdit
-            value={item.priority}
-            displayLabel={priorityLabel(item.priority)}
-            ariaLabel={m.wishlist_item_edit_field_label({ field: m.wishlist_field_priority() })}
-            options={[
-              { value: 'LOW', label: m.wishlist_priority_low() },
-              { value: 'NORMAL', label: m.wishlist_priority_normal() },
-              { value: 'HIGH', label: m.wishlist_priority_high() }
-            ]}
-            onSave={async (v: string) => handlePriorityChange(v)}
-          />
-        </div>
-
-        <!-- Status -->
-        <div class="flex flex-col gap-0.5">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_item_status()}
-          </span>
-          <InPlaceSelectEdit
-            value={item.status}
-            displayLabel={statusLabel(item.status)}
-            ariaLabel={m.wishlist_item_edit_field_label({ field: m.wishlist_item_status() })}
-            options={[
-              { value: 'WANTED', label: m.wishlist_item_status_wanted() },
-              { value: 'ON_ORDER', label: m.wishlist_item_status_on_order() },
-              { value: 'PURCHASED', label: m.wishlist_item_status_purchased() },
-              { value: 'IGNORED', label: m.wishlist_item_status_ignored() }
-            ]}
-            onSave={async (v: string) => handleStatusChange(v)}
-          />
-        </div>
+  <dl class="divide-y divide-border border-t border-border text-sm text-foreground">
+    {#if item.purchasedPrice}
+      <div class="{rowClass} min-h-11">
+        <dt class="text-muted-foreground">{m.wishlist_item_purchased_price()}</dt>
+        <dd class="font-semibold tabular-nums">
+          {formatPrice(item.purchasedPrice.amount, item.purchasedPrice.currency)}
+        </dd>
       </div>
-
-      <!-- Notes -->
-      {#if item.notes}
-        <div class="space-y-1 border-t border-border pt-3">
-          <span class="text-[9px] font-medium tracking-wider text-muted-foreground uppercase">
-            {m.wishlist_item_notes()}
-          </span>
-          <p class="line-clamp-6 text-xs leading-relaxed text-foreground">
-            {item.notes}
-          </p>
-        </div>
-      {/if}
+    {/if}
+    <div class={rowClass}>
+      <dt class="text-muted-foreground">{m.wishlist_field_priority()}</dt>
+      <dd>
+        <InPlaceSelectEdit
+          value={item.priority}
+          displayLabel={priorityLabel(item.priority)}
+          ariaLabel={m.wishlist_item_edit_field_label({ field: m.wishlist_field_priority() })}
+          options={(['HIGH', 'NORMAL', 'LOW'] as const).map((value) => ({
+            value,
+            label: priorityLabel(value)
+          }))}
+          onSave={async (v: string) => handlePriorityChange(v)}
+        />
+      </dd>
     </div>
-  </div>
-{/snippet}
+    <div class={rowClass}>
+      <dt class="text-muted-foreground">{m.wishlist_item_status()}</dt>
+      <dd>
+        <InPlaceSelectEdit
+          value={item.status}
+          displayLabel={statusLabel(item.status)}
+          ariaLabel={m.wishlist_item_edit_field_label({ field: m.wishlist_item_status() })}
+          options={(['WANTED', 'ON_ORDER', 'PURCHASED', 'IGNORED'] as const).map((value) => ({
+            value,
+            label: statusLabel(value)
+          }))}
+          onSave={async (v: string) => handleStatusChange(v)}
+        />
+      </dd>
+    </div>
+  </dl>
 
-<aside class="w-full shrink-0 space-y-4 lg:w-80">
-  {@render detailsSection()}
-  {@render personalContextSection()}
-</aside>
+  {#if onPurchase && isOpenItem(item)}
+    <Button class="mt-1 mb-3 h-11 w-full md:h-9" onclick={onPurchase}>
+      <ShoppingCart size={16} aria-hidden="true" />
+      {m.purchase_dialog_submit()}
+    </Button>
+  {/if}
+
+  <dl class="divide-y divide-border border-t border-border text-sm text-foreground">
+    <div class="{rowClass} min-h-11">
+      <dt class="text-muted-foreground">{m.wishlist_item_wishlist_name()}</dt>
+      <dd class="min-w-0 text-right break-words">{wishlistName}</dd>
+    </div>
+    <div class={rowClass}>
+      <dt class="text-muted-foreground">{m.wishlist_item_added_date()}</dt>
+      <dd>
+        <Popover.Root
+          bind:open={datePopoverOpen}
+          onOpenChange={(open) => {
+            if (!open) cancelField();
+          }}
+        >
+          <Popover.Trigger
+            class={editableClass}
+            aria-label={m.wishlist_item_edit_field_label({ field: m.wishlist_item_added_date() })}
+          >
+            {formatDate(item.addedDate)}
+          </Popover.Trigger>
+          <Popover.Content class="w-auto border-border bg-card p-0" align="end">
+            <Calendar
+              type="single"
+              value={calendarValue}
+              maxValue={today}
+              onValueChange={(v) => handleDateSelect(v as CalendarDate | undefined)}
+            />
+          </Popover.Content>
+        </Popover.Root>
+      </dd>
+    </div>
+    <div class="py-2.5">
+      <dt class="text-muted-foreground">{m.wishlist_item_notes()}</dt>
+      <dd>
+        <InPlaceEdit
+          value={item.notes ?? ''}
+          placeholder={m.collection_item_not_recorded()}
+          multiline={true}
+          onSave={saveNotes}
+        />
+      </dd>
+    </div>
+  </dl>
+</section>

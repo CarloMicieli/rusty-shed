@@ -32,6 +32,7 @@ use crate::collecting::interface::command_handlers as collecting_command_handler
 use crate::core::infrastructure::db::Database;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::logging::init_tracing;
+use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::core::interface::command_handlers as core_command_handlers;
 use crate::core::interface::debug_command_handlers;
 use crate::dashboard::interface::command_handlers as dashboard_command_handlers;
@@ -75,7 +76,7 @@ pub async fn init_database_inner(state: &AppState) -> Result<bool, CommandError>
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "database migrations failed");
-            CommandError::DatabaseError(e.to_string())
+            CommandError::database(e.to_string())
         })?;
 
     Database::run_initial_seed(&state.db_pool())
@@ -83,7 +84,7 @@ pub async fn init_database_inner(state: &AppState) -> Result<bool, CommandError>
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "database seeding failed");
-            CommandError::DatabaseError(e.to_string())
+            CommandError::database(e.to_string())
         })?;
 
     tracing::info!("database initialized");
@@ -92,6 +93,7 @@ pub async fn init_database_inner(state: &AppState) -> Result<bool, CommandError>
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandError> {
     let span = tracing::info_span!("init_database_command");
@@ -99,9 +101,11 @@ async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandE
         .instrument(span)
         .await
         .map(|_| ())
+        .record_trace_err()
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
     let span = tracing::info_span!("show_main_window");
@@ -113,7 +117,7 @@ fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
     window
         .set_focus()
         .map_err(|e| CommandError::unknown(e.to_string()))?;
-    Ok(())
+    Ok(()).record_trace_err()
 }
 
 fn create_specta_builder() -> Builder<tauri::Wry> {
@@ -178,6 +182,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::update_wishlist_item,
             maintenance_command_handlers::get_maintenance_dashboard,
             maintenance_command_handlers::get_maintenance_card,
+            maintenance_command_handlers::get_collection_item_maintenance,
             maintenance_command_handlers::add_maintenance_event,
             maintenance_command_handlers::add_maintenance_card,
             maintenance_command_handlers::delete_maintenance_event,
@@ -263,7 +268,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = create_specta_builder();
 
     #[allow(unused_variables)]
@@ -275,7 +280,9 @@ pub fn run() {
     #[cfg(all(debug_assertions, not(target_os = "android")))]
     builder
         .export(ts_config, "../src/lib/bindings.ts")
-        .expect("Failed to export typescript bindings");
+        .map_err(|error| {
+            std::io::Error::other(format!("failed to export TypeScript bindings: {error}"))
+        })?;
 
     let mut builder = tauri::Builder::default()
         .plugin(
@@ -417,16 +424,31 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_mcp_bridge::init());
     }
 
-    builder
-        .run(tauri::generate_context!())
-        .expect("Error while running tauri application");
+    builder.run(tauri::generate_context!()).map_err(|error| {
+        std::io::Error::other(format!("error while running Tauri application: {error}"))
+    })?;
+
+    Ok(())
 }
 
-pub fn generate_types() {
+pub fn generate_types() -> Result<(), String> {
     let builder = create_specta_builder();
     builder
         .export(Typescript::default(), "./src/lib/bindings.ts")
-        .expect("Failed to export typescript bindings");
+        .map_err(|error| format!("failed to export TypeScript bindings: {error}"))?;
+    normalize_generated_bindings("./src/lib/bindings.ts")
+}
+
+fn normalize_generated_bindings(path: &str) -> Result<(), String> {
+    let contents =
+        fs::read_to_string(path).map_err(|error| format!("failed to read bindings: {error}"))?;
+    let normalized = contents
+        .lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n");
+    fs::write(path, format!("{normalized}\n"))
+        .map_err(|error| format!("failed to write bindings: {error}"))
 }
 
 const LOGO: &str = r#"

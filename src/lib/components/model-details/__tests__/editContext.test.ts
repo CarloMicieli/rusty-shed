@@ -58,6 +58,16 @@ describe('editContext', () => {
       expect(ctx).toBeDefined();
       expect(ctx.activeEditId).toBeNull();
     });
+
+    it('uses the nearest nested provider context', () => {
+      const outer = setEditContext();
+      outer.setActive('outer-unit');
+      const inner = setEditContext();
+      inner.setActive('inner-unit');
+
+      expect(getEditContext()).toBe(inner);
+      expect(getEditContext().activeEditId).toBe('inner-unit');
+    });
   });
 
   describe('RollingStockEditContext state', () => {

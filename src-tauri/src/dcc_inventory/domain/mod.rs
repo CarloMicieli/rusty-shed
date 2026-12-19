@@ -7,6 +7,7 @@ mod digital_rolling_stock;
 mod digital_rolling_stock_events;
 mod digital_rolling_stock_id;
 mod repositories;
+mod views;
 
 pub use dcc_address::DccAddress;
 pub use decoder::Decoder;
@@ -17,6 +18,10 @@ pub use digital_rolling_stock::DigitalRollingStock;
 pub use digital_rolling_stock_events::DigitalRollingStockEvent;
 pub use digital_rolling_stock_id::DigitalRollingStockId;
 pub use repositories::{DccInventoryUowExt, DigitalRollingStockRepository};
+pub use views::{
+    CheckDuplicateAddressResult, DecoderView, DigitalRollingStockView, DigitalSummary,
+    InstallableRollingStockView,
+};
 
 #[cfg(test)]
 pub use repositories::MockDigitalRollingStockRepository;

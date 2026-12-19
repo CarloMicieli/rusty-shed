@@ -20,8 +20,8 @@ use crate::{
     catalog::domain::railway_model::RollingStockCategory,
     catalog::domain::railway_model::{
         BodyShellType, Category, ChassisType, Control, CouplerTypeId, CouplingSocket, DccInterface,
-        DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, RailwayModelId, RollingStockId,
-        RollingStockSpecPatch, ServiceLevel,
+        DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, Radius, RailwayModelId,
+        RollingStockId, RollingStockSpecPatch, ServiceLevel,
     },
     catalog::domain::scale::Scale,
     collecting::domain::OwnedRollingStockId,
@@ -1057,7 +1057,7 @@ impl TryFrom<UpdateRailwayModelDeliveryDateArgs> for UpdateRailwayModelDeliveryD
             match args.delivery_date.as_deref() {
                 None | Some("") => None,
                 Some(s) => Some(DeliveryDate::parse(s).map_err(|e| {
-                    DomainError::Validation(format!("invalid delivery_date: {}", e))
+                    DomainError::validation(format!("invalid delivery_date: {}", e))
                 })?),
             };
 
@@ -1184,6 +1184,10 @@ pub struct UpdateRollingStockSpecificationsArgs {
     pub close_couplers: Option<bool>,
     pub digital_shunting: Option<bool>,
     pub is_dummy: Option<bool>,
+
+    /// Minimum radius in millimeters (must be non-negative); `None` clears the field.
+    #[garde(range(min = 0.0))]
+    pub minimum_radius: Option<f64>,
 }
 
 impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecificationsInput {
@@ -1202,9 +1206,19 @@ impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecifi
                 None => Ok(None),
                 Some(ref v) if v.is_empty() => Ok(None),
                 Some(v) => v.parse::<T>().map(Some).map_err(|_| {
-                    DomainError::Validation(format!("invalid value for {field}: {v}"))
+                    DomainError::validation(format!("invalid value for {field}: {v}"))
                 }),
             }
+        }
+
+        fn parse_radius(millimeters: f64) -> Result<Radius, DomainError> {
+            Decimal::from_f64(millimeters)
+                .and_then(|mm| Radius::from_millimeters(mm).ok())
+                .ok_or_else(|| {
+                    DomainError::validation(format!(
+                        "invalid value for minimum_radius: {millimeters}"
+                    ))
+                })
         }
 
         Ok(Self {
@@ -1232,6 +1246,7 @@ impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecifi
                 close_couplers: bool_to_flag(args.close_couplers),
                 digital_shunting: bool_to_flag(args.digital_shunting),
                 is_dummy: args.is_dummy,
+                minimum_radius: args.minimum_radius.map(parse_radius).transpose()?,
             },
         })
     }
@@ -1892,6 +1907,7 @@ mod garde_tests {
             close_couplers: Some(true),
             digital_shunting: Some(false),
             is_dummy: Some(false),
+            minimum_radius: Some(360.0),
         };
 
         let input =
@@ -1905,6 +1921,10 @@ mod garde_tests {
         assert_eq!(input.spec.close_couplers, Some(FeatureFlag::Yes));
         assert_eq!(input.spec.digital_shunting, Some(FeatureFlag::No));
         assert_eq!(input.spec.is_dummy, Some(false));
+        assert_eq!(
+            input.spec.minimum_radius,
+            Some(Radius::from_millimeters(Decimal::from(360)).expect("valid radius"))
+        );
     }
 
     #[test]
@@ -1934,6 +1954,7 @@ mod garde_tests {
             close_couplers: None,
             digital_shunting: None,
             is_dummy: None,
+            minimum_radius: None,
         };
 
         let err = match UpdateRollingStockSpecificationsInput::try_from(args) {
@@ -1945,5 +1966,36 @@ mod garde_tests {
             err.to_string().contains("coupling_socket"),
             "unexpected error: {err}"
         );
+    }
+
+    #[test]
+    fn update_rolling_stock_specifications_rejects_negative_minimum_radius() {
+        let args = UpdateRollingStockSpecificationsArgs {
+            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:rm-1")
+                .expect("valid railway model id"),
+            rolling_stock_id: RollingStockId::default(),
+            series_code: "E444".to_string(),
+            road_number: None,
+            livery: None,
+            depot: None,
+            series: None,
+            friendly_name: None,
+            flywheel_fitted: None,
+            body_shell: None,
+            chassis: None,
+            interior_lights: None,
+            lights: None,
+            sprung_buffers: None,
+            dcc_interface: None,
+            control: None,
+            coupling_socket: None,
+            close_couplers: None,
+            digital_shunting: None,
+            is_dummy: None,
+            minimum_radius: Some(-1.0),
+        };
+
+        assert!(args.validate().is_err());
+        assert!(UpdateRollingStockSpecificationsInput::try_from(args).is_err());
     }
 }

@@ -14,7 +14,9 @@ mod roundtrip {
     use crate::data_management::application::execute_export::export_to_archive;
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::data_management::domain::{ExportEntitySelection, ImportResult, ImportSession};
-    use crate::data_management::infrastructure::SqliteImportRepository;
+    use crate::data_management::infrastructure::{
+        InfrastructurePackageManipulation, SqliteImportRepository,
+    };
     use std::path::Path;
     use std::sync::Arc;
 
@@ -117,7 +119,7 @@ mod roundtrip {
                 technical_coupling_socket, control, is_dummy) \
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .bind("rs-test-001")
+        .bind("trn:rolling-stock:rs-test-001")
         .bind("trn:railway-model:test-manufacturer:test-001")
         .bind("LOCOMOTIVES")
         .bind("trn:railway-company:test-railway")
@@ -182,7 +184,7 @@ mod roundtrip {
         sqlx::query("INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id) VALUES (?, ?, ?)")
             .bind("trn:owned-rolling-stock:test-001")
             .bind("trn:collection-item:00000000-0000-0000-0000-000000000001")
-            .bind("rs-test-001")
+            .bind("trn:rolling-stock:rs-test-001")
             .execute(pool)
             .await
             .expect("seed owned rolling stock");
@@ -324,9 +326,11 @@ mod roundtrip {
         archive_path: &Path,
         import_media_dir: &Path,
     ) -> ImportResult {
-        let (format, manifest, _counts) = ValidatePackageUseCase::execute(archive_path)
-            .await
-            .expect("ValidatePackageUseCase should succeed");
+        let package_port = InfrastructurePackageManipulation;
+        let (format, manifest, _counts) =
+            ValidatePackageUseCase::execute(&package_port, archive_path)
+                .await
+                .expect("ValidatePackageUseCase should succeed");
 
         let repo = SqliteImportRepository::new(import_pool.clone());
         let use_case = ExecuteImportUseCase::new(Arc::new(repo));
@@ -486,7 +490,7 @@ mod roundtrip {
 
         let rs_count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM rolling_stocks \
-             WHERE id = 'rs-test-001' AND railway_model_id = 'trn:railway-model:test-manufacturer:test-001' \
+             WHERE id = 'trn:rolling-stock:rs-test-001' AND railway_model_id = 'trn:railway-model:test-manufacturer:test-001' \
              AND service_level = 'FIRST_SECOND' AND CAST(length_millimeters AS REAL) = 213 \
                AND technical_coupling_socket = 'NEM_362' AND control = 'DCC_READY'",
         )
@@ -499,7 +503,7 @@ mod roundtrip {
             "SELECT COUNT(*) FROM owned_rolling_stocks \
                          WHERE id = 'trn:owned-rolling-stock:test-001' \
                AND collection_item_id = 'trn:collection-item:00000000-0000-0000-0000-000000000001' \
-               AND rolling_stock_id = 'rs-test-001'",
+               AND rolling_stock_id = 'trn:rolling-stock:rs-test-001'",
         )
         .fetch_one(&import_pool)
         .await

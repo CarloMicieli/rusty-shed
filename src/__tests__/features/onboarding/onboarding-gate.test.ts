@@ -60,13 +60,6 @@ vi.mock('$lib/stores/app.svelte', () => ({
   }
 }));
 
-vi.mock('$lib/state/collection.svelte', () => ({
-  collectionStore: {
-    fetch: vi.fn().mockResolvedValue(undefined),
-    collection: null
-  }
-}));
-
 const { mockBudgetState, mockFinanceState } = vi.hoisted(() => ({
   mockBudgetState: {
     load: vi.fn().mockResolvedValue(undefined),

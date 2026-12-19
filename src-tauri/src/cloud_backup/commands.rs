@@ -1,10 +1,15 @@
 use crate::cloud_backup::application;
 use crate::cloud_backup::domain::*;
+use crate::cloud_backup::infrastructure::adapters::{
+    CloudBackupStorageAdapter, ConnectivityCheckAdapter, ImportStatusAdapter, OAuthServiceAdapter,
+    TauriOAuthFlowAdapter,
+};
 use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
     create_platform_storage,
 };
 use crate::core::infrastructure::error::CommandError;
+use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::state::AppState;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -25,34 +30,34 @@ impl From<CloudBackupError> for CommandError {
     fn from(err: CloudBackupError) -> Self {
         match err {
             CloudBackupError::NotConnected => {
-                CommandError::BusinessRule("NOT_CONNECTED: Not connected to Google Drive".into())
+                CommandError::business_rule("NOT_CONNECTED: Not connected to Google Drive")
             }
             CloudBackupError::OfflineError => {
-                CommandError::BusinessRule("OFFLINE_ERROR: No internet connection".into())
+                CommandError::business_rule("OFFLINE_ERROR: No internet connection")
             }
             CloudBackupError::OAuthCancelled => {
-                CommandError::BusinessRule("OAUTH_CANCELLED: OAuth flow was cancelled".into())
+                CommandError::business_rule("OAUTH_CANCELLED: OAuth flow was cancelled")
             }
             CloudBackupError::OAuthTimeout => {
-                CommandError::BusinessRule("OAUTH_TIMEOUT: OAuth flow timed out".into())
+                CommandError::business_rule("OAUTH_TIMEOUT: OAuth flow timed out")
             }
-            CloudBackupError::TokenExpired => CommandError::BusinessRule(
-                "TOKEN_EXPIRED: Please reconnect your Google account".into(),
-            ),
-            CloudBackupError::ImportInProgress => CommandError::BusinessRule(
-                "IMPORT_IN_PROGRESS: Cannot backup while import is in progress".into(),
+            CloudBackupError::TokenExpired => {
+                CommandError::business_rule("TOKEN_EXPIRED: Please reconnect your Google account")
+            }
+            CloudBackupError::ImportInProgress => CommandError::business_rule(
+                "IMPORT_IN_PROGRESS: Cannot backup while import is in progress",
             ),
             CloudBackupError::InvalidConfirmation => {
                 CommandError::validation_field("confirmation", "Must type 'RESTORE' to confirm")
             }
             CloudBackupError::BackupNotFound(id) => {
-                CommandError::NotFound(format!("Backup not found: {id}"))
+                CommandError::not_found(format!("Backup not found: {id}"))
             }
             CloudBackupError::IntegrityCheckFailed(msg) => {
-                CommandError::BusinessRule(format!("INTEGRITY_ERROR: {msg}"))
+                CommandError::business_rule(format!("INTEGRITY_ERROR: {msg}"))
             }
-            CloudBackupError::NotImplemented => CommandError::BusinessRule(
-                "NOT_IMPLEMENTED: This operation is not supported on this platform".into(),
+            CloudBackupError::NotImplemented => CommandError::business_rule(
+                "NOT_IMPLEMENTED: This operation is not supported on this platform",
             ),
             other => CommandError::unknown(other.to_string()),
         }
@@ -69,8 +74,13 @@ pub async fn cloud_backup_get_connection_status_inner(
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
     let user_email = state.connected_email();
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
-    let mut response = application::get_connection_status(storage, user_email)
+    let mut response = application::get_connection_status(oauth_port, user_email)
         .await
         .map_err(CommandError::from)?;
 
@@ -84,24 +94,33 @@ pub async fn cloud_backup_get_connection_status_inner(
 
 /// Get current Google connection status
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_get_connection_status(
     state: State<'_, AppState>,
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
-    cloud_backup_get_connection_status_inner(&state).await
+    cloud_backup_get_connection_status_inner(&state)
+        .await
+        .record_trace_err()
 }
 
 /// Initiate Google OAuth flow
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_connect_google(
-    app: AppHandle,
+    _app: AppHandle,
     state: State<'_, AppState>,
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage));
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
+    let oauth_flow_port = Arc::new(TauriOAuthFlowAdapter::new());
 
-    let response = application::connect_google(app, oauth_service)
+    let response = application::connect_google(oauth_port, oauth_flow_port)
         .await
         .map_err(CommandError::from)?;
 
@@ -117,14 +136,18 @@ pub async fn cloud_backup_connect_google(
 pub async fn cloud_backup_disconnect_google_inner(
     state: &AppState,
 ) -> std::result::Result<(), CommandError> {
-    let user_email = state
+    let _user_email = state
         .connected_email()
-        .ok_or_else(|| CommandError::BusinessRule("NOT_CONNECTED: Not connected".into()))?;
+        .ok_or_else(|| CommandError::business_rule("NOT_CONNECTED: Not connected"))?;
 
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage));
+    let oauth_service = Arc::new(OAuthService::new(
+        GOOGLE_CLIENT_ID.to_string(),
+        storage.clone(),
+    ));
+    let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
-    application::disconnect_google(user_email, oauth_service)
+    application::disconnect_google(oauth_port)
         .await
         .map_err(CommandError::from)?;
 
@@ -137,12 +160,15 @@ pub async fn cloud_backup_disconnect_google_inner(
 
 /// Disconnect Google account
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_disconnect_google(
     _app: AppHandle,
     state: State<'_, AppState>,
 ) -> std::result::Result<(), CommandError> {
-    cloud_backup_disconnect_google_inner(&state).await
+    cloud_backup_disconnect_google_inner(&state)
+        .await
+        .record_trace_err()
 }
 
 /// Inner implementation for `cloud_backup_check_connectivity`
@@ -153,15 +179,18 @@ pub async fn cloud_backup_check_connectivity_inner()
 
 /// Check internet connectivity
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_check_connectivity()
 -> std::result::Result<ConnectivityStatus, CommandError> {
-    cloud_backup_check_connectivity_inner().await
+    cloud_backup_check_connectivity_inner()
+        .await
+        .record_trace_err()
 }
 
 /// Inner implementation for `cloud_backup_sync_now`
 pub async fn cloud_backup_sync_now_inner(
-    app: &tauri::AppHandle,
+    _app: &tauri::AppHandle,
     state: &AppState,
 ) -> std::result::Result<BackupListItem, CommandError> {
     ensure_online_for_sync(crate::cloud_backup::infrastructure::is_online().await)?;
@@ -173,12 +202,46 @@ pub async fn cloud_backup_sync_now_inner(
     let db_pool = state.db_pool();
     let db_path = state.db_path();
 
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(client));
+    let connectivity_port = Arc::new(ConnectivityCheckAdapter::new());
+    let import_port = Arc::new(ImportStatusAdapter::new(&state.import_session_store));
+    let record_count_pool = db_pool.clone();
+    let record_count_fn =
+        move || -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64>> + Send>> {
+            let pool = record_count_pool.clone();
+            Box::pin(async move {
+                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM owned_rolling_stocks")
+                    .fetch_one(&pool)
+                    .await
+                    .map(|count| count as u64)
+                    .map_err(|error| CloudBackupError::UnexpectedError(error.to_string()))
+            })
+        };
+    let schema_version_pool = db_pool.clone();
+    let schema_version_fn =
+        move || -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<i32>> + Send>> {
+            let pool = schema_version_pool.clone();
+            Box::pin(async move {
+                sqlx::query_scalar::<_, i64>("PRAGMA schema_version")
+                    .fetch_one(&pool)
+                    .await
+                    .map(|version| version as i32)
+                    .map_err(|error| CloudBackupError::UnexpectedError(error.to_string()))
+            })
+        };
+
     // Mark operation as in-progress
     state.set_sync_state(None, true, 0.0, "Preparing backup…");
 
-    // Wire progress via app event — sync_backup emits events directly
-    let result =
-        application::sync_backup(app, &db_pool, db_path, client, &state.import_session_store).await;
+    let result = application::sync_backup(
+        db_path,
+        storage_port,
+        connectivity_port,
+        import_port,
+        &record_count_fn,
+        &schema_version_fn,
+    )
+    .await;
 
     finalize_sync_state(state, &result);
 
@@ -236,12 +299,15 @@ fn finalize_sync_state(
 
 /// Sync (backup) to Google Drive
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_sync_now(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> std::result::Result<BackupListItem, CommandError> {
-    cloud_backup_sync_now_inner(&app, &state).await
+    cloud_backup_sync_now_inner(&app, &state)
+        .await
+        .record_trace_err()
 }
 
 /// Inner implementation for `cloud_backup_list_backups`
@@ -257,23 +323,25 @@ pub async fn cloud_backup_list_backups_inner(
         .connected_email()
         .ok_or_else(|| CommandError::from(CloudBackupError::NotConnected))?;
 
-    let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage.clone());
-
     let args = ListBackupsArgs {};
-    application::list_backups(args, &oauth_service, storage.as_ref(), &user_email)
+    let drive_client = build_google_drive_client(load_connected_access_token(&user_email).await?);
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
+    application::list_backups(args, storage_port)
         .await
         .map_err(CommandError::from)
 }
 
 /// Get list of available backups
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_list_backups(
     _app: AppHandle,
     state: State<'_, AppState>,
 ) -> std::result::Result<BackupListResponse, CommandError> {
-    cloud_backup_list_backups_inner(&state).await
+    cloud_backup_list_backups_inner(&state)
+        .await
+        .record_trace_err()
 }
 
 /// Inner implementation for `cloud_backup_get_sync_status`
@@ -291,11 +359,14 @@ pub async fn cloud_backup_get_sync_status_inner(
 
 /// Get current sync operation status
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_get_sync_status(
     state: State<'_, AppState>,
 ) -> std::result::Result<SyncStatusResponse, CommandError> {
-    cloud_backup_get_sync_status_inner(&state).await
+    cloud_backup_get_sync_status_inner(&state)
+        .await
+        .record_trace_err()
 }
 
 fn validate_restore_confirmation(
@@ -396,7 +467,7 @@ async fn resolve_restore_access_token_with_storage(
 
 /// Inner implementation for `cloud_backup_restore`
 pub async fn cloud_backup_restore_inner(
-    app: tauri::AppHandle,
+    _app: tauri::AppHandle,
     state: &AppState,
     args: RestoreBackupArgs,
     db_path: std::path::PathBuf,
@@ -407,13 +478,18 @@ pub async fn cloud_backup_restore_inner(
     // The frontend will reload the app via the restore-complete event.
     state.db_pool().close().await;
 
-    application::restore_backup(args, &db_path, drive_client, app)
-        .await
-        .map_err(CommandError::from)
+    let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
+    application::restore_backup(args, &db_path, storage_port, || async {
+        crate::cloud_backup::infrastructure::is_online().await
+    })
+    .await
+    .map_err(CommandError::from)
+    .map(|_| ())
 }
 
 /// Restore database from backup
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn cloud_backup_restore(
     app: AppHandle,
@@ -426,7 +502,9 @@ pub async fn cloud_backup_restore(
         .map_err(|e| CommandError::unknown(format!("Failed to resolve app data dir: {}", e)))?
         .join("database.sqlite");
 
-    cloud_backup_restore_inner(app, &state, args, db_path).await
+    cloud_backup_restore_inner(app, &state, args, db_path)
+        .await
+        .record_trace_err()
 }
 
 #[cfg(test)]
@@ -541,7 +619,7 @@ mod tests {
         let err = CloudBackupError::NotConnected;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => {
+            CommandError::BusinessRule { message: msg, .. } => {
                 assert!(msg.contains("NOT_CONNECTED"));
             }
             _ => panic!("Expected BusinessRule"),
@@ -553,7 +631,7 @@ mod tests {
         let err = CloudBackupError::InvalidConfirmation;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::ValidationError(_) => {}
+            CommandError::ValidationError { .. } => {}
             _ => panic!("Expected ValidationError"),
         }
     }
@@ -563,7 +641,9 @@ mod tests {
         let err = CloudBackupError::OfflineError;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("OFFLINE_ERROR")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("OFFLINE_ERROR"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -573,7 +653,9 @@ mod tests {
         let err = CloudBackupError::OAuthCancelled;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("OAUTH_CANCELLED")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("OAUTH_CANCELLED"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -583,7 +665,9 @@ mod tests {
         let err = CloudBackupError::OAuthTimeout;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("OAUTH_TIMEOUT")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("OAUTH_TIMEOUT"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -593,7 +677,9 @@ mod tests {
         let err = CloudBackupError::TokenExpired;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("TOKEN_EXPIRED")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("TOKEN_EXPIRED"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -603,7 +689,9 @@ mod tests {
         let err = CloudBackupError::ImportInProgress;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("IMPORT_IN_PROGRESS")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("IMPORT_IN_PROGRESS"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -613,7 +701,9 @@ mod tests {
         let err = CloudBackupError::BackupNotFound("bkp-123".to_string());
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::NotFound(msg) => assert_eq!(msg, "Backup not found: bkp-123"),
+            CommandError::NotFound { message: msg, .. } => {
+                assert_eq!(msg, "Backup not found: bkp-123")
+            }
             _ => panic!("Expected NotFound"),
         }
     }
@@ -623,7 +713,7 @@ mod tests {
         let err = CloudBackupError::IntegrityCheckFailed("hash mismatch".to_string());
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => {
+            CommandError::BusinessRule { message: msg, .. } => {
                 assert!(msg.contains("INTEGRITY_ERROR"));
                 assert!(msg.contains("hash mismatch"));
             }
@@ -636,7 +726,9 @@ mod tests {
         let err = CloudBackupError::NotImplemented;
         let cmd_err = CommandError::from(err);
         match cmd_err {
-            CommandError::BusinessRule(msg) => assert!(msg.contains("NOT_IMPLEMENTED")),
+            CommandError::BusinessRule { message: msg, .. } => {
+                assert!(msg.contains("NOT_IMPLEMENTED"))
+            }
             _ => panic!("Expected BusinessRule"),
         }
     }
@@ -655,7 +747,7 @@ mod tests {
     fn restore_validation_rejects_wrong_confirmation() {
         let args = restore_args_with_confirmation("WRONG");
         let result = validate_restore_confirmation(&args);
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[tokio::test]
@@ -665,14 +757,14 @@ mod tests {
 
         let result = prepare_restore_drive_client(&state, &args).await;
 
-        assert!(matches!(result, Err(CommandError::ValidationError(_))));
+        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[test]
     fn restore_validation_rejects_offline_mode() {
         let result = ensure_online_for_restore(false);
         match result {
-            Err(CommandError::BusinessRule(msg)) => {
+            Err(CommandError::BusinessRule { message: msg, .. }) => {
                 assert!(msg.contains("OFFLINE_ERROR"), "unexpected message: {msg}");
             }
             other => panic!("Expected offline business-rule error, got: {other:?}"),
@@ -683,7 +775,7 @@ mod tests {
     fn restore_validation_rejects_when_not_connected() {
         let result = resolve_restore_user_email(None);
         match result {
-            Err(CommandError::BusinessRule(msg)) => {
+            Err(CommandError::BusinessRule { message: msg, .. }) => {
                 assert!(msg.contains("NOT_CONNECTED"), "unexpected message: {msg}");
             }
             other => panic!("Expected not-connected business-rule error, got: {other:?}"),
@@ -750,7 +842,7 @@ mod tests {
             resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
                 .await;
 
-        assert!(matches!(result, Err(CommandError::BusinessRule(_))));
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
 
     #[tokio::test]
@@ -767,6 +859,6 @@ mod tests {
             resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
                 .await;
 
-        assert!(matches!(result, Err(CommandError::BusinessRule(_))));
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
 }

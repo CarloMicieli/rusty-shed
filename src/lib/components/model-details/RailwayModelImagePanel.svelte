@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { RailwayModel } from '$lib/types/railway-model';
   import { Button } from '$lib/components/ui/button';
-  import { Upload, Box } from 'lucide-svelte';
+  import Upload from '@lucide/svelte/icons/upload';
+  import Box from '@lucide/svelte/icons/box';
   import { listen } from '@tauri-apps/api/event';
   import { readFile } from '@tauri-apps/plugin-fs';
   import * as m from '$lib/paraglide/messages';
@@ -161,10 +162,11 @@
 </script>
 
 <div
-  class="hero-section relative aspect-[3/1] overflow-hidden rounded-xl bg-zinc-900 {dragState
-    ? 'ring-2 ring-primary'
-    : ''}"
-  style="background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px); background-size: 20px 20px;"
+  class={[
+    'hero-section relative overflow-hidden rounded-lg bg-muted',
+    model.image_path ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
+    dragState && 'ring-2 ring-primary'
+  ]}
   role="img"
   aria-label={m.railway_model_image_alt()}
   ondragover={editable ? handleDragOver : undefined}
@@ -201,9 +203,9 @@
   {:else}
     <div class="flex h-full w-full items-center justify-center">
       {#if editable}
-        <div class="flex flex-col items-center gap-3 text-zinc-600">
-          <Box class="size-12" />
-          <p class="text-xs text-zinc-500">
+        <div class="flex flex-col items-center gap-3 text-muted-foreground">
+          <Box class="size-8" />
+          <p class="text-sm text-muted-foreground">
             {dragState ? m.drag_drop_image_here() : m.railway_model_no_image()}
           </p>
           <Button variant="secondary" size="sm" onclick={onBrowseImage}>
@@ -212,9 +214,9 @@
           </Button>
         </div>
       {:else}
-        <div class="flex flex-col items-center gap-2 text-zinc-600/70">
-          <Box class="size-12" />
-          <p class="text-xs text-zinc-600">{m.railway_model_no_image()}</p>
+        <div class="flex flex-col items-center gap-2 text-muted-foreground">
+          <Box class="size-8" />
+          <p class="text-sm text-muted-foreground">{m.railway_model_no_image()}</p>
         </div>
       {/if}
     </div>

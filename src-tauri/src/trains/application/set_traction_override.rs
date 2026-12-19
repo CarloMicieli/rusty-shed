@@ -4,6 +4,7 @@ use crate::trains::domain::{FormationElementView, TrainsUowExt};
 pub struct SetTractionOverrideUseCase;
 
 impl SetTractionOverrideUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         element_id: String,
@@ -76,11 +77,11 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
-            .returning(|_, _| Err(DomainError::Infrastructure("write failed".into())));
+            .returning(|_, _| Err(DomainError::infrastructure("write failed")));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
         let result = SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), 1).await;
 
-        assert!(matches!(result, Err(DomainError::Infrastructure(_))));
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }
 }

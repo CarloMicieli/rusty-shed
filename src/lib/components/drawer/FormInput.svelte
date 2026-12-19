@@ -27,14 +27,24 @@
     class: className,
     ...rest
   }: Props = $props();
+  const componentId = $props.id();
+  const fieldId = $derived(id ?? `drawer-input-${componentId}`);
+  const describedBy = $derived(error ? `${fieldId}-error` : rest['aria-describedby']);
 </script>
 
 <div class="space-y-1">
-  <label for={id} class="text-[10px] font-bold text-muted-foreground uppercase"
+  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase"
     >{label}{required ? ' *' : ''}</label
   >
-  <DrawerInput bind:value {id} class={className} {...rest} />
+  <DrawerInput
+    bind:value
+    id={fieldId}
+    class={className}
+    aria-invalid={error ? 'true' : rest['aria-invalid']}
+    aria-describedby={describedBy}
+    {...rest}
+  />
   {#if error}
-    <p class="text-xs text-destructive">{error}</p>
+    <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
   {/if}
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Settings } from 'lucide-svelte';
+  import Settings from '@lucide/svelte/icons/settings';
   import * as m from '$lib/paraglide/messages';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { toaster } from '$lib/toaster';
@@ -76,6 +76,7 @@
     digitalShunting: 'NOT_APPLICABLE',
     selectedCouplerTypeId: null,
     lengthMm: null,
+    minimumRadius: null,
     isDummy: 'NOT_APPLICABLE'
   };
 
@@ -114,21 +115,21 @@
   // ── Option lists ────────────────────────────────────────────────────────────
   const bodyShellOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const chassisOptions = [
     { value: '', label: '—' },
-    { value: 'PLASTIC', label: 'Plastic' },
-    { value: 'METAL_DIE_CAST', label: 'Metal die-cast' }
+    { value: 'PLASTIC', label: m.model_detail_chassis_plastic() },
+    { value: 'METAL_DIE_CAST', label: m.model_detail_chassis_metal_die_cast() }
   ];
 
   const controlOptions = [
-    { value: 'DCC_READY', label: 'DCC Ready' },
-    { value: 'DCC_FITTED', label: 'DCC Fitted' },
-    { value: 'DCC_SOUND', label: 'DCC Sound' },
-    { value: 'NO_DCC', label: 'Analogue (No DCC)' }
+    { value: 'DCC_READY', label: m.model_detail_control_dcc_ready() },
+    { value: 'DCC_FITTED', label: m.model_detail_control_dcc_fitted() },
+    { value: 'DCC_SOUND', label: m.model_detail_control_dcc_sound() },
+    { value: 'NO_DCC', label: m.model_detail_control_analogue() }
   ];
 
   const dccInterfaceOptions = [
@@ -143,12 +144,12 @@
     { value: 'NEXT_18', label: 'Next18' },
     { value: 'NEXT_18_S', label: 'Next18-S' },
     { value: 'MTC_21', label: 'MTC 21' },
-    { value: 'WIRES', label: 'Wires' }
+    { value: 'WIRES', label: m.model_detail_coupler_wires() }
   ];
 
   const couplingSockeOptions = [
     { value: '', label: '—' },
-    { value: 'NONE', label: 'None' },
+    { value: 'NONE', label: m.model_detail_coupler_none() },
     { value: 'NEM_355', label: 'NEM 355' },
     { value: 'NEM_356', label: 'NEM 356' },
     { value: 'NEM_357', label: 'NEM 357' },
@@ -206,6 +207,7 @@
       digitalShunting: ts?.coupling?.digital_shunting ?? 'NOT_APPLICABLE',
       selectedCouplerTypeId: null,
       lengthMm: lob?.millimeters ? Number(lob.millimeters) : null,
+      minimumRadius: ts?.minimum_radius ? Number(ts.minimum_radius) : null,
       isDummy: 'is_dummy' in rs ? (rs.is_dummy ? 'YES' : 'NO') : 'NOT_APPLICABLE'
     };
   }
@@ -226,26 +228,22 @@
         commands.getCouplerTypes(null)
       ]);
 
-      if (modelResult.status === 'error' || !modelResult.data) {
+      if (!modelResult) {
         toaster.error(m.specs_drawer_save_error());
         onClose();
         return;
       }
 
-      if (companiesResult.status === 'ok' && companiesResult.data) {
-        companyOptions = companiesResult.data.map((c) => ({
-          value: c.id,
-          label: c.name,
-          registeredCompanyName: c.registeredCompanyName,
-          countryCode: c.countryCode
-        }));
-      }
+      companyOptions = companiesResult.map((c) => ({
+        value: c.id,
+        label: c.name,
+        registeredCompanyName: c.registeredCompanyName,
+        countryCode: c.countryCode
+      }));
 
-      if (couplersResult.status === 'ok' && couplersResult.data) {
-        allCouplers = couplersResult.data;
-      }
+      allCouplers = couplersResult;
 
-      const rs = modelResult.data.rollingStock.find((r) => {
+      const rs = modelResult.rollingStock.find((r) => {
         if ('locomotive' in r && r.locomotive) return r.locomotive.id === rollingStockId;
         if ('electricMultipleUnit' in r && r.electricMultipleUnit)
           return r.electricMultipleUnit.id === rollingStockId;
@@ -285,7 +283,7 @@
     isSaving = true;
     inlineError = null;
     try {
-      const result = await commands.updateRollingStockSpecifications({
+      await commands.updateRollingStockSpecifications({
         railwayModelId,
         rollingStockId,
         seriesCode: $form.seriesCode as string,
@@ -314,42 +312,30 @@
           $form.closeCouplers === 'YES' ? true : $form.closeCouplers === 'NO' ? false : null,
         digitalShunting:
           $form.digitalShunting === 'YES' ? true : $form.digitalShunting === 'NO' ? false : null,
-        isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null
+        isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
+        minimumRadius: $form.minimumRadius ?? null
       });
-
-      if (result.status === 'error') {
-        inlineError = m.specs_drawer_save_error();
-        return;
-      }
 
       // Save railway company separately if it changed.
       if ($form.railwayCompanyId && $form.railwayCompanyId !== originalForm.railwayCompanyId) {
-        const companyResult = await commands.updateRollingStockRailwayCompany({
+        await commands.updateRollingStockRailwayCompany({
           railwayModelId,
           rollingStockId,
           railwayCompanyId: $form.railwayCompanyId as RailwayCompanyId
         });
-        if (companyResult.status === 'error') {
-          inlineError = m.specs_drawer_save_error();
-          return;
-        }
       }
 
       // Save coupler type if it changed.
       if ($form.selectedCouplerTypeId !== originalForm.selectedCouplerTypeId) {
-        const couplerResult = await commands.setRollingStockCoupler({
+        await commands.setRollingStockCoupler({
           ownedRollingStockId,
           couplerTypeId: $form.selectedCouplerTypeId as string | null
         });
-        if (couplerResult.status === 'error') {
-          inlineError = m.specs_drawer_save_error();
-          return;
-        }
       }
 
       // Save length if it changed.
       if ($form.lengthMm !== originalForm.lengthMm) {
-        const dccResult = await commands.updateRollingStockDcc({
+        await commands.updateRollingStockDcc({
           railwayModelId,
           rollingStockId,
           control: (($form.control as string) || null) as Control | null,
@@ -357,10 +343,6 @@
           lengthMillimeters: $form.lengthMm as number | null,
           lengthInches: null
         });
-        if (dccResult.status === 'error') {
-          inlineError = m.specs_drawer_save_error();
-          return;
-        }
       }
 
       toaster.success(m.specs_drawer_save_success());
@@ -368,6 +350,9 @@
       originalForm = { ...$form };
       onSaved?.();
       onClose();
+    } catch (error) {
+      console.error('[RollingStockSpecsDrawer] handleSave error:', error);
+      inlineError = m.specs_drawer_save_error();
     } finally {
       isSaving = false;
     }
@@ -428,6 +413,7 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        bind:minimumRadius={$form.minimumRadius}
         category={$form.category}
         {bodyShellOptions}
         {chassisOptions}

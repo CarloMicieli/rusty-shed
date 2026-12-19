@@ -48,6 +48,7 @@
   {/snippet}
 
   <p>Drawer body content</p>
+  <button type="button">Body action</button>
 
   {#snippet footer({ requestClose: _rc })}
     <div>Footer</div>

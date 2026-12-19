@@ -1,30 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import type { RailwayModelView_Serialize, WishlistItem } from '$lib/bindings';
 
 vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayModelById: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: 'trn:railway-model:acme:37858',
-        description: 'Class 218 Diesel Locomotive',
-        descriptionLang: 'en',
-        manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-        productCode: '37858',
-        category: 'LOCOMOTIVES',
-        scale: 'H0',
-        epoch: 'IV',
-        powerMethod: 'DC',
-        deliveryDate: null,
-        availabilityStatus: null,
-        details: null
-      } as unknown as RailwayModelView_Serialize
-    }),
-    getRailwayModelImage: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: { hasImage: false, imagePath: null, placeholderHtml: null }
-    })
+      id: 'trn:railway-model:acme:37858',
+      description: 'Class 218 Diesel Locomotive',
+      descriptionLang: 'en',
+      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
+      productCode: '37858',
+      category: 'LOCOMOTIVES',
+      scale: 'H0',
+      epoch: 'IV',
+      powerMethod: 'DC',
+      deliveryDate: null,
+      availabilityStatus: null,
+      details: null
+    } as unknown as RailwayModelView_Serialize),
+    getRailwayModelImage: vi
+      .fn()
+      .mockResolvedValue({ hasImage: false, imagePath: null, placeholderHtml: null })
   }
 }));
 
@@ -51,12 +48,15 @@ vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
 }));
 
 vi.mock('$lib/paraglide/messages.js', () => ({
-  wishlist_item_card_searching: () => 'Searching',
   wishlist_item_card_high_priority: () => 'High priority',
   wishlist_item_card_move: () => 'Move',
   wishlist_item_card_purchase: () => 'Purchase',
-  wishlist_table_col_price_target: () => 'Price target',
-  wishlist_table_col_product_code: () => 'Product code',
+  wishlist_item_status_on_order: () => 'On order',
+  wishlist_item_status_purchased: () => 'Purchased',
+  wishlist_item_status_ignored: () => 'Ignored',
+  wishlists_item_actions: () => 'More actions',
+  wishlists_no_target_price: () => 'No target price',
+  wishlists_paid_price: ({ price }: { price: string }) => `Paid ${price}`,
   wishlist_table_row_remove_title: () => 'Remove from list'
 }));
 
@@ -83,25 +83,23 @@ describe('WishlistItemCard', () => {
     cleanup();
     vi.clearAllMocks();
     vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: 'trn:railway-model:acme:37858',
-        description: 'Class 218 Diesel Locomotive',
-        descriptionLang: 'en',
-        manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-        productCode: '37858',
-        category: 'LOCOMOTIVES',
-        scale: 'H0',
-        epoch: 'IV',
-        powerMethod: 'DC',
-        deliveryDate: null,
-        availabilityStatus: null,
-        details: null
-      } as unknown as RailwayModelView_Serialize
-    });
+      id: 'trn:railway-model:acme:37858',
+      description: 'Class 218 Diesel Locomotive',
+      descriptionLang: 'en',
+      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
+      productCode: '37858',
+      category: 'LOCOMOTIVES',
+      scale: 'H0',
+      epoch: 'IV',
+      powerMethod: 'DC',
+      deliveryDate: null,
+      availabilityStatus: null,
+      details: null
+    } as unknown as RailwayModelView_Serialize);
     vi.mocked(commands.getRailwayModelImage).mockResolvedValue({
-      status: 'ok',
-      data: { hasImage: false, imagePath: null, placeholderHtml: null }
+      hasImage: false,
+      imagePath: null,
+      placeholderHtml: null
     });
   });
 
@@ -129,20 +127,62 @@ describe('WishlistItemCard', () => {
     expect(mockGoto).not.toHaveBeenCalled();
   });
 
-  it('renders move and remove actions in the bottom action row', async () => {
+  it('offers move and remove in the menu', async () => {
+    const user = userEvent.setup();
+    const onMove = vi.fn();
+    const onRemove = vi.fn();
     render(WishlistItemCard, {
       props: {
         item: makeItem(),
         wishlistId: 'wl-1',
-        onMove: vi.fn(),
-        onRemove: vi.fn()
+        onMove,
+        onRemove
       }
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Move' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Remove from list' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Remove from list' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Move' }));
+
+    await waitFor(() => expect(onMove).toHaveBeenCalledWith('trn:wishlist-item:test-1'));
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(mockGoto).not.toHaveBeenCalled();
+  });
+
+  it('links to the model and names it', async () => {
+    render(WishlistItemCard, { props: { item: makeItem(), wishlistId: 'wl-1' } });
+
+    const link = await screen.findByRole('link', { name: 'Class 218 Diesel Locomotive' });
+    expect(link).toHaveAttribute(
+      'href',
+      '/wishlists/wl-1/items/trn:wishlist-item:test-1?view=grid'
+    );
+  });
+
+  it('labels ordered models in words, and leaves wanted ones unlabelled', () => {
+    render(WishlistItemCard, {
+      props: { item: makeItem({ status: 'ON_ORDER' }), wishlistId: 'wl-1' }
     });
+    expect(screen.getByText('On order')).toBeInTheDocument();
+
+    cleanup();
+    render(WishlistItemCard, { props: { item: makeItem(), wishlistId: 'wl-1' } });
+    expect(screen.queryByText('WANTED')).toBeNull();
+    expect(screen.getByText('No target price')).toBeInTheDocument();
+  });
+
+  it('shows what was paid for a purchased model', () => {
+    render(WishlistItemCard, {
+      props: {
+        item: makeItem({
+          status: 'PURCHASED',
+          desiredPrice: { amount: 10000, currency: 'EUR' },
+          purchasedPrice: { amount: 9000, currency: 'EUR' }
+        } as Partial<WishlistItem>),
+        wishlistId: 'wl-1'
+      }
+    });
+    expect(screen.getByText('Paid EUR 90.00')).toBeInTheDocument();
   });
 
   it('hides the purchase action for purchased items', () => {

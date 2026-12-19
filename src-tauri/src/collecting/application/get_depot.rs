@@ -16,6 +16,7 @@ impl GetDepot {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `CollectionUowExt` and `Send`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(unit_of_work: &mut U) -> Result<DepotView, DomainError>
     where
         U: CollectionUowExt + Send,
@@ -59,12 +60,12 @@ mod tests {
         let mut mock = MockCollectionRepository::new();
         mock.expect_find_depot_view()
             .times(1)
-            .returning(|| Err(DomainError::Infrastructure("db unavailable".to_string())));
+            .returning(|| Err(DomainError::infrastructure("db unavailable".to_string())));
 
         let mut unit_of_work = FakeUow::new(mock, MockRailwayModelRepository::new());
 
         let result = GetDepot::execute(&mut unit_of_work).await;
 
-        assert!(matches!(result, Err(DomainError::Infrastructure(_))));
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }
 }

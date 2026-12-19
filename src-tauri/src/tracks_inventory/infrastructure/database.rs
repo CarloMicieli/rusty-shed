@@ -156,7 +156,12 @@ pub async fn upsert_track_inventory_item(
     quantity: i64,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT OR REPLACE INTO track_inventory_items (inventory_id, track_id, quantity) VALUES (?1, ?2, ?3)",
+        r#"
+            INSERT INTO track_inventory_items (inventory_id, track_id, quantity)
+            VALUES (?1, ?2, ?3)
+            ON CONFLICT (inventory_id, track_id)
+            DO UPDATE SET quantity = excluded.quantity
+        "#,
     )
     .bind(inventory_id.to_string())
     .bind(track_id.to_string())
@@ -246,14 +251,14 @@ pub async fn insert_track_purchase(
     price_currency: &str,
     seller_id: Option<String>,
     purchase_date: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let sql = r#"
-        INSERT OR REPLACE INTO track_purchases (
+        INSERT OR IGNORE INTO track_purchases (
             id, inventory_id, track_id, quantity, price_amount,
             price_currency, seller_id, purchase_date, created_at)
         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, CURRENT_TIMESTAMP)
     "#;
-    sqlx::query(sql)
+    let result = sqlx::query(sql)
         .bind(purchase_id)
         .bind(inventory_id.to_string())
         .bind(track_id.to_string())
@@ -264,7 +269,7 @@ pub async fn insert_track_purchase(
         .bind(purchase_date)
         .execute(executor)
         .await?;
-    Ok(())
+    Ok(result.rows_affected() == 1)
 }
 
 /// Fetches summary rows for all inventories (item count + total quantity).
@@ -483,7 +488,7 @@ pub async fn find_all_product_views(
 /// The `id` column is set to the same value as `track_id`; `created_at`,
 /// `updated_at`, and `version` are managed by the database.
 #[allow(clippy::too_many_arguments)]
-pub async fn upsert_track_product(
+pub async fn insert_track_product(
     executor: &mut sqlx::SqliteConnection,
     track_id: &TrackId,
     manufacturer_id: &str,
@@ -495,7 +500,7 @@ pub async fn upsert_track_product(
     track_type: TrackType,
 ) -> Result<(), sqlx::Error> {
     let sql = r#"
-        INSERT OR REPLACE INTO track_products (
+        INSERT INTO track_products (
             id, track_id, manufacturer_id, product_code, with_roadbed,
             length_mm, radius_mm, track_code, track_type,
             created_at, updated_at, version)
@@ -563,6 +568,18 @@ pub async fn delete_track_product(
     track_id: &TrackId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM track_products WHERE track_id = ?1")
+        .bind(track_id)
+        .execute(executor)
+        .await?;
+    Ok(())
+}
+
+/// Deletes all FTS rows for a track product.
+pub async fn delete_track_product_search_index(
+    executor: &mut sqlx::SqliteConnection,
+    track_id: &TrackId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM track_product_search_idx WHERE track_id = ?1")
         .bind(track_id)
         .execute(executor)
         .await?;

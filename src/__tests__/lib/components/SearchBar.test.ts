@@ -9,7 +9,7 @@ const mockCommands = vi.hoisted(() => ({
   getRailwayModelById: vi.fn()
 }));
 
-const mockCollectionStore = vi.hoisted(() => ({
+const mockCollectionState = vi.hoisted(() => ({
   items: [] as CollectionItemView[]
 }));
 
@@ -20,7 +20,8 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$lib/paraglide/messages.js', () => ({
   app_search_placeholder: () => 'app_search_placeholder',
   app_search_instruction: () => 'app_search_instruction',
-  app_search_mobile_placeholder: () => 'app_search_mobile_placeholder'
+  app_search_mobile_placeholder: () => 'app_search_mobile_placeholder',
+  app_search_no_results: () => 'No results found'
 }));
 
 vi.mock('$lib/paraglide/runtime.js', () => ({
@@ -31,8 +32,8 @@ vi.mock('$lib/bindings', () => ({
   commands: mockCommands
 }));
 
-vi.mock('$lib/state/collection.svelte', () => ({
-  collectionStore: mockCollectionStore
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: mockCollectionState
 }));
 
 import SearchBar from '$lib/components/SearchBar.svelte';
@@ -71,9 +72,9 @@ describe('SearchBar', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
 
-    mockCollectionStore.items = [];
-    mockCommands.searchRailwayModels.mockResolvedValue({ status: 'ok', data: [] });
-    mockCommands.getRailwayModelById.mockResolvedValue({ status: 'ok', data: null });
+    mockCollectionState.items = [];
+    mockCommands.searchRailwayModels.mockResolvedValue([]);
+    mockCommands.getRailwayModelById.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -112,6 +113,38 @@ describe('SearchBar', () => {
     });
   });
 
+  it('ignores an older search response after the query changes', async () => {
+    let resolveOldSearch: ((ids: string[]) => void) | undefined;
+    mockCommands.searchRailwayModels.mockImplementation(({ query }: { query: string }) => {
+      if (query === 'old') {
+        return new Promise<string[]>((resolve) => {
+          resolveOldSearch = resolve;
+        });
+      }
+      return Promise.resolve(['rm-new']);
+    });
+    mockCommands.getRailwayModelById.mockResolvedValue(
+      makeModelView({ id: 'rm-new', description: 'Newest result' })
+    );
+
+    render(SearchBar);
+    const input = screen.getByPlaceholderText('app_search_placeholder');
+
+    await fireEvent.input(input, { target: { value: 'old' } });
+    vi.advanceTimersByTime(300);
+    await Promise.resolve();
+
+    await fireEvent.input(input, { target: { value: 'new' } });
+    vi.advanceTimersByTime(300);
+
+    expect(await screen.findByText('Newest result')).toBeInTheDocument();
+
+    resolveOldSearch?.(['rm-old']);
+    await Promise.resolve();
+
+    expect(screen.queryByText('Old result')).not.toBeInTheDocument();
+  });
+
   it('navigates to full search page when Enter is pressed with valid query', async () => {
     render(SearchBar);
 
@@ -123,10 +156,7 @@ describe('SearchBar', () => {
   });
 
   it('shows no-results state when backend search returns error status', async () => {
-    mockCommands.searchRailwayModels.mockResolvedValue({
-      status: 'error',
-      error: { Unknown: 'boom' }
-    });
+    mockCommands.searchRailwayModels.mockRejectedValue(new Error('boom'));
 
     render(SearchBar);
 
@@ -142,7 +172,7 @@ describe('SearchBar', () => {
   it('opens matching collection detail when a search result is selected', async () => {
     const modelId = 'rm-88';
 
-    mockCollectionStore.items = [
+    mockCollectionState.items = [
       {
         id: 'col-55',
         collectionId: 'collection-1',
@@ -172,11 +202,10 @@ describe('SearchBar', () => {
       }
     ] as unknown as CollectionItemView[];
 
-    mockCommands.searchRailwayModels.mockResolvedValue({ status: 'ok', data: [modelId] });
-    mockCommands.getRailwayModelById.mockResolvedValue({
-      status: 'ok',
-      data: makeModelView({ id: modelId, description: 'BR 88', productCode: 'R88' })
-    });
+    mockCommands.searchRailwayModels.mockResolvedValue([modelId]);
+    mockCommands.getRailwayModelById.mockResolvedValue(
+      makeModelView({ id: modelId, description: 'BR 88', productCode: 'R88' })
+    );
 
     const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
 

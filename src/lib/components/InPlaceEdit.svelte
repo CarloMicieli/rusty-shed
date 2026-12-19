@@ -146,7 +146,9 @@
     onclick={startEditing}
   >
     {#if value}
-      <span class="text-sm text-foreground">{displayValue ?? value}</span>
+      <span class={['text-sm text-foreground', multiline && 'break-words whitespace-pre-line']}
+        >{displayValue ?? value}</span
+      >
     {:else}
       <span class="text-sm text-muted-foreground italic"
         >{placeholder ?? m.edit_field_placeholder_empty()}</span

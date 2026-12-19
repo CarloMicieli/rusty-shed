@@ -46,6 +46,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_priority_high: () => 'High',
   wishlist_priority_normal: () => 'Normal',
   wishlist_priority_low: () => 'Low',
+  wishlist_item_card_purchase: () => 'Purchase',
+  wishlists_item_actions: () => 'More actions',
   wishlist_table_row_move_title: () => 'Move to another list',
   wishlist_table_row_remove_title: () => 'Remove from list'
 }));

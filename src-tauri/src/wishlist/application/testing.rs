@@ -77,7 +77,7 @@ impl<'a> WishlistRepository for WishlistRepoRef<'a> {
 
     async fn save_wishlist(
         &mut self,
-        wishlist: &crate::wishlist::domain::wishlist::Wishlist,
+        wishlist: &mut crate::wishlist::domain::wishlist::Wishlist,
     ) -> Result<(), crate::core::domain::domain_error::DomainError> {
         self.inner.save_wishlist(wishlist).await
     }
@@ -200,8 +200,11 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
             .await
     }
 
-    async fn get_stats(&mut self) -> Result<CollectionStats, DomainError> {
-        self.inner.get_stats().await
+    async fn get_stats(
+        &mut self,
+        collection_id: &crate::collecting::domain::CollectionId,
+    ) -> Result<CollectionStats, DomainError> {
+        self.inner.get_stats(collection_id).await
     }
 
     async fn add_owned_rolling_stock_for_collection_items(

@@ -26,6 +26,7 @@ impl AddCollectionItem {
     /// - `U`: Unit of work type implementing `CollectionUowExt` and `Send`.
     /// - `P`: Identifier provider type for `CollectionItemId`.
     /// - `Q`: Identifier provider type for `PurchaseInfoId`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P, Q>(
         unit_of_work: &mut U,
         collection_item_id_provider: P,
@@ -43,6 +44,7 @@ impl AddCollectionItem {
         };
 
         let railway_model = railway_model.ok_or(DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
             resource: "RailwayModel".to_string(),
             identifier: input.railway_model_id.to_string(),
         })?;

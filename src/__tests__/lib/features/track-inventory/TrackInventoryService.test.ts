@@ -9,12 +9,26 @@ import type {
   Currency
 } from '$lib/bindings';
 
-// Mock @tauri-apps/api/core
-vi.mock('@tauri-apps/api/core', () => {
-  return {
-    invoke: vi.fn() as any
-  };
-});
+const mockInvokeImport = vi.hoisted(() => vi.fn());
+
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: mockInvokeImport
+}));
+
+vi.mock('$lib/bindings', () => ({
+  commands: {
+    getTrackInventories: () => mockInvokeImport('get_track_inventories'),
+    getTrackInventory: (id: string) => mockInvokeImport('get_track_inventory', { id }),
+    getTrackProducts: (lang: string) => mockInvokeImport('get_track_products', { lang }),
+    createTrackInventory: (input: unknown) => mockInvokeImport('create_track_inventory', { input }),
+    renameTrackInventory: (input: unknown) => mockInvokeImport('rename_track_inventory', { input }),
+    deleteTrackInventory: (id: string) => mockInvokeImport('delete_track_inventory', { id }),
+    addTrackPurchase: (input: unknown) => mockInvokeImport('add_track_purchase', { input }),
+    createTrackProduct: (input: unknown) => mockInvokeImport('create_track_product', { input }),
+    setItemRequired: (input: unknown) => mockInvokeImport('set_item_required', { input }),
+    setTrackItemQuantity: (input: unknown) => mockInvokeImport('set_track_item_quantity', { input })
+  }
+}));
 
 // Mock svelte context functions
 vi.mock('svelte', async () => {

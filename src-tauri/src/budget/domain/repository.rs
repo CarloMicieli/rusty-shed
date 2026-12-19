@@ -11,7 +11,7 @@ use async_trait::async_trait;
 #[async_trait]
 pub trait BudgetRepository: Send + Sync {
     /// Persist all pending events from the budget configuration aggregate.
-    async fn save(&mut self, config: BudgetConfiguration) -> Result<(), DomainError>;
+    async fn save(&mut self, config: &mut BudgetConfiguration) -> Result<(), DomainError>;
 
     /// Get the budget configuration (singleton), if one has been created.
     async fn get_config(&mut self) -> Result<Option<BudgetConfiguration>, DomainError>;
@@ -23,13 +23,13 @@ pub trait BudgetRepository: Send + Sync {
     async fn get_extra_budget_by_id(
         &mut self,
         id: &ExtraBudgetId,
-    ) -> Result<Option<ExtraBudgetEntry>, String>;
+    ) -> Result<Option<ExtraBudgetEntry>, DomainError>;
 
     /// Add a new extra budget entry.
-    async fn add_extra_budget(&mut self, entry: &ExtraBudgetEntry) -> Result<(), String>;
+    async fn add_extra_budget(&mut self, entry: &ExtraBudgetEntry) -> Result<(), DomainError>;
 
     /// Remove an extra budget entry.
-    async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), String>;
+    async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), DomainError>;
 
     /// Get monthly spending totals aggregated from collection purchases.
     ///
@@ -38,7 +38,7 @@ pub trait BudgetRepository: Send + Sync {
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i64)>, String>;
+    ) -> Result<Vec<(i32, i64)>, DomainError>;
 
     /// Get monthly spending totals for a range of years in a single query.
     ///
@@ -53,7 +53,7 @@ pub trait BudgetRepository: Send + Sync {
         start_year: i32,
         end_year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i32, i64)>, String>;
+    ) -> Result<Vec<(i32, i32, i64)>, DomainError>;
 
     /// Get quarterly spending broken down by rolling-stock category.
     ///
@@ -62,7 +62,7 @@ pub trait BudgetRepository: Send + Sync {
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, String, i64)>, String>;
+    ) -> Result<Vec<(i32, String, i64)>, DomainError>;
 }
 
 /// Extension trait for the Unit of Work to provide access to the budget repository.

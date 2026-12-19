@@ -88,7 +88,10 @@ pub trait CollectionRepository: Send + Sync {
     ) -> Result<(), DomainError>;
 
     /// Returns lifecycle stats (preordered / active / sold counts + financial aggregates).
-    async fn get_stats(&mut self) -> Result<CollectionStats, DomainError>;
+    async fn get_stats(
+        &mut self,
+        collection_id: &CollectionId,
+    ) -> Result<CollectionStats, DomainError>;
 
     /// Creates an `owned_rolling_stocks` row for every active collection item
     /// that references `railway_model_id`.

@@ -43,7 +43,7 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
                 if s.trim().is_empty() {
                     None
                 } else {
-                    Some(Url::parse(&s).map_err(|e| DomainError::Validation(e.to_string()))?)
+                    Some(Url::parse(&s).map_err(|e| DomainError::validation(e.to_string()))?)
                 }
             }
             None => None,
@@ -59,12 +59,18 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
             registered_company_name: row.registered_company_name,
             country_code: row.country_code,
             status: row.status,
+            website_url,
+            is_system_seeded: row.is_system_seeded != 0,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u8::try_from(row.version).map_err(|error| {
+                    DomainError::infrastructure(format!(
+                        "invalid manufacturer metadata version {}: {error}",
+                        row.version
+                    ))
+                })?,
                 created_at,
                 updated_at,
             },
-            website_url,
         })
     }
 }
@@ -226,7 +232,12 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
             registered_company_name: row.registered_company_name,
             country_code: row.country_code,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u8::try_from(row.version).map_err(|error| {
+                    DomainError::infrastructure(format!(
+                        "invalid railway company metadata version {}: {error}",
+                        row.version
+                    ))
+                })?,
                 created_at,
                 updated_at,
             },
@@ -362,6 +373,7 @@ mod tests {
                 created_at: utc_timestamp,
                 updated_at: utc_timestamp,
                 version: 0,
+                is_system_seeded: 0,
             };
 
             let domain = Manufacturer::try_from(row).expect("mapping should succeed");

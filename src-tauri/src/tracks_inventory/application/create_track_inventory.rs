@@ -22,6 +22,7 @@ impl CreateTrackInventoryUseCase {
     /// # Type Parameters
     /// * `U` - The type of the unit of work, which must implement `TracksInventoryUowExt` and be `Send`.
     /// * `P` - The type of the ID provider, which must implement `IdProvider<TrackInventoryId>`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P>(
         unit_of_work: &mut U,
         id_provider: P,
@@ -35,9 +36,9 @@ impl CreateTrackInventoryUseCase {
 
         let id = id_provider.next_id();
 
-        let aggregate = TrackInventory::new(id.clone(), input.name, input.description);
+        let mut aggregate = TrackInventory::new(id.clone(), input.name, input.description);
 
-        repo.save(aggregate).await.map(|_| id)
+        repo.save(&mut aggregate).await.map(|_| id)
     }
 }
 

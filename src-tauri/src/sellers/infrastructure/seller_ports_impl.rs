@@ -1,0 +1,246 @@
+use crate::core::domain::domain_error::DomainError;
+use crate::core::infrastructure::usage_queries::canonical_party_usage_count;
+use crate::sellers::application::ports::{SellerDeletionPort, SellerMergePort};
+use crate::sellers::domain::seller_id::SellerId;
+
+/// SQLite-backed implementation of the `SellerDeletionPort`.
+///
+/// Validates seller deletability by checking:
+/// 1. The seller exists in the database
+/// 2. The seller is not system-seeded (protected)
+/// 3. The seller has no active references in the system
+pub struct SqliteSellerDeletionPort<'conn> {
+    executor: &'conn mut sqlx::SqliteConnection,
+}
+
+impl<'conn> SqliteSellerDeletionPort<'conn> {
+    /// Constructs a new instance with the given database connection.
+    ///
+    /// # Arguments
+    ///
+    /// * `executor` - A mutable reference to a SQLite connection
+    pub fn new(executor: &'conn mut sqlx::SqliteConnection) -> Self {
+        Self { executor }
+    }
+}
+
+#[async_trait::async_trait]
+impl<'conn> SellerDeletionPort for SqliteSellerDeletionPort<'conn> {
+    async fn ensure_seller_deletable(&mut self, id: &SellerId) -> Result<(), DomainError> {
+        let is_seeded = sqlx::query_scalar::<_, i64>(
+            r#"SELECT is_system_seeded FROM sellers WHERE id = ?1 LIMIT 1"#,
+        )
+        .bind(id.as_ref())
+        .fetch_optional(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
+            resource: "Seller".to_string(),
+            identifier: id.to_string(),
+        })?;
+
+        if is_seeded != 0 {
+            return Err(DomainError::business_rule(
+                "Protected entity cannot be deleted".to_string(),
+            ));
+        }
+
+        let usage_count = canonical_party_usage_count(&mut *self.executor, id.as_ref())
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        if usage_count > 0 {
+            return Err(DomainError::business_rule(format!(
+                "Entity is still in use ({usage_count})"
+            )));
+        }
+
+        Ok(())
+    }
+}
+
+/// SQLite-backed implementation of the `SellerMergePort`.
+///
+/// Performs the complete merge operation:
+/// 1. Validates both sellers exist and are not protected
+/// 2. Relinks all purchase_infos seller and buyer references
+/// 3. Deletes the source seller
+pub struct SqliteSellerMergePort<'conn> {
+    executor: &'conn mut sqlx::SqliteConnection,
+}
+
+impl<'conn> SqliteSellerMergePort<'conn> {
+    /// Constructs a new instance with the given database connection.
+    ///
+    /// # Arguments
+    ///
+    /// * `executor` - A mutable reference to a SQLite connection
+    pub fn new(executor: &'conn mut sqlx::SqliteConnection) -> Self {
+        Self { executor }
+    }
+}
+
+#[async_trait::async_trait]
+impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
+    async fn merge_sellers(
+        &mut self,
+        source_id: &SellerId,
+        target_id: &SellerId,
+    ) -> Result<i64, DomainError> {
+        if source_id == target_id {
+            return Err(DomainError::business_rule(
+                "Source and target must be different".to_string(),
+            ));
+        }
+
+        let source_seeded = sqlx::query_scalar::<_, i64>(
+            r#"SELECT is_system_seeded FROM sellers WHERE id = ?1 LIMIT 1"#,
+        )
+        .bind(source_id.as_ref())
+        .fetch_optional(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
+            resource: "Seller".to_string(),
+            identifier: source_id.to_string(),
+        })?;
+
+        let target_seeded = sqlx::query_scalar::<_, i64>(
+            r#"SELECT is_system_seeded FROM sellers WHERE id = ?1 LIMIT 1"#,
+        )
+        .bind(target_id.as_ref())
+        .fetch_optional(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .ok_or_else(|| DomainError::NotFound {
+            id: crate::core::domain::ErrorId::generate(),
+            resource: "Seller".to_string(),
+            identifier: target_id.to_string(),
+        })?;
+
+        if source_seeded != 0 || target_seeded != 0 {
+            return Err(DomainError::business_rule(
+                "Protected entities cannot be merged".to_string(),
+            ));
+        }
+
+        let seller_relinked = sqlx::query(
+            r#"
+            UPDATE purchase_infos
+            SET seller_id = ?2
+            WHERE seller_id = ?1
+            "#,
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected() as i64;
+
+        let buyer_relinked = sqlx::query(
+            r#"
+            UPDATE purchase_infos
+            SET buyer_id = ?2
+            WHERE buyer_id = ?1
+            "#,
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected() as i64;
+
+        let deleted = sqlx::query(
+            r#"
+            DELETE FROM sellers
+            WHERE id = ?1
+            "#,
+        )
+        .bind(source_id.as_ref())
+        .execute(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected();
+
+        if deleted == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "Seller".to_string(),
+                identifier: source_id.to_string(),
+            });
+        }
+
+        Ok(seller_relinked + buyer_relinked)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::SqlitePool;
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_seller.sql")
+    )]
+    async fn sqlite_deletion_port_rejects_seeded_seller(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("Failed to acquire connection");
+        let mut port = SqliteSellerDeletionPort::new(&mut conn);
+
+        // The test_seller.sql fixture includes a system-seeded seller
+        let seeded_id = SellerId::try_from("trn:seller:model-train-shop").unwrap();
+        let result = port.ensure_seller_deletable(&seeded_id).await;
+
+        assert!(result.is_err());
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Protected entity cannot be deleted")
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_seller.sql")
+    )]
+    async fn sqlite_deletion_port_rejects_nonexistent_seller(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("Failed to acquire connection");
+        let mut port = SqliteSellerDeletionPort::new(&mut conn);
+
+        let nonexistent_id = SellerId::try_from("trn:seller:nonexistent").unwrap();
+        let result = port.ensure_seller_deletable(&nonexistent_id).await;
+
+        assert!(result.is_err());
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Resource not found")
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_seller.sql")
+    )]
+    async fn sqlite_merge_port_rejects_same_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("Failed to acquire connection");
+        let mut port = SqliteSellerMergePort::new(&mut conn);
+
+        let seller_id = SellerId::try_from("trn:seller:model-train-shop").unwrap();
+        let result = port.merge_sellers(&seller_id, &seller_id).await;
+
+        assert!(result.is_err());
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Source and target must be different")
+        );
+    }
+}

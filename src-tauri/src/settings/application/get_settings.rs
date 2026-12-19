@@ -1,9 +1,8 @@
+use crate::settings::application::ports::SettingsPort;
 use crate::settings::domain::user_settings::UserSettings;
-use crate::settings::infrastructure::{SettingsRepository, StoreSettingsRepository};
-use tauri::AppHandle;
 
 /// Get current user settings
-pub fn get_settings(app: &AppHandle) -> Result<UserSettings, String> {
-    let repository = StoreSettingsRepository::new();
-    repository.load(app)
+#[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_settings<P: SettingsPort>(port: P) -> Result<UserSettings, String> {
+    port.load().await
 }

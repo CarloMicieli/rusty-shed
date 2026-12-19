@@ -47,6 +47,21 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         }
     }
 
+    fn ensure_affected(
+        affected: u64,
+        resource: &str,
+        identifier: String,
+    ) -> Result<(), DomainError> {
+        if affected == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: resource.to_string(),
+                identifier,
+            });
+        }
+        Ok(())
+    }
+
     fn map_price_update(
         desired_price: &Option<Option<crate::core::domain::MonetaryAmount>>,
     ) -> database::PriceUpdate {
@@ -78,23 +93,39 @@ impl<'conn> SqliteWishlistRepository<'conn> {
             return Ok(totals);
         };
 
-        for pair in raw.split('|') {
-            let mut parts = pair.splitn(2, ':');
-            let currency_code = parts.next().unwrap_or_default();
-            let amount_str = parts.next().unwrap_or_default();
+        if raw.trim().is_empty() {
+            return Err(DomainError::validation(
+                "Serialized wishlist totals must not be empty".to_string(),
+            ));
+        }
 
-            if currency_code.is_empty() || amount_str.is_empty() {
-                continue;
+        for pair in raw.split('|') {
+            let mut parts = pair.split(':');
+            let currency_code = parts.next().unwrap_or_default().trim();
+            let amount_str = parts.next().unwrap_or_default().trim();
+            if parts.next().is_some() || currency_code.is_empty() || amount_str.is_empty() {
+                return Err(DomainError::validation(
+                    "Malformed serialized wishlist total".to_string(),
+                ));
             }
 
             let amount = amount_str
                 .parse::<i64>()
-                .map_err(|e| DomainError::Validation(e.to_string()))?;
+                .map_err(|e| DomainError::validation(e.to_string()))?;
+            if amount < 0 {
+                return Err(DomainError::validation(
+                    "Wishlist totals must not be negative".to_string(),
+                ));
+            }
 
             let currency = Currency::from_code(currency_code)
-                .map_err(|e| DomainError::Validation(e.to_string()))?;
+                .map_err(|e| DomainError::validation(e.to_string()))?;
 
-            totals.insert(currency, amount);
+            if totals.insert(currency, amount).is_some() {
+                return Err(DomainError::validation(
+                    "Duplicate currency in serialized wishlist totals".to_string(),
+                ));
+            }
         }
 
         Ok(totals)
@@ -141,9 +172,17 @@ impl<'conn> SqliteWishlistRepository<'conn> {
                 status,
                 desired_price,
                 added_date,
+                notes,
             } => {
-                self.apply_item_updated_event(item_id, priority, status, desired_price, *added_date)
-                    .await
+                self.apply_item_updated_event(
+                    item_id,
+                    priority,
+                    status,
+                    desired_price,
+                    *added_date,
+                    notes,
+                )
+                .await
             }
         }
     }
@@ -162,6 +201,7 @@ impl<'conn> SqliteWishlistRepository<'conn> {
 
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Wishlist".to_string(),
                 identifier: wishlist_id.to_string(),
             });
@@ -181,6 +221,7 @@ impl<'conn> SqliteWishlistRepository<'conn> {
             .with_domain_context("Error renaming wishlist from event")?;
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Wishlist".to_string(),
                 identifier: wishlist_id.to_string(),
             });
@@ -196,12 +237,10 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         let affected = database::mark_item_purchased(&mut *self.executor, item_id, purchased_price)
             .await
             .with_domain_context("Error marking wishlist item as purchased")?;
-        if affected == 0 {
-            return Err(DomainError::NotFound {
-                resource: "WishlistItem".to_string(),
-                identifier: item_id.to_string(),
-            });
-        }
+        Self::ensure_affected(affected, "WishlistItem", item_id.to_string())?;
+        database::touch_wishlist_updated_at_for_item(&mut *self.executor, item_id)
+            .await
+            .with_domain_context("Error updating wishlist timestamp after item purchase")?;
         Ok(())
     }
 
@@ -221,6 +260,7 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         status: &Option<WishlistStatus>,
         desired_price: &Option<Option<crate::core::domain::MonetaryAmount>>,
         added_date: Option<chrono::NaiveDate>,
+        notes: &Option<Option<String>>,
     ) -> Result<(), DomainError> {
         let priority_str = priority
             .as_ref()
@@ -235,16 +275,15 @@ impl<'conn> SqliteWishlistRepository<'conn> {
             status_str,
             price,
             added_date,
+            notes.clone(),
         )
         .await
         .with_domain_context("Error updating wishlist item fields")?;
 
-        if affected == 0 {
-            return Err(DomainError::NotFound {
-                resource: "WishlistItem".to_string(),
-                identifier: item_id.to_string(),
-            });
-        }
+        Self::ensure_affected(affected, "WishlistItem", item_id.to_string())?;
+        database::touch_wishlist_updated_at_for_item(&mut *self.executor, item_id)
+            .await
+            .with_domain_context("Error updating wishlist timestamp after item update")?;
 
         Ok(())
     }
@@ -256,13 +295,15 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         context: &str,
     ) -> Result<(), DomainError> {
         if is_default {
-            database::set_default_wishlist(&mut *self.executor, wishlist_id)
+            let affected = database::set_default_wishlist(&mut *self.executor, wishlist_id)
                 .await
                 .with_domain_context(format!("Error setting default wishlist from {context}"))?;
+            Self::ensure_affected(affected, "Wishlist", wishlist_id.to_string())?;
         } else {
-            database::unset_default_wishlist(&mut *self.executor, wishlist_id)
+            let affected = database::unset_default_wishlist(&mut *self.executor, wishlist_id)
                 .await
                 .with_domain_context(format!("Error unsetting default wishlist from {context}"))?;
+            Self::ensure_affected(affected, "Wishlist", wishlist_id.to_string())?;
         }
 
         Ok(())
@@ -277,20 +318,21 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .await
             .with_domain_context("Error finding wishlist by id")?;
 
-        if wishlist_row.is_none() {
-            return Ok(None);
-        }
+        let wishlist_row = match wishlist_row {
+            Some(row) => row,
+            None => return Ok(None),
+        };
 
         let wishlist_item_rows = database::find_wishlist_items_by_id(&mut *self.executor, id)
             .await
             .with_domain_context("Error finding wishlist items by wishlist id")?;
 
-        let mut wishlist = Wishlist::try_from(wishlist_row.unwrap())
-            .map_err(|e: AnyhowError| DomainError::Validation(e.to_string()))?;
+        let mut wishlist = Wishlist::try_from(wishlist_row)
+            .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
 
         for item_row in wishlist_item_rows {
             let item = WishlistItem::try_from(item_row)
-                .map_err(|e: AnyhowError| DomainError::Validation(e.to_string()))?;
+                .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
             wishlist.add_item(item);
         }
 
@@ -311,7 +353,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
 
         for row in rows {
             let wishlist_id = WishlistId::try_from(row.wishlist_id.as_str())
-                .map_err(|e| DomainError::Validation(e.to_string()))?;
+                .map_err(|e| DomainError::validation(e.to_string()))?;
 
             previews.push(WishlistPreview {
                 id: wishlist_id,
@@ -358,22 +400,24 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
         Ok(())
     }
 
-    async fn save_wishlist(&mut self, wishlist: &Wishlist) -> Result<(), DomainError> {
+    async fn save_wishlist(&mut self, wishlist: &mut Wishlist) -> Result<(), DomainError> {
         let exists = database::wishlist_exists(&mut *self.executor, &wishlist.id)
             .await
             .with_domain_context("Error checking wishlist existence")?;
 
         if !exists {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Wishlist".to_string(),
                 identifier: wishlist.id.to_string(),
             });
         }
 
-        // Process emitted events from aggregate
-        for ev in &wishlist.pending_events {
+        let pending_events = wishlist.pending_events.clone();
+        for ev in &pending_events {
             self.handle_event(&wishlist.id, ev).await?;
         }
+        wishlist.drain_events();
 
         Ok(())
     }
@@ -384,6 +428,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .with_domain_context("Error renaming wishlist")?;
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Wishlist".to_string(),
                 identifier: id.to_string(),
             });
@@ -397,6 +442,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .with_domain_context("Error deleting wishlist")?;
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "Wishlist".to_string(),
                 identifier: id.to_string(),
             });
@@ -405,9 +451,10 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
     }
 
     async fn set_default_wishlist(&mut self, id: &WishlistId) -> Result<(), DomainError> {
-        database::set_default_wishlist(&mut *self.executor, id)
+        let affected = database::set_default_wishlist(&mut *self.executor, id)
             .await
             .with_domain_context("Error setting default wishlist")?;
+        Self::ensure_affected(affected, "Wishlist", id.to_string())?;
         Ok(())
     }
 
@@ -467,6 +514,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .with_domain_context("Error deleting wishlist item")?;
         if affected == 0 {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "WishlistItem".to_string(),
                 identifier: item_id.to_string(),
             });
@@ -489,13 +537,14 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
 
         let Some(source_wishlist_id) = source_wishlist_id else {
             return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "WishlistItem".to_string(),
                 identifier: item_id.to_string(),
             });
         };
 
         let source_wishlist = WishlistId::try_from(source_wishlist_id.as_str())
-            .map_err(|e| DomainError::Validation(e.to_string()))?;
+            .map_err(|e| DomainError::validation(e.to_string()))?;
 
         database::touch_wishlist_updated_at(&mut *self.executor, &source_wishlist)
             .await
@@ -530,6 +579,7 @@ mod tests {
     use crate::core::domain::MonetaryAmount;
     use crate::wishlist::domain::wishlist_event::WishlistEvent;
     use crate::wishlist::domain::wishlist_id::WishlistId;
+    use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
     use crate::wishlist::domain::wishlist_priority::WishlistPriority;
     use crate::wishlist::domain::wishlist_status::WishlistStatus;
     use anyhow::Result;
@@ -698,10 +748,11 @@ mod tests {
             status: None,              // unchanged
             desired_price: Some(None), // clear
             added_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 6, 1).unwrap()),
+            notes: None,
         };
         wishlist.pending_events.push(event);
 
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
 
         // Re-read and verify changed columns
         let updated = repo
@@ -754,10 +805,11 @@ mod tests {
             status: Some(WishlistStatus::OnOrder),
             desired_price: None, // unchanged — price stays 12345 EUR
             added_date: None,
+            notes: None,
         };
         wishlist.pending_events.push(event);
 
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
 
         let updated = repo
             .find_by_id(&wishlist_id)
@@ -806,7 +858,7 @@ mod tests {
             .pending_events
             .push(WishlistEvent::MarkedDefault { is_default: true });
 
-        repo.save_wishlist(&wishlist).await?;
+        repo.save_wishlist(&mut wishlist).await?;
 
         let updated_first = repo
             .find_by_id(&first_id)
@@ -959,6 +1011,14 @@ mod tests {
             .find(|i| i.id == item_id)
             .expect("item exists");
         assert_eq!(item.status, WishlistStatus::Purchased);
+        assert_eq!(
+            item.purchased_price.as_ref().map(|price| price.amount),
+            Some(20000)
+        );
+        assert_eq!(
+            item.purchased_price.as_ref().map(|price| price.currency),
+            Some(Currency::EUR)
+        );
 
         Ok(())
     }
@@ -1044,6 +1104,7 @@ mod tests {
                 status: Some(WishlistStatus::OnOrder),
                 desired_price: Some(Some(MonetaryAmount::new(30000, Currency::USD))),
                 added_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid date")),
+                notes: None,
             },
         )
         .await?;
@@ -1066,5 +1127,118 @@ mod tests {
         );
 
         Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn save_wishlist_clears_events_and_second_save_does_not_replay(
+        conn: SqlitePool,
+    ) -> Result<()> {
+        let wishlist_id =
+            WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
+        let mut repo = unit_of_work.wishlist_repository();
+        let mut wishlist = repo
+            .find_by_id(&wishlist_id)
+            .await?
+            .expect("wishlist exists");
+        wishlist.drain_events();
+
+        let mut added_item = wishlist.items.first().cloned().expect("fixture item");
+        added_item.id =
+            WishlistItemId::try_from("trn:wishlist-item:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
+        wishlist
+            .pending_events
+            .push(WishlistEvent::ItemAdded { item: added_item });
+
+        repo.save_wishlist(&mut wishlist).await?;
+        assert!(wishlist.pending_events.is_empty());
+        repo.save_wishlist(&mut wishlist).await?;
+        assert!(wishlist.pending_events.is_empty());
+
+        drop(repo);
+        unit_of_work.commit().await?;
+
+        let mut connection = conn.acquire().await?;
+        let mut repo = SqliteWishlistRepository::new(&mut connection);
+        let reloaded = repo
+            .find_by_id(&wishlist_id)
+            .await?
+            .expect("wishlist exists");
+        assert_eq!(reloaded.items.len(), 2);
+
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn failed_save_preserves_pending_events(conn: SqlitePool) -> Result<()> {
+        let wishlist_id =
+            WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
+        let missing_item =
+            WishlistItemId::try_from("trn:wishlist-item:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
+        let mut repo = unit_of_work.wishlist_repository();
+        let mut wishlist = repo
+            .find_by_id(&wishlist_id)
+            .await?
+            .expect("wishlist exists");
+        wishlist.drain_events();
+        wishlist.pending_events.push(WishlistEvent::ItemUpdated {
+            item_id: missing_item,
+            priority: Some(WishlistPriority::High),
+            status: None,
+            desired_price: None,
+            added_date: None,
+            notes: None,
+        });
+
+        let result = repo.save_wishlist(&mut wishlist).await;
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+        assert_eq!(wishlist.pending_events.len(), 1);
+
+        Ok(())
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn set_default_wishlist_missing_target_returns_not_found(conn: SqlitePool) -> Result<()> {
+        let missing = WishlistId::try_from("trn:wishlist:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
+        let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
+        let mut repo = unit_of_work.wishlist_repository();
+
+        let error = repo
+            .set_default_wishlist(&missing)
+            .await
+            .expect_err("missing wishlist should fail");
+        assert!(matches!(error, DomainError::NotFound { .. }));
+
+        Ok(())
+    }
+
+    #[test]
+    fn parse_totals_rejects_malformed_entries() {
+        for raw in [
+            Some(""),
+            Some("EUR"),
+            Some(":100"),
+            Some("EUR:"),
+            Some("EUR:100:extra"),
+            Some("ZZZ:100"),
+            Some("EUR:not-a-number"),
+            Some("EUR:-1"),
+            Some("EUR:100|EUR:200"),
+        ] {
+            let result = SqliteWishlistRepository::parse_totals_by_currency(raw);
+            assert!(
+                matches!(result, Err(DomainError::Validation { .. })),
+                "{raw:?}"
+            );
+        }
     }
 }

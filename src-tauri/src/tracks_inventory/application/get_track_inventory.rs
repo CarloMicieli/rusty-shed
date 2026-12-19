@@ -19,6 +19,7 @@ impl GetTrackInventoryQuery {
     ///
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `TracksInventoryUowExt`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         id: &TrackInventoryId,
@@ -31,6 +32,7 @@ impl GetTrackInventoryQuery {
             .find_view_by_id(id)
             .await?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "TrackInventory".to_string(),
                 identifier: id.to_string(),
             })

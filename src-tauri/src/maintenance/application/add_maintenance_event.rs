@@ -40,6 +40,7 @@ impl AddMaintenanceEvent {
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `MaintenanceUowExt` and `Send`.
     /// - `P`: Identifier provider type implementing `IdProvider<MaintenanceEventId>`.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P>(
         unit_of_work: &mut U,
         id_provider: P,
@@ -54,6 +55,7 @@ impl AddMaintenanceEvent {
             .find_by_id(&input.maintenance_card_id)
             .await?
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "MaintenanceCard".to_string(),
                 identifier: input.maintenance_card_id.to_string(),
             })?;
@@ -63,7 +65,7 @@ impl AddMaintenanceEvent {
             .as_ref()
             .trim_start_matches("trn:maintenance-event:");
         let id =
-            Uuid::parse_str(event_uuid_str).map_err(|e| DomainError::Validation(e.to_string()))?;
+            Uuid::parse_str(event_uuid_str).map_err(|e| DomainError::validation(e.to_string()))?;
 
         card.record_maintenance(
             id,
@@ -162,7 +164,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(DomainError::NotFound { resource, identifier })
+            Err(DomainError::NotFound { resource, identifier, .. })
                 if resource == "MaintenanceCard" && identifier == card_id.to_string()
         ));
     }

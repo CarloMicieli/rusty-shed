@@ -75,5 +75,5 @@ VALUES (
 
 INSERT INTO maintenance_events (id, maintenance_card_id, date_performed, maintenance_type, notes)
 VALUES
-  ('trn:maintenance-event:fc82c5f0-6a42-4302-bb41-22a6e67868a0', 'trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2', '2025-01-01', 'inspection', 'Initial inspection'),
-  ('trn:maintenance-event:ad4f1aa7-1142-43eb-afb4-cb56871ac29d', 'trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2', '2025-03-01', 'oil_change', 'Changed oil');
+  ('trn:maintenance-event:fc82c5f0-6a42-4302-bb41-22a6e67868a0', 'trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2', '2025-01-01', 'GENERAL_INSPECTION', 'Initial inspection'),
+  ('trn:maintenance-event:ad4f1aa7-1142-43eb-afb4-cb56871ac29d', 'trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2', '2025-03-01', 'LUBRICATION', 'Changed oil');

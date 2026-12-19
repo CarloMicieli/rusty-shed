@@ -8,6 +8,9 @@ use crate::sellers::application::merge_seller::MergeSeller;
 use crate::sellers::application::seller_view::SellerView;
 use crate::sellers::application::update_seller::{UpdateSellerInput, UpdateSellerUseCase};
 use crate::sellers::domain::seller_id::SellerId;
+use crate::sellers::infrastructure::seller_ports_impl::{
+    SqliteSellerDeletionPort, SqliteSellerMergePort,
+};
 use crate::sellers::interface::{CreateSellerPayload, Seller, UpdateSellerPayload};
 use crate::state::AppState;
 use garde::Validate;
@@ -24,17 +27,11 @@ pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, Comm
 
     for seller in &mut sellers {
         let mut repo = unit_of_work.sellers_repository();
-        let (_, is_seeded) = repo
-            .find_seeded_and_name(&seller.id)
-            .await
-            .map_err(CommandError::from)?
-            .unwrap_or_default();
         let usage_count = repo
             .find_usage_count(&seller.id)
             .await
             .map_err(CommandError::from)?;
         drop(repo);
-        seller.is_system_seeded = is_seeded;
         seller.usage_count = usage_count;
     }
 
@@ -57,6 +54,7 @@ pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, Comm
 /// - `Ok(Vec<Seller>)` when retrieval succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_sellers(
     state: tauri::State<'_, AppState>,
@@ -79,17 +77,11 @@ pub async fn get_seller_by_id_inner(
     let mut result = result;
     if let Some(seller) = result.as_mut() {
         let mut repo = unit_of_work.sellers_repository();
-        let (_, is_seeded) = repo
-            .find_seeded_and_name(&seller.id)
-            .await
-            .map_err(CommandError::from)?
-            .unwrap_or_default();
         let usage_count = repo
             .find_usage_count(&seller.id)
             .await
             .map_err(CommandError::from)?;
         drop(repo);
-        seller.is_system_seeded = is_seeded;
         seller.usage_count = usage_count;
     }
 
@@ -114,6 +106,7 @@ pub async fn get_seller_by_id_inner(
 /// - `Ok(None)` when no matching row is found
 /// - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_seller_by_id(
     state: tauri::State<'_, AppState>,
@@ -169,6 +162,7 @@ pub async fn create_seller_inner(
 /// - `Ok(Seller)` when creation succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn create_seller(
     state: tauri::State<'_, AppState>,
@@ -192,14 +186,16 @@ pub async fn update_seller_inner(
 
     let (current_name, is_system_seeded) = {
         let mut repo = unit_of_work.sellers_repository();
-        repo.find_seeded_and_name(&seller_id)
+        let seller = repo
+            .get(&seller_id)
             .await
             .map_err(CommandError::from)?
-            .ok_or_else(|| CommandError::NotFound(format!("Seller '{}' not found", seller_id)))?
+            .ok_or_else(|| CommandError::not_found(format!("Seller '{}' not found", seller_id)))?;
+        (seller.name, seller.is_system_seeded)
     };
 
     if is_system_seeded && current_name.trim() != payload.name.trim() {
-        return Err(CommandError::BusinessRule(
+        return Err(CommandError::business_rule(
             "System-seeded seller names cannot be edited".to_string(),
         ));
     }
@@ -230,6 +226,7 @@ pub async fn update_seller_inner(
 /// - `Ok(Seller)` when the update succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn update_seller(
     state: tauri::State<'_, AppState>,
@@ -247,7 +244,10 @@ pub async fn delete_seller_inner(state: &AppState, id: SellerId) -> Result<(), C
             .acquire()
             .await
             .map_err(CommandError::from)?;
-        DeleteSellerWithLock::ensure_deletable(&mut conn, &id)
+        let deletion_port = SqliteSellerDeletionPort::new(&mut conn);
+        let mut use_case = DeleteSellerWithLock::new(deletion_port);
+        use_case
+            .ensure_deletable(&id)
             .await
             .map_err(CommandError::from)?;
     }
@@ -278,6 +278,7 @@ pub async fn delete_seller_inner(state: &AppState, id: SellerId) -> Result<(), C
 /// - `Ok(())` when the deletion succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn delete_seller(
     state: tauri::State<'_, AppState>,
@@ -307,7 +308,10 @@ pub async fn merge_sellers_inner(
 ) -> Result<SellerMergeResult, CommandError> {
     let mut tx = state.db_pool().begin().await.map_err(CommandError::from)?;
 
-    let relinked_count = MergeSeller::execute(&mut tx, &args.source_id, &args.target_id)
+    let merge_port = SqliteSellerMergePort::new(&mut tx);
+    let mut use_case = MergeSeller::new(merge_port);
+    let relinked_count = use_case
+        .execute(&args.source_id, &args.target_id)
         .await
         .map_err(CommandError::from)?;
 
@@ -321,6 +325,7 @@ pub async fn merge_sellers_inner(
 }
 
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn merge_sellers(
     state: tauri::State<'_, AppState>,
@@ -363,7 +368,7 @@ mod tests {
         let state = app_state(pool);
         let result = create_seller_inner(&state, minimal_payload("")).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -378,7 +383,7 @@ mod tests {
         };
         let result = create_seller_inner(&state, payload).await;
         assert!(
-            matches!(result, Err(CommandError::ValidationError(_))),
+            matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
         );
@@ -393,7 +398,7 @@ mod tests {
         };
         let result = create_seller_inner(&state, payload).await;
         assert!(
-            !matches!(result, Err(CommandError::ValidationError(_))),
+            !matches!(result, Err(CommandError::ValidationError { .. })),
             "Did not expect ValidationError, got: {:?}",
             result
         );
@@ -440,7 +445,7 @@ mod tests {
         .await;
 
         assert!(
-            matches!(result, Err(CommandError::BusinessRule(_))),
+            matches!(result, Err(CommandError::BusinessRule { .. })),
             "Expected BusinessRule, got: {:?}",
             result
         );
@@ -526,7 +531,7 @@ mod tests {
 
         let result = delete_seller_inner(&state, missing_id).await;
         assert!(
-            matches!(result, Err(CommandError::NotFound(_))),
+            matches!(result, Err(CommandError::NotFound { .. })),
             "Expected NotFound, got: {:?}",
             result
         );
@@ -781,7 +786,7 @@ mod tests {
         let result = merge_sellers_inner(&state, merge_args(shared_id, shared_id)).await;
 
         assert!(
-            matches!(result, Err(CommandError::BusinessRule(_))),
+            matches!(result, Err(CommandError::BusinessRule { .. })),
             "Expected BusinessRule, got: {:?}",
             result
         );
@@ -800,7 +805,7 @@ mod tests {
         let result = merge_sellers_inner(&state, merge_args(source_id, target_id)).await;
 
         assert!(
-            matches!(result, Err(CommandError::NotFound(_))),
+            matches!(result, Err(CommandError::NotFound { .. })),
             "Expected NotFound, got: {:?}",
             result
         );
@@ -819,7 +824,7 @@ mod tests {
         let result = merge_sellers_inner(&state, merge_args(source_id, target_id)).await;
 
         assert!(
-            matches!(result, Err(CommandError::NotFound(_))),
+            matches!(result, Err(CommandError::NotFound { .. })),
             "Expected NotFound, got: {:?}",
             result
         );
@@ -841,7 +846,7 @@ mod tests {
         let result = merge_sellers_inner(&state, merge_args(source_id, target_id)).await;
 
         assert!(
-            matches!(result, Err(CommandError::BusinessRule(_))),
+            matches!(result, Err(CommandError::BusinessRule { .. })),
             "Expected BusinessRule, got: {:?}",
             result
         );

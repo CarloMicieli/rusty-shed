@@ -108,7 +108,7 @@ describe('User Story 4: Consistent Feature Identity', () => {
 
   describe('T056: Configuration Consolidation', () => {
     it('NAVIGATION_ITEMS config uses correct icons per spec', () => {
-      // Verify config has all 9 items (4 primary + 5 secondary)
+      // Verify config has all 9 items (3 primary + 6 secondary)
       expect(NAVIGATION_ITEMS).toHaveLength(9);
 
       // Verify each item has required properties
@@ -125,9 +125,9 @@ describe('User Story 4: Consistent Feature Identity', () => {
   describe('T057: Single Source of Truth', () => {
     it('all components reference shared config (no hardcoded navigation data)', () => {
       // Verify PRIMARY_ITEMS is derived from NAVIGATION_ITEMS
-      expect(PRIMARY_ITEMS).toHaveLength(4); // Exactly 4 primary items
-      expect(SECONDARY_ITEMS).toHaveLength(5); // Exactly 5 secondary items
-      expect(NAVIGATION_ITEMS).toHaveLength(9); // 4 + 5 (no duplicates)
+      expect(PRIMARY_ITEMS).toHaveLength(3); // Exactly 3 primary items
+      expect(SECONDARY_ITEMS).toHaveLength(6); // Exactly 6 secondary items
+      expect(NAVIGATION_ITEMS).toHaveLength(9); // 3 + 6 (no duplicates)
 
       const totalFeatures = PRIMARY_ITEMS.length + SECONDARY_ITEMS.length;
       expect(totalFeatures).toBe(NAVIGATION_ITEMS.length);

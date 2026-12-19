@@ -6,86 +6,66 @@
   import { getContext, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { Heart, ShoppingBag, RefreshCw, House, Wrench, Wallet, Train } from 'lucide-svelte';
+  import Heart from '@lucide/svelte/icons/heart';
+  import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import House from '@lucide/svelte/icons/house';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import * as m from '$lib/paraglide/messages.js';
   import { Button, Card, CardContent, Skeleton } from '$lib/components';
-
-  // Components
   import PageHeader from '$lib/components/PageHeader.svelte';
-  import StatsCard from '$lib/components/StatsCard.svelte';
-  import QuickActionButtons, { type QuickAction } from '$lib/components/QuickActionButtons.svelte';
-  import { DashboardCharts, PurchaseGroupCard } from '$lib/features/dashboard';
-
-  // Refactored Components
-  import DashboardAction from '$lib/features/dashboard/components/DashboardAction.svelte';
-  import DashboardSectionHeader from '$lib/features/dashboard/components/DashboardSectionHeader.svelte';
-
-  // Contexts
+  import AttentionList from '$lib/features/dashboard/components/AttentionList.svelte';
+  import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
+  import LatestArrivals from '$lib/features/dashboard/components/LatestArrivals.svelte';
+  import { attentionItems, latestArrivals, ownedItems } from '$lib/features/dashboard/home-items';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+
+  const ARRIVALS_SHOWN = 4;
+  const ATTENTION_SHOWN = 5;
 
   const dashboard = getDashboardContext();
   const wishlistService = getWishlistContext();
   const openAcquisitionDrawer = getContext<() => void>('openAcquisitionDrawer');
   const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
-  const openLogMaintenanceDrawer = getContext<() => void>('openLogMaintenanceDrawer');
-  const totals = $derived(dashboard.data?.totals ?? null);
-  const purchaseGroups = $derived(dashboard.data?.purchaseGroups ?? []);
-  const currencyCode = $derived(dashboard.budgetData?.currency ?? 'EUR');
-
-  const stats = $derived(byStats(totals));
-  const statIcons = [Wallet, Train, Wrench] as const;
-
-  // Check if budget is configured by checking if remainingPercentage is not null
-  const hasBudget = $derived(
-    dashboard.budgetData?.remainingPercentage !== null &&
-      dashboard.budgetData?.remainingPercentage !== undefined
+  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
+    'openLogMaintenanceDrawer'
   );
 
-  const budgetChartData = $derived.by(() => {
-    const budgetData = dashboard.budgetData;
-    if (!budgetData) return undefined;
+  const items = $derived(collectionState.rawItems);
+  const isLoading = $derived(
+    dashboard.isLoading || (collectionState.isLoading && items.length === 0)
+  );
+  const arrivals = $derived(latestArrivals(items, ARRIVALS_SHOWN));
+  const attention = $derived(attentionItems(items, dashboard.dueMaintenance));
+  const hiddenServices = $derived(
+    attention.slice(ATTENTION_SHOWN).some((item) => item.kind === 'service')
+  );
 
-    // Always include monthly spending data, but only include budget percentage if configured
-    return {
-      budget:
-        budgetData.remainingPercentage !== null ? budgetData.remainingPercentage / 100 : undefined,
-      monthlySpending: budgetData.monthlySpending.map((p) => ({
-        month: p.month - 1,
-        amount: Number(p.amount) / 100
-      }))
-    };
+  const glance = $derived.by(() => {
+    const budget = dashboard.budgetData;
+    const format = regionalManager.formatCurrencyWith.bind(regionalManager);
+    const rows: { label: string; value: string; note?: string }[] = [
+      { label: m.home_models(), value: String(ownedItems(items).length) }
+    ];
+    if (budget?.remainingAmount != null) {
+      rows.push({
+        label: m.home_budget_left(),
+        value: format(budget.remainingAmount, budget.currency),
+        note:
+          budget.totalAvailable == null
+            ? undefined
+            : m.home_budget_of({ amount: format(budget.totalAvailable, budget.currency) })
+      });
+    }
+    return rows;
   });
 
-  const actions = $derived<QuickAction[]>([
-    {
-      id: 'add-railway-model',
-      label: m.dashboard_action_new_acquisition(),
-      icon: ShoppingBag,
-      onClick: () => openAcquisitionDrawer()
-    },
-    {
-      id: 'add-wishlist-item',
-      label: m.actions_add_wishlist_item(),
-      icon: Heart,
-      onClick: () => {
-        if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
-        openWishlistDrawer();
-      }
-    },
-    {
-      id: 'log-maintenance',
-      label: m.actions_log_maintenance(),
-      icon: Wrench,
-      onClick: () => openLogMaintenanceDrawer()
-    }
-  ]);
-
-  const statSkeletonKeys = ['stat-total', 'stat-rolling-stock', 'stat-maintenance'] as const;
-  const acquisitionSkeletonKeys = ['acq-1', 'acq-2'] as const;
-
   onMount(() => {
+    void dashboard.loadDueMaintenance();
+
     if (dashboardInitInFlight) return;
 
     if (dashboard.data !== null || dashboard.isLoading) return;
@@ -95,42 +75,17 @@
     });
   });
 
-  // Helpers
-  function formatMoney(amount?: { amount: number; currency: string } | null) {
-    if (!amount) return '—';
-    return regionalManager.formatCurrencyWith(amount.amount, amount.currency);
+  function handleAddWishlistItem() {
+    if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
+    openWishlistDrawer();
   }
 
-  function byStats(data: typeof totals) {
-    return [
-      {
-        label: m.stats_total_collection_value(),
-        value: formatMoney(data?.totalValue ?? null),
-        trend: 'neutral' as const,
-        trendValue: ''
-      },
-      {
-        label: m.stats_rolling_stocks(),
-        value: `${data?.collectionItems ?? 0}`,
-        trend: 'neutral' as const,
-        trendValue: ''
-      },
-      {
-        label: m.stats_maintenance_alerts(),
-        value: `${data?.maintenanceDue ?? 0}`,
-        trend: (data?.maintenanceDue ?? 0) > 0 ? ('down' as const) : ('neutral' as const),
-        trendValue:
-          (data?.maintenanceDue ?? 0) > 0 ? `${data?.maintenanceDue} ${m.dashboard_due()}` : '—'
-      }
-    ];
-  }
-
-  const handleModelClick = (collectionItemId: string) =>
-    goto(resolve(`/collection/${collectionItemId.split(':').pop()}`));
+  const linkClass =
+    'text-sm font-medium text-[color:var(--primary-text,var(--primary))] hover:underline';
 </script>
 
 <svelte:head>
-  <title>{m.app_name()} | {m.app_dashboard()}</title>
+  <title>{m.app_name()} | {m.app_home()}</title>
 </svelte:head>
 
 {#if dashboard.error}
@@ -159,99 +114,98 @@
         subtitle={m.dashboard_subtitle()}
         description={m.dashboard_description()}
       />
+      <!-- Smaller screens have these under Add in the bottom bar -->
+      <div class="mt-4 hidden flex-wrap gap-2 lg:flex">
+        <Button onclick={() => openAcquisitionDrawer()}>
+          <ShoppingBag aria-hidden="true" />
+          {m.dashboard_action_new_acquisition()}
+        </Button>
+        <Button variant="outline" onclick={handleAddWishlistItem}>
+          <Heart aria-hidden="true" />
+          {m.actions_add_wishlist_item()}
+        </Button>
+        <Button variant="outline" onclick={() => openLogMaintenanceDrawer()}>
+          <Wrench aria-hidden="true" />
+          {m.actions_log_maintenance()}
+        </Button>
+      </div>
     </div>
 
-    <div class="w-full max-w-none space-y-8">
-      <section>
-        <DashboardSectionHeader
-          title={m.dashboard_yard_statistics()}
-          badgeValue={totals?.maintenanceDue}
-        />
+    <div class="w-full max-w-none space-y-10">
+      {#if isLoading}
+        <Skeleton class="h-16 w-56" />
+      {:else}
+        <CollectionValue value={collectionState.collection?.totalValue ?? null} />
+      {/if}
 
-        <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {#if dashboard.isLoading}
-            {#each statSkeletonKeys as key (key)}
-              <Skeleton class="h-28 w-full" />
-            {/each}
-          {:else}
-            {#each stats as stat, i (stat.label)}
-              <StatsCard {stat} icon={statIcons[i]} />
-            {/each}
+      <section aria-labelledby="home-glance">
+        <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
+        <dl class="flex flex-wrap gap-x-12 gap-y-4">
+          {#each glance as row (row.label)}
+            <div>
+              <dt class="text-sm text-muted-foreground">{row.label}</dt>
+              <dd>
+                <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span>
+                {#if row.note}
+                  <span class="text-sm text-muted-foreground">{row.note}</span>
+                {/if}
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      </section>
+
+      <section aria-labelledby="home-arrivals">
+        <div class="mb-4 flex items-baseline justify-between gap-4">
+          <h2 id="home-arrivals" class="text-xl font-semibold">{m.home_latest_arrivals()}</h2>
+          {#if arrivals.length > 0}
+            <a href={resolve('/collection')} class={linkClass}>{m.home_open_collection()}</a>
           {/if}
         </div>
 
-        <div class="my-6 border-t border-border/50"></div>
-
-        <div
-          class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,4fr)_minmax(0,1fr)]"
-        >
-          <div class="space-y-6">
-            <div class="lg:hidden">
-              <div class="gauge-frame space-y-3 p-4">
-                <p
-                  class="text-[0.65rem] font-semibold tracking-[0.35em] text-muted-foreground uppercase"
-                >
-                  {m.dashboard_command_center()}
-                </p>
-                <QuickActionButtons {actions} class="gap-2" />
-              </div>
-            </div>
-            <DashboardCharts compact={false} data={budgetChartData} {currencyCode} {hasBudget} />
-          </div>
-
-          <aside class="hidden lg:block">
-            <div class="gauge-frame h-full space-y-3 p-4">
-              <p
-                class="text-[0.65rem] font-semibold tracking-[0.35em] text-muted-foreground uppercase"
-              >
-                {m.dashboard_command_center()}
-              </p>
-              <div class="flex flex-col gap-3">
-                {#each actions as action (action.id)}
-                  <DashboardAction {action} isPrimary={action.id === 'add-railway-model'} />
-                {/each}
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <section>
-        <DashboardSectionHeader
-          title={m.dashboard_recent_acquisitions()}
-          link={{ href: '/collection', label: m.dashboard_view_all() }}
-        />
-
-        {#if dashboard.isLoading}
-          <div class="space-y-4">
-            {#each acquisitionSkeletonKeys as key (key)}
+        {#if isLoading}
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {#each { length: ARRIVALS_SHOWN }, i (i)}
               <Skeleton class="h-48 w-full" />
             {/each}
           </div>
-        {:else if !purchaseGroups.length}
-          <Card class="blueprint-panel border-border/60">
+        {:else if arrivals.length > 0}
+          <LatestArrivals items={arrivals} />
+        {:else}
+          <Card class="border-border">
             <CardContent class="p-10 text-center">
               <p class="text-base font-semibold">{m.dashboard_empty_acquisitions()}</p>
               <p class="mt-2 mb-5 text-sm text-muted-foreground">
                 {m.dashboard_empty_acquisitions_message()}
               </p>
-              <button
-                type="button"
-                aria-label={m.dashboard_action_new_acquisition()}
-                class="inline-flex cursor-pointer items-center gap-2 rounded-sm bg-primary px-8 py-3 font-bebas text-lg tracking-widest text-primary-foreground uppercase shadow-[0_3px_0_hsl(var(--primary)/0.5)] transition-all hover:brightness-110 active:translate-y-0.5 active:shadow-none"
-                onclick={() => openAcquisitionDrawer()}
-              >
-                <ShoppingBag class="h-5 w-5" />
-                <span>{m.dashboard_action_new_acquisition()}</span>
-              </button>
+              <Button onclick={() => openAcquisitionDrawer()}>
+                <ShoppingBag aria-hidden="true" />
+                {m.dashboard_action_new_acquisition()}
+              </Button>
             </CardContent>
           </Card>
-        {:else}
-          <div class="space-y-4">
-            {#each purchaseGroups as group (group.id)}
-              <PurchaseGroupCard {group} onModelClick={handleModelClick} />
-            {/each}
-          </div>
+        {/if}
+      </section>
+
+      <section aria-labelledby="home-attention">
+        <div class="mb-4 flex items-baseline justify-between gap-4">
+          <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
+          {#if hiddenServices}
+            <a href={resolve('/maintenance')} class={linkClass}>{m.home_attention_all()}</a>
+          {/if}
+        </div>
+        {#if attention.length > 0}
+          <AttentionList
+            items={attention.slice(0, ATTENTION_SHOWN)}
+            onLogService={openLogMaintenanceDrawer}
+          />
+        {:else if !dashboard.dueMaintenanceFailed}
+          <p class="text-muted-foreground">{m.home_attention_empty()}</p>
+        {/if}
+        {#if dashboard.dueMaintenanceFailed}
+          <p class="mt-3 text-sm text-muted-foreground" role="status">
+            {m.home_attention_error()}
+          </p>
         {/if}
       </section>
     </div>

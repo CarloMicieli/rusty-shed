@@ -63,7 +63,6 @@ pub struct PurchaseGroupRow {
     pub purchase_date: String,
     pub seller_id: Option<String>,
     pub seller_name: Option<String>,
-    pub notes: Option<String>,
     pub model_count: i64,
 }
 
@@ -125,14 +124,14 @@ impl From<(PurchaseGroupRow, Vec<ModelCardRow>)> for PurchaseGroup {
             None => format!("purchase-{}-unknown", group_row.purchase_date),
         };
 
-        // Take only first 3 model cards for display
+        // The cards are an intentionally limited preview; total_count remains the full group size.
         let model_cards: Vec<ModelCard> = model_rows.into_iter().take(3).map(Into::into).collect();
 
         Self {
             id,
             purchase_date: group_row.purchase_date,
             seller_name: group_row.seller_name,
-            notes: group_row.notes,
+            notes: None,
             model_cards,
             total_count: group_row.model_count as usize,
         }

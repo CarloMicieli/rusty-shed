@@ -186,7 +186,7 @@ pub async fn add_railway_model_to_wish_list_inner(
     let save_input: SaveRailwayModelInput = args.railway_model.try_into()?;
     let railway_model_id = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
     let target_wishlist_id = WishlistId::try_from(args.wishlist_id.as_str())
-        .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?;
+        .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
     let id_provider = RuntimeIdProvider::new();
     let desired_price = parse_optional_desired_price(
         args.desired_price_amount,
@@ -213,7 +213,7 @@ fn parse_optional_desired_price(
     match (amount, currency_code) {
         (Some(amount), Some(code)) => {
             let currency = Currency::from_code(code)
-                .map_err(|e| CommandError::from(DomainError::Validation(e.to_string())))?;
+                .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
             Ok(Some(MonetaryAmount::new(amount, currency)))
         }
         _ => Ok(None),
@@ -239,6 +239,7 @@ pub async fn update_wishlist_item_inner(
 
 /// Tauri command to get a wishlist by its ID.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_wishlist_by_id(
     state: tauri::State<'_, AppState>,
@@ -249,6 +250,7 @@ pub async fn get_wishlist_by_id(
 
 /// Tauri command to retrieve all wishlists.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn get_wishlists(
     state: tauri::State<'_, AppState>,
@@ -258,6 +260,7 @@ pub async fn get_wishlists(
 
 /// Tauri command to create a new wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn create_wishlist(
     state: tauri::State<'_, AppState>,
@@ -268,6 +271,7 @@ pub async fn create_wishlist(
 
 /// Tauri command to rename an existing wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn rename_wishlist(
     state: tauri::State<'_, AppState>,
@@ -278,6 +282,7 @@ pub async fn rename_wishlist(
 
 /// Tauri command to delete a wishlist by its ID.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn delete_wishlist(
     state: tauri::State<'_, AppState>,
@@ -288,6 +293,7 @@ pub async fn delete_wishlist(
 
 /// Tauri command to set a wishlist as the default wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn set_default_wishlist(
     state: tauri::State<'_, AppState>,
@@ -298,6 +304,7 @@ pub async fn set_default_wishlist(
 
 /// Tauri command to add an item to a wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn add_to_wishlist(
     state: tauri::State<'_, AppState>,
@@ -308,6 +315,7 @@ pub async fn add_to_wishlist(
 
 /// Tauri command to remove an item from a wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn remove_from_wishlist(
     state: tauri::State<'_, AppState>,
@@ -318,6 +326,7 @@ pub async fn remove_from_wishlist(
 
 /// Tauri command to move an item from one wishlist to another.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn move_item_to_list(
     state: tauri::State<'_, AppState>,
@@ -328,6 +337,7 @@ pub async fn move_item_to_list(
 
 /// Tauri command to purchase a wishlist item and move it into the collection.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn purchase_wishlist_item(
     state: tauri::State<'_, AppState>,
@@ -338,6 +348,7 @@ pub async fn purchase_wishlist_item(
 
 /// Simplified flow: save (merge) the railway model and add it to the default wishlist.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn add_railway_model_to_wish_list(
     state: tauri::State<'_, AppState>,
@@ -348,6 +359,7 @@ pub async fn add_railway_model_to_wish_list(
 
 /// Tauri command to update one or more editable fields on a wishlist item.
 #[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 #[specta::specta]
 pub async fn update_wishlist_item(
     state: tauri::State<'_, AppState>,
@@ -594,9 +606,48 @@ mod tests {
             desired_price_amount: None,
             desired_price_currency: None,
             added_date: None,
+            notes: None,
         };
         let item = update_wishlist_item_inner(&state, args).await?;
         assert_eq!(item.priority, WishlistPriority::High);
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn update_wishlist_item_stores_keeps_and_clears_notes(pool: SqlitePool) -> Result<()> {
+        use crate::wishlist::domain::wishlist_priority::WishlistPriority;
+
+        let item_id = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25";
+        let state = app_state(pool.clone());
+        let args = |priority, notes| UpdateWishlistItemArgs {
+            wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
+            item_id: item_id.to_string(),
+            priority,
+            status: None,
+            desired_price_amount: None,
+            desired_price_currency: None,
+            added_date: None,
+            notes,
+        };
+        let text = Some("With sound".to_string());
+
+        for (priority, notes, stored) in [
+            (None, Some(text.clone()), text.clone()),
+            // Changing another field must not touch the notes
+            (Some(WishlistPriority::High), None, text),
+            (None, Some(None), None),
+        ] {
+            update_wishlist_item_inner(&state, args(priority, notes)).await?;
+            let saved: Option<String> =
+                sqlx::query_scalar("SELECT notes FROM wishlist_items WHERE id = ?")
+                    .bind(item_id)
+                    .fetch_one(&pool)
+                    .await?;
+            assert_eq!(saved, stored);
+        }
         Ok(())
     }
 

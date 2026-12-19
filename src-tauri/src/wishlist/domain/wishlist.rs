@@ -60,12 +60,13 @@ impl Wishlist {
             .iter()
             .find(|i| i.id == *item_id)
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "WishlistItem".to_string(),
                 identifier: item_id.to_string(),
             })?;
 
         if item.status != WishlistStatus::Wanted && item.status != WishlistStatus::OnOrder {
-            return Err(DomainError::BusinessRule(
+            return Err(DomainError::business_rule(
                 "Item is not available for purchase".to_string(),
             ));
         }
@@ -91,11 +92,16 @@ impl Wishlist {
         status: Option<WishlistStatus>,
         desired_price: Option<Option<MonetaryAmount>>,
         added_date: Option<NaiveDate>,
+        notes: Option<Option<String>>,
     ) -> Result<(), DomainError> {
         // At least one field must be provided.
-        if priority.is_none() && status.is_none() && desired_price.is_none() && added_date.is_none()
+        if priority.is_none()
+            && status.is_none()
+            && desired_price.is_none()
+            && added_date.is_none()
+            && notes.is_none()
         {
-            return Err(DomainError::Validation(
+            return Err(DomainError::validation(
                 "At least one field must be provided to update".to_string(),
             ));
         }
@@ -104,7 +110,7 @@ impl Wishlist {
         if let Some(date) = added_date {
             let today = chrono::Local::now().date_naive();
             if date > today {
-                return Err(DomainError::Validation(
+                return Err(DomainError::validation(
                     "Added date must not be in the future".to_string(),
                 ));
             }
@@ -115,6 +121,7 @@ impl Wishlist {
             .iter()
             .find(|i| i.id == *item_id)
             .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
                 resource: "WishlistItem".to_string(),
                 identifier: item_id.to_string(),
             })?;
@@ -125,6 +132,7 @@ impl Wishlist {
             status,
             desired_price,
             added_date,
+            notes,
         };
         self.pending_events.push(ev.clone());
         self.apply_event(&ev);
@@ -177,7 +185,10 @@ impl Wishlist {
                 status,
                 desired_price,
                 added_date,
-            } => self.apply_item_updated(item_id, priority, status, desired_price, added_date),
+                notes,
+            } => {
+                self.apply_item_updated(item_id, priority, status, desired_price, added_date, notes)
+            }
         }
     }
 
@@ -195,6 +206,7 @@ impl Wishlist {
         status: &Option<WishlistStatus>,
         desired_price: &Option<Option<MonetaryAmount>>,
         added_date: &Option<NaiveDate>,
+        notes: &Option<Option<String>>,
     ) {
         if let Some(item) = self.items.iter_mut().find(|i| i.id == *item_id) {
             if let Some(p) = priority {
@@ -210,6 +222,9 @@ impl Wishlist {
             }
             if let Some(d) = added_date {
                 item.added_date = *d;
+            }
+            if let Some(n) = notes {
+                item.notes = n.clone();
             }
         }
     }
@@ -264,7 +279,14 @@ mod tests {
         let mut wishlist = make_wishlist(item);
 
         wishlist
-            .update_item(&item_id, Some(WishlistPriority::High), None, None, None)
+            .update_item(
+                &item_id,
+                Some(WishlistPriority::High),
+                None,
+                None,
+                None,
+                None,
+            )
             .expect("update should succeed");
 
         let updated = wishlist.items.iter().find(|i| i.id == item_id).unwrap();
@@ -279,8 +301,8 @@ mod tests {
         let item_id = item.id.clone();
         let mut wishlist = make_wishlist(item);
 
-        let result = wishlist.update_item(&item_id, None, None, None, None);
-        assert!(matches!(result, Err(DomainError::Validation(_))));
+        let result = wishlist.update_item(&item_id, None, None, None, None, None);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
     }
 
     #[test]
@@ -292,8 +314,8 @@ mod tests {
 
         // Use a date far in the future
         let future_date = NaiveDate::from_ymd_opt(2099, 12, 31).unwrap();
-        let result = wishlist.update_item(&item_id, None, None, None, Some(future_date));
-        assert!(matches!(result, Err(DomainError::Validation(_))));
+        let result = wishlist.update_item(&item_id, None, None, None, Some(future_date), None);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
     }
 
     #[test]
@@ -308,10 +330,28 @@ mod tests {
         let mut wishlist = make_wishlist(item);
 
         wishlist
-            .update_item(&item_id, None, None, Some(None), None)
+            .update_item(&item_id, None, None, Some(None), None, None)
             .expect("clearing price should succeed");
 
         let updated = wishlist.items.iter().find(|i| i.id == item_id).unwrap();
         assert!(updated.desired_price.is_none());
+    }
+
+    #[test]
+    fn update_item_sets_then_clears_notes() {
+        let item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
+        let item_id = item.id.clone();
+        let mut wishlist = make_wishlist(item);
+
+        let notes = Some("With sound".to_string());
+        wishlist
+            .update_item(&item_id, None, None, None, None, Some(notes.clone()))
+            .expect("setting notes should succeed");
+        assert_eq!(wishlist.items[0].notes, notes);
+
+        wishlist
+            .update_item(&item_id, None, None, None, None, Some(None))
+            .expect("clearing notes should succeed");
+        assert_eq!(wishlist.items[0].notes, None);
     }
 }

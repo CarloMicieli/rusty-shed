@@ -7,15 +7,15 @@ import type { OwnedRollingStockView, RailwayModelId, RollingStockId } from '$lib
 vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayCompanies: vi.fn(),
-    getPrototypes: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
+    getPrototypes: vi.fn().mockResolvedValue([]),
     updateRollingStockIdentification: vi.fn(),
     updateRollingStockRailwayCompany: vi.fn(),
     updateRollingStockDcc: vi.fn(),
     updateRollingStockCategory: vi.fn(),
     getRailwayModelById: vi.fn(),
     updateRollingStockSpecifications: vi.fn(),
-    getCouplerTypes: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
-    setRollingStockCoupler: vi.fn().mockResolvedValue({ status: 'ok', data: null })
+    getCouplerTypes: vi.fn().mockResolvedValue([]),
+    setRollingStockCoupler: vi.fn().mockResolvedValue(null)
   }
 }));
 
@@ -33,6 +33,34 @@ vi.mock('$lib/paraglide/runtime.js', () => ({
 // NOTE: vi.mock is hoisted so we cannot reference top-level variables here.
 //       The factory must be fully self-contained — no external const references.
 vi.mock('$lib/paraglide/messages', () => ({
+  constants_rolling_stock_categories_locomotive: () => 'Locomotive',
+  constants_rolling_stock_categories_freight_car: () => 'Freight Car',
+  constants_rolling_stock_categories_passenger_car: () => 'Passenger Car',
+  constants_rolling_stock_categories_electric_multiple_unit: () => 'Electric Multiple Unit',
+  constants_rolling_stock_categories_railcar: () => 'Railcar',
+  constants_locomotive_types_steam_locomotive: () => 'Steam Locomotive',
+  constants_locomotive_types_diesel_locomotive: () => 'Diesel Locomotive',
+  constants_locomotive_types_electric_locomotive: () => 'Electric Locomotive',
+  specs_drawer_field_headlights: () => 'Headlights',
+  specs_drawer_field_coupler_type: () => 'Coupler type',
+  specs_drawer_select_socket_first: () => 'Select a socket first…',
+  vehicle_interior_lights: () => 'Interior lights',
+  vehicle_minimum_radius: () => 'Minimum radius',
+  boolean_yes: () => 'Yes',
+  boolean_no: () => 'No',
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
+  model_detail_control: () => 'Control',
+  model_detail_interface: () => 'Interface',
+  model_detail_length: () => 'Length',
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_none: () => 'None',
+  model_detail_coupler_wires: () => 'Wires',
   model_rolling_stock_unknown_series: () => 'Unknown',
   model_rolling_stock_na: () => 'N/A',
   model_rolling_stock_field_series: () => 'Series',
@@ -102,6 +130,34 @@ vi.mock('$lib/paraglide/messages', () => ({
   placeholder_mm: () => 'mm'
 }));
 vi.mock('$lib/paraglide/messages.js', () => ({
+  constants_rolling_stock_categories_locomotive: () => 'Locomotive',
+  constants_rolling_stock_categories_freight_car: () => 'Freight Car',
+  constants_rolling_stock_categories_passenger_car: () => 'Passenger Car',
+  constants_rolling_stock_categories_electric_multiple_unit: () => 'Electric Multiple Unit',
+  constants_rolling_stock_categories_railcar: () => 'Railcar',
+  constants_locomotive_types_steam_locomotive: () => 'Steam Locomotive',
+  constants_locomotive_types_diesel_locomotive: () => 'Diesel Locomotive',
+  constants_locomotive_types_electric_locomotive: () => 'Electric Locomotive',
+  specs_drawer_field_headlights: () => 'Headlights',
+  specs_drawer_field_coupler_type: () => 'Coupler type',
+  specs_drawer_select_socket_first: () => 'Select a socket first…',
+  vehicle_interior_lights: () => 'Interior lights',
+  vehicle_minimum_radius: () => 'Minimum radius',
+  boolean_yes: () => 'Yes',
+  boolean_no: () => 'No',
+  boolean_not_applicable: () => 'Not Applicable',
+  boolean_not_applicable_short: () => 'N/A',
+  model_detail_control: () => 'Control',
+  model_detail_interface: () => 'Interface',
+  model_detail_length: () => 'Length',
+  model_detail_chassis_plastic: () => 'Plastic',
+  model_detail_chassis_metal_die_cast: () => 'Metal die-cast',
+  model_detail_control_dcc_ready: () => 'DCC Ready',
+  model_detail_control_dcc_fitted: () => 'DCC Fitted',
+  model_detail_control_dcc_sound: () => 'DCC Sound',
+  model_detail_control_analogue: () => 'Analogue (No DCC)',
+  model_detail_coupler_none: () => 'None',
+  model_detail_coupler_wires: () => 'Wires',
   model_rolling_stock_unknown_series: () => 'Unknown',
   model_rolling_stock_na: () => 'N/A',
   model_rolling_stock_field_series: () => 'Series',
@@ -241,20 +297,11 @@ const mockRailwayModelView = {
 // ── Setup ─────────────────────────────────────────────────────────────────────
 beforeEach(() => {
   cleanup();
-  vi.mocked(commands.getRailwayCompanies).mockResolvedValue({ status: 'ok', data: [] });
-  vi.mocked(commands.updateRollingStockIdentification).mockResolvedValue({
-    status: 'ok',
-    data: null
-  });
-  vi.mocked(commands.updateRollingStockDcc).mockResolvedValue({ status: 'ok', data: null });
-  vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-    status: 'ok',
-    data: mockRailwayModelView as never
-  });
-  vi.mocked(commands.updateRollingStockSpecifications).mockResolvedValue({
-    status: 'ok',
-    data: null
-  });
+  vi.mocked(commands.getRailwayCompanies).mockResolvedValue([]);
+  vi.mocked(commands.updateRollingStockIdentification).mockResolvedValue(null);
+  vi.mocked(commands.updateRollingStockDcc).mockResolvedValue(null);
+  vi.mocked(commands.getRailwayModelById).mockResolvedValue(mockRailwayModelView as never);
+  vi.mocked(commands.updateRollingStockSpecifications).mockResolvedValue(null);
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -358,10 +405,7 @@ describe('RollingStockCard', () => {
     });
 
     it('keeps editing state and does not update local value when save fails', async () => {
-      vi.mocked(commands.updateRollingStockIdentification).mockResolvedValue({
-        status: 'error',
-        error: { kind: 'validation', message: 'invalid' }
-      } as never);
+      vi.mocked(commands.updateRollingStockIdentification).mockRejectedValue(new Error('invalid'));
 
       const { container } = await renderExpandedCard();
 
@@ -398,10 +442,7 @@ describe('RollingStockCard', () => {
           }
         ]
       };
-      vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-        status: 'ok',
-        data: updatedModelView as never
-      });
+      vi.mocked(commands.getRailwayModelById).mockResolvedValue(updatedModelView as never);
 
       const { container } = await renderExpandedCard();
 

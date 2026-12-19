@@ -7,6 +7,7 @@
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
+  import CollectionItemConditions from './CollectionItemConditions.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import type { CollectionItemView, CollectionItemUpdateArgs, SellerView } from '$lib/bindings';
@@ -64,30 +65,26 @@
   });
 
   onMount(async () => {
-    console.log('[CollectionItemDetails] Mounted with item:', JSON.parse(JSON.stringify(item)));
-    const result = await commands.getSellers();
-    if (result.status === 'ok') {
-      sellers = result.data;
-    }
+    const result: unknown = await commands.getSellers();
+    sellers = Array.isArray(result)
+      ? (result as typeof sellers)
+      : result !== null &&
+          typeof result === 'object' &&
+          'status' in result &&
+          result.status === 'ok' &&
+          'data' in result &&
+          Array.isArray(result.data)
+        ? (result.data as typeof sellers)
+        : [];
   });
 
   async function saveUpdate(update: CollectionItemUpdateArgs): Promise<void> {
-    console.log(
-      `[CollectionItemDetails] Saving update for item ${item.id}:`,
-      JSON.parse(JSON.stringify(update))
-    );
     try {
-      const result = await commands.updateCollectionItem({
+      await commands.updateCollectionItem({
         collectionItemId: item.id,
         update
       });
-      if (result.status === 'error') {
-        console.error('[CollectionItemDetails] Update failed with error:', result.error);
-        throw new Error('update_failed');
-      }
-      console.log('[CollectionItemDetails] Update reported success from backend');
       if (onItemUpdated) {
-        console.log('[CollectionItemDetails] Triggering onItemUpdated callback...');
         await onItemUpdated();
       }
     } catch (e) {
@@ -129,10 +126,6 @@
     const amountToSave = priceDraftCents;
     const currencyToSave = priceCurrencyDraft;
 
-    console.log(
-      `[CollectionItemDetails] savePrice called. Amount: ${amountToSave}, Currency: ${currencyToSave}`
-    );
-
     isSavingPrice = true;
     priceError = null;
 
@@ -142,7 +135,6 @@
       }
 
       if (amountToSave === null) {
-        console.log('[CollectionItemDetails] Amount is null, clearing price');
         await saveUpdate({ kind: 'price', data: { amount: null, currency: null } });
       } else {
         if (amountToSave < 0) {
@@ -152,11 +144,9 @@
         }
 
         const amount = amountToSave as number;
-        console.log(`[CollectionItemDetails] Sending amount: ${amount} (as cents)`);
         await saveUpdate({ kind: 'price', data: { amount, currency: currencyToSave } });
       }
 
-      console.log('[CollectionItemDetails] Save sequence completed successfully');
       isPriceEditing = false;
       priceDraftCents = null;
     } catch (e) {
@@ -190,118 +180,62 @@
   }
 </script>
 
-<div class="overflow-hidden rounded-lg border border-border bg-card">
-  <div class="border-b border-border px-4 py-3">
-    <div class="flex items-center justify-between gap-3">
-      <h3 class="font-bebas text-sm tracking-widest text-muted-foreground uppercase">
-        {m.collection_item_section_acquisition()}
-      </h3>
+{#snippet row(label: string, value: string, strong = false)}
+  <div class="flex justify-between gap-4 py-2">
+    <dt class="text-muted-foreground">{label}</dt>
+    <dd class={['text-right', strong && 'font-semibold']}>{value}</dd>
+  </div>
+{/snippet}
+
+<section class="rounded-lg border border-border bg-card p-4 pb-1">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="text-base font-semibold text-foreground">
+      {m.collection_item_section_acquisition()}
+    </h2>
+    <Badge variant="outline">
       {#if isSold}
-        <Badge variant="destructive">{m.collection_item_status_sold()}</Badge>
+        {m.collection_item_status_sold()}
       {:else if isPreordered}
-        <Badge variant="outline" class="border-amber-500/60 text-amber-400">
-          {m.collection_item_status_preordered()}
-        </Badge>
+        {m.collection_item_status_preordered()}
       {:else}
-        <Badge variant="success">{m.collection_item_status_owned()}</Badge>
+        {m.collection_item_status_owned()}
       {/if}
-    </div>
+    </Badge>
   </div>
 
-  <div class="space-y-3 p-4">
-    {#if isPreordered && preorderedInfo}
-      <div class="space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-        <div class="flex items-center justify-between">
-          <p class="text-[9px] font-semibold tracking-widest text-amber-400 uppercase">
-            {m.collection_item_status_preordered()}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            class="h-6 border-amber-500/40 px-2 text-xs text-amber-300 hover:bg-amber-500/10"
-            onclick={handleReceivePreorder}
-            disabled={isReceiving}
-          >
-            {isReceiving ? '...' : m.collection_item_receive_action()}
-          </Button>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-0.5">
-            <p class="text-[9px] text-muted-foreground uppercase">
-              {m.collection_item_preorder_deposit()}
-            </p>
-            <p class="text-xs font-semibold text-foreground">
-              {formatPrice(preorderedInfo.deposit.amount, preorderedInfo.deposit.currency)}
-            </p>
-          </div>
-          <div class="space-y-0.5">
-            <p class="text-[9px] text-muted-foreground uppercase">
-              {m.collection_item_preorder_total()}
-            </p>
-            <p class="text-xs font-semibold text-foreground">
-              {formatPrice(preorderedInfo.totalPrice.amount, preorderedInfo.totalPrice.currency)}
-            </p>
-          </div>
-          {#if preorderedInfo.expectedDate}
-            <div class="space-y-0.5">
-              <p class="text-[9px] text-muted-foreground uppercase">
-                {m.collection_item_preorder_expected_date()}
-              </p>
-              <p class="font-mono text-xs text-foreground">{preorderedInfo.expectedDate}</p>
-            </div>
-          {/if}
-          {#if preorderRemainingBalance !== null && preorderRemainingBalance > 0}
-            <div class="space-y-0.5">
-              <p class="text-[9px] text-muted-foreground uppercase">
-                {m.collection_item_preorder_remaining_balance()}
-              </p>
-              <p class="text-xs font-semibold text-amber-300">
-                {formatPrice(preorderRemainingBalance, preorderedInfo.totalPrice.currency)}
-              </p>
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Seller -->
-    <div class="space-y-1">
-      <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-        {m.collection_item_seller()}
-      </span>
-      <InPlaceSelectEdit
-        value={seller?.id ?? ''}
-        displayLabel={seller?.name ?? m.collection_item_not_recorded()}
-        options={sellerOptions}
-        placeholder={m.collection_item_not_recorded()}
-        onSave={(id) => saveUpdate({ kind: 'seller', data: { seller_id: id || null } })}
-      />
-    </div>
-
-    <!-- Notes -->
-    <div class="space-y-1">
-      <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-        {m.collection_item_notes()}
-      </span>
-      <InPlaceEdit
-        value={item.notes ?? ''}
-        placeholder={m.collection_item_not_recorded()}
-        multiline={true}
-        onSave={saveNotes}
-      />
-    </div>
-
-    <!-- Two-column footer: Price | Purchase Date -->
-    <div
-      class="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-4 border-t border-border pt-3"
-    >
-      <!-- Price -->
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          {m.collection_item_price()}
-        </span>
+  {#if preorderedInfo}
+    <dl class="mt-2 divide-y divide-border text-sm text-foreground">
+      {#if preorderedInfo.expectedDate}
+        {@render row(
+          m.collection_item_preorder_expected_date(),
+          regionalManager.formatDate(preorderedInfo.expectedDate)
+        )}
+      {/if}
+      {@render row(
+        m.collection_item_preorder_total(),
+        formatPrice(preorderedInfo.totalPrice.amount, preorderedInfo.totalPrice.currency)
+      )}
+      {@render row(
+        m.collection_item_preorder_deposit(),
+        formatPrice(preorderedInfo.deposit.amount, preorderedInfo.deposit.currency)
+      )}
+      {#if preorderRemainingBalance !== null && preorderRemainingBalance > 0}
+        {@render row(
+          m.collection_item_preorder_remaining_balance(),
+          formatPrice(preorderRemainingBalance, preorderedInfo.totalPrice.currency),
+          true
+        )}
+      {/if}
+    </dl>
+    <Button class="mt-2 mb-3 w-full" onclick={handleReceivePreorder} disabled={isReceiving}>
+      {m.collection_item_receive_action()}
+    </Button>
+  {:else}
+    <div class="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 pb-3">
+      <div class="min-w-0">
+        <span class="text-xs text-muted-foreground">{m.collection_item_price()}</span>
         {#if isPriceEditing && !isSold}
-          <div class="col-span-3 mt-1">
+          <div>
             <CurrencyInput
               bind:value={priceDraftCents}
               symbol={regionalManager.getCurrencySymbol(priceCurrencyDraft)}
@@ -314,13 +248,13 @@
               autofocus
             />
             {#if priceError}
-              <p class="mt-1 text-xs text-red-400" role="alert">{priceError}</p>
+              <p class="mt-1 text-xs text-destructive" role="alert">{priceError}</p>
             {/if}
           </div>
         {:else if isSold}
-          <div class="-mx-1 flex h-6 items-center rounded px-1">
+          <div class="-mx-1 flex min-h-8 items-center rounded px-1">
             {#if acquisitionPrice}
-              <span class="text-xs font-semibold text-foreground">
+              <span class="text-base font-semibold text-foreground">
                 {formatPrice(acquisitionPrice.amount, acquisitionPrice.currency)}
               </span>
             {:else}
@@ -330,11 +264,11 @@
         {:else}
           <button
             type="button"
-            class="-mx-1 flex h-6 w-full cursor-pointer items-center rounded px-1 text-left transition-colors duration-150 hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15"
+            class="-mx-1 flex min-h-8 w-full cursor-pointer items-center rounded px-1 text-left transition-colors duration-150 hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15"
             onclick={startEditingPrice}
           >
             {#if acquisitionPrice}
-              <span class="text-xs font-semibold text-foreground">
+              <span class="text-base font-semibold text-foreground">
                 {formatPrice(acquisitionPrice.amount, acquisitionPrice.currency)}
               </span>
             {:else}
@@ -343,86 +277,91 @@
           </button>
         {/if}
       </div>
-
-      <!-- Purchase Date -->
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <span class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
-          {m.collection_item_purchase_date()}
-        </span>
+      <div class="min-w-0">
+        <span class="text-xs text-muted-foreground">{m.collection_item_purchase_date()}</span>
         {#if isSold}
-          <span class="h-6 font-mono text-xs text-foreground">{acquisitionDate ?? '—'}</span>
+          <p class="flex min-h-8 items-center text-sm text-foreground">
+            {acquisitionDate ? regionalManager.formatDate(acquisitionDate) : '—'}
+          </p>
         {:else}
           <DatePickerInput
             value={acquisitionDate}
             onSelect={(iso: string | null) =>
               saveUpdate({ kind: 'purchaseDate', data: { purchase_date: iso } })}
             placeholder="—"
-            class="h-6 w-full min-w-0 [&>span]:text-xs"
+            class="h-8 w-full min-w-0 [&>span]:text-xs"
           />
         {/if}
       </div>
     </div>
+  {/if}
 
-    {#if !isSold && !isPreordered}
-      <div class="flex justify-end border-t border-border pt-3">
-        <Button variant="destructive" size="sm" onclick={() => (showSellDialog = true)}>
-          {m.collection_item_sell_action()}
-        </Button>
-      </div>
-    {/if}
+  {#if isSold}
+    {@const saleDate = soldInfo?.saleDate ?? item.removedDate}
+    <dl class="divide-y divide-border border-t border-border text-sm text-foreground">
+      {@render row(
+        m.collection_item_sale_date(),
+        saleDate ? regionalManager.formatDate(saleDate) : '—'
+      )}
+      {@render row(
+        m.collection_item_sale_price(),
+        soldInfo?.salePrice
+          ? formatPrice(soldInfo.salePrice.amount, soldInfo.salePrice.currency)
+          : '—'
+      )}
+      {#if soldInfo?.salePrice && soldInfo.purchasePrice}
+        {@const profitLoss =
+          Number(soldInfo.salePrice.amount) - Number(soldInfo.purchasePrice.amount)}
+        {@render row(
+          m.collection_item_profit_loss_title(),
+          `${profitLoss > 0 ? '+' : ''}${formatPrice(profitLoss, soldInfo.salePrice.currency)}`,
+          true
+        )}
+      {/if}
+    </dl>
+  {/if}
 
-    {#if isSold}
-      <div class="space-y-2 border-t border-border pt-3">
-        <h4 class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-          {m.collection_item_disposition_title()}
-        </h4>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-0.5">
-            <p class="text-[9px] text-muted-foreground uppercase">
-              {m.collection_item_sale_date()}
-            </p>
-            <p class="font-mono text-xs text-foreground">
-              {soldInfo?.saleDate ?? item.removedDate ?? '—'}
-            </p>
-          </div>
-          <div class="space-y-0.5">
-            <p class="text-[9px] text-muted-foreground uppercase">
-              {m.collection_item_sale_price()}
-            </p>
-            <p class="text-xs font-semibold text-foreground">
-              {#if soldInfo?.salePrice}
-                {formatPrice(soldInfo.salePrice.amount, soldInfo.salePrice.currency)}
-              {:else}
-                —
-              {/if}
-            </p>
-          </div>
-        </div>
-      </div>
-    {/if}
+  <dl class="border-t border-border text-sm">
+    <div class="flex items-center justify-between gap-4 py-1.5">
+      <dt class="text-muted-foreground">{m.collection_item_seller()}</dt>
+      <dd class="text-right">
+        <InPlaceSelectEdit
+          value={seller?.id ?? ''}
+          displayLabel={seller?.name ?? m.collection_item_not_recorded()}
+          options={sellerOptions}
+          placeholder={m.collection_item_not_recorded()}
+          onSave={(id) => saveUpdate({ kind: 'seller', data: { seller_id: id || null } })}
+        />
+      </dd>
+    </div>
+  </dl>
 
-    {#if isSold && soldInfo?.salePrice && soldInfo?.purchasePrice}
-      {@const profitLoss =
-        Number(soldInfo.salePrice.amount) - Number(soldInfo.purchasePrice.amount)}
-      <div
-        class="space-y-1 rounded-lg border p-3 {profitLoss >= 0
-          ? 'border-green-500/30 bg-green-500/5'
-          : 'border-red-500/30 bg-red-500/5'}"
-      >
-        <p
-          class="text-[9px] font-semibold tracking-widest uppercase {profitLoss >= 0
-            ? 'text-green-400'
-            : 'text-red-400'}"
-        >
-          {m.collection_item_profit_loss_title()}
-        </p>
-        <p class="text-sm font-bold {profitLoss >= 0 ? 'text-green-300' : 'text-red-300'}">
-          {profitLoss >= 0 ? '+' : ''}{formatPrice(profitLoss, soldInfo.salePrice.currency)}
-        </p>
-      </div>
-    {/if}
+  <CollectionItemConditions {item} {onItemUpdated} />
+
+  {#if item.addedDate}
+    <dl class="border-t border-border text-sm text-foreground">
+      {@render row(m.collection_item_added_date(), regionalManager.formatDate(item.addedDate))}
+    </dl>
+  {/if}
+
+  <div class="border-t border-border py-2">
+    <span class="text-sm text-muted-foreground">{m.collection_item_notes()}</span>
+    <InPlaceEdit
+      value={item.notes ?? ''}
+      placeholder={m.collection_item_not_recorded()}
+      multiline={true}
+      onSave={saveNotes}
+    />
   </div>
-</div>
+
+  {#if !isSold && !isPreordered}
+    <div class="border-t border-border py-3">
+      <Button variant="outline" class="w-full" onclick={() => (showSellDialog = true)}>
+        {m.collection_item_sell_action()}
+      </Button>
+    </div>
+  {/if}
+</section>
 
 <SellCollectionItemDialog
   open={showSellDialog}
