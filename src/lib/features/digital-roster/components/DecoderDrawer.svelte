@@ -1,0 +1,226 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Cpu from '@lucide/svelte/icons/cpu';
+  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import { DrawerFooter, DrawerHeader, DrawerShell, FormInput } from '$lib/components/drawer';
+  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import {
+    decoderInstallSchema,
+    type DecoderInstallFormData
+  } from '$lib/schemas/decoder-install-form';
+  import { toaster } from '$lib/toaster';
+  import type { DigitalRosterState } from '../DigitalRosterState.svelte';
+  import { decoderLabel, findAddressOwner, interfaceLabel } from '../utils/digital-vehicles';
+  import type { DigitalVehicle } from '../utils/digital-vehicles';
+
+  interface Props {
+    roster: DigitalRosterState;
+    /** The vehicle to set up, or null to choose one here */
+    vehicle: DigitalVehicle | null;
+    onClose: () => void;
+  }
+
+  const { roster, vehicle, onClose }: Props = $props();
+
+  type FormValues = { [K in keyof DecoderInstallFormData]: DecoderInstallFormData[K] | null };
+
+  let decoders = $state.raw<Awaited<ReturnType<DigitalRosterState['loadDecoders']>>>([]);
+  let isLoading = $state(true);
+  let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
+
+  const isEdit = $derived(vehicle !== null && vehicle.address !== null);
+
+  const form = createDrawerForm({
+    initial: (): FormValues => ({
+      vehicleId: vehicle?.id ?? null,
+      decoderId: vehicle?.decoderId ?? null,
+      address: vehicle?.address ?? null
+    }),
+    validate: (values) => {
+      const issues = decoderInstallSchema.safeParse(values).error?.issues ?? [];
+      const messageFor = (field: keyof FormValues) =>
+        issues.find((issue) => issue.path[0] === field)?.message;
+      return {
+        vehicleId: messageFor('vehicleId'),
+        decoderId: messageFor('decoderId'),
+        address: messageFor('address')
+      };
+    }
+  });
+
+  const selectedVehicle = $derived(
+    vehicle ?? roster.candidates.find((other) => other.id === form.values.vehicleId) ?? null
+  );
+  const addressOwner = $derived(
+    findAddressOwner(roster.vehicles, form.values.address, form.values.vehicleId)
+  );
+  // Shown while typing, unlike the other errors, as the next step is to try another number
+  const addressError = $derived(
+    addressOwner
+      ? m.digital_roster_address_in_use({
+          address: String(addressOwner.address),
+          vehicle: addressOwner.title
+        })
+      : form.errors.address
+  );
+
+  const vehicleOptions = $derived(
+    roster.candidates.map((other) => ({ value: other.id, label: vehicleLabel(other) }))
+  );
+  // Decoders that fit the socket, or all of them when none does: adapters exist
+  const decoderOptions = $derived.by(() => {
+    const socket = selectedVehicle?.dccInterface;
+    const fits = decoders.some((decoder) => decoder.decoderInterface === socket);
+    return decoders
+      .filter(
+        (decoder) =>
+          !fits || decoder.decoderInterface === socket || decoder.id === vehicle?.decoderId
+      )
+      .map((decoder) => ({
+        value: decoder.id,
+        label: [
+          decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
+          interfaceLabel(decoder.decoderInterface)
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      }));
+  });
+
+  function vehicleLabel(other: DigitalVehicle): string {
+    return [other.title, other.company].filter(Boolean).join(' · ');
+  }
+
+  function selectVehicle(id: string) {
+    form.values.vehicleId = id;
+    // The decoder may not fit the socket of the new vehicle
+    if (!decoderOptions.some((option) => option.value === form.values.decoderId)) {
+      form.values.decoderId = null;
+    }
+  }
+
+  onMount(async () => {
+    try {
+      decoders = await roster.loadDecoders();
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      isLoading = false;
+    }
+  });
+
+  async function handleSubmit() {
+    if (isSubmitting || isLoading) return;
+    form.touch();
+    const { decoderId, address } = form.values;
+    if (!form.isValid || addressOwner || !selectedVehicle || !decoderId || address === null) return;
+
+    isSubmitting = true;
+    error = null;
+    try {
+      await roster.save(selectedVehicle, { decoderId, address });
+      toaster.success({
+        title: isEdit ? m.digital_roster_success_updated() : m.digital_roster_success_installed(),
+        duration: 3000
+      });
+      onClose();
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+</script>
+
+{#snippet FieldError(id: string, message: string | undefined)}
+  {#if message}<p {id} class="text-xs text-destructive">{message}</p>{/if}
+{/snippet}
+
+<DrawerShell
+  open
+  {onClose}
+  size="md"
+  hasChanges={form.isDirty}
+  labelledby="decoder-drawer-title"
+  {error}
+>
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="decoder-drawer-title"
+      title={isEdit ? m.digital_roster_edit() : m.digital_roster_install_decoder()}
+      subtitle={vehicle ? vehicleLabel(vehicle) : m.app_digital_roster()}
+      icon={Cpu}
+      onClose={requestClose}
+    />
+  {/snippet}
+
+  <form
+    class="space-y-6"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void handleSubmit();
+    }}
+  >
+    <!-- Lets Enter submit the form; the visible button is in the footer -->
+    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+    {#if !vehicle}
+      <div class="space-y-1">
+        <label for="decoder-vehicle" class="text-[10px] font-bold text-muted-foreground uppercase">
+          {m.depot_vehicle()}
+        </label>
+        <SearchableSelect
+          id="decoder-vehicle"
+          options={vehicleOptions}
+          value={form.values.vehicleId ?? ''}
+          placeholder={m.form_new_model_select_placeholder()}
+          onSelect={selectVehicle}
+        />
+        {@render FieldError('decoder-vehicle-error', form.errors.vehicleId)}
+      </div>
+    {/if}
+
+    <div class="space-y-1">
+      <label for="decoder-model" class="text-[10px] font-bold text-muted-foreground uppercase">
+        {m.digital_roster_decoder_label()}
+      </label>
+      <SearchableSelect
+        id="decoder-model"
+        options={decoderOptions}
+        value={form.values.decoderId ?? ''}
+        placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
+        disabled={isLoading}
+        onSelect={(id) => (form.values.decoderId = id)}
+      />
+      {@render FieldError('decoder-model-error', form.errors.decoderId)}
+    </div>
+
+    <FormInput
+      id="decoder-address"
+      label={m.digital_roster_address_label()}
+      type="number"
+      min="1"
+      max="9999"
+      placeholder={m.digital_roster_address_range_hint()}
+      value={form.values.address}
+      oninput={(event) => {
+        const number = event.currentTarget.valueAsNumber;
+        form.values.address = Number.isNaN(number) ? null : number;
+      }}
+      error={addressError}
+    />
+  </form>
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.action_cancel()}
+      submitLabel={m.digital_roster_save()}
+      onCancel={requestClose}
+      onSubmit={() => void handleSubmit()}
+      submitting={isSubmitting}
+      {isLoading}
+    />
+  {/snippet}
+</DrawerShell>

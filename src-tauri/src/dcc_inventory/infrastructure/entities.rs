@@ -1,6 +1,6 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_model::DccInterface;
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::catalog::domain::railway_model::{DccInterface, RailwayModelId};
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::dcc_inventory::domain::DigitalRollingStockId;
 use crate::dcc_inventory::domain::{DecoderId, DecoderType, DigitalProtocol};
 
@@ -53,6 +53,8 @@ pub struct EnrichedRow {
     pub railway_company_name: Option<String>,
     pub scale: Option<String>,
     pub power_method: Option<String>,
+    pub collection_item_id: CollectionItemId,
+    pub railway_model_id: RailwayModelId,
 }
 
 /// Projection row for the "installable rolling stocks" query.
@@ -65,6 +67,10 @@ pub struct InstallableRow {
     pub railway_company_name: Option<String>,
     pub has_decoder: i32,
     pub dcc_interface: Option<DccInterface>,
+    pub control: Option<String>,
+    pub description: Option<String>,
+    pub collection_item_id: CollectionItemId,
+    pub railway_model_id: RailwayModelId,
 }
 
 /// Aggregated count row returned by the digital summary query.

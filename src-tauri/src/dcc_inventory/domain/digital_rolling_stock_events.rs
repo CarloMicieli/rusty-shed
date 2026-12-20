@@ -17,4 +17,6 @@ pub enum DigitalRollingStockEvent {
     DecoderChanged { decoder_id: DecoderId },
     /// The DCC address was reassigned.
     DccAddressChanged { dcc_address: DccAddress },
+    /// The decoder was taken out, which frees the DCC address as well.
+    DecoderRemoved,
 }

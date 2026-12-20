@@ -1,7 +1,8 @@
-use crate::catalog::domain::railway_model::DccInterface;
-use crate::catalog::domain::railway_model::{PowerMethod, RollingStockCategory};
+use crate::catalog::domain::railway_model::{
+    Control, DccInterface, PowerMethod, RailwayModelId, RollingStockCategory,
+};
 use crate::catalog::domain::scale::Scale;
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::dcc_inventory::domain::{
     DccAddress, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
@@ -32,8 +33,12 @@ pub struct DigitalRollingStockView {
     pub road_number: Option<String>,
     /// The series code of the rolling stock, if available
     pub series_code: Option<String>,
-    /// A description of the rolling stock, if available
+    /// Description of the railway model the vehicle belongs to, if available
     pub description: Option<String>,
+    /// The collection item the vehicle belongs to
+    pub collection_item_id: CollectionItemId,
+    /// The railway model identifier, used for image lookup
+    pub railway_model_id: RailwayModelId,
 }
 
 /// View representation of a decoder used within `DigitalRollingStockView`.
@@ -94,8 +99,16 @@ pub struct InstallableRollingStockView {
     pub road_number: Option<String>,
     /// The series code of the rolling stock, if available
     pub series_code: Option<String>,
-    /// True if this rolling stock already has a decoder installed
+    /// True if this rolling stock already has a decoder and an address
     pub has_decoder: bool,
     /// The DCC interface of the rolling stock, if available (e.g. NEM_652)
     pub dcc_interface: Option<DccInterface>,
+    /// How ready for DCC the model left the factory, if available
+    pub control: Option<Control>,
+    /// Description of the railway model the vehicle belongs to, if available
+    pub description: Option<String>,
+    /// The collection item the vehicle belongs to
+    pub collection_item_id: CollectionItemId,
+    /// The railway model identifier, used for image lookup
+    pub railway_model_id: RailwayModelId,
 }
