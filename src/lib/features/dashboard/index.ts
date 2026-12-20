@@ -16,4 +16,3 @@ export {
 } from './services/DashboardService.svelte';
 
 // Components
-export { default as RecentItemCard } from './components/RecentItemCard.svelte';
