@@ -248,13 +248,13 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 - **Depot Page**
   - **Location:** src/routes/depot/+page.svelte
-  - **Summary:** Displays categorized depot inventory.
+  - **Summary:** Lists every vehicle the user has at home, grouped by kind, with search, filters and sorting. Rows open the vehicle in the collection.
   - **Children:**
-    - **DepotControls**
-    - **DepotCategory**
+    - **FilterChip**
+    - **DepotTable**
     - **AddCollectionItemDrawer**
     - **EmptyState**  
-      _(All above are under depot or collection features; handle depot controls, categories, and item addition.)_
+      _(DepotTable is under the depot feature; the filter chips and the drawer come from the collection.)_
 
 ---
 

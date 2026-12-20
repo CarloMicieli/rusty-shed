@@ -1,115 +1,115 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import TramFront from '@lucide/svelte/icons/tram-front';
-  import Users from '@lucide/svelte/icons/users';
-  import BoxIcon from '@lucide/svelte/icons/box';
   import * as m from '$lib/paraglide/messages.js';
-  import * as Accordion from '$lib/components/ui/accordion';
-  import { PageHeader } from '$lib/components';
-  import { getDepotContext } from '$lib/features/depot/DepotState.svelte';
-
-  // Custom Components
-  import DepotControls from '$lib/features/depot/components/DepotControls.svelte';
-  import DepotCategory from '$lib/features/depot/components/DepotCategory.svelte';
-  import AddCollectionItemDrawer from '$lib/features/collection/components/AddCollectionItemDrawer.svelte';
+  import { Button, Input, PageHeader, Skeleton } from '$lib/components';
   import EmptyState from '$lib/components/EmptyState.svelte';
+  import AddCollectionItemDrawer from '$lib/features/collection/components/AddCollectionItemDrawer.svelte';
+  import FilterChip from '$lib/features/collection/components/FilterChip.svelte';
+  import { getDepotContext } from '$lib/features/depot/DepotState.svelte';
+  import DepotTable from '$lib/features/depot/components/DepotTable.svelte';
+  import { groupTitle } from '$lib/features/depot/utils/group-title';
 
   const depot = getDepotContext();
-  let searchInput = $state('');
+
   let showDrawer = $state(false);
-
-  const isDepotEmpty = $derived(
-    !depot.isLoading &&
-      depot.locomotives.length === 0 &&
-      depot.railcarsEmuDmu.length === 0 &&
-      depot.passengerCars.length === 0 &&
-      depot.freightCars.length === 0
-  );
-
-  // Svelte 5 Effect for debouncing search
-  $effect(() => {
-    const timeout = setTimeout(() => depot.setQuery(searchInput), 150);
-    return () => clearTimeout(timeout);
-  });
-
-  // Data Configuration for the View
-  const categoryMap = $derived([
-    {
-      id: '01',
-      val: 'locomotives',
-      title: m.depot_locomotives_title(),
-      icon: TrainFront,
-      data: depot.filteredLocomotives
-    },
-    {
-      id: '02',
-      val: 'railcarsEmuDmu',
-      title: m.depot_railcars_and_emu_title(),
-      icon: TramFront,
-      data: depot.filteredRailcarsEmuDmu
-    },
-    {
-      id: '03',
-      val: 'passengerCars',
-      title: m.depot_passenger_cars_title(),
-      icon: Users,
-      data: depot.filteredPassengerCars
-    },
-    {
-      id: '04',
-      val: 'freightCars',
-      title: m.depot_freight_cars_title(),
-      icon: BoxIcon,
-      data: depot.filteredFreightCars
-    }
-  ]);
 
   onMount(() => {
     void depot.load();
   });
 </script>
 
-{#snippet DepotEmptyState()}
-  <EmptyState
-    icon={TrainFront}
-    title={m.depot_empty_title()}
-    description={m.depot_empty_caption()}
-    ctaLabel={m.collection_add_item()}
-    onCta={() => (showDrawer = true)}
-  />
-{/snippet}
+<svelte:head>
+  <title>{m.depot_title()}</title>
+</svelte:head>
 
-<div class="flex w-full max-w-none flex-col">
+<div class="mb-10 flex flex-col">
   <div
-    class="-mx-4 -mt-4 mb-6 border-b border-border bg-card/50 px-6 py-4 lg:-mx-8 lg:-mt-8 lg:mb-8"
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
   >
-    <PageHeader title={m.depot_title()} subtitle={m.app_depot()} description={m.depot_subtitle()} />
+    <PageHeader
+      compact
+      title={m.depot_title()}
+      subtitle={m.app_nav_group_workshop()}
+      description={m.depot_subtitle()}
+    />
   </div>
 
-  <div class="w-full max-w-none space-y-8">
-    {#if !isDepotEmpty}
-      <DepotControls bind:searchInput onClear={() => (searchInput = '')} />
-    {/if}
-
-    {#if depot.isLoading}{:else if depot.error}{:else if isDepotEmpty}
-      {@render DepotEmptyState()}
-    {:else}
-      <Accordion.Root
-        type="multiple"
-        value={['locomotives', 'railcarsEmuDmu', 'passengerCars', 'freightCars']}
-        class="space-y-6"
+  <div class="space-y-4 pt-6">
+    {#if depot.error}
+      <div
+        class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+        role="alert"
       >
-        {#each categoryMap as cat (cat.id)}
-          <DepotCategory
-            value={cat.val}
-            title={cat.title}
-            icon={cat.icon}
-            items={cat.data}
-            categoryId={`Category_${cat.id}`}
-          />
+        <p class="font-semibold text-destructive">{m.depot_error_load()}</p>
+        <p class="text-sm text-muted-foreground">{depot.error}</p>
+        <Button variant="outline" onclick={() => void depot.load()}>
+          {m.maintenance_error_retry()}
+        </Button>
+      </div>
+    {:else if !depot.hasLoaded}
+      <div class="space-y-3" role="status" aria-label={m.depot_loading()}>
+        {#each { length: 6 }, i (i)}
+          <Skeleton class="h-16 w-full" />
         {/each}
-      </Accordion.Root>
+      </div>
+    {:else if depot.isEmpty}
+      <EmptyState
+        icon={TrainFront}
+        title={m.depot_empty_title()}
+        description={m.depot_empty_caption()}
+        ctaLabel={m.collection_add_item()}
+        onCta={() => (showDrawer = true)}
+      />
+    {:else}
+      <Input
+        type="search"
+        class="h-11 w-full md:h-9 md:max-w-xl"
+        aria-label={m.depot_search_placeholder()}
+        placeholder={m.depot_search_placeholder()}
+        value={depot.query}
+        oninput={(event) => depot.setQuery(event.currentTarget.value)}
+      />
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div
+          role="group"
+          aria-label={m.controlpanel_section_categories()}
+          class="flex flex-wrap gap-2"
+        >
+          {#each depot.groupOptions as option (option.id)}
+            <FilterChip
+              option={{
+                value: option.id,
+                label: groupTitle(option.id),
+                count: option.count,
+                selected: option.selected,
+                onSelect: () => depot.toggleGroup(option.id)
+              }}
+            />
+          {/each}
+        </div>
+        <p class="text-sm whitespace-nowrap text-muted-foreground md:ml-auto" aria-live="polite">
+          {m.depot_result_count({ count: depot.resultCount })}
+        </p>
+      </div>
+
+      {#if depot.resultCount > 0}
+        <DepotTable
+          groups={depot.groups}
+          sort={depot.sort}
+          onSort={(key) => depot.toggleSort(key)}
+        />
+      {:else}
+        <div
+          class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
+        >
+          <p class="text-lg font-semibold">{m.depot_no_results()}</p>
+          <Button variant="outline" onclick={() => depot.clearFilters()}>
+            {m.collection_clear_filters()}
+          </Button>
+        </div>
+      {/if}
     {/if}
   </div>
 </div>

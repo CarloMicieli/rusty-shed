@@ -1,0 +1,102 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+
+const safeInvokeMock = vi.hoisted(() => vi.fn());
+const goto = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/services', () => ({
+  safeInvoke: safeInvokeMock,
+  getErrorMessage: (error: { message: string }) => error.message
+}));
+vi.mock('$app/navigation', () => ({ goto }));
+vi.mock('$lib/utils/model-image', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+  default: vi.fn()
+}));
+vi.mock('$lib/features/depot/DepotState.svelte', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/features/depot/DepotState.svelte')>();
+  return { ...actual, getDepotContext: () => actual.createDepotState() };
+});
+
+import type { DepotRollingStockView } from '$lib/bindings';
+import DepotPage from '../../routes/depot/+page.svelte';
+import { makeVehicle } from '../lib/features/depot/fixtures';
+
+async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
+  safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks } });
+  render(DepotPage);
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+}
+
+describe('routes/depot/+page.svelte', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('announces that the depot is loading', () => {
+    safeInvokeMock.mockReturnValue(new Promise(() => {}));
+    render(DepotPage);
+    expect(screen.getByRole('status', { name: 'Loading the depot...' })).toBeInTheDocument();
+  });
+
+  it('shows a failed load and tries again', async () => {
+    safeInvokeMock.mockResolvedValue({ ok: false, error: { message: 'Database error' } });
+    render(DepotPage);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database error');
+
+    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [makeVehicle('1')] } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('offers to add a model when the depot is empty', async () => {
+    await renderDepot();
+    expect(screen.getByText('Nothing in the depot yet')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('opens the vehicle from its link and from the rest of the row', async () => {
+    await renderDepot(makeVehicle('abc', { dccAddress: 44 }));
+    const link = screen.getByRole('link', { name: 'E.444 001' });
+    expect(link).toHaveAttribute('href', '/collection/abc');
+
+    await fireEvent.click(screen.getByText('44'));
+    expect(goto).toHaveBeenCalledOnce();
+    expect(goto).toHaveBeenCalledWith('/collection/abc');
+  });
+
+  it('searches and clears a search that finds nothing', async () => {
+    await renderDepot(makeVehicle('1'));
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: /Clear/ }));
+    expect(screen.getByRole('link', { name: 'E.444 001' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+  });
+
+  it('filters by kind', async () => {
+    await renderDepot(
+      makeVehicle('1'),
+      makeVehicle('2', { category: 'FREIGHT_CAR', seriesCode: 'Eaos' })
+    );
+    const filters = screen.getByRole('group');
+    const chip = within(filters).getByRole('button', { name: /Freight Cars/ });
+    await fireEvent.click(chip);
+
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByText('Vehicles: 1')).toBeInTheDocument();
+  });
+
+  it('marks the column the table is sorted by', async () => {
+    await renderDepot(makeVehicle('1'));
+    const header = () => screen.getByRole('columnheader', { name: 'DCC' });
+    expect(header()).not.toHaveAttribute('aria-sort');
+
+    await fireEvent.click(within(header()).getByRole('button'));
+    expect(header()).toHaveAttribute('aria-sort', 'ascending');
+    await fireEvent.click(within(header()).getByRole('button'));
+    expect(header()).toHaveAttribute('aria-sort', 'descending');
+  });
+});

@@ -316,16 +316,18 @@ impl CollectionMapper {
     ) -> Result<crate::collecting::domain::DepotRollingStockView, DomainError> {
         use crate::catalog::domain::railway_model::{Category, ProductCode, RollingStockCategory};
 
-        // Map catalog Category -> RollingStockCategory
-        let category = match collection_item.railway_model.category {
-            Category::Locomotives => RollingStockCategory::Locomotive,
-            Category::FreightCars => RollingStockCategory::FreightCar,
-            Category::PassengerCars => RollingStockCategory::PassengerCar,
-            Category::ElectricMultipleUnits => RollingStockCategory::ElectricMultipleUnit,
-            Category::Railcars => RollingStockCategory::Railcar,
-            // Fallback mapping for TrainSets/StarterSets
-            Category::TrainSets | Category::StarterSets => RollingStockCategory::PassengerCar,
-        };
+        // Sets mix vehicles of different kinds, so the vehicle's own category comes first
+        let category = owned
+            .category
+            .unwrap_or(match collection_item.railway_model.category {
+                Category::Locomotives => RollingStockCategory::Locomotive,
+                Category::FreightCars => RollingStockCategory::FreightCar,
+                Category::PassengerCars => RollingStockCategory::PassengerCar,
+                Category::ElectricMultipleUnits => RollingStockCategory::ElectricMultipleUnit,
+                Category::Railcars => RollingStockCategory::Railcar,
+                // Fallback mapping for TrainSets/StarterSets
+                Category::TrainSets | Category::StarterSets => RollingStockCategory::PassengerCar,
+            });
 
         // Convert product_code string into ProductCode newtype
         let product_code =
@@ -334,14 +336,12 @@ impl CollectionMapper {
 
         Ok(crate::collecting::domain::DepotRollingStockView {
             id: owned.id.clone(),
+            collection_item_id: collection_item.id.clone(),
             railway_model_id: collection_item.railway_model.railway_model_id.clone(),
-            series_code: owned
-                .series
-                .clone()
-                .unwrap_or_else(|| collection_item.railway_model.product_code.clone()),
+            description: collection_item.railway_model.description.clone(),
+            series_code: owned.series.clone(),
             series: owned.series_name.clone(),
             road_number: owned.road_number.clone(),
-            friendly_name: None,
             depot: owned.depot.clone(),
             category,
             manufacturer_name: collection_item.railway_model.manufacturer.clone(),

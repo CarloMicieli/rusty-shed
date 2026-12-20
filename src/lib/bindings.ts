@@ -2724,16 +2724,18 @@ export type DepotRollingStockView = DepotRollingStockView_Serialize | DepotRolli
 export type DepotRollingStockView_Deserialize = {
 	/**  Unique identifier for the owned rolling stock instance. */
 	id: OwnedRollingStockId,
+	/**  The collection item the vehicle belongs to. */
+	collectionItemId: CollectionItemId,
 	/**  The railway model identifier, used for image lookup. */
 	railwayModelId: RailwayModelId,
+	/**  Description of the railway model the vehicle belongs to. */
+	description: string,
 	/**  Series or class code for the rolling stock (e.g. "Class 37", "E.645"). */
-	seriesCode: string,
+	seriesCode?: string | null,
 	/**  Prototype series name (e.g. "E.645 express freight locomotive"). */
 	series?: string | null,
 	/**  Optional road number used to disambiguate items in the same series. */
 	roadNumber?: string | null,
-	/**  Optional user-facing friendly name for the item. */
-	friendlyName?: string | null,
 	/**  Optional depot/location name where the item is stored. */
 	depot?: string | null,
 	/**  The rolling stock category (locomotive, coach, freight, etc.). */
@@ -2764,16 +2766,18 @@ export type DepotRollingStockView_Deserialize = {
 export type DepotRollingStockView_Serialize = {
 	/**  Unique identifier for the owned rolling stock instance. */
 	id: OwnedRollingStockId,
+	/**  The collection item the vehicle belongs to. */
+	collectionItemId: CollectionItemId,
 	/**  The railway model identifier, used for image lookup. */
 	railwayModelId: RailwayModelId,
+	/**  Description of the railway model the vehicle belongs to. */
+	description: string,
 	/**  Series or class code for the rolling stock (e.g. "Class 37", "E.645"). */
-	seriesCode: string,
+	seriesCode: string | null,
 	/**  Prototype series name (e.g. "E.645 express freight locomotive"). */
 	series: string | null,
 	/**  Optional road number used to disambiguate items in the same series. */
 	roadNumber: string | null,
-	/**  Optional user-facing friendly name for the item. */
-	friendlyName: string | null,
 	/**  Optional depot/location name where the item is stored. */
 	depot: string | null,
 	/**  The rolling stock category (locomotive, coach, freight, etc.). */
@@ -2795,7 +2799,8 @@ export type DepotRollingStockView_Serialize = {
 };
 
 /**
- *  A read-only representation of the depot contents.
+ *  A read-only representation of the depot contents: every vehicle the user has
+ *  at home. Sold models and preorders that have not arrived are left out.
  *
  *  This view is intended for use by the interface layer (API/IPC/UI) and
  *  serializes the minimal information required to display the depot and its
@@ -2804,7 +2809,8 @@ export type DepotRollingStockView_Serialize = {
 export type DepotView = DepotView_Serialize | DepotView_Deserialize;
 
 /**
- *  A read-only representation of the depot contents.
+ *  A read-only representation of the depot contents: every vehicle the user has
+ *  at home. Sold models and preorders that have not arrived are left out.
  *
  *  This view is intended for use by the interface layer (API/IPC/UI) and
  *  serializes the minimal information required to display the depot and its
@@ -2816,7 +2822,8 @@ export type DepotView_Deserialize = {
 };
 
 /**
- *  A read-only representation of the depot contents.
+ *  A read-only representation of the depot contents: every vehicle the user has
+ *  at home. Sold models and preorders that have not arrived are left out.
  *
  *  This view is intended for use by the interface layer (API/IPC/UI) and
  *  serializes the minimal information required to display the depot and its

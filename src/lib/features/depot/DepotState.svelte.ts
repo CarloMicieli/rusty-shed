@@ -1,17 +1,68 @@
 import { setContext, getContext } from 'svelte';
 import { safeInvoke, getErrorMessage } from '$lib/services';
-import type { DepotView, DepotRollingStockView } from '$lib/bindings';
-import type { Locomotive, TrainSet, Car } from './types';
+import type { DepotView } from '$lib/bindings';
+import {
+  DEPOT_GROUPS,
+  groupVehicles,
+  matchesQuery,
+  sortVehicles,
+  toDepotVehicle,
+  type DepotGroupId,
+  type DepotSort,
+  type DepotSortKey
+} from './utils/depot-vehicles';
 
 export class DepotState {
-  #depot = $state<DepotView | null>(null);
+  #depot = $state.raw<DepotView | null>(null);
   #isLoading = $state(false);
   #error = $state<string | null>(null);
   #query = $state('');
-  #viewMode = $state<'table' | 'grid'>('table');
+  #selectedGroups = $state.raw<DepotGroupId[]>([]);
+  #sort = $state.raw<DepotSort>({ key: 'title', descending: false });
+
+  #vehicles = $derived((this.#depot?.rollingStocks ?? []).map(toDepotVehicle));
+  #matching = $derived(this.#vehicles.filter((vehicle) => matchesQuery(vehicle, this.#query)));
+
+  /** The kinds of vehicle in the depot, with how many of each match the search */
+  groupOptions = $derived(
+    DEPOT_GROUPS.filter((id) => this.#vehicles.some((vehicle) => vehicle.group === id)).map(
+      (id) => ({
+        id,
+        count: this.#matching.filter((vehicle) => vehicle.group === id).length,
+        selected: this.#selectedGroups.includes(id)
+      })
+    )
+  );
+
+  // A kind that is no longer in the depot can't be deselected, so it doesn't count
+  #activeGroups = $derived(
+    this.groupOptions.filter((option) => option.selected).map((option) => option.id)
+  );
+
+  groups = $derived(
+    groupVehicles(
+      sortVehicles(
+        this.#matching.filter(
+          (vehicle) => this.#activeGroups.length === 0 || this.#activeGroups.includes(vehicle.group)
+        ),
+        this.#sort
+      )
+    )
+  );
+
+  resultCount = $derived(this.groups.reduce((count, group) => count + group.vehicles.length, 0));
 
   get isLoading() {
     return this.#isLoading;
+  }
+
+  /** False until the first successful load, when an empty list doesn't mean an empty depot */
+  get hasLoaded() {
+    return this.#depot !== null;
+  }
+
+  get isEmpty() {
+    return this.#vehicles.length === 0;
   }
 
   get error() {
@@ -22,146 +73,8 @@ export class DepotState {
     return this.#query;
   }
 
-  get viewMode() {
-    return this.#viewMode;
-  }
-
-  locomotives = $derived.by(() => {
-    if (!this.#depot) return [];
-    return this.#depot.rollingStocks
-      .filter((item) => item.category === 'LOCOMOTIVE')
-      .map((item) => this.mapToLocomotive(item));
-  });
-
-  railcarsEmuDmu = $derived.by(() => {
-    if (!this.#depot) return [];
-    return this.#depot.rollingStocks
-      .filter((item) => item.category === 'ELECTRIC_MULTIPLE_UNIT' || item.category === 'RAILCAR')
-      .map((item) => this.mapToTrainSet(item));
-  });
-
-  passengerCars = $derived.by(() => {
-    if (!this.#depot) return [];
-    return this.#depot.rollingStocks
-      .filter((item) => item.category === 'PASSENGER_CAR')
-      .map((item) => this.mapToCar(item));
-  });
-
-  freightCars = $derived.by(() => {
-    if (!this.#depot) return [];
-    return this.#depot.rollingStocks
-      .filter((item) => item.category === 'FREIGHT_CAR')
-      .map((item) => this.mapToCar(item));
-  });
-
-  filteredLocomotives = $derived.by(() => {
-    const q = this.#query.trim().toLowerCase();
-    if (!q) return this.locomotives;
-    return this.locomotives.filter((item) => this.filterMatch(item, q));
-  });
-
-  filteredRailcarsEmuDmu = $derived.by(() => {
-    const q = this.#query.trim().toLowerCase();
-    if (!q) return this.railcarsEmuDmu;
-    return this.railcarsEmuDmu.filter((item) => this.filterMatch(item, q));
-  });
-
-  filteredPassengerCars = $derived.by(() => {
-    const q = this.#query.trim().toLowerCase();
-    if (!q) return this.passengerCars;
-    return this.passengerCars.filter((item) => this.filterMatch(item, q));
-  });
-
-  filteredFreightCars = $derived.by(() => {
-    const q = this.#query.trim().toLowerCase();
-    if (!q) return this.freightCars;
-    return this.freightCars.filter((item) => this.filterMatch(item, q));
-  });
-
-  totalFiltered = $derived.by(
-    () =>
-      this.filteredLocomotives.length +
-      this.filteredRailcarsEmuDmu.length +
-      this.filteredPassengerCars.length +
-      this.filteredFreightCars.length
-  );
-
-  private filterMatch(item: Locomotive | TrainSet | Car, query: string): boolean {
-    const fields = [
-      item.roadNumber,
-      item.railwayCompany,
-      'group' in item ? item.group : null,
-      'type' in item ? item.type : null,
-      item.livery,
-      item.productCode,
-      'seriesCode' in item ? item.seriesCode : null,
-      'control' in item ? item.control : null,
-      'serviceLevel' in item ? item.serviceLevel : null
-    ];
-    return fields.some((field) => {
-      if (field === null || field === undefined) return false;
-      return String(field).toLowerCase().includes(query);
-    });
-  }
-
-  private formatCategory(cat: string): string {
-    return cat
-      .replace(/_/g, ' ')
-      .toLowerCase()
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-
-  private mapToLocomotive(item: DepotRollingStockView): Locomotive {
-    return {
-      id: item.id,
-      railwayModelId: item.railwayModelId,
-      group: item.friendlyName ?? item.seriesCode,
-      manufacturer: item.manufacturerName,
-      seriesCode: item.seriesCode,
-      productCode: item.productCode,
-      categoryLabel: this.formatCategory(item.category),
-      roadNumber: item.roadNumber ?? null,
-      railwayCompany: item.railwayCompanyName ?? null,
-      livery: item.livery ?? null,
-      control: item.control ?? null,
-      dccAddress: item.dccAddress ?? null
-    };
-  }
-
-  private mapToTrainSet(item: DepotRollingStockView): TrainSet {
-    return {
-      id: item.id,
-      railwayModelId: item.railwayModelId,
-      group: item.friendlyName ?? item.seriesCode,
-      manufacturer: item.manufacturerName,
-      seriesCode: item.seriesCode,
-      productCode: item.productCode,
-      categoryLabel: this.formatCategory(item.category),
-      roadNumber: item.roadNumber ?? null,
-      railwayCompany: item.railwayCompanyName ?? null,
-      livery: item.livery ?? null,
-      control: item.control ?? null,
-      dccAddress: item.dccAddress ?? null
-    };
-  }
-
-  private mapToCar(item: DepotRollingStockView): Car {
-    return {
-      id: item.id,
-      railwayModelId: item.railwayModelId,
-      type: item.friendlyName ?? item.seriesCode,
-      manufacturer: item.manufacturerName,
-      seriesCode: item.seriesCode,
-      productCode: item.productCode,
-      categoryLabel: this.formatCategory(item.category),
-      roadNumber: item.roadNumber ?? null,
-      railwayCompany: item.railwayCompanyName ?? null,
-      livery: item.livery ?? null,
-      category: item.category === 'PASSENGER_CAR' ? 'passenger' : 'freight',
-      serviceLevel: null,
-      control: item.control ?? null,
-      dccAddress: item.dccAddress ?? null
-    };
+  get sort() {
+    return this.#sort;
   }
 
   async load() {
@@ -176,7 +89,7 @@ export class DepotState {
         this.#error = getErrorMessage(result.error);
       }
     } catch (err) {
-      this.#error = err instanceof Error ? err.message : 'Unknown error loading depot';
+      this.#error = err instanceof Error ? err.message : String(err);
     } finally {
       this.#isLoading = false;
     }
@@ -186,12 +99,20 @@ export class DepotState {
     this.#query = query;
   }
 
-  setViewMode(mode: 'table' | 'grid') {
-    this.#viewMode = mode;
+  toggleGroup(id: DepotGroupId) {
+    this.#selectedGroups = this.#selectedGroups.includes(id)
+      ? this.#selectedGroups.filter((selected) => selected !== id)
+      : [...this.#selectedGroups, id];
   }
 
-  clearQuery() {
+  clearFilters() {
     this.#query = '';
+    this.#selectedGroups = [];
+  }
+
+  /** Sorts by the column, or reverses it when it already is the one in use */
+  toggleSort(key: DepotSortKey) {
+    this.#sort = { key, descending: this.#sort.key === key && !this.#sort.descending };
   }
 }
 

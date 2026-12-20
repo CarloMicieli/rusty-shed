@@ -716,6 +716,9 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                 &owned_rolling_stocks_map,
                 &purchase_info_map,
             )?;
+            if !item.is_owned() {
+                continue;
+            }
 
             for owned in item.rolling_stocks.iter() {
                 let depot_rs = CollectionMapper::collection_item_owned_to_depot(&item, owned)?;
@@ -1179,6 +1182,7 @@ mod tests {
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, LocomotiveType, PowerMethod, ProductCode, RailwayModel, RollingStock,
+        RollingStockCategory,
     };
     use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
     use crate::catalog::domain::scale::Scale;
@@ -1668,6 +1672,68 @@ mod tests {
         assert_eq!(rs.product_code.to_string(), "60100");
         // Owned rolling stock id should look like a trn:owned-rolling-stock
         assert!(rs.id.to_string().starts_with("trn:owned-rolling-stock"));
+        assert_eq!(
+            rs.collection_item_id.to_string(),
+            "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
+        );
+        assert_eq!(rs.series_code.as_deref(), Some("E.444"));
+    }
+
+    async fn find_depot(conn: &sqlx::SqlitePool) -> DepotView {
+        SqliteUnitOfWork::new(conn)
+            .await
+            .expect("should create unit of work")
+            .collections_repository()
+            .find_depot_view()
+            .await
+            .expect("should get depot view")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_leave_removed_models_out_of_the_depot(conn: sqlx::SqlitePool) {
+        sqlx::query("UPDATE collection_items SET removed_date = '2026-01-01'")
+            .execute(&conn)
+            .await
+            .expect("set removed date");
+
+        assert!(find_depot(&conn).await.rolling_stocks.is_empty());
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_leave_preorders_out_of_the_depot(conn: sqlx::SqlitePool) {
+        sqlx::query(
+            "UPDATE purchase_infos SET purchase_type = 'PREORDER', \
+             deposit_amount = 1000, deposit_currency = 'EUR', \
+             preorder_total_amount = 17500, preorder_total_currency = 'EUR'",
+        )
+        .execute(&conn)
+        .await
+        .expect("turn the purchase into a preorder");
+
+        assert!(find_depot(&conn).await.rolling_stocks.is_empty());
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_use_the_category_of_the_vehicle_in_a_set(conn: sqlx::SqlitePool) {
+        sqlx::query("UPDATE railway_models SET category = 'TRAIN_SETS'")
+            .execute(&conn)
+            .await
+            .expect("turn the model into a train set");
+
+        let depot = find_depot(&conn).await;
+        assert_eq!(
+            depot.rolling_stocks[0].category,
+            RollingStockCategory::Locomotive
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]

@@ -7,160 +7,124 @@ vi.mock('$lib/services', () => ({
 }));
 
 import { createDepotState } from '$lib/features/depot/DepotState.svelte';
-import type { DepotView, DepotRollingStockView } from '$lib/bindings';
+import type { DepotRollingStockView } from '$lib/bindings';
+import { makeVehicle } from './lib/features/depot/fixtures';
 
-function makeItem(
-  category: DepotRollingStockView['category'],
-  overrides: Partial<DepotRollingStockView> = {}
-): DepotRollingStockView {
-  return {
-    id: `item-${category}`,
-    railwayModelId: 'model-1',
-    seriesCode: 'SERIES-1',
-    series: null,
-    roadNumber: '001',
-    friendlyName: null,
-    depot: null,
-    category,
-    manufacturerName: 'Roco',
-    productCode: 'PC-001',
-    control: 'DCC_FITTED',
-    livery: 'Green',
-    railwayCompanyName: 'FS',
-    epoch: 'VI',
-    dccAddress: 42,
-    ...overrides
-  };
+async function loadedState(...rollingStocks: DepotRollingStockView[]) {
+  safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks } });
+  const state = createDepotState();
+  await state.load();
+  return state;
 }
 
-function makeDepot(items: DepotRollingStockView[]): DepotView {
-  return { rollingStocks: items } as DepotView;
-}
+const titles = (state: ReturnType<typeof createDepotState>) =>
+  state.groups.map((group) => [group.id, ...group.vehicles.map((vehicle) => vehicle.title)]);
 
 describe('DepotState', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('starts empty and uses table view', () => {
+  it('does not call the depot empty before it has loaded', async () => {
     const state = createDepotState();
+    expect(state.hasLoaded).toBe(false);
 
-    expect(state.isLoading).toBe(false);
-    expect(state.error).toBeNull();
-    expect(state.query).toBe('');
-    expect(state.viewMode).toBe('table');
-    expect(state.totalFiltered).toBe(0);
+    const loaded = await loadedState();
+    expect(safeInvokeMock).toHaveBeenCalledWith('get_depot');
+    expect(loaded.hasLoaded).toBe(true);
+    expect(loaded.isEmpty).toBe(true);
   });
 
-  it('loads and categorizes locomotives, trainsets, and cars', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: true,
-      data: makeDepot([
-        makeItem('LOCOMOTIVE', { roadNumber: 'Loco 101' }),
-        makeItem('ELECTRIC_MULTIPLE_UNIT', { friendlyName: 'ALe 803' }),
-        makeItem('RAILCAR', { seriesCode: 'Railcar' }),
-        makeItem('PASSENGER_CAR', { friendlyName: 'Gran Comfort' }),
-        makeItem('FREIGHT_CAR', { roadNumber: 'F-200' })
-      ])
-    });
-    const state = createDepotState();
+  it('groups the vehicles by kind, leaving out the kinds with none', async () => {
+    const state = await loadedState(
+      makeVehicle('1', { category: 'FREIGHT_CAR', seriesCode: 'Eaos', roadNumber: null }),
+      makeVehicle('2', { category: 'RAILCAR', seriesCode: 'ALn 668', roadNumber: null }),
+      makeVehicle('3', { category: 'ELECTRIC_MULTIPLE_UNIT', seriesCode: 'ALe 803' })
+    );
 
-    await state.load();
-
-    expect(state.locomotives).toHaveLength(1);
-    expect(state.railcarsEmuDmu).toHaveLength(2);
-    expect(state.passengerCars).toHaveLength(1);
-    expect(state.freightCars).toHaveLength(1);
-    expect(state.totalFiltered).toBe(5);
-    expect(state.isLoading).toBe(false);
+    expect(titles(state)).toEqual([
+      ['railcarsAndMultipleUnits', 'ALe 803 001', 'ALn 668'],
+      ['freightCars', 'Eaos']
+    ]);
+    expect(state.resultCount).toBe(3);
   });
 
-  it('maps category labels and friendly names for display', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: true,
-      data: makeDepot([
-        makeItem('LOCOMOTIVE', { friendlyName: 'Caimano' }),
-        makeItem('PASSENGER_CAR', { friendlyName: null, seriesCode: 'UIC-X' })
-      ])
-    });
-    const state = createDepotState();
-
-    await state.load();
-
-    expect(state.locomotives[0]).toMatchObject({
-      group: 'Caimano',
-      categoryLabel: 'Locomotive',
-      dccAddress: 42
-    });
-    expect(state.passengerCars[0]).toMatchObject({
-      type: 'UIC-X',
-      category: 'passenger',
-      categoryLabel: 'Passenger Car'
-    });
-  });
-
-  it('filters every category without changing the underlying groups', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: true,
-      data: makeDepot([
-        makeItem('LOCOMOTIVE', { railwayCompanyName: 'FS', seriesCode: 'E656' }),
-        makeItem('ELECTRIC_MULTIPLE_UNIT', { railwayCompanyName: 'SBB', seriesCode: 'Re 450' }),
-        makeItem('PASSENGER_CAR', {
-          friendlyName: 'Gran Comfort',
-          seriesCode: 'UIC-X',
-          railwayCompanyName: null
-        }),
-        makeItem('FREIGHT_CAR', { roadNumber: 'F-200', railwayCompanyName: null })
-      ])
-    });
-    const state = createDepotState();
-    await state.load();
+  it('counts what each kind would show for the search', async () => {
+    const state = await loadedState(
+      makeVehicle('1', { railwayCompanyName: 'FS' }),
+      makeVehicle('2', { railwayCompanyName: 'SBB' }),
+      makeVehicle('3', { category: 'FREIGHT_CAR', railwayCompanyName: 'SBB' })
+    );
 
     state.setQuery('fs');
-    expect(state.filteredLocomotives).toHaveLength(1);
-    expect(state.filteredRailcarsEmuDmu).toHaveLength(0);
-    expect(state.totalFiltered).toBe(1);
+    expect(state.resultCount).toBe(1);
+    expect(state.groupOptions).toEqual([
+      { id: 'locomotives', count: 1, selected: false },
+      { id: 'freightCars', count: 0, selected: false }
+    ]);
+  });
 
-    state.setQuery('comfort');
-    expect(state.filteredPassengerCars).toHaveLength(1);
+  it('shows only the selected kinds until the filters are cleared', async () => {
+    const state = await loadedState(
+      makeVehicle('1'),
+      makeVehicle('2', { category: 'FREIGHT_CAR' }),
+      makeVehicle('3', { category: 'PASSENGER_CAR' })
+    );
 
-    state.clearQuery();
+    state.toggleGroup('freightCars');
+    state.toggleGroup('locomotives');
+    expect(state.groups.map((group) => group.id)).toEqual(['locomotives', 'freightCars']);
+
+    state.toggleGroup('locomotives');
+    expect(state.groups.map((group) => group.id)).toEqual(['freightCars']);
+
+    state.setQuery('nothing');
+    expect(state.resultCount).toBe(0);
+    state.clearFilters();
     expect(state.query).toBe('');
-    expect(state.totalFiltered).toBe(4);
+    expect(state.resultCount).toBe(3);
   });
 
-  it('switches view mode independently of query state', async () => {
-    const state = createDepotState();
-    state.setQuery('E656');
+  it('ignores a selected kind that left the depot', async () => {
+    const state = await loadedState(makeVehicle('1'), makeVehicle('2', { category: 'RAILCAR' }));
+    state.toggleGroup('railcarsAndMultipleUnits');
 
-    state.setViewMode('grid');
-    expect(state.viewMode).toBe('grid');
-    expect(state.query).toBe('E656');
-
-    state.setViewMode('table');
-    expect(state.viewMode).toBe('table');
-  });
-
-  it('records normalized backend failures and resets loading', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: false,
-      error: { kind: 'database', message: 'Depot unavailable' }
-    });
-    const state = createDepotState();
-
+    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [makeVehicle('1')] } });
     await state.load();
+    expect(state.resultCount).toBe(1);
+  });
 
+  it('sorts by a column and reverses it the second time', async () => {
+    const state = await loadedState(
+      makeVehicle('1', { dccAddress: 12 }),
+      makeVehicle('2', { seriesCode: 'E.626', dccAddress: 3 })
+    );
+    const addresses = () => state.groups[0].vehicles.map((vehicle) => vehicle.dccAddress);
+
+    state.toggleSort('dccAddress');
+    expect(addresses()).toEqual([3, 12]);
+    state.toggleSort('dccAddress');
+    expect(addresses()).toEqual([12, 3]);
+    state.toggleSort('title');
+    expect(state.sort).toEqual({ key: 'title', descending: false });
+  });
+
+  it('records backend failures and recovers on retry', async () => {
+    safeInvokeMock.mockResolvedValue({ ok: false, error: { message: 'Depot unavailable' } });
+    const state = createDepotState();
+    await state.load();
     expect(state.error).toBe('Depot unavailable');
     expect(state.isLoading).toBe(false);
-    expect(state.totalFiltered).toBe(0);
+
+    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [] } });
+    await state.load();
+    expect(state.error).toBeNull();
   });
 
   it('converts thrown JavaScript failures to an error message', async () => {
     safeInvokeMock.mockRejectedValue(new Error('IPC crashed'));
     const state = createDepotState();
-
     await state.load();
-
     expect(state.error).toBe('IPC crashed');
     expect(state.isLoading).toBe(false);
   });

@@ -1,10 +1,11 @@
 use crate::catalog::domain::railway_model::{
     Control, Epoch, ProductCode, RailwayModelId, RollingStockCategory,
 };
-use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use serde::Serialize;
 
-/// A read-only representation of the depot contents.
+/// A read-only representation of the depot contents: every vehicle the user has
+/// at home. Sold models and preorders that have not arrived are left out.
 ///
 /// This view is intended for use by the interface layer (API/IPC/UI) and
 /// serializes the minimal information required to display the depot and its
@@ -27,20 +28,23 @@ pub struct DepotRollingStockView {
     /// Unique identifier for the owned rolling stock instance.
     pub id: OwnedRollingStockId,
 
+    /// The collection item the vehicle belongs to.
+    pub collection_item_id: CollectionItemId,
+
     /// The railway model identifier, used for image lookup.
     pub railway_model_id: RailwayModelId,
 
+    /// Description of the railway model the vehicle belongs to.
+    pub description: String,
+
     /// Series or class code for the rolling stock (e.g. "Class 37", "E.645").
-    pub series_code: String,
+    pub series_code: Option<String>,
 
     /// Prototype series name (e.g. "E.645 express freight locomotive").
     pub series: Option<String>,
 
     /// Optional road number used to disambiguate items in the same series.
     pub road_number: Option<String>,
-
-    /// Optional user-facing friendly name for the item.
-    pub friendly_name: Option<String>,
 
     /// Optional depot/location name where the item is stored.
     pub depot: Option<String>,
