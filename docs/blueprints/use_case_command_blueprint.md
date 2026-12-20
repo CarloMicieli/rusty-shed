@@ -151,7 +151,6 @@ Adapter template (command handler):
 ```rust
 // src-tauri/src/collecting/interface/command_handlers.rs
 #[tauri::command]
-#[specta::specta]
 pub async fn add_collection_item(
     state: tauri::State<'_, AppState>,
     input: AddCollectionItemInput,

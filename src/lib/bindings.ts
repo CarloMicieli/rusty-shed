@@ -2,753 +2,807 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
 	isDbInitialized: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_db_initialized", undefined, options),
 	getAppVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_app_version", undefined, options),
-	/**  Return row counts and best-effort size estimates for application tables. */
+	/** Return row counts and best-effort size estimates for application tables. */
 	getDbStats: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseTableStat_Serialize[]>("get_db_stats", undefined, options),
-	/**  Return the latest persisted application log lines. */
+	/** Return the latest persisted application log lines. */
 	getRecentLogs: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("get_recent_logs", { limit }, options),
 	initDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("init_database", undefined, options),
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),
-	/**  Tauri command to retrieve all manufacturers. */
+	/** Tauri command to retrieve all manufacturers. */
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
 	getManufacturerById: (manufacturerId: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize | null>("get_manufacturer_by_id", { manufacturerId }, options),
 	createManufacturer: (args: CreateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("create_manufacturer", { args }, options),
 	updateManufacturer: (args: UpdateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("update_manufacturer", { args }, options),
 	deleteManufacturer: (id: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_manufacturer", { id }, options),
 	mergeManufacturers: (args: MergeManufacturerArgs, options?: InvokeOptions) => __TAURI_INVOKE<ManufacturerMergeResult>("merge_manufacturers", { args }, options),
-	/**  Tauri command to retrieve a railway model by its identifier. */
+	/** Tauri command to retrieve a railway model by its identifier. */
 	getRailwayModelById: (railwayModelId: RailwayModelId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelView_Serialize | null>("get_railway_model_by_id", { railwayModelId, lang }, options),
-	/**  Tauri command to retrieve all railway companies. */
+	/** Tauri command to retrieve all railway companies. */
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
-	/**  Tauri command to retrieve a railway company by its identifier. */
+	/** Tauri command to retrieve a railway company by its identifier. */
 	getRailwayCompanyById: (railwayCompanyId: RailwayCompanyId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize | null>("get_railway_company_by_id", { railwayCompanyId }, options),
-	/**  Tauri command to create a new railway model. */
+	/** Tauri command to create a new railway model. */
 	createRailwayModel: (args: CreateRailwayModelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId>("create_railway_model", { args }, options),
-	/**  Tauri command to update a text field of a railway model. */
+	/** Tauri command to update a text field of a railway model. */
 	updateRailwayModelText: (args: UpdateRailwayModelTextArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_text", { args }, options),
-	/**  Tauri command to update the identification fields of a rolling stock unit. */
+	/** Tauri command to update the identification fields of a rolling stock unit. */
 	updateRollingStockIdentification: (args: UpdateRollingStockIdentificationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_identification", { args }, options),
-	/**  Tauri command to update the classification of a railway model. */
+	/** Tauri command to update the classification of a railway model. */
 	updateRailwayModelClassification: (args: UpdateRailwayModelClassificationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_classification", { args }, options),
-	/**  Tauri command to update the delivery date of a railway model. */
+	/** Tauri command to update the delivery date of a railway model. */
 	updateRailwayModelDeliveryDate: (args: UpdateRailwayModelDeliveryDateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_delivery_date", { args }, options),
-	/**  Tauri command to update the railway company of a rolling stock unit. */
+	/** Tauri command to update the railway company of a rolling stock unit. */
 	updateRollingStockRailwayCompany: (args: UpdateRollingStockRailwayCompanyArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_railway_company", { args }, options),
-	/**  Tauri command to update the category of a rolling stock unit. */
+	/** Tauri command to update the category of a rolling stock unit. */
 	updateRollingStockCategory: (args: UpdateRollingStockCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_category", { args }, options),
-	/**  Tauri command to update the subcategory of a rolling stock unit. */
+	/** Tauri command to update the subcategory of a rolling stock unit. */
 	updateRollingStockSubcategory: (args: UpdateRollingStockSubcategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_subcategory", { args }, options),
-	/**  Tauri command to update the service level of a rolling stock unit. */
+	/** Tauri command to update the service level of a rolling stock unit. */
 	updateRollingStockServiceLevel: (args: UpdateRollingStockServiceLevelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_service_level", { args }, options),
-	/**  Tauri command to update DCC/length fields of a rolling stock unit. */
+	/** Tauri command to update DCC/length fields of a rolling stock unit. */
 	updateRollingStockDcc: (args: UpdateRollingStockDccArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_dcc", { args }, options),
-	/**  Tauri command to update the full technical specifications of a rolling stock unit. */
+	/** Tauri command to update the full technical specifications of a rolling stock unit. */
 	updateRollingStockSpecifications: (args: UpdateRollingStockSpecificationsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_specifications", { args }, options),
-	/**  Tauri command to retrieve all translations for a railway model. */
+	/** Tauri command to retrieve all translations for a railway model. */
 	getRailwayModelTranslations: (railwayModelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelTranslations_Serialize | null>("get_railway_model_translations", { railwayModelId }, options),
-	/**  Tauri command to upsert a language translation for a railway model. */
+	/** Tauri command to upsert a language translation for a railway model. */
 	upsertRailwayModelTranslation: (args: UpsertRailwayModelTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_railway_model_translation", { args }, options),
-	/**  Tauri command to search railway models. */
+	/** Tauri command to search railway models. */
 	searchRailwayModels: (args: SearchRailwayModelsArgs, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId[]>("search_railway_models", { args }, options),
-	/**  Tauri command to add a rolling stock variant to a railway model. */
+	/** Tauri command to add a rolling stock variant to a railway model. */
 	addRollingStockToModel: (args: AddRollingStockToModelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRollingStockResult_Serialize>("add_rolling_stock_to_model", { args }, options),
-	/**  Tauri command to delete a rolling stock variant from a railway model. */
+	/** Tauri command to delete a rolling stock variant from a railway model. */
 	deleteRollingStock: (args: DeleteRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_rolling_stock", { args }, options),
 	/**
-	 *  # Returns
-	 *  - `Ok(Vec<CouplerType>)` on success.
-	 *  - `Err(CommandError::DatabaseError)` on persistence failure.
+	 * # Returns
+	 * - `Ok(Vec<CouplerType>)` on success.
+	 * - `Err(CommandError::DatabaseError)` on persistence failure.
 	 */
 	getCouplerTypes: (socket: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CouplerType[]>("get_coupler_types", { socket }, options),
 	/**
-	 *  Set (or clear) the installed coupler on an owned rolling stock.
+	 * Set (or clear) the installed coupler on an owned rolling stock.
 	 *
-	 *  After updating `current_coupler_id`, a `CouplerChange` maintenance event is
-	 *  automatically recorded on the rolling stock's maintenance card if one exists.
+	 * After updating `current_coupler_id`, a `CouplerChange` maintenance event is
+	 * automatically recorded on the rolling stock's maintenance card if one exists.
 	 *
-	 *  # Arguments
-	 *  * `state` - Tauri-managed application `AppState` providing the database pool.
-	 *  * `args` - The owned rolling stock id and the coupler type id to install (or `null`).
+	 * # Arguments
+	 * * `state` - Tauri-managed application `AppState` providing the database pool.
+	 * * `args` - The owned rolling stock id and the coupler type id to install (or `null`).
 	 *
-	 *  # Returns
-	 *  - `Ok(())` on success.
-	 *  - `Err(CommandError::DatabaseError)` on persistence failure.
+	 * # Returns
+	 * - `Ok(())` on success.
+	 * - `Err(CommandError::DatabaseError)` on persistence failure.
 	 */
 	setRollingStockCoupler: (args: SetRollingStockCouplerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_rolling_stock_coupler", { args }, options),
-	/**  Simplified flow: save (merge) the railway model and add it to the default collection. */
+	/**
+	 * Tauri command to add a new item to the collection.
+	 *
+	 * This handler constructs the repository and command handler, executes the command
+	 * asynchronously and returns the newly created `CollectionItemId` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
+	 *
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `args`: Input parameters for adding the collection item.
+	 *
+	 * Returns:
+	 * - `Ok(CollectionItemId)` when addition succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
+	 */
+	addCollectionItem: (args: AddCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("add_collection_item", { args }, options),
+	/** Simplified flow: save (merge) the railway model and add it to the default collection. */
 	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_model_to_collection", { args }, options),
-	/**  Tauri command to record a batch acquisition: upsert catalog entries and add collection items. */
+	/** Tauri command to record a batch acquisition: upsert catalog entries and add collection items. */
 	recordAcquisition: (args: RecordAcquisitionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId[]>("record_acquisition", { args }, options),
-	/**  Tauri command to update mutable fields of an existing collection item. */
+	/** Tauri command to update mutable fields of an existing collection item. */
 	updateCollectionItem: (args: UpdateCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_collection_item", { args }, options),
 	/**
-	 *  Tauri command to remove an item from the collection.
+	 * Tauri command to remove an item from the collection.
 	 *
-	 *  This handler constructs the repository and command handler, executes the command
-	 *  asynchronously and returns the removed `CollectionItemId` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and command handler, executes the command
+	 * asynchronously and returns the removed `CollectionItemId` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
-	 *  * `args`: Input parameters for removing the collection item.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `args`: Input parameters for removing the collection item.
 	 *
-	 *  Returns:
-	 *  - `Ok(CollectionItemId)` when removal succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(CollectionItemId)` when removal succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	removeCollectionItem: (args: RemoveCollectionItemArgs, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("remove_collection_item", { args }, options),
-	/**  Tauri command to sell an item from the collection. */
+	/** Tauri command to sell an item from the collection. */
 	sellCollectionItem: (args: SellCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("sell_collection_item", { args }, options),
 	getCollectionItemDetails: (railwayModelId: string, sellerId: string | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DetailedCollectionItemView_Serialize>("get_collection_item_details", { railwayModelId, sellerId, lang }, options),
 	getCollectionStats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionStats_Serialize>("get_collection_stats", undefined, options),
 	receivePreorder: (args: ReceivePreorderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("receive_preorder", { args }, options),
-	/**  Simplified flow: save (merge) the railway model and add it to the default wishlist. */
+	/** Simplified flow: save (merge) the railway model and add it to the default wishlist. */
 	addRailwayModelToWishList: (args: AddRailwayModelToWishListArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_model_to_wish_list", { args }, options),
 	/**
-	 *  Tauri command to retrieve the default collection.
+	 * Tauri command to retrieve the default collection.
 	 *
-	 *  This handler constructs the repository and query handler, executes the query
-	 *  asynchronously and returns the `CollectionView` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and query handler, executes the query
+	 * asynchronously and returns the `CollectionView` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
 	 *
-	 *  Returns:
-	 *  - `Ok(CollectionView)` when retrieval succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(CollectionView)` when retrieval succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	getCollection: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionView_Serialize>("get_collection", undefined, options),
 	/**
-	 *  Tauri command to retrieve the current depot view: which is the list
-	 *  of rolling stocks part of the collection.
+	 * Tauri command to retrieve the current depot view: which is the list
+	 * of rolling stocks part of the collection.
 	 *
-	 *  This handler constructs the repository and query handler, executes the query
-	 *  asynchronously and returns the `DepotView` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and query handler, executes the query
+	 * asynchronously and returns the `DepotView` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
 	 *
-	 *  Returns:
-	 *  - `Ok(DepotView)` when retrieval succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(DepotView)` when retrieval succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	getDepot: (options?: InvokeOptions) => __TAURI_INVOKE<DepotView_Serialize>("get_depot", undefined, options),
-	/**  Tauri command to retrieve the dashboard summary. */
+	/** Tauri command to retrieve the dashboard summary. */
 	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria }, options),
-	/**  Tauri command to retrieve all wishlists. */
+	/** Tauri command to retrieve all wishlists. */
 	getWishlists: (options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize[]>("get_wishlists", undefined, options),
-	/**  Tauri command to get a wishlist by its ID. */
+	/** Tauri command to get a wishlist by its ID. */
 	getWishlistById: (id: WishlistId, options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize | null>("get_wishlist_by_id", { id }, options),
-	/**  Tauri command to create a new wishlist. */
+	/** Tauri command to create a new wishlist. */
 	createWishlist: (input: CreateWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistPreview_Serialize>("create_wishlist", { input }, options),
-	/**  Tauri command to rename an existing wishlist. */
+	/** Tauri command to rename an existing wishlist. */
 	renameWishlist: (input: RenameWishlistArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_wishlist", { input }, options),
-	/**  Tauri command to delete a wishlist by its ID. */
+	/** Tauri command to delete a wishlist by its ID. */
 	deleteWishlist: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_wishlist", { id }, options),
-	/**  Tauri command to set a wishlist as the default wishlist. */
+	/** Tauri command to set a wishlist as the default wishlist. */
 	setDefaultWishlist: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_wishlist", { id }, options),
-	/**  Tauri command to add an item to a wishlist. */
+	/** Tauri command to add an item to a wishlist. */
 	addToWishlist: (input: AddToWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("add_to_wishlist", { input }, options),
-	/**  Tauri command to remove an item from a wishlist. */
+	/** Tauri command to remove an item from a wishlist. */
 	removeFromWishlist: (itemId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_wishlist", { itemId }, options),
-	/**  Tauri command to move an item from one wishlist to another. */
+	/** Tauri command to move an item from one wishlist to another. */
 	moveItemToList: (input: MoveWishlistItemArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_item_to_list", { input }, options),
-	/**  Tauri command to purchase a wishlist item and move it into the collection. */
+	/** Tauri command to purchase a wishlist item and move it into the collection. */
 	purchaseWishlistItem: (input: PurchaseWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("purchase_wishlist_item", { input }, options),
-	/**  Tauri command to update one or more editable fields on a wishlist item. */
+	/** Tauri command to update one or more editable fields on a wishlist item. */
 	updateWishlistItem: (args: UpdateWishlistItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("update_wishlist_item", { args }, options),
 	/**
-	 *  Command handler to retrieve maintenance cards that are due or overdue.
+	 * Command handler to retrieve maintenance cards that are due or overdue.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
+	 * # Arguments
+	 * - `state`: The application state.
 	 *
-	 *  # Returns
-	 *  A vector of `MaintenanceCardView` representing the due maintenance cards.
+	 * # Returns
+	 * A vector of `MaintenanceCardView` representing the due maintenance cards.
 	 */
 	getMaintenanceDashboard: (options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_maintenance_dashboard", undefined, options),
 	/**
-	 *  Command handler to retrieve a single maintenance card by its ID.
+	 * Command handler to retrieve a single maintenance card by its ID.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `card_id`: The ID of the maintenance card to retrieve.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `card_id`: The ID of the maintenance card to retrieve.
 	 *
-	 *  # Returns
-	 *  The `MaintenanceCardView` if found, or `None`.
+	 * # Returns
+	 * The `MaintenanceCardView` if found, or `None`.
 	 */
 	getMaintenanceCard: (cardId: MaintenanceCardId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize | null>("get_maintenance_card", { cardId }, options),
 	/**
-	 *  Command handler to retrieve every maintenance card, whether due or not.
+	 * Command handler to retrieve every maintenance card, whether due or not.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
+	 * # Arguments
+	 * - `state`: The application state.
 	 *
-	 *  # Returns
-	 *  All the `MaintenanceCardView`s, earliest next date first and unscheduled ones last.
+	 * # Returns
+	 * All the `MaintenanceCardView`s, earliest next date first and unscheduled ones last.
 	 */
 	getMaintenanceCards: (options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_maintenance_cards", undefined, options),
 	/**
-	 *  Command handler to retrieve the maintenance history of a collection item.
+	 * Command handler to retrieve the maintenance history of a collection item.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `collection_item_id`: The ID of the collection item.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `collection_item_id`: The ID of the collection item.
 	 *
-	 *  # Returns
-	 *  One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
+	 * # Returns
+	 * One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
 	 */
 	getCollectionItemMaintenance: (collectionItemId: CollectionItemId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_collection_item_maintenance", { collectionItemId }, options),
 	/**
-	 *  Command handler to add a maintenance event and update the card.
+	 * Command handler to add a maintenance event and update the card.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to add a maintenance event.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to add a maintenance event.
 	 *
-	 *  # Returns
-	 *  nothing on success.
+	 * # Returns
+	 * nothing on success.
 	 */
 	addMaintenanceEvent: (input: AddMaintenanceArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_maintenance_event", { input }, options),
 	/**
-	 *  Command handler to create a new maintenance card for the given owned rolling stock.
+	 * Command handler to create a new maintenance card for the given owned rolling stock.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `owned_rolling_stock_id`: The ID of the owned rolling stock.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `owned_rolling_stock_id`: The ID of the owned rolling stock.
 	 *
-	 *  # Returns
-	 *  The ID of the newly created maintenance card.
+	 * # Returns
+	 * The ID of the newly created maintenance card.
 	 */
 	addMaintenanceCard: (ownedRollingStockId: OwnedRollingStockId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardId>("add_maintenance_card", { ownedRollingStockId }, options),
-	/**  Command handler to delete a single maintenance event. */
+	/** Command handler to delete a single maintenance event. */
 	deleteMaintenanceEvent: (eventId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_maintenance_event", { eventId }, options),
 	/**
-	 *  Command handler to retrieve all sellers.
+	 * Command handler to retrieve all sellers.
 	 *
-	 *  This handler constructs the repository and query handler, executes the query
-	 *  asynchronously and returns the list of `Seller` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and query handler, executes the query
+	 * asynchronously and returns the list of `Seller` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
 	 *
-	 *  Returns:
-	 *  - `Ok(Vec<Seller>)` when retrieval succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(Vec<Seller>)` when retrieval succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	getSellers: (options?: InvokeOptions) => __TAURI_INVOKE<SellerView_Serialize[]>("get_sellers", undefined, options),
 	/**
-	 *  Command handler to retrieve a seller by its identifier.
+	 * Command handler to retrieve a seller by its identifier.
 	 *
-	 *  This handler constructs the repository and query handler, executes the query
-	 *  asynchronously and returns the `Seller` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and query handler, executes the query
+	 * asynchronously and returns the `Seller` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
-	 *  * `id`: The identifier of the seller to retrieve.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `id`: The identifier of the seller to retrieve.
 	 *
-	 *  Returns:
-	 *  - `Ok(Some(Seller))` when a matching seller exists,
-	 *  - `Ok(None)` when no matching row is found
-	 *  - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
+	 * Returns:
+	 * - `Ok(Some(Seller))` when a matching seller exists,
+	 * - `Ok(None)` when no matching row is found
+	 * - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
 	 */
 	getSellerById: (id: SellerId, options?: InvokeOptions) => __TAURI_INVOKE<SellerView_Serialize | null>("get_seller_by_id", { id }, options),
 	/**
-	 *  Command handler to create a new seller.
+	 * Command handler to create a new seller.
 	 *
-	 *  This handler constructs the repository and command handler, executes the command
-	 *  asynchronously and returns the created `Seller` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and command handler, executes the command
+	 * asynchronously and returns the created `Seller` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  * `state`: Tauri-managed application state which provides a database pool.
-	 *  * `payload`: The payload containing new seller information.
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `payload`: The payload containing new seller information.
 	 *
-	 *  Returns:
-	 *  - `Ok(Seller)` when creation succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(Seller)` when creation succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	createSeller: (payload: CreateSellerPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Seller_Serialize>("create_seller", { payload }, options),
 	/**
-	 *  Command handler to update an existing seller.
+	 * Command handler to update an existing seller.
 	 *
-	 *  This handler constructs the repository and command handler, executes the command
-	 *  asynchronously and returns the updated `
-	 *  Seller` on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and command handler, executes the command
+	 * asynchronously and returns the updated `
+	 * Seller` on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
-	 *  * `payload`: The payload containing updated seller information.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `payload`: The payload containing updated seller information.
 	 *
-	 *  Returns:
-	 *  - `Ok(Seller)` when the update succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(Seller)` when the update succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	updateSeller: (payload: UpdateSellerPayload_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Seller_Serialize>("update_seller", { payload }, options),
 	/**
-	 *  Command handler to delete a seller by ID.
+	 * Command handler to delete a seller by ID.
 	 *
-	 *  This handler constructs the repository and command handler, executes the command
-	 *  asynchronously and returns the number of deleted records on success. On failure, it
-	 *  converts the error into a `CommandError` preserving the error
-	 *  message for logging/debugging.
+	 * This handler constructs the repository and command handler, executes the command
+	 * asynchronously and returns the number of deleted records on success. On failure, it
+	 * converts the error into a `CommandError` preserving the error
+	 * message for logging/debugging.
 	 *
-	 *  Parameters:
-	 *  * `state`: Tauri-managed application state which provides a database pool.
-	 *  * `id`: The identifier of the seller to delete.
+	 * Parameters:
+	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `id`: The identifier of the seller to delete.
 	 *
-	 *  Returns:
-	 *  - `Ok(())` when the deletion succeeds.
-	 *  - `Err(CommandError)` when the use-case returns an error.
+	 * Returns:
+	 * - `Ok(())` when the deletion succeeds.
+	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	deleteSeller: (id: SellerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_seller", { id }, options),
 	mergeSellers: (args: MergeSellerArgs, options?: InvokeOptions) => __TAURI_INVOKE<SellerMergeResult>("merge_sellers", { args }, options),
 	/**
-	 *  Command handler to create a new track inventory.
+	 * Command handler to create a new track inventory.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to create a new track inventory.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to create a new track inventory.
 	 *
-	 *  # Returns
-	 *  the ID of the newly created track inventory.
+	 * # Returns
+	 * the ID of the newly created track inventory.
 	 */
 	createTrackInventory: (input: NewTrackInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryId>("create_track_inventory", { input }, options),
 	/**
-	 *  Command handler to rename an existing track inventory.
+	 * Command handler to rename an existing track inventory.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to rename a track inventory.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to rename a track inventory.
 	 *
-	 *  # Returns
-	 *  nothing on success.
+	 * # Returns
+	 * nothing on success.
 	 */
 	renameTrackInventory: (input: RenameTrackInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_track_inventory", { input }, options),
 	/**
-	 *  Command handler to add a purchase to an existing track inventory.
+	 * Command handler to add a purchase to an existing track inventory.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to add a track purchase.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to add a track purchase.
 	 *
-	 *  # Returns
-	 *  the ID of the newly added track purchase.
+	 * # Returns
+	 * the ID of the newly added track purchase.
 	 */
 	addTrackPurchase: (input: AddTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackPurchaseId>("add_track_purchase", { input }, options),
 	/**
-	 *  Command handler to set quantity for a track item in an inventory.
+	 * Command handler to set quantity for a track item in an inventory.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to set the track item quantity.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to set the track item quantity.
 	 *
-	 *  # Returns
-	 *  nothing on success.
+	 * # Returns
+	 * nothing on success.
 	 */
 	setTrackItemQuantity: (input: SetTrackItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_track_item_quantity", { input }, options),
 	/**
-	 *  Command handler to set the required quantity for a track item.
+	 * Command handler to set the required quantity for a track item.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments specifying inventory, track, and required quantity.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments specifying inventory, track, and required quantity.
 	 *
-	 *  # Returns
-	 *  Unit type on success.
+	 * # Returns
+	 * Unit type on success.
 	 */
 	setItemRequired: (input: SetItemRequiredArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_item_required", { input }, options),
 	/**
-	 *  Command handler to delete a track inventory.
+	 * Command handler to delete a track inventory.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `id`: The ID of the inventory to delete.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `id`: The ID of the inventory to delete.
 	 *
-	 *  # Returns
-	 *  nothing on success.
+	 * # Returns
+	 * nothing on success.
 	 */
 	deleteTrackInventory: (id: TrackInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_inventory", { id }, options),
 	/**
-	 *  Command handler to create a new track product.
+	 * Command handler to create a new track product.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `input`: The arguments required to create a new track product.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The arguments required to create a new track product.
 	 *
-	 *  # Returns
-	 *  the ID of the newly created track product.
+	 * # Returns
+	 * the ID of the newly created track product.
 	 */
 	createTrackProduct: (input: CreateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackId>("create_track_product", { input }, options),
-	/**  Command handler to update an existing track product. */
+	/** Command handler to update an existing track product. */
 	updateTrackProduct: (input: UpdateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_track_product", { input }, options),
-	/**  Command handler to delete an existing track product. */
+	/** Command handler to delete an existing track product. */
 	deleteTrackProduct: (input: DeleteTrackProductArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_product", { input }, options),
-	/**  Command handler to upsert one translation for a track product. */
+	/** Command handler to upsert one translation for a track product. */
 	upsertTrackProductTranslation: (input: UpsertTrackProductTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_track_product_translation", { input }, options),
-	/**  Command handler to delete one translation for a track product. */
+	/** Command handler to delete one translation for a track product. */
 	deleteTrackProductTranslation: (input: DeleteTrackProductTranslationArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_product_translation", { input }, options),
 	/**
-	 *  Query handler to fetch all track inventories with summary information.
+	 * Query handler to fetch all track inventories with summary information.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
+	 * # Arguments
+	 * - `state`: The application state.
 	 *
-	 *  # Returns
-	 *  A list of track inventory summaries.
+	 * # Returns
+	 * A list of track inventory summaries.
 	 */
 	getTrackInventories: (options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryListItem_Serialize[]>("get_track_inventories", undefined, options),
 	/**
-	 *  Query handler to fetch a single track inventory with full details.
+	 * Query handler to fetch a single track inventory with full details.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
-	 *  - `id`: The ID of the inventory to fetch.
-	 *  - `lang`: The language of the track descriptions.
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `id`: The ID of the inventory to fetch.
+	 * - `lang`: The language of the track descriptions.
 	 *
-	 *  # Returns
-	 *  The complete inventory view with items and purchases.
+	 * # Returns
+	 * The complete inventory view with items and purchases.
 	 */
 	getTrackInventory: (id: TrackInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryView_Serialize>("get_track_inventory", { id, lang }, options),
 	/**
-	 *  Query handler to fetch all track products.
+	 * Query handler to fetch all track products.
 	 *
-	 *  # Arguments
-	 *  - `state`: The application state.
+	 * # Arguments
+	 * - `state`: The application state.
 	 *
-	 *  # Returns
-	 *  A list of all track products available.
+	 * # Returns
+	 * A list of all track products available.
 	 */
 	getTrackProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackProductView_Serialize[]>("get_track_products", { lang }, options),
-	/**  A command handler to create a new digital rolling stock. */
+	/** A command handler to create a new digital rolling stock. */
 	newDigitalRollingStock: (args: NewDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
-	/**  A command handler to change the DCC address of a digital rolling stock. */
+	/** A command handler to change the DCC address of a digital rolling stock. */
 	changeDccAddress: (args: ChangeDccAddressArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_dcc_address", { args }, options),
-	/**  A command handler to change the decoder of a digital rolling stock. */
+	/** A command handler to change the decoder of a digital rolling stock. */
 	changeDecoder: (args: ChangeDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_decoder", { args }, options),
-	/**  A command handler to remove the decoder of a digital rolling stock. */
+	/** A command handler to remove the decoder of a digital rolling stock. */
 	removeDecoder: (args: RemoveDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_decoder", { args }, options),
-	/**  A command handler to retrieve all digital rolling stocks. */
+	/** A command handler to retrieve all digital rolling stocks. */
 	getDigitalRollingStocks: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalRollingStockView_Serialize[]>("get_digital_rolling_stocks", undefined, options),
-	/**  A command handler to get the digital rolling stock summary. */
+	/** A command handler to get the digital rolling stock summary. */
 	getDigitalSummary: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalSummary>("get_digital_summary", undefined, options),
-	/**  A command handler to get all available decoders. */
+	/** A command handler to get all available decoders. */
 	getDecoders: (options?: InvokeOptions) => __TAURI_INVOKE<Decoder[]>("get_decoders", undefined, options),
-	/**  A command handler to check if a DCC address is a duplicate. */
+	/** A command handler to check if a DCC address is a duplicate. */
 	checkDccAddressDuplicate: (args: CheckDccAddressDuplicateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CheckDuplicateAddressResult_Serialize>("check_dcc_address_duplicate", { args }, options),
-	/**  A command handler to get all installable rolling stocks. */
+	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", undefined, options),
 	/**
-	 *  Get a preview of what will be included in the export.
+	 * Get a preview of what will be included in the export.
 	 *
-	 *  Returns counts for each entity type and estimated archive size.
+	 * Returns counts for each entity type and estimated archive size.
 	 */
 	getExportPreview: (options?: InvokeOptions) => __TAURI_INVOKE<ExportPreview>("get_export_preview", undefined, options),
 	/**
-	 *  Open the native file save dialog to select where to save the export.
+	 * Open the native file save dialog to select where to save the export.
 	 *
-	 *  Returns the selected path as a string, or null if the user cancelled.
+	 * Returns the selected path as a string, or null if the user cancelled.
 	 */
 	openExportFileDialog: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("open_export_file_dialog", undefined, options),
 	/**
-	 *  Execute the export operation.
+	 * Execute the export operation.
 	 *
-	 *  Exports all collection data to a ZIP archive at the specified path.
+	 * Exports all collection data to a ZIP archive at the specified path.
 	 *
-	 *  # Arguments
-	 *  * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`)
+	 * # Arguments
+	 * * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`)
 	 */
 	executeExport: (destinationPath: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportResult>("execute_export", { destinationPath }, options),
 	/**
-	 *  Analyze an import package archive.
+	 * Analyze an import package archive.
 	 *
-	 *  This command:
-	 *  1. Validates the archive format
-	 *  2. Extracts and validates the manifest
-	 *  3. Creates an import session
-	 *  4. Returns validation results and record counts
+	 * This command:
+	 * 1. Validates the archive format
+	 * 2. Extracts and validates the manifest
+	 * 3. Creates an import session
+	 * 4. Returns validation results and record counts
 	 */
 	analyzeImportPackage: (args: AnalyzeImportPackageArgs, options?: InvokeOptions) => __TAURI_INVOKE<AnalyzeImportPackageResponse>("analyze_import_package", { args }, options),
 	/**
-	 *  Get a preview of the import before execution.
+	 * Get a preview of the import before execution.
 	 *
-	 *  This command:
-	 *  1. Loads the existing session
-	 *  2. Checks for duplicate records
-	 *  3. Returns record counts and any validation errors
+	 * This command:
+	 * 1. Loads the existing session
+	 * 2. Checks for duplicate records
+	 * 3. Returns record counts and any validation errors
 	 */
 	getImportPreview: (args: GetImportPreviewArgs, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreviewResponse_Serialize>("get_import_preview", { args }, options),
 	/**
-	 *  Execute the import operation.
+	 * Execute the import operation.
 	 *
-	 *  This command:
-	 *  1. Loads the validated session and manifest
-	 *  2. Checks for duplicates and skips them
-	 *  3. Writes new records to the database
-	 *  4. Returns import results with added/skipped counts
+	 * This command:
+	 * 1. Loads the validated session and manifest
+	 * 2. Checks for duplicates and skips them
+	 * 3. Writes new records to the database
+	 * 4. Returns import results with added/skipped counts
 	 */
 	executeImport: (args: ExecuteImportArgs, options?: InvokeOptions) => __TAURI_INVOKE<ImportResultResponse_Serialize>("execute_import", { args }, options),
 	/**
-	 *  Cancel an import session.
+	 * Cancel an import session.
 	 *
-	 *  This command:
-	 *  1. Finds the session
-	 *  2. Transitions it to failed state
-	 *  3. Cleans up temporary files
+	 * This command:
+	 * 1. Finds the session
+	 * 2. Transitions it to failed state
+	 * 3. Cleans up temporary files
 	 */
 	cancelImportSession: (args: CancelImportSessionArgs, options?: InvokeOptions) => __TAURI_INVOKE<CancelImportSessionResponse>("cancel_import_session", { args }, options),
 	/**
-	 *  Tauri command to get the current budget configuration.
+	 * Tauri command to get the current budget configuration.
 	 *
-	 *  Returns `None` if no configuration has been set yet.
+	 * Returns `None` if no configuration has been set yet.
 	 */
 	getBudgetConfig: (options?: InvokeOptions) => __TAURI_INVOKE<BudgetConfigDto | null>("get_budget_config", undefined, options),
-	/**  Tauri command to set or update the budget configuration. */
+	/** Tauri command to set or update the budget configuration. */
 	setBudgetConfig: (args: SetBudgetConfigArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BudgetConfigDto>("set_budget_config", { args }, options),
 	/**
-	 *  Tauri command to get monthly budget records for a year.
+	 * Tauri command to get monthly budget records for a year.
 	 *
-	 *  Returns 12 monthly budget records with rollover calculations.
-	 *  If year is not specified, uses the current year.
+	 * Returns 12 monthly budget records with rollover calculations.
+	 * If year is not specified, uses the current year.
 	 */
 	getMonthlyBudgetRecords: (args: GetMonthlyBudgetRecordsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<MonthlyBudgetRecordDto[]>("get_monthly_budget_records", { args }, options),
 	/**
-	 *  Tauri command to get budget dashboard summary.
+	 * Tauri command to get budget dashboard summary.
 	 *
-	 *  Returns dashboard data for widgets (donut, bar chart, heatmap).
-	 *  Budget-specific fields will be None if budget is not configured, but spending data
-	 *  will still be populated using the user's preferred currency from settings.
+	 * Returns dashboard data for widgets (donut, bar chart, heatmap).
+	 * Budget-specific fields will be None if budget is not configured, but spending data
+	 * will still be populated using the user's preferred currency from settings.
 	 */
 	getBudgetDashboard: (options?: InvokeOptions) => __TAURI_INVOKE<BudgetDashboardSummary_Serialize>("get_budget_dashboard", undefined, options),
 	/**
-	 *  Tauri command to get the Finance page bootstrap payload.
+	 * Tauri command to get the Finance page bootstrap payload.
 	 *
-	 *  Returns the config, dashboard summary, and selected-year monthly records in a single
-	 *  response so the Finance page can hydrate without a request waterfall.
+	 * Returns the config, dashboard summary, and selected-year monthly records in a single
+	 * response so the Finance page can hydrate without a request waterfall.
 	 */
 	getBudgetBootstrap: (args: GetBudgetBootstrapArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BudgetBootstrapDto_Serialize>("get_budget_bootstrap", { args }, options),
 	/**
-	 *  Tauri command to add a one-time budget injection.
+	 * Tauri command to add a one-time budget injection.
 	 *
-	 *  # Arguments
-	 *  * `state` - App state for database access
-	 *  * `args` - Arguments containing year, month, amount, and optional reason
+	 * # Arguments
+	 * * `state` - App state for database access
+	 * * `args` - Arguments containing year, month, amount, and optional reason
 	 *
-	 *  # Returns
-	 *  The created extra budget entry as a DTO.
+	 * # Returns
+	 * The created extra budget entry as a DTO.
 	 */
 	addExtraBudget: (args: AddExtraBudgetArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ExtraBudgetDto_Serialize>("add_extra_budget", { args }, options),
 	/**
-	 *  Tauri command to remove an extra budget entry.
+	 * Tauri command to remove an extra budget entry.
 	 *
-	 *  # Arguments
-	 *  * `state` - App state for database access
-	 *  * `args` - Arguments containing the extra budget ID
+	 * # Arguments
+	 * * `state` - App state for database access
+	 * * `args` - Arguments containing the extra budget ID
 	 */
 	removeExtraBudget: (args: RemoveExtraBudgetArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_extra_budget", { args }, options),
 	/**
-	 *  Tauri command to get all extra budget entries for a specific year.
+	 * Tauri command to get all extra budget entries for a specific year.
 	 *
-	 *  # Arguments
-	 *  * `state` - App state for database access
-	 *  * `args` - Arguments containing the year
+	 * # Arguments
+	 * * `state` - App state for database access
+	 * * `args` - Arguments containing the year
 	 *
-	 *  # Returns
-	 *  List of extra budget entries for the specified year.
+	 * # Returns
+	 * List of extra budget entries for the specified year.
 	 */
 	getExtraBudgets: (args: GetExtraBudgetsArgs, options?: InvokeOptions) => __TAURI_INVOKE<ExtraBudgetDto_Serialize[]>("get_extra_budgets", { args }, options),
 	/**
-	 *  Tauri command to get quarterly summaries with category breakdown.
+	 * Tauri command to get quarterly summaries with category breakdown.
 	 *
-	 *  # Arguments
-	 *  * `state` - App state for database access
-	 *  * `args` - Arguments containing year and optional currency
+	 * # Arguments
+	 * * `state` - App state for database access
+	 * * `args` - Arguments containing year and optional currency
 	 *
-	 *  # Returns
-	 *  List of quarterly summaries for the specified year, each with category breakdown.
+	 * # Returns
+	 * List of quarterly summaries for the specified year, each with category breakdown.
 	 */
 	getQuarterlySummaries: (args: GetQuarterlySummariesArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<QuarterlySummary[]>("get_quarterly_summaries", { args }, options),
-	/**  Get current Google connection status */
+	/** Get current Google connection status */
 	cloudBackupGetConnectionStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionStatusResponse_Serialize>("cloud_backup_get_connection_status", undefined, options),
-	/**  Initiate Google OAuth flow */
+	/** Initiate Google OAuth flow */
 	cloudBackupConnectGoogle: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionStatusResponse_Serialize>("cloud_backup_connect_google", undefined, options),
-	/**  Disconnect Google account */
+	/** Disconnect Google account */
 	cloudBackupDisconnectGoogle: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_backup_disconnect_google", undefined, options),
-	/**  Check internet connectivity */
+	/** Check internet connectivity */
 	cloudBackupCheckConnectivity: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectivityStatus>("cloud_backup_check_connectivity", undefined, options),
-	/**  Sync (backup) to Google Drive */
+	/** Sync (backup) to Google Drive */
 	cloudBackupSyncNow: (options?: InvokeOptions) => __TAURI_INVOKE<BackupListItem>("cloud_backup_sync_now", undefined, options),
-	/**  Get list of available backups */
+	/** Get list of available backups */
 	cloudBackupListBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupListResponse>("cloud_backup_list_backups", undefined, options),
-	/**  Restore database from backup */
+	/** Restore database from backup */
 	cloudBackupRestore: (args: RestoreBackupArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_backup_restore", { args }, options),
-	/**  Get current sync operation status */
+	/** Get current sync operation status */
 	cloudBackupGetSyncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatusResponse_Serialize>("cloud_backup_get_sync_status", undefined, options),
 	/**
-	 *  Get the image for a railway model.
+	 * Get the image for a railway model.
 	 *
-	 *  Returns either the path to the image file (if found) or an HTML/CSS
-	 *  placeholder (if no image exists).
+	 * Returns either the path to the image file (if found) or an HTML/CSS
+	 * placeholder (if no image exists).
 	 *
-	 *  # Arguments
+	 * # Arguments
 	 *
-	 *  * `state` - Application state containing models directory path
-	 *  * `railway_model_id` - The model ID to retrieve an image for
+	 * * `state` - Application state containing models directory path
+	 * * `railway_model_id` - The model ID to retrieve an image for
 	 *
-	 *  # Returns
+	 * # Returns
 	 *
-	 *  Returns `RailwayModelImageResponse` with either:
-	 *  - `image_path` set if image found
-	 *  - `placeholder_html` set if no image found
+	 * Returns `RailwayModelImageResponse` with either:
+	 * - `image_path` set if image found
+	 * - `placeholder_html` set if no image found
 	 *
-	 *  # Errors
+	 * # Errors
 	 *
-	 *  Returns `CommandError` if:
-	 *  - Path validation fails (security)
-	 *  - I/O errors occur
-	 *  - Model ID is invalid
+	 * Returns `CommandError` if:
+	 * - Path validation fails (security)
+	 * - I/O errors occur
+	 * - Model ID is invalid
 	 */
 	getRailwayModelImage: (railwayModelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelImageResponse_Serialize>("get_railway_model_image", { railwayModelId }, options),
 	/**
-	 *  Upload a model image from a file path (file explorer selection).
+	 * Upload a model image from a file path (file explorer selection).
 	 *
-	 *  # Arguments
+	 * # Arguments
 	 *
-	 *  * `state` - Application state containing models directory path
-	 *  * `args` - Upload arguments (model ID and file path)
+	 * * `state` - Application state containing models directory path
+	 * * `args` - Upload arguments (model ID and file path)
 	 *
-	 *  # Returns
+	 * # Returns
 	 *
-	 *  Returns `Ok(())` on success
+	 * Returns `Ok(())` on success
 	 *
-	 *  # Errors
+	 * # Errors
 	 *
-	 *  Returns `CommandError` if:
-	 *  - Model doesn't exist
-	 *  - File validation fails (format, size)
-	 *  - Storage operations fail
+	 * Returns `CommandError` if:
+	 * - Model doesn't exist
+	 * - File validation fails (format, size)
+	 * - Storage operations fail
 	 */
 	uploadModelImage: (args: UploadModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_model_image", { args }, options),
 	/**
-	 *  Upload a model image from bytes (drag & drop).
+	 * Upload a model image from bytes (drag & drop).
 	 *
-	 *  # Arguments
+	 * # Arguments
 	 *
-	 *  * `state` - Application state containing models directory path
-	 *  * `args` - Upload arguments (model ID, filename, file data)
+	 * * `state` - Application state containing models directory path
+	 * * `args` - Upload arguments (model ID, filename, file data)
 	 *
-	 *  # Returns
+	 * # Returns
 	 *
-	 *  Returns `Ok(())` on success
+	 * Returns `Ok(())` on success
 	 *
-	 *  # Errors
+	 * # Errors
 	 *
-	 *  Returns `CommandError` if:
-	 *  - Model doesn't exist
-	 *  - File validation fails (format, size)
-	 *  - Storage operations fail
+	 * Returns `CommandError` if:
+	 * - Model doesn't exist
+	 * - File validation fails (format, size)
+	 * - Storage operations fail
 	 */
 	uploadModelImageBytes: (args: UploadModelImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_model_image_bytes", { args }, options),
 	/**
-	 *  Delete a model image.
+	 * Delete a model image.
 	 *
-	 *  # Arguments
+	 * # Arguments
 	 *
-	 *  * `state` - Application state containing models directory path
-	 *  * `args` - Delete arguments (model ID)
+	 * * `state` - Application state containing models directory path
+	 * * `args` - Delete arguments (model ID)
 	 *
-	 *  # Returns
+	 * # Returns
 	 *
-	 *  Returns `Ok(())` on success (idempotent - no error if image doesn't exist)
+	 * Returns `Ok(())` on success (idempotent - no error if image doesn't exist)
 	 *
-	 *  # Errors
+	 * # Errors
 	 *
-	 *  Returns `CommandError` if:
-	 *  - Model doesn't exist
-	 *  - Storage operations fail
+	 * Returns `CommandError` if:
+	 * - Model doesn't exist
+	 * - Storage operations fail
 	 */
 	deleteModelImage: (args: DeleteModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_model_image", { args }, options),
 	getImagePath: (id: string, category: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_image_path", { id, category }, options),
-	/**  Initialize settings on first run */
+	/** Initialize settings on first run */
 	initializeSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("initialize_settings", undefined, options),
-	/**  Get current user settings */
+	/** Get current user settings */
 	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("get_settings", undefined, options),
-	/**  Update user settings (partial update supported) */
+	/** Update user settings (partial update supported) */
 	updateSettings: (input: UpdateSettingsInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("update_settings", { input }, options),
-	/**  Return the OS system locale as a BCP 47 tag (e.g. "en-US", "it-IT"). */
+	/** Return the OS system locale as a BCP 47 tag (e.g. "en-US", "it-IT"). */
 	getLocale: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_locale", undefined, options),
 	/**
-	 *  Export the database to a user-selected file location.
+	 * Export the database to a user-selected file location.
 	 *
-	 *  # Errors
-	 *  Returns [`CommandError`] if the destination path is empty, the directory does not exist,
-	 *  or the VACUUM INTO operation fails.
+	 * # Errors
+	 * Returns [`CommandError`] if the destination path is empty, the directory does not exist,
+	 * or the VACUUM INTO operation fails.
 	 */
 	exportDatabase: (args: ExportDatabaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<ExportDatabaseResponse>("export_database", { args }, options),
 	/**
-	 *  Import (restore) the database from a user-selected backup file.
+	 * Import (restore) the database from a user-selected backup file.
 	 *
-	 *  # Errors
-	 *  Returns [`CommandError`] if the source path is empty, confirmation is wrong,
-	 *  the file is not a valid SQLite database, or the copy fails.
+	 * # Errors
+	 * Returns [`CommandError`] if the source path is empty, confirmation is wrong,
+	 * the file is not a valid SQLite database, or the copy fails.
 	 */
 	importDatabase: (args: ImportDatabaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<ImportDatabaseResponse>("import_database", { args }, options),
 	/**
-	 *  Perform a cross-domain full-text search over the user's collection and wishlist.
+	 * Perform a cross-domain full-text search over the user's collection and wishlist.
 	 *
-	 *  # Arguments
-	 *  - `state` - Tauri-managed application state providing the DB pool.
-	 *  - `args`  - Validated search input (query string and locale).
+	 * # Arguments
+	 * - `state` - Tauri-managed application state providing the DB pool.
+	 * - `args`  - Validated search input (query string and locale).
 	 *
-	 *  # Returns
-	 *  An ordered list of at most 50 `GlobalSearchResultView` items, ranked by
-	 *  FTS5 BM25 relevance. A model appearing in both collection and wishlist
-	 *  produces two separate result entries.
+	 * # Returns
+	 * An ordered list of at most 50 `GlobalSearchResultView` items, ranked by
+	 * FTS5 BM25 relevance. A model appearing in both collection and wishlist
+	 * produces two separate result entries.
 	 */
 	globalSearch: (args: GlobalSearchArgs, options?: InvokeOptions) => __TAURI_INVOKE<GlobalSearchResultView_Serialize[]>("global_search", { args }, options),
-	/**  Create a new train formation. */
+	/** Create a new train formation. */
 	createTrainFormation: (args: CreateTrainFormationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("create_train_formation", { args }, options),
-	/**  Update the metadata of an existing train formation. */
+	/** Update the metadata of an existing train formation. */
 	updateTrainFormation: (id: string, args: UpdateTrainFormationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("update_train_formation", { id, args }, options),
-	/**  Delete a train formation by ID. */
+	/** Delete a train formation by ID. */
 	deleteTrainFormation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_train_formation", { id }, options),
-	/**  Get a single train formation with full element detail. */
+	/** Get a single train formation with full element detail. */
 	getTrainFormation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("get_train_formation", { id }, options),
-	/**  List all train formations as summaries. */
+	/** List all train formations as summaries. */
 	getTrainFormations: (options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationSummary_Serialize[]>("get_train_formations", undefined, options),
-	/**  Add a prototype element to a train formation. */
+	/** Add a prototype element to a train formation. */
 	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("add_formation_element", { formationId, args }, options),
-	/**  Remove an element from a train formation. */
+	/** Remove an element from a train formation. */
 	removeFormationElement: (elementId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_formation_element", { elementId }, options),
-	/**  Reorder the elements within a train formation. */
+	/** Reorder the elements within a train formation. */
 	reorderFormationElements: (formationId: string, args: ReorderFormationElementsArgs, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("reorder_formation_elements", { formationId, args }, options),
-	/**  Assign or unassign an owned rolling stock to a formation element. */
+	/** Assign or unassign an owned rolling stock to a formation element. */
 	assignRollingStockToElement: (elementId: string, args: AssignRollingStockToElementArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("assign_rolling_stock_to_element", { elementId, args }, options),
-	/**  Override the traction status of a formation element. */
+	/** Override the traction status of a formation element. */
 	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args }, options),
-	/**  Search prototypes grouped by railway company. */
+	/** Search prototypes grouped by railway company. */
 	getPrototypes: (query: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeGroupView_Serialize[]>("get_prototypes", { query }, options),
-	/**  Create a new custom prototype. */
+	/** Create a new custom prototype. */
 	createCustomPrototype: (args: CreateCustomPrototypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeView_Serialize>("create_custom_prototype", { args }, options),
-	/**  List all formation categories. */
+	/** List all formation categories. */
 	getFormationCategories: (options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView[]>("get_formation_categories", undefined, options),
-	/**  Create a new custom formation category. */
+	/** Create a new custom formation category. */
 	createFormationCategory: (args: CreateFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("create_formation_category", { args }, options),
+};
+
+/** Built-in Tauri events */
+export const tauriEvents = {
+	/** A window was resized. Payload: the new inner size, in physical pixels. */
+	windowResized: makeEvent<{ width: number; height: number }>("tauri://resize"),
+	/** A window moved. Payload: the new outer position, in physical pixels. */
+	windowMoved: makeEvent<{ x: number; y: number }>("tauri://move"),
+	/** The user requested that a window close. */
+	windowCloseRequested: makeEvent<null>("tauri://close-requested"),
+	/** A window was destroyed. */
+	windowDestroyed: makeEvent<null>("tauri://destroyed"),
+	/** A window gained focus. */
+	windowFocus: makeEvent<null>("tauri://focus"),
+	/** A window lost focus. */
+	windowBlur: makeEvent<null>("tauri://blur"),
+	/** The scale factor of the monitor a window is on changed. Payload: the new scale factor and inner size, in physical pixels. */
+	windowScaleFactorChanged: makeEvent<{ scaleFactor: number; size: { width: number; height: number } }>("tauri://scale-change"),
+	/** The system or window theme changed. */
+	windowThemeChanged: makeEvent<"light" | "dark">("tauri://theme-changed"),
+	/** A window was created. */
+	windowCreated: makeEvent<{ label: string }>("tauri://window-created"),
+	/** A window's event loop was suspended. Mobile only. */
+	windowSuspended: makeEvent<null>("tauri://suspended"),
+	/** A window's event loop was resumed. Mobile only. */
+	windowResumed: makeEvent<null>("tauri://resumed"),
+	/** A webview was created. */
+	webviewCreated: makeEvent<{ label: string }>("tauri://webview-created"),
+	/** The user dragged files onto a window. Payload: the dragged paths and the pointer position. */
+	dragEnter: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-enter"),
+	/** The user is moving dragged files over a window. Payload: the pointer position. */
+	dragOver: makeEvent<{ position: { x: number; y: number } }>("tauri://drag-over"),
+	/** The user dropped files onto a window. Payload: the dropped paths and the pointer position. */
+	dragDrop: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop"),
+	/** The drag operation left a window or was cancelled. */
+	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
 /* Types */
@@ -765,6 +819,63 @@ export type AcquisitionItemArgs = {
 	priceAmount: number,
 	/**  ISO 4217 currency code (3 characters). */
 	priceCurrency: string,
+};
+
+/**  Arguments structure for adding an item to the collection. */
+export type AddCollectionItemArgs = AddCollectionItemArgs_Serialize | AddCollectionItemArgs_Deserialize;
+
+/**  Arguments structure for adding an item to the collection. */
+export type AddCollectionItemArgs_Deserialize = {
+	/**  The railway model ID of the item to add. */
+	railwayModelId: string,
+	/**
+	 *  The category and rolling stock are determined from the referenced railway model.
+	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 */
+	priceAmount: number,
+	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
+	priceCurrency: string,
+	/**  The seller ID (optional). */
+	sellerId?: string | null,
+	/**  The date the item was added to the collection (YYYY-MM-DD). */
+	addedDate: string,
+	/**  The date the item was purchased (YYYY-MM-DD). */
+	purchaseDate: string,
+	/**  The purchase condition (optional). Valid values: NEW, PRE_OWNED. */
+	purchaseCondition?: string | null,
+	/**  The model condition (optional). Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
+	modelCondition?: string | null,
+	/**  The box condition (optional). Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
+	boxCondition?: string | null,
+	/**  Additional notes about the item (optional). */
+	notes?: string | null,
+};
+
+/**  Arguments structure for adding an item to the collection. */
+export type AddCollectionItemArgs_Serialize = {
+	/**  The railway model ID of the item to add. */
+	railwayModelId: string,
+	/**
+	 *  The category and rolling stock are determined from the referenced railway model.
+	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 */
+	priceAmount: number,
+	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
+	priceCurrency: string,
+	/**  The seller ID (optional). */
+	sellerId: string | null,
+	/**  The date the item was added to the collection (YYYY-MM-DD). */
+	addedDate: string,
+	/**  The date the item was purchased (YYYY-MM-DD). */
+	purchaseDate: string,
+	/**  The purchase condition (optional). Valid values: NEW, PRE_OWNED. */
+	purchaseCondition: string | null,
+	/**  The model condition (optional). Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
+	modelCondition: string | null,
+	/**  The box condition (optional). Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
+	boxCondition: string | null,
+	/**  Additional notes about the item (optional). */
+	notes: string | null,
 };
 
 /**  Arguments for adding an extra budget to a specific month. */
@@ -7474,3 +7585,29 @@ export type WishlistView_Serialize = {
  *  TypeScript bindings generated by specta also emit `number`.
  */
 export type Year = number;
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}

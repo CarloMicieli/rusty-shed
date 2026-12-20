@@ -548,7 +548,6 @@ pub struct AddCatalogItemCommand {
 
 /// Adds a new catalog item.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_catalog_item(
     command: AddCatalogItemCommand,
     pool: State<'_, SqlitePool>,
@@ -578,7 +577,6 @@ pub async fn add_catalog_item(
 
 /// Gets all catalog items.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_catalog_items(
     pool: State<'_, SqlitePool>,
 ) -> Result<Vec<CatalogItemDto>, String> {

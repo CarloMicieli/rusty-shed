@@ -94,7 +94,6 @@ pub async fn init_database_inner(state: &AppState) -> Result<bool, CommandError>
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandError> {
     let span = tracing::info_span!("init_database_command");
     init_database_inner(&state)
@@ -106,7 +105,6 @@ async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandE
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
     let span = tracing::info_span!("show_main_window");
     let _enter = span.enter();
@@ -157,6 +155,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::delete_rolling_stock,
             catalog_command_handlers::get_coupler_types,
             catalog_command_handlers::set_rolling_stock_coupler,
+            collecting_command_handlers::add_collection_item,
             collecting_command_handlers::add_railway_model_to_collection,
             collecting_command_handlers::record_acquisition,
             collecting_command_handlers::update_collection_item,

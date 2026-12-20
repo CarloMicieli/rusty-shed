@@ -98,7 +98,6 @@ pub async fn get_image_path_inner(
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_image_path(
     state: tauri::State<'_, AppState>,
     id: String,
@@ -131,7 +130,6 @@ pub async fn get_image_path(
 /// - Model ID is invalid
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_railway_model_image(
     state: tauri::State<'_, AppState>,
     railway_model_id: RailwayModelId,
@@ -212,7 +210,6 @@ pub async fn upload_model_image_inner(
 /// - Storage operations fail
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn upload_model_image(
     state: tauri::State<'_, AppState>,
     args: UploadModelImageArgs,
@@ -276,7 +273,6 @@ pub async fn upload_model_image_bytes_inner(
 /// - Storage operations fail
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn upload_model_image_bytes(
     state: tauri::State<'_, AppState>,
     args: UploadModelImageBytesArgs,
@@ -335,7 +331,6 @@ pub async fn delete_model_image_inner(
 /// - Storage operations fail
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn delete_model_image(
     state: tauri::State<'_, AppState>,
     args: DeleteModelImageArgs,

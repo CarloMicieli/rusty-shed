@@ -55,7 +55,6 @@ pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, Comm
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_sellers(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<SellerView>, CommandError> {
@@ -107,7 +106,6 @@ pub async fn get_seller_by_id_inner(
 /// - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_seller_by_id(
     state: tauri::State<'_, AppState>,
     id: SellerId,
@@ -163,7 +161,6 @@ pub async fn create_seller_inner(
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn create_seller(
     state: tauri::State<'_, AppState>,
     payload: CreateSellerPayload,
@@ -227,7 +224,6 @@ pub async fn update_seller_inner(
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn update_seller(
     state: tauri::State<'_, AppState>,
     payload: UpdateSellerPayload,
@@ -279,7 +275,6 @@ pub async fn delete_seller_inner(state: &AppState, id: SellerId) -> Result<(), C
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn delete_seller(
     state: tauri::State<'_, AppState>,
     id: SellerId,
@@ -326,7 +321,6 @@ pub async fn merge_sellers_inner(
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn merge_sellers(
     state: tauri::State<'_, AppState>,
     args: MergeSellerArgs,

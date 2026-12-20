@@ -643,7 +643,6 @@ commands.createItem(input).catch((error) => {
 Tauri Specta also supports `ErrorHandlingMode::Result`, which generates a discriminated result:
 
 ```rust
-#[specta::specta]
 #[tauri::command(async)]
 pub fn create_item(input: Input) -> Result<Item, CommandError> {
   // ...

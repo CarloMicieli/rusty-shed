@@ -80,7 +80,6 @@ pub struct User {
 /// # Errors
 /// Returns error if credentials are invalid or service is unavailable.
 #[tauri::command]
-#[specta::specta]
 pub async fn login(
     request: LoginRequest,
     auth_service: State<'_, AuthService>,
@@ -182,7 +181,6 @@ fn main() {
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn get_items(state: State<'_, AppState>) -> Result<Vec<Item>, String> {
     let pool = &state.db_pool;
     // Use pool
@@ -196,7 +194,6 @@ async fn get_items(state: State<'_, AppState>) -> Result<Vec<Item>, String> {
 use tauri::{AppHandle, Manager};
 
 #[tauri::command]
-#[specta::specta]
 async fn open_settings_window(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window("settings")
         .ok_or("Settings window not found")?;
@@ -300,7 +297,6 @@ const data = await response.json();
 use tauri::{Manager, WebviewWindowBuilder};
 
 #[tauri::command]
-#[specta::specta]
 async fn open_detail_window(app: AppHandle, item_id: String) -> Result<(), String> {
     WebviewWindowBuilder::new(
         &app,
@@ -345,7 +341,6 @@ window.listen('window-focus', () => {
 use tauri::{Emitter, Manager};
 
 #[tauri::command]
-#[specta::specta]
 async fn start_sync(app: AppHandle) -> Result<(), String> {
     // Start background sync
     tokio::spawn(async move {
@@ -457,7 +452,6 @@ impl From<AppError> for String {
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn get_item(id: String) -> Result<Item, String> {
     find_item(&id)
         .await
@@ -491,7 +485,6 @@ use tauri_plugin_android::*;
 use tauri_plugin_ios::*;
 
 #[tauri::command]
-#[specta::specta]
 async fn platform_specific_action() -> Result<String, String> {
     #[cfg(target_os = "android")]
     {

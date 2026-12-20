@@ -58,7 +58,6 @@ pub struct ImportDatabaseResponse {
 /// or the VACUUM INTO operation fails.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn export_database(
     args: ExportDatabaseArgs,
     state: State<'_, AppState>,
@@ -95,7 +94,6 @@ pub async fn export_database(
 /// the file is not a valid SQLite database, or the copy fails.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn import_database(
     app: AppHandle,
     args: ImportDatabaseArgs,
