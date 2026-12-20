@@ -17,6 +17,7 @@
   import AttentionList from '$lib/features/dashboard/components/AttentionList.svelte';
   import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
   import LatestArrivals from '$lib/features/dashboard/components/LatestArrivals.svelte';
+  import SpendingChart from '$lib/features/dashboard/components/SpendingChart.svelte';
   import { attentionItems, latestArrivals, ownedItems } from '$lib/features/dashboard/home-items';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
@@ -141,19 +142,28 @@
 
       <section aria-labelledby="home-glance">
         <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
-        <dl class="flex flex-wrap gap-x-12 gap-y-4">
-          {#each glance as row (row.label)}
-            <div>
-              <dt class="text-sm text-muted-foreground">{row.label}</dt>
-              <dd>
-                <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span>
-                {#if row.note}
-                  <span class="text-sm text-muted-foreground">{row.note}</span>
-                {/if}
-              </dd>
-            </div>
-          {/each}
-        </dl>
+        <div class="flex flex-wrap items-start gap-x-12 gap-y-6">
+          <dl class="flex flex-wrap gap-x-12 gap-y-4">
+            {#each glance as row (row.label)}
+              <div>
+                <dt class="text-sm text-muted-foreground">{row.label}</dt>
+                <dd>
+                  <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span
+                  >
+                  {#if row.note}
+                    <span class="text-sm text-muted-foreground">{row.note}</span>
+                  {/if}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+          {#if dashboard.budgetData}
+            <SpendingChart
+              spending={dashboard.budgetData.monthlySpending}
+              currency={dashboard.budgetData.currency}
+            />
+          {/if}
+        </div>
       </section>
 
       <section aria-labelledby="home-arrivals">

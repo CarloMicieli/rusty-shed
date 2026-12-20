@@ -79,6 +79,31 @@ describe('routes/dashboard/+page.svelte', () => {
     expect(mockDashboardState.loadBudget).toHaveBeenCalledTimes(1);
   });
 
+  it('charts the spending of the year, once there is any', () => {
+    const spending = (amount: number) => ({
+      currency: 'EUR',
+      remainingAmount: null,
+      totalAvailable: null,
+      monthlySpending: Array.from({ length: 12 }, (_, index) => ({
+        month: index + 1,
+        amount: index < 2 ? amount * (index + 1) : 0,
+        currency: 'EUR'
+      }))
+    });
+    mockDashboardState.budgetData = spending(0);
+    const { unmount } = render(DashboardPageHarness);
+    expect(screen.queryByRole('link', { name: /budget_spent_year/ })).not.toBeInTheDocument();
+    unmount();
+
+    mockDashboardState.budgetData = spending(1000);
+    render(DashboardPageHarness);
+    const chart = screen.getByRole('link', { name: /budget_spent_year/ });
+    expect(chart).toHaveAttribute('href', '/finance');
+    expect(chart).toHaveTextContent('€30.00');
+    expect(screen.getByTitle('January: €10.00').querySelector('[style*="50%"]')).not.toBeNull();
+    expect(screen.getByTitle('February: €20.00').querySelector('[style*="100%"]')).not.toBeNull();
+  });
+
   it('shows a loading skeleton while isLoading is true', () => {
     mockDashboardState.isLoading = true;
     const { container } = render(DashboardPageHarness);

@@ -15,6 +15,9 @@ This document provides a structural audit and component mapping for all "Page" c
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
       _Summary:_ Renders the dashboard's main header.
+    - **SpendingChart**  
+      _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
+      _Summary:_ The spending of each month of this year, linking to Finance.
 
 ---
 
