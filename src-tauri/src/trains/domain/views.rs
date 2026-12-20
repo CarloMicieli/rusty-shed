@@ -22,9 +22,9 @@ pub struct TrainFormationSummary {
     pub element_count: i64,
     /// Whether the formation has at least one effective traction slot.
     pub has_traction: bool,
-    /// Elements that have an `owned_rolling_stock_id` assigned.
+    /// Elements assigned to a vehicle the user has at home.
     pub owned_count: i64,
-    /// Elements that do not have an `owned_rolling_stock_id` assigned.
+    /// The other elements.
     pub planned_count: i64,
 }
 
@@ -55,13 +55,25 @@ pub struct FormationElementView {
     pub snapshot_series_code: Option<String>,
     /// Snapshotted company name retained even after owned model deletion.
     pub snapshot_company_name: Option<String>,
-    /// `true` when `snapshot_series_code` is set but `owned_rolling_stock_id` is `None`.
+    /// The assigned vehicle, as long as the user still has it at home.
+    pub assigned_vehicle: Option<AssignedVehicleView>,
+    /// `true` when a vehicle was assigned but the user no longer has it.
     pub stock_not_found: bool,
-    /// Number of `owned_rolling_stocks` rows whose linked `rolling_stocks.prototype_id` matches.
-    pub owned_count_for_prototype: i64,
     pub traction_override: i32,
     /// Derived: whether this slot counts as a traction source.
     pub is_traction_slot: bool,
+}
+
+/// The owned vehicle that takes a slot of a formation.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct AssignedVehicleView {
+    /// The collection item the vehicle belongs to.
+    pub collection_item_id: String,
+    /// The railway model identifier, used for image lookup.
+    pub railway_model_id: String,
+    pub series_code: Option<String>,
+    pub road_number: Option<String>,
+    pub livery: Option<String>,
 }
 
 /// Prototype in search results and formation element views.

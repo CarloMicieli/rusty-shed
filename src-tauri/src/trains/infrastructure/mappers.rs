@@ -6,8 +6,8 @@ use crate::trains::infrastructure::entities::{
 // Re-export all view types so existing `use crate::trains::infrastructure::mappers::*`
 // call-sites continue to compile without modification.
 pub use crate::trains::domain::views::{
-    FormationCategoryView, FormationElementView, PrototypeGroupView, PrototypeView,
-    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    AssignedVehicleView, FormationCategoryView, FormationElementView, PrototypeGroupView,
+    PrototypeView, TrainFormationDetail, TrainFormationSummary, TrainFormationView,
 };
 
 /// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
@@ -61,9 +61,22 @@ pub fn element_detail_row_to_view(row: FormationElementDetailRow) -> FormationEl
     let default_is_dummy = row.proto_default_is_dummy != 0;
     let traction_slot = is_traction_slot(is_motorized, default_is_dummy, row.traction_override);
 
-    // FR-020: stock_not_found when there is a snapshot but the FK was cleared.
-    let stock_not_found =
-        row.snapshot_series_code.is_some() && row.owned_rolling_stock_id.is_none();
+    let assigned_vehicle = row
+        .assigned_collection_item_id
+        .zip(row.assigned_railway_model_id)
+        .map(
+            |(collection_item_id, railway_model_id)| AssignedVehicleView {
+                collection_item_id,
+                railway_model_id,
+                series_code: row.assigned_series_code,
+                road_number: row.assigned_road_number,
+                livery: row.assigned_livery,
+            },
+        );
+
+    // FR-020: deleting the vehicle clears the FK and leaves the snapshot, selling it keeps both.
+    let stock_not_found = assigned_vehicle.is_none()
+        && (row.owned_rolling_stock_id.is_some() || row.snapshot_series_code.is_some());
 
     FormationElementView {
         id: row.id,
@@ -91,8 +104,8 @@ pub fn element_detail_row_to_view(row: FormationElementDetailRow) -> FormationEl
         owned_rolling_stock_id: row.owned_rolling_stock_id,
         snapshot_series_code: row.snapshot_series_code,
         snapshot_company_name: row.snapshot_company_name,
+        assigned_vehicle,
         stock_not_found,
-        owned_count_for_prototype: row.owned_count_for_prototype,
         traction_override: row.traction_override,
         is_traction_slot: traction_slot,
     }

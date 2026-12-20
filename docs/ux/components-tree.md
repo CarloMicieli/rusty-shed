@@ -121,11 +121,13 @@ This document provides a structural audit and component mapping for all "Page" c
 
 - **Train Formations Page**
   - **Location:** src/routes/train-formations/+page.svelte
-  - **Summary:** Lists and manages train formations.
+  - **Summary:** Lists the train formations, with how many of their vehicles the user has.
   - **Children:**
-    - **FormationList**  
-      _Location:_ src/lib/features/train-formations/components/FormationList.svelte  
-      _Summary:_ Lists all train formations.
+    - **FormationTable**
+    - **FormationDrawer**  
+      _Summary:_ Creates a formation, or edits its name, category, years and epoch.
+    - **DeleteFormationDialog**  
+      _(All above are under the train-formations feature.)_
 
 ---
 
@@ -135,11 +137,20 @@ This document provides a structural audit and component mapping for all "Page" c
 
 - **Train Formation Detail Page**
   - **Location:** src/routes/train-formations/[id]/+page.svelte
-  - **Summary:** Edits a specific train formation.
+  - **Summary:** Shows one train, vehicle by vehicle, with the models assigned to it and its notes.
   - **Children:**
-    - **FormationBuilder**  
-      _Location:_ src/lib/features/train-formations/components/FormationBuilder.svelte  
-      _Summary:_ UI for building/editing a train formation.
+    - **TrainStrip**  
+      _Summary:_ A picture of the train; vehicles without a model are outlines.
+    - **VehicleList**  
+      _Summary:_ The vehicles in order, to move, assign or remove.
+    - **AddVehicleDrawer**  
+      _Summary:_ Adds prototypes to the train; **PrototypeForm** creates one that is not listed.
+    - **AssignModelDrawer**  
+      _Summary:_ Chooses a vehicle of the same kind from the depot.
+    - **FormationDrawer**
+    - **DeleteFormationDialog**
+    - **RichTextEditor**  
+      _(All but RichTextEditor are under the train-formations feature.)_
 
 ---
 

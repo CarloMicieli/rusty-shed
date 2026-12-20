@@ -1,0 +1,142 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import type { PrototypeView, RailwayCompany } from '$lib/bindings';
+  import { Button, Checkbox } from '$lib/components';
+  import { FormInput, FormSelect } from '$lib/components/drawer';
+  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { getErrorMessage } from '$lib/services';
+  import { toaster } from '$lib/toaster';
+  import { getRailwayCompanies } from '../services/formations.service';
+  import type { TrainFormationState } from '../TrainFormationState.svelte';
+  import { kindLabel, VEHICLE_KINDS, type VehicleKind } from '../utils/formation-vehicles';
+
+  interface Props {
+    formations: TrainFormationState;
+    /** What the user was looking for, to start from */
+    seriesCode: string;
+    kind: VehicleKind | null;
+    onDirtyChange: (dirty: boolean) => void;
+    onCreated: (prototype: PrototypeView) => Promise<void>;
+    onCancel: () => void;
+  }
+
+  const { formations, seriesCode, kind, onDirtyChange, onCreated, onCancel }: Props = $props();
+
+  const MAX_SERIES_LENGTH = 50;
+
+  /** Cars are hauled; everything else has a motor, unless the user says otherwise */
+  const isUsuallyMotorized = (value: string) =>
+    value !== 'PASSENGER_CAR' && value !== 'FREIGHT_CAR';
+
+  let companies = $state.raw<RailwayCompany[]>([]);
+  let isSubmitting = $state(false);
+  let motorizedChoice = $state<boolean | null>(null);
+
+  const form = createDrawerForm({
+    initial: () =>
+      untrack(() => ({
+        companyId: '',
+        seriesCode,
+        friendlyName: '',
+        kind: (kind ?? 'PASSENGER_CAR') as string
+      })),
+    validate: (values) => {
+      const length = values.seriesCode.trim().length;
+      return {
+        companyId: values.companyId ? undefined : m.formations_validation_company(),
+        seriesCode:
+          length === 0 || length > MAX_SERIES_LENGTH
+            ? m.formations_validation_series({ max: MAX_SERIES_LENGTH })
+            : undefined
+      };
+    }
+  });
+
+  const isMotorized = $derived(motorizedChoice ?? isUsuallyMotorized(form.values.kind));
+
+  $effect(() => {
+    onDirtyChange(form.isDirty);
+  });
+
+  onMount(async () => {
+    const result = await getRailwayCompanies();
+    if (result.ok) companies = result.data;
+    else toaster.error(getErrorMessage(result.error));
+  });
+
+  async function handleSubmit() {
+    if (isSubmitting) return;
+    form.touch();
+    if (!form.isValid) return;
+    isSubmitting = true;
+    try {
+      const prototype = await formations.createCustomPrototype({
+        railway_company_id: form.values.companyId,
+        series_code: form.values.seriesCode.trim(),
+        friendly_name: form.values.friendlyName.trim() || null,
+        specification_type: form.values.kind,
+        is_motorized: isMotorized,
+        default_is_dummy: false,
+        notes: null
+      });
+      if (prototype) await onCreated(prototype);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+</script>
+
+<form
+  class="space-y-6"
+  novalidate
+  onsubmit={(event) => {
+    event.preventDefault();
+    void handleSubmit();
+  }}
+>
+  <FormSelect
+    id="prototype-company"
+    label={m.form_new_model_railway_company()}
+    required
+    isSearchable
+    placeholder={m.form_new_model_select_placeholder()}
+    options={companies.map((company) => ({ value: company.id, label: company.name }))}
+    bind:value={form.values.companyId}
+    error={form.errors.companyId}
+  />
+  <FormInput
+    id="prototype-series"
+    label={m.formations_prototype_series_code()}
+    placeholder="E.444"
+    required
+    bind:value={form.values.seriesCode}
+    error={form.errors.seriesCode}
+  />
+  <FormInput
+    id="prototype-friendly-name"
+    label={m.form_new_model_friendly_name()}
+    bind:value={form.values.friendlyName}
+  />
+  <FormSelect
+    id="prototype-kind"
+    label={m.formations_kind()}
+    options={VEHICLE_KINDS.map((value) => ({ value, label: kindLabel(value) }))}
+    bind:value={form.values.kind}
+  />
+  <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+    <Checkbox
+      checked={isMotorized}
+      onchange={(event) => (motorizedChoice = event.currentTarget.checked)}
+    />
+    {m.formations_motorized()}
+  </label>
+  <div class="flex justify-end gap-3">
+    <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={onCancel}>
+      {m.common_cancel()}
+    </Button>
+    <Button type="submit" class="h-11 md:h-9" disabled={isSubmitting}>
+      {m.formations_create_and_add()}
+    </Button>
+  </div>
+</form>

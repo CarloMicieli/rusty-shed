@@ -1,15 +1,230 @@
 <script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/stores';
-  import FormationBuilder from '$lib/features/train-formations/components/FormationBuilder.svelte';
-  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte.js';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
+  import TrainFront from '@lucide/svelte/icons/train-front';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import type { FormationElementView } from '$lib/bindings';
+  import { Button, EmptyState, Skeleton } from '$lib/components';
+  import ActionMenu from '$lib/components/ActionMenu.svelte';
+  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
+  import RichTextEditor from '$lib/components/RichTextEditor.svelte';
+  import AddVehicleDrawer from '$lib/features/train-formations/components/AddVehicleDrawer.svelte';
+  import AssignModelDrawer from '$lib/features/train-formations/components/AssignModelDrawer.svelte';
+  import DeleteFormationDialog from '$lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import FormationDrawer from '$lib/features/train-formations/components/FormationDrawer.svelte';
+  import TrainStrip from '$lib/features/train-formations/components/TrainStrip.svelte';
+  import VehicleList from '$lib/features/train-formations/components/VehicleList.svelte';
+  import { toggledTractionOverride } from '$lib/features/train-formations/domain/traction';
+  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
+  import { yearRange } from '$lib/features/train-formations/utils/formation-vehicles';
+  import * as m from '$lib/paraglide/messages.js';
 
-  const state = TrainFormationState.setContext();
-  const id = $derived($page.params.id ?? '');
+  const formations = new TrainFormationState();
+
+  let isEditing = $state(false);
+  let isAdding = $state(false);
+  let isDeleting = $state(false);
+  let toAssign = $state.raw<FormationElementView | null>(null);
+
+  const id = $derived(decodeURIComponent($page.params['id'] ?? ''));
+  const formation = $derived(formations.detail);
+  const details = $derived(
+    formation
+      ? [formation.category?.name, formation.epoch, yearRange(formation)]
+          .filter(Boolean)
+          .join(' · ')
+      : ''
+  );
+  const ownedCount = $derived(
+    formation?.elements.filter((element) => element.assigned_vehicle).length ?? 0
+  );
 
   $effect(() => {
-    state.loadDetail(id);
-    state.loadCategories();
+    const formationId = id;
+    untrack(() => void formations.loadDetail(formationId));
   });
+
+  onMount(() => {
+    void formations.loadCategories();
+  });
+
+  async function saveNotes(notes: string) {
+    if (!formation) return;
+    const saved = await formations.update(formation.id, {
+      name: null,
+      category_id: formation.category?.id ?? null,
+      start_year: formation.start_year,
+      end_year: formation.end_year,
+      epoch: formation.epoch,
+      notes: notes.trim() || null
+    });
+    // The editor stays open, with the text, when saving is rejected
+    if (!saved) throw new Error('The notes were not saved');
+  }
+
+  async function handleDelete() {
+    isDeleting = false;
+    if (formation && (await formations.delete(formation.id))) {
+      await goto(resolve('/train-formations'));
+    }
+  }
 </script>
 
-<FormationBuilder {state} formationId={id} />
+<svelte:head>
+  <title>
+    {formation ? `${formation.name} — ${m.formations_page_title()}` : m.formations_page_title()}
+  </title>
+</svelte:head>
+
+<div class="mb-10 w-full">
+  <DetailBackLink path="/train-formations" ariaLabel={m.formations_back()} class="mb-4" />
+
+  {#if formation}
+    <div class="space-y-8">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
+          <h1 class="text-2xl font-bold text-foreground lg:text-3xl">{formation.name}</h1>
+          {#if details}<p class="text-muted-foreground">{details}</p>{/if}
+        </div>
+        <div class="flex items-center gap-2">
+          {#if formation.elements.length > 0}
+            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (isAdding = true)}>
+              <Plus size={18} aria-hidden="true" />
+              {m.formations_add_vehicle()}
+            </Button>
+          {/if}
+          <ActionMenu
+            label={m.maintenance_more_actions()}
+            actions={[
+              {
+                label: m.formations_edit_formation(),
+                icon: Pencil,
+                onSelect: () => (isEditing = true)
+              },
+              {
+                label: m.formations_delete_formation(),
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => (isDeleting = true)
+              }
+            ]}
+          />
+        </div>
+      </div>
+
+      {#if formation.elements.length === 0}
+        <EmptyState
+          icon={TrainFront}
+          ctaIcon={Plus}
+          title={m.formations_no_vehicles()}
+          description={m.formations_no_vehicles_hint()}
+          ctaLabel={m.formations_add_vehicle()}
+          onCta={() => (isAdding = true)}
+        />
+      {:else}
+        <section aria-labelledby="formation-vehicles">
+          <div class="mb-4 flex flex-wrap items-baseline gap-x-4">
+            <h2 id="formation-vehicles" class="text-xl font-semibold">
+              {m.formations_vehicles()}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              {m.formations_owned_summary({
+                owned: ownedCount,
+                total: formation.elements.length
+              })}
+            </p>
+            {#if !formations.hasTraction}
+              <p class="text-sm font-medium text-[color:var(--primary-text,var(--primary))]">
+                {m.formations_no_traction()}
+              </p>
+            {/if}
+          </div>
+          <TrainStrip elements={formation.elements} />
+          <VehicleList
+            elements={formation.elements}
+            onReorder={(elements) => void formations.reorderElements(formation.id, elements)}
+            onAssign={(element) => (toAssign = element)}
+            onUnassign={(element) =>
+              void formations.assignRollingStock(element.id, { owned_rolling_stock_id: null })}
+            onToggleTraction={(element) =>
+              void formations.setTractionOverride(element.id, toggledTractionOverride(element))}
+            onRemove={(element) => void formations.removeElement(element.id)}
+          />
+        </section>
+      {/if}
+
+      <section aria-labelledby="formation-notes">
+        <h2 id="formation-notes" class="mb-2 text-xl font-semibold">
+          {m.formations_form_notes_label()}
+        </h2>
+        <RichTextEditor
+          value={formation.notes ?? null}
+          editable
+          placeholder={m.formations_notes_placeholder()}
+          onSave={saveNotes}
+        />
+      </section>
+    </div>
+  {:else if formations.detailError}
+    <div
+      class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+      role="alert"
+    >
+      <p class="font-semibold text-destructive">{m.formations_error_load()}</p>
+      <p class="text-sm text-muted-foreground">{formations.detailError}</p>
+      <Button variant="outline" onclick={() => void formations.loadDetail(id)}>
+        {m.maintenance_error_retry()}
+      </Button>
+    </div>
+  {:else}
+    <div class="space-y-4" role="status" aria-label={m.app_loading()}>
+      <Skeleton class="h-14 w-full" />
+      <Skeleton class="h-40 w-full" />
+    </div>
+  {/if}
+</div>
+
+{#if formation}
+  {#if isEditing}
+    <FormationDrawer
+      categories={formations.categories}
+      {formation}
+      onSave={(args) => formations.update(formation.id, args)}
+      onClose={() => (isEditing = false)}
+    />
+  {/if}
+  {#if isAdding}
+    <AddVehicleDrawer
+      {formations}
+      elements={formation.elements}
+      onAdd={async (prototype) => {
+        await formations.addElement(formation.id, {
+          prototype_id: prototype.id,
+          owned_rolling_stock_id: null
+        });
+      }}
+      onClose={() => (isAdding = false)}
+    />
+  {/if}
+  {#if toAssign}
+    {@const element = toAssign}
+    <AssignModelDrawer
+      {element}
+      elements={formation.elements}
+      onAssign={(vehicleId) =>
+        formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
+      onClose={() => (toAssign = null)}
+    />
+  {/if}
+  {#if isDeleting}
+    <DeleteFormationDialog
+      name={formation.name}
+      onConfirm={() => void handleDelete()}
+      onClose={() => (isDeleting = false)}
+    />
+  {/if}
+{/if}

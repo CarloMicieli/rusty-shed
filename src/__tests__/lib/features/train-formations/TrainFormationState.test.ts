@@ -60,7 +60,7 @@ describe('TrainFormationState', () => {
     expect(state.summaries[0].id).toBe('formation-1');
   });
 
-  it('shows a toast when loading summaries fails', async () => {
+  it('keeps the error when loading summaries fails', async () => {
     vi.mocked(svc.getTrainFormations).mockResolvedValueOnce({
       ok: false,
       error: { kind: 'unknown', message: 'Load failed' }
@@ -69,7 +69,8 @@ describe('TrainFormationState', () => {
     const state = new TrainFormationState();
     await state.load();
 
-    expect(mockedToaster.error).toHaveBeenCalledWith('Load failed');
+    expect(state.error).toBe('Load failed');
+    expect(state.hasLoaded).toBe(false);
   });
 
   it('loads detail and updates hasTraction', async () => {
@@ -86,6 +87,35 @@ describe('TrainFormationState', () => {
 
     expect(state.detail?.id).toBe('trn:formation:1');
     expect(state.hasTraction).toBe(true);
+  });
+
+  it('ignores a slow answer about a formation that is no longer on screen', async () => {
+    let answer = (_: Awaited<ReturnType<typeof svc.getTrainFormation>>) => {};
+    vi.mocked(svc.getTrainFormation)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce({ ok: true, data: makeDetail({ id: 'second' }) });
+
+    const state = new TrainFormationState();
+    const first = state.loadDetail('first');
+    await state.loadDetail('second');
+    answer({ ok: true, data: makeDetail({ id: 'first' }) });
+    await first;
+
+    expect(state.detail?.id).toBe('second');
+  });
+
+  it('keeps the formation on screen when refreshing it fails', async () => {
+    vi.mocked(svc.getTrainFormation)
+      .mockResolvedValueOnce({ ok: true, data: makeDetail({ id: 'first' }) })
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'unknown', message: 'Refresh failed' } });
+
+    const state = new TrainFormationState();
+    await state.loadDetail('first');
+    await state.loadDetail('first');
+
+    expect(state.detail?.id).toBe('first');
+    expect(state.detailError).toBeNull();
+    expect(mockedToaster.error).toHaveBeenCalledWith('Refresh failed');
   });
 
   it('deletes a formation optimistically on success', async () => {
@@ -301,7 +331,7 @@ describe('TrainFormationState', () => {
     expect(state.prototypeGroups).toEqual([]);
   });
 
-  it('assigns an element and quick-assigns with a null owned stock', async () => {
+  it('assigns a model to an element', async () => {
     const original = makeElement({ id: 'element-1', owned_rolling_stock_id: null });
     const assigned = makeElement({
       id: 'element-1',
@@ -323,12 +353,8 @@ describe('TrainFormationState', () => {
         owned_rolling_stock_id: 'trn:owned-rolling-stock:1'
       })
     ).resolves.toBe(true);
-    await state.quickAssign('element-1');
 
     expect(state.detail?.elements[0].owned_rolling_stock_id).toBe('trn:owned-rolling-stock:1');
-    expect(vi.mocked(svc.assignRollingStockToElement)).toHaveBeenLastCalledWith('element-1', {
-      owned_rolling_stock_id: null
-    });
   });
 
   it('reports failures for detail, update and delete operations', async () => {
@@ -359,7 +385,7 @@ describe('TrainFormationState', () => {
     ).resolves.toBe(false);
     await expect(state.delete('missing')).resolves.toBe(false);
 
-    expect(mockedToaster.error).toHaveBeenCalledWith('Detail missing');
+    expect(state.detailError).toBe('Detail missing');
     expect(mockedToaster.error).toHaveBeenCalledWith('Update rejected');
     expect(mockedToaster.error).toHaveBeenCalledWith('Delete failed');
   });

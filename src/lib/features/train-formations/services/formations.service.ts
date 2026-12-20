@@ -8,6 +8,8 @@
 import { commands } from '$lib/bindings';
 import type {
   CommandError,
+  DepotView,
+  RailwayCompany,
   TrainFormationSummary,
   TrainFormationDetail,
   TrainFormationView,
@@ -142,4 +144,15 @@ export async function createFormationCategory(
   args: CreateFormationCategoryArgs
 ): Promise<SafeResult<FormationCategoryView>> {
   return safeCmd(() => commands.createFormationCategory(args));
+}
+
+// ── Lookups in other features ─────────────────────────────────────────────────
+
+/** Every vehicle the user has at home, which are the ones that can be assigned */
+export async function getOwnedVehicles(): Promise<SafeResult<DepotView>> {
+  return safeCmd(() => commands.getDepot());
+}
+
+export async function getRailwayCompanies(): Promise<SafeResult<RailwayCompany[]>> {
+  return safeCmd(() => commands.getRailwayCompanies());
 }

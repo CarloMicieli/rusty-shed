@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { hasTraction, isTractionSlot } from '$lib/features/train-formations/domain/traction';
+import {
+  hasTraction,
+  isTractionSlot,
+  toggledTractionOverride
+} from '$lib/features/train-formations/domain/traction';
 import { makeElement, makePrototype } from '../fixtures';
 
 describe('train-formations traction domain', () => {
@@ -100,5 +104,19 @@ describe('train-formations traction domain', () => {
         })
       )
     ).toBe(true);
+  });
+});
+
+describe('toggledTractionOverride', () => {
+  const locomotive = makePrototype({ is_motorized: true });
+  const coach = makePrototype({ is_motorized: false, specification_type: 'PASSENGER_CAR' });
+
+  it.each([
+    ['excludes a locomotive', locomotive, 0, -1],
+    ['counts an excluded locomotive again', locomotive, -1, 0],
+    ['counts a motorized coach', coach, 0, 1],
+    ['stops counting a coach', coach, 1, 0]
+  ])('%s', (_, prototype, traction_override, expected) => {
+    expect(toggledTractionOverride(makeElement({ prototype, traction_override }))).toBe(expected);
   });
 });
