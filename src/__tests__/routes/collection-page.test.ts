@@ -82,7 +82,6 @@ vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', ()
   default: function AddCollectionItemDrawerStub() {}
 }));
 
-
 vi.mock('$lib/features/collection/components/CollectionItemPanel.svelte', () => ({
   default: function CollectionItemPanelStub() {}
 }));
