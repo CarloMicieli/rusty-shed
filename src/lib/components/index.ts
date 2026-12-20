@@ -19,9 +19,6 @@ export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/table';
 export { Alert, AlertTitle, AlertDescription } from './ui/alert';
 
-// UI components (for form fields)
-export { default as FormField } from '$lib/shared/ui/FormField.svelte';
-
 // Application-specific components
 export { default as BottomNavigation } from './BottomNavigation.svelte';
 export { default as SidebarNavigation } from './SidebarNavigation.svelte';
