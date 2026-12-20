@@ -15,7 +15,6 @@ export { Skeleton } from './ui/skeleton';
 export { Sheet } from './ui/sheet';
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './ui/card';
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/table';
-export { Alert, AlertTitle, AlertDescription } from './ui/alert';
 
 // Application-specific components
 export { default as BottomNavigation } from './BottomNavigation.svelte';
