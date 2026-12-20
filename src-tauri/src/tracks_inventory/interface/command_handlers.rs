@@ -5,18 +5,19 @@ use crate::tracks_inventory::application::{
     AddTrackPurchaseInput, AddTrackPurchaseUseCase, CreateTrackInventoryUseCase,
     CreateTrackProductInput, CreateTrackProductUseCase, DeleteTrackInventoryUseCase,
     DeleteTrackProductInput, DeleteTrackProductTranslationInput,
-    DeleteTrackProductTranslationUseCase, DeleteTrackProductUseCase, NewTrackInventoryInput,
-    RenameTrackInventoryInput, RenameTrackInventoryUseCase, SetTrackItemQuantityInput,
-    SetTrackItemQuantityUseCase, UpdateTrackProductInput, UpdateTrackProductUseCase,
+    DeleteTrackProductTranslationUseCase, DeleteTrackProductUseCase, DeleteTrackPurchaseUseCase,
+    NewTrackInventoryInput, RenameTrackInventoryInput, RenameTrackInventoryUseCase,
+    SetTrackItemQuantityInput, SetTrackItemQuantityUseCase, UpdateTrackProductInput,
+    UpdateTrackProductUseCase, UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
     UpsertTrackProductTranslationInput, UpsertTrackProductTranslationUseCase,
 };
 use crate::tracks_inventory::domain::TracksInventoryUowExt;
 use crate::tracks_inventory::domain::{TrackId, TrackInventoryId, TrackPurchaseId};
 use crate::tracks_inventory::interface::command_args::{
     AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackProductArgs,
-    DeleteTrackProductTranslationArgs, NewTrackInventoryArgs, RenameTrackInventoryArgs,
-    SetItemRequiredArgs, SetTrackItemQuantityArgs, UpdateTrackProductArgs,
-    UpsertTrackProductTranslationArgs,
+    DeleteTrackProductTranslationArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
+    RenameTrackInventoryArgs, SetItemRequiredArgs, SetTrackItemQuantityArgs,
+    UpdateTrackProductArgs, UpdateTrackPurchaseArgs, UpsertTrackProductTranslationArgs,
 };
 use std::convert::TryInto;
 use tracing::info;
@@ -123,6 +124,73 @@ pub async fn add_track_purchase(
     input: AddTrackPurchaseArgs,
 ) -> Result<TrackPurchaseId, CommandError> {
     add_track_purchase_inner(&state, input).await
+}
+
+pub async fn update_track_purchase_inner(
+    state: &AppState,
+    input: UpdateTrackPurchaseArgs,
+) -> Result<(), CommandError> {
+    info!("Updating track purchase: {:?}", input);
+
+    let mut unit_of_work = state.unit_of_work().await?;
+
+    let input: UpdateTrackPurchaseInput = input.try_into()?;
+
+    UpdateTrackPurchaseUseCase::execute(&mut unit_of_work, input).await?;
+
+    unit_of_work.commit().await?;
+
+    Ok(())
+}
+
+/// Command handler to change a purchase of a track inventory.
+///
+/// # Arguments
+/// - `state`: The application state.
+/// - `input`: The new content of the purchase.
+///
+/// # Returns
+/// nothing on success.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_track_purchase(
+    state: tauri::State<'_, AppState>,
+    input: UpdateTrackPurchaseArgs,
+) -> Result<(), CommandError> {
+    update_track_purchase_inner(&state, input).await
+}
+
+pub async fn delete_track_purchase_inner(
+    state: &AppState,
+    input: DeleteTrackPurchaseArgs,
+) -> Result<(), CommandError> {
+    info!("Deleting track purchase: {:?}", input);
+
+    let mut unit_of_work = state.unit_of_work().await?;
+
+    DeleteTrackPurchaseUseCase::execute(&mut unit_of_work, &input.inventory_id, &input.purchase_id)
+        .await?;
+
+    unit_of_work.commit().await?;
+
+    Ok(())
+}
+
+/// Command handler to delete a purchase of a track inventory.
+///
+/// # Arguments
+/// - `state`: The application state.
+/// - `input`: The inventory and the purchase to delete.
+///
+/// # Returns
+/// nothing on success.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_track_purchase(
+    state: tauri::State<'_, AppState>,
+    input: DeleteTrackPurchaseArgs,
+) -> Result<(), CommandError> {
+    delete_track_purchase_inner(&state, input).await
 }
 
 pub async fn set_track_item_quantity_inner(
@@ -689,5 +757,257 @@ mod tests {
         .expect("required should be queryable");
 
         assert_eq!(required, 7);
+    }
+
+    const INVENTORY: &str = "trn:track-inventory:00000000-0000-0000-0000-000000000001";
+
+    fn inventory_id() -> TrackInventoryId {
+        TrackInventoryId::try_from(INVENTORY).expect("valid inventory id")
+    }
+
+    fn track(code: &str) -> TrackId {
+        TrackId::try_from(format!("trn:track:acme:{code}").as_str()).expect("valid track id")
+    }
+
+    async fn add(state: &AppState, quantity: i64) -> TrackPurchaseId {
+        add_track_purchase_inner(
+            state,
+            AddTrackPurchaseArgs {
+                id: inventory_id(),
+                track_id: track("60100"),
+                quantity,
+                price: MonetaryAmount::new(1000, Currency::EUR),
+                seller_id: None,
+                purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).expect("valid date"),
+            },
+        )
+        .await
+        .expect("add purchase should succeed")
+    }
+
+    fn change(purchase_id: &TrackPurchaseId, code: &str, quantity: i64) -> UpdateTrackPurchaseArgs {
+        UpdateTrackPurchaseArgs {
+            inventory_id: inventory_id(),
+            purchase_id: purchase_id.clone(),
+            track_id: track(code),
+            quantity,
+            price: MonetaryAmount::new(2500, Currency::USD),
+            seller_id: None,
+            purchase_date: NaiveDate::from_ymd_opt(2025, 2, 3).expect("valid date"),
+        }
+    }
+
+    fn removal(purchase_id: &TrackPurchaseId) -> DeleteTrackPurchaseArgs {
+        DeleteTrackPurchaseArgs {
+            inventory_id: inventory_id(),
+            purchase_id: purchase_id.clone(),
+        }
+    }
+
+    async fn stock(pool: &SqlitePool, code: &str) -> Option<i64> {
+        sqlx::query_scalar(
+            "SELECT quantity FROM track_inventory_items WHERE inventory_id = ?1 AND track_id = ?2",
+        )
+        .bind(INVENTORY)
+        .bind(track(code).to_string())
+        .fetch_optional(pool)
+        .await
+        .expect("stock should be queryable")
+    }
+
+    async fn set_stock(state: &AppState, quantity: i64) {
+        set_track_item_quantity_inner(
+            state,
+            SetTrackItemQuantityArgs {
+                inventory_id: inventory_id(),
+                track_id: track("60100"),
+                quantity,
+            },
+        )
+        .await
+        .expect("set quantity should succeed");
+    }
+
+    async fn add_second_product(pool: &SqlitePool) {
+        sqlx::query(
+            "INSERT INTO track_products (id, track_id, manufacturer_id, product_code, with_roadbed, created_at, updated_at) \
+             VALUES ('trn:track-product:acme:60200', 'trn:track:acme:60200', 'trn:manufacturer:acme', '60200', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        )
+        .execute(pool)
+        .await
+        .expect("second product should be inserted");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn update_purchase_overwrites_the_row_and_moves_the_difference(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+
+        update_track_purchase_inner(&state, change(&id, "60100", 6))
+            .await
+            .expect("update should succeed");
+
+        let row = sqlx::query_as::<_, (i64, i64, String, String)>(
+            "SELECT quantity, price_amount, price_currency, purchase_date FROM track_purchases WHERE id = ?1",
+        )
+        .bind(id.to_string())
+        .fetch_one(&pool)
+        .await
+        .expect("purchase should exist");
+        assert_eq!(row, (6, 2500, "USD".to_string(), "2025-02-03".to_string()));
+        assert_eq!(stock(&pool, "60100").await, Some(7));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn update_purchase_applies_the_floor_to_the_net_change(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 10).await;
+        set_stock(&state, 3).await;
+
+        update_track_purchase_inner(&state, change(&id, "60100", 8))
+            .await
+            .expect("update should succeed");
+
+        assert_eq!(stock(&pool, "60100").await, Some(1));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn update_purchase_moves_stock_to_another_product(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        add_second_product(&pool).await;
+        let id = add(&state, 4).await;
+
+        update_track_purchase_inner(&state, change(&id, "60200", 2))
+            .await
+            .expect("update should succeed");
+
+        assert_eq!(stock(&pool, "60100").await, Some(1));
+        assert_eq!(stock(&pool, "60200").await, Some(2));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn delete_purchase_removes_the_row_and_its_pieces(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+
+        delete_track_purchase_inner(&state, removal(&id))
+            .await
+            .expect("delete should succeed");
+
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM track_purchases")
+            .fetch_one(&pool)
+            .await
+            .expect("count should work");
+        assert_eq!(count, 0);
+        assert_eq!(stock(&pool, "60100").await, Some(1));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn delete_purchase_stops_at_zero_and_drops_the_empty_item(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 10).await;
+        set_stock(&state, 3).await;
+
+        delete_track_purchase_inner(&state, removal(&id))
+            .await
+            .expect("delete should succeed");
+
+        assert_eq!(stock(&pool, "60100").await, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn delete_purchase_keeps_an_item_with_a_required_quantity(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+        set_stock(&state, 2).await;
+        sqlx::query("UPDATE track_inventory_items SET required = 6")
+            .execute(&pool)
+            .await
+            .expect("required should be set");
+
+        delete_track_purchase_inner(&state, removal(&id))
+            .await
+            .expect("delete should succeed");
+
+        assert_eq!(stock(&pool, "60100").await, Some(0));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn delete_purchase_does_nothing_to_stock_of_a_removed_item(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+        set_stock(&state, 0).await;
+
+        delete_track_purchase_inner(&state, removal(&id))
+            .await
+            .expect("delete should succeed");
+
+        assert_eq!(stock(&pool, "60100").await, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn purchase_changes_are_scoped_to_their_inventory(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+        let other = create_track_inventory_inner(
+            &state,
+            NewTrackInventoryArgs {
+                name: "Other".to_string(),
+                description: None,
+            },
+        )
+        .await
+        .expect("create should succeed");
+
+        let result = delete_track_purchase_inner(
+            &state,
+            DeleteTrackPurchaseArgs {
+                inventory_id: other,
+                purchase_id: id,
+            },
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert_eq!(stock(&pool, "60100").await, Some(5));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn failed_update_leaves_purchase_and_stock_untouched(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 4).await;
+
+        // The product does not exist, so the foreign key rejects the change
+        let result = update_track_purchase_inner(&state, change(&id, "99999", 2)).await;
+
+        assert!(result.is_err());
+        assert_eq!(stock(&pool, "60100").await, Some(5));
     }
 }

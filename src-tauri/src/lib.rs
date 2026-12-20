@@ -195,6 +195,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             tracks_inventory_command_handlers::create_track_inventory,
             tracks_inventory_command_handlers::rename_track_inventory,
             tracks_inventory_command_handlers::add_track_purchase,
+            tracks_inventory_command_handlers::update_track_purchase,
+            tracks_inventory_command_handlers::delete_track_purchase,
             tracks_inventory_command_handlers::set_track_item_quantity,
             tracks_inventory_command_handlers::set_item_required,
             tracks_inventory_command_handlers::delete_track_inventory,

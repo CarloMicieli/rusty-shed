@@ -370,6 +370,28 @@ export const commands = {
 	 */
 	addTrackPurchase: (input: AddTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackPurchaseId>("add_track_purchase", { input }, options),
 	/**
+	 * Command handler to change a purchase of a track inventory.
+	 *
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The new content of the purchase.
+	 *
+	 * # Returns
+	 * nothing on success.
+	 */
+	updateTrackPurchase: (input: UpdateTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_track_purchase", { input }, options),
+	/**
+	 * Command handler to delete a purchase of a track inventory.
+	 *
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The inventory and the purchase to delete.
+	 *
+	 * # Returns
+	 * nothing on success.
+	 */
+	deleteTrackPurchase: (input: DeleteTrackPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_purchase", { input }, options),
+	/**
 	 * Command handler to set quantity for a track item in an inventory.
 	 *
 	 * # Arguments
@@ -2818,6 +2840,14 @@ export type DeleteTrackProductTranslationArgs = {
 	trackId: TrackId,
 	/**  Language code to delete. */
 	lang: Language,
+};
+
+/**  Command argument to delete a purchase of an inventory */
+export type DeleteTrackPurchaseArgs = {
+	/**  Inventory ID the purchase belongs to */
+	inventoryId: TrackInventoryId,
+	/**  Purchase to delete */
+	purchaseId: TrackPurchaseId,
 };
 
 /**
@@ -6450,6 +6480,8 @@ export type TrackPurchaseView_Deserialize = {
 	quantity: number,
 	/**  Total price. */
 	price: MonetaryAmount,
+	/**  Seller identifier (optional). */
+	seller_id?: SellerId | null,
 	/**  Seller name (denormalised, optional). */
 	seller_name?: string | null,
 	/**  Purchase date. */
@@ -6466,6 +6498,8 @@ export type TrackPurchaseView_Serialize = {
 	quantity: number,
 	/**  Total price. */
 	price: MonetaryAmount,
+	/**  Seller identifier (optional). */
+	seller_id: SellerId | null,
 	/**  Seller name (denormalised, optional). */
 	seller_name: string | null,
 	/**  Purchase date. */
@@ -7015,6 +7049,45 @@ export type UpdateTrackProductArgs_Serialize = {
 	length: Length | null,
 	/**  Radius for curved track elements, when applicable */
 	radius: Length | null,
+};
+
+/**  Command argument to change a purchase of an inventory */
+export type UpdateTrackPurchaseArgs = UpdateTrackPurchaseArgs_Serialize | UpdateTrackPurchaseArgs_Deserialize;
+
+/**  Command argument to change a purchase of an inventory */
+export type UpdateTrackPurchaseArgs_Deserialize = {
+	/**  Inventory ID the purchase belongs to */
+	inventoryId: TrackInventoryId,
+	/**  Purchase to change */
+	purchaseId: TrackPurchaseId,
+	/**  Track ID of the purchased track */
+	trackId: TrackId,
+	/**  Quantity of tracks purchased */
+	quantity: number,
+	/**  Total price paid for the purchase */
+	price: MonetaryAmount,
+	/**  Optional seller ID from whom the track was purchased */
+	sellerId?: SellerId | null,
+	/**  Date of the purchase */
+	purchaseDate: string,
+};
+
+/**  Command argument to change a purchase of an inventory */
+export type UpdateTrackPurchaseArgs_Serialize = {
+	/**  Inventory ID the purchase belongs to */
+	inventoryId: TrackInventoryId,
+	/**  Purchase to change */
+	purchaseId: TrackPurchaseId,
+	/**  Track ID of the purchased track */
+	trackId: TrackId,
+	/**  Quantity of tracks purchased */
+	quantity: number,
+	/**  Total price paid for the purchase */
+	price: MonetaryAmount,
+	/**  Optional seller ID from whom the track was purchased */
+	sellerId: SellerId | null,
+	/**  Date of the purchase */
+	purchaseDate: string,
 };
 
 /**  Arguments for `update_train_formation`. */

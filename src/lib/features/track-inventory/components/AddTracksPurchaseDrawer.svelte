@@ -1,6 +1,12 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages';
-  import type { TrackProductView, SellerView, Currency, Manufacturer } from '$lib/bindings';
+  import type {
+    TrackProductView,
+    TrackPurchaseView,
+    SellerView,
+    Currency,
+    Manufacturer
+  } from '$lib/bindings';
   import { commands } from '$lib/bindings';
   import { getTrackInventoryContext } from '$lib/features/track-inventory';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
@@ -17,11 +23,19 @@
   interface Props {
     open?: boolean;
     inventoryId: string;
+    /** The purchase to edit; a new one is added when missing */
+    purchase?: TrackPurchaseView | null;
     onClose?: () => void;
-    onPurchaseAdded?: () => void;
+    onPurchaseSaved?: () => void;
   }
 
-  let { open = $bindable(false), inventoryId, onClose, onPurchaseAdded }: Props = $props();
+  let {
+    open = $bindable(false),
+    inventoryId,
+    purchase = null,
+    onClose,
+    onPurchaseSaved
+  }: Props = $props();
 
   const service = getTrackInventoryContext();
 
@@ -35,7 +49,18 @@
   let asyncError = $state<string | null>(null);
   let formEl: HTMLFormElement | undefined = $state();
 
+  /** When editing, the price field holds the total: it is what gets stored */
   function getInitialData() {
+    if (purchase) {
+      return {
+        selectedProductId: purchase.track_product.track_id,
+        quantity: purchase.quantity,
+        priceAmount: purchase.price.amount as number | null,
+        priceCurrency: purchase.price.currency,
+        selectedSellerId: purchase.seller_id ?? '',
+        purchaseDate: purchase.purchase_date
+      };
+    }
     return {
       selectedProductId: '',
       quantity: 1,
@@ -57,28 +82,42 @@
       isSubmitting = true;
       asyncError = null;
       try {
-        await service.addPurchase({
-          id: inventoryId,
+        const values = {
           trackId: $form.selectedProductId,
           quantity: $form.quantity,
-          price: {
-            amount: ($form.priceAmount as number) * $form.quantity,
-            currency: $form.priceCurrency as Currency
-          },
           sellerId: $form.selectedSellerId || null,
           purchaseDate: $form.purchaseDate
-        });
+        };
+        const amount = $form.priceAmount as number;
+        const currency = $form.priceCurrency as Currency;
+        if (purchase) {
+          await service.updatePurchase({
+            ...values,
+            inventoryId,
+            purchaseId: purchase.id,
+            price: { amount, currency }
+          });
+        } else {
+          await service.addPurchase({
+            ...values,
+            id: inventoryId,
+            price: { amount: amount * $form.quantity, currency }
+          });
+        }
 
         try {
-          await onPurchaseAdded?.();
+          await onPurchaseSaved?.();
         } catch {
           // callback errors must not block the drawer from closing
         }
 
         handleClose();
       } catch (err) {
-        console.error('Failed to add purchase:', err);
-        asyncError = err instanceof Error ? err.message : m.track_purchase_toast_error();
+        console.error('Failed to save the purchase:', err);
+        const fallback = purchase
+          ? m.track_purchase_update_failed()
+          : m.track_purchase_toast_error();
+        asyncError = err instanceof Error ? err.message : fallback;
       } finally {
         isSubmitting = false;
       }
@@ -151,7 +190,7 @@
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="add-purchase-title"
-      title={m.track_purchase_dialog_title()}
+      title={purchase ? m.track_purchase_edit_title() : m.track_purchase_dialog_title()}
       icon={ShoppingCart}
       onClose={requestClose}
       disabled={isSubmitting}
@@ -167,6 +206,7 @@
       <PurchaseFormFields
         {products}
         {sellers}
+        priceIsTotal={purchase !== null}
         bind:selectedProductId={$form.selectedProductId}
         bind:quantity={$form.quantity}
         bind:priceAmount={$form.priceAmount}
@@ -183,7 +223,7 @@
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.track_purchase_cancel()}
-      submitLabel={m.track_purchase_submit()}
+      submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}

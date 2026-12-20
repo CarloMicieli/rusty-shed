@@ -9,6 +9,8 @@ const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
   createTrackProduct: vi.fn(),
   addTrackPurchase: vi.fn(),
+  updateTrackPurchase: vi.fn(),
+  deleteTrackPurchase: vi.fn(),
   setTrackItemQuantity: vi.fn(),
   setItemRequired: vi.fn(),
   deleteTrackInventory: vi.fn()
@@ -84,6 +86,8 @@ describe('routes/railway-tracks/+page.svelte', () => {
     commands.setTrackItemQuantity.mockResolvedValue(null);
     commands.setItemRequired.mockResolvedValue(null);
     commands.deleteTrackInventory.mockResolvedValue(null);
+    commands.updateTrackPurchase.mockResolvedValue(null);
+    commands.deleteTrackPurchase.mockResolvedValue(null);
   });
 
   it('opens the first inventory, with the pieces to buy first', async () => {
@@ -233,5 +237,50 @@ describe('routes/railway-tracks/+page.svelte', () => {
     await fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(screen.getByRole('dialog', { name: 'Add Track Purchase' })).toBeInTheDocument();
+  });
+
+  it('opens a purchase for editing with its values filled in', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Straight 42410/ }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Edit Track Purchase' }));
+
+    expect(await drawer.findByLabelText('Quantity')).toHaveValue(4);
+    expect(drawer.getByRole('textbox', { name: 'Total Price' })).toHaveValue('10.00');
+    expect(drawer.getByLabelText('Track Product')).toHaveTextContent('Straight 42410');
+  });
+
+  it('asks before it deletes a purchase', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(commands.deleteTrackPurchase).not.toHaveBeenCalled();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
+
+    await waitFor(() =>
+      expect(commands.deleteTrackPurchase).toHaveBeenCalledExactlyOnceWith({
+        inventoryId: 'main',
+        purchaseId: 'trn:track-purchase:42410'
+      })
+    );
+    await waitFor(() => expect(commands.getTrackInventory).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the purchase when the deletion is cancelled', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    const dialog = await screen.findByRole('alertdialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(commands.deleteTrackPurchase).not.toHaveBeenCalled();
+  });
+
+  it('reports a purchase that could not be deleted', async () => {
+    commands.deleteTrackPurchase.mockRejectedValue(new Error('locked'));
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    const dialog = await screen.findByRole('alertdialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith({ title: 'Failed to delete purchase' })
+    );
   });
 });

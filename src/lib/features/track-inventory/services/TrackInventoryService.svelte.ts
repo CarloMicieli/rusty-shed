@@ -7,7 +7,9 @@ import type {
   TrackInventoryView,
   TrackProductView,
   Language,
-  AddTrackPurchaseArgs
+  AddTrackPurchaseArgs,
+  UpdateTrackPurchaseArgs,
+  DeleteTrackPurchaseArgs
 } from '$lib/bindings';
 import { commands } from '$lib/bindings';
 import { getContext, setContext } from 'svelte';
@@ -66,6 +68,20 @@ export class TrackInventoryService {
    */
   async addPurchase(input: AddTrackPurchaseArgs): Promise<void> {
     await commands.addTrackPurchase(input);
+  }
+
+  /**
+   * Change a purchase; the stock follows the quantity and product.
+   */
+  async updatePurchase(input: UpdateTrackPurchaseArgs): Promise<void> {
+    await commands.updateTrackPurchase(input);
+  }
+
+  /**
+   * Delete a purchase and take its pieces out of the stock.
+   */
+  async deletePurchase(input: DeleteTrackPurchaseArgs): Promise<void> {
+    await commands.deleteTrackPurchase(input);
   }
 
   /**

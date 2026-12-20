@@ -137,6 +137,7 @@ impl From<TrackPurchaseViewRow> for TrackPurchaseView {
             track_product,
             quantity: row.quantity,
             price: MonetaryAmount::new(row.price_amount, currency),
+            seller_id: row.seller_id,
             seller_name: row.seller_name,
             purchase_date: row.purchase_date,
         }

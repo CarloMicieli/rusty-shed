@@ -2,6 +2,7 @@ use super::track_id::TrackId;
 use super::track_inventory_event::TrackInventoryEvent;
 use super::track_inventory_id::TrackInventoryId;
 use super::track_purchase::TrackPurchase;
+use super::track_purchase_id::TrackPurchaseId;
 use super::track_quantity::TrackQuantity;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
@@ -79,11 +80,38 @@ impl TrackInventory {
     /// Add a purchase to the aggregate's history and emit the corresponding
     /// domain event. The provided `purchase` is pushed into the
     /// `purchase_history` and a `PurchaseAdded` event is enqueued.
-    pub fn add_purchase(&mut self, purchase: TrackPurchase) {
+    pub fn add_purchase(&mut self, purchase: TrackPurchase) -> Result<(), DomainError> {
+        purchase.validate()?;
         // Clone once so we can both store the purchase in history and move
         // the owned purchase into the event payload.
         self.purchase_history.push(purchase.clone());
         self.push_event(TrackInventoryEvent::PurchaseAdded { purchase });
+        Ok(())
+    }
+
+    /// Replace the purchase having the same id as `purchase` and emit a
+    /// `PurchaseUpdated` event.
+    pub fn update_purchase(&mut self, purchase: TrackPurchase) -> Result<(), DomainError> {
+        purchase.validate()?;
+        let index = self.purchase_index(&purchase.track_purchase_id)?;
+        let previous = mem::replace(&mut self.purchase_history[index], purchase.clone());
+        self.push_event(TrackInventoryEvent::PurchaseUpdated { previous, purchase });
+        Ok(())
+    }
+
+    /// Remove a purchase from the history and emit a `PurchaseRemoved` event.
+    pub fn remove_purchase(&mut self, id: &TrackPurchaseId) -> Result<(), DomainError> {
+        let index = self.purchase_index(id)?;
+        let purchase = self.purchase_history.remove(index);
+        self.push_event(TrackInventoryEvent::PurchaseRemoved { purchase });
+        Ok(())
+    }
+
+    fn purchase_index(&self, id: &TrackPurchaseId) -> Result<usize, DomainError> {
+        self.purchase_history
+            .iter()
+            .position(|p| &p.track_purchase_id == id)
+            .ok_or_else(|| DomainError::not_found("Track purchase", id.to_string()))
     }
 
     /// Rename the inventory: update the `name` field and emit a `Renamed` event.
@@ -156,7 +184,6 @@ mod tests {
     use crate::sellers::domain::seller_id::SellerId;
     use crate::tracks_inventory::domain::track_id::TrackId;
     use crate::tracks_inventory::domain::track_purchase::TrackPurchase;
-    use crate::tracks_inventory::domain::track_purchase_id::TrackPurchaseId;
     use chrono::NaiveDate;
     use pretty_assertions::assert_eq;
 
@@ -210,7 +237,8 @@ mod tests {
             purchase_date: NaiveDate::from_ymd_opt(2024, 1, 2).unwrap(),
         };
 
-        inv.add_purchase(purchase.clone());
+        inv.add_purchase(purchase.clone())
+            .expect("purchase should be valid");
 
         assert!(
             inv.purchase_history
@@ -249,6 +277,91 @@ mod tests {
         let result = inv.set_item_required(TrackId::try_from("trn:track:acme:60100").unwrap(), -1);
 
         assert!(matches!(result, Err(DomainError::ValidationError { .. })));
+        assert!(inv.pending_events().is_empty());
+    }
+
+    fn purchase(quantity: i64, amount: i64) -> TrackPurchase {
+        TrackPurchase {
+            track_purchase_id: TrackPurchaseId::default(),
+            track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
+            quantity,
+            price: MonetaryAmount::new(amount, Currency::EUR),
+            seller_id: None,
+            purchase_date: NaiveDate::from_ymd_opt(2024, 1, 2).unwrap(),
+        }
+    }
+
+    fn inventory_with(purchase: &TrackPurchase) -> TrackInventory {
+        let mut inv = TrackInventory::new(TrackInventoryId::default(), "Inv".to_string(), None);
+        inv.add_purchase(purchase.clone())
+            .expect("purchase should be valid");
+        inv.pull_events();
+        inv
+    }
+
+    #[test]
+    fn it_should_update_purchase_and_keep_the_previous_one_in_the_event() {
+        let original = purchase(3, 1000);
+        let mut inv = inventory_with(&original);
+        let changed = TrackPurchase {
+            quantity: 5,
+            ..original.clone()
+        };
+
+        inv.update_purchase(changed).expect("update should succeed");
+
+        assert_eq!(inv.purchase_history[0].quantity, 5);
+        assert!(matches!(
+            inv.pending_events(),
+            [TrackInventoryEvent::PurchaseUpdated { previous, purchase }]
+                if previous.quantity == 3 && purchase.quantity == 5
+        ));
+    }
+
+    #[test]
+    fn it_should_remove_purchase_and_emit_event() {
+        let original = purchase(3, 1000);
+        let mut inv = inventory_with(&original);
+
+        inv.remove_purchase(&original.track_purchase_id)
+            .expect("remove should succeed");
+
+        assert!(inv.purchase_history.is_empty());
+        assert!(matches!(
+            inv.pending_events(),
+            [TrackInventoryEvent::PurchaseRemoved { .. }]
+        ));
+    }
+
+    #[test]
+    fn it_should_reject_changes_to_an_unknown_purchase() {
+        let mut inv = inventory_with(&purchase(3, 1000));
+        let unknown = purchase(1, 100);
+
+        let removed = inv.remove_purchase(&unknown.track_purchase_id);
+        let updated = inv.update_purchase(unknown);
+
+        assert!(matches!(removed, Err(DomainError::NotFound { .. })));
+        assert!(matches!(updated, Err(DomainError::NotFound { .. })));
+        assert!(inv.pending_events().is_empty());
+    }
+
+    #[test]
+    fn it_should_reject_non_positive_quantity_and_price() {
+        let original = purchase(3, 1000);
+        let mut inv = inventory_with(&original);
+
+        for (quantity, amount) in [(0, 1000), (1, 0)] {
+            let changed = TrackPurchase {
+                quantity,
+                price: MonetaryAmount::new(amount, Currency::EUR),
+                ..original.clone()
+            };
+            let result = inv.update_purchase(changed);
+            assert!(matches!(result, Err(DomainError::ValidationError { .. })));
+            let result = inv.add_purchase(purchase(quantity, amount));
+            assert!(matches!(result, Err(DomainError::ValidationError { .. })));
+        }
         assert!(inv.pending_events().is_empty());
     }
 }

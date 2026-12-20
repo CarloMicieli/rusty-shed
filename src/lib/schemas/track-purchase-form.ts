@@ -11,7 +11,7 @@ export const trackPurchaseSchema = z.object({
   priceAmount: z
     .number()
     .nullable()
-    .refine((v) => v !== null && v >= 0, m.track_purchase_validation_price()),
+    .refine((v) => v !== null && v > 0, m.track_purchase_validation_price()),
   priceCurrency: z.string().default('EUR'),
   selectedSellerId: z.string().default(''),
   purchaseDate: z.string().default('')

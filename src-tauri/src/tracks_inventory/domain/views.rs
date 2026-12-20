@@ -1,5 +1,6 @@
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::sellers::domain::seller_id::SellerId;
 use crate::tracks_inventory::domain::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
 };
@@ -83,6 +84,8 @@ pub struct TrackPurchaseView {
     pub quantity: i64,
     /// Total price.
     pub price: MonetaryAmount,
+    /// Seller identifier (optional).
+    pub seller_id: Option<SellerId>,
     /// Seller name (denormalised, optional).
     pub seller_name: Option<String>,
     /// Purchase date.

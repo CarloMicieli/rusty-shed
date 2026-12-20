@@ -35,6 +35,7 @@ export function makeTrackPurchase(
     track_product: makeTrackItem(id, 1, 0).track_product,
     quantity: 4,
     price: { amount, currency },
+    seller_id: 'trn:seller:model-shop',
     seller_name: 'Model Shop',
     purchase_date: date
   };
