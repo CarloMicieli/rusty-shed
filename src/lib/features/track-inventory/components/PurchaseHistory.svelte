@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { TrackPurchaseView } from '$lib/features/track-inventory';
-  import * as m from '$lib/paraglide/messages';
-  import PurchaseHistoryItem from './PurchaseHistoryItem.svelte';
-  import History from '@lucide/svelte/icons/history';
+  import type { TrackPurchaseView } from '$lib/bindings';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { purchaseTotals, trackTitle } from '../utils/track-items';
 
   interface Props {
     purchases: TrackPurchaseView[];
@@ -11,65 +10,51 @@
 
   const { purchases }: Props = $props();
 
-  // Group purchases by month for better chronological display
-  const groupedPurchases = $derived.by(() => {
-    const groups: Record<string, TrackPurchaseView[]> = {};
-
-    for (const purchase of purchases) {
-      const date = new Date(purchase.purchase_date);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-      if (!groups[monthKey]) {
-        groups[monthKey] = [];
-      }
-      groups[monthKey].push(purchase);
-    }
-
-    return Object.entries(groups)
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([key, items]) => ({
-        monthKey: key,
-        displayMonth: new Date(key + '-01').toLocaleDateString(regionalManager.locale, {
-          year: 'numeric',
-          month: 'long'
-        }),
-        purchases: items.sort(
-          (a, b) => new Date(b.purchase_date).getTime() - new Date(a.purchase_date).getTime()
-        )
-      }));
-  });
+  // ISO dates sort correctly as text
+  const sorted = $derived(
+    [...purchases].sort((a, b) => b.purchase_date.localeCompare(a.purchase_date))
+  );
+  const total = $derived(
+    purchaseTotals(purchases)
+      .map(({ amount, currency }) => regionalManager.formatCurrencyWith(amount, currency))
+      .join(' + ')
+  );
 </script>
 
-<div class="space-y-6">
-  {#if purchases.length === 0}
-    <div
-      class="flex flex-col items-center justify-center rounded-sm border border-dashed border-border bg-background/50 py-16 text-center"
-    >
-      <div class="relative mb-4">
-        <div class="absolute inset-0 scale-150 rounded-full bg-muted blur-3xl"></div>
-        <History size={40} class="relative text-muted-foreground/30" />
-      </div>
-      <p class="text-xs tracking-wider text-muted-foreground uppercase">
-        {m.track_purchase_history_empty()}
+<section aria-labelledby="track-purchases">
+  <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
+    <h2 id="track-purchases" class="text-xl font-semibold">
+      {m.track_inventory_detail_history_tab()}
+    </h2>
+    {#if total}
+      <p class="text-sm text-muted-foreground">
+        {m.track_purchase_total()}: <span class="font-medium text-foreground">{total}</span>
       </p>
-    </div>
-  {:else}
-    {#each groupedPurchases as group (group.monthKey)}
-      <div class="space-y-4">
-        <div class="flex items-center gap-3">
-          <div class="flex-1 border-t border-dashed border-border"></div>
-          <h4 class="text-xs tracking-wider text-muted-foreground uppercase">
-            {group.displayMonth}
-          </h4>
-          <div class="flex-1 border-t border-dashed border-border"></div>
-        </div>
+    {/if}
+  </div>
 
-        <div class="space-y-2">
-          {#each group.purchases as purchase (purchase.id)}
-            <PurchaseHistoryItem {purchase} />
-          {/each}
-        </div>
-      </div>
-    {/each}
+  {#if sorted.length === 0}
+    <p class="text-muted-foreground">{m.track_purchase_history_empty()}</p>
+  {:else}
+    <ul class="divide-y divide-border border-y border-border">
+      {#each sorted as purchase (purchase.id)}
+        <li class="flex items-start gap-4 py-3 text-sm">
+          <div class="min-w-0 flex-1">
+            <p class="text-base font-medium wrap-anywhere text-foreground">
+              {purchase.quantity} × {trackTitle(purchase.track_product)}
+            </p>
+            <p class="text-muted-foreground">
+              <time datetime={purchase.purchase_date}>
+                {regionalManager.formatDate(purchase.purchase_date)}
+              </time>
+              {#if purchase.seller_name}· {purchase.seller_name}{/if}
+            </p>
+          </div>
+          <p class="font-medium whitespace-nowrap text-foreground tabular-nums">
+            {regionalManager.formatCurrencyWith(purchase.price.amount, purchase.price.currency)}
+          </p>
+        </li>
+      {/each}
+    </ul>
   {/if}
-</div>
+</section>

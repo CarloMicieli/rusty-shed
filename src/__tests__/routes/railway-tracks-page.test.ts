@@ -1,84 +1,237 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
-const mockService = vi.hoisted(() => ({
-  fetchInventories: vi.fn(),
-  fetchInventory: vi.fn(),
-  createInventory: vi.fn(),
-  renameInventory: vi.fn(),
-  deleteInventory: vi.fn()
+const commands = vi.hoisted(() => ({
+  getTrackInventories: vi.fn(),
+  getTrackInventory: vi.fn(),
+  getTrackProducts: vi.fn(),
+  getSellers: vi.fn(),
+  getManufacturers: vi.fn(),
+  createTrackProduct: vi.fn(),
+  addTrackPurchase: vi.fn(),
+  setTrackItemQuantity: vi.fn(),
+  setItemRequired: vi.fn(),
+  deleteTrackInventory: vi.fn()
 }));
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/features/track-inventory', () => ({
-  getTrackInventoryContext: () => mockService
-}));
-vi.mock('$lib/paraglide/messages', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(actual).map(([key, value]) => [
-      key,
-      typeof value === 'function' ? () => key : value
-    ])
-  );
+vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('$lib/features/track-inventory', async () => {
+  const { TrackInventoryService } =
+    await import('$lib/features/track-inventory/services/TrackInventoryService.svelte');
+  return { getTrackInventoryContext: () => new TrackInventoryService() };
 });
-vi.mock('$lib/features/track-inventory/components/InventoryDetail.svelte', () => ({
-  default: function InventoryDetailStub() {}
-}));
-vi.mock('$lib/features/track-inventory/components/TrackCommandBar.svelte', () => ({
-  default: function TrackCommandBarStub() {}
-}));
-vi.mock('$lib/features/track-inventory/components/CreateInventoryDialog.svelte', () => ({
-  default: function CreateInventoryDialogStub() {}
-}));
-vi.mock('$lib/features/track-inventory/components/RenameInventoryDialog.svelte', () => ({
-  default: function RenameInventoryDialogStub() {}
-}));
-vi.mock('$lib/features/track-inventory/components/DeleteInventoryDialog.svelte', () => ({
-  default: function DeleteInventoryDialogStub() {}
-}));
-vi.mock('$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte', () => ({
-  default: function AddTracksPurchaseDrawerStub() {}
-}));
+
+vi.mock(
+  '$lib/features/track-inventory/services/TrackInventoryService.svelte',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('$lib/features/track-inventory/services/TrackInventoryService.svelte')
+      >();
+    return { ...actual, getTrackInventoryContext: () => new actual.TrackInventoryService() };
+  }
+);
 
 import RailwayTracksPage from '../../routes/railway-tracks/+page.svelte';
+import { makeTrackItem, makeTrackPurchase } from '../lib/features/track-inventory/fixtures';
+
+const listItem = (id: string, name: string) => ({
+  id,
+  name,
+  description: null,
+  total_items: 2,
+  total_quantity: 7
+});
+
+async function renderPage() {
+  render(RailwayTracksPage);
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+}
+
+async function chooseAction(menu: string | RegExp, action: string) {
+  const trigger = screen.getByRole('button', { name: menu });
+  await fireEvent.pointerDown(trigger, { button: 0 });
+  await fireEvent.click(trigger);
+  const item = await screen.findByRole('menuitem', { name: action });
+  await fireEvent.pointerUp(item);
+  await fireEvent.click(item);
+}
 
 describe('routes/railway-tracks/+page.svelte', () => {
   beforeEach(() => {
-    cleanup();
     vi.clearAllMocks();
+    commands.getTrackInventories.mockResolvedValue([
+      listItem('main', 'Main layout'),
+      listItem('yard', 'Yard')
+    ]);
+    commands.getTrackInventory.mockImplementation((id: string) =>
+      Promise.resolve({
+        id,
+        name: id,
+        description: null,
+        items: [makeTrackItem('42410', 5, 0), makeTrackItem('42425', 2, 10)],
+        purchases: [
+          makeTrackPurchase('42410', '2026-01-31', 1000),
+          makeTrackPurchase('42425', '2026-03-01', 2500)
+        ]
+      })
+    );
+    commands.getTrackProducts.mockResolvedValue([makeTrackItem('42410', 0, 0).track_product]);
+    commands.getSellers.mockResolvedValue([]);
+    commands.getManufacturers.mockResolvedValue([{ id: 'roco', name: 'Roco' }]);
+    commands.setTrackItemQuantity.mockResolvedValue(null);
+    commands.setItemRequired.mockResolvedValue(null);
+    commands.deleteTrackInventory.mockResolvedValue(null);
   });
 
-  it('loads inventories and auto-selects the first inventory', async () => {
-    mockService.fetchInventories.mockResolvedValue([
-      { id: 'inventory-1', name: 'Main Layout', track_count: 2 }
+  it('opens the first inventory, with the pieces to buy first', async () => {
+    await renderPage();
+    expect(commands.getTrackInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
+    expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      expect.stringContaining('Still to buy'),
+      expect.stringContaining('42425'),
+      expect.stringContaining('Enough in stock'),
+      expect.stringContaining('42410')
     ]);
-    mockService.fetchInventory.mockResolvedValue({
-      id: 'inventory-1',
-      name: 'Main Layout',
-      items: [],
-      purchases: []
-    });
-    render(RailwayTracksPage);
+    expect(screen.getByText('Short by 8')).toBeInTheDocument();
+  });
 
-    await waitFor(() => expect(mockService.fetchInventory).toHaveBeenCalledWith('inventory-1'));
+  it('lists the newest purchase first, on the day it was made', async () => {
+    await renderPage();
+    const purchases = within(screen.getByRole('region', { name: 'Purchase History' }));
+    expect(purchases.getAllByRole('time').map((time) => time.getAttribute('datetime'))).toEqual([
+      '2026-03-01',
+      '2026-01-31'
+    ]);
+    expect(purchases.getByText(/35[.,]00/)).toBeInTheDocument();
   });
 
   it('shows the empty state when no inventories exist', async () => {
-    mockService.fetchInventories.mockResolvedValue([]);
-    render(RailwayTracksPage);
-
-    await waitFor(() => {
-      expect(screen.getByText('track_inventories_empty_title')).toBeInTheDocument();
-    });
+    commands.getTrackInventories.mockResolvedValue([]);
+    await renderPage();
+    expect(screen.getByText('No Track Inventories Yet')).toBeInTheDocument();
   });
 
-  it('shows load errors without auto-selecting detail', async () => {
-    mockService.fetchInventories.mockRejectedValue(new Error('Track database unavailable'));
-    render(RailwayTracksPage);
+  it.each(['getTrackInventories', 'getTrackInventory'] as const)(
+    'shows a failed %s and tries again',
+    async (command) => {
+      commands[command].mockRejectedValueOnce(new Error('Track database unavailable'));
+      render(RailwayTracksPage);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Track database unavailable');
 
-    await waitFor(() => {
-      expect(screen.getByText('Track database unavailable')).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+    }
+  );
+
+  it('keeps the inventory selected last when an earlier one loads late', async () => {
+    await renderPage();
+    const answer = commands.getTrackInventory.getMockImplementation()!;
+    let finishYard = () => {};
+    commands.getTrackInventory.mockImplementation((id: string) =>
+      id === 'yard'
+        ? new Promise((resolve) => (finishYard = () => resolve({ ...answer(id), items: [] })))
+        : answer(id)
+    );
+    await fireEvent.click(screen.getByRole('button', { name: /Yard/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Main layout/ }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    finishYard();
+    await Promise.resolve();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('searches and clears a search that finds nothing', async () => {
+    await renderPage();
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('saves only the quantity that changed', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit quantities: Straight 42425' }));
+    await fireEvent.input(screen.getByLabelText('Have'), { target: { value: '9' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(commands.setTrackItemQuantity).toHaveBeenCalledExactlyOnceWith({
+      inventoryId: 'main',
+      trackId: 'trn:track:42425',
+      quantity: 9
     });
-    expect(mockService.fetchInventory).not.toHaveBeenCalled();
+    expect(commands.setItemRequired).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Have', '0'],
+    ['Have', ''],
+    ['Need', '-1'],
+    ['Need', '1.5']
+  ])('refuses %s = "%s"', async (field, value) => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit quantities: Straight 42425' }));
+    await fireEvent.input(screen.getByLabelText(field), { target: { value } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Use whole numbers');
+    expect(commands.setTrackItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setItemRequired).not.toHaveBeenCalled();
+  });
+
+  it('asks before it removes a piece', async () => {
+    await renderPage();
+    await chooseAction('More actions: Straight 42410', 'Remove from inventory');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(commands.setTrackItemQuantity).not.toHaveBeenCalled();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from inventory' }));
+    await waitFor(() =>
+      expect(commands.setTrackItemQuantity).toHaveBeenCalledWith(
+        expect.objectContaining({ trackId: 'trn:track:42410', quantity: 0 })
+      )
+    );
+  });
+
+  it('asks before it deletes an inventory, then opens the next one', async () => {
+    await renderPage();
+    await chooseAction('More actions', 'Delete Inventory');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(commands.deleteTrackInventory).not.toHaveBeenCalled();
+    commands.getTrackInventories.mockResolvedValue([listItem('yard', 'Yard')]);
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(commands.getTrackInventory).toHaveBeenLastCalledWith('yard', 'en'));
+    expect(commands.deleteTrackInventory).toHaveBeenCalledWith('main');
+  });
+
+  it('selects a product right after it was created in the purchase drawer', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(await screen.findByTitle('Create new product'));
+
+    commands.createTrackProduct.mockResolvedValue('trn:track:new');
+    commands.getTrackProducts.mockResolvedValue([
+      makeTrackItem('new', 0, 0, 'Brand new turnout').track_product
+    ]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
+    await fireEvent.change(dialog.getByLabelText(/Manufacturer/), { target: { value: 'roco' } });
+    await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
+    await fireEvent.input(dialog.getByLabelText(/Description/), { target: { value: 'Turnout' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
+    await waitFor(() => expect(commands.createTrackProduct).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByLabelText('Track Product')).toHaveTextContent('Brand new turnout')
+    );
+  });
+
+  it('closes only the product dialog on Escape', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(await screen.findByTitle('Create new product'));
+    const dialog = await screen.findByRole('dialog', { name: 'Create Track Product' });
+
+    await fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Add Track Purchase' })).toBeInTheDocument();
   });
 });

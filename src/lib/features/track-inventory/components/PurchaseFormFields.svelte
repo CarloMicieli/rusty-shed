@@ -5,6 +5,7 @@
   import Store from '@lucide/svelte/icons/store';
   import type { TrackProductView, SellerView, Currency } from '$lib/bindings';
   import type { Component } from 'svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import { Input, Button } from '$lib/components';
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
   import { FormPrice } from '$lib/components/drawer';
@@ -33,7 +34,7 @@
     priceAmount = $bindable(null),
     priceCurrency = $bindable('EUR' as Currency),
     selectedSellerId = $bindable(''),
-    purchaseDate = $bindable(new Date().toISOString().split('T')[0]),
+    purchaseDate = $bindable(today(getLocalTimeZone()).toString()),
     submitting = false,
     error = null,
     onCreateProduct
@@ -68,7 +69,7 @@
   <div class="space-y-2">
     <label
       for="track-product-select"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.track_purchase_field_product()}
     </label>
@@ -86,7 +87,7 @@
         type="button"
         variant="outline"
         onclick={onCreateProduct}
-        class="h-12 w-12 shrink-0 border-white/10 bg-zinc-900/50 p-0 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+        class="h-12 w-12 shrink-0 border-border bg-background p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
         disabled={submitting}
         title={m.track_purchase_create_product()}
       >
@@ -101,7 +102,7 @@
     <div class="space-y-2">
       <label
         for="purchase-quantity"
-        class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+        class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
         {m.track_purchase_field_quantity()}
       </label>
@@ -112,11 +113,11 @@
           value={String(quantity)}
           oninput={(e) => (quantity = parseInt(e.currentTarget.value) || 1)}
           min="1"
-          class="h-12 rounded-xl border-white/10 bg-zinc-950 pl-10 text-zinc-100 focus:border-amber-500/50 focus:ring-0"
+          class="h-12 rounded-xl border-border bg-background pl-10 text-foreground focus:border-primary/50 focus:ring-0"
           disabled={submitting}
           required
         />
-        <Tag size={16} class="absolute top-1/2 left-4 -translate-y-1/2 text-zinc-600" />
+        <Tag size={16} class="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
       </div>
     </div>
 
@@ -130,12 +131,12 @@
         placeholder={m.placeholder_amount()}
         disabled={submitting}
         required
-        inputClass="h-12 rounded-xl border-white/10 bg-zinc-950 text-zinc-100 focus:border-amber-500/50 focus:ring-0"
+        inputClass="h-12 rounded-xl border-border bg-background text-foreground focus:border-primary/50 focus:ring-0"
       />
       {#if quantity > 1 && priceAmount !== null}
-        <p class="ml-1 text-xs text-zinc-500">
+        <p class="ml-1 text-xs text-muted-foreground">
           {m.track_purchase_total()}:
-          <span class="font-mono text-zinc-300">{totalDisplay} {priceCurrency}</span>
+          <span class="font-mono text-foreground">{totalDisplay} {priceCurrency}</span>
         </p>
       {/if}
     </div>
@@ -145,7 +146,7 @@
   <div class="space-y-2">
     <label
       for="purchase-seller"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.track_purchase_field_seller()}
     </label>
@@ -166,7 +167,7 @@
   <div class="space-y-2">
     <label
       for="purchase-date"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
       {m.track_purchase_field_transaction_date()}
     </label>
@@ -175,7 +176,7 @@
 
   {#if error}
     <div
-      class="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xs font-bold tracking-wider text-red-500 uppercase"
+      class="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs font-bold tracking-wider text-destructive uppercase"
     >
       {m.track_purchase_field_system_error()}: {error}
     </div>

@@ -209,6 +209,7 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
     async fn find_view_by_id(
         &mut self,
         id: &TrackInventoryId,
+        lang: Language,
     ) -> Result<Option<TrackInventoryView>, DomainError> {
         let header = database::find_inventory_header_view(&mut *self.executor, id)
             .await
@@ -219,11 +220,11 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
             None => return Ok(None),
         };
 
-        let item_rows = database::find_inventory_item_views(&mut *self.executor, id)
+        let item_rows = database::find_inventory_item_views(&mut *self.executor, id, lang)
             .await
             .map_err(DomainError::from)?;
 
-        let purchase_rows = database::find_inventory_purchase_views(&mut *self.executor, id)
+        let purchase_rows = database::find_inventory_purchase_views(&mut *self.executor, id, lang)
             .await
             .map_err(DomainError::from)?;
 

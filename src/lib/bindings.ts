@@ -419,11 +419,12 @@ export const commands = {
 	 *  # Arguments
 	 *  - `state`: The application state.
 	 *  - `id`: The ID of the inventory to fetch.
+	 *  - `lang`: The language of the track descriptions.
 	 *
 	 *  # Returns
 	 *  The complete inventory view with items and purchases.
 	 */
-	getTrackInventory: (id: TrackInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryView_Serialize>("get_track_inventory", { id }, options),
+	getTrackInventory: (id: TrackInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryView_Serialize>("get_track_inventory", { id, lang }, options),
 	/**
 	 *  Query handler to fetch all track products.
 	 *

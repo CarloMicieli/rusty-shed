@@ -8,6 +8,7 @@
   import CreateProductDialog from './CreateProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
   import PurchaseLoadingState from './PurchaseLoadingState.svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { trackPurchaseSchema } from '$lib/schemas/track-purchase-form';
@@ -41,7 +42,7 @@
       priceAmount: null as number | null,
       priceCurrency: 'EUR' as Currency,
       selectedSellerId: '',
-      purchaseDate: new Date().toISOString().split('T')[0]
+      purchaseDate: today(getLocalTimeZone()).toString()
     };
   }
 
@@ -136,7 +137,8 @@
 
   async function handleProductCreated(productId: string) {
     showCreateProduct = false;
-    await loadData();
+    // Only the products changed; the rest of the form stays as it is
+    products = await commands.getTrackProducts(localeState.activeLocale);
     $form.selectedProductId = productId;
   }
 
@@ -178,11 +180,11 @@
     </form>
   {/if}
 
-  {#snippet footer({ requestClose: _requestClose })}
+  {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.track_purchase_cancel()}
       submitLabel={m.track_purchase_submit()}
-      onCancel={handleClose}
+      onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}
     />

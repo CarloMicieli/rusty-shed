@@ -1,0 +1,114 @@
+<script lang="ts">
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import type { TrackInventoryItemView } from '$lib/bindings';
+  import ActionMenu from '$lib/components/ActionMenu.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { shortage, trackTitle, trackTypeLabel } from '../utils/track-items';
+  import type { TrackGroup } from '../utils/track-items';
+
+  interface Props {
+    groups: TrackGroup[];
+    onEdit: (item: TrackInventoryItemView) => void;
+    onRemove: (item: TrackInventoryItemView) => void;
+  }
+
+  const { groups, onEdit, onRemove }: Props = $props();
+
+  const headClass =
+    'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
+  const cellClass = 'border-b border-border px-3 py-2 align-middle';
+</script>
+
+<!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
+<div class="@container w-full">
+  <table class="w-full border-separate border-spacing-0 text-sm">
+    <thead>
+      <tr>
+        <th scope="col" class={headClass}>{m.track_piece()}</th>
+        <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.track_product_type()}</th>
+        <th scope="col" class="{headClass} w-32">{m.track_have_and_need()}</th>
+        <th scope="col" class="{headClass} w-16">
+          <span class="sr-only">{m.track_inventory_actions()}</span>
+        </th>
+      </tr>
+    </thead>
+    {#each groups as group (group.id)}
+      <tbody>
+        <tr>
+          <th
+            scope="rowgroup"
+            colspan="4"
+            class="border-b border-border px-3 pt-6 pb-2 text-left text-xl font-semibold"
+          >
+            {group.id === 'missing' ? m.track_group_missing() : m.track_group_in_stock()}
+            <span class="text-base font-normal text-muted-foreground tabular-nums">
+              {group.items.length}
+            </span>
+          </th>
+        </tr>
+        {#each group.items as item (item.track_id)}
+          {@const product = item.track_product}
+          {@const title = trackTitle(product)}
+          <tr class="hover:bg-muted/50">
+            <!-- Long words may break, or they would push the table past a phone screen -->
+            <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
+              <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
+              {#if product.description}
+                <span class="line-clamp-1 text-muted-foreground">
+                  {product.manufacturer_name}
+                  <span class="font-mono">{product.product_code}</span>
+                </span>
+              {/if}
+              <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
+                {trackTypeLabel(product.track_type)}
+              </span>
+            </th>
+            <td class="{cellClass} hidden @2xl:table-cell">{trackTypeLabel(product.track_type)}</td>
+            <td class={cellClass}>
+              <button
+                type="button"
+                class="min-h-11 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                aria-label={`${m.track_edit_quantities()}: ${title}`}
+                onclick={() => onEdit(item)}
+              >
+                <span
+                  class="font-mono text-lg font-semibold text-foreground tabular-nums underline decoration-border underline-offset-4"
+                >
+                  {item.quantity}{#if item.required > 0}<span
+                      class="font-normal text-muted-foreground">/{item.required}</span
+                    >{/if}
+                </span>
+                {#if shortage(item) > 0}
+                  <span
+                    class="block text-xs font-medium text-[color:var(--primary-text,var(--primary))]"
+                  >
+                    {m.track_inventory_item_shortage({ count: shortage(item) })}
+                  </span>
+                {/if}
+              </button>
+            </td>
+            <td class="{cellClass} text-right">
+              <ActionMenu
+                label={`${m.track_inventory_actions()}: ${title}`}
+                actions={[
+                  {
+                    label: m.track_edit_quantities(),
+                    icon: Pencil,
+                    onSelect: () => onEdit(item)
+                  },
+                  {
+                    label: m.track_remove_item(),
+                    icon: Trash2,
+                    destructive: true,
+                    onSelect: () => onRemove(item)
+                  }
+                ]}
+              />
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    {/each}
+  </table>
+</div>

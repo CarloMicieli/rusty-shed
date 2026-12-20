@@ -29,8 +29,6 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
 });
 
 import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
-import TrackItemCard from '$lib/features/track-inventory/components/TrackItemCard.svelte';
-import type { TrackInventoryItemView } from '$lib/bindings';
 
 describe('CreateInventoryDialog', () => {
   beforeEach(() => cleanup());
@@ -75,77 +73,5 @@ describe('CreateInventoryDialog', () => {
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
     expect(await screen.findByText('Database write failed')).toBeInTheDocument();
-  });
-});
-
-describe('TrackItemCard', () => {
-  beforeEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-  });
-
-  const item = {
-    track_id: 'track-1',
-    quantity: 3,
-    required: 5,
-    track_product: {
-      track_id: 'track-1',
-      manufacturer_name: 'Fleischmann',
-      description: 'Flextrack',
-      product_code: '9135',
-      track_type: 'CURVE'
-    }
-  };
-
-  it('shows shortage count and opens required editing', async () => {
-    const { container } = render(TrackItemCard, {
-      props: { item: item as unknown as TrackInventoryItemView, inventoryId: 'inventory-1' }
-    });
-
-    expect(screen.getByText('track_inventory_item_shortage')).toBeInTheDocument();
-    await fireEvent.click(container.querySelector('button.mt-1') as HTMLButtonElement);
-    expect(screen.getByRole('spinbutton')).toBeInTheDocument();
-  });
-
-  it('rejects negative required quantities', async () => {
-    const { container } = render(TrackItemCard, {
-      props: { item: item as unknown as TrackInventoryItemView, inventoryId: 'inventory-1' }
-    });
-
-    await fireEvent.click(container.querySelector('button.mt-1') as HTMLButtonElement);
-    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '-1' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'save_button' }));
-
-    expect(screen.getByText('track_inventory_invalid_required')).toBeInTheDocument();
-  });
-
-  it('saves a valid required quantity', async () => {
-    const { container } = render(TrackItemCard, {
-      props: {
-        item: { ...item } as unknown as TrackInventoryItemView,
-        inventoryId: 'inventory-1'
-      }
-    });
-
-    await fireEvent.click(container.querySelector('button.mt-1') as HTMLButtonElement);
-    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '8' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'save_button' }));
-
-    expect(mockTrackContext.setItemRequired).toHaveBeenCalledWith('inventory-1', 'track-1', 8);
-  });
-
-  it('cancels required editing', async () => {
-    const { container } = render(TrackItemCard, {
-      props: {
-        item: { ...item } as unknown as TrackInventoryItemView,
-        inventoryId: 'inventory-1'
-      }
-    });
-
-    await fireEvent.click(container.querySelector('button.mt-1') as HTMLButtonElement);
-    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '9' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'app_cancel' }));
-
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 });

@@ -358,6 +358,7 @@ mod get_track_products {
 
 #[cfg(test)]
 mod find_track_inventory_view {
+    use crate::core::domain::Language;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::tracks_inventory::domain::{TrackInventoryId, TracksInventoryUowExt};
 
@@ -370,7 +371,7 @@ mod find_track_inventory_view {
             TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-999999999999")
                 .unwrap();
 
-        let result = repo.find_view_by_id(&id).await.unwrap();
+        let result = repo.find_view_by_id(&id, Language::English).await.unwrap();
 
         assert!(result.is_none());
     }
@@ -388,7 +389,7 @@ mod find_track_inventory_view {
                 .unwrap();
 
         let result = repo
-            .find_view_by_id(&id)
+            .find_view_by_id(&id, Language::English)
             .await
             .expect("view query should succeed")
             .expect("view should exist");
@@ -402,5 +403,44 @@ mod find_track_inventory_view {
         assert_eq!(item.quantity, 1);
         assert_eq!(item.required, 0);
         assert_eq!(item.track_id.to_string(), "trn:track:acme:60100");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn describes_the_pieces_in_the_requested_language(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO track_product_translations (track_id, language_code, description)
+             VALUES ('trn:track:acme:60100', 'de', 'Gerades Gleis')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO track_purchases
+                 (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date)
+             VALUES ('trn:track-purchase:00000000-0000-0000-0000-000000000001',
+                     'trn:track-inventory:00000000-0000-0000-0000-000000000001',
+                     'trn:track:acme:60100', 1, 100, 'EUR', '2026-01-31')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        let mut repo = uow.track_inventories_repo();
+        let id =
+            TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-000000000001")
+                .unwrap();
+
+        // There is no Italian text, so the English one is used
+        for (lang, expected) in [
+            (Language::German, "Gerades Gleis"),
+            (Language::Italian, "Straight track"),
+        ] {
+            let view = repo.find_view_by_id(&id, lang).await.unwrap().unwrap();
+            assert_eq!(view.items[0].track_product.description, expected);
+            assert_eq!(view.purchases[0].track_product.description, expected);
+        }
     }
 }

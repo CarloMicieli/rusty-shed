@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::tracks_inventory::domain::views::TrackInventoryView;
 use crate::tracks_inventory::domain::{TrackInventoryId, TracksInventoryUowExt};
@@ -11,6 +12,7 @@ impl GetTrackInventoryQuery {
     /// # Arguments
     /// - `unit_of_work`: Transactional unit providing repository access.
     /// - `id`: The inventory ID to fetch.
+    /// - `lang`: The language of the track descriptions.
     ///
     /// # Returns
     /// * `TrackInventoryView` - Complete inventory view with items and purchases.
@@ -23,13 +25,14 @@ impl GetTrackInventoryQuery {
     pub async fn execute<U>(
         unit_of_work: &mut U,
         id: &TrackInventoryId,
+        lang: Language,
     ) -> Result<TrackInventoryView, DomainError>
     where
         U: TracksInventoryUowExt,
     {
         unit_of_work
             .track_inventories_repo()
-            .find_view_by_id(id)
+            .find_view_by_id(id, lang)
             .await?
             .ok_or_else(|| DomainError::NotFound {
                 id: crate::core::domain::ErrorId::generate(),
@@ -67,13 +70,14 @@ mod tests {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_view_by_id()
             .times(1)
-            .returning(move |_| Ok(Some(view.clone())));
+            .returning(move |_, _| Ok(Some(view.clone())));
 
         let uow = MockAppUow::new().with_track_inventory(repo);
         let factory = OneShotFactory::new(uow);
         let mut uow_box: Box<dyn AppUnitOfWork> = factory.create_uow().await.unwrap();
 
-        let result = GetTrackInventoryQuery::execute(&mut uow_box, &id_clone).await;
+        let result =
+            GetTrackInventoryQuery::execute(&mut uow_box, &id_clone, Language::English).await;
 
         assert!(result.is_ok());
         assert_eq!(result.unwrap().id, id_clone);
@@ -87,13 +91,14 @@ mod tests {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_view_by_id()
             .times(1)
-            .returning(|_| Ok(None));
+            .returning(|_, _| Ok(None));
 
         let uow = MockAppUow::new().with_track_inventory(repo);
         let factory = OneShotFactory::new(uow);
         let mut uow_box: Box<dyn AppUnitOfWork> = factory.create_uow().await.unwrap();
 
-        let result = GetTrackInventoryQuery::execute(&mut uow_box, &id_clone).await;
+        let result =
+            GetTrackInventoryQuery::execute(&mut uow_box, &id_clone, Language::English).await;
 
         assert!(matches!(result.unwrap_err(), DomainError::NotFound { .. }));
     }

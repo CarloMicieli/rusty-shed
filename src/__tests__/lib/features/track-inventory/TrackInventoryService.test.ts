@@ -18,7 +18,8 @@ vi.mock('@tauri-apps/api/core', () => ({
 vi.mock('$lib/bindings', () => ({
   commands: {
     getTrackInventories: () => mockInvokeImport('get_track_inventories'),
-    getTrackInventory: (id: string) => mockInvokeImport('get_track_inventory', { id }),
+    getTrackInventory: (id: string, lang: string) =>
+      mockInvokeImport('get_track_inventory', { id, lang }),
     getTrackProducts: (lang: string) => mockInvokeImport('get_track_products', { lang }),
     createTrackInventory: (input: unknown) => mockInvokeImport('create_track_inventory', { input }),
     renameTrackInventory: (input: unknown) => mockInvokeImport('rename_track_inventory', { input }),
@@ -112,17 +113,19 @@ describe('TrackInventoryService', () => {
 
       (mockInvoke as any).mockResolvedValue(mockInventory);
 
-      const result = await service.fetchInventory('inv-1');
+      const result = await service.fetchInventory('inv-1', 'de');
 
       expect(result).toEqual(mockInventory);
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'inv-1' });
+      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'inv-1', lang: 'de' });
     });
 
     it('should throw error when inventory not found', async () => {
       const error = new Error('Inventory not found');
       (mockInvoke as any).mockRejectedValue(error);
 
-      await expect(service.fetchInventory('invalid-id')).rejects.toThrow('Inventory not found');
+      await expect(service.fetchInventory('invalid-id', 'de')).rejects.toThrow(
+        'Inventory not found'
+      );
     });
   });
 
@@ -406,8 +409,8 @@ describe('TrackInventoryService', () => {
       await service.fetchInventories();
       expect(mockInvoke).toHaveBeenCalledWith('get_track_inventories');
 
-      await service.fetchInventory('id');
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'id' });
+      await service.fetchInventory('id', 'de');
+      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'id', lang: 'de' });
 
       await service.fetchProducts();
       expect(mockInvoke).toHaveBeenCalledWith('get_track_products', { lang: 'en' });

@@ -101,42 +101,19 @@ This document provides a structural audit and component mapping for all "Page" c
 
 - **Track Inventory Page**
   - **Location:** src/routes/railway-tracks/+page.svelte
-  - **Summary:** Lists and manages track inventories.
+  - **Summary:** Shows one track inventory at a time, with the pieces still to buy first and the purchases below.
   - **Children:**
-    - **InventoryDetail**  
-      _Location:_ src/lib/features/track-inventory/components/InventoryDetail.svelte  
-      _Summary:_ Shows details for a selected inventory.
-    - **TrackCommandBar**  
-      _Location:_ src/lib/features/track-inventory/components/TrackCommandBar.svelte  
-      _Summary:_ Command bar for inventory actions.
-    - **CreateInventoryDialog**  
-      _Location:_ src/lib/features/track-inventory/components/CreateInventoryDialog.svelte  
-      _Summary:_ Dialog for creating new inventory.
-    - **RenameInventoryDialog**  
-      _Location:_ src/lib/features/track-inventory/components/RenameInventoryDialog.svelte  
-      _Summary:_ Dialog for renaming inventory.
-    - **DeleteInventoryDialog**  
-      _Location:_ src/lib/features/track-inventory/components/DeleteInventoryDialog.svelte  
-      _Summary:_ Dialog for deleting inventory.
-    - **AddTracksPurchaseDrawer**  
-      _Location:_ src/lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte  
-      _Summary:_ Drawer for adding track purchases.
-
----
-
-## Railway Track Detail (`src/routes/railway-tracks/[id]/+page.svelte`)
-
-### Hierarchy
-
-- **Track Inventory Detail Page**
-  - **Location:** src/routes/railway-tracks/[id]/+page.svelte
-  - **Summary:** Shows details for a specific track inventory.
-  - **Children:**
-    - **InventoryDetail**
+    - **InventoryTabs**  
+      _Summary:_ Switches between inventories; its menu creates, renames and deletes them.
+    - **TrackTable**  
+      _Summary:_ The pieces, with how many the user has and needs.
+    - **QuantitiesDialog**  
+      _Summary:_ Corrects how many pieces the user has and needs.
+    - **PurchaseHistory**
+    - **CreateInventoryDialog**
     - **RenameInventoryDialog**
-    - **DeleteInventoryDialog**
     - **AddTracksPurchaseDrawer**  
-      _(See above for summaries; similar structure as main track inventory page.)_
+      _(All above are under the track-inventory feature.)_
 
 ---
 

@@ -1,91 +1,156 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
-  import { getTrackInventoryContext } from '$lib/features/track-inventory';
-  import type { TrackInventoryListItem, TrackInventoryView } from '$lib/features/track-inventory';
-  import InventoryDetail from '$lib/features/track-inventory/components/InventoryDetail.svelte';
-  import TrackCommandBar from '$lib/features/track-inventory/components/TrackCommandBar.svelte';
-  import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
-  import RenameInventoryDialog from '$lib/features/track-inventory/components/RenameInventoryDialog.svelte';
-  import DeleteInventoryDialog from '$lib/features/track-inventory/components/DeleteInventoryDialog.svelte';
-  import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import { Button, PageHeader, EmptyState } from '$lib/components';
+  import { Button, EmptyState, Input, PageHeader, Skeleton } from '$lib/components';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { getTrackInventoryContext } from '$lib/features/track-inventory';
+  import type {
+    TrackInventoryItemView,
+    TrackInventoryListItem,
+    TrackInventoryView
+  } from '$lib/features/track-inventory';
+  import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+  import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
+  import InventoryTabs from '$lib/features/track-inventory/components/InventoryTabs.svelte';
+  import PurchaseHistory from '$lib/features/track-inventory/components/PurchaseHistory.svelte';
+  import QuantitiesDialog from '$lib/features/track-inventory/components/QuantitiesDialog.svelte';
+  import RenameInventoryDialog from '$lib/features/track-inventory/components/RenameInventoryDialog.svelte';
+  import TrackTable from '$lib/features/track-inventory/components/TrackTable.svelte';
+  import {
+    groupItems,
+    matchesQuery,
+    trackTitle
+  } from '$lib/features/track-inventory/utils/track-items';
+  import * as m from '$lib/paraglide/messages.js';
+  import { localeState } from '$lib/stores/locale.svelte';
+  import { toaster } from '$lib/toaster';
+
+  interface Confirmation {
+    title: string;
+    message: string;
+    action: string;
+    failure: string;
+    run: () => Promise<void>;
+  }
 
   const service = getTrackInventoryContext();
 
-  let inventories = $state<TrackInventoryListItem[]>([]);
-  let activeInventoryId = $state<string | null>(null);
-  let activeInventory = $state<TrackInventoryView | null>(null);
-  let loading = $state(true);
-  let detailLoading = $state(false);
+  let inventories = $state.raw<TrackInventoryListItem[] | null>(null);
+  let activeId = $state<string | null>(null);
+  let inventory = $state.raw<TrackInventoryView | null>(null);
   let error = $state<string | null>(null);
+  let query = $state('');
 
-  let createDialogOpen = $state(false);
-  let renameDialogOpen = $state(false);
-  let deleteDialogOpen = $state(false);
-  let addPurchaseDrawerOpen = $state(false);
+  let createOpen = $state(false);
+  let renameOpen = $state(false);
+  let purchaseOpen = $state(false);
+  let toEdit = $state.raw<TrackInventoryItemView | null>(null);
+  let confirmation = $state.raw<Confirmation | null>(null);
 
-  async function loadInventories() {
+  const groups = $derived(
+    groupItems((inventory?.items ?? []).filter((item) => matchesQuery(item, query)))
+  );
+
+  /** Reads the list and the inventory on screen, or the first one when that is gone */
+  async function load(id: string | null = activeId) {
+    error = null;
     try {
-      loading = true;
-      error = null;
-      inventories = await service.fetchInventories();
-      if (inventories.length > 0 && activeInventoryId === null) {
-        await handleSelect(inventories[0].id);
-      }
+      const list = await service.fetchInventories();
+      const next = list.some((other) => other.id === id) ? id : (list[0]?.id ?? null);
+      inventories = list;
+      await select(next);
     } catch (err) {
-      console.error('Failed to load inventories:', err);
-      error = err instanceof Error ? err.message : 'Failed to load inventories';
-    } finally {
-      loading = false;
+      console.error('[Tracks] Failed to load:', err);
+      error = err instanceof Error ? err.message : String(err);
     }
   }
 
-  async function loadActiveInventory() {
-    if (!activeInventoryId) return;
-    try {
-      detailLoading = true;
-      activeInventory = await service.fetchInventory(activeInventoryId);
-    } catch (err) {
-      console.error('Failed to load inventory detail:', err);
-    } finally {
-      detailLoading = false;
+  async function select(id: string | null) {
+    if (id !== activeId) {
+      inventory = null;
+      query = '';
     }
-  }
-
-  async function handleSelect(id: string) {
-    activeInventoryId = id;
-    await loadActiveInventory();
+    activeId = id;
+    error = null;
+    if (id === null) return;
+    try {
+      const view = await service.fetchInventory(id, localeState.activeLocale);
+      // Another one may have been selected in the meantime
+      if (activeId === id) inventory = view;
+    } catch (err) {
+      console.error('[Tracks] Failed to load the inventory:', err);
+      if (activeId === id) error = err instanceof Error ? err.message : String(err);
+    }
   }
 
   async function handleCreate(name: string, description: string) {
-    const newId = await service.createInventory({ name, description });
-    inventories = await service.fetchInventories();
-    await handleSelect(newId);
+    await load(await service.createInventory({ name, description }));
   }
 
   async function handleRename(newName: string) {
-    if (!activeInventoryId) return;
-    await service.renameInventory({ id: activeInventoryId, newName });
-    inventories = await service.fetchInventories();
-    await loadActiveInventory();
+    if (!activeId) return;
+    await service.renameInventory({ id: activeId, newName });
+    await load();
   }
 
-  async function handleDelete() {
-    if (!activeInventoryId) return;
-    await service.deleteInventory(activeInventoryId);
-    activeInventoryId = null;
-    activeInventory = null;
-    inventories = await service.fetchInventories();
-    if (inventories.length > 0) {
-      await handleSelect(inventories[0].id);
+  async function handleSaveQuantities(
+    item: TrackInventoryItemView,
+    quantity: number,
+    required: number
+  ) {
+    if (!activeId) return;
+    if (quantity !== item.quantity) {
+      await service.setItemQuantity({ inventoryId: activeId, trackId: item.track_id, quantity });
     }
+    if (required !== item.required) {
+      await service.setItemRequired(activeId, item.track_id, required);
+    }
+    await load();
+  }
+
+  function confirmDelete() {
+    const id = activeId;
+    if (!id) return;
+    confirmation = {
+      title: m.track_inventory_delete_confirm_title(),
+      message: m.track_inventory_delete_confirm_message(),
+      action: m.track_inventory_delete_confirm(),
+      failure: m.track_error_delete(),
+      run: () => service.deleteInventory(id)
+    };
+  }
+
+  function confirmRemove(item: TrackInventoryItemView) {
+    const id = activeId;
+    if (!id) return;
+    confirmation = {
+      title: m.track_inventory_delete_item_confirm_title(),
+      message: m.track_inventory_delete_item_confirm_message({
+        item: trackTitle(item.track_product)
+      }),
+      action: m.track_remove_item(),
+      failure: m.track_inventory_delete_item_failed(),
+      run: () => service.removeItem(id, item.track_id)
+    };
+  }
+
+  async function handleConfirm() {
+    const confirmed = confirmation;
+    confirmation = null;
+    if (!confirmed) return;
+    try {
+      await confirmed.run();
+    } catch (err) {
+      console.error('[Tracks] Failed to delete:', err);
+      toaster.error({ title: confirmed.failure });
+      return;
+    }
+    await load();
   }
 
   onMount(() => {
-    void loadInventories();
+    void load();
   });
 </script>
 
@@ -94,102 +159,137 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <!-- Page Header -->
-  <div class="-mx-4 -mt-4 border-b border-border bg-card/50 px-6 py-4 lg:-mx-8 lg:-mt-8">
+  <div
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
+  >
     <PageHeader
+      compact
       title={m.track_inventories_title()}
-      subtitle={m.app_tracks()}
+      subtitle={m.app_nav_group_layout()}
       description={m.track_inventories_subtitle()}
     >
       {#snippet actions()}
-        {#if !loading && inventories.length > 0}
-          <Button
-            variant="default"
-            class="rounded-sm bg-primary text-primary-foreground transition-all duration-150 ease-out hover:brightness-110 active:scale-[0.99]"
-            onclick={() => (createDialogOpen = true)}
-          >
-            <Plus size={18} />
-            <span>{m.track_inventories_create_button()}</span>
+        {#if inventory}
+          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (purchaseOpen = true)}>
+            <Plus size={18} aria-hidden="true" />
+            {m.track_inventory_detail_add_purchase()}
           </Button>
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  {#if loading}
-    <div class="flex items-center justify-center py-16">
+  <div class="space-y-4 pt-4 md:pt-6">
+    {#if inventories && inventories.length > 0}
+      <InventoryTabs
+        {inventories}
+        {activeId}
+        onSelect={(id) => void select(id)}
+        onCreate={() => (createOpen = true)}
+        onRename={() => (renameOpen = true)}
+        onDelete={confirmDelete}
+      />
+    {/if}
+
+    {#if error}
       <div
-        class="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent"
-      ></div>
-    </div>
-  {:else if error}
-    <div class="mx-4 mt-6 rounded-2xl border border-border bg-destructive/10 p-4">
-      <p class="font-medium text-destructive">{error}</p>
-    </div>
-  {:else if inventories.length === 0}
-    <!-- Full empty state when no inventories exist -->
-    <div class="p-6">
+        class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+        role="alert"
+      >
+        <p class="font-semibold text-destructive">{m.track_error_load()}</p>
+        <p class="text-sm text-muted-foreground">{error}</p>
+        <Button variant="outline" onclick={() => void load()}>{m.maintenance_error_retry()}</Button>
+      </div>
+    {:else if inventories?.length === 0}
       <EmptyState
         icon={TrainTrack}
         title={m.track_inventories_empty_title()}
         description={m.track_inventories_empty_message()}
         ctaLabel={m.track_inventories_create_button()}
-        onCta={() => (createDialogOpen = true)}
+        onCta={() => (createOpen = true)}
       />
-    </div>
-  {:else}
-    <!-- Command Bar + full-width content -->
-    <div class="mt-6 space-y-6 px-4 lg:px-0">
-      <TrackCommandBar
-        {inventories}
-        {activeInventoryId}
-        {activeInventory}
-        onSelect={handleSelect}
-        onRename={() => (renameDialogOpen = true)}
-        onDelete={() => (deleteDialogOpen = true)}
-        onAddPurchase={() => (addPurchaseDrawerOpen = true)}
-      />
+    {:else if !inventory}
+      <div class="space-y-3" role="status" aria-label={m.track_loading()}>
+        {#each { length: 6 }, i (i)}
+          <Skeleton class="h-16 w-full" />
+        {/each}
+      </div>
+    {:else}
+      {#if inventory.description}
+        <p class="max-w-prose text-muted-foreground">{inventory.description}</p>
+      {/if}
 
-      {#if detailLoading}
-        <div class="flex items-center justify-center py-16">
-          <div
-            class="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent"
-          ></div>
-        </div>
-      {:else if activeInventory}
-        <InventoryDetail
-          inventory={activeInventory}
-          onAddPurchase={() => (addPurchaseDrawerOpen = true)}
-          onInventoryChanged={loadActiveInventory}
+      {#if inventory.items.length === 0}
+        <EmptyState
+          icon={TrainTrack}
+          title={m.track_inventory_detail_empty_items()}
+          description={m.track_inventory_empty_hint()}
+          ctaLabel={m.track_inventory_detail_add_first_piece()}
+          onCta={() => (purchaseOpen = true)}
         />
       {:else}
-        <div class="rounded-sm border border-border bg-card p-4">
-          <EmptyState
-            icon={TrainTrack}
-            title={m.track_inventories_empty_title()}
-            description={m.track_inventories_empty_message()}
-            ctaLabel={m.track_inventories_create_button()}
-            onCta={() => (createDialogOpen = true)}
-          />
-        </div>
+        <Input
+          type="search"
+          class="h-11 w-full md:h-9 md:max-w-xl"
+          aria-label={m.track_search()}
+          placeholder={m.track_search()}
+          bind:value={query}
+        />
+        {#if groups.length > 0}
+          <TrackTable {groups} onEdit={(item) => (toEdit = item)} onRemove={confirmRemove} />
+        {:else}
+          <div
+            class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
+          >
+            <p class="text-lg font-semibold">{m.depot_no_results()}</p>
+            <Button variant="outline" onclick={() => (query = '')}>
+              {m.collection_clear_filters()}
+            </Button>
+          </div>
+        {/if}
       {/if}
-    </div>
-  {/if}
+
+      <div class="pt-6">
+        <PurchaseHistory purchases={inventory.purchases} />
+      </div>
+    {/if}
+  </div>
 </div>
 
-<CreateInventoryDialog bind:open={createDialogOpen} onCreate={handleCreate} />
+<CreateInventoryDialog bind:open={createOpen} onCreate={handleCreate} />
 <RenameInventoryDialog
-  bind:open={renameDialogOpen}
-  currentName={activeInventory?.name}
+  bind:open={renameOpen}
+  currentName={inventory?.name}
   onRename={handleRename}
 />
-<DeleteInventoryDialog
-  bind:open={deleteDialogOpen}
-  inventoryName={activeInventory?.name}
-  onConfirm={handleDelete}
-/>
 <AddTracksPurchaseDrawer
-  bind:open={addPurchaseDrawerOpen}
-  inventoryId={activeInventoryId ?? ''}
-  onPurchaseAdded={loadActiveInventory}
+  bind:open={purchaseOpen}
+  inventoryId={activeId ?? ''}
+  onPurchaseAdded={() => void load()}
 />
+
+{#if toEdit}
+  {@const item = toEdit}
+  <QuantitiesDialog
+    {item}
+    onSave={(quantity, required) => handleSaveQuantities(item, quantity, required)}
+    onClose={() => (toEdit = null)}
+  />
+{/if}
+
+{#if confirmation}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (confirmation = null)}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{confirmation.title}</AlertDialog.Title>
+        <AlertDialog.Description>{confirmation.message}</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action onclick={() => void handleConfirm()}>
+          {confirmation.action}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
+{/if}

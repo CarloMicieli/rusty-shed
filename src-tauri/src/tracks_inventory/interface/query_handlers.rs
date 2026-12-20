@@ -43,6 +43,7 @@ pub async fn get_track_inventories(
 pub async fn get_track_inventory_inner(
     state: &AppState,
     id: TrackInventoryId,
+    lang: Language,
 ) -> Result<TrackInventoryView, CommandError> {
     info!("Fetching track inventory: {:?}", id);
 
@@ -51,7 +52,7 @@ pub async fn get_track_inventory_inner(
         .await
         .map_err(|e| CommandError::database(e.to_string()))?;
 
-    let inventory = GetTrackInventoryQuery::execute(&mut uow, &id).await?;
+    let inventory = GetTrackInventoryQuery::execute(&mut uow, &id, lang).await?;
 
     Ok(inventory)
 }
@@ -61,6 +62,7 @@ pub async fn get_track_inventory_inner(
 /// # Arguments
 /// - `state`: The application state.
 /// - `id`: The ID of the inventory to fetch.
+/// - `lang`: The language of the track descriptions.
 ///
 /// # Returns
 /// The complete inventory view with items and purchases.
@@ -70,8 +72,9 @@ pub async fn get_track_inventory_inner(
 pub async fn get_track_inventory(
     state: tauri::State<'_, AppState>,
     id: TrackInventoryId,
+    lang: Language,
 ) -> Result<TrackInventoryView, CommandError> {
-    get_track_inventory_inner(&state, id).await
+    get_track_inventory_inner(&state, id, lang).await
 }
 
 pub async fn get_track_products_inner(
@@ -154,7 +157,7 @@ mod tests {
             TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-999999999999")
                 .expect("valid inventory id");
 
-        let result = get_track_inventory_inner(&state, missing_id).await;
+        let result = get_track_inventory_inner(&state, missing_id, Language::English).await;
 
         assert!(
             matches!(result, Err(CommandError::NotFound { .. })),

@@ -313,6 +313,7 @@ pub async fn find_inventory_header_view(
 pub async fn find_inventory_item_views(
     executor: &mut sqlx::SqliteConnection,
     inventory_id: &TrackInventoryId,
+    lang: Language,
 ) -> Result<Vec<TrackInventoryItemViewRow>, sqlx::Error> {
     let sql = r#"
         SELECT
@@ -320,19 +321,24 @@ pub async fn find_inventory_item_views(
             tii.quantity,
             tii.required,
             tp.product_code,
-                        COALESCE(
-                                (SELECT description
-                                 FROM track_product_translations
-                                 WHERE track_id = tp.track_id
-                                     AND language_code = 'en'
-                                 LIMIT 1),
-                                (SELECT description
-                                 FROM track_product_translations
-                                 WHERE track_id = tp.track_id
-                                 ORDER BY language_code
-                                 LIMIT 1),
-                                ''
-                        ) AS description,
+            COALESCE(
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                   AND language_code = ?2
+                 LIMIT 1),
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                   AND language_code = 'en'
+                 LIMIT 1),
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                 ORDER BY language_code
+                 LIMIT 1),
+                ''
+            ) AS description,
             tp.track_type,
             tp.track_code,
             tp.with_roadbed,
@@ -347,6 +353,7 @@ pub async fn find_inventory_item_views(
     "#;
     sqlx::query_as(sql)
         .bind(inventory_id)
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
 }
@@ -358,6 +365,7 @@ pub async fn find_inventory_item_views(
 pub async fn find_inventory_purchase_views(
     executor: &mut sqlx::SqliteConnection,
     inventory_id: &TrackInventoryId,
+    lang: Language,
 ) -> Result<Vec<TrackPurchaseViewRow>, sqlx::Error> {
     let sql = r#"
         SELECT
@@ -369,19 +377,24 @@ pub async fn find_inventory_purchase_views(
             tp_hist.purchase_date,
             s.name as seller_name,
             tp.product_code,
-                        COALESCE(
-                                (SELECT description
-                                 FROM track_product_translations
-                                 WHERE track_id = tp.track_id
-                                     AND language_code = 'en'
-                                 LIMIT 1),
-                                (SELECT description
-                                 FROM track_product_translations
-                                 WHERE track_id = tp.track_id
-                                 ORDER BY language_code
-                                 LIMIT 1),
-                                ''
-                        ) AS description,
+            COALESCE(
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                   AND language_code = ?2
+                 LIMIT 1),
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                   AND language_code = 'en'
+                 LIMIT 1),
+                (SELECT description
+                 FROM track_product_translations
+                 WHERE track_id = tp.track_id
+                 ORDER BY language_code
+                 LIMIT 1),
+                ''
+            ) AS description,
             tp.track_type,
             tp.track_code,
             tp.with_roadbed,
@@ -397,6 +410,7 @@ pub async fn find_inventory_purchase_views(
     "#;
     sqlx::query_as(sql)
         .bind(inventory_id)
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
 }

@@ -56,7 +56,7 @@
       handleClose();
     } catch (err) {
       console.error('Failed to rename inventory:', err);
-      error = err instanceof Error ? err.message : 'Failed to rename inventory';
+      error = err instanceof Error ? err.message : m.track_inventory_rename_toast_error();
     } finally {
       submitting = false;
     }
@@ -85,18 +85,20 @@
     aria-labelledby="rename-modal-title"
   >
     <div
-      class="flex flex-col overflow-hidden rounded-2xl border border-amber-500/20 bg-layout-surface shadow-2xl"
+      class="flex flex-col overflow-hidden rounded-2xl border border-primary/20 bg-layout-surface shadow-2xl"
     >
-      <div class="flex items-center justify-between border-b border-white/5 p-6">
+      <div class="flex items-center justify-between border-b border-border p-6">
         <h2
           id="rename-modal-title"
-          class="text-xl font-bold tracking-tight text-zinc-100 uppercase"
+          class="text-xl font-bold tracking-tight text-foreground uppercase"
         >
           {m.track_inventory_rename_dialog_title()}
         </h2>
         <button
           onclick={handleClose}
-          class="rounded-lg p-2 text-zinc-500 transition-colors hover:bg-white/5 hover:text-white"
+          type="button"
+          aria-label={m.dialog_close_button()}
+          class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           disabled={submitting}
         >
           <X size={20} />
@@ -107,14 +109,14 @@
         <div class="space-y-2">
           <label
             for="rename-inventory-input"
-            class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+            class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
           >
             {m.track_inventory_rename_field_name()}
           </label>
           <Input
             id="rename-inventory-input"
             bind:value={name}
-            class="h-12 rounded-xl border-white/10 bg-zinc-950 text-zinc-100 focus:border-white/20 focus:ring-amber-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+            class="h-12 rounded-xl border-border bg-background text-foreground focus:border-border focus:ring-primary focus-visible:ring-0 focus-visible:ring-offset-0"
             disabled={submitting}
             required
             autofocus
@@ -122,7 +124,9 @@
         </div>
 
         {#if error}
-          <div class="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+          <div
+            class="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive"
+          >
             {error}
           </div>
         {/if}
@@ -132,7 +136,7 @@
             type="button"
             variant="ghost"
             onclick={handleClose}
-            class="px-6 text-zinc-500 hover:bg-transparent hover:text-white"
+            class="px-6 text-muted-foreground hover:bg-transparent hover:text-foreground"
             disabled={submitting}
           >
             {m.track_inventory_rename_cancel()}
