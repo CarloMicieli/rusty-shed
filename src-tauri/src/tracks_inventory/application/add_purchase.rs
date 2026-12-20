@@ -53,7 +53,7 @@ impl AddTrackPurchaseUseCase {
 
         let new_purchase_id = purchase.track_purchase_id.clone();
 
-        inventory.add_purchase(purchase);
+        inventory.add_purchase(purchase)?;
 
         repo.save(&mut inventory).await.map(|_| new_purchase_id)
     }

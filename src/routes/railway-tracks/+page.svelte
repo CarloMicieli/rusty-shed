@@ -10,6 +10,7 @@
     TrackInventoryListItem,
     TrackInventoryView
   } from '$lib/features/track-inventory';
+  import type { TrackPurchaseView } from '$lib/bindings';
   import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
   import InventoryTabs from '$lib/features/track-inventory/components/InventoryTabs.svelte';
@@ -45,6 +46,7 @@
   let createOpen = $state(false);
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
+  let editedPurchase = $state.raw<TrackPurchaseView | null>(null);
   let toEdit = $state.raw<TrackInventoryItemView | null>(null);
   let confirmation = $state.raw<Confirmation | null>(null);
 
@@ -109,6 +111,27 @@
     await load();
   }
 
+  /** Opens the drawer on a purchase, or empty to add one */
+  function openPurchase(purchase: TrackPurchaseView | null = null) {
+    editedPurchase = purchase;
+    purchaseOpen = true;
+  }
+
+  function confirmDeletePurchase(purchase: TrackPurchaseView) {
+    const id = activeId;
+    if (!id) return;
+    confirmation = {
+      title: m.track_purchase_delete_confirm_title(),
+      message: m.track_purchase_delete_confirm_message({
+        item: trackTitle(purchase.track_product),
+        quantity: purchase.quantity
+      }),
+      action: m.track_purchase_delete(),
+      failure: m.track_purchase_delete_failed(),
+      run: () => service.deletePurchase({ inventoryId: id, purchaseId: purchase.id })
+    };
+  }
+
   function confirmDelete() {
     const id = activeId;
     if (!id) return;
@@ -170,7 +193,7 @@
     >
       {#snippet actions()}
         {#if inventory}
-          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (purchaseOpen = true)}>
+          <Button variant="rusty" class="h-11 md:h-9" onclick={() => openPurchase()}>
             <Plus size={18} aria-hidden="true" />
             {m.track_inventory_detail_add_purchase()}
           </Button>
@@ -225,7 +248,7 @@
           title={m.track_inventory_detail_empty_items()}
           description={m.track_inventory_empty_hint()}
           ctaLabel={m.track_inventory_detail_add_first_piece()}
-          onCta={() => (purchaseOpen = true)}
+          onCta={() => openPurchase()}
         />
       {:else}
         <Input
@@ -250,7 +273,11 @@
       {/if}
 
       <div class="pt-6">
-        <PurchaseHistory purchases={inventory.purchases} />
+        <PurchaseHistory
+          purchases={inventory.purchases}
+          onEdit={openPurchase}
+          onDelete={confirmDeletePurchase}
+        />
       </div>
     {/if}
   </div>
@@ -265,7 +292,8 @@
 <AddTracksPurchaseDrawer
   bind:open={purchaseOpen}
   inventoryId={activeId ?? ''}
-  onPurchaseAdded={() => void load()}
+  purchase={editedPurchase}
+  onPurchaseSaved={() => void load()}
 />
 
 {#if toEdit}

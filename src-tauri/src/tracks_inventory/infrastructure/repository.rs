@@ -153,6 +153,82 @@ impl<'conn> TrackInventoryRepository for SqliteTrackInventoryRepository<'conn> {
                         .map_err(DomainError::from)?;
                     }
                 }
+                TrackInventoryEvent::PurchaseUpdated { previous, purchase } => {
+                    needs_timestamp_touch = true;
+                    let rows = database::update_track_purchase(
+                        &mut *self.executor,
+                        &inventory.id,
+                        purchase.track_purchase_id.as_ref(),
+                        &purchase.track_id,
+                        purchase.quantity,
+                        purchase.price.amount,
+                        purchase.price.currency.to_code(),
+                        purchase.seller_id.as_ref().map(|s| s.to_string()),
+                        &purchase.purchase_date.to_string(),
+                    )
+                    .await
+                    .map_err(DomainError::from)?;
+
+                    if rows == 0 {
+                        return Err(DomainError::not_found(
+                            "Track purchase",
+                            purchase.track_purchase_id.to_string(),
+                        ));
+                    }
+
+                    // For the same product only the difference moves, so the
+                    // floor at zero applies to the net change
+                    let (removed, added) = if previous.track_id == purchase.track_id {
+                        let difference = purchase.quantity - previous.quantity;
+                        ((-difference).max(0), difference.max(0))
+                    } else {
+                        (previous.quantity, purchase.quantity)
+                    };
+
+                    if removed > 0 {
+                        database::decrement_inventory_item_quantity(
+                            &mut *self.executor,
+                            &inventory.id,
+                            &previous.track_id,
+                            removed,
+                        )
+                        .await
+                        .map_err(DomainError::from)?;
+                    }
+                    if added > 0 {
+                        database::increment_inventory_item_quantity(
+                            &mut *self.executor,
+                            &inventory.id,
+                            &purchase.track_id,
+                            added,
+                        )
+                        .await
+                        .map_err(DomainError::from)?;
+                    }
+                }
+
+                TrackInventoryEvent::PurchaseRemoved { purchase } => {
+                    needs_timestamp_touch = true;
+                    let rows = database::delete_track_purchase(
+                        &mut *self.executor,
+                        &inventory.id,
+                        purchase.track_purchase_id.as_ref(),
+                    )
+                    .await
+                    .map_err(DomainError::from)?;
+
+                    if rows > 0 {
+                        database::decrement_inventory_item_quantity(
+                            &mut *self.executor,
+                            &inventory.id,
+                            &purchase.track_id,
+                            purchase.quantity,
+                        )
+                        .await
+                        .map_err(DomainError::from)?;
+                    }
+                }
+
                 TrackInventoryEvent::ItemRequiredSet { track_id, required } => {
                     needs_timestamp_touch = true;
                     let rows = database::set_inventory_item_required(

@@ -7,9 +7,12 @@ use crate::sellers::domain::seller_id::SellerId;
 use crate::tracks_inventory::application::{
     AddTrackPurchaseInput, CreateTrackProductInput, DeleteTrackProductInput,
     DeleteTrackProductTranslationInput, NewTrackInventoryInput, RenameTrackInventoryInput,
-    SetTrackItemQuantityInput, UpdateTrackProductInput, UpsertTrackProductTranslationInput,
+    SetTrackItemQuantityInput, UpdateTrackProductInput, UpdateTrackPurchaseInput,
+    UpsertTrackProductTranslationInput,
 };
-use crate::tracks_inventory::domain::{TrackCode, TrackId, TrackInventoryId, TrackType};
+use crate::tracks_inventory::domain::{
+    TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
+};
 use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
@@ -42,6 +45,38 @@ pub struct AddTrackPurchaseArgs {
     pub seller_id: Option<SellerId>,
     /// Date of the purchase
     pub purchase_date: NaiveDate,
+}
+
+/// Command argument to change a purchase of an inventory
+#[derive(Debug, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+#[garde(allow_unvalidated)]
+pub struct UpdateTrackPurchaseArgs {
+    /// Inventory ID the purchase belongs to
+    pub inventory_id: TrackInventoryId,
+    /// Purchase to change
+    pub purchase_id: TrackPurchaseId,
+    /// Track ID of the purchased track
+    pub track_id: TrackId,
+    /// Quantity of tracks purchased
+    pub quantity: i64,
+    /// Total price paid for the purchase
+    pub price: MonetaryAmount,
+    /// Optional seller ID from whom the track was purchased
+    pub seller_id: Option<SellerId>,
+    /// Date of the purchase
+    pub purchase_date: NaiveDate,
+}
+
+/// Command argument to delete a purchase of an inventory
+#[derive(Debug, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+#[garde(allow_unvalidated)]
+pub struct DeleteTrackPurchaseArgs {
+    /// Inventory ID the purchase belongs to
+    pub inventory_id: TrackInventoryId,
+    /// Purchase to delete
+    pub purchase_id: TrackPurchaseId,
 }
 
 /// Command argument to rename a track inventory
@@ -183,6 +218,22 @@ impl TryFrom<AddTrackPurchaseArgs> for AddTrackPurchaseInput {
     fn try_from(value: AddTrackPurchaseArgs) -> Result<Self, Self::Error> {
         Ok(AddTrackPurchaseInput {
             id: value.id,
+            track_id: value.track_id,
+            quantity: value.quantity,
+            price: value.price,
+            seller_id: value.seller_id,
+            purchase_date: value.purchase_date,
+        })
+    }
+}
+
+impl TryFrom<UpdateTrackPurchaseArgs> for UpdateTrackPurchaseInput {
+    type Error = CommandError;
+
+    fn try_from(value: UpdateTrackPurchaseArgs) -> Result<Self, Self::Error> {
+        Ok(UpdateTrackPurchaseInput {
+            inventory_id: value.inventory_id,
+            purchase_id: value.purchase_id,
             track_id: value.track_id,
             quantity: value.quantity,
             price: value.price,

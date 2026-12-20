@@ -21,6 +21,8 @@
     priceCurrency?: Currency;
     selectedSellerId?: string;
     purchaseDate?: string;
+    /** The price field is the total paid rather than the price of one piece */
+    priceIsTotal?: boolean;
     submitting?: boolean;
     error?: string | null;
     onCreateProduct?: () => void;
@@ -35,6 +37,7 @@
     priceCurrency = $bindable('EUR' as Currency),
     selectedSellerId = $bindable(''),
     purchaseDate = $bindable(today(getLocalTimeZone()).toString()),
+    priceIsTotal = false,
     submitting = false,
     error = null,
     onCreateProduct
@@ -124,7 +127,9 @@
     <!-- Unit Price -->
     <div class="space-y-2">
       <FormPrice
-        label={m.track_purchase_field_market_price()}
+        label={priceIsTotal
+          ? m.track_purchase_field_total_price()
+          : m.track_purchase_field_market_price()}
         id="purchase-price"
         bind:value={priceAmount}
         symbol={currencySymbol}
@@ -133,7 +138,7 @@
         required
         inputClass="h-12 rounded-xl border-border bg-background text-foreground focus:border-primary/50 focus:ring-0"
       />
-      {#if quantity > 1 && priceAmount !== null}
+      {#if !priceIsTotal && quantity > 1 && priceAmount !== null}
         <p class="ml-1 text-xs text-muted-foreground">
           {m.track_purchase_total()}:
           <span class="font-mono text-foreground">{totalDisplay} {priceCurrency}</span>

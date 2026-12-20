@@ -151,6 +151,8 @@ pub struct TrackPurchaseViewRow {
     pub price_currency: String,
     /// Date of purchase.
     pub purchase_date: NaiveDate,
+    /// Optional seller identifier.
+    pub seller_id: Option<SellerId>,
     /// Optional seller name (denormalised).
     pub seller_name: Option<String>,
     /// Manufacturer product code.

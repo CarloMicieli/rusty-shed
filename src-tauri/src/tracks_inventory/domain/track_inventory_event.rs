@@ -24,6 +24,15 @@ pub enum TrackInventoryEvent {
     /// A purchase record was added to the inventory's history.
     PurchaseAdded { purchase: TrackPurchase },
 
+    /// A purchase record was changed. `previous` is the record it replaces.
+    PurchaseUpdated {
+        previous: TrackPurchase,
+        purchase: TrackPurchase,
+    },
+
+    /// A purchase record was removed from the inventory's history.
+    PurchaseRemoved { purchase: TrackPurchase },
+
     /// A track item's required quantity was set.
     ItemRequiredSet { track_id: TrackId, required: i64 },
 }

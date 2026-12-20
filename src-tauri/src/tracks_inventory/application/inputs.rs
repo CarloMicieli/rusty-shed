@@ -3,7 +3,9 @@ use crate::core::domain::Language;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::sellers::domain::seller_id::SellerId;
-use crate::tracks_inventory::domain::{TrackCode, TrackId, TrackInventoryId, TrackType};
+use crate::tracks_inventory::domain::{
+    TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
+};
 use chrono::NaiveDate;
 
 /// Input DTOs for the tracks inventory application layer.
@@ -33,6 +35,19 @@ pub struct AddTrackPurchaseInput {
     pub seller_id: Option<SellerId>,
 
     /// Date when the purchase occurred.
+    pub purchase_date: NaiveDate,
+}
+
+/// Input used to change a purchase of a `TrackInventory`.
+#[derive(Debug, Clone)]
+pub struct UpdateTrackPurchaseInput {
+    pub inventory_id: TrackInventoryId,
+    pub purchase_id: TrackPurchaseId,
+    pub track_id: TrackId,
+    pub quantity: i64,
+    /// Total monetary amount paid for this purchase.
+    pub price: MonetaryAmount,
+    pub seller_id: Option<SellerId>,
     pub purchase_date: NaiveDate,
 }
 

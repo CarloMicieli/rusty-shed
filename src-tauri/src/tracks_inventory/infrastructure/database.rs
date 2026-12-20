@@ -196,6 +196,81 @@ pub async fn increment_inventory_item_quantity(
     Ok(())
 }
 
+/// Takes `delta` pieces out of an inventory item, stopping at zero.
+///
+/// A row left with neither stock nor a required quantity is removed. Nothing
+/// happens when the item is not in the inventory.
+pub async fn decrement_inventory_item_quantity(
+    executor: &mut sqlx::SqliteConnection,
+    inventory_id: &TrackInventoryId,
+    track_id: &TrackId,
+    delta: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE track_inventory_items SET quantity = MAX(0, quantity - ?3) \
+         WHERE inventory_id = ?1 AND track_id = ?2",
+    )
+    .bind(inventory_id.to_string())
+    .bind(track_id.to_string())
+    .bind(delta)
+    .execute(&mut *executor)
+    .await?;
+    sqlx::query(
+        "DELETE FROM track_inventory_items \
+         WHERE inventory_id = ?1 AND track_id = ?2 AND quantity = 0 AND required = 0",
+    )
+    .bind(inventory_id.to_string())
+    .bind(track_id.to_string())
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// Overwrites a purchase record, returning the number of rows changed.
+#[allow(clippy::too_many_arguments)]
+pub async fn update_track_purchase(
+    executor: &mut sqlx::SqliteConnection,
+    inventory_id: &TrackInventoryId,
+    purchase_id: &str,
+    track_id: &TrackId,
+    quantity: i64,
+    price_amount: i64,
+    price_currency: &str,
+    seller_id: Option<String>,
+    purchase_date: &str,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE track_purchases SET track_id = ?3, quantity = ?4, price_amount = ?5, \
+         price_currency = ?6, seller_id = ?7, purchase_date = ?8 \
+         WHERE id = ?1 AND inventory_id = ?2",
+    )
+    .bind(purchase_id)
+    .bind(inventory_id.to_string())
+    .bind(track_id.to_string())
+    .bind(quantity)
+    .bind(price_amount)
+    .bind(price_currency)
+    .bind(seller_id)
+    .bind(purchase_date)
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+/// Deletes a purchase record, returning the number of rows removed.
+pub async fn delete_track_purchase(
+    executor: &mut sqlx::SqliteConnection,
+    inventory_id: &TrackInventoryId,
+    purchase_id: &str,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM track_purchases WHERE id = ?1 AND inventory_id = ?2")
+        .bind(purchase_id)
+        .bind(inventory_id.to_string())
+        .execute(executor)
+        .await?;
+    Ok(result.rows_affected())
+}
+
 /// Updates the `required` quantity for a specific `(inventory_id, track_id)` item.
 ///
 /// Returns the number of rows updated (0 if the item does not exist).
@@ -375,6 +450,7 @@ pub async fn find_inventory_purchase_views(
             tp_hist.price_amount,
             tp_hist.price_currency,
             tp_hist.purchase_date,
+            tp_hist.seller_id,
             s.name as seller_name,
             tp.product_code,
             COALESCE(
