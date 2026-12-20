@@ -1,522 +1,228 @@
 <script lang="ts">
-  import { browser } from '$app/environment';
-  import CalendarDays from '@lucide/svelte/icons/calendar-days';
-  import Gauge from '@lucide/svelte/icons/gauge';
-  import TrendingUp from '@lucide/svelte/icons/trending-up';
+  import { untrack } from 'svelte';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Wallet from '@lucide/svelte/icons/wallet';
-  import * as Dialog from '$lib/components/ui/dialog';
+  import type { ExtraBudgetDto } from '$lib/bindings';
+  import { Button, EmptyState, PageHeader, Skeleton } from '$lib/components';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { BudgetYearState } from '$lib/features/budget/BudgetYearState.svelte';
+  import BudgetDrawer from '$lib/features/budget/components/BudgetDrawer.svelte';
+  import BudgetTotalCard from '$lib/features/budget/components/BudgetTotalCard.svelte';
+  import ExtraBudgetDrawer from '$lib/features/budget/components/ExtraBudgetDrawer.svelte';
+  import ExtraBudgetList from '$lib/features/budget/components/ExtraBudgetList.svelte';
+  import MonthTable from '$lib/features/budget/components/MonthTable.svelte';
+  import { monthTotal, spentInYear, yearTotal } from '$lib/features/budget/utils/budget-year';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
 
-  import { Card, CardContent, CardHeader, EmptyState, PageHeader, Skeleton } from '$lib/components';
-
-  import { getBudgetState } from '$lib/features/budget/BudgetState.svelte';
-  import BudgetConfigSheet from '$lib/features/budget/components/BudgetConfigSheet.svelte';
-  import BudgetMonthRow from '$lib/features/budget/components/BudgetMonthRow.svelte';
-  import ExtraBudgetModal from '$lib/features/budget/components/ExtraBudgetModal.svelte';
-  import FinanceSettingsButton from '$lib/features/budget/components/FinanceSettingsButton.svelte';
-  import DashboardCharts from '$lib/features/dashboard/components/DashboardCharts.svelte';
-  import { financeState } from '$lib/state/finance.svelte';
-
-  const SELECTED_YEAR_STORAGE_KEY = 'finance:selected-year';
-  const gaugeRadius = 48;
-  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
-
-  const monthNames = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December'
-  ];
+  const YEARS_SHOWN = 5;
 
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const years = Array.from({ length: YEARS_SHOWN }, (_, index) => currentYear - index);
 
-  function getInitialSelectedYear(): number {
-    if (!browser) {
-      return currentYear;
-    }
+  const budget = new BudgetYearState(currentYear);
 
-    try {
-      const storedYear = window.localStorage.getItem(SELECTED_YEAR_STORAGE_KEY);
-      const parsedYear = Number(storedYear);
-      return yearOptions.includes(parsedYear) ? parsedYear : currentYear;
-    } catch (error) {
-      console.warn('[finance] Failed to read selected year', error);
-      return currentYear;
-    }
-  }
+  let budgetDrawerOpen = $state(false);
+  let extraDrawerOpen = $state(false);
+  let toRemove = $state.raw<ExtraBudgetDto | null>(null);
 
-  const budgetState = getBudgetState();
-  const initialSelectedYear = getInitialSelectedYear();
-
-  let selectedYear = $state(initialSelectedYear);
-  let configSheetOpen = $state(false);
-  let extraBudgetDialogOpen = $state(false);
-  let selectedExtraBudget = $state<{ year: number; month: number } | null>(null);
-  const initialized = $derived(financeState.hasFetched || financeState.error !== null);
-
-  const financialSummary = $derived.by(() => {
-    const dashboardSummary = financeState.data;
-    const monthlyRecords = budgetState.monthlyRecords ?? [];
-
-    const totalAvailable =
-      dashboardSummary?.totalAvailable ??
-      monthlyRecords.reduce((sum, record) => sum + record.available, 0);
-    const remainingAmount =
-      dashboardSummary?.remainingAmount ??
-      monthlyRecords.reduce((sum, record) => sum + record.remaining, 0);
-    const rawRemainingPercentage =
-      dashboardSummary?.remainingPercentage ??
-      (totalAvailable > 0 ? (remainingAmount / totalAvailable) * 100 : 0);
-    const remainingPercentage = Math.max(0, Math.min(100, Math.round(rawRemainingPercentage)));
-
-    return {
-      monthlyAllocation: budgetState.formattedMonthlyBudget,
-      yearlyForecast: budgetState.formattedYearlyBudget,
-      remainingAmount: budgetState.formatAmount(remainingAmount),
-      remainingPercentage,
-      totalAvailable: budgetState.formatAmount(totalAvailable)
-    };
+  const data = $derived(budget.data);
+  const hasBudget = $derived(data !== null && data.config !== null);
+  const currentMonth = $derived(budget.year === currentYear ? now.getMonth() + 1 : null);
+  const thisMonth = $derived.by(() => {
+    const month = data?.months.find(({ month }) => month === currentMonth);
+    return month ? monthTotal(month) : null;
   });
+  const wholeYear = $derived(data && yearTotal(data));
+  const spent = $derived(data ? spentInYear(data) : 0);
 
-  // With a budget the chart follows the selected year; without one only this year is known
-  const spending = $derived.by(() => {
-    const records = budgetState.hasConfig ? (budgetState.monthlyRecords ?? []) : [];
-    const points =
-      records.length > 0
-        ? records.map((record) => ({ month: record.month, amount: record.actualSpend }))
-        : (financeState.data?.monthlySpending ?? []);
-    return {
-      year: records[0]?.year ?? currentYear,
-      currencyCode: records[0]?.currency ?? financeState.data?.currency ?? 'EUR',
-      monthlySpending: points.map((point) => ({
-        month: point.month - 1,
-        amount: Number(point.amount) / 100
-      }))
-    };
-  });
-
-  const remainingGaugeOffset = $derived(
-    gaugeCircumference - (financialSummary.remainingPercentage / 100) * gaugeCircumference
-  );
-
+  // Purchases come from the collection, which the layout reloads after one is added from the menu
   $effect(() => {
-    try {
-      window.localStorage.setItem(SELECTED_YEAR_STORAGE_KEY, String(selectedYear));
-    } catch (error) {
-      console.warn('[finance] Failed to persist selected year', error);
-    }
+    void collectionState.rawItems;
+    untrack(() => void budget.load());
   });
 
-  async function handleYearChange(year: number) {
-    selectedYear = year;
-    try {
-      await budgetState.loadMonthlyRecords(year);
-    } catch (error) {
-      console.error('[finance] Failed to load monthly records', error);
-    }
-  }
-
-  function openExtraBudget(year: number, month: number) {
-    selectedExtraBudget = { year, month };
-    extraBudgetDialogOpen = true;
-  }
-
-  function closeExtraBudgetDialog() {
-    extraBudgetDialogOpen = false;
-    selectedExtraBudget = null;
+  async function handleRemove() {
+    const extra = toRemove;
+    toRemove = null;
+    if (extra) await budget.removeExtra(extra.id);
   }
 </script>
 
 <svelte:head>
-  <title>{m.app_name()} | {m.budget_title()}</title>
+  <title>{m.budget_title()}</title>
 </svelte:head>
 
-{#snippet metricDataCard(
-  title: string,
-  value: string,
-  footerLabel: string,
-  footerValue: string,
-  Icon: typeof CalendarDays
-)}
-  <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-    <CardContent class="flex h-full flex-col gap-6 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div class="space-y-2">
-          <p class="font-bebas text-lg tracking-widest text-foreground uppercase">{title}</p>
-          <p class="font-mono text-3xl text-foreground">{value}</p>
-        </div>
-        <div
-          class="flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-background/50 text-primary"
-        >
-          <Icon size={18} />
-        </div>
-      </div>
-
-      <div class="rounded-sm border border-border bg-background/50 p-3">
-        <p class="text-[10px] tracking-tighter text-muted-foreground uppercase">{footerLabel}</p>
-        <p class="font-mono text-sm text-foreground">{footerValue}</p>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-{#snippet remainingGaugeCard()}
-  <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-    <CardContent class="flex h-full flex-col gap-6 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div class="space-y-2">
-          <p class="font-bebas text-lg tracking-widest text-foreground uppercase">
-            {m.dashboard_chart_budget_title()}
-          </p>
-          <p class="text-[10px] tracking-tighter text-muted-foreground uppercase">
-            {m.dashboard_chart_budget_label()}
-          </p>
-        </div>
-        <div
-          class="flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-background/50 text-primary"
-        >
-          <Gauge size={18} />
-        </div>
-      </div>
-
-      <div class="flex items-center gap-4">
-        <div
-          class="variant-steampunk-gauge relative flex h-32 w-32 items-center justify-center rounded-full border border-border bg-background/60"
-        >
-          <svg class="h-28 w-28 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-            <circle
-              class="stroke-muted/20"
-              cx="60"
-              cy="60"
-              r={gaugeRadius}
-              fill="none"
-              stroke-width="8"
-            />
-            <circle
-              class="stroke-primary transition-all duration-300 ease-out"
-              cx="60"
-              cy="60"
-              r={gaugeRadius}
-              fill="none"
-              stroke-width="8"
-              stroke-linecap="round"
-              stroke-dasharray={gaugeCircumference}
-              stroke-dashoffset={remainingGaugeOffset}
-            />
-          </svg>
-
-          <div
-            class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
-          >
-            <span class="font-mono text-2xl text-foreground">
-              {financialSummary.remainingPercentage}%
-            </span>
-            <span class="text-[10px] tracking-tighter text-muted-foreground uppercase">
-              {m.dashboard_chart_budget_remaining()}
-            </span>
-          </div>
-        </div>
-
-        <div class="min-w-0 flex-1 rounded-sm border border-border bg-background/50 p-3">
-          <p class="text-[10px] tracking-tighter text-muted-foreground uppercase">
-            {m.budget_summary_total_available()}
-          </p>
-          <p class="font-mono text-sm text-foreground">{financialSummary.totalAvailable}</p>
-          <p class="mt-3 text-[10px] tracking-tighter text-muted-foreground uppercase">
-            {m.dashboard_chart_budget_title()}
-          </p>
-          <p class="font-mono text-sm text-foreground">{financialSummary.remainingAmount}</p>
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-{#snippet metricDataCardSkeleton()}
-  <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-    <CardContent class="flex h-full flex-col gap-6 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div class="flex-1 space-y-2">
-          <Skeleton class="h-4 w-28 rounded-sm" />
-          <Skeleton class="h-8 w-32 rounded-sm" />
-        </div>
-        <Skeleton class="h-10 w-10 rounded-sm" />
-      </div>
-
-      <div class="rounded-sm border border-border bg-background/50 p-3">
-        <Skeleton class="h-3 w-24 rounded-sm" />
-        <Skeleton class="mt-2 h-4 w-32 rounded-sm" />
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-{#snippet remainingGaugeCardSkeleton()}
-  <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-    <CardContent class="flex h-full flex-col gap-6 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div class="flex-1 space-y-2">
-          <Skeleton class="h-4 w-32 rounded-sm" />
-          <Skeleton class="h-3 w-24 rounded-sm" />
-        </div>
-        <Skeleton class="h-10 w-10 rounded-sm" />
-      </div>
-
-      <div class="flex items-center gap-4">
-        <Skeleton class="h-32 w-32 rounded-full" />
-
-        <div class="min-w-0 flex-1 rounded-sm border border-border bg-background/50 p-3">
-          <Skeleton class="h-3 w-28 rounded-sm" />
-          <Skeleton class="mt-2 h-4 w-32 rounded-sm" />
-          <Skeleton class="mt-4 h-3 w-24 rounded-sm" />
-          <Skeleton class="mt-2 h-4 w-28 rounded-sm" />
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-{#snippet financeTableSkeleton()}
-  <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-    <CardHeader class="border-b border-border/50 pb-4">
-      <div class="flex items-center justify-between gap-4">
-        <div class="space-y-2">
-          <Skeleton class="h-4 w-32 rounded-sm" />
-          <Skeleton class="h-3 w-48 rounded-sm" />
-        </div>
-        <Skeleton class="h-10 w-28 rounded-sm" />
-      </div>
-    </CardHeader>
-
-    <CardContent class="p-0">
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left">
-          <thead>
-            <tr
-              class="border-b border-border bg-card/30 text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
-            >
-              <th class="px-4 py-3">Month</th>
-              <th class="px-4 py-3 text-right">Base</th>
-              <th class="px-4 py-3 text-right">Extra</th>
-              <th class="px-4 py-3 text-right">Available</th>
-              <th class="px-4 py-3 text-right">Spent</th>
-              <th class="px-4 py-3 text-right">Remaining</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each monthNames as monthName (monthName)}
-              <tr class="border-b border-border/40">
-                <td class="px-4 py-3">
-                  <Skeleton class="h-4 w-20 rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-4 w-16 rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-4 w-14 rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-4 w-[4.5rem] rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-4 w-16 rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-4 w-[4.5rem] rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="h-6 w-20 rounded-sm" />
-                </td>
-                <td class="px-4 py-3">
-                  <Skeleton class="ml-auto h-8 w-8 rounded-sm" />
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </CardContent>
-  </Card>
-{/snippet}
-
-{#snippet spendingChart()}
-  <DashboardCharts
-    spendingOnly
-    year={spending.year}
-    currencyCode={spending.currencyCode}
-    data={{ monthlySpending: spending.monthlySpending }}
-  />
-{/snippet}
-
-<div class="flex w-full max-w-none flex-col">
+<div class="mb-10 flex flex-col">
   <div
-    class="-mx-4 -mt-4 mb-6 border-b border-border bg-card/50 px-6 py-4 lg:-mx-8 lg:-mt-8 lg:mb-8"
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
   >
     <PageHeader
+      compact
       title={m.budget_title()}
-      subtitle={m.app_finance()}
+      subtitle={m.app_nav_group_money()}
       description={m.budget_subtitle()}
     >
       {#snippet actions()}
-        {#if initialized && budgetState.hasConfig}
-          <FinanceSettingsButton onclick={() => (configSheetOpen = true)} />
+        {#if hasBudget}
+          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
+            <Pencil size={18} aria-hidden="true" />
+            {m.budget_edit()}
+          </Button>
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="w-full max-w-none space-y-6">
-    {#if !initialized}
-      <div class="space-y-6" aria-busy="true" aria-label={m.budget_loading()}>
-        <div class="grid gap-4 lg:grid-cols-3">
-          {@render metricDataCardSkeleton()}
-          {@render metricDataCardSkeleton()}
-          {@render remainingGaugeCardSkeleton()}
-        </div>
-
-        {@render financeTableSkeleton()}
-      </div>
-    {:else if budgetState.hasConfig}
+  <div class="space-y-4 pt-4 md:pt-6">
+    <!-- Without a budget only the spending of this year is known -->
+    {#if hasBudget || budget.year !== currentYear}
       <div
-        class={[
-          'relative transition-opacity duration-150',
-          budgetState.isTransitioning && 'pointer-events-none opacity-50'
-        ]}
+        role="group"
+        aria-label={m.budget_history_year_label()}
+        class="flex gap-2 overflow-x-auto p-0.5"
       >
-        {#if budgetState.isTransitioning}
-          <div class="absolute inset-0 z-10 flex items-center justify-center">
-            <div
-              class="h-5 w-5 animate-spin rounded-full border-2 border-muted border-t-primary"
-            ></div>
-          </div>
-        {/if}
-
-        <div class="space-y-6">
-          <div class="grid gap-4 lg:grid-cols-3">
-            {@render metricDataCard(
-              m.budget_summary_monthly_allocation(),
-              financialSummary.monthlyAllocation,
-              m.budget_summary_budget_mode(),
-              budgetState.modeLabel,
-              CalendarDays
-            )}
-            {@render metricDataCard(
-              m.budget_summary_yearly_forecast(),
-              financialSummary.yearlyForecast,
-              m.budget_summary_tracking_year(),
-              String(selectedYear),
-              TrendingUp
-            )}
-            {@render remainingGaugeCard()}
-          </div>
-
-          {@render spendingChart()}
-
-          <Card class="variant-steampunk-riveted rounded-sm border border-border bg-card">
-            <CardHeader class="border-b border-border/50 pb-4">
-              <div class="flex items-center justify-between gap-4">
-                <div class="space-y-1">
-                  <p class="font-bebas text-lg tracking-widest text-foreground uppercase">
-                    {m.budget_summary_tracking_year()}
-                  </p>
-                  <p class="text-[10px] tracking-tighter text-muted-foreground uppercase">
-                    {m.budget_subtitle()}
-                  </p>
-                </div>
-                <select
-                  bind:value={selectedYear}
-                  onchange={() => handleYearChange(selectedYear)}
-                  class="h-10 rounded-sm border border-border bg-card px-3 font-mono text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                >
-                  {#each yearOptions as year (year)}
-                    <option value={year}>{year}</option>
-                  {/each}
-                </select>
-              </div>
-            </CardHeader>
-
-            <CardContent class="p-0">
-              <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left">
-                  <thead>
-                    <tr
-                      class="border-b border-border bg-card/30 text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
-                    >
-                      <th class="px-4 py-3">Month</th>
-                      <th class="px-4 py-3 text-right">Base</th>
-                      <th class="px-4 py-3 text-right">Extra</th>
-                      <th class="px-4 py-3 text-right">Available</th>
-                      <th class="px-4 py-3 text-right">Spent</th>
-                      <th class="px-4 py-3 text-right">Remaining</th>
-                      <th class="px-4 py-3">Status</th>
-                      <th class="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each budgetState.enhancedMonthlyRecords as record (record.month)}
-                      <BudgetMonthRow
-                        {record}
-                        monthName={monthNames[record.month - 1]}
-                        isCurrent={record.year === currentYear && record.month === currentMonth}
-                        onExtra={openExtraBudget}
-                      />
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        {#each years as year (year)}
+          {@const active = year === budget.year}
+          <button
+            type="button"
+            aria-pressed={active}
+            onclick={() => void budget.load(year)}
+            class={[
+              'flex h-11 shrink-0 cursor-pointer items-center rounded-md border px-3 text-sm tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9',
+              active
+                ? 'border-primary bg-primary/15 font-medium text-foreground'
+                : 'border-border text-muted-foreground hover:text-foreground'
+            ]}
+          >
+            {year}
+          </button>
+        {/each}
       </div>
-    {:else}
+    {/if}
+
+    {#if budget.error}
+      <div
+        class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+        role="alert"
+      >
+        <p class="font-semibold text-destructive">{m.budget_error_load()}</p>
+        <p class="text-sm text-muted-foreground">{budget.error}</p>
+        <Button variant="outline" onclick={() => void budget.load()}>
+          {m.budget_error_retry()}
+        </Button>
+      </div>
+    {:else if !data}
+      <div class="space-y-3" role="status" aria-label={m.budget_loading()}>
+        <Skeleton class="h-36 w-full" />
+        {#each { length: 6 }, i (i)}
+          <Skeleton class="h-14 w-full" />
+        {/each}
+      </div>
+    {:else if !data.config && spent === 0}
       <EmptyState
         icon={Wallet}
         title={m.budget_empty_state_title()}
         description={m.budget_empty_state_message()}
         ctaLabel={m.dashboard_chart_budget_set_cta()}
-        onCta={() => (configSheetOpen = true)}
+        onCta={() => (budgetDrawerOpen = true)}
       />
-      {@render spendingChart()}
+    {:else}
+      {#if wholeYear}
+        <div class="grid gap-4 md:grid-cols-2">
+          {#if thisMonth}
+            <BudgetTotalCard
+              label={m.budget_left_month()}
+              overLabel={m.budget_over_month()}
+              total={thisMonth}
+              currency={data.currency}
+            />
+          {/if}
+          <BudgetTotalCard
+            label={m.budget_left_year({ year: String(data.year) })}
+            overLabel={m.budget_over_year({ year: String(data.year) })}
+            total={wholeYear}
+            currency={data.currency}
+          />
+        </div>
+      {:else}
+        <div
+          class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4 md:p-6"
+        >
+          <div>
+            <h2 class="text-sm font-medium text-muted-foreground">
+              {m.budget_spent_year({ year: String(data.year) })}
+            </h2>
+            <p class="text-3xl font-semibold text-foreground tabular-nums">
+              {regionalManager.formatCurrencyWith(spent, data.currency)}
+            </p>
+          </div>
+          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
+            <Wallet size={18} aria-hidden="true" />
+            {m.dashboard_chart_budget_set_cta()}
+          </Button>
+        </div>
+      {/if}
+
+      <section aria-labelledby="budget-months" class="pt-4">
+        <h2 id="budget-months" class="text-xl font-semibold">{m.budget_months_title()}</h2>
+        <p class="mb-2 max-w-prose text-sm text-muted-foreground">
+          {m.budget_note_currency({ currency: data.currency })}
+          {#if data.config}{m.budget_note_rollover()}{/if}
+        </p>
+        <MonthTable budgetYear={data} {currentMonth} />
+      </section>
+
+      {#if data.config}
+        <div class="pt-4">
+          <ExtraBudgetList
+            extras={data.extras}
+            onAdd={() => (extraDrawerOpen = true)}
+            onRemove={(extra) => (toRemove = extra)}
+          />
+        </div>
+      {/if}
     {/if}
   </div>
 </div>
 
-<BudgetConfigSheet
-  bind:open={configSheetOpen}
-  onsubmit={async (mode, amount) => {
-    configSheetOpen = false;
-    await budgetState.save(mode, amount, budgetState.currency);
-    await financeState.refresh();
-    await budgetState.loadMonthlyRecords(selectedYear);
-  }}
-  onSave={async () => {
-    await financeState.refresh();
-    await budgetState.loadMonthlyRecords(selectedYear);
-  }}
-/>
+{#if budgetDrawerOpen}
+  <BudgetDrawer
+    config={data?.config ?? null}
+    onSave={(args) => budget.saveBudget(args)}
+    onClose={() => (budgetDrawerOpen = false)}
+  />
+{/if}
 
-{#if selectedExtraBudget}
-  <Dialog.Root bind:open={extraBudgetDialogOpen}>
-    <Dialog.Content class="max-w-md">
-      <ExtraBudgetModal
-        {budgetState}
-        year={selectedExtraBudget.year}
-        month={selectedExtraBudget.month}
-        onClose={closeExtraBudgetDialog}
-      />
-    </Dialog.Content>
-  </Dialog.Root>
+{#if extraDrawerOpen && data}
+  <ExtraBudgetDrawer
+    year={data.year}
+    initialMonth={currentMonth ?? 12}
+    currency={data.currency}
+    onSave={(extra) => budget.addExtra({ year: budget.year, ...extra })}
+    onClose={() => (extraDrawerOpen = false)}
+  />
+{/if}
+
+{#if toRemove}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (toRemove = null)}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{m.budget_extra_remove()}</AlertDialog.Title>
+        <AlertDialog.Description>
+          {m.budget_extra_remove_description({
+            amount: regionalManager.formatCurrencyWith(toRemove.amount, toRemove.currency)
+          })}
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action onclick={() => void handleRemove()}>
+          {m.common_delete()}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 {/if}

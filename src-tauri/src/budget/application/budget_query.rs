@@ -6,6 +6,7 @@ use crate::budget::domain::dashboard::{
 };
 use crate::budget::domain::monthly_budget_record::{MonthStatus, MonthlyBudgetRecord};
 use crate::core::domain::calendar::Year;
+use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
 use chrono::{DateTime, Datelike, Utc};
 
@@ -144,7 +145,8 @@ where
         config.base_amount.currency.to_code(),
     )
     .await?;
-    let extra_totals = get_extra_budget_totals(unit_of_work, year.value()).await?;
+    let extra_totals =
+        get_extra_budget_totals(unit_of_work, year.value(), config.base_amount.currency).await?;
 
     Ok(build_monthly_budget_records(
         year,
@@ -179,9 +181,12 @@ where
 }
 
 /// Returns the extra budgets by month for the given `year`, aggregated into totals per month.
+///
+/// Like the spending, only the amounts in the currency of the budget count.
 async fn get_extra_budget_totals<U>(
     unit_of_work: &mut U,
     year: i32,
+    currency: Currency,
 ) -> Result<[i64; 12], DomainError>
 where
     U: BudgetUowExt + Send,
@@ -192,7 +197,10 @@ where
     };
 
     let mut extra_totals = [0i64; 12];
-    for extra in extra_budgets {
+    for extra in extra_budgets
+        .into_iter()
+        .filter(|extra| extra.amount.currency == currency)
+    {
         let month_index = (extra.month.value().saturating_sub(1)) as usize;
         if let Some(total) = extra_totals.get_mut(month_index) {
             *total += extra.amount.amount;
@@ -255,21 +263,20 @@ fn build_monthly_budget_records(
 fn resolve_dashboard_currency<'a>(
     config: Option<&BudgetConfiguration>,
     user_currency: &'a str,
-) -> (crate::core::domain::currency::Currency, &'a str) {
+) -> (Currency, &'a str) {
     let currency_code = config
         .map(|c| c.base_amount.currency.to_code())
         .unwrap_or(user_currency);
 
-    let currency = config.map(|c| c.base_amount.currency).unwrap_or_else(|| {
-        use crate::core::domain::currency::Currency;
-        Currency::from_code(user_currency).unwrap_or(Currency::EUR)
-    });
+    let currency = config
+        .map(|c| c.base_amount.currency)
+        .unwrap_or_else(|| Currency::from_code(user_currency).unwrap_or(Currency::EUR));
 
     (currency, currency_code)
 }
 
 fn build_monthly_spending_points(
-    currency: crate::core::domain::currency::Currency,
+    currency: Currency,
     current_year: i32,
     all_spending: &[(i32, i32, i64)],
     current_year_records: Option<&[MonthlyBudgetRecord]>,
@@ -596,6 +603,46 @@ mod tests {
             records[expected_extra_month - 1].extra_budget,
             expected_extra_amount
         );
+    }
+
+    #[tokio::test]
+    async fn it_should_leave_out_extra_budgets_in_another_currency() {
+        let config = sample_budget_config();
+        let mut mock_get = MockBudgetRepository::new();
+        mock_get
+            .expect_get_config()
+            .once()
+            .returning(move || Ok(Some(config.clone())));
+
+        let mut mock_spending = MockBudgetRepository::new();
+        mock_spending
+            .expect_get_monthly_spending()
+            .once()
+            .returning(|_, _| Ok(vec![]));
+
+        let extra = sample_extra_budget_entry();
+        let month = extra.month.value() as usize;
+        let expected = extra.amount.amount;
+        let mut foreign = sample_extra_budget_entry();
+        foreign.amount.currency = Currency::USD;
+
+        let mut mock_extra = MockBudgetRepository::new();
+        mock_extra
+            .expect_get_extra_budgets()
+            .once()
+            .returning(move |_| Ok(vec![extra.clone(), foreign.clone()]));
+
+        let mut uow = FakeBudgetUow::new()
+            .with_repo(mock_get)
+            .with_repo(mock_spending)
+            .with_repo(mock_extra);
+
+        let year = Year::try_from(2026).expect("valid year");
+        let records = get_monthly_budget_records(&mut uow, year)
+            .await
+            .expect("monthly query should succeed");
+
+        assert_eq!(records[month - 1].extra_budget, expected);
     }
 
     #[tokio::test]
