@@ -6,7 +6,6 @@
  * optimistically where possible.
  */
 
-import { setContext, getContext } from 'svelte';
 import { toaster } from '$lib/toaster';
 import * as m from '$lib/paraglide/messages.js';
 import type {
@@ -28,21 +27,22 @@ import { getErrorMessage } from '$lib/services';
 import * as svc from './services/formations.service.js';
 import { hasTraction } from './domain/traction.js';
 
-const CONTEXT_KEY = Symbol('train-formations');
-
 export class TrainFormationState {
-  #summaries = $state<TrainFormationSummary[]>([]);
-  #detail = $state<TrainFormationDetail | null>(null);
+  /** Null until the first successful load, when an empty list doesn't mean no formations */
+  #summaries = $state.raw<TrainFormationSummary[] | null>(null);
+  #error = $state<string | null>(null);
+  #detail = $state.raw<TrainFormationDetail | null>(null);
+  #detailError = $state<string | null>(null);
+  /** The formation on screen, which a slower answer about another one must not replace */
+  #activeId: string | null = null;
   #categories = $state<FormationCategoryView[]>([]);
   #prototypeGroups = $state<PrototypeGroupView[]>([]);
-  #isLoading = $state(false);
-  #isDetailLoading = $state(false);
   #isPrototypesLoading = $state(false);
 
   // ── Derived ──────────────────────────────────────────────────────────────
 
   get summaries(): TrainFormationSummary[] {
-    return this.#summaries;
+    return this.#summaries ?? [];
   }
 
   get detail(): TrainFormationDetail | null {
@@ -57,12 +57,16 @@ export class TrainFormationState {
     return this.#prototypeGroups;
   }
 
-  get isLoading(): boolean {
-    return this.#isLoading;
+  get hasLoaded(): boolean {
+    return this.#summaries !== null;
   }
 
-  get isDetailLoading(): boolean {
-    return this.#isDetailLoading;
+  get error(): string | null {
+    return this.#error;
+  }
+
+  get detailError(): string | null {
+    return this.#detailError;
   }
 
   get isPrototypesLoading(): boolean {
@@ -75,13 +79,12 @@ export class TrainFormationState {
   // ── List operations ───────────────────────────────────────────────────────
 
   async load(): Promise<void> {
-    this.#isLoading = true;
+    this.#error = null;
     const result = await svc.getTrainFormations();
-    this.#isLoading = false;
     if (result.ok) {
       this.#summaries = result.data;
     } else {
-      toaster.error(getErrorMessage(result.error));
+      this.#error = getErrorMessage(result.error);
     }
   }
 
@@ -111,7 +114,7 @@ export class TrainFormationState {
   async delete(id: string): Promise<boolean> {
     const result = await svc.deleteTrainFormation(id);
     if (result.ok) {
-      this.#summaries = this.#summaries.filter((s) => s.id !== id);
+      this.#summaries = this.summaries.filter((s) => s.id !== id);
       if (this.#detail?.id === id) {
         this.#detail = null;
       }
@@ -124,13 +127,18 @@ export class TrainFormationState {
   // ── Detail operations ─────────────────────────────────────────────────────
 
   async loadDetail(id: string): Promise<void> {
-    this.#isDetailLoading = true;
+    this.#activeId = id;
+    this.#detailError = null;
+    if (this.#detail?.id !== id) this.#detail = null;
     const result = await svc.getTrainFormation(id);
-    this.#isDetailLoading = false;
+    if (this.#activeId !== id) return;
     if (result.ok) {
       this.#detail = result.data;
-    } else {
+    } else if (this.#detail) {
+      // Keep what is on screen when only refreshing it failed
       toaster.error(getErrorMessage(result.error));
+    } else {
+      this.#detailError = getErrorMessage(result.error);
     }
   }
 
@@ -149,17 +157,13 @@ export class TrainFormationState {
   }
 
   async removeElement(elementId: string): Promise<boolean> {
-    const formationId = this.#detail?.id;
     const result = await svc.removeFormationElement(elementId);
     if (result.ok) {
-      if (formationId) {
-        // Optimistic update: remove from local list immediately
-        if (this.#detail) {
-          this.#detail = {
-            ...this.#detail,
-            elements: this.#detail.elements.filter((e) => e.id !== elementId)
-          };
-        }
+      if (this.#detail) {
+        this.#detail = {
+          ...this.#detail,
+          elements: this.#detail.elements.filter((e) => e.id !== elementId)
+        };
         toaster.success(m.formations_element_removed());
       }
       return true;
@@ -215,6 +219,8 @@ export class TrainFormationState {
     this.#isPrototypesLoading = false;
     if (result.ok) {
       this.#prototypeGroups = result.data;
+    } else {
+      toaster.error(getErrorMessage(result.error));
     }
   }
 
@@ -233,10 +239,9 @@ export class TrainFormationState {
     elementId: string,
     args: AssignRollingStockToElementArgs
   ): Promise<boolean> {
-    const formationId = this.#detail?.id;
     const result = await svc.assignRollingStockToElement(elementId, args);
     if (result.ok) {
-      if (this.#detail && formationId) {
+      if (this.#detail) {
         this.#detail = {
           ...this.#detail,
           elements: this.#detail.elements.map((e) => (e.id === elementId ? result.data : e))
@@ -246,13 +251,6 @@ export class TrainFormationState {
     }
     toaster.error(getErrorMessage(result.error));
     return false;
-  }
-
-  /** Quick-assign the single matching model (for ownedCount === 1 slots). */
-  async quickAssign(elementId: string): Promise<void> {
-    // Find the element and trigger assign with null so the backend picks the single match
-    // The backend resolves the single owned_rolling_stock when assignment resolves
-    await this.assignRollingStock(elementId, { owned_rolling_stock_id: null });
   }
 
   // ── Traction override ─────────────────────────────────────────────────────
@@ -268,17 +266,5 @@ export class TrainFormationState {
     } else if (!result.ok) {
       toaster.error(getErrorMessage(result.error));
     }
-  }
-
-  // ── Context helpers ───────────────────────────────────────────────────────
-
-  static setContext(): TrainFormationState {
-    const state = new TrainFormationState();
-    setContext(CONTEXT_KEY, state);
-    return state;
-  }
-
-  static getContext(): TrainFormationState {
-    return getContext<TrainFormationState>(CONTEXT_KEY);
   }
 }

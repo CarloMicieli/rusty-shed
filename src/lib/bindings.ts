@@ -1251,6 +1251,31 @@ export type AssignRollingStockToElementArgs_Serialize = {
 	owned_rolling_stock_id: string | null,
 };
 
+/**  The owned vehicle that takes a slot of a formation. */
+export type AssignedVehicleView = AssignedVehicleView_Serialize | AssignedVehicleView_Deserialize;
+
+/**  The owned vehicle that takes a slot of a formation. */
+export type AssignedVehicleView_Deserialize = {
+	/**  The collection item the vehicle belongs to. */
+	collection_item_id: string,
+	/**  The railway model identifier, used for image lookup. */
+	railway_model_id: string,
+	series_code?: string | null,
+	road_number?: string | null,
+	livery?: string | null,
+};
+
+/**  The owned vehicle that takes a slot of a formation. */
+export type AssignedVehicleView_Serialize = {
+	/**  The collection item the vehicle belongs to. */
+	collection_item_id: string,
+	/**  The railway model identifier, used for image lookup. */
+	railway_model_id: string,
+	series_code: string | null,
+	road_number: string | null,
+	livery: string | null,
+};
+
 /**
  *  Lifecycle availability status of a railway model.
  *
@@ -3160,10 +3185,10 @@ export type FormationElementView_Deserialize = {
 	snapshot_series_code?: string | null,
 	/**  Snapshotted company name retained even after owned model deletion. */
 	snapshot_company_name?: string | null,
-	/**  `true` when `snapshot_series_code` is set but `owned_rolling_stock_id` is `None`. */
+	/**  The assigned vehicle, as long as the user still has it at home. */
+	assigned_vehicle?: AssignedVehicleView_Deserialize | null,
+	/**  `true` when a vehicle was assigned but the user no longer has it. */
 	stock_not_found: boolean,
-	/**  Number of `owned_rolling_stocks` rows whose linked `rolling_stocks.prototype_id` matches. */
-	owned_count_for_prototype: number,
 	traction_override: number,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
@@ -3179,10 +3204,10 @@ export type FormationElementView_Serialize = {
 	snapshot_series_code: string | null,
 	/**  Snapshotted company name retained even after owned model deletion. */
 	snapshot_company_name: string | null,
-	/**  `true` when `snapshot_series_code` is set but `owned_rolling_stock_id` is `None`. */
+	/**  The assigned vehicle, as long as the user still has it at home. */
+	assigned_vehicle: AssignedVehicleView_Serialize | null,
+	/**  `true` when a vehicle was assigned but the user no longer has it. */
 	stock_not_found: boolean,
-	/**  Number of `owned_rolling_stocks` rows whose linked `rolling_stocks.prototype_id` matches. */
-	owned_count_for_prototype: number,
 	traction_override: number,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
@@ -6383,9 +6408,9 @@ export type TrainFormationSummary_Deserialize = {
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
-	/**  Elements that have an `owned_rolling_stock_id` assigned. */
+	/**  Elements assigned to a vehicle the user has at home. */
 	owned_count: number,
-	/**  Elements that do not have an `owned_rolling_stock_id` assigned. */
+	/**  The other elements. */
 	planned_count: number,
 };
 
@@ -6398,9 +6423,9 @@ export type TrainFormationSummary_Serialize = {
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
-	/**  Elements that have an `owned_rolling_stock_id` assigned. */
+	/**  Elements assigned to a vehicle the user has at home. */
 	owned_count: number,
-	/**  Elements that do not have an `owned_rolling_stock_id` assigned. */
+	/**  The other elements. */
 	planned_count: number,
 };
 

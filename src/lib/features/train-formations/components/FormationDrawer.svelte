@@ -1,0 +1,172 @@
+<script lang="ts">
+  import Combine from '@lucide/svelte/icons/combine';
+  import type {
+    CreateTrainFormationArgs,
+    FormationCategoryView,
+    TrainFormationDetail
+  } from '$lib/bindings';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    EpochPicker,
+    FormInput,
+    FormSelect
+  } from '$lib/components/drawer';
+  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+
+  interface Props {
+    categories: FormationCategoryView[];
+    /** The formation to edit, or null for a new one */
+    formation: TrainFormationDetail | null;
+    /** Resolves to whether it was saved; the drawer stays open when it wasn't */
+    onSave: (args: CreateTrainFormationArgs) => Promise<boolean>;
+    onClose: () => void;
+  }
+
+  const { categories, formation, onSave, onClose }: Props = $props();
+
+  // The limits of the backend
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2100;
+  const MAX_NAME_LENGTH = 100;
+
+  let isSubmitting = $state(false);
+
+  function yearError(year: number | null): string | undefined {
+    if (year === null) return undefined;
+    return Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR
+      ? undefined
+      : m.formations_validation_year({ min: MIN_YEAR, max: MAX_YEAR });
+  }
+
+  const form = createDrawerForm({
+    initial: () => ({
+      name: formation?.name ?? '',
+      categoryId: formation?.category?.id ?? '',
+      startYear: formation?.start_year ?? null,
+      endYear: formation?.end_year ?? null,
+      epoch: formation?.epoch ?? null
+    }),
+    validate: ({ name, startYear, endYear }) => {
+      const length = name.trim().length;
+      return {
+        name:
+          length === 0 || length > MAX_NAME_LENGTH
+            ? m.formations_validation_name({ max: MAX_NAME_LENGTH })
+            : undefined,
+        startYear: yearError(startYear),
+        endYear:
+          yearError(endYear) ??
+          (startYear !== null && endYear !== null && startYear > endYear
+            ? m.formations_validation_year_order()
+            : undefined)
+      };
+    }
+  });
+
+  const categoryOptions = $derived(
+    categories.map((category) => ({ value: category.id, label: category.name }))
+  );
+
+  function readYear(event: Event & { currentTarget: HTMLInputElement }): number | null {
+    const year = event.currentTarget.valueAsNumber;
+    return Number.isNaN(year) ? null : year;
+  }
+
+  async function handleSubmit() {
+    if (isSubmitting) return;
+    form.touch();
+    if (!form.isValid) return;
+    const { name, categoryId, startYear, endYear, epoch } = form.values;
+    isSubmitting = true;
+    try {
+      const saved = await onSave({
+        name: name.trim(),
+        category_id: categoryId || null,
+        start_year: startYear,
+        end_year: endYear,
+        epoch,
+        notes: formation?.notes ?? null
+      });
+      if (saved) onClose();
+    } finally {
+      isSubmitting = false;
+    }
+  }
+</script>
+
+<DrawerShell open {onClose} size="md" hasChanges={form.isDirty} labelledby="formation-drawer-title">
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="formation-drawer-title"
+      title={formation ? m.formations_edit_formation() : m.formations_new_formation()}
+      subtitle={formation?.name ?? m.formations_page_title()}
+      icon={Combine}
+      onClose={requestClose}
+    />
+  {/snippet}
+
+  <form
+    class="space-y-6"
+    novalidate
+    onsubmit={(event) => {
+      event.preventDefault();
+      void handleSubmit();
+    }}
+  >
+    <!-- Lets Enter submit the form; the visible button is in the footer -->
+    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+    <FormInput
+      id="formation-name"
+      label={m.formations_form_name_label()}
+      placeholder={m.formations_form_name_placeholder()}
+      required
+      bind:value={form.values.name}
+      error={form.errors.name}
+    />
+    <FormSelect
+      id="formation-category"
+      label={m.formations_form_category_label()}
+      isSearchable
+      options={categoryOptions}
+      emptyOption={{ value: '', label: '—' }}
+      bind:value={form.values.categoryId}
+    />
+    <div class="grid grid-cols-2 gap-4">
+      <FormInput
+        id="formation-start-year"
+        label={m.formations_form_start_year_label()}
+        type="number"
+        min={MIN_YEAR}
+        max={MAX_YEAR}
+        value={form.values.startYear}
+        oninput={(event) => (form.values.startYear = readYear(event))}
+        error={form.errors.startYear}
+      />
+      <FormInput
+        id="formation-end-year"
+        label={m.formations_form_end_year_label()}
+        type="number"
+        min={MIN_YEAR}
+        max={MAX_YEAR}
+        value={form.values.endYear}
+        oninput={(event) => (form.values.endYear = readYear(event))}
+        error={form.errors.endYear}
+      />
+    </div>
+    <EpochPicker label={m.formations_form_epoch_label()} bind:value={form.values.epoch} />
+  </form>
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.common_cancel()}
+      submitLabel={m.common_save()}
+      onCancel={requestClose}
+      onSubmit={() => void handleSubmit()}
+      submitting={isSubmitting}
+    />
+  {/snippet}
+</DrawerShell>

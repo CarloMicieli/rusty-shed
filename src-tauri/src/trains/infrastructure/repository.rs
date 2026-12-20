@@ -14,7 +14,21 @@ use chrono::{DateTime, NaiveDateTime, Utc};
 use sqlx::SqliteConnection;
 use std::collections::HashSet;
 
-const ELEMENT_DETAIL_SELECT_FROM: &str = r#"SELECT
+/// The owned vehicles the user has at home: not sold or removed, and not a preorder
+/// that has yet to arrive. The SQL counterpart of `CollectionItemView::is_owned`.
+const OWNED_VEHICLES: &str = r#"(SELECT ors.id, ci.id AS collection_item_id, ci.railway_model_id,
+                          rs.category, rs.series_code, rs.road_number, rs.livery
+                   FROM owned_rolling_stocks ors
+                   JOIN collection_items ci ON ci.id = ors.collection_item_id
+                   JOIN rolling_stocks rs ON rs.id = ors.rolling_stock_id
+                   WHERE ci.removed_date IS NULL
+                     AND NOT EXISTS (
+                         SELECT 1 FROM purchase_infos pi
+                         WHERE pi.collection_item_id = ci.id
+                           AND pi.purchase_type IN ('PREORDER', 'SOLD')
+                     ))"#;
+
+const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    fe.id,
                    fe.formation_id,
                    fe.prototype_id,
@@ -40,12 +54,26 @@ const ELEMENT_DETAIL_SELECT_FROM: &str = r#"SELECT
                    p.electric_multiple_unit_type AS proto_electric_multiple_unit_type,
                    p.elements_count AS proto_elements_count,
                    p.is_permanently_coupled AS proto_is_permanently_coupled,
-                   (SELECT COUNT(*) FROM owned_rolling_stocks ors
-                    JOIN rolling_stocks rs ON rs.id = ors.rolling_stock_id
-                    WHERE rs.prototype_id = fe.prototype_id) AS owned_count_for_prototype
+                   v.collection_item_id AS assigned_collection_item_id,
+                   v.railway_model_id AS assigned_railway_model_id,
+                   v.series_code AS assigned_series_code,
+                   v.road_number AS assigned_road_number,
+                   v.livery AS assigned_livery"#;
+
+/// Query for [`FormationElementDetailRow`]s that match the condition on `formation_elements fe`.
+fn element_detail_query(condition: &str) -> String {
+    format!(
+        "{ELEMENT_DETAIL_COLUMNS}
                FROM formation_elements fe
                LEFT JOIN prototypes p ON p.id = fe.prototype_id
-               LEFT JOIN railway_companies rc ON rc.id = p.railway_company_id"#;
+               LEFT JOIN railway_companies rc ON rc.id = p.railway_company_id
+               LEFT JOIN {OWNED_VEHICLES} v ON v.id = fe.owned_rolling_stock_id
+               WHERE {condition}"
+    )
+}
+
+/// Moves positions out of the way while they are renumbered; no formation is this long.
+const SHIFT_OFFSET: i32 = 1_000_000;
 
 /// Parameters for [`SqlxTrainFormationRepository::save_prototype`].
 pub struct SavePrototypeParams<'a> {
@@ -88,6 +116,14 @@ fn map_unique_violation(error: sqlx::Error, message: impl Into<String>) -> Domai
     }
 
     DomainError::infrastructure(error.to_string())
+}
+
+/// Railcars and multiple units are one kind; the other categories are a kind each.
+fn vehicle_kind(category: &str) -> &str {
+    match category {
+        "ELECTRIC_MULTIPLE_UNIT" => "RAILCAR",
+        other => other,
+    }
 }
 
 fn parse_db_timestamp(value: &str) -> Result<DateTime<Utc>, DomainError> {
@@ -292,9 +328,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
         let category = self.get_category_view(row.category_id.as_deref()).await?;
 
-        let query = format!(
-            "{ELEMENT_DETAIL_SELECT_FROM} WHERE fe.formation_id = ? ORDER BY fe.position_order ASC"
-        );
+        let query = element_detail_query("fe.formation_id = ? ORDER BY fe.position_order ASC");
         let element_rows: Vec<FormationElementDetailRow> =
             sqlx::query_as(sqlx::AssertSqlSafe(query))
                 .bind(id)
@@ -324,7 +358,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
     /// Return a list of formation summaries.
     pub async fn list_summaries(&mut self) -> Result<Vec<TrainFormationSummary>, DomainError> {
-        let rows: Vec<TrainFormationSummaryRow> = sqlx::query_as(
+        let query = format!(
             r#"SELECT
                    tf.id,
                    tf.name,
@@ -334,7 +368,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                    tf.end_year,
                    tf.epoch,
                    COUNT(fe.id) AS element_count,
-                   COUNT(fe.owned_rolling_stock_id) AS owned_count,
+                   COUNT(v.id) AS owned_count,
                    tf.version,
                    CAST(SUM(CASE
                        WHEN (p.is_motorized = 1 AND p.default_is_dummy = 0 AND fe.traction_override != -1)
@@ -345,12 +379,14 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                LEFT JOIN formation_categories fc ON fc.id = tf.category_id
                LEFT JOIN formation_elements fe ON fe.formation_id = tf.id
                LEFT JOIN prototypes p ON p.id = fe.prototype_id
+               LEFT JOIN {OWNED_VEHICLES} v ON v.id = fe.owned_rolling_stock_id
                GROUP BY tf.id
-               ORDER BY tf.name ASC"#,
-        )
-        .fetch_all(&mut *self.conn)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+               ORDER BY tf.name COLLATE NOCASE ASC"#,
+        );
+        let rows: Vec<TrainFormationSummaryRow> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+            .fetch_all(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
         let mut summaries = Vec::with_capacity(rows.len());
         for row in rows {
@@ -473,18 +509,22 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             .await
             .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-        // Shift all subsequent elements down by 1
-        sqlx::query(
-            "UPDATE formation_elements
-             SET position_order = position_order - 1, updated_at = ?
-             WHERE formation_id = ? AND position_order > ?",
-        )
-        .bind(&now)
-        .bind(&formation_id)
-        .bind(pos)
-        .execute(&mut *self.conn)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        // Close the gap in two steps, as SQLite checks that positions are unique row by row:
+        // moving a row straight to a position that is still taken would fail.
+        for shift in [SHIFT_OFFSET, -SHIFT_OFFSET - 1] {
+            sqlx::query(
+                "UPDATE formation_elements
+                 SET position_order = position_order + ?, updated_at = ?
+                 WHERE formation_id = ? AND position_order > ?",
+            )
+            .bind(shift)
+            .bind(&now)
+            .bind(&formation_id)
+            .bind(pos)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        }
 
         Ok(())
     }
@@ -553,6 +593,10 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
     /// Assign or unassign an owned model to/from an element.
     ///
+    /// Any vehicle of the same kind as the prototype can be assigned, as long as the user has
+    /// it at home. Railcars and multiple units count as one kind: which of the two a vehicle
+    /// is depends on who catalogued it.
+    ///
     /// When assigning, persists `snapshot_series_code` + `snapshot_company_name`
     /// from the prototype/company at assignment time (FR-020).
     /// When unassigning (`owned_id = None`), snapshots are cleared.
@@ -565,7 +609,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
         if let Some(ref oid) = owned_id {
             let snapshot: Option<(String, String, String)> = sqlx::query_as(
-                r#"SELECT fe.prototype_id, p.series_code, rc.name
+                r#"SELECT p.specification_type, p.series_code, rc.name
                    FROM formation_elements fe
                    JOIN prototypes p ON p.id = fe.prototype_id
                    JOIN railway_companies rc ON rc.id = p.railway_company_id
@@ -576,35 +620,20 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             .await
             .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-            let (prototype_id, series_code, company_name) = snapshot.ok_or_else(|| {
+            let (specification_type, series_code, company_name) = snapshot.ok_or_else(|| {
                 DomainError::not_found("FormationElement", element_id.to_string())
             })?;
 
-            let owned_exists: i64 = sqlx::query_scalar(
-                "SELECT EXISTS(SELECT 1 FROM owned_rolling_stocks WHERE id = ?)",
-            )
-            .bind(oid)
-            .fetch_one(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-            if owned_exists == 0 {
-                return Err(DomainError::not_found("OwnedRollingStock", oid.to_string()));
-            }
+            let query = format!("SELECT category FROM {OWNED_VEHICLES} WHERE id = ?");
+            let category: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+                .bind(oid)
+                .fetch_optional(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+            let category = category
+                .ok_or_else(|| DomainError::not_found("OwnedRollingStock", oid.to_string()))?;
 
-            let is_compatible: i64 = sqlx::query_scalar(
-                r#"SELECT EXISTS(
-                       SELECT 1
-                       FROM owned_rolling_stocks ors
-                       JOIN rolling_stocks rs ON rs.id = ors.rolling_stock_id
-                       WHERE ors.id = ? AND rs.prototype_id = ?
-                   )"#,
-            )
-            .bind(oid)
-            .bind(&prototype_id)
-            .fetch_one(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-            if is_compatible == 0 {
+            if vehicle_kind(&category) != vehicle_kind(&specification_type) {
                 return Err(DomainError::business_rule(
                     "Owned rolling stock is not compatible with this formation element",
                 ));
@@ -692,7 +721,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         &mut self,
         element_id: &str,
     ) -> Result<FormationElementView, DomainError> {
-        let query = format!("{ELEMENT_DETAIL_SELECT_FROM} WHERE fe.id = ?");
+        let query = element_detail_query("fe.id = ?");
         let row: Option<FormationElementDetailRow> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(element_id)
             .fetch_optional(&mut *self.conn)
@@ -1167,6 +1196,37 @@ mod tests {
         .execute(pool)
         .await
         .unwrap_or_else(|e| panic!("insert locomotive {id}: {e}"));
+    }
+
+    async fn insert_prototype(pool: &SqlitePool, id: &str, specification_type: &str) {
+        sqlx::query(
+            "INSERT INTO prototypes
+             (id, railway_company_id, series_code, specification_type, is_motorized,
+              default_is_dummy, is_custom, created_at, updated_at, version)
+             VALUES (?, 'trn:railway-company:fs', ?, ?, 0, 0, 0, '2026-01-01', '2026-01-01', 0)",
+        )
+        .bind(id)
+        .bind(id)
+        .bind(specification_type)
+        .execute(pool)
+        .await
+        .unwrap_or_else(|e| panic!("insert prototype {id}: {e}"));
+    }
+
+    /// Saves a formation with a slot for each prototype; their ids are `el-0`, `el-1`...
+    async fn save_formation_of(repo: &mut SqlxTrainFormationRepository<'_>, prototypes: &[&str]) {
+        let formation = TrainFormation::create("tf".into(), "Formation".into()).expect("create");
+        repo.save(&formation).await.expect("save");
+        for (position, prototype_id) in prototypes.iter().enumerate() {
+            let element = FormationElement {
+                id: format!("el-{position}"),
+                prototype_id: (*prototype_id).into(),
+                owned_rolling_stock_id: None,
+                position_order: position as i32,
+                traction_override: 0,
+            };
+            repo.add_element("tf", &element).await.expect("add element");
+        }
     }
 
     async fn insert_owned_stock_for_prototype(
@@ -1679,7 +1739,7 @@ mod tests {
     #[sqlx::test(migrations = "./migrations")]
     async fn test_assign_rolling_stock_incompatible_owned_stock_rejected(pool: SqlitePool) {
         insert_test_companies(&pool).await;
-        insert_locomotive(&pool, "proto-assign-a", "trn:railway-company:fs", "E.626").await;
+        insert_prototype(&pool, "proto-assign-a", "PASSENGER_CAR").await;
         insert_locomotive(&pool, "proto-assign-b", "trn:railway-company:fs", "E.428").await;
         insert_owned_stock_for_prototype(
             &pool,
@@ -1710,6 +1770,113 @@ mod tests {
             .assign_rolling_stock("el-assign-1", Some("ors-incompatible"))
             .await;
         assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+    }
+
+    /// Nothing links an owned vehicle to a prototype, so being of the same kind is enough.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn test_assign_rolling_stock_of_the_same_kind(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        insert_prototype(&pool, "railcar", "RAILCAR").await;
+        let fs = "trn:railway-company:fs";
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco", fs).await;
+        sqlx::query("UPDATE rolling_stocks SET prototype_id = NULL, road_number = 'E.626.001'")
+            .execute(&pool)
+            .await
+            .expect("unlink the prototype");
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco", "railcar"]).await;
+
+        let view = repo
+            .assign_rolling_stock("el-0", Some("ors"))
+            .await
+            .expect("assign a locomotive");
+        let vehicle = view.assigned_vehicle.expect("assigned vehicle");
+        assert_eq!(vehicle.collection_item_id, "ci-test");
+        assert_eq!(vehicle.road_number.as_deref(), Some("E.626.001"));
+        assert!(!view.stock_not_found);
+
+        sqlx::query("UPDATE rolling_stocks SET category = 'ELECTRIC_MULTIPLE_UNIT'")
+            .execute(&mut *repo.conn)
+            .await
+            .expect("change the category");
+        repo.assign_rolling_stock("el-1", Some("ors"))
+            .await
+            .expect("assign a multiple unit as a railcar");
+    }
+
+    /// A vehicle that was sold is no longer there to assign, nor to count as owned.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn test_sold_vehicle_is_missing_from_the_formation(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        let fs = "trn:railway-company:fs";
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco", fs).await;
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco", "loco"]).await;
+        repo.assign_rolling_stock("el-0", Some("ors"))
+            .await
+            .expect("assign");
+        let summary = repo.list_summaries().await.expect("list").remove(0);
+        assert_eq!((summary.owned_count, summary.planned_count), (1, 1));
+
+        sqlx::query("UPDATE collection_items SET removed_date = '2026-01-01'")
+            .execute(&mut *repo.conn)
+            .await
+            .expect("sell");
+
+        let summary = repo.list_summaries().await.expect("list").remove(0);
+        assert_eq!((summary.owned_count, summary.planned_count), (0, 2));
+        let detail = repo.get_detail("tf").await.expect("detail");
+        assert!(detail.elements[0].stock_not_found);
+        assert!(detail.elements[0].assigned_vehicle.is_none());
+        assert!(!detail.elements[1].stock_not_found);
+        let result = repo.assign_rolling_stock("el-1", Some("ors")).await;
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
+    /// The database used to refuse the value that excludes a vehicle from traction.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn test_exclude_a_locomotive_from_traction(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco"]).await;
+
+        let view = repo
+            .set_traction_override("el-0", -1)
+            .await
+            .expect("exclude from traction");
+
+        assert!(!view.is_traction_slot);
+        assert!(!repo.get_detail("tf").await.expect("detail").has_traction);
+    }
+
+    /// Positions are unique, so closing the gap must work in any storage order.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn test_remove_element_after_reordering(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco"; 5]).await;
+        let reversed: Vec<String> = (0..5).rev().map(|n| format!("el-{n}")).collect();
+        repo.bulk_reorder("tf", &reversed).await.expect("reorder");
+
+        repo.remove_element_and_shift("el-4").await.expect("remove");
+
+        let detail = repo.get_detail("tf").await.expect("detail");
+        let order: Vec<_> = detail
+            .elements
+            .iter()
+            .map(|e| (e.id.as_str(), e.position_order))
+            .collect();
+        assert_eq!(order, [("el-3", 0), ("el-2", 1), ("el-1", 2), ("el-0", 3)]);
     }
 
     /// Assigning a non-existing owned stock must return `NotFound`.

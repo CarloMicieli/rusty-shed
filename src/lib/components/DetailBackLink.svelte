@@ -4,7 +4,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { twMerge } from 'tailwind-merge';
 
-  type DetailBackPath = '/collection' | '/maintenance' | '/wishlists';
+  type DetailBackPath = '/collection' | '/maintenance' | '/train-formations' | '/wishlists';
 
   interface Props {
     path: DetailBackPath;

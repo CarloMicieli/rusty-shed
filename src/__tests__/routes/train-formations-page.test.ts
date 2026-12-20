@@ -1,0 +1,324 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+
+const commands = vi.hoisted(() => ({
+  getTrainFormations: vi.fn(),
+  getTrainFormation: vi.fn(),
+  getFormationCategories: vi.fn(),
+  createTrainFormation: vi.fn(),
+  updateTrainFormation: vi.fn(),
+  deleteTrainFormation: vi.fn(),
+  addFormationElement: vi.fn(),
+  removeFormationElement: vi.fn(),
+  reorderFormationElements: vi.fn(),
+  assignRollingStockToElement: vi.fn(),
+  setTractionOverride: vi.fn(),
+  getPrototypes: vi.fn(),
+  createCustomPrototype: vi.fn(),
+  getRailwayCompanies: vi.fn(),
+  getDepot: vi.fn()
+}));
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const goto = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('$app/navigation', () => ({ goto }));
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return { page: readable({ params: { id: 'tee' }, url: new URL('http://localhost/') }) };
+});
+
+import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
+import FormationsPage from '../../routes/train-formations/+page.svelte';
+import {
+  makeCategory,
+  makeDetail,
+  makeElement,
+  makePrototype,
+  makePrototypeGroup,
+  makeSummary
+} from '../lib/features/train-formations/fixtures';
+import TooltipHarness from './TooltipHarness.svelte';
+
+const coach = makePrototype({
+  id: 'coach',
+  series_code: 'Gran Confort',
+  specification_type: 'PASSENGER_CAR',
+  is_motorized: false
+});
+
+const elements = [
+  makeElement({
+    id: 'loco-slot',
+    prototype: makePrototype({ id: 'loco', series_code: 'E.444' }),
+    owned_rolling_stock_id: 'owned-loco',
+    assigned_vehicle: {
+      collection_item_id: 'trn:collection-item:42',
+      railway_model_id: 'model',
+      series_code: 'E.444',
+      road_number: 'E.444.005',
+      livery: null
+    }
+  }),
+  makeElement({ id: 'coach-slot', prototype: coach, is_traction_slot: false }),
+  makeElement({ id: 'sold-slot', prototype: coach, is_traction_slot: false, stock_not_found: true })
+];
+
+const renderPage = async (component: typeof FormationsPage | typeof FormationPage) => {
+  render(TooltipHarness, { component });
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+};
+
+async function chooseAction(menu: string | RegExp, action: string) {
+  const trigger = screen.getByRole('button', { name: menu });
+  await fireEvent.pointerDown(trigger, { button: 0 });
+  await fireEvent.click(trigger);
+  const item = await screen.findByRole('menuitem', { name: action });
+  await fireEvent.pointerUp(item);
+  await fireEvent.click(item);
+}
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  commands.getTrainFormations.mockResolvedValue([
+    makeSummary({ id: 'tee', name: 'TEE Settebello', element_count: 3, owned_count: 1 }),
+    makeSummary({ id: 'local', name: 'Local', element_count: 2, has_traction: false })
+  ]);
+  commands.getTrainFormation.mockResolvedValue(
+    makeDetail({ id: 'tee', name: 'TEE Settebello', elements })
+  );
+  commands.getFormationCategories.mockResolvedValue([makeCategory()]);
+  commands.getPrototypes.mockResolvedValue([
+    makePrototypeGroup({ company_name: 'FS', prototypes: [elements[0].prototype, coach] })
+  ]);
+  commands.getRailwayCompanies.mockResolvedValue([{ id: 'trn:railway-company:fs', name: 'FS' }]);
+});
+
+describe('routes/train-formations/+page.svelte', () => {
+  it('lists the formations and flags the ones nothing can pull', async () => {
+    await renderPage(FormationsPage);
+    expect(screen.getByRole('link', { name: 'TEE Settebello' })).toHaveAttribute(
+      'href',
+      '/train-formations/tee'
+    );
+    expect(screen.getByText('1', { exact: false, selector: 'td' })).toHaveTextContent('1/3');
+    const local = within(screen.getByRole('rowheader', { name: /Local/ }));
+    expect(local.getByText('No motorised vehicle')).toBeInTheDocument();
+  });
+
+  it('searches the list', async () => {
+    await renderPage(FormationsPage);
+    const search = screen.getByRole('searchbox');
+    await fireEvent.input(search, { target: { value: 'sette' } });
+    expect(screen.queryByRole('link', { name: 'Local' })).not.toBeInTheDocument();
+    await fireEvent.input(search, { target: { value: 'nothing' } });
+    await click('Clear all filters');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('shows a failed load and tries again', async () => {
+    commands.getTrainFormations.mockRejectedValueOnce(new Error('Database unavailable'));
+    await renderPage(FormationsPage);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click('Retry');
+    expect(await screen.findByRole('link', { name: 'Local' })).toBeInTheDocument();
+  });
+
+  it('opens the formation it created', async () => {
+    commands.getTrainFormations.mockResolvedValue([]);
+    commands.createTrainFormation.mockResolvedValue({ id: 'new' });
+    await renderPage(FormationsPage);
+    await click('New Formation');
+    await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: '  Rapido  ' } });
+    await fireEvent.input(screen.getByLabelText('Start Year'), { target: { value: '1975' } });
+    await click('Save');
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations/new'));
+    expect(commands.createTrainFormation).toHaveBeenCalledExactlyOnceWith({
+      name: 'Rapido',
+      category_id: null,
+      start_year: 1975,
+      end_year: null,
+      epoch: null,
+      notes: null
+    });
+  });
+
+  it('keeps the drawer open when the values are wrong or refused', async () => {
+    commands.createTrainFormation.mockRejectedValue({ BusinessRule: { message: 'Name taken' } });
+    await renderPage(FormationsPage);
+    await click('New Formation');
+    await click('Save');
+    expect(screen.getByText('Enter a name of up to 100 characters')).toBeInTheDocument();
+    await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: 'Local' } });
+    await fireEvent.input(screen.getByLabelText('Start Year'), { target: { value: '1980' } });
+    await fireEvent.input(screen.getByLabelText('End Year'), { target: { value: '1975' } });
+    expect(screen.getByText('The end year is before the start year')).toBeInTheDocument();
+    await click('Save');
+    expect(commands.createTrainFormation).not.toHaveBeenCalled();
+    await fireEvent.input(screen.getByLabelText('End Year'), { target: { value: '1985' } });
+    await click('Save');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Name taken'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('keeps the notes when editing from the list', async () => {
+    commands.updateTrainFormation.mockResolvedValue({});
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    await fireEvent.input(await screen.findByLabelText(/Name/), { target: { value: 'TEE' } });
+    await click('Save');
+    await waitFor(() =>
+      expect(commands.updateTrainFormation).toHaveBeenCalledWith(
+        'tee',
+        expect.objectContaining({ name: 'TEE', notes: 'Classic consist' })
+      )
+    );
+  });
+
+  it('asks before deleting a formation', async () => {
+    commands.deleteTrainFormation.mockResolvedValue(null);
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: Local/, 'Delete Formation');
+    expect(commands.deleteTrainFormation).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Local' })).not.toBeInTheDocument()
+    );
+    expect(commands.deleteTrainFormation).toHaveBeenCalledExactlyOnceWith('local');
+  });
+});
+
+describe('routes/train-formations/[id]/+page.svelte', () => {
+  it('shows the train in order, with the assigned models', async () => {
+    await renderPage(FormationPage);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('TEE Settebello');
+    expect(screen.getByText('EuroCity · IV · 1974–1982')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 with your own model')).toBeInTheDocument();
+    const vehicles = screen.getAllByRole('listitem');
+    expect(vehicles).toHaveLength(3);
+    expect(within(vehicles[0]).getByRole('link')).toHaveAttribute('href', '/collection/42');
+    expect(within(vehicles[0]).getByText('Powered')).toBeInTheDocument();
+    expect(within(vehicles[2]).getByText('Model no longer in inventory')).toBeInTheDocument();
+  });
+
+  it('shows a failed load and tries again', async () => {
+    commands.getTrainFormation.mockRejectedValueOnce(new Error('Database unavailable'));
+    await renderPage(FormationPage);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click('Retry');
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
+  it('assigns a model of the same kind', async () => {
+    const owned = {
+      id: 'owned-coach',
+      collectionItemId: 'trn:collection-item:7',
+      railwayModelId: 'model',
+      description: 'Coach',
+      category: 'PASSENGER_CAR',
+      seriesCode: 'Gran Confort',
+      roadNumber: '61 83',
+      manufacturerName: 'ACME',
+      productCode: '50001'
+    };
+    commands.getDepot.mockResolvedValue({
+      rollingStocks: [owned, { ...owned, id: 'other', category: 'LOCOMOTIVE', seriesCode: 'E.646' }]
+    });
+    commands.assignRollingStockToElement.mockResolvedValue(
+      makeElement({ ...elements[1], owned_rolling_stock_id: 'owned-coach' })
+    );
+    await renderPage(FormationPage);
+    await fireEvent.click(screen.getAllByRole('button', { name: /^Assign a model/ })[0]);
+    const drawer = within(screen.getByRole('dialog'));
+    const option = await drawer.findByRole('button', { name: /Gran Confort 61 83/ });
+    expect(drawer.queryByText(/E\.646/)).not.toBeInTheDocument();
+    await fireEvent.click(option);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(commands.assignRollingStockToElement).toHaveBeenCalledExactlyOnceWith('coach-slot', {
+      owned_rolling_stock_id: 'owned-coach'
+    });
+  });
+
+  it('moves a vehicle from the menu', async () => {
+    commands.reorderFormationElements.mockResolvedValue({});
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 2,/, 'Move forward');
+    expect(commands.reorderFormationElements).toHaveBeenCalledExactlyOnceWith('tee', {
+      element_ids: ['coach-slot', 'loco-slot', 'sold-slot']
+    });
+  });
+
+  it('warns once the only locomotive is not counted as powered', async () => {
+    commands.setTractionOverride.mockResolvedValue(
+      makeElement({ ...elements[0], traction_override: -1, is_traction_slot: false })
+    );
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 1,/, "Don't count as powered");
+    expect(commands.setTractionOverride).toHaveBeenCalledWith('loco-slot', {
+      traction_override: -1
+    });
+    expect(await screen.findByText('No motorised vehicle')).toBeInTheDocument();
+  });
+
+  it('adds vehicles one after the other', async () => {
+    commands.addFormationElement.mockResolvedValue({});
+    await renderPage(FormationPage);
+    await click('Add vehicle');
+    const option = await screen.findByRole('button', { name: /Gran Confort.*In train: 2/ });
+    await fireEvent.click(option);
+    await waitFor(() =>
+      expect(commands.addFormationElement).toHaveBeenCalledExactlyOnceWith('tee', {
+        prototype_id: 'coach',
+        owned_rolling_stock_id: null
+      })
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('creates a prototype that is not listed and adds it', async () => {
+    commands.createCustomPrototype.mockResolvedValue(makePrototype({ id: 'custom' }));
+    commands.addFormationElement.mockResolvedValue({});
+    await renderPage(FormationPage);
+    await click('Add vehicle');
+    await fireEvent.input(await screen.findByRole('searchbox'), { target: { value: 'E.402' } });
+    await click('Locomotive');
+    await click('Not listed?');
+    await click('Create and add');
+    expect(screen.getByText('Choose a railway company')).toBeInTheDocument();
+    await fireEvent.click(screen.getByLabelText(/Railway Company/));
+    await fireEvent.click(await screen.findByRole('button', { name: 'FS' }));
+    await click('Create and add');
+    await waitFor(() =>
+      expect(commands.addFormationElement).toHaveBeenCalledWith('tee', {
+        prototype_id: 'custom',
+        owned_rolling_stock_id: null
+      })
+    );
+    expect(commands.createCustomPrototype).toHaveBeenCalledWith(
+      expect.objectContaining({
+        railway_company_id: 'trn:railway-company:fs',
+        series_code: 'E.402',
+        specification_type: 'LOCOMOTIVE',
+        is_motorized: true
+      })
+    );
+  });
+
+  it('goes back to the list after deleting, but not when that fails', async () => {
+    commands.deleteTrainFormation.mockRejectedValueOnce({ DatabaseError: { message: 'Locked' } });
+    await renderPage(FormationPage);
+    const confirm = async () => {
+      await chooseAction('More actions', 'Delete Formation');
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    };
+    await confirm();
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Locked'));
+    expect(goto).not.toHaveBeenCalled();
+    commands.deleteTrainFormation.mockResolvedValueOnce(null);
+    await confirm();
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations'));
+  });
+});

@@ -35,3 +35,14 @@ export function isTractionSlot(element: FormationElementView): boolean {
 export function hasTraction(elements: FormationElementView[]): boolean {
   return elements.some(isTractionSlot);
 }
+
+/**
+ * The override that makes the vehicle pull the train, or stop doing so. Without
+ * one when that is what its prototype does anyway.
+ */
+export function toggledTractionOverride(element: FormationElementView): number {
+  const wanted = !isTractionSlot(element);
+  const byDefault = element.prototype.is_motorized && !element.prototype.default_is_dummy;
+  if (wanted === byDefault) return 0;
+  return wanted ? 1 : -1;
+}

@@ -1,13 +1,162 @@
 <script lang="ts">
-  import FormationList from '$lib/features/train-formations/components/FormationList.svelte';
-  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte.js';
+  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import Combine from '@lucide/svelte/icons/combine';
+  import Plus from '@lucide/svelte/icons/plus';
+  import type {
+    CreateTrainFormationArgs,
+    TrainFormationDetail,
+    TrainFormationSummary
+  } from '$lib/bindings';
+  import { Button, EmptyState, Input, PageHeader, Skeleton } from '$lib/components';
+  import DeleteFormationDialog from '$lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import FormationDrawer from '$lib/features/train-formations/components/FormationDrawer.svelte';
+  import FormationTable from '$lib/features/train-formations/components/FormationTable.svelte';
+  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
+  import { formationMatches } from '$lib/features/train-formations/utils/formation-vehicles';
+  import * as m from '$lib/paraglide/messages.js';
+  import { toaster } from '$lib/toaster';
 
-  const state = TrainFormationState.setContext();
+  const formations = new TrainFormationState();
 
-  $effect(() => {
-    state.load();
-    state.loadCategories();
+  let query = $state('');
+  /** The open drawer; without a formation, it creates one */
+  let drawer = $state.raw<{ formation: TrainFormationDetail | null } | null>(null);
+  let toDelete = $state.raw<TrainFormationSummary | null>(null);
+
+  const matching = $derived(
+    formations.summaries.filter((formation) => formationMatches(formation, query))
+  );
+
+  onMount(() => {
+    void formations.load();
+    void formations.loadCategories();
   });
+
+  async function openEditor(formation: TrainFormationSummary) {
+    // The list doesn't have everything that can be edited
+    await formations.loadDetail(formation.id);
+    if (formations.detail) drawer = { formation: formations.detail };
+    else toaster.error(formations.detailError ?? m.formations_error_load());
+  }
+
+  async function handleSave(args: CreateTrainFormationArgs): Promise<boolean> {
+    const edited = drawer?.formation;
+    if (edited) return formations.update(edited.id, args);
+    const id = await formations.create(args);
+    if (id === null) return false;
+    // A new train is empty, so the next step is to add its vehicles
+    await goto(resolve(`/train-formations/${encodeURIComponent(id)}`));
+    return true;
+  }
+
+  async function handleDelete() {
+    const formation = toDelete;
+    toDelete = null;
+    if (formation) await formations.delete(formation.id);
+  }
 </script>
 
-<FormationList {state} />
+<svelte:head>
+  <title>{m.formations_page_title()}</title>
+</svelte:head>
+
+<div class="mb-10 flex flex-col">
+  <div
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
+  >
+    <PageHeader
+      compact
+      title={m.formations_page_title()}
+      subtitle={m.app_nav_group_layout()}
+      description={m.formations_description()}
+    >
+      {#snippet actions()}
+        {#if formations.summaries.length > 0}
+          <Button
+            variant="rusty"
+            class="h-11 md:h-9"
+            aria-label={m.formations_new_formation()}
+            onclick={() => (drawer = { formation: null })}
+          >
+            <Plus size={18} aria-hidden="true" />
+            <span class="md:hidden">{m.formations_new_short()}</span>
+            <span class="hidden md:inline">{m.formations_new_formation()}</span>
+          </Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
+  </div>
+
+  <div class="space-y-4 pt-4 md:pt-6">
+    {#if formations.error}
+      <div
+        class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+        role="alert"
+      >
+        <p class="font-semibold text-destructive">{m.formations_error_load()}</p>
+        <p class="text-sm text-muted-foreground">{formations.error}</p>
+        <Button variant="outline" onclick={() => void formations.load()}>
+          {m.maintenance_error_retry()}
+        </Button>
+      </div>
+    {:else if !formations.hasLoaded}
+      <div class="space-y-3" role="status" aria-label={m.app_loading()}>
+        {#each { length: 6 }, i (i)}
+          <Skeleton class="h-16 w-full" />
+        {/each}
+      </div>
+    {:else if formations.summaries.length === 0}
+      <EmptyState
+        icon={Combine}
+        ctaIcon={Plus}
+        title={m.formations_empty_heading()}
+        description={m.formations_empty_sub()}
+        ctaLabel={m.formations_new_formation()}
+        onCta={() => (drawer = { formation: null })}
+      />
+    {:else}
+      <Input
+        type="search"
+        class="h-11 w-full md:h-9 md:max-w-xl"
+        aria-label={m.formations_search()}
+        placeholder={m.formations_search()}
+        bind:value={query}
+      />
+      {#if matching.length > 0}
+        <FormationTable
+          formations={matching}
+          onEdit={(formation) => void openEditor(formation)}
+          onDelete={(formation) => (toDelete = formation)}
+        />
+      {:else}
+        <div
+          class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
+        >
+          <p class="text-lg font-semibold">{m.depot_no_results()}</p>
+          <Button variant="outline" onclick={() => (query = '')}>
+            {m.collection_clear_filters()}
+          </Button>
+        </div>
+      {/if}
+    {/if}
+  </div>
+</div>
+
+{#if drawer}
+  <FormationDrawer
+    categories={formations.categories}
+    formation={drawer.formation}
+    onSave={handleSave}
+    onClose={() => (drawer = null)}
+  />
+{/if}
+
+{#if toDelete}
+  <DeleteFormationDialog
+    name={toDelete.name}
+    onConfirm={() => void handleDelete()}
+    onClose={() => (toDelete = null)}
+  />
+{/if}

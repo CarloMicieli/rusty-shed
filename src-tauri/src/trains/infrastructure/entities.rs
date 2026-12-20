@@ -106,8 +106,12 @@ pub struct FormationElementDetailRow {
     pub proto_elements_count: Option<i64>,
     pub proto_is_permanently_coupled: Option<i64>,
 
-    /// COUNT of `owned_rolling_stocks` rows whose linked `rolling_stocks.prototype_id` matches.
-    pub owned_count_for_prototype: i64,
+    // assigned vehicle columns; all NULL when the user doesn't have it any more
+    pub assigned_collection_item_id: Option<String>,
+    pub assigned_railway_model_id: Option<String>,
+    pub assigned_series_code: Option<String>,
+    pub assigned_road_number: Option<String>,
+    pub assigned_livery: Option<String>,
 }
 
 /// Summary row for the formation list page.
