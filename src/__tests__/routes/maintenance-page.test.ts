@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -16,18 +16,30 @@ vi.mock('$lib/toaster', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 
+const context = vi.hoisted(() => ({
+  openLogMaintenanceDrawer: vi.fn(),
+  collection: { rawItems: [] as unknown[] }
+}));
+
+vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+  getDashboardContext: () => ({ dueMaintenance: [] })
+}));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: context.collection
+}));
+
 // Mutable shared state object so individual tests can tweak behaviour
 const mockStateInstance = vi.hoisted(() => ({
   cards: [] as {
     id: string;
-    name: string;
+    ownedRollingStockId: string;
     nextMaintenanceDate: string | null;
     events: unknown[];
   }[],
   isLoading: false,
   error: null as string | null,
   hasCards: false,
-  loadDashboard: vi.fn().mockResolvedValue(undefined),
+  loadCards: vi.fn().mockResolvedValue(undefined),
   retry: vi.fn().mockResolvedValue(undefined)
 }));
 
@@ -39,23 +51,21 @@ vi.mock('$lib/features/maintenance/MaintenanceState.svelte', () => ({
   getMaintenanceState: vi.fn(() => mockStateInstance)
 }));
 
-// Stub complex children
-vi.mock('$lib/features/maintenance/components/MaintenanceCardList.svelte', () => ({
-  default: function MaintenanceCardListStub() {}
-}));
-vi.mock('$lib/features/maintenance/components/EmptyMaintenanceState.svelte', () => ({
-  default: function EmptyMaintenanceStateStub() {}
-}));
-vi.mock('$lib/features/maintenance/components/AddMaintenanceCardModal.svelte', () => ({
-  default: function AddMaintenanceCardModalStub() {}
-}));
-vi.mock('$lib/features/maintenance/components/AddMaintenanceEventModal.svelte', () => ({
-  default: function AddMaintenanceEventModalStub() {}
-}));
-
 // ── Test target ───────────────────────────────────────────────
 
 import MaintenancePage from '../../routes/maintenance/+page.svelte';
+
+const renderPage = () =>
+  render(MaintenancePage, {
+    context: new Map([['openLogMaintenanceDrawer', context.openLogMaintenanceDrawer]])
+  });
+
+const card = (id: string, nextMaintenanceDate: string | null) => ({
+  id,
+  ownedRollingStockId: `owned-${id}`,
+  nextMaintenanceDate,
+  events: []
+});
 
 describe('routes/maintenance/+page.svelte', () => {
   beforeEach(() => {
@@ -64,74 +74,77 @@ describe('routes/maintenance/+page.svelte', () => {
     mockStateInstance.isLoading = false;
     mockStateInstance.error = null;
     mockStateInstance.hasCards = false;
-    mockStateInstance.loadDashboard = vi.fn().mockResolvedValue(undefined);
+    mockStateInstance.loadCards = vi.fn().mockResolvedValue(undefined);
   });
+
+  function showCards(...cards: ReturnType<typeof card>[]) {
+    mockStateInstance.cards = cards;
+    mockStateInstance.hasCards = cards.length > 0;
+  }
 
   it('renders without throwing', () => {
-    expect(() => render(MaintenancePage)).not.toThrow();
+    expect(() => renderPage()).not.toThrow();
   });
 
-  it('shows a loading spinner while data is loading', () => {
+  it('announces that data is loading', () => {
     mockStateInstance.isLoading = true;
-    const { container } = render(MaintenancePage);
-    const spinner = container.querySelector('.animate-spin');
-    expect(spinner).not.toBeNull();
+    renderPage();
+    expect(screen.getByRole('status', { name: 'maintenance_loading' })).toBeInTheDocument();
   });
 
-  it('shows the loading message text while isLoading', () => {
+  it('keeps the list on screen while it reloads', () => {
+    showCards(card('1', '2020-01-01'));
     mockStateInstance.isLoading = true;
-    render(MaintenancePage);
-    expect(screen.getByText('maintenance_loading')).toBeInTheDocument();
+    renderPage();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toBeInTheDocument();
   });
 
-  it('shows an error state with retry when error is set', () => {
+  it('shows an error state with retry when error is set', async () => {
     mockStateInstance.error = 'Database error';
-    render(MaintenancePage);
+    renderPage();
     expect(screen.getByText('maintenance_error_load')).toBeInTheDocument();
-    expect(screen.getByText('maintenance_error_retry')).toBeInTheDocument();
+    await fireEvent.click(screen.getByText('maintenance_error_retry'));
+    expect(mockStateInstance.retry).toHaveBeenCalledOnce();
   });
 
-  it('shows the empty state when hasCards is false and not loading', () => {
-    mockStateInstance.isLoading = false;
-    mockStateInstance.hasCards = false;
-    render(MaintenancePage);
-    // EmptyMaintenanceState stub is rendered — just check no loading spinner
-    const spinner = document.querySelector('.animate-spin');
-    expect(spinner).toBeNull();
+  it('shows the empty state, without header actions, when there are no cards', () => {
+    renderPage();
+    expect(screen.getByText('maintenance_empty_title')).toBeInTheDocument();
+    expect(screen.queryByText('collection_panel_log_service')).not.toBeInTheDocument();
   });
 
-  it('renders stats grid when cards exist', () => {
-    mockStateInstance.hasCards = true;
-    mockStateInstance.cards = [
-      {
-        id: 'card-1',
-        name: 'BR 218 Overhaul',
-        nextMaintenanceDate: '2027-01-01',
-        events: [{}]
-      }
-    ];
-    const { container } = render(MaintenancePage);
-    // The stats grid is conditionally rendered when hasCards is true
-    // It contains 3 stat boxes (Active, Upcoming, Completed)
-    const statBoxes = container.querySelectorAll('[class*="font-mono text-2xl"]');
-    expect(statBoxes.length).toBeGreaterThanOrEqual(1);
+  it('groups the cards into due, upcoming and without a date', () => {
+    showCards(card('1', '2020-01-01'), card('2', '2999-01-01'), card('3', null));
+    renderPage();
+    expect(screen.getByRole('region', { name: /maintenance_group_due/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /maintenance_group_upcoming/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /home_service_unscheduled/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('calls loadDashboard on mount', async () => {
-    render(MaintenancePage);
+  it('says so when nothing is due', () => {
+    showCards(card('2', '2999-01-01'));
+    renderPage();
+    expect(screen.getByText('maintenance_group_due_empty')).toBeInTheDocument();
+  });
+
+  it('opens the log drawer for the vehicle of a row', async () => {
+    showCards(card('1', '2020-01-01'));
+    renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^collection_panel_log_service: / }));
+    expect(context.openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
+  });
+
+  it('calls loadCards on mount', async () => {
+    renderPage();
     await waitFor(() => {
-      expect(mockStateInstance.loadDashboard).toHaveBeenCalledOnce();
+      expect(mockStateInstance.loadCards).toHaveBeenCalledOnce();
     });
   });
 
   it('shows the page title', () => {
-    render(MaintenancePage);
+    renderPage();
     expect(screen.getByText('maintenance_title')).toBeInTheDocument();
-  });
-
-  it('shows action buttons in the header', () => {
-    mockStateInstance.hasCards = true;
-    render(MaintenancePage);
-    expect(screen.getByText('maintenance_add_card_button')).toBeInTheDocument();
   });
 });

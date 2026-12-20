@@ -1,222 +1,178 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { getContext, untrack } from 'svelte';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/stores';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
-  import Calendar from '@lucide/svelte/icons/calendar';
-  import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
-  import History from '@lucide/svelte/icons/history';
+  import Wrench from '@lucide/svelte/icons/wrench';
   import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components';
+  import { Button, Skeleton } from '$lib/components';
+  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
   import MaintenanceDetailState, {
     setMaintenanceDetailState
   } from '$lib/features/maintenance/MaintenanceDetailState.svelte';
   import MaintenanceEventTimeline from '$lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
-  import AddEventModal from '$lib/features/maintenance/components/AddEventModal.svelte';
-  import { goto } from '$app/navigation';
+  import {
+    findVehicleItem,
+    isDue,
+    toMaintenanceEntry
+  } from '$lib/features/maintenance/utils/maintenance-entries';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { toaster } from '$lib/toaster';
 
   const maintenanceDetailState = new MaintenanceDetailState();
   setMaintenanceDetailState(maintenanceDetailState);
 
+  const dashboard = getDashboardContext();
+  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
+    'openLogMaintenanceDrawer'
+  );
+
+  const cardId = $derived(decodeURIComponent($page.params['id'] ?? ''));
   const card = $derived(maintenanceDetailState.card);
-  const isLoading = $derived(maintenanceDetailState.isLoading);
-  const error = $derived(maintenanceDetailState.error);
+  const entry = $derived(
+    card
+      ? toMaintenanceEntry(
+          card,
+          findVehicleItem(collectionState.rawItems, card.ownedRollingStockId)
+        )
+      : null
+  );
+  const due = $derived(card !== null && isDue(card));
+  const product = $derived(
+    [card?.displayInfo?.manufacturerName, card?.displayInfo?.productCode].filter(Boolean).join(' ')
+  );
 
-  let showAddEventModal = $state(false);
+  const formatDate = (date: string | null | undefined, missing: string) =>
+    date ? regionalManager.formatDate(date) : missing;
 
-  const formatDate = (dateStr: string | null | undefined): string => {
-    if (!dateStr) return 'N/A';
-    const date = new Date(dateStr);
-    return date
-      .toLocaleDateString(regionalManager.locale, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      })
-      .replace(/\//g, '.');
-  };
+  async function loadCard(id: string) {
+    await maintenanceDetailState.loadCard(id);
+    // No card and no error: it doesn't exist any more
+    if (!maintenanceDetailState.card && !maintenanceDetailState.error) {
+      await goto(resolve('/maintenance'));
+    }
+  }
 
-  onMount(() => {
-    const id = decodeURIComponent($page.params['id'] ?? '');
-    void maintenanceDetailState.loadCard(id).then(() => {
-      if (!maintenanceDetailState.card && !maintenanceDetailState.isLoading) {
-        void goto(resolve('/maintenance'));
-      }
-    });
+  // The layout reloads the due list after a service is logged, so a new list is the signal
+  // that this card may have changed too
+  $effect(() => {
+    void dashboard.dueMaintenance;
+    const id = cardId;
+    untrack(() => void loadCard(id));
   });
+
+  async function handleDeleteEvent(eventId: string) {
+    try {
+      await maintenanceDetailState.deleteEvent(eventId);
+    } catch (err) {
+      console.error('[MaintenanceDetail] Failed to delete service:', err);
+      toaster.error({ title: m.maintenance_delete_service_error() });
+    }
+  }
 </script>
 
 <svelte:head>
-  <title>
-    {card
-      ? `${card.displayInfo?.manufacturerName ?? '—'} ${card.displayInfo?.productCode ?? ''}`
-      : m.maintenance_title()}
-  </title>
+  <title>{entry ? `${entry.title} — ${m.maintenance_title()}` : m.maintenance_title()}</title>
 </svelte:head>
 
-<div class="flex flex-col gap-6">
-  <!-- Back navigation -->
-  <a
-    href={resolve('/maintenance')}
-    class="mb-6 flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-card text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-    aria-label={m.maintenance_title()}
-  >
-    <ChevronLeft size={22} />
-  </a>
+<div class="mb-10 w-full">
+  <DetailBackLink path="/maintenance" ariaLabel={m.maintenance_back()} class="mb-4" />
 
-  {#if isLoading}
-    <div class="flex h-64 flex-col items-center justify-center gap-4">
+  {#if card && entry}
+    <div class="space-y-8">
+      <div class="flex items-start gap-4">
+        {#if entry.item}
+          <ModelThumbnail
+            modelId={entry.item.railwayModel.railwayModelId}
+            class="aspect-[4/3] h-auto w-28 shrink-0 rounded-lg sm:aspect-video sm:w-48"
+          />
+        {/if}
+        <div class="min-w-0 flex-1">
+          <h1 class="text-2xl font-bold text-foreground">{entry.title}</h1>
+          {#if entry.vehicle}
+            <p class="font-mono text-foreground">{entry.vehicle}</p>
+          {/if}
+          {#if product && product !== entry.title}
+            <p class="text-sm text-muted-foreground">{product}</p>
+          {/if}
+          {#if entry.item}
+            <a
+              href={resolve(`/collection/${entry.item.id.split(':').pop()}`)}
+              class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[color:var(--primary-text,var(--primary))] hover:underline md:min-h-0"
+            >
+              {m.maintenance_open_model()}
+            </a>
+          {/if}
+        </div>
+      </div>
+
       <div
-        class="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"
-      ></div>
-      <p class="font-mono text-sm text-muted-foreground">{m.maintenance_loading()}</p>
-    </div>
-  {:else if error}
-    <div
-      class="space-y-4 rounded-sm border border-destructive/30 bg-destructive/10 p-8 text-center"
-    >
-      <p class="font-bold text-destructive">{m.maintenance_error_load()}</p>
-      <p class="font-mono text-sm text-muted-foreground">{error}</p>
-      <Button
-        variant="outline"
-        onclick={() => {
-          const id = decodeURIComponent($page.params['id'] ?? '');
-          void maintenanceDetailState.loadCard(id);
-        }}
+        class={[
+          'flex flex-wrap items-center gap-x-12 gap-y-4 rounded-lg border p-4',
+          due ? 'border-primary/40 bg-primary/10' : 'border-border bg-card'
+        ]}
       >
+        <dl class="flex flex-1 flex-wrap gap-x-12 gap-y-4">
+          <div>
+            <dt class="text-sm text-muted-foreground">{m.maintenance_next_service()}</dt>
+            <dd
+              class={[
+                'text-xl font-semibold',
+                due ? 'text-[color:var(--primary-text,var(--primary))]' : 'text-foreground'
+              ]}
+            >
+              {formatDate(card.nextMaintenanceDate, m.home_service_unscheduled())}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-sm text-muted-foreground">{m.maintenance_card_last_maintenance()}</dt>
+            <dd class="text-xl font-semibold text-foreground">
+              {formatDate(card.lastMaintenanceDate, m.maintenance_card_no_last_maintenance())}
+            </dd>
+          </div>
+        </dl>
+        <Button
+          class="h-11 max-sm:w-full md:h-9"
+          onclick={() => openLogMaintenanceDrawer(card.ownedRollingStockId)}
+        >
+          <Wrench aria-hidden="true" />
+          {m.collection_panel_log_service()}
+        </Button>
+        {#if !card.nextMaintenanceDate}
+          <p class="w-full text-sm text-muted-foreground">
+            {m.maintenance_schedule_missing_due_hint()}
+          </p>
+        {/if}
+      </div>
+
+      <section aria-labelledby="maintenance-history">
+        <h2 id="maintenance-history" class="mb-2 text-xl font-semibold">
+          {m.maintenance_history_title()}
+        </h2>
+        <MaintenanceEventTimeline
+          events={card.events}
+          onDeleteEvent={(id) => void handleDeleteEvent(id)}
+        />
+      </section>
+    </div>
+  {:else if maintenanceDetailState.error}
+    <div
+      class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
+      role="alert"
+    >
+      <p class="font-semibold text-destructive">{m.maintenance_error_load()}</p>
+      <p class="text-sm text-muted-foreground">{maintenanceDetailState.error}</p>
+      <Button variant="outline" onclick={() => void loadCard(cardId)}>
         {m.maintenance_error_retry()}
       </Button>
     </div>
-  {:else if card}
-    <!-- Card Header -->
-    <div class="rounded-sm border border-border bg-card p-6">
-      <div class="flex items-start justify-between gap-4">
-        <div class="space-y-1">
-          <div class="font-bebas text-3xl leading-none tracking-widest text-primary uppercase">
-            {m.maintenance_card_title()}
-          </div>
-
-          <!-- Tier 2: Serial number row — category in white, road number in amber -->
-          {#if card.displayInfo?.rollingStockCategory || card.displayInfo?.roadNumber || card.displayInfo?.seriesCode}
-            <div class="font-mono text-[11px] font-bold tracking-wider">
-              {#if card.displayInfo?.rollingStockCategory}
-                <span class="text-foreground"
-                  >{card.displayInfo.rollingStockCategory.toUpperCase()}</span
-                >
-              {/if}
-              {#if card.displayInfo?.roadNumber}
-                <span class="ml-2 text-primary">{card.displayInfo.roadNumber}</span>
-              {:else if card.displayInfo?.seriesCode}
-                <span class="ml-2 text-primary">{card.displayInfo.seriesCode}</span>
-              {/if}
-            </div>
-          {/if}
-
-          <!-- Tier 3: Subdued subtitle with manufacturer · product code -->
-          {#if card.displayInfo?.manufacturerName || card.displayInfo?.productCode}
-            <div class="text-xs text-muted-foreground">
-              {[card.displayInfo?.manufacturerName, card.displayInfo?.productCode]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
-          {/if}
-        </div>
-        <div class="flex items-center gap-3">
-          <Button variant="default" size="sm" onclick={() => (showAddEventModal = true)}>
-            <CalendarPlus class="mr-2 h-4 w-4" />
-            {card.nextMaintenanceDate
-              ? m.maintenance_add_event_button()
-              : m.maintenance_schedule_set_due_date()}
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    {#snippet statCard(
-      label: string,
-      value: string | number,
-      Icon: typeof CheckCircle2,
-      iconClass: string
-    )}
-      <div class="flex items-center gap-4 rounded-sm border border-border bg-card p-5">
-        <div class="rounded-sm border border-border bg-background/50 p-3">
-          <Icon class={`h-5 w-5 ${iconClass}`} />
-        </div>
-        <div>
-          <div class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
-            {label}
-          </div>
-          <div class="font-mono text-lg font-bold text-foreground">{value}</div>
-        </div>
-      </div>
-    {/snippet}
-
-    <!-- Stats Row -->
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {@render statCard(
-        m.maintenance_card_last_maintenance(),
-        formatDate(card.lastMaintenanceDate),
-        CheckCircle2,
-        'text-primary'
-      )}
-
-      {@render statCard(
-        m.maintenance_card_due_date(),
-        formatDate(card.nextMaintenanceDate),
-        Calendar,
-        'text-primary'
-      )}
-
-      {@render statCard(
-        m.maintenance_card_total_events(),
-        card.events.length,
-        CalendarPlus,
-        'text-primary'
-      )}
-    </div>
-
-    {#if !card.nextMaintenanceDate}
-      <div
-        class="flex flex-col gap-3 rounded-sm border border-amber-500/30 bg-amber-500/8 p-4 md:flex-row md:items-center md:justify-between"
-      >
-        <div class="space-y-1">
-          <p class="text-sm font-semibold text-amber-300">
-            {m.maintenance_schedule_missing_due()}
-          </p>
-          <p class="text-sm text-muted-foreground">
-            {m.maintenance_schedule_missing_due_hint()}
-          </p>
-        </div>
-        <Button variant="outline" onclick={() => (showAddEventModal = true)}>
-          <CalendarPlus class="mr-2 h-4 w-4" />
-          {m.maintenance_schedule_set_due_date()}
-        </Button>
-      </div>
-    {/if}
-
-    <!-- Event Timeline -->
-    <div class="space-y-4">
-      <div class="flex items-center gap-3">
-        <History size={20} class="text-muted-foreground" />
-        <h3 class="font-bebas text-lg tracking-widest text-foreground uppercase">
-          {m.maintenance_history_title()}
-        </h3>
-      </div>
-      <MaintenanceEventTimeline
-        events={card.events}
-        onDeleteEvent={(id: string) => void maintenanceDetailState.deleteEvent(id)}
-      />
+  {:else}
+    <div class="space-y-4" role="status" aria-label={m.maintenance_loading()}>
+      <Skeleton class="h-28 w-full" />
+      <Skeleton class="h-20 w-full" />
     </div>
   {/if}
 </div>
-
-<!-- Add Event Modal -->
-{#if card && showAddEventModal}
-  <AddEventModal
-    open={showAddEventModal}
-    maintenanceCardId={card.id}
-    onClose={() => (showAddEventModal = false)}
-  />
-{/if}

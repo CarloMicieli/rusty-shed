@@ -248,16 +248,15 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
                 }
 
                 MaintenanceCardEvent::Created {
-                    id,
                     maintenance_card_id,
                     created_at,
+                    ..
                 } => {
-                    let event_trn = format!("trn:maintenance-event:{}", id);
                     let card_trn = format!("trn:maintenance-card:{}", maintenance_card_id);
                     let created_at_str = format!("{} 00:00:00", created_at.format("%Y-%m-%d"));
 
-                    // Insert the maintenance card row first (required by the FK constraint
-                    // on maintenance_events.maintenance_card_id → maintenance_cards.id).
+                    // Only the card row: `maintenance_events` is the service history shown to the
+                    // user, and creating a card is not a service.
                     let insert_result = database::insert_maintenance_card(
                         &mut *self.executor,
                         &card_trn,
@@ -277,17 +276,6 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
                         }
                         return Err(DomainError::infrastructure(e.to_string()));
                     }
-
-                    database::insert_maintenance_event(
-                        &mut *self.executor,
-                        &event_trn,
-                        &card_trn,
-                        &created_at.format("%Y-%m-%d").to_string(),
-                        None,
-                        None,
-                    )
-                    .await
-                    .with_domain_context("Error inserting maintenance created event")?;
                 }
             }
         }
@@ -346,6 +334,21 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
         let rows = database::find_due_maintenance_card_views(&mut *self.executor)
             .await
             .with_domain_context("Error querying due maintenance cards for view")?;
+
+        let mut views = Vec::with_capacity(rows.len());
+
+        for r in rows {
+            views.push(load_card_view(&mut *self.executor, r).await?);
+        }
+
+        Ok(views)
+    }
+
+    /// Return the view models of every maintenance card, whether due or not.
+    async fn list_card_views(&mut self) -> Result<Vec<MaintenanceCardView>, DomainError> {
+        let rows = database::find_all_maintenance_card_views(&mut *self.executor)
+            .await
+            .with_domain_context("Error querying maintenance cards for view")?;
 
         let mut views = Vec::with_capacity(rows.len());
 
@@ -576,6 +579,15 @@ mod tests {
                 .await
                 .expect("load created_at");
         assert_eq!(created_at_db, "2024-02-03 00:00:00");
+
+        let services: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM maintenance_events WHERE maintenance_card_id = ?",
+        )
+        .bind(format!("trn:maintenance-card:{card_uuid}"))
+        .fetch_one(&pool)
+        .await
+        .expect("count services");
+        assert_eq!(services, 0, "creating a card is not a service");
     }
 
     #[sqlx::test(
@@ -682,6 +694,45 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
+    async fn repo_logging_an_older_service_keeps_the_last_date(pool: SqlitePool) {
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("uow");
+        let mut repo = unit_of_work.maintenance_repository();
+        let card_id = MaintenanceCardId::try_from(
+            "trn:maintenance-card:3284cc76-1472-4b12-a7d4-62043416adc2",
+        )
+        .expect("parse card id");
+
+        // The fixture card was last serviced on 2025-01-01
+        for (performed, expected) in [("2024-06-01", "2025-01-01"), ("2025-08-01", "2025-08-01")] {
+            let mut card = repo
+                .find_by_id(&card_id)
+                .await
+                .expect("find card")
+                .expect("card exists");
+            card.record_maintenance(
+                Uuid::new_v4(),
+                performed.parse().expect("valid date"),
+                None,
+                None,
+            );
+            repo.save(card).await.expect("save card");
+
+            let view = repo
+                .find_view_by_id(&card_id)
+                .await
+                .expect("find view")
+                .expect("card exists");
+            assert_eq!(
+                view.last_maintenance_date.map(|d| d.to_string()).as_deref(),
+                Some(expected)
+            );
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
     async fn repo_prevents_duplicate_card_for_same_stock(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
@@ -755,6 +806,30 @@ mod tests {
             Some("60100"),
             "product_code should match fixture"
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn repo_list_card_views_includes_cards_that_are_not_due(pool: SqlitePool) {
+        sqlx::query("UPDATE maintenance_cards SET next_maintenance_date = '2999-01-01'")
+            .execute(&pool)
+            .await
+            .expect("should reschedule the fixture card");
+
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("should create unit of work");
+        let mut repo = unit_of_work.maintenance_repository();
+
+        let due = repo.list_due_card_views().await.expect("should list due");
+        assert!(due.is_empty(), "a service far in the future is not due");
+
+        let all = repo.list_card_views().await.expect("should list all");
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].events.len(), 2, "history should be loaded");
+        assert!(all[0].display_info.is_some());
     }
 
     #[sqlx::test(

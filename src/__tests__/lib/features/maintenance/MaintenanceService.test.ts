@@ -46,12 +46,12 @@ describe('MaintenanceService', () => {
     service = new MaintenanceService();
   });
 
-  describe('getDashboard', () => {
+  describe('getCards', () => {
     it('returns array of MaintenanceCardView on success', async () => {
       const cards = [makeCard('mc-1'), makeCard('mc-2')];
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cards });
 
-      const result = await service.getDashboard();
+      const result = await service.getCards();
 
       expect(result).toEqual(cards);
       expect(result).toHaveLength(2);
@@ -60,15 +60,15 @@ describe('MaintenanceService', () => {
     it('calls safeInvoke with the correct command', async () => {
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
 
-      await service.getDashboard();
+      await service.getCards();
 
-      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_dashboard');
+      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_cards');
     });
 
     it('returns an empty array when dashboard has no cards', async () => {
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
 
-      const result = await service.getDashboard();
+      const result = await service.getCards();
 
       expect(result).toEqual([]);
     });
@@ -79,7 +79,7 @@ describe('MaintenanceService', () => {
         error: { kind: 'database', message: 'DB connection failed', retryable: true }
       });
 
-      await expect(service.getDashboard()).rejects.toThrow('DB connection failed');
+      await expect(service.getCards()).rejects.toThrow('DB connection failed');
     });
 
     it('throws with the error message from a not_found response', async () => {
@@ -88,7 +88,7 @@ describe('MaintenanceService', () => {
         error: { kind: 'not_found', message: 'Dashboard not found', retryable: false }
       });
 
-      await expect(service.getDashboard()).rejects.toThrow('Dashboard not found');
+      await expect(service.getCards()).rejects.toThrow('Dashboard not found');
     });
   });
 

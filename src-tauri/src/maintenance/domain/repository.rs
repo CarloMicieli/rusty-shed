@@ -95,6 +95,11 @@ pub trait MaintenanceRepository {
     /// List lightweight view representations for maintenance cards that are due or overdue.
     async fn list_due_card_views(&mut self) -> Result<Vec<MaintenanceCardView>, DomainError>;
 
+    /// List view representations for every maintenance card, whether due or not.
+    ///
+    /// Scheduled cards come first, earliest date first; cards without a next date come last.
+    async fn list_card_views(&mut self) -> Result<Vec<MaintenanceCardView>, DomainError>;
+
     /// List view representations, with their full event history, for every vehicle of a
     /// collection item. Vehicles that were never given a maintenance card are left out.
     async fn list_card_views_by_collection_item_id(

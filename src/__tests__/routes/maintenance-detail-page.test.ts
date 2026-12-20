@@ -9,6 +9,18 @@ const mockState = vi.hoisted(() => ({
   deleteEvent: vi.fn().mockResolvedValue(undefined)
 }));
 
+const context = vi.hoisted(() => ({
+  openLogMaintenanceDrawer: vi.fn(),
+  collection: { rawItems: [] as unknown[] }
+}));
+
+vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+  getDashboardContext: () => ({ dueMaintenance: [] })
+}));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: context.collection
+}));
+
 vi.mock('$lib/features/maintenance/MaintenanceDetailState.svelte', () => ({
   default: function MockMaintenanceDetailState() {
     return mockState;
@@ -16,7 +28,7 @@ vi.mock('$lib/features/maintenance/MaintenanceDetailState.svelte', () => ({
   setMaintenanceDetailState: vi.fn()
 }));
 vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
-  regionalManager: { locale: 'en-US' }
+  regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
@@ -29,15 +41,15 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/features/maintenance/components/MaintenanceEventTimeline.svelte', () => ({
-  default: function MaintenanceEventTimelineStub() {}
-}));
-vi.mock('$lib/features/maintenance/components/AddEventModal.svelte', () => ({
-  default: function AddEventModalStub() {}
-}));
 
+import { goto } from '$app/navigation';
 import { page } from '$app/stores';
 import MaintenanceDetailPage from '../../routes/maintenance/[id]/+page.svelte';
+
+const renderPage = () =>
+  render(MaintenanceDetailPage, {
+    context: new Map([['openLogMaintenanceDrawer', context.openLogMaintenanceDrawer]])
+  });
 
 describe('routes/maintenance/[id]/+page.svelte', () => {
   beforeEach(() => {
@@ -60,29 +72,35 @@ describe('routes/maintenance/[id]/+page.svelte', () => {
 
   it('loads the card id on mount and shows the loading state', () => {
     mockState.isLoading = true;
-    render(MaintenanceDetailPage);
+    renderPage();
 
-    expect(screen.getByText('maintenance_loading')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'maintenance_loading' })).toBeInTheDocument();
     expect(mockState.loadCard).toHaveBeenCalledWith('card-1');
   });
 
   it('shows the backend error and a retry action', async () => {
     mockState.error = 'Database unavailable';
-    render(MaintenanceDetailPage);
+    renderPage();
 
     expect(screen.getByText('maintenance_error_load')).toBeInTheDocument();
     expect(screen.getByText('Database unavailable')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'maintenance_error_retry' }));
     expect(mockState.loadCard).toHaveBeenCalledTimes(2);
+    expect(goto).not.toHaveBeenCalled();
   });
 
-  it('renders card summary, due-date warning, and event counts', () => {
+  it('goes back to the list when the card does not exist', async () => {
+    renderPage();
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/maintenance'));
+  });
+
+  it('renders the vehicle, its history and the hint to set a date', () => {
     mockState.card = {
       id: 'card-1',
       ownedRollingStockId: 'owned-1',
       lastMaintenanceDate: '2026-10-01',
       nextMaintenanceDate: null,
-      events: [{ id: 'event-1' }],
+      events: [{ id: 'event-1', datePerformed: '2026-10-01', notes: 'Oiled' }],
       displayInfo: {
         manufacturerName: 'Rivarossi',
         productCode: 'HR2906',
@@ -91,16 +109,16 @@ describe('routes/maintenance/[id]/+page.svelte', () => {
         seriesCode: 'E656'
       }
     };
-    render(MaintenanceDetailPage);
+    renderPage();
 
-    expect(screen.getByText('maintenance_card_title')).toBeInTheDocument();
-    expect(screen.getByText('LOCOMOTIVE')).toBeInTheDocument();
-    expect(screen.getByText('656 001')).toBeInTheDocument();
-    expect(screen.getByText('Rivarossi · HR2906')).toBeInTheDocument();
-    expect(screen.getByText('maintenance_schedule_missing_due')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('E656 656 001');
+    expect(screen.getByText('Rivarossi HR2906')).toBeInTheDocument();
+    expect(screen.getByText('home_service_unscheduled')).toBeInTheDocument();
+    expect(screen.getByText('maintenance_schedule_missing_due_hint')).toBeInTheDocument();
+    expect(screen.getByText('Oiled')).toBeInTheDocument();
   });
 
-  it('renders an add-event action when a card exists', async () => {
+  it('logs a service for the vehicle of the card', async () => {
     mockState.card = {
       id: 'card-1',
       ownedRollingStockId: 'owned-1',
@@ -109,11 +127,10 @@ describe('routes/maintenance/[id]/+page.svelte', () => {
       events: [],
       displayInfo: null
     };
-    render(MaintenanceDetailPage);
+    renderPage();
 
-    await fireEvent.click(screen.getByRole('button', { name: /maintenance_add_event_button/i }));
-    await waitFor(() => {
-      expect(screen.queryByText('maintenance_schedule_missing_due')).not.toBeInTheDocument();
-    });
+    expect(screen.getByText('<2027-01-15>')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'collection_panel_log_service' }));
+    expect(context.openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
   });
 });

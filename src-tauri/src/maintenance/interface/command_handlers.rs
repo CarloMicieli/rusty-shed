@@ -85,6 +85,33 @@ pub async fn get_maintenance_dashboard(
     get_maintenance_dashboard_inner(&state).await
 }
 
+pub async fn get_maintenance_cards_inner(
+    state: &AppState,
+) -> Result<Vec<MaintenanceCardView>, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let mut repo = unit_of_work.maintenance_repository();
+    let views = repo.list_card_views().await.map_err(CommandError::from)?;
+    drop(repo);
+    unit_of_work.commit().await?;
+    Ok(views)
+}
+
+/// Command handler to retrieve every maintenance card, whether due or not.
+///
+/// # Arguments
+/// - `state`: The application state.
+///
+/// # Returns
+/// All the `MaintenanceCardView`s, earliest next date first and unscheduled ones last.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+#[specta::specta]
+pub async fn get_maintenance_cards(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<MaintenanceCardView>, CommandError> {
+    get_maintenance_cards_inner(&state).await
+}
+
 pub async fn get_collection_item_maintenance_inner(
     state: &AppState,
     collection_item_id: CollectionItemId,

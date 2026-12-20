@@ -1,5 +1,6 @@
 import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '$lib/bindings';
 import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+import { maintenanceTitle } from '$lib/features/maintenance/utils/maintenance-entries';
 
 /** Preorders expected within this many days are worth a reminder */
 const PREORDER_NOTICE_DAYS = 30;
@@ -53,13 +54,6 @@ export function latestArrivals(items: CollectionItemView[], limit: number): Coll
     .slice(0, limit);
 }
 
-function serviceTitle(card: MaintenanceCardView, item: CollectionItemView | undefined): string {
-  const info = card.displayInfo;
-  const vehicle = [info?.seriesCode, info?.roadNumber].filter(Boolean).join(' ');
-  const product = [info?.manufacturerName, info?.productCode].filter(Boolean).join(' ');
-  return item?.railwayModel.description || vehicle || product || card.ownedRollingStockId;
-}
-
 /** Services that are due and preorders about to arrive, earliest first and undated last. */
 export function attentionItems(
   items: CollectionItemView[],
@@ -78,7 +72,7 @@ export function attentionItems(
       {
         kind: 'service',
         id: card.id,
-        title: serviceTitle(card, item),
+        title: maintenanceTitle(card, item),
         date: card.nextMaintenanceDate ?? null,
         ownedRollingStockId: card.ownedRollingStockId
       }

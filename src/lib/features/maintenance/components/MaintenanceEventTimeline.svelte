@@ -1,65 +1,80 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import Wrench from '@lucide/svelte/icons/wrench';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { MaintenanceCardEventView } from '$lib/bindings';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { Button } from '$lib/components/ui/button';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { getMaintenanceTypes } from '../utils/maintenanceTypes';
 
-  type Props = {
+  interface Props {
     events: MaintenanceCardEventView[];
     onDeleteEvent?: (id: string) => void;
-  };
-  let { events, onDeleteEvent }: Props = $props();
+  }
 
-  function formatDate(dateStr: string): string {
-    const date = new Date(dateStr);
-    return date
-      .toLocaleDateString(regionalManager.locale, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      })
-      .replace(/\//g, '.');
+  const { events, onDeleteEvent }: Props = $props();
+
+  let toDelete = $state.raw<MaintenanceCardEventView | null>(null);
+
+  // ISO dates sort correctly as text
+  const sorted = $derived(
+    [...events].sort((a, b) => b.datePerformed.localeCompare(a.datePerformed))
+  );
+  const typeLabels = $derived(new Map(getMaintenanceTypes().map((t) => [t.value, t.label])));
+
+  const typeLabel = (event: MaintenanceCardEventView): string =>
+    (event.maintenanceType && typeLabels.get(event.maintenanceType)) ?? m.maintenance_type_other();
+
+  function handleConfirm() {
+    const event = toDelete;
+    toDelete = null;
+    if (event) onDeleteEvent?.(event.id);
   }
 </script>
 
-{#if events.length === 0}
-  <div class="flex flex-col items-center justify-center gap-4 py-16 text-zinc-600">
-    <Wrench size={48} strokeWidth={1} />
-    <p class="text-sm font-medium">{m.maintenance_no_events()}</p>
-  </div>
+{#if sorted.length === 0}
+  <p class="text-muted-foreground">{m.maintenance_no_events()}</p>
 {:else}
-  <div class="space-y-3">
-    {#each events as event (event.id)}
-      <div class="space-y-2 rounded-xl border border-layout-border bg-layout-surface p-4">
-        <div class="flex items-center justify-between">
-          <span class="font-mono text-sm font-bold text-zinc-200"
-            >{formatDate(event.datePerformed)}</span
-          >
-          <div class="flex items-center gap-2">
-            {#if event.maintenanceType}
-              <span
-                class="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-bold tracking-widest text-zinc-500 uppercase"
-              >
-                {event.maintenanceType.replace(/_/g, ' ')}
-              </span>
-            {/if}
-            {#if onDeleteEvent}
-              <button
-                type="button"
-                onclick={() => onDeleteEvent(event.id)}
-                class="rounded p-1 text-zinc-600 transition-colors hover:bg-red-950/40 hover:text-red-500"
-                aria-label="Delete event"
-              >
-                <Trash2 size={14} />
-              </button>
-            {/if}
-          </div>
+  <ul class="divide-y divide-border border-y border-border">
+    {#each sorted as event (event.id)}
+      {@const date = regionalManager.formatDate(event.datePerformed)}
+      <li class="flex items-start gap-4 py-3">
+        <div class="min-w-0 flex-1 text-sm">
+          <p class="text-base font-medium text-foreground">{typeLabel(event)}</p>
+          <time datetime={event.datePerformed} class="text-muted-foreground">{date}</time>
+          {#if event.notes}
+            <p class="mt-1 break-words whitespace-pre-line text-foreground">{event.notes}</p>
+          {/if}
         </div>
-        {#if event.notes}
-          <p class="text-xs text-zinc-500">{event.notes}</p>
+        {#if onDeleteEvent}
+          <Button
+            variant="ghost"
+            size="icon"
+            class="size-11 shrink-0 text-muted-foreground hover:text-destructive md:size-9"
+            aria-label={`${m.common_delete()}: ${typeLabel(event)}, ${date}`}
+            onclick={() => (toDelete = event)}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </Button>
         {/if}
-      </div>
+      </li>
     {/each}
-  </div>
+  </ul>
+{/if}
+
+{#if toDelete}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (toDelete = null)}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{m.maintenance_delete_service_title()}</AlertDialog.Title>
+        <AlertDialog.Description>
+          {typeLabel(toDelete)} · {regionalManager.formatDate(toDelete.datePerformed)}
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action onclick={handleConfirm}>{m.common_delete()}</AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 {/if}

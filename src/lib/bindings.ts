@@ -188,6 +188,16 @@ export const commands = {
 	 */
 	getMaintenanceCard: (cardId: MaintenanceCardId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize | null>("get_maintenance_card", { cardId }, options),
 	/**
+	 *  Command handler to retrieve every maintenance card, whether due or not.
+	 *
+	 *  # Arguments
+	 *  - `state`: The application state.
+	 *
+	 *  # Returns
+	 *  All the `MaintenanceCardView`s, earliest next date first and unscheduled ones last.
+	 */
+	getMaintenanceCards: (options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_maintenance_cards", undefined, options),
+	/**
 	 *  Command handler to retrieve the maintenance history of a collection item.
 	 *
 	 *  # Arguments

@@ -2,7 +2,7 @@
  * Maintenance Service - Wrapper for Tauri maintenance commands.
  *
  * This service provides:
- * - Dashboard data fetching (top 10 due maintenance cards)
+ * - Fetching every maintenance card, whether due or not
  * - Maintenance card creation
  * - Maintenance event logging
  */
@@ -20,12 +20,12 @@ import type {
  */
 export class MaintenanceService {
   /**
-   * Fetch the maintenance dashboard (due and overdue cards).
+   * Fetch every maintenance card, whether due or not.
    *
    * @returns Promise resolving to an array of MaintenanceCardView
    */
-  async getDashboard(): Promise<MaintenanceCardView[]> {
-    const result = await safeInvoke<MaintenanceCardView[]>('get_maintenance_dashboard');
+  async getCards(): Promise<MaintenanceCardView[]> {
+    const result = await safeInvoke<MaintenanceCardView[]>('get_maintenance_cards');
     if (!result.ok) throw new Error(result.error.message);
     return result.data;
   }

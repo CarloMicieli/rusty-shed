@@ -9,7 +9,6 @@ export { getUrgencyLevel } from './utils/urgency';
 export { default as MaintenanceCardList } from './components/MaintenanceCardList.svelte';
 export { default as MaintenanceCardItem } from './components/MaintenanceCardItem.svelte';
 export { default as AddMaintenanceCardModal } from './components/AddMaintenanceCardModal.svelte';
-export { default as AddMaintenanceEventModal } from './components/AddMaintenanceEventModal.svelte';
 export { default as EmptyMaintenanceState } from './components/EmptyMaintenanceState.svelte';
 
 // Types

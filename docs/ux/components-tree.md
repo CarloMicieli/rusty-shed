@@ -176,20 +176,16 @@ This document provides a structural audit and component mapping for all "Page" c
   - **Location:** src/routes/maintenance/+page.svelte
   - **Summary:** Lists and manages maintenance cards.
   - **Children:**
-    - **GaugeStatCard**
     - **PageHeader**
     - **MaintenanceCardList**  
       _Location:_ src/lib/features/maintenance/components/MaintenanceCardList.svelte  
-      _Summary:_ Lists all maintenance cards.
+      _Summary:_ Groups the vehicles into due, upcoming and without a date.
     - **EmptyMaintenanceState**  
       _Location:_ src/lib/features/maintenance/components/EmptyMaintenanceState.svelte  
       _Summary:_ Shown when no maintenance cards exist.
     - **AddMaintenanceCardModal**  
       _Location:_ src/lib/features/maintenance/components/AddMaintenanceCardModal.svelte  
       _Summary:_ Modal for adding a new maintenance card.
-    - **LogMaintenanceDrawer**  
-      _Location:_ src/lib/features/maintenance/components/LogMaintenanceDrawer.svelte  
-      _Summary:_ Drawer for logging maintenance events.
 
 ---
 
@@ -203,10 +199,9 @@ This document provides a structural audit and component mapping for all "Page" c
   - **Children:**
     - **MaintenanceEventTimeline**  
       _Location:_ src/lib/features/maintenance/components/MaintenanceEventTimeline.svelte  
-      _Summary:_ Timeline of maintenance events.
-    - **AddEventModal**  
-      _Location:_ src/lib/features/maintenance/components/AddEventModal.svelte  
-      _Summary:_ Modal for adding a maintenance event.
+      _Summary:_ Service history of a vehicle; deleting a service asks first.
+
+Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 ---
 
