@@ -962,6 +962,7 @@
   "confirm_delete_image_title": "Elimina Immagine",
   "confirm_delete_image_description": "Sei sicuro di voler eliminare questa immagine? Questa azione non può essere annullata.",
   "image_deleted": "Immagine eliminata con successo",
+  "delete_image_error": "Impossibile eliminare l'immagine",
   "export_dialog_title": "Esporta Collezione",
   "export_button_export": "Esporta",
   "export_button_cancel": "Annulla",

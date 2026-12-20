@@ -59,6 +59,7 @@ vi.mock('$lib/bindings', () => ({
     getCouplerTypes: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
     uploadModelImageBytes: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
     updateRailwayModelClassification: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
+    deleteModelImage: vi.fn(() => Promise.resolve(null)),
     updateRailwayModelDeliveryDate: vi.fn(() => Promise.resolve({ status: 'ok', data: null }))
   }
 }));
@@ -173,6 +174,11 @@ vi.mock('$lib/paraglide/messages', () => ({
     'Are you sure you want to delete this rolling stock? This action cannot be undone.',
   rolling_stock_delete_loading: () => 'Deleting...',
   common_cancel: () => 'Cancel',
+  delete_image: () => 'Delete Image',
+  delete_image_error: () => 'Could not delete the image',
+  image_deleted: () => 'Image deleted successfully',
+  confirm_delete_image_title: () => 'Delete Image',
+  confirm_delete_image_description: () => 'This action cannot be undone.',
   common_delete: () => 'Delete',
   error_required: () => 'Required',
   category_value_locomotives: () => 'Locomotives',
@@ -639,6 +645,53 @@ describe('RailwayModelCard', () => {
 
       // Also verify that details content is visible
       expect(container.textContent).toContain('ÖBB Railjet 3-car set');
+    });
+  });
+
+  describe('Image deletion', () => {
+    async function openConfirmation(onModelUpdated = vi.fn()) {
+      render(RailwayModelCard, {
+        props: { model: _mockModelMultiUnit, editable: true, onModelUpdated }
+      });
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete Image' }));
+      await screen.findByText('This action cannot be undone.');
+      return onModelUpdated;
+    }
+
+    function confirmButton() {
+      return screen.getAllByRole('button', { name: 'Delete Image' }).at(-1)!;
+    }
+
+    it('deletes the image and reloads the model once confirmed', async () => {
+      const { commands } = await import('$lib/bindings');
+      const onModelUpdated = await openConfirmation();
+      expect(commands.deleteModelImage).not.toHaveBeenCalled();
+
+      await fireEvent.click(confirmButton());
+
+      expect(commands.deleteModelImage).toHaveBeenCalledWith({ modelId: _mockModelMultiUnit.id });
+      await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
+    });
+
+    it('keeps the image when the confirmation is cancelled', async () => {
+      const { commands } = await import('$lib/bindings');
+      const onModelUpdated = await openConfirmation();
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(commands.deleteModelImage).not.toHaveBeenCalled();
+      expect(onModelUpdated).not.toHaveBeenCalled();
+    });
+
+    it('does not reload the model when deletion fails', async () => {
+      const { commands } = await import('$lib/bindings');
+      vi.mocked(commands.deleteModelImage).mockRejectedValueOnce(new Error('disk error'));
+      const onModelUpdated = await openConfirmation();
+
+      await fireEvent.click(confirmButton());
+
+      await waitFor(() => expect(commands.deleteModelImage).toHaveBeenCalledOnce());
+      expect(onModelUpdated).not.toHaveBeenCalled();
     });
   });
 });

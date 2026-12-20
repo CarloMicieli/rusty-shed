@@ -967,6 +967,7 @@
   "confirm_delete_image_title": "Bild löschen",
   "confirm_delete_image_description": "Möchten Sie dieses Bild wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
   "image_deleted": "Bild erfolgreich gelöscht",
+  "delete_image_error": "Das Bild konnte nicht gelöscht werden",
   "export_dialog_title": "Sammlung exportieren",
   "export_button_export": "Exportieren",
   "export_button_cancel": "Abbrechen",

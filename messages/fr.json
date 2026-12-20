@@ -967,6 +967,7 @@
   "confirm_delete_image_title": "Supprimer l'image",
   "confirm_delete_image_description": "Voulez-vous vraiment supprimer cette image ? Cette action est irréversible.",
   "image_deleted": "Image supprimée avec succès",
+  "delete_image_error": "Impossible de supprimer l'image",
   "export_dialog_title": "Exporter la collection",
   "export_button_export": "Exporter",
   "export_button_cancel": "Annuler",
