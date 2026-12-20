@@ -32,8 +32,8 @@ impl GetInstallableRollingStocksUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::RollingStockCategory;
-    use crate::collecting::domain::OwnedRollingStockId;
+    use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockCategory};
+    use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::dcc_inventory::application::InstallableRollingStockView;
     use crate::dcc_inventory::application::testing::FakeUow;
     use crate::dcc_inventory::domain::MockDigitalRollingStockRepository;
@@ -51,6 +51,10 @@ mod tests {
             series_code: Some("E.656".to_string()),
             has_decoder: false,
             dcc_interface: None,
+            control: None,
+            description: None,
+            collection_item_id: CollectionItemId::from(Uuid::new_v4()),
+            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:1").unwrap(),
         };
 
         mock.expect_find_installable_rolling_stocks()

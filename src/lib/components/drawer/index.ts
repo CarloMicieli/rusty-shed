@@ -18,4 +18,3 @@ export { default as WishlistSection } from './sections/WishlistSection.svelte';
 export { default as WishlistPickerSection } from './sections/WishlistPickerSection.svelte';
 export { default as WishlistPreferencesSection } from './sections/WishlistPreferencesSection.svelte';
 export { default as RollingStockSection } from './sections/RollingStockSection.svelte';
-export { default as DigitalSection } from './sections/DigitalSection.svelte';

@@ -3,16 +3,17 @@ use crate::core::infrastructure::error::CommandError;
 use crate::dcc_inventory::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_inventory::application::change_decoder::ChangeDecoderInput;
 use crate::dcc_inventory::application::new_digital_rolling_stock::NewDigitalRollingStockInput;
+use crate::dcc_inventory::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_inventory::application::{
     ChangeDccAddressUseCase, ChangeDecoderUseCase, CheckDuplicateAddressResult,
     CheckDuplicateAddressUseCase, DigitalRollingStockView, DigitalSummary, GetDecodersUseCase,
     GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase, GetInstallableRollingStocksUseCase,
-    InstallableRollingStockView, NewDigitalRollingStockUseCase,
+    InstallableRollingStockView, NewDigitalRollingStockUseCase, RemoveDecoderUseCase,
 };
 use crate::dcc_inventory::domain::{DccAddress, DigitalRollingStockId};
 use crate::dcc_inventory::interface::command_args::{
     ChangeDccAddressArgs, ChangeDecoderArgs, CheckDccAddressDuplicateArgs, Decoder as DecoderDto,
-    NewDigitalRollingStockArgs, ResponseNewDigitalRollingStock,
+    NewDigitalRollingStockArgs, RemoveDecoderArgs, ResponseNewDigitalRollingStock,
 };
 use crate::state::AppState;
 use tracing::info;
@@ -58,6 +59,17 @@ pub async fn change_decoder_inner(
     let domain_cmd = ChangeDecoderInput::try_from(args).map_err(CommandError::from)?;
     let mut unit_of_work = state.unit_of_work().await?;
     ChangeDecoderUseCase::execute(&mut unit_of_work, domain_cmd).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+pub async fn remove_decoder_inner(
+    state: &AppState,
+    args: RemoveDecoderArgs,
+) -> Result<(), CommandError> {
+    let domain_cmd = RemoveDecoderInput::try_from(args).map_err(CommandError::from)?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    RemoveDecoderUseCase::execute(&mut unit_of_work, domain_cmd).await?;
     unit_of_work.commit().await?;
     Ok(())
 }
@@ -147,6 +159,18 @@ pub async fn change_decoder(
 ) -> Result<(), CommandError> {
     info!("Change decoder: {:?}", args);
     change_decoder_inner(&state, args).await
+}
+
+/// A command handler to remove the decoder of a digital rolling stock.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+#[specta::specta]
+pub async fn remove_decoder(
+    state: tauri::State<'_, AppState>,
+    args: RemoveDecoderArgs,
+) -> Result<(), CommandError> {
+    info!("Remove decoder: {:?}", args);
+    remove_decoder_inner(&state, args).await
 }
 
 /// A command handler to retrieve all digital rolling stocks.

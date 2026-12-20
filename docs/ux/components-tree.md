@@ -81,17 +81,15 @@ This document provides a structural audit and component mapping for all "Page" c
 
 - **Digital DCC Page**
   - **Location:** src/routes/digital-dcc/+page.svelte
-  - **Summary:** Manages digital rolling stock and DCC addresses.
+  - **Summary:** Lists the vehicles with a DCC address, the digital ones without an address and the ones ready for a decoder, with search. Decoders are installed, changed and removed from here.
   - **Children:**
-    - **DigitalSummary**  
-      _Location:_ src/lib/features/digital-roster/components/DigitalSummary.svelte  
-      _Summary:_ Summarizes digital roster stats.
     - **DigitalRosterTable**  
       _Location:_ src/lib/features/digital-roster/components/DigitalRosterTable.svelte  
-      _Summary:_ Table of digital rolling stock.
-    - **DecoderInstallDrawer**  
-      _Location:_ src/lib/features/digital-roster/components/DecoderInstallDrawer.svelte  
-      _Summary:_ Drawer for installing DCC decoders.
+      _Summary:_ Table of the vehicles, grouped by what is left to set up.
+    - **DecoderDrawer**  
+      _Location:_ src/lib/features/digital-roster/components/DecoderDrawer.svelte  
+      _Summary:_ Drawer for installing a decoder, or changing the decoder and address of a vehicle.
+    - **EmptyState**
 
 ---
 

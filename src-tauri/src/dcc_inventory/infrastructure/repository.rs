@@ -75,6 +75,11 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                 .await
                 .map_err(DomainError::from)?;
             }
+            DigitalRollingStockEvent::DecoderRemoved => {
+                database::clear_digital_rolling_stock(&mut *self.executor, id)
+                    .await
+                    .map_err(DomainError::from)?;
+            }
         }
         Ok(())
     }
@@ -201,7 +206,7 @@ mod tests {
         let drs = res.unwrap();
         assert_eq!(
             drs.id.as_ref(),
-            "trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111"
+            "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111"
         );
 
         let views = repo
@@ -295,7 +300,7 @@ mod tests {
 
         assert_eq!(
             saved.id.as_ref(),
-            "trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111"
+            "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111"
         );
         assert_eq!(saved.owned_rolling_stock_id, owned_id);
         assert_eq!(saved.dcc_address, dcc_address);
@@ -328,7 +333,7 @@ mod tests {
             .expect("save should persist decoder change");
 
         let installed_decoder: Option<String> = sqlx::query_scalar(
-            "SELECT installed_decoder_id FROM owned_rolling_stocks WHERE id = REPLACE(?1, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:')",
+            "SELECT installed_decoder_id FROM owned_rolling_stocks WHERE id = ?1",
         )
         .bind(id.as_ref())
         .fetch_one(&pool)
@@ -362,13 +367,12 @@ mod tests {
             .await
             .expect("save should persist dcc address change");
 
-        let updated_address: i64 = sqlx::query_scalar(
-            "SELECT dcc_address FROM owned_rolling_stocks WHERE id = REPLACE(?1, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:')",
-        )
-        .bind(id.as_ref())
-        .fetch_one(&pool)
-        .await
-        .expect("row should be queryable");
+        let updated_address: i64 =
+            sqlx::query_scalar("SELECT dcc_address FROM owned_rolling_stocks WHERE id = ?1")
+                .bind(id.as_ref())
+                .fetch_one(&pool)
+                .await
+                .expect("row should be queryable");
 
         assert_eq!(updated_address, 501);
     }
@@ -398,7 +402,7 @@ mod tests {
                 .existing_rolling_stock_id
                 .as_ref()
                 .map(AsRef::as_ref),
-            Some("trn:digital-rolling-stock:11111111-1111-1111-1111-111111111111")
+            Some("trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111")
         );
 
         let excluded = repo
@@ -474,6 +478,118 @@ mod tests {
             })
             .expect("expected second seeded rolling stock");
         assert!(!second.has_decoder);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_list_ids_that_the_commands_accept(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        let listed = views[0].id.to_string();
+        let parsed = DigitalRollingStockId::try_from(listed.as_str());
+        assert_eq!(parsed.as_ref(), Ok(&views[0].id));
+        assert_eq!(
+            views[0].collection_item_id.to_string(),
+            "trn:collection-item:test"
+        );
+        assert_eq!(views[0].description.as_deref(), Some("Test Model"));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_leave_removed_models_out_and_free_their_address(pool: SqlitePool) {
+        sqlx::query("UPDATE collection_items SET removed_date = '2026-01-01'")
+            .execute(&pool)
+            .await
+            .expect("set removed date");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        assert!(views.is_empty());
+        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        assert!(installable.is_empty());
+        let summary = repo.get_digital_summary().await.expect("summary");
+        assert_eq!((summary.total_non_dummy, summary.digital_count), (0, 0));
+        let check = repo
+            .check_address_exists(DccAddress::new(500).expect("valid dcc address"), None)
+            .await
+            .expect("check");
+        assert!(!check.is_duplicate);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_leave_preorders_out(pool: SqlitePool) {
+        sqlx::query(
+            "INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date) \
+             VALUES ('trn:purchase-info:test', 'trn:collection-item:test', 'PREORDER', '2026-01-01')",
+        )
+        .execute(&pool)
+        .await
+        .expect("turn the model into a preorder");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        assert!(views.is_empty());
+        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        assert!(installable.is_empty());
+        let summary = repo.get_digital_summary().await.expect("summary");
+        assert_eq!((summary.total_non_dummy, summary.digital_count), (0, 0));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_list_a_decoder_without_address_as_still_to_set_up(pool: SqlitePool) {
+        sqlx::query("UPDATE owned_rolling_stocks SET dcc_address = NULL")
+            .execute(&pool)
+            .await
+            .expect("clear address");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        assert!(views.is_empty());
+        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        assert_eq!(installable.len(), 1);
+        assert!(!installable[0].has_decoder);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn it_should_save_decoder_removed_event(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let id = DigitalRollingStockId::try_from(
+            "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111",
+        )
+        .expect("valid id");
+        let mut drs = repo.find_by_id(&id).await.expect("query").expect("exists");
+        drs.remove_decoder();
+        repo.save(drs)
+            .await
+            .expect("save should remove the decoder");
+
+        let (address, decoder): (Option<i64>, Option<String>) =
+            sqlx::query_as("SELECT dcc_address, installed_decoder_id FROM owned_rolling_stocks")
+                .fetch_one(&pool)
+                .await
+                .expect("the vehicle is still there");
+        assert_eq!((address, decoder), (None, None));
     }
 
     #[sqlx::test(

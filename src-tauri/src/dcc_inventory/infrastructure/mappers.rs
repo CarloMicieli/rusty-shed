@@ -1,4 +1,4 @@
-use crate::catalog::domain::railway_model::{PowerMethod, RollingStockCategory};
+use crate::catalog::domain::railway_model::{Control, PowerMethod, RollingStockCategory};
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::domain_error::DomainError;
 use crate::dcc_inventory::application::{
@@ -89,6 +89,8 @@ impl TryFrom<EnrichedRow> for DigitalRollingStockView {
             road_number: row.road_number,
             series_code: row.series_code,
             description: row.description,
+            collection_item_id: row.collection_item_id,
+            railway_model_id: row.railway_model_id,
         })
     }
 }
@@ -108,6 +110,13 @@ impl From<InstallableRow> for InstallableRollingStockView {
             series_code: row.series_code,
             has_decoder: row.has_decoder != 0,
             dcc_interface: row.dcc_interface,
+            control: row
+                .control
+                .as_deref()
+                .and_then(|c| c.parse::<Control>().ok()),
+            description: row.description,
+            collection_item_id: row.collection_item_id,
+            railway_model_id: row.railway_model_id,
         }
     }
 }

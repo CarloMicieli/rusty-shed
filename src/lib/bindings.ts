@@ -440,6 +440,8 @@ export const commands = {
 	changeDccAddress: (args: ChangeDccAddressArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_dcc_address", { args }, options),
 	/**  A command handler to change the decoder of a digital rolling stock. */
 	changeDecoder: (args: ChangeDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_decoder", { args }, options),
+	/**  A command handler to remove the decoder of a digital rolling stock. */
+	removeDecoder: (args: RemoveDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_decoder", { args }, options),
 	/**  A command handler to retrieve all digital rolling stocks. */
 	getDigitalRollingStocks: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalRollingStockView_Serialize[]>("get_digital_rolling_stocks", undefined, options),
 	/**  A command handler to get the digital rolling stock summary. */
@@ -2894,8 +2896,12 @@ export type DigitalRollingStockView_Deserialize = {
 	road_number?: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code?: string | null,
-	/**  A description of the rolling stock, if available */
+	/**  Description of the railway model the vehicle belongs to, if available */
 	description?: string | null,
+	/**  The collection item the vehicle belongs to */
+	collection_item_id: CollectionItemId,
+	/**  The railway model identifier, used for image lookup */
+	railway_model_id: RailwayModelId,
 };
 
 /**
@@ -2925,8 +2931,12 @@ export type DigitalRollingStockView_Serialize = {
 	road_number: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code: string | null,
-	/**  A description of the rolling stock, if available */
+	/**  Description of the railway model the vehicle belongs to, if available */
 	description: string | null,
+	/**  The collection item the vehicle belongs to */
+	collection_item_id: CollectionItemId,
+	/**  The railway model identifier, used for image lookup */
+	railway_model_id: RailwayModelId,
 };
 
 /**  Represents the installation of a decoder into a locomotive (owned rolling stock). */
@@ -3594,10 +3604,18 @@ export type InstallableRollingStockView_Deserialize = {
 	road_number?: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code?: string | null,
-	/**  True if this rolling stock already has a decoder installed */
+	/**  True if this rolling stock already has a decoder and an address */
 	has_decoder: boolean,
 	/**  The DCC interface of the rolling stock, if available (e.g. NEM_652) */
 	dcc_interface?: DccInterface | null,
+	/**  How ready for DCC the model left the factory, if available */
+	control?: Control | null,
+	/**  Description of the railway model the vehicle belongs to, if available */
+	description?: string | null,
+	/**  The collection item the vehicle belongs to */
+	collection_item_id: CollectionItemId,
+	/**  The railway model identifier, used for image lookup */
+	railway_model_id: RailwayModelId,
 };
 
 /**
@@ -3617,10 +3635,18 @@ export type InstallableRollingStockView_Serialize = {
 	road_number: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code: string | null,
-	/**  True if this rolling stock already has a decoder installed */
+	/**  True if this rolling stock already has a decoder and an address */
 	has_decoder: boolean,
 	/**  The DCC interface of the rolling stock, if available (e.g. NEM_652) */
 	dcc_interface: DccInterface | null,
+	/**  How ready for DCC the model left the factory, if available */
+	control: Control | null,
+	/**  Description of the railway model the vehicle belongs to, if available */
+	description: string | null,
+	/**  The collection item the vehicle belongs to */
+	collection_item_id: CollectionItemId,
+	/**  The railway model identifier, used for image lookup */
+	railway_model_id: RailwayModelId,
 };
 
 /**  Application display language */
@@ -5126,6 +5152,12 @@ export type RemoveCollectionItemArgs = {
 	category: string,
 	/**  The date the item was removed from the collection (YYYY-MM-DD). */
 	removedDate: string,
+};
+
+/**  Arguments for removing a decoder. */
+export type RemoveDecoderArgs = {
+	/**  The digital rolling stock id. */
+	id: string,
 };
 
 /**  Arguments for removing an extra budget entry. */

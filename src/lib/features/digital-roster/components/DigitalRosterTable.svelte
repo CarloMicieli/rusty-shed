@@ -1,216 +1,153 @@
 <script lang="ts">
-  import type { DigitalRollingStockView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages';
-  import Search from '@lucide/svelte/icons/search';
-  import X from '@lucide/svelte/icons/x';
-  import Filter from '@lucide/svelte/icons/filter';
-  import Microchip from '@lucide/svelte/icons/microchip';
+  import { resolve } from '$app/paths';
   import Cpu from '@lucide/svelte/icons/cpu';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Badge, Button } from '$lib/components';
-  import InPlaceDccAddressEdit from './InPlaceDccAddressEdit.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
+  import { Button } from '$lib/components';
+  import ActionMenu from '$lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { groupTitle } from '../utils/digital-vehicles';
+  import type { DigitalGroup, DigitalVehicle } from '../utils/digital-vehicles';
 
   interface Props {
-    rollingStocks: DigitalRollingStockView[];
-    filterText?: string;
-    loading?: boolean;
-    onFilterChange?: (text: string) => void;
-    onInstallDecoder?: () => void;
-    onSaveAddress?: (id: string, address: number) => Promise<boolean>;
-    onChangeDecoder?: (stock: DigitalRollingStockView) => void;
-    onDelete?: (stock: DigitalRollingStockView) => void;
+    groups: DigitalGroup[];
+    /** Vehicles whose address is also used by another one */
+    duplicates: ReadonlySet<string>;
+    onSetUp: (vehicle: DigitalVehicle) => void;
+    onRemove: (vehicle: DigitalVehicle) => void;
   }
 
-  let {
-    rollingStocks = [],
-    filterText = $bindable(''),
-    loading = false,
-    onFilterChange,
-    onInstallDecoder,
-    onSaveAddress,
-    onChangeDecoder,
-    onDelete
-  }: Props = $props();
+  const { groups, duplicates, onSetUp, onRemove }: Props = $props();
 
-  // Tracks which row is actively being edited so all others deactivate
-  let editingId = $state<string | null>(null);
+  const headClass =
+    'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
+  const cellClass = 'border-b border-border px-3 py-2 align-middle';
 
-  // Shared grid column template applied identically to header and every data row.
-  // Compact view (< @3xl): hides Scale and Power columns.
-  // Wide view (>= @3xl): reveals Scale (60px) and Power (90px) between Railway and Decoder.
-  const ROW =
-    'grid items-center gap-x-4 px-4 py-2.5 grid-cols-[80px_minmax(90px,1fr)_110px_minmax(90px,1fr)_minmax(120px,1fr)_210px] @3xl:grid-cols-[80px_minmax(90px,1fr)_110px_minmax(90px,1fr)_60px_90px_minmax(120px,1fr)_210px]';
-
-  function handleFilterInput(event: Event) {
-    const target = event.target as HTMLInputElement;
-    filterText = target.value;
-    onFilterChange?.(target.value);
-  }
-
-  function clearFilter() {
-    filterText = '';
-    onFilterChange?.('');
-  }
-
-  const decoderBadgeClass =
-    'inline-flex items-center gap-1.5 rounded-md border border-amber-600/40 bg-amber-950/40 px-2.5 py-1 text-xs font-medium text-amber-400 transition-colors hover:border-amber-500/60 hover:bg-amber-900/50';
+  const vehicleHref = (vehicle: DigitalVehicle) =>
+    resolve(`/collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
 </script>
 
-<div class="space-y-4">
-  {#if rollingStocks.length > 0 || filterText || loading}
-    <!-- Integrated Search Toolbar -->
-    <div class="rounded-lg bg-zinc-900/50 p-3">
-      <div class="flex items-center gap-2">
-        <div
-          class="flex flex-1 items-center gap-2 rounded-md border border-border bg-background px-3"
-        >
-          <Search class="h-5 w-5 text-muted-foreground" />
-          <input
-            type="text"
-            class="flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground"
-            placeholder={m.digital_roster_filter_placeholder()}
-            value={filterText}
-            oninput={handleFilterInput}
-          />
-          {#if filterText}
-            <button
-              type="button"
-              class="rounded-sm p-1 transition-colors hover:bg-zinc-800"
-              onclick={clearFilter}
-            >
-              <X class="h-4 w-4 text-muted-foreground" />
-            </button>
-          {/if}
-        </div>
-        <Button variant="outline" size="sm">
-          <Filter class="h-4 w-4" />
-          <span>Filter</span>
-        </Button>
-      </div>
-      <p class="mt-2 px-1 text-xs leading-relaxed text-muted-foreground">
-        {m.digital_roster_filter_hint()}
-      </p>
-    </div>
-  {/if}
-
-  <!-- Content Area -->
-  {#if loading}
-    <div class="flex items-center justify-center py-12">
-      <div class="border-primary-500 h-12 w-12 animate-spin rounded-full border-b-2"></div>
-    </div>
-  {:else if rollingStocks.length === 0}
-    <!-- Empty State -->
-    <EmptyState
-      icon={Microchip}
-      title={m.digital_roster_empty()}
-      description={m.digital_roster_empty_message()}
-      ctaLabel={onInstallDecoder ? m.digital_roster_install_decoder() : undefined}
-      onCta={onInstallDecoder}
-    />
-  {:else}
-    <div class="space-y-4 rounded-lg border border-white/10 bg-black/20 p-4">
-      <!-- CSS Grid data table -->
-      <div class="@container overflow-hidden rounded-lg">
-        <!-- Header row -->
-        <div
-          class="{ROW} border-b border-white/10 bg-zinc-900/60 text-xs font-medium tracking-wide text-zinc-500 uppercase"
-          role="row"
-        >
-          <div role="columnheader">{m.digital_roster_table_address()}</div>
-          <div role="columnheader">{m.digital_roster_table_road_number()}</div>
-          <div role="columnheader">{m.digital_roster_table_category()}</div>
-          <div role="columnheader">{m.digital_roster_table_railway()}</div>
-          <div role="columnheader" class="hidden @3xl:block">{m.digital_roster_table_scale()}</div>
-          <div role="columnheader" class="hidden @3xl:block">{m.digital_roster_table_power()}</div>
-          <div role="columnheader">{m.digital_roster_table_decoder()}</div>
-          <div role="columnheader"></div>
-        </div>
-
-        <!-- Data rows -->
-        <div class="divide-y divide-white/5" role="rowgroup">
-          {#each rollingStocks as stock (stock.id)}
-            {@const isRowEditing = editingId === stock.id}
-            <div
-              class="{ROW} transition-colors {isRowEditing
-                ? 'bg-amber-950/20'
-                : 'hover:bg-white/[0.02]'}"
-              role="row"
-            >
-              <!-- DCC Address (editable) -->
-              <div role="cell">
-                <InPlaceDccAddressEdit
-                  value={stock.dcc_address}
-                  excludeId={stock.id}
-                  allAddresses={rollingStocks}
-                  onSave={async (addr) => onSaveAddress?.(stock.id, addr) ?? false}
-                  deactivate={editingId !== null && editingId !== stock.id}
-                  onEditStart={() => (editingId = stock.id)}
-                  onEditEnd={() => {
-                    if (editingId === stock.id) editingId = null;
-                  }}
+<!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
+<div class="@container w-full">
+  <table class="w-full border-separate border-spacing-0 text-sm">
+    <thead>
+      <tr>
+        <th scope="col" class="{headClass} w-20">{m.depot_dcc_address()}</th>
+        <th scope="col" class="{headClass} hidden w-22 @lg:table-cell">
+          {m.collection_table_photo()}
+        </th>
+        <th scope="col" class={headClass}>{m.depot_vehicle()}</th>
+        <th scope="col" class="{headClass} hidden @3xl:table-cell">{m.depot_company()}</th>
+        <th scope="col" class="{headClass} hidden @2xl:table-cell">
+          {m.digital_roster_decoder_label()}
+        </th>
+        <th scope="col" class="{headClass} w-16">
+          <span class="sr-only">{m.maintenance_more_actions()}</span>
+        </th>
+      </tr>
+    </thead>
+    {#each groups as group (group.id)}
+      <tbody>
+        <tr>
+          <th
+            scope="rowgroup"
+            colspan="6"
+            class="border-b border-border px-3 pt-6 pb-2 text-left text-xl font-semibold"
+          >
+            {groupTitle(group.id)}
+            <span class="text-base font-normal text-muted-foreground tabular-nums">
+              {group.vehicles.length}
+            </span>
+          </th>
+        </tr>
+        {#each group.vehicles as vehicle (vehicle.id)}
+          <tr class="hover:bg-muted/50">
+            <td class={cellClass}>
+              {#if vehicle.address !== null}
+                <button
+                  type="button"
+                  class="min-h-11 cursor-pointer rounded-sm font-mono text-lg font-semibold text-foreground tabular-nums underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                  aria-label={`${m.digital_roster_edit()}: ${vehicle.address}, ${vehicle.title}`}
+                  onclick={() => onSetUp(vehicle)}
+                >
+                  {vehicle.address}
+                </button>
+              {:else}
+                <span class="text-muted-foreground" aria-hidden="true">—</span>
+              {/if}
+            </td>
+            <td class="{cellClass} hidden @lg:table-cell">
+              <ModelThumbnail modelId={vehicle.railwayModelId} />
+            </td>
+            <!-- Long words may break, or they would push the table past a phone screen -->
+            <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
+              <a
+                href={vehicleHref(vehicle)}
+                class="line-clamp-2 rounded-sm text-base font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {vehicle.title}
+              </a>
+              {#if vehicle.description}
+                <span class="line-clamp-1 text-muted-foreground">{vehicle.description}</span>
+              {/if}
+              {#if vehicle.company}
+                <span class="line-clamp-1 text-muted-foreground @3xl:hidden">
+                  {vehicle.company}
+                </span>
+              {/if}
+              {#if vehicle.equipment}
+                <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
+                  {vehicle.equipment}
+                </span>
+              {/if}
+              {#if duplicates.has(vehicle.id)}
+                <span
+                  class="block text-xs font-medium text-[color:var(--primary-text,var(--primary))]"
+                >
+                  {m.digital_roster_duplicate_address()}
+                </span>
+              {/if}
+            </th>
+            <td class="{cellClass} hidden @3xl:table-cell">{vehicle.company ?? '—'}</td>
+            <td class="{cellClass} hidden @2xl:table-cell">{vehicle.equipment ?? '—'}</td>
+            <td class="{cellClass} text-right">
+              {#if vehicle.address !== null}
+                <ActionMenu
+                  label={`${m.maintenance_more_actions()}: ${vehicle.title}`}
+                  actions={[
+                    {
+                      label: m.digital_roster_edit(),
+                      icon: Pencil,
+                      onSelect: () => onSetUp(vehicle)
+                    },
+                    {
+                      label: m.digital_roster_remove_decoder(),
+                      icon: Trash2,
+                      destructive: true,
+                      onSelect: () => onRemove(vehicle)
+                    }
+                  ]}
                 />
-              </div>
-
-              <!-- Road Number -->
-              <div role="cell" class="font-bold text-white">
-                {stock.road_number ?? '-'}
-              </div>
-
-              <!-- Category -->
-              <div role="cell">
-                <Badge variant="secondary">{stock.category}</Badge>
-              </div>
-
-              <!-- Railway -->
-              <div role="cell" class="truncate text-sm text-zinc-400">
-                {stock.railway_company_name ?? '-'}
-              </div>
-
-              <!-- Scale (hidden below @3xl) -->
-              <div role="cell" class="hidden text-sm text-zinc-400 @3xl:block">
-                {stock.scale ?? '-'}
-              </div>
-
-              <!-- Power Method (hidden below @3xl) -->
-              <div role="cell" class="hidden text-sm text-zinc-400 @3xl:block">
-                {stock.power_method ?? '-'}
-              </div>
-
-              <!-- Decoder -->
-              <div role="cell" class="text-sm text-zinc-400">
-                {stock.decoder.manufacturer}
-                {stock.decoder.product_code}
-              </div>
-
-              <!-- Settings column -->
-              <div role="cell">
-                <div class="flex items-center justify-end gap-1">
-                  <!-- Change Decoder button -->
-                  <button
-                    type="button"
-                    class={decoderBadgeClass}
-                    onclick={() => onChangeDecoder?.(stock)}
-                  >
-                    <Cpu class="h-3.5 w-3.5" />
-                    {m.digital_roster_change_decoder()}
-                  </button>
-
-                  <!-- Delete button -->
-                  <button
-                    type="button"
-                    class="rounded p-1 text-zinc-600 transition-colors hover:bg-red-950/50 hover:text-red-400"
-                    onclick={() => onDelete?.(stock)}
-                    aria-label={m.common_delete()}
-                  >
-                    <Trash2 class="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    </div>
-  {/if}
+              {:else}
+                {@const label =
+                  group.id === 'ready'
+                    ? m.digital_roster_install_decoder()
+                    : m.digital_roster_set_address()}
+                <Button
+                  variant="outline"
+                  class="h-11 md:h-9"
+                  aria-label={`${label}: ${vehicle.title}`}
+                  onclick={() => onSetUp(vehicle)}
+                >
+                  <Cpu size={18} aria-hidden="true" />
+                  <span class="hidden @xl:inline">{label}</span>
+                </Button>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    {/each}
+  </table>
 </div>

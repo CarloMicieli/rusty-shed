@@ -4,6 +4,17 @@ use crate::dcc_inventory::infrastructure::entities::{
     DecoderRow, DigitalRollingStockRow, EnrichedRow, InstallableRow, SummaryRow,
 };
 
+/// Condition on `collection_items ci` that keeps the models the user has at home:
+/// not sold or removed, and not a preorder that has yet to arrive.
+///
+/// The SQL counterpart of `CollectionItemView::is_owned`.
+const OWNED_ITEM: &str = "ci.removed_date IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM purchase_infos pi
+              WHERE pi.collection_item_id = ci.id
+                AND pi.purchase_type IN ('PREORDER', 'SOLD')
+          )";
+
 async fn ensure_owned_rolling_stock_exists(
     executor: &mut sqlx::SqliteConnection,
     owned_rolling_stock_id: &str,
@@ -33,12 +44,12 @@ pub async fn find_digital_rolling_stock_by_id(
 ) -> Result<Option<DigitalRollingStockRow>, sqlx::Error> {
     let sql = r#"
         SELECT
-            REPLACE(ors.id, 'trn:owned-rolling-stock:', 'trn:digital-rolling-stock:') AS id,
+            ors.id,
             ors.id AS owned_rolling_stock_id,
             ors.dcc_address,
             ors.installed_decoder_id
         FROM owned_rolling_stocks ors
-        WHERE ors.id = REPLACE(?1, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:')
+        WHERE ors.id = ?1
           AND ors.dcc_address IS NOT NULL
         LIMIT 1
     "#;
@@ -91,7 +102,7 @@ pub async fn update_digital_rolling_stock_decoder(
     let sql = r#"
         UPDATE owned_rolling_stocks
         SET installed_decoder_id = ?1
-        WHERE id = REPLACE(?2, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:')
+        WHERE id = ?2
     "#;
 
     sqlx::query(sql)
@@ -100,10 +111,7 @@ pub async fn update_digital_rolling_stock_decoder(
         .execute(&mut *executor)
         .await?;
 
-    let owned_id = id
-        .as_ref()
-        .replace("trn:digital-rolling-stock:", "trn:owned-rolling-stock:");
-    ensure_owned_rolling_stock_exists(executor, &owned_id).await?;
+    ensure_owned_rolling_stock_exists(executor, id.as_ref()).await?;
 
     Ok(())
 }
@@ -120,7 +128,7 @@ pub async fn update_digital_rolling_stock_address(
     let sql = r#"
         UPDATE owned_rolling_stocks
         SET dcc_address = ?1
-        WHERE id = REPLACE(?2, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:')
+        WHERE id = ?2
     "#;
 
     sqlx::query(sql)
@@ -129,26 +137,47 @@ pub async fn update_digital_rolling_stock_address(
         .execute(&mut *executor)
         .await?;
 
-    let owned_id = id
-        .as_ref()
-        .replace("trn:digital-rolling-stock:", "trn:owned-rolling-stock:");
-    ensure_owned_rolling_stock_exists(executor, &owned_id).await?;
+    ensure_owned_rolling_stock_exists(executor, id.as_ref()).await?;
+
+    Ok(())
+}
+
+/// Clear the decoder and the DCC address of a digital rolling stock row.
+///
+/// # Errors
+/// Propagates any [`sqlx::Error`] from the underlying query.
+pub async fn clear_digital_rolling_stock(
+    executor: &mut sqlx::SqliteConnection,
+    id: &DigitalRollingStockId,
+) -> Result<(), sqlx::Error> {
+    let sql = r#"
+        UPDATE owned_rolling_stocks
+        SET dcc_address = NULL,
+            installed_decoder_id = NULL
+        WHERE id = ?1
+    "#;
+
+    sqlx::query(sql).bind(id).execute(&mut *executor).await?;
+
+    ensure_owned_rolling_stock_exists(executor, id.as_ref()).await?;
 
     Ok(())
 }
 
 /// Run the enriched JOIN query that backs the `DigitalRollingStockView` list.
 ///
-/// Excludes `FUNCTION`-type decoders and orders by `dcc_address ASC`.
+/// Lists the vehicles the user has at home that have both a decoder and an
+/// address. Excludes `FUNCTION`-type decoders and orders by `dcc_address ASC`.
 ///
 /// # Errors
 /// Propagates any [`sqlx::Error`] from the underlying query.
 pub async fn find_all_digital_rolling_stocks_view(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<Vec<EnrichedRow>, sqlx::Error> {
-    let sql = r#"
+    let sql = format!(
+        r#"
         SELECT
-            REPLACE(ors.id, 'trn:owned-rolling-stock:', 'trn:digital-rolling-stock:') AS id,
+            ors.id,
             ors.id AS owned_rolling_stock_id,
             ors.dcc_address,
             d.id AS decoder_id,
@@ -160,21 +189,29 @@ pub async fn find_all_digital_rolling_stocks_view(
             rs.category,
             rs.road_number,
             rs.series_code,
-            rs.series AS description,
+            t.description,
             rc.name AS railway_company_name,
             rm.scale,
-            rm.power_method
+            rm.power_method,
+            ci.id AS collection_item_id,
+            ci.railway_model_id
         FROM owned_rolling_stocks ors
         JOIN decoders d ON ors.installed_decoder_id = d.id
         LEFT JOIN manufacturers m ON d.manufacturer_id = m.id
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
         LEFT JOIN railway_companies rc ON rs.railway_company_id = rc.id
-        LEFT JOIN railway_models rm ON rs.railway_model_id = rm.id
+        JOIN collection_items ci ON ors.collection_item_id = ci.id
+        LEFT JOIN railway_models rm ON ci.railway_model_id = rm.id
+        LEFT JOIN railway_model_translations t
+               ON t.railway_model_id = rm.id AND t.language_code = 'en'
         WHERE d.decoder_type != 'FUNCTION'
+          AND ors.dcc_address IS NOT NULL
+          AND {OWNED_ITEM}
         ORDER BY ors.dcc_address ASC
-    "#;
+    "#
+    );
 
-    sqlx::query_as::<_, EnrichedRow>(sql)
+    sqlx::query_as::<_, EnrichedRow>(sqlx::AssertSqlSafe(sql))
         .fetch_all(executor)
         .await
 }
@@ -186,7 +223,8 @@ pub async fn find_all_digital_rolling_stocks_view(
 pub async fn get_digital_summary(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<SummaryRow, sqlx::Error> {
-    let sql = r#"
+    let sql = format!(
+        r#"
         SELECT
             COALESCE(SUM(CASE WHEN rs.is_dummy = 0 OR rs.is_dummy IS NULL THEN 1 ELSE 0 END), 0) as total_non_dummy,
             COALESCE(SUM(
@@ -204,16 +242,19 @@ pub async fn get_digital_summary(
         FROM owned_rolling_stocks ors
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
         JOIN collection_items ci ON ors.collection_item_id = ci.id
-        WHERE ci.removed_date IS NULL
-    "#;
+        WHERE {OWNED_ITEM}
+    "#
+    );
 
-    sqlx::query_as::<_, SummaryRow>(sql)
+    sqlx::query_as::<_, SummaryRow>(sqlx::AssertSqlSafe(sql))
         .fetch_one(executor)
         .await
 }
 
 /// Check whether a DCC address is already assigned, optionally excluding one
 /// record by its ID (used when updating an existing entry).
+///
+/// Models that were sold or removed no longer hold on to their address.
 ///
 /// Returns the [`DigitalRollingStockId`] of the conflicting row, or `None` if
 /// the address is free.
@@ -226,10 +267,12 @@ pub async fn check_address_exists(
     exclude_id: Option<&DigitalRollingStockId>,
 ) -> Result<Option<DigitalRollingStockId>, sqlx::Error> {
     let sql = r#"
-        SELECT REPLACE(id, 'trn:owned-rolling-stock:', 'trn:digital-rolling-stock:') AS id
-        FROM owned_rolling_stocks
-        WHERE dcc_address = ?1
-        AND id != COALESCE(REPLACE(?2, 'trn:digital-rolling-stock:', 'trn:owned-rolling-stock:'), '')
+        SELECT ors.id
+        FROM owned_rolling_stocks ors
+        JOIN collection_items ci ON ors.collection_item_id = ci.id
+        WHERE ors.dcc_address = ?1
+        AND ors.id != ?2
+        AND ci.removed_date IS NULL
         LIMIT 1
     "#;
 
@@ -246,32 +289,44 @@ pub async fn check_address_exists(
 
 /// Query rolling stocks that are eligible for DCC decoder installation.
 ///
-/// Excludes dummy models and already-removed collection items.
+/// Excludes dummy models, removed collection items and preorders.
 ///
 /// # Errors
 /// Propagates any [`sqlx::Error`] from the underlying query.
 pub async fn find_installable_rolling_stocks(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<Vec<InstallableRow>, sqlx::Error> {
-    let sql = r#"
+    let sql = format!(
+        r#"
         SELECT
             ors.id AS owned_rolling_stock_id,
             rs.category,
             rs.road_number,
             rs.series_code,
             rc.name AS railway_company_name,
-            CASE WHEN ors.installed_decoder_id IS NOT NULL THEN 1 ELSE 0 END AS has_decoder,
-            rs.dcc_interface
+            CASE
+                WHEN ors.dcc_address IS NOT NULL AND d.decoder_type != 'FUNCTION' THEN 1
+                ELSE 0
+            END AS has_decoder,
+            rs.dcc_interface,
+            rs.control,
+            t.description,
+            ci.id AS collection_item_id,
+            ci.railway_model_id
         FROM owned_rolling_stocks ors
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
         LEFT JOIN railway_companies rc ON rs.railway_company_id = rc.id
+        LEFT JOIN decoders d ON ors.installed_decoder_id = d.id
         JOIN collection_items ci ON ors.collection_item_id = ci.id
-        WHERE ci.removed_date IS NULL
+        LEFT JOIN railway_model_translations t
+               ON t.railway_model_id = ci.railway_model_id AND t.language_code = 'en'
+        WHERE {OWNED_ITEM}
         AND (rs.is_dummy = 0 OR rs.is_dummy IS NULL)
         ORDER BY rs.road_number ASC, ors.id ASC
-    "#;
+    "#
+    );
 
-    sqlx::query_as::<_, InstallableRow>(sql)
+    sqlx::query_as::<_, InstallableRow>(sqlx::AssertSqlSafe(sql))
         .fetch_all(executor)
         .await
 }

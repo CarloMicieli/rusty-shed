@@ -6,6 +6,7 @@ use crate::core::domain::validation::ValidationContext;
 use crate::dcc_inventory::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_inventory::application::change_decoder::ChangeDecoderInput;
 use crate::dcc_inventory::application::new_digital_rolling_stock::NewDigitalRollingStockInput;
+use crate::dcc_inventory::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_inventory::domain::{
     DccAddress, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
@@ -75,6 +76,15 @@ pub struct ChangeDccAddressArgs {
 pub struct ChangeDecoderArgs {
     pub id: String,
     pub decoder_id: String,
+}
+
+/// Arguments for removing a decoder.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveDecoderArgs {
+    /// The digital rolling stock id.
+    pub id: String,
 }
 
 /// Arguments for checking DCC address duplicates.
@@ -165,6 +175,26 @@ impl TryFrom<ChangeDecoderArgs> for ChangeDecoderInput {
         };
 
         Ok(ChangeDecoderInput { id, decoder_id })
+    }
+}
+
+impl TryFrom<RemoveDecoderArgs> for RemoveDecoderInput {
+    type Error = DomainError;
+
+    fn try_from(input: RemoveDecoderArgs) -> Result<Self, Self::Error> {
+        let mut ctx = ValidationContext::default();
+
+        let id = ctx.validate_try_from::<DigitalRollingStockId>("id", input.id);
+
+        ctx.finish()?;
+
+        let Some(id) = id else {
+            return Err(DomainError::validation(
+                "decoder removal input is incomplete after validation",
+            ));
+        };
+
+        Ok(RemoveDecoderInput { id })
     }
 }
 
