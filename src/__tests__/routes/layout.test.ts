@@ -123,27 +123,12 @@ vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
   getDashboardContext: vi.fn(() => ({}))
 }));
 
-const { mockBudgetState, mockFinanceState } = vi.hoisted(() => ({
-  mockBudgetState: {
-    hasConfig: false,
-    load: vi.fn().mockResolvedValue(undefined),
-    loadMonthlyRecords: vi.fn().mockResolvedValue(undefined)
-  },
+const { mockFinanceState } = vi.hoisted(() => ({
   mockFinanceState: {
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     startListening: vi.fn().mockResolvedValue(undefined),
     stopListening: vi.fn()
   }
-}));
-
-vi.mock('$lib/features/budget/services/BudgetService.svelte', () => ({
-  createBudgetService: vi.fn(() => ({})),
-  getBudgetService: vi.fn(() => ({}))
-}));
-
-vi.mock('$lib/features/budget/BudgetState.svelte', () => ({
-  createBudgetState: vi.fn(() => mockBudgetState),
-  getBudgetState: vi.fn(() => mockBudgetState)
 }));
 
 vi.mock('$lib/state/finance.svelte', () => ({
@@ -219,9 +204,6 @@ describe('routes/+layout.svelte', () => {
     // Remove any leftover #app-loading nodes
     document.getElementById('app-loading')?.remove();
 
-    mockBudgetState.load = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.loadMonthlyRecords = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.hasConfig = false;
     mockFinanceState.ensureLoaded = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.startListening = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.stopListening = vi.fn();
@@ -310,28 +292,12 @@ describe('routes/+layout.svelte', () => {
     await waitFor(() => expect(settingsState.initialize).toHaveBeenCalled(), { timeout: 2000 });
   });
 
-  it('hydrates finance and budget state during successful startup', async () => {
+  it('hydrates finance state during successful startup', async () => {
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
 
     await waitFor(() => {
       expect(mockFinanceState.ensureLoaded).toHaveBeenCalledTimes(1);
-      expect(mockBudgetState.load).toHaveBeenCalledTimes(1);
-      expect(mockBudgetState.loadMonthlyRecords).not.toHaveBeenCalled();
-    });
-  });
-
-  it('loads finance year records on startup when budget config exists', async () => {
-    mockBudgetState.hasConfig = true;
-    const currentYear = new Date().getFullYear();
-    const storedYear = String(currentYear - 1);
-    window.localStorage.setItem('finance:selected-year', storedYear);
-
-    mockSuccessfulStartup();
-    render(Layout, { children: createChildrenSnippet() });
-
-    await waitFor(() => {
-      expect(mockBudgetState.loadMonthlyRecords).toHaveBeenCalledWith(Number(storedYear));
     });
   });
 

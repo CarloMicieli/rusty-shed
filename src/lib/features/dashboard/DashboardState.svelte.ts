@@ -91,10 +91,10 @@ export class DashboardState {
   }
 
   /**
-   * Loads budget dashboard data
+   * Loads budget dashboard data, which changes with every purchase
    */
   async loadBudget() {
-    await financeState.ensureLoaded();
+    await financeState.refresh();
   }
 
   /**

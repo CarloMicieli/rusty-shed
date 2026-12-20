@@ -22,8 +22,6 @@
     createDashboardState,
     setDashboardContext
   } from '$lib/features/dashboard/DashboardState.svelte';
-  import { createBudgetState } from '$lib/features/budget/BudgetState.svelte';
-  import { createBudgetService } from '$lib/features/budget/services/BudgetService.svelte';
   import { createDepotState, setDepotContext } from '$lib/features/depot/DepotState.svelte';
   import { TrackInventoryService, setTrackInventoryContext } from '$lib/features/track-inventory';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -88,8 +86,6 @@
   // Create and provide contexts
   const wishlistState = createWishlistState();
   const dashboardState = createDashboardState();
-  const budgetService = createBudgetService();
-  const budgetState = createBudgetState(budgetService);
   const depotState = createDepotState();
   const trackInventoryService = new TrackInventoryService();
 
@@ -97,8 +93,6 @@
   setDashboardContext(dashboardState);
   setDepotContext(depotState);
   setTrackInventoryContext(trackInventoryService);
-
-  const FINANCE_SELECTED_YEAR_STORAGE_KEY = 'finance:selected-year';
 
   type TauriAwareWindow = Window & {
     __TAURI_INTERNALS__?: unknown;
@@ -126,20 +120,6 @@
     }
 
     return false;
-  }
-
-  function getInitialFinanceYear(): number {
-    const currentYear = new Date().getFullYear();
-    const validYears = Array.from({ length: 5 }, (_, i) => currentYear - i);
-
-    try {
-      const storedYear = window.localStorage.getItem(FINANCE_SELECTED_YEAR_STORAGE_KEY);
-      const parsedYear = Number(storedYear);
-      return validYears.includes(parsedYear) ? parsedYear : currentYear;
-    } catch (error) {
-      log.warn(`Failed to read Finance selected year: ${String(error)}`);
-      return currentYear;
-    }
   }
 
   // Manage Tauri event listeners and finance state subscription using $effect
@@ -241,18 +221,12 @@
           throw new Error(message);
         }
 
-        const initialFinanceYear = getInitialFinanceYear();
         await Promise.all([
           dashboardState.load(),
           collectionState.fetchCollection(),
           wishlistState.fetchWishlists(),
           financeState.ensureLoaded()
         ]);
-
-        await budgetState.load();
-        if (budgetState.hasConfig) {
-          await budgetState.loadMonthlyRecords(initialFinanceYear);
-        }
       } catch (err) {
         log.error(`Startup failed: ${String(err)}`);
         // Capture the error to show in the UI.
@@ -311,17 +285,11 @@
           throw new Error(message);
         }
 
-        const initialFinanceYear = getInitialFinanceYear();
         await Promise.all([
           collectionState.fetchCollection(),
           wishlistState.fetchWishlists(),
           financeState.ensureLoaded()
         ]);
-
-        await budgetState.load();
-        if (budgetState.hasConfig) {
-          await budgetState.loadMonthlyRecords(initialFinanceYear);
-        }
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);
       } finally {

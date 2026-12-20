@@ -15,9 +15,9 @@ This document provides a structural audit and component mapping for all "Page" c
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
       _Summary:_ Renders the dashboard's main header.
-    - **DashboardCharts**  
-      _Location:_ src/lib/features/dashboard/DashboardCharts.svelte  
-      _Summary:_ Visualizes dashboard data (charts/graphs).
+    - **SpendingChart**  
+      _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
+      _Summary:_ The spending of each month of this year, linking to Finance.
 
 ---
 
@@ -58,20 +58,20 @@ This document provides a structural audit and component mapping for all "Page" c
 
 - **Finance Page**
   - **Location:** src/routes/finance/+page.svelte
-  - **Summary:** Budget tracking and configuration.
+  - **Summary:** Shows what is left of the hobby budget this month and this year, with the spending of each month. Without a budget, only the spending of the current year.
   - **Children:**
-    - **GaugeStatCard**  
-      _Location:_ src/lib/components/GaugeStatCard.svelte  
-      _Summary:_ Visualizes budget stats.
-    - **BudgetConfigSheet**  
-      _Location:_ src/lib/features/budget/components/BudgetConfigSheet.svelte  
-      _Summary:_ Sheet/modal for configuring budget.
-    - **BudgetMonthRow**  
-      _Location:_ src/lib/features/budget/components/BudgetMonthRow.svelte  
-      _Summary:_ Displays monthly budget data.
-    - **ExtraBudgetModal**  
-      _Location:_ src/lib/features/budget/components/ExtraBudgetModal.svelte  
-      _Summary:_ Modal for adding extra budget.
+    - **BudgetTotalCard**  
+      _Summary:_ What is left of, or over, the budget of a month or a year.
+    - **MonthTable**  
+      _Summary:_ The months of a year, with what was spent, available and left.
+    - **ExtraBudgetList**  
+      _Summary:_ Money added to the budget of single months.
+    - **BudgetDrawer**  
+      _Summary:_ Sets up or edits the monthly or yearly budget.
+    - **ExtraBudgetDrawer**  
+      _Summary:_ Adds money to the budget of one month.
+    - **EmptyState**  
+      _(All above, except EmptyState, are under the budget feature.)_
 
 ---
 
