@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackTypeLabel } from '../utils/track-items';
   import * as m from '$lib/paraglide/messages';
   import Ruler from '@lucide/svelte/icons/ruler';
   import Compass from '@lucide/svelte/icons/compass';
@@ -43,21 +44,6 @@
   const manufacturerOptions = $derived(
     manufacturers.map((mfr) => ({ value: mfr.id, label: mfr.name }))
   );
-
-  function trackTypeLabel(type: TrackType): string {
-    switch (type) {
-      case 'STRAIGHT':
-        return m.enum_track_type_straight();
-      case 'CURVE':
-        return m.enum_track_type_curve();
-      case 'TURNOUT':
-        return m.enum_track_type_turnout();
-      case 'FLEX_TRACK':
-        return m.enum_track_type_flex_track();
-      default:
-        return type;
-    }
-  }
 
   function trackCodeLabel(code: TrackCode): string {
     switch (code) {
@@ -107,7 +93,7 @@
     <!-- Manufacturer -->
     <FormSelect
       id="manufacturer-select"
-      label="{m.track_product_field_manufacturer()} *"
+      label={m.track_product_field_manufacturer()}
       options={manufacturerOptions}
       bind:value={manufacturerId}
       placeholder={m.wishlist_modal_manufacturer_placeholder()}
@@ -117,7 +103,7 @@
 
     <!-- Product Code -->
     <div class="space-y-2">
-      <label for="product-code-input" class="text-xs text-zinc-400">
+      <label for="product-code-input" class="text-xs text-muted-foreground">
         {m.track_product_field_product_code()} *
       </label>
       <Input
@@ -126,7 +112,7 @@
         disabled={submitting}
         required
         placeholder={m.wishlist_modal_product_code_placeholder()}
-        class="h-12 rounded-xl border-white/10 bg-zinc-950 text-zinc-100 focus:border-white/20 focus:ring-0"
+        class="h-12 rounded-xl border-border bg-background text-foreground focus:border-border focus:ring-0"
       />
     </div>
   </div>
@@ -135,9 +121,9 @@
   <div class="space-y-2">
     <label
       for="track-description-input"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
-      {m.track_product_field_description()}
+      {m.track_product_field_description()} *
     </label>
     <Input
       id="track-description-input"
@@ -145,7 +131,7 @@
       disabled={submitting}
       required
       placeholder={m.track_product_field_description_placeholder()}
-      class="h-12 rounded-xl border-white/10 bg-zinc-950 text-zinc-100 focus:border-white/20 focus:ring-0"
+      class="h-12 rounded-xl border-border bg-background text-foreground focus:border-border focus:ring-0"
     />
   </div>
 
@@ -175,7 +161,7 @@
     <!-- Length -->
     <div class="space-y-2">
       <label
-        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
         <Ruler size={10} />
         {m.track_product_field_length_mm()}
@@ -186,14 +172,14 @@
         bind:value={length}
         disabled={submitting}
         placeholder={m.placeholder_amount()}
-        class="h-12 rounded-xl border-white/10 bg-zinc-950 font-mono text-zinc-100 placeholder:text-zinc-700"
+        class="h-12 rounded-xl border-border bg-background font-mono text-foreground placeholder:text-muted-foreground"
       />
     </div>
 
     <!-- Radius -->
     <div class="space-y-2">
       <label
-        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
         <Compass size={10} />
         {m.track_product_field_radius_mm()}
@@ -204,7 +190,7 @@
         bind:value={radius}
         disabled={submitting}
         placeholder={m.placeholder_amount()}
-        class="h-12 rounded-xl border-white/10 bg-zinc-950 font-mono text-zinc-100 placeholder:text-zinc-700"
+        class="h-12 rounded-xl border-border bg-background font-mono text-foreground placeholder:text-muted-foreground"
       />
     </div>
 
@@ -219,7 +205,7 @@
             class="peer absolute h-6 w-6 cursor-pointer rounded-lg opacity-0"
           />
           <div
-            class="h-6 w-6 rounded-lg border-2 border-white/10 bg-zinc-900 transition-all peer-checked:border-amber-500 peer-checked:bg-amber-500"
+            class="h-6 w-6 rounded-lg border-2 border-border bg-background transition-all peer-checked:border-primary peer-checked:bg-primary"
           ></div>
           <X
             size={14}
@@ -227,7 +213,7 @@
           />
         </div>
         <span
-          class="text-[10px] font-bold tracking-widest text-zinc-500 uppercase transition-colors group-hover:text-zinc-300"
+          class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase transition-colors group-hover:text-foreground"
           >{m.track_product_field_with_roadbed()}</span
         >
       </label>
@@ -236,7 +222,7 @@
 
   {#if error}
     <div
-      class="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-xs font-bold tracking-widest text-red-500 uppercase"
+      class="rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-xs font-bold tracking-widest text-destructive uppercase"
     >
       {m.track_product_error_prefix()}: {error}
     </div>

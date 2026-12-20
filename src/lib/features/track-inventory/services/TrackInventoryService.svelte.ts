@@ -28,8 +28,8 @@ export class TrackInventoryService {
   /**
    * Fetch a single track inventory by ID
    */
-  async fetchInventory(id: string): Promise<TrackInventoryView> {
-    return await commands.getTrackInventory(id);
+  async fetchInventory(id: string, lang: Language): Promise<TrackInventoryView> {
+    return await commands.getTrackInventory(id, lang);
   }
 
   /**

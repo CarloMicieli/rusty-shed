@@ -72,9 +72,12 @@ pub trait TrackInventoryRepository: Send + Sync {
     async fn find_all_summaries(&mut self) -> Result<Vec<TrackInventoryListItem>, DomainError>;
 
     /// Return a fully-populated view for a single inventory, or `None` if not found.
+    ///
+    /// Track descriptions are in `lang`, or in English when they have no such translation.
     async fn find_view_by_id(
         &mut self,
         id: &TrackInventoryId,
+        lang: Language,
     ) -> Result<Option<TrackInventoryView>, DomainError>;
 }
 

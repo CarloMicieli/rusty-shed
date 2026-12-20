@@ -4,8 +4,8 @@
 </script>
 
 <div class="flex flex-col items-center justify-center gap-4 py-20">
-  <Loader2 size={32} class="animate-spin text-amber-500" />
-  <p class="text-sm font-bold tracking-widest text-zinc-500 uppercase">
+  <Loader2 size={32} class="animate-spin text-primary" />
+  <p class="text-sm font-bold tracking-widest text-muted-foreground uppercase">
     {m.track_purchase_loading()}
   </p>
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages';
+  import * as Dialog from '$lib/components/ui/dialog';
   import X from '@lucide/svelte/icons/x';
   import Settings2 from '@lucide/svelte/icons/settings-2';
 
@@ -11,20 +12,22 @@
   let { onClose, disabled = false }: Props = $props();
 </script>
 
-<div class="flex items-center justify-between border-b border-white/5 bg-zinc-950/30 p-6">
+<div class="flex items-center justify-between border-b border-border bg-background p-6">
   <div class="flex items-center gap-3">
     <div
-      class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/5 bg-zinc-900 text-zinc-400"
+      class="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground"
     >
       <Settings2 size={20} />
     </div>
-    <h2 id="create-product-title" class="text-xl font-bold tracking-tight text-zinc-100 uppercase">
+    <Dialog.Title class="text-xl font-bold tracking-tight text-foreground uppercase">
       {m.track_product_dialog_title()}
-    </h2>
+    </Dialog.Title>
   </div>
   <button
+    type="button"
+    aria-label={m.dialog_close_button()}
     onclick={onClose}
-    class="rounded-lg p-2 text-zinc-500 transition-colors hover:bg-white/5 hover:text-white"
+    class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     {disabled}
   >
     <X size={20} />

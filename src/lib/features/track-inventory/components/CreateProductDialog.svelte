@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as m from '$lib/paraglide/messages';
+  import * as Dialog from '$lib/components/ui/dialog';
   import type { ManufacturerId, TrackType, TrackCode } from '$lib/bindings';
   import { getTrackInventoryContext } from '../services/TrackInventoryService.svelte';
   import ProductFormFields from './ProductFormFields.svelte';
@@ -51,15 +53,15 @@
     e.preventDefault();
 
     if (!manufacturerId) {
-      error = 'Manufacturer is required';
+      error = m.track_product_validation_manufacturer();
       return;
     }
     if (!productCode.trim()) {
-      error = 'Product code is required';
+      error = m.track_product_validation_code();
       return;
     }
     if (!description.trim()) {
-      error = 'Description is required';
+      error = m.track_product_validation_name();
       return;
     }
 
@@ -84,7 +86,7 @@
       onProductCreated?.(productId);
     } catch (err) {
       console.error('Failed to create product:', err);
-      error = err instanceof Error ? err.message : 'Failed to create product';
+      error = err instanceof Error ? err.message : m.track_product_toast_error();
     } finally {
       submitting = false;
     }
@@ -102,52 +104,38 @@
     }
   });
 
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) handleClose();
+  // The drawer behind listens on the window too: without this, Escape would also close it
+  function handleEscape(e: KeyboardEvent) {
+    if (!open || e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    handleClose();
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydowncapture={handleEscape} />
 
-{#if open}
-  <!-- Overlay -->
-  <div
-    class="fixed inset-0 z-[110] bg-black/90 backdrop-blur-xl transition-all duration-300"
-    onclick={handleClose}
-    aria-hidden="true"
-  ></div>
-
-  <!-- Dialog -->
-  <div
-    class="fixed top-1/2 left-1/2 z-[111] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 p-4"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="create-product-title"
+<Dialog.Root bind:open={() => open, (next) => !next && handleClose()}>
+  <Dialog.Content
+    class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+    showCloseButton={false}
   >
-    <div
-      class="flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-layout-surface shadow-2xl"
-    >
-      <ProductDialogHeader onClose={handleClose} disabled={submitting} />
-
-      <div class="p-8">
-        <form onsubmit={handleSubmit} class="space-y-8">
-          <ProductFormFields
-            bind:manufacturerId
-            bind:productCode
-            bind:description
-            bind:trackType
-            bind:trackCode
-            bind:withRoadbed
-            bind:length
-            bind:radius
-            {submitting}
-            {error}
-            {manufacturers}
-          />
-
-          <ProductActionFooter onCancel={handleClose} onSubmit={handleSubmit} {submitting} />
-        </form>
-      </div>
-    </div>
-  </div>
-{/if}
+    <ProductDialogHeader onClose={handleClose} disabled={submitting} />
+    <form onsubmit={handleSubmit} class="space-y-8 overflow-y-auto p-4 md:p-8">
+      <ProductFormFields
+        bind:manufacturerId
+        bind:productCode
+        bind:description
+        bind:trackType
+        bind:trackCode
+        bind:withRoadbed
+        bind:length
+        bind:radius
+        {submitting}
+        {error}
+        {manufacturers}
+      />
+      <ProductActionFooter onCancel={handleClose} onSubmit={handleSubmit} {submitting} />
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

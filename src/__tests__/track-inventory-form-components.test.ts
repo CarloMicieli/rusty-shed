@@ -161,7 +161,7 @@ describe('ProductFormFields', () => {
     });
 
     expect(screen.getByLabelText('track_product_field_product_code *')).toHaveValue('6110');
-    expect(screen.getByLabelText('track_product_field_description')).toHaveValue('Curved section');
+    expect(screen.getByLabelText(/^track_product_field_description/)).toHaveValue('Curved section');
     expect(screen.getByText(/track_product_field_track_type/)).toBeInTheDocument();
     expect(screen.getByText(/track_product_field_track_code/)).toBeInTheDocument();
   });
@@ -178,7 +178,7 @@ describe('ProductFormFields', () => {
     });
 
     const productCodeInput = screen.getByLabelText('track_product_field_product_code *');
-    const descriptionInput = screen.getByLabelText('track_product_field_description');
+    const descriptionInput = screen.getByLabelText(/^track_product_field_description/);
     const numberInputs = container.querySelectorAll('input[type="number"]');
     const roadbedCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
 
@@ -204,7 +204,7 @@ describe('ProductFormFields', () => {
     });
 
     expect(screen.getByLabelText('track_product_field_product_code *')).toBeDisabled();
-    expect(screen.getByLabelText('track_product_field_description')).toBeDisabled();
+    expect(screen.getByLabelText(/^track_product_field_description/)).toBeDisabled();
     expect(container.querySelector('input[type="checkbox"]')).toBeDisabled();
     expect(
       screen.getByText(/track_product_error_prefix: Duplicate product code/)

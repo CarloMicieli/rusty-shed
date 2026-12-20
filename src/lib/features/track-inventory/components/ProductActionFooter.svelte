@@ -16,7 +16,7 @@
   <Button
     type="button"
     onclick={onCancel}
-    class="px-8 text-zinc-500 hover:bg-transparent hover:text-white"
+    class="px-8 text-muted-foreground hover:bg-transparent hover:text-foreground"
     variant="ghost"
     disabled={submitting}
   >
@@ -31,7 +31,7 @@
   >
     {#if submitting}
       <Loader2 size={18} class="mr-2 animate-spin" />
-      <span>Publishing...</span>
+      <span>{m.track_product_creating()}</span>
     {:else}
       {m.track_product_submit()}
     {/if}

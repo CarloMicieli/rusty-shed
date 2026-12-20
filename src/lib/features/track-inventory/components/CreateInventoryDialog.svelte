@@ -57,7 +57,7 @@
       resetForm();
     } catch (err) {
       console.error('Failed to create inventory:', err);
-      error = err instanceof Error ? err.message : 'Failed to create inventory';
+      error = err instanceof Error ? err.message : m.track_inventory_create_toast_error();
     } finally {
       submitting = false;
     }
