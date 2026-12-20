@@ -182,6 +182,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::update_wishlist_item,
             maintenance_command_handlers::get_maintenance_dashboard,
             maintenance_command_handlers::get_maintenance_card,
+            maintenance_command_handlers::get_maintenance_cards,
             maintenance_command_handlers::get_collection_item_maintenance,
             maintenance_command_handlers::add_maintenance_event,
             maintenance_command_handlers::add_maintenance_card,

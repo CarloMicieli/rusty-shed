@@ -90,6 +90,9 @@ impl MaintenanceCard {
 
     /// Record a maintenance activity: update state and emit an event.
     ///
+    /// A service performed on or after the scheduled date fulfils it, so that date is cleared.
+    /// A later scheduled date still stands.
+    ///
     /// # Arguments
     /// - `id`: Unique identifier for the maintenance event.
     /// - `date_performed`: Date when the maintenance was performed.
@@ -102,7 +105,11 @@ impl MaintenanceCard {
         maintenance_type: Option<MaintenanceType>,
         notes: Option<String>,
     ) {
-        self.last_maintenance_date = Some(date_performed);
+        // Services can be logged out of order: an older one must not replace a newer date
+        self.last_maintenance_date = self.last_maintenance_date.max(Some(date_performed));
+        self.next_maintenance_date = self
+            .next_maintenance_date
+            .filter(|scheduled| *scheduled > date_performed);
 
         let evt = MaintenanceCardEvent::MaintenanceRecorded {
             id,
@@ -129,5 +136,43 @@ impl MaintenanceCard {
     /// Take pending events and clear the list.
     pub fn take_events(&mut self) -> Vec<MaintenanceCardEvent> {
         std::mem::take(&mut self.pending_events)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    fn date(value: &str) -> NaiveDate {
+        value.parse().expect("valid date")
+    }
+
+    #[rstest]
+    #[case::overdue("2026-01-10", None)]
+    #[case::on_the_day("2026-01-01", None)]
+    #[case::before_the_date("2025-06-01", Some("2026-01-01"))]
+    fn recording_a_service_clears_only_the_date_it_fulfils(
+        #[case] performed: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut card = MaintenanceCard::from_id(Uuid::new_v4());
+        card.schedule_next_maintenance(date("2026-01-01"));
+
+        card.record_maintenance(Uuid::new_v4(), date(performed), None, None);
+
+        assert_eq!(card.next_maintenance_date, expected.map(date));
+    }
+
+    #[test]
+    fn recording_an_older_service_keeps_the_latest_date() {
+        let mut card = MaintenanceCard::from_id(Uuid::new_v4());
+
+        card.record_maintenance(Uuid::new_v4(), date("2026-01-01"), None, None);
+        card.record_maintenance(Uuid::new_v4(), date("2025-01-01"), None, None);
+        assert_eq!(card.last_maintenance_date, Some(date("2026-01-01")));
+
+        card.record_maintenance(Uuid::new_v4(), date("2026-02-01"), None, None);
+        assert_eq!(card.last_maintenance_date, Some(date("2026-02-01")));
     }
 }

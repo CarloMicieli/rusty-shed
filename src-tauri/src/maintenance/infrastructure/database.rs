@@ -173,7 +173,9 @@ pub async fn insert_maintenance_event(
     Ok(())
 }
 
-/// Set `last_maintenance_date` on a maintenance card and bump `updated_at`.
+/// Move `last_maintenance_date` forward to the given date and bump `updated_at`.
+///
+/// A later date already on the card is kept, so services can be logged out of order.
 ///
 /// # Parameters
 /// - `date_performed` — Formatted as `YYYY-MM-DD`
@@ -185,7 +187,7 @@ pub async fn update_maintenance_card_last_date(
 ) -> Result<(), sqlx::Error> {
     let sql = r#"UPDATE maintenance_cards
         SET
-            last_maintenance_date = ?,
+            last_maintenance_date = MAX(COALESCE(last_maintenance_date, ''), ?),
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?"#;
 
@@ -368,6 +370,34 @@ pub async fn find_due_maintenance_card_views(
            mc.next_maintenance_date IS NULL
            AND mc.last_maintenance_date IS NULL
        )"#;
+
+    sqlx::query_as::<_, MaintenanceCardWithDisplayInfoRow>(sql)
+        .fetch_all(executor)
+        .await
+}
+
+/// Fetch the [`MaintenanceCardWithDisplayInfoRow`]s of every card, whether due or not.
+///
+/// Ordered by next maintenance date, with unscheduled cards last.
+pub async fn find_all_maintenance_card_views(
+    executor: &mut SqliteConnection,
+) -> Result<Vec<MaintenanceCardWithDisplayInfoRow>, sqlx::Error> {
+    let sql = r#"SELECT
+        mc.id,
+        mc.owned_rolling_stock_id,
+        mc.last_maintenance_date,
+        mc.next_maintenance_date,
+        mfr.name            AS manufacturer_name,
+        rm.product_code     AS product_code,
+        rs.series_code      AS series_code,
+        rs.road_number      AS road_number,
+        rs.category         AS rolling_stock_category
+    FROM maintenance_cards mc
+    LEFT JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
+    LEFT JOIN rolling_stocks rs        ON ors.rolling_stock_id = rs.id
+    LEFT JOIN railway_models rm        ON rs.railway_model_id = rm.id
+    LEFT JOIN manufacturers mfr        ON rm.manufacturer_id = mfr.id
+    ORDER BY mc.next_maintenance_date IS NULL, mc.next_maintenance_date, mc.id"#;
 
     sqlx::query_as::<_, MaintenanceCardWithDisplayInfoRow>(sql)
         .fetch_all(executor)
