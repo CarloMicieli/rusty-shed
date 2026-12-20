@@ -32,9 +32,11 @@ impl GetDigitalRollingStocksUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{DccInterface, PowerMethod, RollingStockCategory};
+    use crate::catalog::domain::railway_model::{
+        DccInterface, PowerMethod, RailwayModelId, RollingStockCategory,
+    };
     use crate::catalog::domain::scale::Scale;
-    use crate::collecting::domain::OwnedRollingStockId;
+    use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::dcc_inventory::application::DigitalRollingStockView;
     use crate::dcc_inventory::domain::DigitalRollingStockId;
     use crate::dcc_inventory::domain::MockDigitalRollingStockRepository;
@@ -66,6 +68,8 @@ mod tests {
             road_number: Some("E.428.001".to_string()),
             series_code: Some("E.428".to_string()),
             description: Some("Test locomotive".to_string()),
+            collection_item_id: CollectionItemId::from(Uuid::new_v4()),
+            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:1").unwrap(),
         };
 
         mock.expect_find_all_digital_rolling_stocks()

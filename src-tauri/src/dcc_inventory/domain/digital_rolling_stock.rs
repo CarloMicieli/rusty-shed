@@ -88,6 +88,14 @@ impl DigitalRollingStock {
             .push(DigitalRollingStockEvent::DecoderChanged { decoder_id });
     }
 
+    /// Take the decoder out of the vehicle and emit an event.
+    ///
+    /// Once saved, the vehicle is no longer digital: its DCC address is free again.
+    pub fn remove_decoder(&mut self) {
+        self.pending_events
+            .push(DigitalRollingStockEvent::DecoderRemoved);
+    }
+
     /// Change the DCC address and emit an event.
     pub fn change_dcc_address(&mut self, new_address: DccAddress) {
         self.dcc_address = new_address;

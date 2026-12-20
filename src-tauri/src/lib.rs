@@ -210,6 +210,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             dcc_inventory_command_handlers::new_digital_rolling_stock,
             dcc_inventory_command_handlers::change_dcc_address,
             dcc_inventory_command_handlers::change_decoder,
+            dcc_inventory_command_handlers::remove_decoder,
             dcc_inventory_command_handlers::get_digital_rolling_stocks,
             dcc_inventory_command_handlers::get_digital_summary,
             dcc_inventory_command_handlers::get_decoders,

@@ -36,14 +36,6 @@ impl NewDigitalRollingStockUseCase {
     {
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
 
-        let dup = repo.check_address_exists(input.dcc_address, None).await?;
-        if dup.is_duplicate {
-            return Err(DomainError::conflict(format!(
-                "DCC address {} is already in use",
-                *input.dcc_address
-            )));
-        }
-
         let id = input
             .owned_rolling_stock_id
             .as_ref()
@@ -52,6 +44,17 @@ impl NewDigitalRollingStockUseCase {
             .and_then(|tail| Uuid::parse_str(tail).ok())
             .map(DigitalRollingStockId::from_uuid)
             .unwrap_or_else(|| id_provider.next_id());
+
+        // The vehicle may already use this address itself
+        let dup = repo
+            .check_address_exists(input.dcc_address, Some(id.clone()))
+            .await?;
+        if dup.is_duplicate {
+            return Err(DomainError::conflict(format!(
+                "DCC address {} is already in use",
+                *input.dcc_address
+            )));
+        }
 
         let drs = DigitalRollingStock::new(
             id.clone(),
