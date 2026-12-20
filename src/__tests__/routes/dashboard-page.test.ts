@@ -73,6 +73,12 @@ describe('routes/dashboard/+page.svelte', () => {
     expect(() => render(DashboardPageHarness)).not.toThrow();
   });
 
+  it('reloads the budget on every visit, as purchases change it', () => {
+    mockDashboardState.loadBudget.mockClear();
+    render(DashboardPageHarness);
+    expect(mockDashboardState.loadBudget).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a loading skeleton while isLoading is true', () => {
     mockDashboardState.isLoading = true;
     const { container } = render(DashboardPageHarness);

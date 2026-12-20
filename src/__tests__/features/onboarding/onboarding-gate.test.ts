@@ -60,11 +60,7 @@ vi.mock('$lib/stores/app.svelte', () => ({
   }
 }));
 
-const { mockBudgetState, mockFinanceState } = vi.hoisted(() => ({
-  mockBudgetState: {
-    load: vi.fn().mockResolvedValue(undefined),
-    loadMonthlyRecords: vi.fn().mockResolvedValue(undefined)
-  },
+const { mockFinanceState } = vi.hoisted(() => ({
   mockFinanceState: {
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     startListening: vi.fn().mockResolvedValue(undefined),
@@ -83,14 +79,6 @@ vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
 vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
   createDashboardState: vi.fn(() => ({})),
   setDashboardContext: vi.fn()
-}));
-
-vi.mock('$lib/features/budget/services/BudgetService.svelte', () => ({
-  createBudgetService: vi.fn(() => ({}))
-}));
-
-vi.mock('$lib/features/budget/BudgetState.svelte', () => ({
-  createBudgetState: vi.fn(() => mockBudgetState)
 }));
 
 vi.mock('$lib/state/finance.svelte', () => ({

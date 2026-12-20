@@ -1,258 +1,207 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
-// ── Mocks ────────────────────────────────────────────────────
+const commands = vi.hoisted(() => ({
+  getBudgetBootstrap: vi.fn(),
+  getExtraBudgets: vi.fn(),
+  setBudgetConfig: vi.fn(),
+  addExtraBudget: vi.fn(),
+  removeExtraBudget: vi.fn()
+}));
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const invoke = vi.hoisted(() => vi.fn());
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
-  );
+import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import FinancePage from '../../routes/finance/+page.svelte';
+import { makeBootstrap, makeConfig, makeExtra, makeRecord } from '../lib/features/budget/fixtures';
+
+const now = new Date();
+const year = now.getFullYear();
+const month = now.getMonth() + 1;
+
+const records = Array.from({ length: 12 }, (_, index) => makeRecord({ year, month: index + 1 }));
+records[month - 1] = makeRecord({
+  year,
+  month,
+  available: 10000,
+  actualSpend: 2500,
+  remaining: 7500
 });
 
-vi.mock('$lib/toaster', () => ({
-  toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
-}));
+const renderPage = async () => {
+  render(FinancePage);
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+};
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const card = (title: string) => screen.getByRole('heading', { name: title }).parentElement!;
 
-// Mutable state shared across tests
-const { mockBudgetState } = vi.hoisted(() => ({
-  mockBudgetState: {
-    isLoading: false,
-    hasConfig: false,
-    currency: 'EUR',
-    modeLabel: 'budget_mode_monthly',
-    formattedMonthlyBudget: '€100.00',
-    formattedYearlyBudget: '€1,200.00',
-    dashboardSummary: {
-      remainingAmount: 9000,
-      remainingPercentage: 75,
-      totalAvailable: 12000,
-      currency: 'EUR',
-      monthlySpending: [],
-      monthlyGoal: 10000,
-      quarterlyActivity: []
-    },
-    monthlyRecords: [] as unknown[],
-    enhancedMonthlyRecords: [] as unknown[],
-    hasWarmFinanceState: vi.fn(() => false),
-    loadBootstrap: vi.fn().mockResolvedValue(undefined),
-    load: vi.fn().mockResolvedValue(undefined),
-    loadDashboard: vi.fn().mockResolvedValue(undefined),
-    loadMonthlyRecords: vi.fn().mockResolvedValue(undefined),
-    save: vi.fn().mockResolvedValue(undefined),
-    formatAmount: vi.fn((minorUnits: number) => `€${(minorUnits / 100).toFixed(2)}`)
-  }
-}));
+async function enterAmount(value: string) {
+  const input = screen.getByRole('textbox', { name: /Amount/ });
+  await fireEvent.input(input, { target: { value } });
+  await fireEvent.blur(input);
+}
 
-const { mockFinanceState } = vi.hoisted(() => ({
-  mockFinanceState: {
-    data: {
-      remainingAmount: 9000,
-      remainingPercentage: 75,
-      totalAvailable: 12000,
-      currency: 'EUR',
-      monthlySpending: [],
-      monthlyGoal: 10000,
-      quarterlyActivity: []
-    },
-    loading: false,
-    error: null as string | null,
-    hasFetched: false,
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
-    refresh: vi.fn().mockResolvedValue(undefined),
-    startListening: vi.fn().mockResolvedValue(undefined),
-    stopListening: vi.fn()
-  }
-}));
-
-vi.mock('$lib/features/budget/BudgetState.svelte', () => ({
-  getBudgetState: vi.fn(() => mockBudgetState),
-  BudgetState: vi.fn(() => mockBudgetState)
-}));
-
-vi.mock('$lib/state/finance.svelte', () => ({
-  financeState: mockFinanceState
-}));
-
-// Stub heavy children
-vi.mock('$lib/features/budget/components/BudgetConfigSheet.svelte', () => ({
-  default: function BudgetConfigSheetStub() {}
-}));
-vi.mock('$lib/features/budget/components/BudgetMonthRow.svelte', () => ({
-  default: function BudgetMonthRowStub() {}
-}));
-vi.mock('$lib/features/budget/components/ExtraBudgetModal.svelte', () => ({
-  default: function ExtraBudgetModalStub() {}
-}));
-vi.mock('$lib/components/PageHeader.svelte', () => ({
-  default: function PageHeaderStub() {}
-}));
-
-// ── Test target ───────────────────────────────────────────────
-
-import FinancePage from '../../routes/finance/+page.svelte';
+beforeEach(() => {
+  vi.resetAllMocks();
+  settingsState.settings.currency = 'EUR';
+  commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), records));
+  commands.getExtraBudgets.mockResolvedValue([makeExtra({ year })]);
+});
 
 describe('routes/finance/+page.svelte', () => {
-  afterEach(() => {
-    cleanup();
+  it('shows what is left this month and this year', async () => {
+    await renderPage();
+    expect(card('Left this month')).toHaveTextContent('€75.00');
+    expect(card(`Left in ${year}`)).toHaveTextContent('€1,175.00');
+    expect(screen.getAllByText('€25.00 spent of €100.00').length).toBeGreaterThan(0);
   });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    window.localStorage.clear();
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = false;
-    mockBudgetState.modeLabel = 'budget_mode_monthly';
-    mockBudgetState.dashboardSummary = {
-      remainingAmount: 9000,
-      remainingPercentage: 75,
-      totalAvailable: 12000,
-      currency: 'EUR',
-      monthlySpending: [],
-      monthlyGoal: 10000,
-      quarterlyActivity: []
-    };
-    mockBudgetState.monthlyRecords = [];
-    mockBudgetState.enhancedMonthlyRecords = [];
-    mockBudgetState.hasWarmFinanceState = vi.fn(() => false);
-    mockBudgetState.loadBootstrap = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.load = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.loadDashboard = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.loadMonthlyRecords = vi.fn().mockResolvedValue(undefined);
-    mockBudgetState.formatAmount = vi.fn(
-      (minorUnits: number) => `€${(minorUnits / 100).toFixed(2)}`
+  it('says when the month is over budget, without a negative amount', async () => {
+    const over = [...records];
+    over[month - 1] = makeRecord({ year, month, actualSpend: 13000, remaining: -3000 });
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), over));
+    await renderPage();
+    expect(card('Over budget this month')).toHaveTextContent('€30.00');
+    expect(screen.queryByText('Left this month')).not.toBeInTheDocument();
+  });
+
+  it('marks the current month, and only in the current year', async () => {
+    await renderPage();
+    const current = () => document.querySelectorAll('tr[aria-current="date"]');
+    expect(current()).toHaveLength(1);
+    expect(current()[0]).toHaveTextContent('€75.00');
+
+    await click(String(year - 1));
+    await screen.findByRole('heading', { name: `Left in ${year - 1}` });
+    expect(commands.getBudgetBootstrap).toHaveBeenLastCalledWith({ year: year - 1 });
+    expect(current()).toHaveLength(0);
+    expect(screen.queryByText('Left this month')).not.toBeInTheDocument();
+  });
+
+  it('ignores a slower answer about another year', async () => {
+    await renderPage();
+    let answer: (value: unknown) => void = () => {};
+    commands.getBudgetBootstrap.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await click(String(year - 1));
+    await click(String(year - 2));
+    await screen.findByRole('heading', { name: `Left in ${year - 2}` });
+    answer(makeBootstrap(makeConfig(), records));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(screen.getByRole('heading', { name: `Left in ${year - 2}` })).toBeInTheDocument();
+  });
+
+  it('shows new numbers after a purchase', async () => {
+    await renderPage();
+    invoke.mockResolvedValue({ items: [], summary: null });
+    const before = commands.getBudgetBootstrap.mock.calls.length;
+    await collectionState.forceRefresh();
+    await waitFor(() =>
+      expect(commands.getBudgetBootstrap.mock.calls.length).toBeGreaterThan(before)
     );
-
-    mockFinanceState.loading = false;
-    mockFinanceState.error = null;
-    mockFinanceState.hasFetched = false;
-    mockFinanceState.data = {
-      remainingAmount: 9000,
-      remainingPercentage: 75,
-      totalAvailable: 12000,
-      currency: 'EUR',
-      monthlySpending: [],
-      monthlyGoal: 10000,
-      quarterlyActivity: []
-    };
-    mockFinanceState.ensureLoaded = vi.fn().mockResolvedValue(undefined);
-    mockFinanceState.refresh = vi.fn().mockResolvedValue(undefined);
   });
 
-  it('renders without throwing', () => {
-    expect(() => render(FinancePage)).not.toThrow();
-  });
-
-  it('shows the Finance skeleton shell before initialization completes', () => {
-    const { container } = render(FinancePage);
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
-  });
-
-  it('exposes the loading label during the skeleton state', () => {
-    render(FinancePage);
-    expect(screen.getByLabelText('budget_loading')).toBeInTheDocument();
-  });
-
-  it('shows "budget_empty_state_title" and message when hasConfig is false', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = false;
-    render(FinancePage);
-    return waitFor(() => {
-      expect(screen.getByText('budget_empty_state_title')).toBeInTheDocument();
-      expect(screen.getByText('budget_empty_state_message')).toBeInTheDocument();
-    });
-  });
-
-  it('shows the "dashboard_chart_budget_set_cta" button when no config exists', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = false;
-    render(FinancePage);
-    return waitFor(() => {
-      expect(screen.getByText('dashboard_chart_budget_set_cta')).toBeInTheDocument();
-    });
-  });
-
-  it('renders only one setup-budget CTA when no config exists', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = false;
-    render(FinancePage);
-    return waitFor(() => {
-      expect(screen.getAllByText('dashboard_chart_budget_set_cta')).toHaveLength(1);
-    });
-  });
-
-  it('shows monthly allocation card when hasConfig is true', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = true;
-    render(FinancePage);
-    return waitFor(() => {
-      expect(screen.getByText('budget_summary_monthly_allocation')).toBeInTheDocument();
-      expect(screen.getByText('budget_summary_yearly_forecast')).toBeInTheDocument();
-    });
-  });
-
-  it('shows the formatted monthly budget when hasConfig is true', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = true;
-    mockBudgetState.formattedMonthlyBudget = '€100.00';
-    render(FinancePage);
-    return waitFor(() => {
-      expect(screen.getByText('€100.00')).toBeInTheDocument();
-    });
-  });
-
-  it('renders a year selector with current year', () => {
-    mockFinanceState.hasFetched = true;
-    mockBudgetState.isLoading = false;
-    mockBudgetState.hasConfig = true;
-    render(FinancePage);
-    const currentYear = new Date().getFullYear().toString();
-    return waitFor(() => {
-      expect(screen.getByDisplayValue(currentYear)).toBeInTheDocument();
-    });
-  });
-
-  it('does not call budgetState.loadBootstrap on mount', async () => {
-    render(FinancePage);
-    await waitFor(() => {
-      expect(mockBudgetState.loadBootstrap).not.toHaveBeenCalled();
-    });
-  });
-
-  it('does not orchestrate budget loading on mount', async () => {
-    window.localStorage.setItem('finance:selected-year', '2024');
-    render(FinancePage);
-    await waitFor(() => {
-      expect(mockBudgetState.loadBootstrap).not.toHaveBeenCalled();
-      expect(mockBudgetState.load).not.toHaveBeenCalled();
-      expect(mockBudgetState.loadDashboard).not.toHaveBeenCalled();
-      expect(mockBudgetState.loadMonthlyRecords).not.toHaveBeenCalled();
-    });
-  });
-
-  it('shows monthly spending without a budget, and for the selected year with one', async () => {
-    mockFinanceState.hasFetched = true;
-    const { unmount } = render(FinancePage);
-    expect(screen.getByText(/^dashboard_chart_spending_title/)).toHaveTextContent(
-      String(new Date().getFullYear())
+  it('offers to set up the first budget in the currency of the settings', async () => {
+    settingsState.settings.currency = 'USD';
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(null));
+    await renderPage();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await click('Set up budget');
+    await fireEvent.click(screen.getByRole('radio', { name: 'Yearly' }));
+    await enterAmount('1200');
+    expect(screen.getByText('$100.00 a month')).toBeInTheDocument();
+    await click('Save');
+    // Without a currency, the backend takes it from the settings
+    await waitFor(() =>
+      expect(commands.setBudgetConfig).toHaveBeenCalledWith({ mode: 'YEARLY', baseAmount: 120000 })
     );
-    unmount();
+  });
 
-    mockBudgetState.hasConfig = true;
-    mockBudgetState.monthlyRecords = [
-      { year: 2024, month: 1, actualSpend: 5000, currency: 'EUR', available: 0, remaining: 0 }
-    ];
-    render(FinancePage);
-    await waitFor(() => {
-      expect(screen.getByText(/^dashboard_chart_spending_title/)).toHaveTextContent('2024');
+  it('shows the spending without a budget', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(null, [], [4200]));
+    await renderPage();
+    expect(card(`Spent in ${year}`)).toHaveTextContent('€42.00');
+    const january = within(screen.getByRole('row', { name: /January/ }));
+    expect(january.getByText('€42.00')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Remaining' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: String(year - 1) })).not.toBeInTheDocument();
+  });
+
+  it('edits the budget from its current values and shows the new numbers', async () => {
+    await renderPage();
+    await click('Edit budget');
+    expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveValue('100.00');
+    await enterAmount('0');
+    await click('Save');
+    expect(screen.getByText('Enter an amount above zero')).toBeInTheDocument();
+    expect(commands.setBudgetConfig).not.toHaveBeenCalled();
+
+    const before = commands.getBudgetBootstrap.mock.calls.length;
+    await enterAmount('150');
+    await click('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(commands.setBudgetConfig).toHaveBeenCalledWith({ mode: 'MONTHLY', baseAmount: 15000 });
+    expect(commands.getBudgetBootstrap.mock.calls.length).toBe(before + 1);
+  });
+
+  it('warns when saving would change the currency', async () => {
+    settingsState.settings.currency = 'USD';
+    await renderPage();
+    await click('Edit budget');
+    expect(screen.getByText(/This budget is in EUR/)).toHaveTextContent('USD');
+  });
+
+  it('adds an extra to a month, in the currency of the budget', async () => {
+    settingsState.settings.currency = 'USD';
+    await renderPage();
+    await click('Add Extra Budget');
+    await enterAmount('20');
+    await fireEvent.input(screen.getByRole('textbox', { name: /Reason/ }), {
+      target: { value: ' Gift ' }
     });
+    await click('Save');
+    await waitFor(() =>
+      expect(commands.addExtraBudget).toHaveBeenCalledWith({
+        year,
+        month,
+        amount: 2000,
+        reason: 'Gift',
+        currency: 'EUR'
+      })
+    );
+  });
+
+  it('keeps the drawer open when the extra could not be saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    commands.addExtraBudget.mockRejectedValue({ DatabaseError: { message: 'locked' } });
+    await renderPage();
+    await click('Add Extra Budget');
+    await enterAmount('20');
+    await click('Save');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalled());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('removes an extra after a confirmation', async () => {
+    await renderPage();
+    expect(screen.getByText('Birthday gift')).toBeInTheDocument();
+    await click(/^Remove extra budget: February/);
+    expect(commands.removeExtraBudget).not.toHaveBeenCalled();
+    await click('Delete');
+    await waitFor(() => expect(commands.removeExtraBudget).toHaveBeenCalledWith({ id: 'extra-1' }));
+  });
+
+  it('can retry after a failure, instead of asking for a budget', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    commands.getBudgetBootstrap.mockRejectedValueOnce({ DatabaseError: { message: 'locked' } });
+    await renderPage();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set up budget' })).not.toBeInTheDocument();
+    await click('Retry');
+    expect(await screen.findByRole('heading', { name: 'Left this month' })).toBeInTheDocument();
   });
 });

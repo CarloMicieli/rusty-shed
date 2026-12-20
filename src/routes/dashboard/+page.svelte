@@ -65,6 +65,7 @@
 
   onMount(() => {
     void dashboard.loadDueMaintenance();
+    void dashboard.loadBudget();
 
     if (dashboardInitInFlight) return;
 
