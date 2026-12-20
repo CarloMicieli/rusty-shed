@@ -95,7 +95,6 @@ pub async fn cloud_backup_get_connection_status_inner(
 /// Get current Google connection status
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_get_connection_status(
     state: State<'_, AppState>,
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
@@ -107,7 +106,6 @@ pub async fn cloud_backup_get_connection_status(
 /// Initiate Google OAuth flow
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_connect_google(
     _app: AppHandle,
     state: State<'_, AppState>,
@@ -161,7 +159,6 @@ pub async fn cloud_backup_disconnect_google_inner(
 /// Disconnect Google account
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_disconnect_google(
     _app: AppHandle,
     state: State<'_, AppState>,
@@ -180,7 +177,6 @@ pub async fn cloud_backup_check_connectivity_inner()
 /// Check internet connectivity
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_check_connectivity()
 -> std::result::Result<ConnectivityStatus, CommandError> {
     cloud_backup_check_connectivity_inner()
@@ -300,7 +296,6 @@ fn finalize_sync_state(
 /// Sync (backup) to Google Drive
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_sync_now(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -334,7 +329,6 @@ pub async fn cloud_backup_list_backups_inner(
 /// Get list of available backups
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_list_backups(
     _app: AppHandle,
     state: State<'_, AppState>,
@@ -360,7 +354,6 @@ pub async fn cloud_backup_get_sync_status_inner(
 /// Get current sync operation status
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_get_sync_status(
     state: State<'_, AppState>,
 ) -> std::result::Result<SyncStatusResponse, CommandError> {
@@ -490,7 +483,6 @@ pub async fn cloud_backup_restore_inner(
 /// Restore database from backup
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn cloud_backup_restore(
     app: AppHandle,
     state: State<'_, AppState>,

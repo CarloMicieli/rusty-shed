@@ -1,6 +1,6 @@
 use crate::support::{
     command_functions, has_attribute, instrument_declares_error_fields, instrument_redacts_payload,
-    production_sources, relative_path,
+    production_sources, registered_command_names, relative_path,
 };
 
 // ADR 0001, ADR 0002, and ADR 0004 confine Tauri transport concerns to the
@@ -46,19 +46,29 @@ fn tauri_commands_are_declared_at_the_interface_edge() {
 }
 
 // ADR 0002 and ADR 0010 require all IPC commands to participate in Specta
-// binding generation.
+// binding generation, which `collect_commands!` drives. IPC names are global, so
+// each name must be declared once and registered once.
 #[test]
 fn tauri_commands_participate_in_specta_type_generation() {
     let sources = production_sources();
-    let violations: Vec<_> = command_functions(&sources)
-        .into_iter()
-        .filter(|(_, function)| !has_attribute(&function.attrs, &["specta", "specta"]))
-        .map(|(path, function)| {
-            format!(
-                "{}: tauri command `{}` is missing #[specta::specta] (ADR 0002, ADR 0010)",
-                relative_path(path),
-                function.sig.ident
-            )
+    let registered = registered_command_names(&sources);
+    let commands = command_functions(&sources);
+    let violations: Vec<_> = commands
+        .iter()
+        .filter_map(|(path, function)| {
+            let name = function.sig.ident.to_string();
+            let declarations = commands
+                .iter()
+                .filter(|(_, other)| other.sig.ident == name)
+                .count();
+            let registrations = registered.iter().filter(|other| **other == name).count();
+
+            (declarations != 1 || registrations != 1).then(|| {
+                format!(
+                    "{}: tauri command `{name}` must be declared once and registered once in collect_commands! (declared {declarations}, registered {registrations}) (ADR 0002, ADR 0010)",
+                    relative_path(path),
+                )
+            })
         })
         .collect();
 

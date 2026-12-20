@@ -57,7 +57,6 @@ pub async fn global_search_inner(
 /// produces two separate result entries.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn global_search(
     state: tauri::State<'_, AppState>,
     args: GlobalSearchArgs,

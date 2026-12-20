@@ -170,7 +170,6 @@ This is where the UoW is instantiated and the query is dispatched.
 
 ```rust
 #[tauri::command]
-#[specta::specta]
 pub async fn get_railway_models(
     state: tauri::State<'_, AppState>
 ) -> Result<Vec<RailwayModelListItem>, CommandError> {

@@ -79,7 +79,6 @@ pub async fn get_collection_item_details_inner(
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_collection_item_details(
     state: tauri::State<'_, AppState>,
     railway_model_id: String,
@@ -115,7 +114,6 @@ pub async fn get_collection_inner(state: &AppState) -> Result<CollectionView, Co
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_collection(
     state: tauri::State<'_, AppState>,
 ) -> Result<CollectionView, CommandError> {
@@ -149,7 +147,6 @@ pub async fn get_depot_inner(state: &AppState) -> Result<DepotView, CommandError
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_depot(state: tauri::State<'_, AppState>) -> Result<DepotView, CommandError> {
     get_depot_inner(&state).await
 }
@@ -208,7 +205,6 @@ pub async fn remove_collection_item_inner(
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn remove_collection_item(
     state: tauri::State<'_, AppState>,
     args: RemoveCollectionItemArgs,
@@ -252,7 +248,6 @@ pub async fn sell_collection_item_inner(
 /// Tauri command to sell an item from the collection.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn sell_collection_item(
     state: tauri::State<'_, AppState>,
     args: SellCollectionItemArgs,
@@ -312,7 +307,6 @@ pub async fn update_collection_item_inner(
 /// Tauri command to update mutable fields of an existing collection item.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn update_collection_item(
     state: tauri::State<'_, AppState>,
     args: UpdateCollectionItemArgs,
@@ -366,7 +360,6 @@ pub async fn add_collection_item_inner(
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn add_collection_item(
     state: tauri::State<'_, AppState>,
     args: AddCollectionItemArgs,
@@ -527,7 +520,6 @@ fn parse_optional_box_condition(raw: Option<String>) -> Result<Option<BoxConditi
 /// Simplified flow: save (merge) the railway model and add it to the default collection.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn add_railway_model_to_collection(
     state: tauri::State<'_, AppState>,
     args: AddRailwayModelToCollectionArgs,
@@ -547,7 +539,6 @@ pub async fn get_collection_stats_inner(state: &AppState) -> Result<CollectionSt
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_collection_stats(
     state: tauri::State<'_, AppState>,
 ) -> Result<CollectionStats, CommandError> {
@@ -581,7 +572,6 @@ pub async fn receive_preorder_inner(
 
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn receive_preorder(
     state: tauri::State<'_, AppState>,
     args: ReceivePreorderArgs,
@@ -691,7 +681,6 @@ fn parse_acquisition_item(item: AcquisitionItemArgs) -> Result<AcquisitionItemIn
 /// Tauri command to record a batch acquisition: upsert catalog entries and add collection items.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn record_acquisition(
     state: tauri::State<'_, AppState>,
     args: RecordAcquisitionArgs,

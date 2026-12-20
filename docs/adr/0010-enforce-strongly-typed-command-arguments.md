@@ -37,7 +37,7 @@ Chosen option: **Option 3: Automated Bridge (Specta)**, because it leverages our
 - **Good:** The compiler now acts as the documentation. If a `Language` enum changes, the TypeScript build will fail until the frontend is updated.
 - **Good:** Reduced boilerplate in command logic (no need to manually parse/validate strings).
 - **Bad:** Requires a code-generation step (either via `main.rs` or a test runner) to update `bindings.ts`.
-- **Neutral:** Developers must remember to add `#[specta::specta]` and `#[derive(Type)]` to new commands/structs.
+- **Neutral:** Developers must remember to register new commands in `collect_commands!` and add `#[derive(Type)]` to new structs.
 
 ---
 
@@ -69,6 +69,6 @@ Chosen option: **Option 3: Automated Bridge (Specta)**, because it leverages our
 
 All new commands MUST:
 
-1. Use `#[specta::specta]` macro.
+1. Use the `#[tauri::command]` macro. Since `tauri-specta` 2.0.0-rc.30 the separate `#[specta::specta]` attribute no longer exists; types are read from Tauri's own command metadata.
 2. Use specific Enums/Structs derived with `specta::Type` instead of `String` or `HashMap`.
-3. Be registered in the `tauri_specta::ts::builder()`.
+3. Be registered once in `collect_commands!` in `src-tauri/src/lib.rs`. An architecture test enforces this.

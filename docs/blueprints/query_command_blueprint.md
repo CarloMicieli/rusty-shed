@@ -33,12 +33,11 @@ Key patterns:
 
 Pattern used:
 
-- Attribute: `#[tauri::command]` and `#[specta::specta]` (when present for type metadata).
+- Attribute: `#[tauri::command]`, with the command registered in `collect_commands!` (`src-tauri/src/lib.rs`) to generate its bindings.
 - Signature example:
 
 ```rust
 #[tauri::command]
-#[specta::specta]
 pub async fn get_collection(state: tauri::State<'_, AppState>) -> Result<CollectionView, CommandError> { ... }
 ```
 
@@ -258,7 +257,6 @@ Use the templates below when implementing new Tauri queries (example: `get_wishl
 ```rust
 // src-tauri/src/<feature>/interface/command_handlers.rs
 #[tauri::command]
-#[specta::specta]
 pub async fn get_<feature>(state: tauri::State<'_, AppState>) -> Result<<FeatureView>, CommandError> {
     // obtain unit-of-work via AppState helper (preferred)
     let mut uow = state.unit_of_work().await?;

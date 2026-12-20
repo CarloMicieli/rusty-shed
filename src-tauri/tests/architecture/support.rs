@@ -1,8 +1,11 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Attribute, File, ItemFn, ItemMod, ItemUse, Meta, Path as SynPath, UseTree};
+use syn::{
+    Attribute, File, ItemFn, ItemMod, ItemUse, Macro, Meta, Path as SynPath, Token, UseTree,
+};
 
 pub struct RustSource {
     pub path: PathBuf,
@@ -68,6 +71,16 @@ pub fn command_functions(sources: &[RustSource]) -> Vec<(&Path, &ItemFn)> {
     }
 
     commands
+}
+
+/// Names of the commands passed to every production `collect_commands!` call.
+pub fn registered_command_names(sources: &[RustSource]) -> Vec<String> {
+    let mut visitor = RegistrationVisitor::default();
+    for source in sources {
+        visitor.visit_file(&source.syntax);
+    }
+
+    visitor.names
 }
 
 pub fn has_attribute(attributes: &[Attribute], expected: &[&str]) -> bool {
@@ -218,6 +231,46 @@ impl<'ast> Visit<'ast> for FunctionVisitor<'ast> {
         if !is_cfg_test(&item.attrs) {
             syn::visit::visit_item_mod(self, item);
         }
+    }
+}
+
+#[derive(Default)]
+struct RegistrationVisitor {
+    names: Vec<String>,
+}
+
+impl<'ast> Visit<'ast> for RegistrationVisitor {
+    fn visit_item_fn(&mut self, item: &'ast ItemFn) {
+        if !is_cfg_test(&item.attrs) {
+            syn::visit::visit_item_fn(self, item);
+        }
+    }
+
+    fn visit_item_mod(&mut self, item: &'ast ItemMod) {
+        if !is_cfg_test(&item.attrs) {
+            syn::visit::visit_item_mod(self, item);
+        }
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        if invocation
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "collect_commands")
+        {
+            let commands = invocation
+                .parse_body_with(Punctuated::<SynPath, Token![,]>::parse_terminated)
+                .unwrap_or_else(|error| panic!("failed to parse collect_commands!: {error}"));
+            self.names.extend(
+                commands
+                    .iter()
+                    .filter_map(|path| path.segments.last())
+                    .map(|segment| segment.ident.to_string()),
+            );
+        }
+
+        syn::visit::visit_macro(self, invocation);
     }
 }
 

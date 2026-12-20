@@ -55,9 +55,10 @@ visualizing graphs but does not provide the same assertion DSL; `cargo-deny`
 continues to enforce crate licenses and sources rather than intra-crate layer
 boundaries.
 
-`syn` parses command attributes so the suite can reliably distinguish
-`#[tauri::command]`, `#[specta::specta]`, and redacted tracing instrumentation
-without depending on source formatting.
+`syn` parses command attributes and the `collect_commands!` list so the suite can
+reliably check `#[tauri::command]` functions, their registration for binding
+generation, and redacted tracing instrumentation without depending on source
+formatting.
 
 ## Adding a rule
 

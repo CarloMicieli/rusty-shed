@@ -42,7 +42,6 @@ pub async fn get_maintenance_card_inner(
 /// The `MaintenanceCardView` if found, or `None`.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_maintenance_card(
     state: tauri::State<'_, AppState>,
     card_id: MaintenanceCardId,
@@ -78,7 +77,6 @@ pub async fn get_maintenance_dashboard_inner(
 /// A vector of `MaintenanceCardView` representing the due maintenance cards.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_maintenance_dashboard(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
@@ -105,7 +103,6 @@ pub async fn get_maintenance_cards_inner(
 /// All the `MaintenanceCardView`s, earliest next date first and unscheduled ones last.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_maintenance_cards(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
@@ -137,7 +134,6 @@ pub async fn get_collection_item_maintenance_inner(
 /// One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn get_collection_item_maintenance(
     state: tauri::State<'_, AppState>,
     collection_item_id: CollectionItemId,
@@ -176,7 +172,6 @@ pub async fn add_maintenance_card_inner(
 /// The ID of the newly created maintenance card.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn add_maintenance_card(
     state: tauri::State<'_, AppState>,
     owned_rolling_stock_id: OwnedRollingStockId,
@@ -203,7 +198,6 @@ pub async fn delete_maintenance_event_inner(
 /// Command handler to delete a single maintenance event.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn delete_maintenance_event(
     state: tauri::State<'_, AppState>,
     event_id: uuid::Uuid,
@@ -257,7 +251,6 @@ pub async fn add_maintenance_event_inner(
 /// nothing on success.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-#[specta::specta]
 pub async fn add_maintenance_event(
     state: tauri::State<'_, AppState>,
     input: AddMaintenanceArgs,
