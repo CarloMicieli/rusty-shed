@@ -1,8 +1,9 @@
-name: Weekly Dependency Update
+name: Biweekly Dependency Update
 
 on:
   schedule:
-    # Runs at 00:00 every Sunday (Saturday night)
+    # GitHub Actions has no native biweekly cron. Keep the Sunday 00:00
+    # trigger and skip every other week in the schedule check.
     - cron: '0 0 * * 0'
   workflow_dispatch:
 
@@ -13,50 +14,74 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: 🗓️ Check biweekly schedule
+        id: schedule
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            epoch_week=$(( $(date -u +%s) / 604800 ))
+            if (( epoch_week % 2 == 0)); then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: 📂 Checkout
+        if: steps.schedule.outputs.run == 'true'
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
       - name: 📦 Install pnpm
+        if: steps.schedule.outputs.run == 'true'
         uses: pnpm/action-setup@v6
 
       - name: 🟢 Setup Node.js
+        if: steps.schedule.outputs.run == 'true'
         uses: actions/setup-node@v6
         with:
           node-version: '26'
           cache: 'pnpm'
 
       - name: 🟢 Update Node.js dependencies
+        if: steps.schedule.outputs.run == 'true'
         run: |
           # pnpm update will refresh the pnpm-lock.yaml
           # Use 'pnpm update --latest' if you want to ignore ranges in package.json
           pnpm update
 
       - name: 🦀 Install Rust toolchain
+        if: steps.schedule.outputs.run == 'true'
         uses: dtolnay/rust-toolchain@1.99.0
 
       - name: 🦀 Install cargo-edit
+        if: steps.schedule.outputs.run == 'true'
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-edit
 
       - name: 🦀 Upgrade dependencies
+        if: steps.schedule.outputs.run == 'true'
         run: cargo upgrade --pinned --recursive=false --exclude specta --exclude specta-typescript --exclude tauri-specta # Updates Cargo.toml only
         working-directory: src-tauri
 
       - name: 🦀 Update Cargo.lock
+        if: steps.schedule.outputs.run == 'true'
         run: cargo update # Ensures lockfile matches new TOML
         working-directory: src-tauri
 
       - name: Create Pull Request
+        if: steps.schedule.outputs.run == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: 'chore: weekly pnpm and cargo update'
-          title: 'chore: weekly pnpm and cargo update'
+          commit-message: 'chore: biweekly pnpm and cargo update'
+          title: 'chore: biweekly pnpm and cargo update'
           body: |
-            Automated weekly dependency updates for Tauri 2 project.
+            Automated biweekly dependency updates for Tauri 2 project.
             - Updated `Cargo.lock`
             - Updated `pnpm-lock.yaml`
           branch: automated-dep-update
