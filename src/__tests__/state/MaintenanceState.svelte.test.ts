@@ -43,13 +43,13 @@ describe('MaintenanceState', () => {
     expect(state.hasCards).toBe(false);
   });
 
-  describe('loadDashboard', () => {
+  describe('loadCards', () => {
     it('populates cards on success', async () => {
       const cards = [makeCard('mc-1'), makeCard('mc-2')];
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cards });
 
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
 
       expect(state.cards).toHaveLength(2);
       expect(state.hasCards).toBe(true);
@@ -64,7 +64,7 @@ describe('MaintenanceState', () => {
       });
 
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
 
       expect(state.cards).toHaveLength(0);
       expect(state.error).toBe('DB error');
@@ -75,7 +75,7 @@ describe('MaintenanceState', () => {
       mockSafeInvoke.mockRejectedValueOnce(new Error('Network timeout'));
 
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
 
       expect(state.isLoading).toBe(false);
       expect(state.error).toBe('Network timeout');
@@ -89,10 +89,10 @@ describe('MaintenanceState', () => {
       });
       // Second call succeeds
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [makeCard('mc-1')] });
-      // Third call (retry's loadDashboard inside createMaintenanceCard) not needed here
+      // Third call (retry's loadCards inside createMaintenanceCard) not needed here
 
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
       expect(state.error).toBe('Oops');
 
       await state.retry();
@@ -105,14 +105,14 @@ describe('MaintenanceState', () => {
     it('returns true when cards are loaded', async () => {
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [makeCard('mc-1')] });
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
       expect(state.hasCards).toBe(true);
     });
 
     it('returns false when cards array is empty', async () => {
       mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
       const state = new MaintenanceState();
-      await state.loadDashboard();
+      await state.loadCards();
       expect(state.hasCards).toBe(false);
     });
   });
@@ -124,7 +124,7 @@ describe('MaintenanceState', () => {
 
       mockSafeInvoke
         .mockResolvedValueOnce({ ok: true, data: cardId }) // add_maintenance_card
-        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_dashboard
+        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_cards
 
       const state = new MaintenanceState();
       await state.createMaintenanceCard({
@@ -155,7 +155,7 @@ describe('MaintenanceState', () => {
 
       mockSafeInvoke
         .mockResolvedValueOnce({ ok: true, data: null }) // add_maintenance_event
-        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_dashboard
+        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_cards
 
       const state = new MaintenanceState();
       await state.addMaintenanceEvent({
@@ -189,23 +189,23 @@ describe('MaintenanceState', () => {
   });
 
   describe('retry', () => {
-    it('calls loadDashboard again', async () => {
+    it('calls loadCards again', async () => {
       mockSafeInvoke.mockResolvedValue({ ok: true, data: [] });
       const state = new MaintenanceState();
       await state.retry();
-      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_dashboard');
+      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_cards');
     });
   });
 
   describe('with injected service', () => {
     it('accepts a custom service via constructor', async () => {
       const mockService = {
-        getDashboard: vi.fn().mockResolvedValue([makeCard('custom-1')])
+        getCards: vi.fn().mockResolvedValue([makeCard('custom-1')])
       };
       const state = new MaintenanceState(mockService as unknown as MaintenanceService);
-      await state.loadDashboard();
+      await state.loadCards();
       expect(state.cards).toHaveLength(1);
-      expect(mockService.getDashboard).toHaveBeenCalledOnce();
+      expect(mockService.getCards).toHaveBeenCalledOnce();
     });
   });
 });

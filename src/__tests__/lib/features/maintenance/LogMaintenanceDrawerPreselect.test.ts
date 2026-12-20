@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/svelte';
+import { commands, type MaintenanceCardView_Serialize } from '$lib/bindings';
 import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
 vi.mock('$lib/bindings', () => ({
-  commands: { getMaintenanceDashboard: vi.fn().mockResolvedValue([]) }
+  commands: { getMaintenanceCards: vi.fn().mockResolvedValue([]) }
 }));
 
 vi.mock('$lib/shared/services/TauriAdapter', () => ({
@@ -41,5 +42,21 @@ describe('LogMaintenanceDrawer preselection', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
+  });
+
+  it('reuses the card of a vehicle whose service is not due yet', async () => {
+    vi.mocked(commands.getMaintenanceCards).mockResolvedValueOnce([
+      {
+        id: 'card-1',
+        ownedRollingStockId: 'owned-1',
+        nextMaintenanceDate: '2999-01-01'
+      } as MaintenanceCardView_Serialize
+    ]);
+    render(LogMaintenanceDrawer, {
+      props: { open: true, initialLocoId: 'owned-1', onClose: vi.fn() }
+    });
+
+    // Without its card, saving would try to create a second one and fail
+    expect(await screen.findByText('Active Card Linked')).toBeInTheDocument();
   });
 });

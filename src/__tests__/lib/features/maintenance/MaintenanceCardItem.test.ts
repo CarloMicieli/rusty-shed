@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MaintenanceCardItem from '$lib/features/maintenance/components/MaintenanceCardItem.svelte';
 import type { MaintenanceCardView } from '$lib/bindings';
@@ -7,73 +7,70 @@ vi.mock('$app/paths', () => ({
   resolve: (value: string) => value
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
-  maintenance_health_status_pending: () => 'Pending',
-  maintenance_card_last_maintenance: () => 'Last maintenance',
-  maintenance_card_due_date: () => 'Due date',
-  maintenance_schedule_missing_due: () => 'Missing due date'
-}));
-
 vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
-  regionalManager: { locale: 'en-US' }
+  regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 
-function makeCard(overrides: Partial<MaintenanceCardView> = {}): MaintenanceCardView {
+function makeEntry(overrides: Partial<MaintenanceCardView> = {}) {
   return {
-    id: 'card-1',
-    displayInfo: {
-      manufacturerName: 'Roco',
-      productCode: 'BR185',
-      seriesCode: '218',
-      roadNumber: '218 217-8'
-    },
-    lastMaintenanceDate: '2026-01-01',
-    nextMaintenanceDate: '2026-01-20',
-    ...overrides
-  } as MaintenanceCardView;
+    card: {
+      id: 'card-1',
+      ownedRollingStockId: 'owned-1',
+      lastMaintenanceDate: '2026-01-01',
+      nextMaintenanceDate: '2026-01-20',
+      events: [],
+      displayInfo: null,
+      ...overrides
+    } as MaintenanceCardView,
+    title: 'Roco BR 218',
+    vehicle: '218 217-8',
+    item: null
+  };
 }
 
 describe('MaintenanceCardItem', () => {
   beforeEach(() => {
     cleanup();
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-10T10:00:00Z'));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 10));
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('renders overdue state and overdue days when due date is in the past', () => {
+  it('highlights the date once the service is due', () => {
     render(MaintenanceCardItem, {
-      props: {
-        card: makeCard({ nextMaintenanceDate: '2026-01-05' })
-      }
+      props: { entry: makeEntry({ nextMaintenanceDate: '2026-01-05' }), onLogService: vi.fn() }
     });
 
-    expect(screen.getByText('Days Overdue')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText(/<2026-01-05>/)).toHaveClass('font-medium');
   });
 
-  it('renders pending status when next maintenance date is missing', () => {
-    render(MaintenanceCardItem, {
-      props: {
-        card: makeCard({ nextMaintenanceDate: null })
-      }
-    });
+  it('does not highlight a date still to come', () => {
+    render(MaintenanceCardItem, { props: { entry: makeEntry(), onLogService: vi.fn() } });
 
-    expect(screen.getByText('Pending')).toBeInTheDocument();
-    expect(screen.getByText('Missing due date')).toBeInTheDocument();
+    expect(screen.getByText(/<2026-01-20>/)).not.toHaveClass('font-medium');
+    expect(screen.getByText(/<2026-01-01>/)).toBeInTheDocument();
   });
 
-  it('renders encoded maintenance details link', () => {
+  it('shows only the last service when no date is set', () => {
     render(MaintenanceCardItem, {
-      props: {
-        card: makeCard({ id: 'card with spaces' })
-      }
+      props: { entry: makeEntry({ nextMaintenanceDate: null }), onLogService: vi.fn() }
     });
 
-    const link = screen.getByRole('link');
-    expect(link).toHaveAttribute('href', '/maintenance/card%20with%20spaces');
+    expect(screen.queryByText(/Due:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/<2026-01-01>/)).toBeInTheDocument();
+  });
+
+  it('links to the encoded card and logs a service for its vehicle', async () => {
+    const onLogService = vi.fn();
+    render(MaintenanceCardItem, {
+      props: { entry: makeEntry({ id: 'card with spaces' }), onLogService }
+    });
+
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/maintenance/card%20with%20spaces');
+    await fireEvent.click(screen.getByRole('button'));
+    expect(onLogService).toHaveBeenCalledWith('owned-1');
   });
 });

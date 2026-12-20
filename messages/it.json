@@ -816,7 +816,7 @@
   "maintenance_add_event_validation_card": "Seleziona una scheda manutenzione",
   "maintenance_add_event_validation_date": "Seleziona una data",
   "maintenance_schedule_next_date_label": "Prossima Data di Manutenzione",
-  "maintenance_schedule_next_date_hint": "Lascia vuoto per mantenere la pianificazione corrente oppure imposta subito la prossima scadenza.",
+  "maintenance_schedule_next_date_hint": "Indica quando fare la prossima manutenzione. Se lasci vuoto, una scadenza già raggiunta viene rimossa e una successiva resta valida.",
   "maintenance_schedule_missing_due": "Nessuna prossima manutenzione pianificata",
   "maintenance_schedule_missing_due_hint": "Registra l'ultimo intervento e imposta la prossima scadenza per riportare la scheda nella coda corretta.",
   "maintenance_schedule_set_due_date": "Imposta Scadenza",
@@ -1696,5 +1696,15 @@
   "model_service_history_last": "Ultima: {date}",
   "model_service_history_next": "Prossima manutenzione: {date}",
   "model_service_history_show_all": "Mostra tutti i {count} interventi",
-  "model_service_history_error": "Cronologia non disponibile"
+  "model_service_history_error": "Cronologia non disponibile",
+  "maintenance_due_on": "Scadenza: {date}",
+  "maintenance_next_service": "Prossima manutenzione",
+  "maintenance_group_due": "Da fare",
+  "maintenance_group_due_empty": "Nessuna manutenzione da fare.",
+  "maintenance_group_upcoming": "In programma",
+  "maintenance_more_actions": "Altre azioni",
+  "maintenance_back": "Torna alla manutenzione",
+  "maintenance_open_model": "Apri modello",
+  "maintenance_delete_service_title": "Eliminare questo intervento?",
+  "maintenance_delete_service_error": "Impossibile eliminare l'intervento"
 }

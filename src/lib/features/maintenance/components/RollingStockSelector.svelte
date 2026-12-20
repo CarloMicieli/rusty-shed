@@ -54,29 +54,28 @@
 <div class="space-y-2">
   <label
     for="rolling-stock-select"
-    class="text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+    class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
   >
     {m.maintenance_create_card_select_rolling_stock()}
   </label>
   {#if isLoading}
-    <div class="flex h-10 items-center px-3 text-sm text-zinc-500">
-      <span
-        class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-zinc-500 border-t-transparent"
+    <div class="flex h-10 items-center px-3 text-sm text-muted-foreground">
+      <span class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"
       ></span>
       {m.app_loading()}
     </div>
   {:else if error}
-    <p class="text-xs font-medium text-red-400">{error}</p>
+    <p class="text-xs font-medium text-destructive">{error}</p>
   {:else}
     <select
       id="rolling-stock-select"
-      class="flex h-10 w-full rounded-md border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 ring-offset-black transition-all focus:border-amber-500/50 focus:ring-2 focus:ring-amber-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       value={selectedId ?? ''}
       onchange={handleChange}
     >
       <option value="" disabled>{m.maintenance_create_card_placeholder()}</option>
       {#each rollingStocks as rs (rs.id)}
-        <option value={rs.id} class="bg-zinc-950 text-zinc-100">
+        <option value={rs.id} class="bg-card text-foreground">
           {formatRollingStock(rs)}
         </option>
       {/each}

@@ -54,9 +54,9 @@ export default class MaintenanceState {
   // ─────────────────────────────────────────────────────────────
 
   /**
-   * Load maintenance dashboard (top 10 due/overdue cards).
+   * Load every maintenance card, whether due or not.
    */
-  async loadDashboard(): Promise<void> {
+  async loadCards(): Promise<void> {
     this.#error = null;
 
     // In a local-first Tauri app, DB reads are often < 10ms.
@@ -66,11 +66,11 @@ export default class MaintenanceState {
     }, 100);
 
     try {
-      this.#cards = await this.#service.getDashboard();
+      this.#cards = await this.#service.getCards();
     } catch (err) {
       const error = err as Error;
       this.#error = error.message;
-      console.error('[MaintenanceState] Failed to load dashboard:', err);
+      console.error('[MaintenanceState] Failed to load cards:', err);
     } finally {
       clearTimeout(loadingTimeout);
       this.#isLoading = false;
@@ -85,8 +85,8 @@ export default class MaintenanceState {
   async createMaintenanceCard(ownedRollingStockId: OwnedRollingStockId): Promise<void> {
     try {
       await this.#service.createCard(ownedRollingStockId);
-      // Refresh the dashboard to show the new card
-      await this.loadDashboard();
+      // Refresh the cards to show the new card
+      await this.loadCards();
     } catch (err) {
       const error = err as Error;
       console.error('[MaintenanceState] Failed to create maintenance card:', err);
@@ -102,8 +102,8 @@ export default class MaintenanceState {
   async addMaintenanceEvent(args: AddMaintenanceArgs): Promise<void> {
     try {
       await this.#service.addEvent(args);
-      // Refresh the dashboard to show updated due dates
-      await this.loadDashboard();
+      // Refresh the cards to show updated due dates
+      await this.loadCards();
     } catch (err) {
       const error = err as Error;
       console.error('[MaintenanceState] Failed to add maintenance event:', err);
@@ -112,10 +112,10 @@ export default class MaintenanceState {
   }
 
   /**
-   * Retry loading the dashboard after an error.
+   * Retry loading the cards after an error.
    */
   async retry(): Promise<void> {
-    await this.loadDashboard();
+    await this.loadCards();
   }
 }
 

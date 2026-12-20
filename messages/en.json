@@ -830,7 +830,7 @@
   "maintenance_add_event_validation_card": "Please select a maintenance card",
   "maintenance_add_event_validation_date": "Please select a date",
   "maintenance_schedule_next_date_label": "Next Maintenance Date",
-  "maintenance_schedule_next_date_hint": "Leave blank to keep the current schedule, or set the next due date now.",
+  "maintenance_schedule_next_date_hint": "Set when the next service is due. Left blank, a date that has already come is cleared and a later one is kept.",
   "maintenance_schedule_missing_due": "No next maintenance date scheduled",
   "maintenance_schedule_missing_due_hint": "Log the latest service and set the next due date so this card can return to the proper queue.",
   "maintenance_schedule_set_due_date": "Set Due Date",
@@ -1696,5 +1696,15 @@
   "model_service_history_last": "Last: {date}",
   "model_service_history_next": "Next service: {date}",
   "model_service_history_show_all": "Show all {count} services",
-  "model_service_history_error": "Couldn't load the history"
+  "model_service_history_error": "Couldn't load the history",
+  "maintenance_due_on": "Due: {date}",
+  "maintenance_next_service": "Next service",
+  "maintenance_group_due": "Due",
+  "maintenance_group_due_empty": "No service is due.",
+  "maintenance_group_upcoming": "Upcoming",
+  "maintenance_more_actions": "More actions",
+  "maintenance_back": "Back to maintenance",
+  "maintenance_open_model": "Open model",
+  "maintenance_delete_service_title": "Delete this service?",
+  "maintenance_delete_service_error": "Couldn't delete the service"
 }

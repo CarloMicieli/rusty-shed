@@ -70,26 +70,26 @@
 >
   <Dialog.Content
     showCloseButton={false}
-    class="max-w-md overflow-hidden rounded-2xl border-white/10 bg-layout-surface p-0"
+    class="max-w-md overflow-hidden rounded-2xl border-border bg-card p-0"
   >
     <!-- Background Context Icon -->
-    <div class="pointer-events-none absolute -top-6 -right-6 text-white/5">
+    <div class="pointer-events-none absolute -top-6 -right-6 text-foreground/5">
       <Wrench size={120} strokeWidth={1} />
     </div>
 
     <!-- Header -->
-    <Dialog.Header class="flex-row items-center justify-between border-b border-white/5 p-6">
+    <Dialog.Header class="flex-row items-center justify-between border-b border-border p-6">
       <div class="flex items-center gap-3">
-        <div class="rounded-lg bg-amber-500/10 p-2 text-amber-500">
+        <div class="rounded-lg bg-primary/10 p-2 text-[color:var(--primary-text,var(--primary))]">
           <Wrench size={20} />
         </div>
-        <Dialog.Title class="text-lg font-bold text-zinc-100">
+        <Dialog.Title class="text-lg font-bold text-foreground">
           {m.maintenance_create_card_title()}
         </Dialog.Title>
       </div>
       <button
         type="button"
-        class="text-zinc-500 transition-colors hover:text-white"
+        class="text-muted-foreground transition-colors hover:text-foreground"
         onclick={handleClose}
         aria-label={m.dialog_close_button()}
       >
@@ -109,21 +109,27 @@
         <RollingStockSelector bind:selectedId={selectedRollingStockId} />
 
         {#if error}
-          <div class="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-400">
+          <div
+            class="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive"
+          >
             {error}
           </div>
         {/if}
 
         {#if !isFormValid && selectedRollingStockId === null}
-          <p class="text-xs font-medium text-amber-500/70">
+          <p class="text-xs font-medium text-muted-foreground">
             {m.maintenance_create_card_validation()}
           </p>
         {/if}
       </div>
 
       <!-- Actions -->
-      <div class="flex items-center justify-end gap-4 border-t border-white/5 pt-6">
-        <Button variant="ghost" onclick={handleClose} class="text-zinc-500 hover:text-zinc-100">
+      <div class="flex items-center justify-end gap-4 border-t border-border pt-6">
+        <Button
+          variant="ghost"
+          onclick={handleClose}
+          class="text-muted-foreground hover:text-foreground"
+        >
           {m.maintenance_create_card_cancel()}
         </Button>
         <Button
@@ -134,7 +140,7 @@
         >
           {#if isSubmitting}
             <span
-              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-black border-t-transparent"
+              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
             ></span>
             {m.app_loading()}
           {:else}
