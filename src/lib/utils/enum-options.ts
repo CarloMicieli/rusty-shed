@@ -1,4 +1,4 @@
-import type { Category, PowerMethod, Scale } from '$lib/bindings';
+import type { Category, Control, PowerMethod, Scale } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
 
 // ── Localized Sort ────────────────────────────────────────────────────────────
@@ -89,4 +89,20 @@ export function categoryOptions(): { value: Category; label: string }[] {
     CATEGORIES.map((cat) => ({ value: cat, label: categoryLabel(cat) })),
     (item) => item.label
   );
+}
+
+// ── Control ───────────────────────────────────────────────────────────────────
+export function controlLabel(control: Control | null | undefined): string | null {
+  switch (control) {
+    case 'DCC_READY':
+      return m.model_detail_control_dcc_ready();
+    case 'DCC_FITTED':
+      return m.model_detail_control_dcc_fitted();
+    case 'DCC_SOUND':
+      return m.model_detail_control_dcc_sound();
+    case 'NO_DCC':
+      return m.model_detail_control_analogue();
+    default:
+      return null;
+  }
 }

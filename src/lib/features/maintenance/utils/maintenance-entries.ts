@@ -1,5 +1,6 @@
 import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
 import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+import { vehicleName } from '$lib/utils/vehicle-name';
 
 /** A maintenance card together with what is needed to recognise its vehicle */
 export interface MaintenanceEntry {
@@ -38,19 +39,14 @@ export function maintenanceTitle(
   return item?.railwayModel.description || vehicle || product || card.ownedRollingStockId;
 }
 
-/** Series and running number, which often starts with the series: "E.444.005" says it all */
-function vehicleName(card: MaintenanceCardView): string | null {
-  const { seriesCode, roadNumber } = card.displayInfo ?? {};
-  if (seriesCode && roadNumber?.startsWith(seriesCode)) return roadNumber;
-  return [seriesCode, roadNumber].filter(Boolean).join(' ') || null;
-}
-
 export function toMaintenanceEntry(
   card: MaintenanceCardView,
   item: CollectionItemView | null
 ): MaintenanceEntry {
   // Without a model description the title is already the vehicle itself
-  const vehicle = item?.railwayModel.description ? vehicleName(card) : null;
+  const vehicle = item?.railwayModel.description
+    ? vehicleName(card.displayInfo?.seriesCode, card.displayInfo?.roadNumber)
+    : null;
   return { card, title: maintenanceTitle(card, item), vehicle, item };
 }
 

@@ -1,9 +1,9 @@
 <script lang="ts">
   import Wrench from '@lucide/svelte/icons/wrench';
-  import type { CollectionItemView, Control } from '$lib/bindings';
+  import type { CollectionItemView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components/ui/button';
-  import { categoryLabel } from '$lib/utils/enum-options';
+  import { categoryLabel, controlLabel } from '$lib/utils/enum-options';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import { collectionItemToCardData, isSoldItem } from '../utils/cardDataMapper';
@@ -26,21 +26,6 @@
       item.purchaseInfo?.kind !== 'preOrdered' &&
       !isSoldItem(item.purchaseInfo, item.removedDate)
   );
-
-  function controlLabel(control: Control | null | undefined): string | null {
-    switch (control) {
-      case 'DCC_READY':
-        return m.model_detail_control_dcc_ready();
-      case 'DCC_FITTED':
-        return m.model_detail_control_dcc_fitted();
-      case 'DCC_SOUND':
-        return m.model_detail_control_dcc_sound();
-      case 'NO_DCC':
-        return m.model_detail_control_analogue();
-      default:
-        return null;
-    }
-  }
 
   const details = $derived(
     [
