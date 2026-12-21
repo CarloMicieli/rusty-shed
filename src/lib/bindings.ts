@@ -1627,7 +1627,7 @@ export type Category =
 
 /**  Spending breakdown for a single category in a quarter. */
 export type CategorySpending = {
-	category: Category,
+	category: SpendingCategory,
 	amount: MonetaryAmountDto,
 	percentage: number | null,
 };
@@ -4287,7 +4287,10 @@ export type MonthlyBudgetRecordDto = {
 	month: Month,
 	baseBudget: number,
 	extraBudget: number,
+	/**  Sum of purchases this month, accessories included */
 	actualSpend: number,
+	/**  The part of `actual_spend` that went on accessories */
+	accessoriesSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4300,7 +4303,10 @@ export type MonthlyBudgetRecordDto = {
 /**  Monthly spending point for bar chart. */
 export type MonthlySpendingPoint = {
 	month: number,
+	/**  Everything spent in the month, accessories included */
 	amount: number,
+	/**  The part of `amount` that went on accessories */
+	accessoriesAmount: number,
 	currency: Currency,
 };
 
@@ -6525,6 +6531,11 @@ export type SoldInfo_Serialize = {
 };
 
 export type Source = "Collection" | "Wishlist";
+
+/**  What a purchase was for: one of the railway model categories, or accessories. */
+export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
+/**  Tracks and scenery, which are not railway models. */
+"ACCESSORIES";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";

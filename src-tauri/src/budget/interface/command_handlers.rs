@@ -58,6 +58,7 @@ fn map_monthly_budget_record_dto(
         base_budget: record.base_budget,
         extra_budget: record.extra_budget,
         actual_spend: record.actual_spend,
+        accessories_spend: record.accessories_spend,
         rollover_in: record.rollover_in,
         rollover_out: record.rollover_out,
         available: record.available(),
@@ -82,6 +83,7 @@ fn map_budget_dashboard_summary_dto(
             .map(|point| MonthlySpendingPoint {
                 month: point.month,
                 amount: point.amount,
+                accessories_amount: point.accessories_amount,
                 currency: point.currency,
             })
             .collect(),
@@ -681,6 +683,54 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn accessories_count_in_the_dashboard_and_the_bootstrap(pool: SqlitePool) {
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:acme:1', 'trn:manufacturer:acme', '1', 'NEUTRAL')",
+            "INSERT INTO scenery_inventories (id, name) VALUES ('trn:scenery-inventory:1', 'Main')",
+            "INSERT INTO scenery_purchases \
+             (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
+             VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 2, \
+                     1500, 'EUR', date('now'))",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let state = app_state(pool);
+        let without_budget = get_budget_dashboard_inner(&state, "EUR")
+            .await
+            .expect("query should succeed");
+        seed_budget_config(&state).await;
+        let bootstrap =
+            get_budget_bootstrap_inner(&state, GetBudgetBootstrapArgs { year: None }, "EUR")
+                .await
+                .expect("query should succeed");
+
+        for summary in [&without_budget, &bootstrap.dashboard_summary] {
+            let spent: i64 = summary.monthly_spending.iter().map(|p| p.amount).sum();
+            let accessories: i64 = summary
+                .monthly_spending
+                .iter()
+                .map(|p| p.accessories_amount)
+                .sum();
+            assert_eq!((spent, accessories), (1_500, 1_500));
+        }
+
+        let records = bootstrap.monthly_records.expect("records should exist");
+        let record = records
+            .iter()
+            .find(|record| record.accessories_spend > 0)
+            .expect("the month of the purchase should have accessories");
+        assert_eq!(record.actual_spend, 1_500);
+        assert_eq!(record.remaining, record.available - 1_500);
+        assert_eq!(
+            bootstrap.dashboard_summary.remaining_amount,
+            Some(record.remaining)
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn get_monthly_budget_records_inner_defaults_to_current_year(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
@@ -824,6 +874,7 @@ mod tests {
             base_budget: 1_000,
             extra_budget: 200,
             actual_spend: 300,
+            accessories_spend: 0,
             rollover_in: 100,
             rollover_out: 1_000,
             status: MonthStatus::InProgress,
@@ -847,6 +898,7 @@ mod tests {
             base_budget: 100,
             extra_budget: 0,
             actual_spend: 0,
+            accessories_spend: 0,
             rollover_in: 0,
             rollover_out: 100,
             status: MonthStatus::Projected,
@@ -865,6 +917,7 @@ mod tests {
             base_budget: 100,
             extra_budget: 0,
             actual_spend: 0,
+            accessories_spend: 0,
             rollover_in: 0,
             rollover_out: 100,
             status: MonthStatus::Projected,
@@ -877,20 +930,20 @@ mod tests {
 
     #[test]
     fn map_quarterly_summary_dto_maps_total_and_category_breakdown() {
+        use crate::budget::domain::SpendingCategory;
         use crate::budget::domain::dashboard::BudgetQuarter;
-        use crate::catalog::domain::railway_model::Category;
 
         let summary = crate::budget::domain::quarterly_summary::QuarterlySummary::new(
             2026,
             BudgetQuarter::Q2,
             vec![
                 crate::budget::domain::quarterly_summary::CategorySpending {
-                    category: Category::Locomotives,
+                    category: SpendingCategory::Locomotives,
                     amount: MonetaryAmount::new(3_000, Currency::EUR),
                     percentage: 60.0,
                 },
                 crate::budget::domain::quarterly_summary::CategorySpending {
-                    category: Category::FreightCars,
+                    category: SpendingCategory::Accessories,
                     amount: MonetaryAmount::new(2_000, Currency::EUR),
                     percentage: 40.0,
                 },
@@ -909,5 +962,9 @@ mod tests {
         assert_eq!(dto.category_breakdown.len(), 2);
         assert_eq!(dto.category_breakdown[0].amount.amount, 3_000);
         assert_eq!(dto.category_breakdown[1].amount.amount, 2_000);
+        assert_eq!(
+            dto.category_breakdown[1].category,
+            SpendingCategory::Accessories
+        );
     }
 }

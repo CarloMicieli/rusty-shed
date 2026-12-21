@@ -1,4 +1,4 @@
-use crate::budget::domain::{BudgetConfiguration, ExtraBudgetEntry, ExtraBudgetId};
+use crate::budget::domain::{BudgetConfiguration, ExtraBudgetEntry, ExtraBudgetId, Spending};
 use crate::core::domain::domain_error::DomainError;
 use async_trait::async_trait;
 
@@ -31,18 +31,18 @@ pub trait BudgetRepository: Send + Sync {
     /// Remove an extra budget entry.
     async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), DomainError>;
 
-    /// Get monthly spending totals aggregated from collection purchases.
+    /// Get monthly spending aggregated from railway model, track and scenery purchases.
     ///
-    /// Returns a list of `(month, total_amount)` pairs for the given year and currency.
+    /// Returns a list of `(month, spending)` pairs for the given year and currency.
     async fn get_monthly_spending(
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i64)>, DomainError>;
+    ) -> Result<Vec<(i32, Spending)>, DomainError>;
 
-    /// Get monthly spending totals for a range of years in a single query.
+    /// Get monthly spending for a range of years in a single query.
     ///
-    /// Returns `(year, month, total_amount)` triples for all months in
+    /// Returns `(year, month, spending)` triples for all months in
     /// `[start_year, end_year]` that have at least one purchase in `currency`.
     /// Months with no spending are omitted.
     ///
@@ -53,9 +53,11 @@ pub trait BudgetRepository: Send + Sync {
         start_year: i32,
         end_year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i32, i64)>, DomainError>;
+    ) -> Result<Vec<(i32, i32, Spending)>, DomainError>;
 
-    /// Get quarterly spending broken down by rolling-stock category.
+    /// Get quarterly spending broken down by category.
+    ///
+    /// Track and scenery purchases are reported under the `ACCESSORIES` category.
     ///
     /// Returns `(quarter_number, category_code, total_amount)` triples.
     async fn get_quarterly_spending_by_category(

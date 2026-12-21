@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accessoriesInYear,
   monthNames,
   share,
   spentInYear,
@@ -22,7 +23,12 @@ describe('budget-year', () => {
       })
     ];
     const year = toBudgetYear(2026, makeBootstrap(makeConfig(), records), []);
-    expect(yearTotal(year)).toEqual({ spent: 5000, budget: 125000, remaining: 120000 });
+    expect(yearTotal(year)).toEqual({
+      spent: 5000,
+      accessories: 0,
+      budget: 125000,
+      remaining: 120000
+    });
     expect(year.months[1].budget).toEqual({
       available: 21000,
       remaining: 20000,
@@ -36,6 +42,23 @@ describe('budget-year', () => {
     expect(yearTotal(year)).toBeNull();
     expect(spentInYear(year)).toBe(350);
     expect(year.months.every(({ budget }) => budget === null)).toBe(true);
+  });
+
+  it('knows how much of the spending went on accessories', () => {
+    const records = [
+      makeRecord({ month: 1, actualSpend: 4000, accessoriesSpend: 1500 }),
+      makeRecord({ month: 2, actualSpend: 500, accessoriesSpend: 500 })
+    ];
+    const withBudget = toBudgetYear(2026, makeBootstrap(makeConfig(), records), []);
+    expect(yearTotal(withBudget)).toMatchObject({
+      spent: 4500,
+      accessories: 2000,
+      remaining: 115500
+    });
+
+    const without = toBudgetYear(2026, makeBootstrap(null, [], [100, 250], [0, 50]), []);
+    expect(without.months.map(({ accessories }) => accessories)).toEqual([0, 50]);
+    expect(accessoriesInYear(without)).toBe(50);
   });
 
   it('keeps the bars between empty and full', () => {

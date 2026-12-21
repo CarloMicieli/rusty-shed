@@ -6,6 +6,7 @@ pub mod extra_budget_entry;
 pub mod monthly_budget_record;
 pub mod quarterly_summary;
 pub mod repository;
+pub mod spending;
 
 // ID types
 mod budget_config_id;
@@ -25,3 +26,4 @@ pub use extra_budget_id::validate_extra_budget_id;
 pub use monthly_budget_record::{MonthStatus, MonthlyBudgetRecord};
 pub use quarterly_summary::{CategorySpending, QuarterlySummary};
 pub use repository::{BudgetRepository, BudgetUowExt};
+pub use spending::{Spending, SpendingCategory};

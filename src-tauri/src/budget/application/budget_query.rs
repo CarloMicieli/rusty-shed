@@ -1,5 +1,6 @@
 use crate::budget::domain::BudgetConfiguration;
 use crate::budget::domain::BudgetUowExt;
+use crate::budget::domain::Spending;
 use crate::budget::domain::dashboard::{
     BudgetDashboardSummary, BudgetQuarter, MonthlySpendingPoint, QuarterlyActivityPoint,
     SpendingLevel,
@@ -161,7 +162,7 @@ async fn get_monthly_spending_totals<U>(
     unit_of_work: &mut U,
     year: i32,
     currency_code: &str,
-) -> Result<[i64; 12], DomainError>
+) -> Result<[Spending; 12], DomainError>
 where
     U: BudgetUowExt + Send,
 {
@@ -170,10 +171,10 @@ where
         repo.get_monthly_spending(year, currency_code).await?
     };
 
-    let mut spending_totals = [0i64; 12];
-    for (month, amount) in monthly_spending {
+    let mut spending_totals = [Spending::default(); 12];
+    for (month, spending) in monthly_spending {
         if let Some(total) = spending_totals.get_mut((month.saturating_sub(1)) as usize) {
-            *total = amount;
+            *total = spending;
         }
     }
 
@@ -213,7 +214,7 @@ where
 fn build_monthly_budget_records(
     year: Year,
     config: &BudgetConfiguration,
-    monthly_spending: [i64; 12],
+    monthly_spending: [Spending; 12],
     extra_totals: [i64; 12],
 ) -> Vec<MonthlyBudgetRecord> {
     let now = Utc::now();
@@ -225,7 +226,8 @@ fn build_monthly_budget_records(
 
     for month in 1..=12 {
         let index = (month - 1) as usize;
-        let actual_spend = monthly_spending[index];
+        let spending = monthly_spending[index];
+        let actual_spend = spending.total();
         let extra = extra_totals[index];
 
         let status = if year.value() > current_year
@@ -248,6 +250,7 @@ fn build_monthly_budget_records(
             base_budget: base_monthly,
             extra_budget: extra,
             actual_spend,
+            accessories_spend: spending.accessories,
             rollover_in: rollover,
             rollover_out,
             status,
@@ -278,23 +281,26 @@ fn resolve_dashboard_currency<'a>(
 fn build_monthly_spending_points(
     currency: Currency,
     current_year: i32,
-    all_spending: &[(i32, i32, i64)],
+    all_spending: &[(i32, i32, Spending)],
     current_year_records: Option<&[MonthlyBudgetRecord]>,
 ) -> Vec<MonthlySpendingPoint> {
-    let mut monthly_totals = [0i64; 12];
+    let mut monthly_totals = [Spending::default(); 12];
 
     if let Some(records) = current_year_records {
         for record in records {
-            monthly_totals[(record.month - 1) as usize] = record.actual_spend;
+            monthly_totals[(record.month - 1) as usize] = Spending::new(
+                record.actual_spend - record.accessories_spend,
+                record.accessories_spend,
+            );
         }
     } else {
-        for &(year, month, amount) in all_spending {
+        for &(year, month, spending) in all_spending {
             if year != current_year {
                 continue;
             }
 
             if let Some(total) = monthly_totals.get_mut((month.saturating_sub(1)) as usize) {
-                *total = amount;
+                *total = spending;
             }
         }
     }
@@ -302,9 +308,10 @@ fn build_monthly_spending_points(
     monthly_totals
         .into_iter()
         .enumerate()
-        .map(|(index, amount)| MonthlySpendingPoint {
+        .map(|(index, spending)| MonthlySpendingPoint {
             month: (index + 1) as u8,
-            amount,
+            amount: spending.total(),
+            accessories_amount: spending.accessories,
             currency,
         })
         .collect()
@@ -313,19 +320,19 @@ fn build_monthly_spending_points(
 fn build_quarterly_activity_points(
     start_year: i32,
     current_year: i32,
-    all_spending: &[(i32, i32, i64)],
+    all_spending: &[(i32, i32, Spending)],
 ) -> Vec<QuarterlyActivityPoint> {
     let year_count = (current_year - start_year + 1) as usize;
     let mut quarter_totals = vec![[0i64; 4]; year_count];
 
-    for &(year, month, amount) in all_spending {
+    for &(year, month, spending) in all_spending {
         if !(start_year..=current_year).contains(&year) {
             continue;
         }
 
         let year_index = (year - start_year) as usize;
         let quarter_index = (BudgetQuarter::from_month(month as u8).number() - 1) as usize;
-        quarter_totals[year_index][quarter_index] += amount;
+        quarter_totals[year_index][quarter_index] += spending.total();
     }
 
     let mut quarterly_activity = Vec::with_capacity(year_count * 4);
@@ -606,6 +613,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn it_should_count_accessories_against_the_budget_and_the_rollover() {
+        let config = sample_budget_config();
+        let base = config.monthly_amount();
+
+        let mut mock_get = MockBudgetRepository::new();
+        mock_get
+            .expect_get_config()
+            .once()
+            .returning(move || Ok(Some(config.clone())));
+
+        let mut mock_spending = MockBudgetRepository::new();
+        mock_spending
+            .expect_get_monthly_spending()
+            .once()
+            .returning(|_, _| {
+                Ok(vec![
+                    (1, Spending::new(300, 200)),
+                    (2, Spending::new(0, 50)),
+                ])
+            });
+
+        let mut uow = FakeBudgetUow::new()
+            .with_repo(mock_get)
+            .with_repo(mock_spending)
+            .with_repo(mock_empty_extra_budgets());
+
+        let year = Year::try_from(2026).expect("valid year");
+        let records = get_monthly_budget_records(&mut uow, year)
+            .await
+            .expect("monthly query should succeed");
+
+        assert_eq!(records[0].actual_spend, 500);
+        assert_eq!(records[0].accessories_spend, 200);
+        assert_eq!(records[0].remaining(), base - 500);
+        assert_eq!(records[0].rollover_out, base - 500);
+        assert_eq!(records[1].rollover_in, base - 500);
+        assert_eq!(records[1].actual_spend, 50);
+        assert_eq!(records[1].remaining(), 2 * base - 550);
+        assert_eq!(records[2].accessories_spend, 0);
+    }
+
+    #[test]
+    fn accessories_are_part_of_the_chart_and_the_heatmap() {
+        let spending = [
+            (2026, 1, Spending::new(100, 40)),
+            (2026, 3, Spending::new(0, 60)),
+        ];
+
+        let points = build_monthly_spending_points(Currency::EUR, 2026, &spending, None);
+        assert_eq!((points[0].amount, points[0].accessories_amount), (140, 40));
+        assert_eq!((points[2].amount, points[2].accessories_amount), (60, 60));
+
+        let quarters = build_quarterly_activity_points(2026, 2026, &spending);
+        assert_eq!(quarters[0].amount, 200);
+    }
+
+    #[tokio::test]
     async fn it_should_leave_out_extra_budgets_in_another_currency() {
         let config = sample_budget_config();
         let mut mock_get = MockBudgetRepository::new();
@@ -725,7 +789,7 @@ mod tests {
         mock_spending
             .expect_get_monthly_spending()
             .once()
-            .returning(|_, _| Ok(vec![(1, 60_000)]));
+            .returning(|_, _| Ok(vec![(1, Spending::new(60_000, 0))]));
 
         let mut mock_extra = MockBudgetRepository::new();
         mock_extra
@@ -820,7 +884,7 @@ mod tests {
             .once()
             .returning(move |year, _| {
                 assert_eq!(year, requested_year);
-                Ok(vec![(1, 4_000)])
+                Ok(vec![(1, Spending::new(4_000, 0))])
             });
 
         let mut mock_requested_year_extra = MockBudgetRepository::new();
@@ -846,7 +910,7 @@ mod tests {
             .once()
             .returning(move |year, _| {
                 assert_eq!(year, current_year);
-                Ok(vec![(1, 2_500)])
+                Ok(vec![(1, Spending::new(2_500, 0))])
             });
 
         let mut mock_current_year_extra = MockBudgetRepository::new();
@@ -906,6 +970,7 @@ mod tests {
                 month: 4,
                 base_budget: 1000,
                 actual_spend: 400,
+                accessories_spend: 0,
                 rollover_in: 100,
                 extra_budget: 0,
                 year: 2026,
@@ -978,9 +1043,9 @@ mod tests {
             // 2024 Q2: 500        -> 50%
             // 2025 Q1: 2000 (Max) -> 100% (Independent of 2024)
             let spending = vec![
-                (2024, 1, 1000), // Q1
-                (2024, 4, 500),  // Q2
-                (2025, 2, 2000), // Q1
+                (2024, 1, Spending::new(1000, 0)), // Q1
+                (2024, 4, Spending::new(500, 0)),  // Q2
+                (2025, 2, Spending::new(2000, 0)), // Q1
             ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
@@ -1011,7 +1076,10 @@ mod tests {
             let current_year = 2025;
 
             // Spending in 2024 should be ignored
-            let spending = vec![(2024, 1, 1000), (2025, 1, 500)];
+            let spending = vec![
+                (2024, 1, Spending::new(1000, 0)),
+                (2025, 1, Spending::new(500, 0)),
+            ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
 
@@ -1040,7 +1108,11 @@ mod tests {
         fn test_aggregates_months_into_quarters() {
             let start_year = 2026;
             let current_year = 2026;
-            let spending = vec![(2026, 1, 100), (2026, 2, 200), (2026, 3, 300)];
+            let spending = vec![
+                (2026, 1, Spending::new(100, 0)),
+                (2026, 2, Spending::new(200, 0)),
+                (2026, 3, Spending::new(300, 0)),
+            ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
 
@@ -1063,6 +1135,7 @@ mod tests {
                 extra_budget: 500,
                 rollover_in: 200,
                 actual_spend,
+                accessories_spend: 0,
                 rollover_out: 1300, // (1000 + 500 + 200) - 400
                 status: MonthStatus::InProgress,
                 currency: Currency::USD,
@@ -1075,7 +1148,7 @@ mod tests {
             let current_year = 2026;
 
             // Data in all_spending that SHOULD BE IGNORED
-            let all_spending = vec![(2026, 1, 5000)];
+            let all_spending = vec![(2026, 1, Spending::new(5000, 0))];
 
             // Data in records that SHOULD BE USED
             let records = vec![
@@ -1105,9 +1178,9 @@ mod tests {
             let current_year = 2026;
 
             let all_spending = vec![
-                (2025, 1, 9999),  // Wrong year, should be ignored
-                (2026, 2, 1200),  // Correct year, Feb
-                (2026, 12, 3000), // Correct year, Dec
+                (2025, 1, Spending::new(9999, 0)),  // Wrong year, should be ignored
+                (2026, 2, Spending::new(1200, 0)),  // Correct year, Feb
+                (2026, 12, Spending::new(3000, 0)), // Correct year, Dec
             ];
 
             let result = build_monthly_spending_points(
@@ -1128,9 +1201,9 @@ mod tests {
             let current_year = 2026;
 
             let all_spending = vec![
-                (2026, 0, 100),  // Invalid
-                (2026, 13, 200), // Invalid
-                (2026, 1, 500),  // Valid January
+                (2026, 0, Spending::new(100, 0)),  // Invalid
+                (2026, 13, Spending::new(200, 0)), // Invalid
+                (2026, 1, Spending::new(500, 0)),  // Valid January
             ];
 
             let result = build_monthly_spending_points(currency, current_year, &all_spending, None);

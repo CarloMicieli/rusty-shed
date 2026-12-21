@@ -1,6 +1,5 @@
-use crate::budget::domain::BudgetMode;
 use crate::budget::domain::validate_extra_budget_id;
-use crate::catalog::domain::railway_model::Category;
+use crate::budget::domain::{BudgetMode, SpendingCategory};
 use crate::core::domain::currency::validate_opt_currency_code;
 use crate::core::domain::{Currency, Month, Year};
 use garde::Validate;
@@ -121,7 +120,10 @@ pub struct MonthlyBudgetRecordDto {
     pub month: Month,
     pub base_budget: i64,
     pub extra_budget: i64,
+    /// Sum of purchases this month, accessories included
     pub actual_spend: i64,
+    /// The part of `actual_spend` that went on accessories
+    pub accessories_spend: i64,
     pub rollover_in: i64,
     pub rollover_out: i64,
     pub available: i64,
@@ -200,7 +202,10 @@ impl From<crate::budget::domain::dashboard::SpendingLevel> for SpendingLevel {
 #[serde(rename_all = "camelCase")]
 pub struct MonthlySpendingPoint {
     pub month: u8,
+    /// Everything spent in the month, accessories included
     pub amount: i64,
+    /// The part of `amount` that went on accessories
+    pub accessories_amount: i64,
     pub currency: Currency,
 }
 
@@ -239,7 +244,7 @@ pub struct MonetaryAmountDto {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CategorySpending {
-    pub category: Category,
+    pub category: SpendingCategory,
     pub amount: MonetaryAmountDto,
     pub percentage: f64,
 }

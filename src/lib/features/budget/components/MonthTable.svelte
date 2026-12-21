@@ -8,6 +8,7 @@
     type BudgetMonth,
     type BudgetYear
   } from '../utils/budget-year';
+  import SpendingSources from './SpendingSources.svelte';
 
   interface Props {
     budgetYear: BudgetYear;
@@ -54,6 +55,10 @@
   </div>
 {/snippet}
 
+{#snippet sources({ spent, accessories }: BudgetMonth)}
+  <SpendingSources {spent} {accessories} currency={budgetYear.currency} />
+{/snippet}
+
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
 <div class="@container w-full">
   <table class="w-full border-separate border-spacing-0 text-sm">
@@ -95,6 +100,7 @@
                     total: format(month.budget.available)
                   })}
                 </p>
+                {@render sources(month)}
               {/if}
             </div>
           </th>
@@ -107,6 +113,7 @@
             ]}
           >
             {format(month.spent)}
+            {@render sources(month)}
           </td>
           {#if month.budget}
             {@const added = additions(month)}

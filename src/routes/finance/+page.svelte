@@ -11,7 +11,13 @@
   import ExtraBudgetDrawer from '$lib/features/budget/components/ExtraBudgetDrawer.svelte';
   import ExtraBudgetList from '$lib/features/budget/components/ExtraBudgetList.svelte';
   import MonthTable from '$lib/features/budget/components/MonthTable.svelte';
-  import { monthTotal, spentInYear, yearTotal } from '$lib/features/budget/utils/budget-year';
+  import SpendingSources from '$lib/features/budget/components/SpendingSources.svelte';
+  import {
+    accessoriesInYear,
+    monthTotal,
+    spentInYear,
+    yearTotal
+  } from '$lib/features/budget/utils/budget-year';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -38,7 +44,8 @@
   const wholeYear = $derived(data && yearTotal(data));
   const spent = $derived(data ? spentInYear(data) : 0);
 
-  // Purchases come from the collection, which the layout reloads after one is added from the menu
+  // The layout reloads the collection after a model is bought from the menu. Accessories are bought
+  // on their own pages, so opening this one is enough to count them
   $effect(() => {
     void collectionState.rawItems;
     untrack(() => void budget.load());
@@ -158,6 +165,11 @@
             <p class="text-3xl font-semibold text-foreground tabular-nums">
               {regionalManager.formatCurrencyWith(spent, data.currency)}
             </p>
+            <SpendingSources
+              {spent}
+              accessories={accessoriesInYear(data)}
+              currency={data.currency}
+            />
           </div>
           <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
             <Wallet size={18} aria-hidden="true" />

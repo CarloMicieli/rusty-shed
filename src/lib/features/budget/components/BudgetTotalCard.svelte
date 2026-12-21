@@ -2,6 +2,7 @@
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { overBudgetText, share, type BudgetTotal } from '../utils/budget-year';
+  import SpendingSources from './SpendingSources.svelte';
 
   interface Props {
     /** What is left, and what it says when nothing is */
@@ -35,7 +36,10 @@
       style:width="{share(total.spent, total.budget)}%"
     ></div>
   </div>
-  <p class="text-sm text-muted-foreground tabular-nums">
-    {m.budget_spent_of({ spent: format(total.spent), total: format(total.budget) })}
-  </p>
+  <div class="space-y-1">
+    <p class="text-sm text-muted-foreground tabular-nums">
+      {m.budget_spent_of({ spent: format(total.spent), total: format(total.budget) })}
+    </p>
+    <SpendingSources spent={total.spent} accessories={total.accessories} {currency} />
+  </div>
 </div>

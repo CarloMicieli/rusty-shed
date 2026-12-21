@@ -30,6 +30,7 @@ export function makeRecord(
     baseBudget: 10000,
     extraBudget: 0,
     actualSpend: 0,
+    accessoriesSpend: 0,
     rolloverIn: 0,
     rolloverOut: 0,
     available: 10000,
@@ -59,7 +60,8 @@ export function makeExtra(overrides: Partial<ExtraBudgetDto> = {}): ExtraBudgetD
 export function makeBootstrap(
   config: BudgetConfigDto | null,
   records: MonthlyBudgetRecordDto[] = [],
-  spending: number[] = Array(12).fill(0)
+  spending: number[] = Array(12).fill(0),
+  accessories: number[] = []
 ): BudgetBootstrapDto {
   return {
     config,
@@ -71,6 +73,7 @@ export function makeBootstrap(
       monthlySpending: spending.map((amount, index) => ({
         month: index + 1,
         amount,
+        accessoriesAmount: accessories[index] ?? 0,
         currency: 'EUR'
       })),
       monthlyGoal: null,

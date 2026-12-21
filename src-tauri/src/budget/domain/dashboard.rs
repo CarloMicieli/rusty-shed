@@ -63,7 +63,10 @@ impl SpendingLevel {
 #[serde(rename_all = "camelCase")]
 pub struct MonthlySpendingPoint {
     pub month: u8, // 1-12
+    /// Everything spent in the month, accessories included
     pub amount: i64,
+    /// The part of `amount` that went on accessories
+    pub accessories_amount: i64,
     pub currency: Currency,
 }
 
