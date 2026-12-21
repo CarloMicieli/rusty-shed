@@ -196,8 +196,6 @@
           loader.remove();
         }
 
-        loading = false;
-
         // 0. Initialize settings and derive onboarding status.
         await settingsState.initialize();
         await applyLanguage(settingsState.settings.language);
@@ -210,6 +208,7 @@
         await themeState.initializeFromSettings();
 
         if (needsOnboarding) {
+          loading = false;
           return;
         }
 
@@ -227,6 +226,10 @@
             String(initResult.error ?? 'Database initialization failed');
           throw new Error(message);
         }
+
+        // Pages query the database as soon as they mount, so keep the loading screen
+        // up until the migrations have run.
+        loading = false;
 
         await Promise.all([
           dashboardState.load(),
