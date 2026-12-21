@@ -2,6 +2,7 @@
   import * as m from '$lib/paraglide/messages.js';
   import { deriveEntityStatusBadge } from '$lib/features/settings/types';
   import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+  import EntityStatusBadge from './EntityStatusBadge.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
 
   interface Props {
@@ -14,39 +15,21 @@
   let { rows, onEdit, onDelete, onMerge }: Props = $props();
 </script>
 
-<ul class="space-y-3" aria-label={m.settings_library_title()}>
+<ul
+  class="divide-y divide-border rounded-lg border border-border bg-card"
+  aria-label={m.settings_library_title()}
+>
   {#each rows as row (row.id)}
     {@const badge = deriveEntityStatusBadge(row.isSystemSeeded, row.usageCount)}
-    <li class="rounded-sm border border-border bg-card p-4">
-      <div class="flex items-start justify-between gap-2">
+    <li class="py-2 pr-1 pl-4">
+      <div class="flex items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <p class="truncate font-semibold">{row.name}</p>
+          <p class="truncate font-medium">{row.name}</p>
           {#if row.countryCode}
-            <p class="mt-0.5 font-mono text-xs text-muted-foreground">{row.countryCode}</p>
+            <p class="text-sm text-muted-foreground">{row.countryCode}</p>
           {/if}
-          <div class="mt-2">
-            {#if badge.kind === 'protected'}
-              <span
-                class="rounded-sm border border-border bg-background/50 px-2 py-0.5 font-mono text-[10px] tracking-wide uppercase"
-                data-status-kind="protected"
-              >
-                {m.settings_library_status_protected()}
-              </span>
-            {:else if badge.kind === 'in-use'}
-              <span
-                class="rounded-sm border border-border bg-background/50 px-2 py-0.5 font-mono text-[10px] tracking-wide uppercase"
-                data-status-kind="in-use"
-              >
-                {m.settings_library_status_in_use({ count: badge.usageCount })}
-              </span>
-            {:else}
-              <span
-                class="rounded-sm border border-border bg-background/50 px-2 py-0.5 font-mono text-[10px] tracking-wide uppercase"
-                data-status-kind="unused"
-              >
-                {m.settings_library_status_unused()}
-              </span>
-            {/if}
+          <div class="mt-1">
+            <EntityStatusBadge {badge} />
           </div>
         </div>
         <EntityRowActions

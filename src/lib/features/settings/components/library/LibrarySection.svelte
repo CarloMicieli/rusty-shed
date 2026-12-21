@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Plus from '@lucide/svelte/icons/plus';
+  import { Button } from '$lib/components/ui/button';
+  import { Skeleton } from '$lib/components/ui/skeleton';
   import * as m from '$lib/paraglide/messages.js';
   import { QuickAddShell } from '$lib/components/drawer';
   import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
@@ -455,36 +458,39 @@
   });
 </script>
 
-<section
-  class="card border border-border/60 bg-card/50 shadow-xl"
-  aria-label={m.settings_library_title()}
->
-  <header class="flex items-start justify-between gap-3 border-b border-border/60 p-6">
-    <div>
-      <p class="text-sm font-semibold tracking-widest text-muted-foreground uppercase">
-        {m.settings_library_title()}
-      </p>
-      <p class="mt-1 text-sm text-muted-foreground">{m.settings_library_subtitle()}</p>
-    </div>
-    <button
-      type="button"
-      class="rounded-sm border border-border bg-background/50 px-3 py-1 text-sm"
-      onclick={openQuickAdd}
-    >
+<section class="space-y-4" aria-label={m.settings_library_title()}>
+  <div class="flex items-center justify-between gap-4">
+    <p class="text-sm text-muted-foreground">{m.settings_library_subtitle()}</p>
+    <Button variant="outline" onclick={openQuickAdd}>
+      <Plus aria-hidden="true" />
       {m.settings_library_add_new()}
-    </button>
-  </header>
+    </Button>
+  </div>
 
-  <div class="space-y-4 p-6">
-    <EntitySearch
-      value={settingsState.librarySearchQuery}
-      onChange={(value) => settingsState.setLibrarySearchQuery(value)}
-    />
+  <EntitySearch
+    value={settingsState.librarySearchQuery}
+    onChange={(value) => settingsState.setLibrarySearchQuery(value)}
+  />
 
-    {#if settingsState.libraryError}
-      <p class="text-sm text-destructive">{settingsState.libraryError}</p>
-    {/if}
+  {#if settingsState.libraryError}
+    <div
+      class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm"
+      role="alert"
+    >
+      <p>{settingsState.libraryError}</p>
+      <Button variant="outline" onclick={() => void loadLibraryRows()}>
+        {m.errors_retry_page()}
+      </Button>
+    </div>
+  {/if}
 
+  {#if settingsState.libraryLoading && mergeCandidates.length === 0}
+    <div class="space-y-3" role="status" aria-label={m.settings_loading()}>
+      {#each { length: 6 }, i (i)}
+        <Skeleton class="h-12 w-full" />
+      {/each}
+    </div>
+  {:else}
     <EntityTabs
       activeTab={settingsState.libraryActiveTab}
       onTabChange={(tab) => settingsState.setLibraryTab(tab)}
@@ -497,11 +503,9 @@
       {pageStart}
       {pageEnd}
       {currentPage}
-      onPageChange={(page) => {
-        currentPage = page;
-      }}
+      onPageChange={(page) => (currentPage = page)}
     />
-  </div>
+  {/if}
 </section>
 
 <MergeEntityDialog

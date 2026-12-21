@@ -1,14 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Check from '@lucide/svelte/icons/check';
   import * as m from '$lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
   import { settingsSchema } from '$lib/schemas/settings';
   import { Button } from '$lib/components/ui/button';
-  import { Badge } from '$lib/components/ui/badge';
   import * as Select from '$lib/components/ui/select';
   import { scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
+  import type { Language } from '$lib/bindings';
   import type {
     SettingsDto,
     UpdateSettingsPayload,
@@ -45,9 +44,7 @@
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       validators: zodClient(settingsSchema as any),
       onUpdate: async ({ form: formData }) => {
-        console.log('[SettingsForm] onUpdate', formData);
         if (formData.valid) {
-          console.log('[SettingsForm] form is valid, submitting...');
           onsubmit(formData.data);
         } else {
           console.error('[SettingsForm] form is invalid', formData.errors);
@@ -90,225 +87,154 @@
   const scaleOptions = getScaleOptions();
 
   const themeOptions: { label: string; value: ThemeValue }[] = [
+    { label: m.settings_theme_system(), value: 'system' },
     { label: m.settings_theme_light(), value: 'steampunk-light' },
     { label: m.settings_theme_dark(), value: 'steampunk-dark' }
   ];
 
-  const languageOptions: { label: string; value: 'en' | 'it' }[] = [
+  // Each language in its own words, to be found whatever the current one is
+  const languageOptions: { label: string; value: Language }[] = [
     { label: 'English', value: 'en' },
-    { label: 'Italiano', value: 'it' }
+    { label: 'Italiano', value: 'it' },
+    { label: 'Deutsch', value: 'de' },
+    { label: 'Français', value: 'fr' }
   ];
 </script>
 
-<section class="card border border-border/60 bg-card/50 shadow-xl">
-  <header class="flex items-center justify-between gap-4 border-b border-border/60 p-6">
+{#snippet Field(
+  id: string,
+  label: string,
+  value: string,
+  options: { label: string; value: string }[],
+  error: string[] | undefined,
+  onChange: (value: string) => void
+)}
+  <div class="grid gap-2 py-4 sm:grid-cols-2 sm:items-center sm:gap-6">
+    <label class="text-sm font-medium" for={id}>{label}</label>
     <div>
-      <p class="text-surface-400 text-sm font-semibold tracking-widest uppercase">
-        {m.settings_title()}
-      </p>
-      <p class="mt-1 text-sm text-muted-foreground">{m.settings_subtitle()}</p>
+      <Select.Root type="single" {value} onValueChange={onChange}>
+        <Select.Trigger
+          {id}
+          class="w-full data-[size=default]:h-11 md:data-[size=default]:h-9"
+          aria-invalid={!!error}
+        >
+          {options.find((option) => option.value === value)?.label ?? ''}
+        </Select.Trigger>
+        <Select.Content>
+          {#each options as option (option.value)}
+            <Select.Item value={option.value} label={option.label} />
+          {/each}
+        </Select.Content>
+      </Select.Root>
+      {#if error}<p class="mt-1 text-xs text-destructive">{error}</p>{/if}
     </div>
-    <Badge variant="secondary" class="font-semibold tracking-wide uppercase">
-      <Check class="mr-2 h-4 w-4" />
-      {m.settings_saved_badge()}
-    </Badge>
-  </header>
+  </div>
+{/snippet}
 
-  <form class="space-y-8 p-6" method="POST" use:enhance>
-    <div class="grid gap-6 md:grid-cols-2">
-      <div class="space-y-2">
-        <label class="text-surface-200 text-sm font-semibold tracking-wide" for="currency">
-          {m.currency_label()}
-        </label>
-        <Select.Root
-          type="single"
-          value={$form.currency}
-          onValueChange={(v) => {
-            $form.currency = v as Currency;
-          }}
-        >
-          <Select.Trigger class="w-full" aria-invalid={!!$errors.currency}>
-            {currencyOptions.find((o) => o.value === $form.currency)?.label ?? ''}
-          </Select.Trigger>
-          <Select.Content>
-            {#each currencyOptions as option (option.value)}
-              <Select.Item value={option.value} label={option.label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if $errors.currency}
-          <p class="text-error-500 text-xs">{$errors.currency}</p>
-        {/if}
-      </div>
+<form class="max-w-4xl space-y-4" method="POST" use:enhance>
+  <section
+    aria-labelledby="settings-profile"
+    class="rounded-lg border border-border bg-card p-4 md:p-6"
+  >
+    <h2 id="settings-profile" class="text-xl font-semibold">{m.settings_title()}</h2>
+    <p class="text-sm text-muted-foreground">{m.settings_subtitle()}</p>
 
-      <div class="space-y-2">
-        <label class="text-surface-200 text-sm font-semibold tracking-wide" for="language">
-          {m.settings_language_label()}
-        </label>
-        <Select.Root
-          type="single"
-          value={$form.language}
-          onValueChange={(v) => {
-            $form.language = v as 'en' | 'it';
-          }}
-        >
-          <Select.Trigger class="w-full" aria-invalid={!!$errors.language}>
-            {languageOptions.find((o) => o.value === $form.language)?.label ?? ''}
-          </Select.Trigger>
-          <Select.Content>
-            {#each languageOptions as option (option.value)}
-              <Select.Item value={option.value} label={option.label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if $errors.language}
-          <p class="text-error-500 text-xs">{$errors.language}</p>
-        {/if}
-      </div>
+    <div class="mt-2 -mb-4 divide-y divide-border">
+      {@render Field(
+        'language',
+        m.settings_language_label(),
+        $form.language,
+        languageOptions,
+        $errors.language,
+        (value) => ($form.language = value as Language)
+      )}
+      {@render Field(
+        'currency',
+        m.currency_label(),
+        $form.currency,
+        currencyOptions,
+        $errors.currency,
+        (value) => ($form.currency = value as Currency)
+      )}
+      {@render Field(
+        'length-unit',
+        m.settings_unit_label(),
+        $form.measureUnit,
+        lengthUnitOptions,
+        $errors.measureUnit,
+        (value) => ($form.measureUnit = value as MeasureUnit)
+      )}
+      {@render Field(
+        'theme',
+        m.settings_theme_label(),
+        $form.theme,
+        themeOptions,
+        $errors.theme,
+        (value) => ($form.theme = value as ThemeValue)
+      )}
     </div>
+  </section>
 
-    <div class="grid gap-6 md:grid-cols-2">
-      <div class="space-y-2">
-        <label class="text-surface-200 text-sm font-semibold tracking-wide" for="length-unit">
-          {m.settings_unit_label()}
-        </label>
-        <Select.Root
-          type="single"
-          value={$form.measureUnit}
-          onValueChange={(v) => {
-            $form.measureUnit = v as MeasureUnit;
-          }}
-        >
-          <Select.Trigger class="w-full" aria-invalid={!!$errors.measureUnit}>
-            {lengthUnitOptions.find((o) => o.value === $form.measureUnit)?.label ?? ''}
-          </Select.Trigger>
-          <Select.Content>
-            {#each lengthUnitOptions as option (option.value)}
-              <Select.Item value={option.value} label={option.label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if $errors.measureUnit}
-          <p class="text-error-500 text-xs">{$errors.measureUnit}</p>
-        {/if}
-      </div>
+  <section
+    aria-labelledby="settings-modeling"
+    class="rounded-lg border border-border bg-card p-4 md:p-6"
+  >
+    <h2 id="settings-modeling" class="text-xl font-semibold">{m.settings_modeling_title()}</h2>
+    <p class="text-sm text-muted-foreground">{m.settings_modeling_subtitle()}</p>
 
-      <div class="space-y-2">
-        <label class="text-surface-200 text-sm font-semibold tracking-wide" for="theme">
-          {m.settings_theme_label()}
-        </label>
-        <Select.Root
-          type="single"
-          value={$form.theme}
-          onValueChange={(v) => {
-            $form.theme = v as ThemeValue;
-          }}
-        >
-          <Select.Trigger class="w-full" aria-invalid={!!$errors.theme}>
-            {themeOptions.find((o) => o.value === $form.theme)?.label ?? ''}
-          </Select.Trigger>
-          <Select.Content>
-            {#each themeOptions as option (option.value)}
-              <Select.Item value={option.value} label={option.label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if $errors.theme}
-          <p class="text-error-500 text-xs">{$errors.theme}</p>
-        {/if}
-      </div>
-    </div>
+    <div class="mt-2 divide-y divide-border">
+      {@render Field(
+        'scale',
+        m.settings_scale_label(),
+        $form.favouriteScale,
+        scaleOptions,
+        $errors.favouriteScale,
+        (value) => ($form.favouriteScale = value as Scale)
+      )}
 
-    <div class="grid gap-6 md:grid-cols-2">
-      <div class="space-y-2">
-        <label class="text-surface-200 text-sm font-semibold tracking-wide" for="scale">
-          {m.settings_scale_label()}
-        </label>
-        <Select.Root
-          type="single"
-          value={$form.favouriteScale}
-          onValueChange={(v) => {
-            $form.favouriteScale = v as Scale;
-          }}
-        >
-          <Select.Trigger class="w-full" aria-invalid={!!$errors.favouriteScale}>
-            {scaleOptions.find((o) => o.value === $form.favouriteScale)?.label ?? ''}
-          </Select.Trigger>
-          <Select.Content>
-            {#each scaleOptions as option (option.value)}
-              <Select.Item value={option.value} label={option.label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if $errors.favouriteScale}
-          <p class="text-error-500 text-xs">{$errors.favouriteScale}</p>
-        {/if}
-      </div>
-    </div>
-
-    <div class="space-y-3">
-      <p class="text-surface-200 text-sm font-semibold tracking-wide">
-        {m.settings_power_label()}
-      </p>
-      {#if $errors.powerMethod}
-        <p class="text-error-500 text-xs">{$errors.powerMethod}</p>
-      {/if}
-      <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-        {#each powerMethodOptions as option (option.value)}
-          <label
-            class={[
-              'group relative flex gap-3 rounded-lg border p-4 transition',
-              'hover:border-primary-400/70 bg-muted/60 hover:bg-muted/90',
-              $form.powerMethod === option.value
-                ? 'border-primary-400/90 ring-primary-500/30 ring-1'
-                : 'border-border/60',
-              $errors.powerMethod ? 'border-error-500' : ''
-            ]}
-          >
-            <input
-              class="sr-only"
-              type="radio"
-              name="power-method"
-              value={option.value}
-              bind:group={$form.powerMethod}
-            />
-
-            <span
-              aria-hidden="true"
+      <fieldset class="pt-4">
+        <legend class="float-left mb-3 w-full text-sm font-medium">
+          {m.settings_power_label()}
+        </legend>
+        <div class="clear-both grid gap-3 md:grid-cols-3">
+          {#each powerMethodOptions as option (option.value)}
+            <label
               class={[
-                'mt-1 inline-flex h-4 w-4 items-center justify-center rounded-full border transition',
+                'flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
                 $form.powerMethod === option.value
-                  ? 'border-primary-300 bg-primary-500/30'
-                  : 'border-border bg-card'
+                  ? 'border-primary bg-primary/15'
+                  : 'border-border hover:border-primary/50'
               ]}
             >
-              <span
-                class={[
-                  'bg-primary-400 h-2 w-2 rounded-full transition',
-                  $form.powerMethod === option.value ? 'opacity-100' : 'opacity-0'
-                ]}
-              ></span>
-            </span>
-
-            <div class="space-y-1">
-              <p class="text-surface-50 text-sm font-semibold">{option.label}</p>
-              {#if option.helper}
-                <p class="text-surface-400 text-xs leading-relaxed">{option.helper}</p>
-              {/if}
-            </div>
-          </label>
-        {/each}
-      </div>
+              <input
+                class="mt-0.5 size-4 shrink-0 accent-primary outline-none"
+                type="radio"
+                name="power-method"
+                value={option.value}
+                bind:group={$form.powerMethod}
+              />
+              <span>
+                <span class="block text-sm font-medium">{option.label}</span>
+                {#if option.helper}
+                  <span class="block text-xs text-muted-foreground">{option.helper}</span>
+                {/if}
+              </span>
+            </label>
+          {/each}
+        </div>
+        {#if $errors.powerMethod}
+          <p class="mt-1 text-xs text-destructive">{$errors.powerMethod}</p>
+        {/if}
+      </fieldset>
     </div>
+  </section>
 
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-4">
     {#if hasUnsavedChanges}
-      <p class="text-warning text-sm">You have unsaved changes</p>
+      <p class="text-sm text-muted-foreground" role="status">{m.settings_unsaved_changes()}</p>
     {/if}
-
-    <div class="flex items-center justify-end gap-4 border-t border-border/60 pt-4">
-      <Button variant="default" type="submit" disabled={saving}>
-        {saving ? m.settings_saving_button() : m.save_button()}
-      </Button>
-    </div>
-  </form>
-</section>
+    <Button variant="rusty" type="submit" disabled={saving}>
+      {saving ? m.settings_saving_button() : m.save_button()}
+    </Button>
+  </div>
+</form>

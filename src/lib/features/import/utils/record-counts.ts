@@ -1,0 +1,45 @@
+import type { RecordCounts } from '$lib/bindings';
+import * as m from '$lib/paraglide/messages.js';
+
+export interface RecordCountLine {
+  key: keyof RecordCounts;
+  label: string;
+  count: number;
+}
+
+const LABELS: Record<keyof RecordCounts, () => string> = {
+  railwayModels: () => m.import_record_railway_models(),
+  collectionItems: () => m.import_record_collection_items(),
+  ownedRollingStocks: () => m.import_record_owned_rolling_stocks(),
+  manufacturers: () => m.settings_library_tab_manufacturers(),
+  railwayCompanies: () => m.import_record_railway_companies(),
+  sellers: () => m.settings_library_tab_sellers(),
+  wishlists: () => m.app_wishlists(),
+  maintenanceCards: () => m.import_record_maintenance_cards(),
+  decoders: () => m.import_record_decoders(),
+  digitalRollingStocks: () => m.import_record_digital_rolling_stocks(),
+  trackProducts: () => m.import_record_track_products(),
+  trackInventories: () => m.import_record_track_inventories(),
+  trainFormations: () => m.app_train_formations(),
+  formationCategories: () => m.import_record_formation_categories(),
+  prototypes: () => m.import_record_prototypes()
+};
+
+const KEYS = Object.keys(LABELS) as (keyof RecordCounts)[];
+
+export function recordLabel(key: keyof RecordCounts): string {
+  return LABELS[key]();
+}
+
+/** The kinds of record an archive holds, leaving out the empty ones */
+export function recordCountLines(counts: RecordCounts): RecordCountLine[] {
+  return KEYS.filter((key) => counts[key] > 0).map((key) => ({
+    key,
+    label: recordLabel(key),
+    count: counts[key]
+  }));
+}
+
+export function totalRecords(counts: RecordCounts): number {
+  return KEYS.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
+}

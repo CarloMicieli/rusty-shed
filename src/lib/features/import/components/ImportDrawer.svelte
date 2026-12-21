@@ -3,9 +3,7 @@
   import { DrawerShell, DrawerHeader } from '$lib/components/drawer';
   import { createImportController } from '$lib/features/import/import.controller.svelte';
   import * as m from '$lib/paraglide/messages.js';
-  import ImportDropZone from './ImportDropZone.svelte';
-  import ImportPreview from './ImportPreview.svelte';
-  import ImportReport from './ImportReport.svelte';
+  import ImportWizard from './ImportWizard.svelte';
 
   interface Props {
     open?: boolean;
@@ -16,45 +14,8 @@
 
   const controller = createImportController();
 
-  let isProcessing = $state(false);
-
-  async function handleFileSelected(filePath: string) {
-    isProcessing = true;
-    try {
-      await controller.analyzePackage(filePath);
-      await controller.getPreview();
-    } catch (error) {
-      console.error('Error analyzing package:', error);
-    } finally {
-      isProcessing = false;
-    }
-  }
-
-  async function handleConfirmImport() {
-    isProcessing = true;
-    try {
-      await controller.executeImport();
-    } catch (error) {
-      console.error('Error executing import:', error);
-    } finally {
-      isProcessing = false;
-    }
-  }
-
-  async function handleCancelImport() {
-    await controller.cancelSession();
-    close();
-  }
-
-  function handleCloseReport() {
-    controller.reset();
-    close();
-  }
-
   function close() {
-    if (controller.sessionId) {
-      controller.cancelSession();
-    }
+    if (controller.sessionId && !controller.result) void controller.cancelSession();
     controller.reset();
     open = false;
     onClose?.();
@@ -71,24 +32,9 @@
     />
   {/snippet}
 
-  {#if controller.result}
-    <ImportReport result={controller.result} onClose={handleCloseReport} />
-  {:else if !controller.sessionId}
-    <ImportDropZone
-      onFileSelected={handleFileSelected}
-      disabled={isProcessing}
-      error={controller.fatalError ?? undefined}
-    />
-  {:else if controller.preview}
-    <ImportPreview
-      preview={controller.preview}
-      onConfirm={handleConfirmImport}
-      onCancel={handleCancelImport}
-      loading={isProcessing}
-    />
-  {/if}
+  <ImportWizard {controller} onFinish={close} />
 
   {#snippet footer({ requestClose: _ })}
-    <!-- no drawer-level footer actions; sub-components own their actions -->
+    <!-- no drawer-level footer actions; the wizard steps own theirs -->
   {/snippet}
 </DrawerShell>

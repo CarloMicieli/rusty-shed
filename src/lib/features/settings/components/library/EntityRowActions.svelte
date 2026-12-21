@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Merge from '@lucide/svelte/icons/merge';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { Button } from '$lib/components/ui/button';
   import * as m from '$lib/paraglide/messages.js';
   import type { LibraryEntityRow } from '$lib/services/entityLibrary';
 
@@ -22,47 +25,45 @@
     deleteDisabled = false,
     mergeDisabled = false
   }: Props = $props();
+
+  const actions = $derived([
+    {
+      label: m.settings_library_edit_row({ name: row.name }),
+      icon: Pencil,
+      disabled: editDisabled,
+      run: onEdit
+    },
+    {
+      label: m.settings_library_merge_row({ name: row.name }),
+      icon: Merge,
+      disabled: mergeDisabled,
+      run: onMerge
+    },
+    {
+      label: m.settings_library_delete_row({ name: row.name }),
+      icon: Trash2,
+      disabled: deleteDisabled,
+      run: onDelete
+    }
+  ]);
 </script>
 
-<details class="group relative inline-block text-left">
-  <summary
-    class="inline-flex h-8 w-8 list-none items-center justify-center rounded-sm border border-border bg-background/50 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-    aria-label={m.settings_library_row_actions({ name: row.name })}
-  >
-    <Ellipsis class="h-4 w-4" />
-  </summary>
-
-  <div
-    class="absolute top-9 right-0 z-20 w-40 rounded-sm border border-border bg-card p-1 shadow-lg"
-    role="menu"
-    aria-label={m.settings_library_row_actions({ name: row.name })}
-  >
-    <button
-      type="button"
-      class="w-full rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-background/50 disabled:cursor-not-allowed disabled:opacity-50"
-      aria-label={m.settings_library_edit_row({ name: row.name })}
-      disabled={editDisabled}
-      onclick={() => onEdit(row)}
+<div
+  class="flex shrink-0 justify-end"
+  role="group"
+  aria-label={m.settings_library_row_actions({ name: row.name })}
+>
+  {#each actions as { label, icon: Icon, disabled, run } (label)}
+    <Button
+      variant="ghost"
+      size="icon"
+      class="text-muted-foreground"
+      aria-label={label}
+      title={label}
+      {disabled}
+      onclick={() => run(row)}
     >
-      {m.settings_library_edit()}
-    </button>
-    <button
-      type="button"
-      class="w-full rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-background/50 disabled:cursor-not-allowed disabled:opacity-50"
-      aria-label={m.settings_library_merge_row({ name: row.name })}
-      disabled={mergeDisabled}
-      onclick={() => onMerge(row)}
-    >
-      {m.settings_library_merge_action()}
-    </button>
-    <button
-      type="button"
-      class="w-full rounded-sm px-2 py-1.5 text-left text-xs text-destructive transition-colors hover:bg-background/50 disabled:cursor-not-allowed disabled:opacity-50"
-      aria-label={m.settings_library_delete_row({ name: row.name })}
-      disabled={deleteDisabled}
-      onclick={() => onDelete(row)}
-    >
-      {m.common_delete()}
-    </button>
-  </div>
-</details>
+      <Icon aria-hidden="true" />
+    </Button>
+  {/each}
+</div>

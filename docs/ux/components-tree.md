@@ -197,18 +197,20 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 - **Settings Page**
   - **Location:** src/routes/settings/+page.svelte
-  - **Summary:** Application settings and cloud backup.
+  - **Summary:** Three tabs: preferences, library, and data (archives and cloud backup).
   - **Children:**
     - **SettingsForm**  
       _Location:_ src/lib/components/SettingsForm.svelte  
-      _Summary:_ Main settings form.
-    - **GoogleConnectButton**
-    - **ConnectivityIndicator**
-    - **SyncButton**
-    - **BackupList**
-    - **RestoreConfirmModal**
+      _Summary:_ Language, currency, units, theme, favourite scale and power system.
+    - **LibrarySection**  
+      _Location:_ src/lib/features/settings/components/library/LibrarySection.svelte  
+      _Summary:_ Manufacturers and sellers, with search, edit, merge and delete.
     - **ExportArchiveSection**  
-      _(All above are under cloud-backup or export features; handle backup, sync, and export.)_
+      _Location:_ src/lib/features/export/components/ExportArchiveSection.svelte  
+      _Summary:_ Exports the collection to an archive, or opens the **ImportDrawer**.
+    - **CloudBackupSection**  
+      _Location:_ src/lib/features/cloud-backup/components/CloudBackupSection.svelte  
+      _Summary:_ Google Drive account, backing up now, and the backups to restore. Holds **ConnectivityIndicator**, **GoogleConnectButton**, **SyncButton**, **BackupList** and **RestoreConfirmModal**.
 
 ---
 
@@ -221,10 +223,9 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Summary:** Import data into the app.
   - **Children:**
     - **PageHeader**
-    - **ImportDropZone**
-    - **ImportPreview**
-    - **ImportReport**  
-      _(All above are under import feature; handle file import, preview, and reporting.)_
+    - **ImportWizard**  
+      _Location:_ src/lib/features/import/components/ImportWizard.svelte  
+      _Summary:_ The steps of an import, shared with the **ImportDrawer**: **ImportDropZone**, **ImportPreview**, **ImportReport**.
 
 ---
 

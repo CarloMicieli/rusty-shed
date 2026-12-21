@@ -1,4 +1,4 @@
-import { getLocale } from '$lib/paraglide/runtime.js';
+import { getLocale, setLocale } from '$lib/paraglide/runtime.js';
 import type { Language } from '$lib/bindings';
 
 /**
@@ -21,4 +21,13 @@ export const localeState = new LocaleStateClass();
  */
 export function setActiveLocale(locale: Language): void {
   localeState.setActiveLocale(locale);
+}
+
+/**
+ * Switch the interface to a language without reloading the app.
+ * The root layout redraws when `activeLocale` changes, as messages are not reactive.
+ */
+export async function applyLanguage(language: Language): Promise<void> {
+  if (language !== getLocale()) await setLocale(language, { reload: false });
+  setActiveLocale(language);
 }

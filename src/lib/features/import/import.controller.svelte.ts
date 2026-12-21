@@ -141,11 +141,13 @@ export class ImportController {
   }
 
   async cancelSession() {
-    if (!this.sessionId) return;
+    // Kept aside: a reset can clear the session while the bindings load
+    const { sessionId } = this;
+    if (!sessionId) return;
 
     try {
       const { commands } = await import('$lib/bindings');
-      await commands.cancelImportSession({ sessionId: this.sessionId });
+      await commands.cancelImportSession({ sessionId });
     } catch (error) {
       console.error('Failed to cancel session:', error);
     } finally {
