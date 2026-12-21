@@ -1,4 +1,4 @@
-use crate::core::domain::{Language, domain_error::DomainError};
+use crate::core::domain::{Language, domain_error::DomainError, full_text::to_fts_query};
 use crate::search::domain::global_search_result::GlobalSearchResult;
 use crate::search::domain::repository::GlobalSearchUowExt;
 
@@ -53,15 +53,6 @@ impl GlobalSearch {
         let mut repo = unit_of_work.global_search_repo();
         repo.search(&fts_query, input.lang).await
     }
-}
-
-fn to_fts_query(input: &str) -> String {
-    input
-        .split_whitespace()
-        .filter(|token| !token.is_empty())
-        .map(|token| format!("\"{}\"*", token.replace('"', "\"\"")))
-        .collect::<Vec<_>>()
-        .join(" AND ")
 }
 
 #[cfg(test)]

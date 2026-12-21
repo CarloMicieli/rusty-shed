@@ -10,6 +10,7 @@ pub mod data_management;
 pub mod dcc_inventory;
 pub mod maintenance;
 pub mod media;
+pub mod scenery_inventory;
 pub mod search;
 pub mod sellers;
 pub mod settings;
@@ -42,6 +43,8 @@ use crate::data_management::interface::import_handlers as import_command_handler
 use crate::dcc_inventory::interface::command_handlers as dcc_inventory_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
+use crate::scenery_inventory::interface::command_handlers as scenery_inventory_command_handlers;
+use crate::scenery_inventory::interface::query_handlers as scenery_inventory_query_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
 use crate::sellers::interface::command_handlers as sellers_command_handlers;
 use crate::settings::interface::commands::{
@@ -208,6 +211,20 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             tracks_inventory_query_handlers::get_track_inventories,
             tracks_inventory_query_handlers::get_track_inventory,
             tracks_inventory_query_handlers::get_track_products,
+            scenery_inventory_command_handlers::create_scenery_inventory,
+            scenery_inventory_command_handlers::rename_scenery_inventory,
+            scenery_inventory_command_handlers::delete_scenery_inventory,
+            scenery_inventory_command_handlers::set_scenery_item_quantity,
+            scenery_inventory_command_handlers::add_scenery_purchase,
+            scenery_inventory_command_handlers::update_scenery_purchase,
+            scenery_inventory_command_handlers::delete_scenery_purchase,
+            scenery_inventory_command_handlers::create_scenery_product,
+            scenery_inventory_command_handlers::update_scenery_product,
+            scenery_inventory_query_handlers::get_scenery_inventories,
+            scenery_inventory_query_handlers::get_scenery_inventory,
+            scenery_inventory_query_handlers::get_scenery_products,
+            scenery_inventory_query_handlers::get_scenery_product,
+            scenery_inventory_query_handlers::search_scenery_products,
             dcc_inventory_command_handlers::new_digital_rolling_stock,
             dcc_inventory_command_handlers::change_dcc_address,
             dcc_inventory_command_handlers::change_decoder,

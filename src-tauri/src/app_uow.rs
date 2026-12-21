@@ -23,6 +23,9 @@ use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::data_management::domain::{ExportRepository, ExportUowExt};
 use crate::dcc_inventory::domain::{DccInventoryUowExt, DigitalRollingStockRepository};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
+use crate::scenery_inventory::domain::{
+    SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
+};
 use crate::search::domain::{GlobalSearchRepository, GlobalSearchUowExt};
 use crate::sellers::domain::{SellersRepository, SellersUowExt};
 use crate::tracks_inventory::domain::{
@@ -50,6 +53,7 @@ pub trait AppUnitOfWork:
     + ManufacturerUowExt
     + RailwayCompanyUowExt
     + RailwayModelUowExt
+    + SceneryInventoryUowExt
     + SellersUowExt
     + TracksInventoryUowExt
     + TrainsUowExt
@@ -115,6 +119,16 @@ impl TracksInventoryUowExt for Box<dyn AppUnitOfWork> {
     }
 }
 
+impl SceneryInventoryUowExt for Box<dyn AppUnitOfWork> {
+    fn scenery_products_repo(&mut self) -> Box<dyn SceneryProductRepository + '_> {
+        (**self).scenery_products_repo()
+    }
+
+    fn scenery_inventories_repo(&mut self) -> Box<dyn SceneryInventoryRepository + '_> {
+        (**self).scenery_inventories_repo()
+    }
+}
+
 /// Forwarding impl for the narrower `TrackProductUowExt`.
 impl TrackProductUowExt for Box<dyn AppUnitOfWork> {
     fn track_products_repo(&mut self) -> Box<dyn TrackProductRepository + '_> {
@@ -160,6 +174,8 @@ pub mod testing {
         manufacturer: Option<RepoFactory<dyn ManufacturerRepository>>,
         railway_company: Option<RepoFactory<dyn RailwayCompanyRepository>>,
         railway_model: Option<RepoFactory<dyn RailwayModelRepository>>,
+        scenery_product: Option<RepoFactory<dyn SceneryProductRepository>>,
+        scenery_inventory: Option<RepoFactory<dyn SceneryInventoryRepository>>,
         sellers: Option<RepoFactory<dyn SellersRepository>>,
         track_product: Option<RepoFactory<dyn TrackProductRepository>>,
         track_inventory: Option<RepoFactory<dyn TrackInventoryRepository>>,
@@ -227,6 +243,15 @@ pub mod testing {
                 opt.take().unwrap_or_else(|| {
                     panic!("MockAppUow::track_inventories_repo already accessed")
                 })
+            }));
+            self
+        }
+
+        pub fn with_scenery_product(mut self, r: impl SceneryProductRepository + 'static) -> Self {
+            let mut opt = Some(Box::new(r) as Box<dyn SceneryProductRepository>);
+            self.scenery_product = Some(Box::new(move || {
+                opt.take()
+                    .unwrap_or_else(|| panic!("MockAppUow::scenery_products_repo already accessed"))
             }));
             self
         }
@@ -322,6 +347,18 @@ pub mod testing {
     impl SellersUowExt for MockAppUow {
         fn sellers_repository(&mut self) -> Box<dyn SellersRepository + '_> {
             get_or_panic!(self.sellers, "MockAppUow::sellers_repository")
+        }
+    }
+    impl SceneryInventoryUowExt for MockAppUow {
+        fn scenery_products_repo(&mut self) -> Box<dyn SceneryProductRepository + '_> {
+            get_or_panic!(self.scenery_product, "MockAppUow::scenery_products_repo")
+        }
+
+        fn scenery_inventories_repo(&mut self) -> Box<dyn SceneryInventoryRepository + '_> {
+            get_or_panic!(
+                self.scenery_inventory,
+                "MockAppUow::scenery_inventories_repo"
+            )
         }
     }
     impl TracksInventoryUowExt for MockAppUow {
