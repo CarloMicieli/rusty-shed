@@ -36,7 +36,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   app_maintenance: () => 'Maintenance',
   app_depot: () => 'Depot',
   app_digital_dcc: () => 'Digital (DCC)',
-  app_railway_tracks: () => 'Railway Tracks',
+  app_accessories: () => 'Accessories',
   app_train_formations: () => 'Train Formations',
   app_settings: () => 'Settings',
   app_debug: () => 'Debug',
@@ -89,7 +89,7 @@ describe('SidebarNavigation', () => {
     expect(screen.getByText('Maintenance')).toBeTruthy();
     expect(screen.getByText('Depot')).toBeTruthy();
     expect(screen.getByText('Digital (DCC)')).toBeTruthy();
-    expect(screen.getByText('Railway Tracks')).toBeTruthy();
+    expect(screen.getByText('Accessories')).toBeTruthy();
     expect(screen.getByText('Train Formations')).toBeTruthy();
     expect(screen.getByText('Settings')).toBeTruthy();
     expect(screen.getByText('Debug')).toBeTruthy();
@@ -133,7 +133,7 @@ describe('SidebarNavigation', () => {
     expect(screen.getByText('Home')).toBeTruthy();
     expect(screen.getByText('Finance')).toBeTruthy();
     expect(screen.getByText('Digital (DCC)')).toBeTruthy();
-    expect(screen.getByText('Railway Tracks')).toBeTruthy();
+    expect(screen.getByText('Accessories')).toBeTruthy();
     expect(screen.getByText('Train Formations')).toBeTruthy();
     expect(screen.getByText('Debug')).toBeTruthy();
   });
@@ -159,8 +159,8 @@ describe('SidebarNavigation', () => {
     const financeLink = screen.getByText('Finance').closest('a');
     expect(financeLink?.getAttribute('href')).toBe('/finance');
 
-    const railwayTracksLink = screen.getByText('Railway Tracks').closest('a');
-    expect(railwayTracksLink?.getAttribute('href')).toBe('/railway-tracks');
+    const accessoriesLink = screen.getByText('Accessories').closest('a');
+    expect(accessoriesLink?.getAttribute('href')).toBe('/accessories');
   });
 
   it('displays app name and version info', () => {

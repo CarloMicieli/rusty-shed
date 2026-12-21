@@ -77,6 +77,16 @@
           "items": { "$ref": "#/$defs/TrackInventory" },
           "default": []
         },
+        "sceneryProducts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SceneryProduct" },
+          "default": []
+        },
+        "sceneryInventories": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SceneryInventory" },
+          "default": []
+        },
         "prototypes": {
           "type": "array",
           "items": { "$ref": "#/$defs/Prototype" },
@@ -250,9 +260,8 @@
           "description": "Electrical power pickup system used by the model"
         },
         "deliveryDate": {
-          "type": "string",
-          "pattern": "^(?:\\d{4}-\\d{2}-\\d{2}|[Qq][1-4]\\s\\d{4})$",
-          "description": "Release date in YYYY-MM-DD format or quarter notation such as 'Q1 2024'"
+          "$ref": "#/$defs/DeliveryDate",
+          "description": "When the manufacturer releases the model"
         },
         "availabilityStatus": {
           "type": "string",
@@ -290,10 +299,17 @@
       "description": "Localized text values keyed by language code",
       "properties": {
         "en": { "type": "string", "minLength": 1, "description": "English text" },
-        "it": { "type": "string", "minLength": 1, "description": "Italian text" }
+        "it": { "type": "string", "minLength": 1, "description": "Italian text" },
+        "de": { "type": "string", "minLength": 1, "description": "German text" },
+        "fr": { "type": "string", "minLength": 1, "description": "French text" }
       },
       "additionalProperties": false,
       "minProperties": 1
+    },
+    "DeliveryDate": {
+      "type": "string",
+      "pattern": "^[1-9]\\d{3}(?:/(?:0[1-9]|1[0-2]|Q[1-4]))?$",
+      "description": "Year, month or quarter in the form 2024, 2024/05 or 2024/Q2"
     },
     "FeatureFlag": {
       "type": "string",
@@ -354,6 +370,21 @@
       "type": "string",
       "pattern": "^trn:track-purchase:[^\\s]+$",
       "description": "Track purchase TRN in the form trn:track-purchase:{uuid}"
+    },
+    "SceneryId": {
+      "type": "string",
+      "pattern": "^trn:scenery:[^\\s]+$",
+      "description": "Scenery product TRN in the form trn:scenery:{manufacturer}:{product-code}"
+    },
+    "SceneryInventoryId": {
+      "type": "string",
+      "pattern": "^trn:scenery-inventory:[^\\s]+$",
+      "description": "Scenery inventory TRN in the form trn:scenery-inventory:{uuid}"
+    },
+    "SceneryPurchaseId": {
+      "type": "string",
+      "pattern": "^trn:scenery-purchase:[^\\s]+$",
+      "description": "Scenery purchase TRN in the form trn:scenery-purchase:{uuid}"
     },
     "RollingStockId": {
       "type": "string",
@@ -837,15 +868,7 @@
     },
     "TrackProduct": {
       "type": "object",
-      "required": [
-        "trackId",
-        "manufacturerId",
-        "productCode",
-        "description",
-        "trackType",
-        "trackCode",
-        "withRoadbed"
-      ],
+      "required": ["trackId", "manufacturerId", "productCode", "description", "withRoadbed"],
       "properties": {
         "trackId": {
           "$ref": "#/$defs/TrackId",
@@ -861,9 +884,12 @@
           "description": "Manufacturer product code for the track piece"
         },
         "description": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/LocalizedText",
           "description": "Human-readable description of the track product"
+        },
+        "details": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Optional long details of the track product"
         },
         "trackType": {
           "type": "string",
@@ -973,6 +999,143 @@
           "type": "string",
           "format": "date",
           "description": "Date when the track purchase occurred"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SceneryProduct": {
+      "type": "object",
+      "required": ["id", "manufacturerId", "productCode", "description", "scale"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SceneryId",
+          "description": "Unique identifier for the scenery product"
+        },
+        "manufacturerId": {
+          "$ref": "#/$defs/ManufacturerId",
+          "description": "References manufacturers[].id"
+        },
+        "productCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Manufacturer product code, unique for each manufacturer"
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Name or short description of the product"
+        },
+        "details": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Optional extended product information"
+        },
+        "scale": {
+          "type": "string",
+          "enum": ["NEUTRAL", "H0", "H0m", "H0e", "N", "TT", "Z", "G", "1", "0", "00"],
+          "description": "Scale of the product, or NEUTRAL when it fits every scale"
+        },
+        "lengthMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "Length in mm"
+        },
+        "widthMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "Width in mm"
+        },
+        "heightMm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "Height in mm"
+        },
+        "deliveryDate": {
+          "$ref": "#/$defs/DeliveryDate",
+          "description": "When the manufacturer released the product"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SceneryInventory": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SceneryInventoryId",
+          "description": "Unique identifier for the scenery inventory"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable name of the inventory"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional detailed description of the inventory"
+        },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SceneryInventoryItem" },
+          "default": [],
+          "description": "Current quantities of scenery products in this inventory"
+        },
+        "purchases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SceneryPurchase" },
+          "default": [],
+          "description": "Purchase history of this inventory"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SceneryInventoryItem": {
+      "type": "object",
+      "required": ["sceneryId", "quantity"],
+      "properties": {
+        "sceneryId": {
+          "$ref": "#/$defs/SceneryId",
+          "description": "References sceneryProducts[].id"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "SceneryPurchase": {
+      "type": "object",
+      "required": ["id", "sceneryId", "quantity", "price", "purchaseDate"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SceneryPurchaseId",
+          "description": "Unique identifier for the scenery purchase"
+        },
+        "sceneryId": {
+          "$ref": "#/$defs/SceneryId",
+          "description": "References sceneryProducts[].id"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of units acquired in this purchase"
+        },
+        "price": {
+          "$ref": "#/$defs/Money",
+          "properties": { "amount": { "minimum": 1 } },
+          "description": "Total price paid for the purchased items"
+        },
+        "sellerId": {
+          "$ref": "#/$defs/SellerId",
+          "description": "References sellers[].id"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of the purchase in YYYY-MM-DD format"
         }
       },
       "additionalProperties": false

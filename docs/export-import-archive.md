@@ -103,6 +103,7 @@ The relevant entity groups are:
 - `sellers`: shops or private sellers and optional addresses.
 - `maintenanceCards` and their nested `events`: service history for collection items.
 - `trackProducts` and `trackInventories`: track catalogue products, inventory quantities, and purchases.
+- `sceneryProducts` and `sceneryInventories`: scenery products, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
 - `prototypes`, `formationCategories`, and `trainFormations`: formation catalogue and composition.
 - `wishlists` and nested `items`: wishlist names and desired models.
 - `decoders`: decoder hardware catalogue records.
@@ -113,7 +114,7 @@ The relevant entity groups are:
 - `id` fields are the manifest's unique identifiers and are normally URN-style strings such as `trn:manufacturer:marklin`.
 - Cross-record references use `*Id` fields, for example `manufacturerId`, `railwayModelId`, and `collectionItemId`.
 - Foreign-key references are validated separately after JSON Schema validation. A reference must exist in the corresponding exported array.
-- Localized text uses an object with optional `en` and `it` keys:
+- Localized text uses an object with at least one of the keys `en`, `it`, `de` and `fr`:
 
   ```json
   {
@@ -125,6 +126,7 @@ The relevant entity groups are:
   ```
 
 - Dates use ISO 8601 date strings (`YYYY-MM-DD`).
+- The `deliveryDate` of railway models and scenery products is a year, a month or a quarter: `2024`, `2024/05` or `2024/Q2`.
 - Date-time values use ISO 8601 date-time strings.
 - Money values contain an integer `amount` and an ISO-style `currency` code:
 

@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** The open drawers, the one on top last */
+  const openDrawers: symbol[] = [];
+</script>
+
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -44,10 +49,19 @@
   let panelElement: HTMLDivElement | null = $state(null);
   let discardElement: HTMLDivElement | null = $state(null);
   let previousActiveElement: HTMLElement | null = null;
+  const drawer = Symbol('drawer');
 
   const sizeClass = $derived(
     size === 'md' ? 'max-w-lg' : size === 'xl' ? 'max-w-3xl' : 'max-w-2xl'
   );
+
+  $effect(() => {
+    if (!open) return;
+    openDrawers.push(drawer);
+    return () => {
+      openDrawers.splice(openDrawers.indexOf(drawer), 1);
+    };
+  });
 
   $effect(() => {
     if (open) {
@@ -65,16 +79,13 @@
         );
         (focusTarget ?? panelElement).focus();
       });
-    } else {
-      const mainElement = document.querySelector('main');
-      document.body.style.overflow = '';
-      if (mainElement) mainElement.style.overflow = '';
-      if (previousActiveElement) {
-        previousActiveElement.focus();
-        previousActiveElement = null;
-      }
+    } else if (previousActiveElement) {
+      previousActiveElement.focus();
+      previousActiveElement = null;
     }
     return () => {
+      // The drawer below, if any, still needs the page behind it to stay put
+      if (openDrawers.length > 0) return;
       const mainElement = document.querySelector('main');
       document.body.style.overflow = '';
       if (mainElement) mainElement.style.overflow = '';
@@ -100,6 +111,8 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    // Menus, dialogs and drawers opened from this one come first
+    if (e.defaultPrevented || openDrawers.at(-1) !== drawer) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (showDiscardDialog) {

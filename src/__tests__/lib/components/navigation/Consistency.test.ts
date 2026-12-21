@@ -68,7 +68,7 @@ describe('User Story 4: Consistent Feature Identity', () => {
         maintenance: 'Maintenance',
         depot: 'Depot',
         'digital-dcc': 'Digital (DCC)',
-        'railway-tracks': 'Railway Tracks',
+        accessories: 'Accessories',
         'train-formations': 'Train Formations'
       };
 
@@ -91,7 +91,7 @@ describe('User Story 4: Consistent Feature Identity', () => {
         maintenance: 'wrench',
         depot: 'warehouse',
         'digital-dcc': 'cpu',
-        'railway-tracks': 'train_track',
+        accessories: 'blocks',
         'train-formations': 'combine'
       };
 

@@ -475,6 +475,37 @@ export const commands = {
 	 * A list of all track products available.
 	 */
 	getTrackProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackProductView_Serialize[]>("get_track_products", { lang }, options),
+	/** Create an empty scenery inventory and return its id. */
+	createSceneryInventory: (input: NewSceneryInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryId>("create_scenery_inventory", { input }, options),
+	/** Rename a scenery inventory. */
+	renameSceneryInventory: (input: RenameSceneryInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_scenery_inventory", { input }, options),
+	/** Delete a scenery inventory with its stock and purchases. */
+	deleteSceneryInventory: (id: SceneryInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_inventory", { id }, options),
+	/** Set the stock of a scenery product; zero takes it out of the inventory. */
+	setSceneryItemQuantity: (input: SetSceneryItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_scenery_item_quantity", { input }, options),
+	/** Register a purchase, adding its units to the stock, and return its id. */
+	addSceneryPurchase: (input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryPurchaseId>("add_scenery_purchase", { input }, options),
+	/** Change a purchase and correct the stock accordingly. */
+	updateSceneryPurchase: (purchaseId: SceneryPurchaseId, input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_purchase", { purchaseId, input }, options),
+	/** Delete a purchase and take its units out of the stock. */
+	deleteSceneryPurchase: (input: DeleteSceneryPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_purchase", { input }, options),
+	/** Create a scenery product with its translations and return its id. */
+	createSceneryProduct: (input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId>("create_scenery_product", { input }, options),
+	/** Change a scenery product, replacing all its translations. */
+	updateSceneryProduct: (id: SceneryId, input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_product", { id, input }, options),
+	/** Return all scenery inventories with their totals. */
+	getSceneryInventories: (options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryListItem_Serialize[]>("get_scenery_inventories", undefined, options),
+	/** Return a scenery inventory with its stock and purchases, with texts in `lang`. */
+	getSceneryInventory: (id: SceneryInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryView_Serialize>("get_scenery_inventory", { id, lang }, options),
+	/** Return all scenery products, with texts in `lang`. */
+	getSceneryProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProductView_Serialize[]>("get_scenery_products", { lang }, options),
+	/** Return a scenery product with all its translations. */
+	getSceneryProduct: (id: SceneryId, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProduct_Serialize>("get_scenery_product", { id }, options),
+	/**
+	 * Find the scenery products holding every word of `query` in the texts shown for
+	 * `lang`, the manufacturer name or the product code.
+	 */
+	searchSceneryProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_products", { query, lang }, options),
 	/** A command handler to create a new digital rolling stock. */
 	newDigitalRollingStock: (args: NewDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
 	/** A command handler to change the DCC address of a digital rolling stock. */
@@ -2828,6 +2859,12 @@ export type DeleteRollingStockArgs = {
 	rollingStockId: RollingStockId,
 };
 
+/**  Command argument to delete a purchase. */
+export type DeleteSceneryPurchaseArgs = {
+	inventoryId: SceneryInventoryId,
+	purchaseId: SceneryPurchaseId,
+};
+
 /**  Command argument to delete an existing track product. */
 export type DeleteTrackProductArgs = {
 	/**  Track product id to delete. */
@@ -3144,6 +3181,10 @@ export type DuplicateDetails = {
 	trackProducts: string[],
 	/**  Duplicate track inventory IDs */
 	trackInventories: string[],
+	/**  Duplicate scenery product IDs */
+	sceneryProducts: string[],
+	/**  Duplicate scenery inventory IDs */
+	sceneryInventories: string[],
 	/**  Duplicate train formation names */
 	trainFormations: string[],
 	/**  Duplicate wishlist names */
@@ -4283,6 +4324,21 @@ export type NewDigitalRollingStockArgs = {
 	decoderId: string,
 };
 
+/**  Command argument to create a scenery inventory. */
+export type NewSceneryInventoryArgs = NewSceneryInventoryArgs_Serialize | NewSceneryInventoryArgs_Deserialize;
+
+/**  Command argument to create a scenery inventory. */
+export type NewSceneryInventoryArgs_Deserialize = {
+	name: string,
+	description?: string | null,
+};
+
+/**  Command argument to create a scenery inventory. */
+export type NewSceneryInventoryArgs_Serialize = {
+	name: string,
+	description: string | null,
+};
+
 /**  Command argument to create a new track inventory */
 export type NewTrackInventoryArgs = NewTrackInventoryArgs_Serialize | NewTrackInventoryArgs_Deserialize;
 
@@ -5303,6 +5359,8 @@ export type RecordCounts = {
 	maintenanceCards: number,
 	trackProducts: number,
 	trackInventories: number,
+	sceneryProducts: number,
+	sceneryInventories: number,
 	prototypes: number,
 	formationCategories: number,
 	trainFormations: number,
@@ -5331,6 +5389,12 @@ export type RemoveDecoderArgs = {
 export type RemoveExtraBudgetArgs = {
 	/**  ID of the extra budget entry to remove */
 	id: string,
+};
+
+/**  Command argument to rename a scenery inventory. */
+export type RenameSceneryInventoryArgs = {
+	id: SceneryInventoryId,
+	newName: string,
 };
 
 /**  Command argument to rename a track inventory */
@@ -5788,6 +5852,285 @@ export type Scale =
 /**  00 (double-zero) scale (1:76.2) */
 "00";
 
+/**  Marker for products that belong to no scale in particular. */
+export type ScaleNeutral = "NEUTRAL";
+
+/**
+ *  Strongly-typed identifier for a scenery product.
+ *
+ *  The canonical form is `trn:scenery:{manufacturer}:{product_code}`. It is
+ *  assigned when the product is created and does not follow later changes.
+ */
+export type SceneryId = string;
+
+/**  Strongly-typed identifier for a scenery inventory: `trn:scenery-inventory:{uuid}`. */
+export type SceneryInventoryId = string;
+
+/**  The stock of one product. */
+export type SceneryInventoryItemView = SceneryInventoryItemView_Serialize | SceneryInventoryItemView_Deserialize;
+
+/**  The stock of one product. */
+export type SceneryInventoryItemView_Deserialize = {
+	product: SceneryProductView_Deserialize,
+	quantity: number,
+};
+
+/**  The stock of one product. */
+export type SceneryInventoryItemView_Serialize = {
+	product: SceneryProductView_Serialize,
+	quantity: number,
+};
+
+/**  Summary of a scenery inventory for lists. */
+export type SceneryInventoryListItem = SceneryInventoryListItem_Serialize | SceneryInventoryListItem_Deserialize;
+
+/**  Summary of a scenery inventory for lists. */
+export type SceneryInventoryListItem_Deserialize = {
+	id: SceneryInventoryId,
+	name: string,
+	description?: string | null,
+	/**  Number of different products. */
+	totalItems: number,
+	/**  Number of units over all products. */
+	totalQuantity: number,
+};
+
+/**  Summary of a scenery inventory for lists. */
+export type SceneryInventoryListItem_Serialize = {
+	id: SceneryInventoryId,
+	name: string,
+	description: string | null,
+	/**  Number of different products. */
+	totalItems: number,
+	/**  Number of units over all products. */
+	totalQuantity: number,
+};
+
+/**  A scenery inventory with its stock and purchases. */
+export type SceneryInventoryView = SceneryInventoryView_Serialize | SceneryInventoryView_Deserialize;
+
+/**  A scenery inventory with its stock and purchases. */
+export type SceneryInventoryView_Deserialize = {
+	id: SceneryInventoryId,
+	name: string,
+	description?: string | null,
+	items: SceneryInventoryItemView_Deserialize[],
+	/**  Every purchase, most recent first. */
+	purchases: SceneryPurchaseView_Deserialize[],
+};
+
+/**  A scenery inventory with its stock and purchases. */
+export type SceneryInventoryView_Serialize = {
+	id: SceneryInventoryId,
+	name: string,
+	description: string | null,
+	items: SceneryInventoryItemView_Serialize[],
+	/**  Every purchase, most recent first. */
+	purchases: SceneryPurchaseView_Serialize[],
+};
+
+/**  A scenery product or kit as sold by its manufacturer. */
+export type SceneryProduct = SceneryProduct_Serialize | SceneryProduct_Deserialize;
+
+/**  Command argument with the attributes and all the translations of a product. */
+export type SceneryProductArgs = SceneryProductArgs_Serialize | SceneryProductArgs_Deserialize;
+
+/**  Command argument with the attributes and all the translations of a product. */
+export type SceneryProductArgs_Deserialize = {
+	manufacturerId: ManufacturerId,
+	productCode: string,
+	/**  A model scale, or `NEUTRAL` for products that fit every scale. */
+	scale: SceneryScale,
+	/**  Size in millimetres. */
+	lengthMm?: number | null,
+	widthMm?: number | null,
+	heightMm?: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate?: string | null,
+	translations: SceneryTranslation_Deserialize[],
+};
+
+/**  Command argument with the attributes and all the translations of a product. */
+export type SceneryProductArgs_Serialize = {
+	manufacturerId: ManufacturerId,
+	productCode: string,
+	/**  A model scale, or `NEUTRAL` for products that fit every scale. */
+	scale: SceneryScale,
+	/**  Size in millimetres. */
+	lengthMm: number | null,
+	widthMm: number | null,
+	heightMm: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate: string | null,
+	translations: SceneryTranslation_Serialize[],
+};
+
+/**
+ *  A scenery product with its texts in the requested language.
+ *
+ *  A missing text is given in English, or else in any language that has it.
+ */
+export type SceneryProductView = SceneryProductView_Serialize | SceneryProductView_Deserialize;
+
+/**
+ *  A scenery product with its texts in the requested language.
+ *
+ *  A missing text is given in English, or else in any language that has it.
+ */
+export type SceneryProductView_Deserialize = {
+	id: SceneryId,
+	manufacturerId: ManufacturerId,
+	manufacturerName: string,
+	productCode: string,
+	description: string,
+	details?: string | null,
+	scale: SceneryScale,
+	lengthMm?: number | null,
+	widthMm?: number | null,
+	heightMm?: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate?: string | null,
+};
+
+/**
+ *  A scenery product with its texts in the requested language.
+ *
+ *  A missing text is given in English, or else in any language that has it.
+ */
+export type SceneryProductView_Serialize = {
+	id: SceneryId,
+	manufacturerId: ManufacturerId,
+	manufacturerName: string,
+	productCode: string,
+	description: string,
+	details: string | null,
+	scale: SceneryScale,
+	lengthMm: number | null,
+	widthMm: number | null,
+	heightMm: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate: string | null,
+};
+
+/**  A scenery product or kit as sold by its manufacturer. */
+export type SceneryProduct_Deserialize = {
+	id: SceneryId,
+	manufacturerId: ManufacturerId,
+	/**  The product code, unique for each manufacturer. */
+	productCode: string,
+	scale: SceneryScale,
+	/**  Size of the finished item, in millimetres. */
+	lengthMm?: number | null,
+	widthMm?: number | null,
+	heightMm?: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate?: string | null,
+	/**  At most one entry for each language. */
+	translations: SceneryTranslation_Deserialize[],
+};
+
+/**  A scenery product or kit as sold by its manufacturer. */
+export type SceneryProduct_Serialize = {
+	id: SceneryId,
+	manufacturerId: ManufacturerId,
+	/**  The product code, unique for each manufacturer. */
+	productCode: string,
+	scale: SceneryScale,
+	/**  Size of the finished item, in millimetres. */
+	lengthMm: number | null,
+	widthMm: number | null,
+	heightMm: number | null,
+	/**  When the manufacturer released the product: `YYYY`, `YYYY/MM` or `YYYY/Qn`. */
+	deliveryDate: string | null,
+	/**  At most one entry for each language. */
+	translations: SceneryTranslation_Serialize[],
+};
+
+/**  Command argument with the content of a purchase. */
+export type SceneryPurchaseArgs = SceneryPurchaseArgs_Serialize | SceneryPurchaseArgs_Deserialize;
+
+/**  Command argument with the content of a purchase. */
+export type SceneryPurchaseArgs_Deserialize = {
+	inventoryId: SceneryInventoryId,
+	sceneryId: SceneryId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	purchaseDate: string,
+};
+
+/**  Command argument with the content of a purchase. */
+export type SceneryPurchaseArgs_Serialize = {
+	inventoryId: SceneryInventoryId,
+	sceneryId: SceneryId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	purchaseDate: string,
+};
+
+/**  Strongly-typed identifier for a scenery purchase: `trn:scenery-purchase:{uuid}`. */
+export type SceneryPurchaseId = string;
+
+/**  A purchase of a scenery product. */
+export type SceneryPurchaseView = SceneryPurchaseView_Serialize | SceneryPurchaseView_Deserialize;
+
+/**  A purchase of a scenery product. */
+export type SceneryPurchaseView_Deserialize = {
+	id: SceneryPurchaseId,
+	product: SceneryProductView_Deserialize,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase of a scenery product. */
+export type SceneryPurchaseView_Serialize = {
+	id: SceneryPurchaseId,
+	product: SceneryProductView_Serialize,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**
+ *  The scale of a scenery product.
+ *
+ *  It is always stated: products that fit every scale, such as paint or
+ *  plaster for rocks, are explicitly neutral. On the wire it is a plain string,
+ *  either `NEUTRAL` or the code of a [`Scale`].
+ */
+export type SceneryScale = ScaleNeutral | Scale;
+
+/**  The texts of a scenery product in one language. */
+export type SceneryTranslation = SceneryTranslation_Serialize | SceneryTranslation_Deserialize;
+
+/**  The texts of a scenery product in one language. */
+export type SceneryTranslation_Deserialize = {
+	lang: Language,
+	/**  Product name or short description. */
+	description: string,
+	/**  Extended product information. */
+	details?: string | null,
+};
+
+/**  The texts of a scenery product in one language. */
+export type SceneryTranslation_Serialize = {
+	lang: Language,
+	/**  Product name or short description. */
+	description: string,
+	/**  Extended product information. */
+	details: string | null,
+};
+
 /**  Arguments for full-text search across railway model translations. */
 export type SearchRailwayModelsArgs = {
 	/**  Search query. Minimum 2 characters. */
@@ -6008,6 +6351,14 @@ export type SetRollingStockCouplerArgs_Serialize = {
 	ownedRollingStockId: OwnedRollingStockId,
 	/**  The coupler type to install; `None` clears the current value. */
 	couplerTypeId: CouplerTypeId | null,
+};
+
+/**  Command argument to set the stock of a product. */
+export type SetSceneryItemQuantityArgs = {
+	inventoryId: SceneryInventoryId,
+	sceneryId: SceneryId,
+	/**  Zero takes the product out of the inventory. */
+	quantity: number,
 };
 
 /**  Command argument to set the quantity of a track item in an inventory */

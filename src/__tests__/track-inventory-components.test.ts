@@ -28,13 +28,13 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
+import CreateInventoryDialog from '$lib/features/accessories/components/CreateInventoryDialog.svelte';
 
 describe('CreateInventoryDialog', () => {
   beforeEach(() => cleanup());
 
   it('validates an empty name', async () => {
-    render(CreateInventoryDialog, { props: { open: true, onCreate: vi.fn() } });
+    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onCreate: vi.fn() } });
 
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
     expect(screen.getByText('track_inventory_create_validation_name')).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('CreateInventoryDialog', () => {
 
   it('trims name and description and creates successfully', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
-    render(CreateInventoryDialog, { props: { open: true, onCreate } });
+    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onCreate } });
 
     await fireEvent.input(screen.getByLabelText('track_inventory_create_field_name'), {
       target: { value: '  Main Layout  ' }
@@ -57,7 +57,7 @@ describe('CreateInventoryDialog', () => {
 
   it('closes and resets on cancel', async () => {
     const onClose = vi.fn();
-    render(CreateInventoryDialog, { props: { open: true, onClose } });
+    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onClose } });
 
     await fireEvent.click(screen.getByRole('button', { name: 'dialog_close_button' }));
     expect(onClose).toHaveBeenCalledOnce();
@@ -65,7 +65,7 @@ describe('CreateInventoryDialog', () => {
 
   it('surfaces create callback failures', async () => {
     const onCreate = vi.fn().mockRejectedValue(new Error('Database write failed'));
-    render(CreateInventoryDialog, { props: { open: true, onCreate } });
+    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onCreate } });
 
     await fireEvent.input(screen.getByLabelText('track_inventory_create_field_name'), {
       target: { value: 'Main Layout' }

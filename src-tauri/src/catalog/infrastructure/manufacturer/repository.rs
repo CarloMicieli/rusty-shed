@@ -116,11 +116,27 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .map_err(|e| DomainError::infrastructure(e.to_string()))
     }
 
-    async fn relink_railway_models(
+    async fn relink_products(
         &mut self,
         source_id: &ManufacturerId,
         target_id: &ManufacturerId,
     ) -> Result<i64, DomainError> {
+        // A manufacturer has each scenery product code only once
+        let shared_code: Option<String> = sqlx::query_scalar(
+            "SELECT product_code FROM scenery_products WHERE manufacturer_id = ?1 \
+             INTERSECT \
+             SELECT product_code FROM scenery_products WHERE manufacturer_id = ?2 LIMIT 1",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .fetch_optional(&mut *self.executor)
+        .await?;
+        if let Some(code) = shared_code {
+            return Err(DomainError::business_rule(format!(
+                "Both manufacturers have a scenery product with code '{code}'"
+            )));
+        }
+
         let model_ids = sqlx::query_scalar::<_, String>(
             "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
         )
@@ -143,7 +159,25 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
 
         self.rebuild_affected_search_indexes(model_ids).await?;
 
-        Ok(rows)
+        let tracks = sqlx::query(
+            "UPDATE track_products SET manufacturer_id = ?2 WHERE manufacturer_id = ?1",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await?
+        .rows_affected() as i64;
+
+        let scenery = sqlx::query(
+            "UPDATE scenery_products SET manufacturer_id = ?2 WHERE manufacturer_id = ?1",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await?
+        .rows_affected() as i64;
+
+        Ok(rows + tracks + scenery)
     }
 
     async fn delete_by_id(&mut self, id: &ManufacturerId) -> Result<u64, DomainError> {
@@ -497,7 +531,7 @@ mod tests {
         let mut repository = SqliteManufacturerRepository::new(&mut conn);
 
         let relinked = repository
-            .relink_railway_models(&source_id, &target_id)
+            .relink_products(&source_id, &target_id)
             .await
             .expect("relink should succeed");
         assert_eq!(relinked, 2);
@@ -556,5 +590,65 @@ mod tests {
             .await;
 
         assert!(matches!(result, Err(DomainError::Conflict { .. })));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_relink_track_products_and_delete_manufacturer(pool: sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) VALUES \
+             ('trn:manufacturer:source', 'Source', 'ACTIVE'), \
+             ('trn:manufacturer:target', 'Target', 'ACTIVE')",
+            "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
+             VALUES ('t1', 'trn:track:source:1', 'trn:manufacturer:source', '1')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let source = ManufacturerId::new_from_parts(&["source"]);
+        let target = ManufacturerId::new_from_parts(&["target"]);
+        let mut conn = pool.acquire().await.unwrap();
+        let mut repository = SqliteManufacturerRepository::new(&mut conn);
+
+        assert_eq!(repository.find_usage_count(&source).await.unwrap(), 1);
+        assert_eq!(
+            repository.relink_products(&source, &target).await.unwrap(),
+            1
+        );
+        assert_eq!(repository.delete_by_id(&source).await.unwrap(), 1);
+        assert_eq!(repository.find_usage_count(&target).await.unwrap(), 1);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_relink_scenery_products_unless_codes_clash(pool: sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) VALUES \
+             ('trn:manufacturer:source', 'Source', 'ACTIVE'), \
+             ('trn:manufacturer:target', 'Target', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) VALUES \
+             ('trn:scenery:source:1', 'trn:manufacturer:source', '1', 'H0'), \
+             ('trn:scenery:target:1', 'trn:manufacturer:target', '1', 'N')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let source = ManufacturerId::new_from_parts(&["source"]);
+        let target = ManufacturerId::new_from_parts(&["target"]);
+        let mut conn = pool.acquire().await.unwrap();
+
+        let clash = SqliteManufacturerRepository::new(&mut conn)
+            .relink_products(&source, &target)
+            .await;
+        assert!(matches!(clash, Err(DomainError::BusinessRule { .. })));
+
+        sqlx::query("UPDATE scenery_products SET product_code = '2' WHERE id LIKE '%target%'")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let mut repository = SqliteManufacturerRepository::new(&mut conn);
+        assert_eq!(repository.find_usage_count(&source).await.unwrap(), 1);
+        assert_eq!(
+            repository.relink_products(&source, &target).await.unwrap(),
+            1
+        );
+        assert_eq!(repository.delete_by_id(&source).await.unwrap(), 1);
+        assert_eq!(repository.find_usage_count(&target).await.unwrap(), 2);
     }
 }

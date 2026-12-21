@@ -1,7 +1,8 @@
 use crate::data_management::domain::{
     CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
-    FormationCategoryRecord, ManufacturerRecord, PrototypeRecord, RailwayModelRecord, SellerRecord,
-    TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    FormationCategoryRecord, ManufacturerRecord, PrototypeRecord, RailwayModelRecord,
+    SceneryInventoryRecord, SceneryProductRecord, SellerRecord, TrackInventoryRecord,
+    TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use sqlx::SqlitePool;
 use std::collections::HashSet;
@@ -278,6 +279,53 @@ impl DuplicateChecker {
             duplicate_ids,
             new_ids,
         })
+    }
+
+    /// Check for scenery products already present, by id or by manufacturer and product code.
+    pub async fn check_scenery_products(
+        &self,
+        products: &[SceneryProductRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for product in products {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM scenery_products \
+                 WHERE id = ?1 OR (manufacturer_id = ?2 AND product_code = ?3))",
+            )
+            .bind(&product.id)
+            .bind(&product.manufacturer_id)
+            .bind(&product.product_code)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(product.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for duplicate scenery inventories by id.
+    pub async fn check_scenery_inventories(
+        &self,
+        inventories: &[SceneryInventoryRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for inventory in inventories {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM scenery_inventories WHERE id = ?)",
+            )
+            .bind(&inventory.id)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(inventory.id.clone());
+        }
+        Ok(result)
     }
 
     /// Check for duplicate track inventories by id.
@@ -786,11 +834,11 @@ mod tests {
                 product_code: "R1".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("R1 Curve".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "CURVE".to_string(),
-                track_code: "CODE_100".to_string(),
+                track_type: Some("CURVE".to_string()),
+                track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
                 radius: Some(360),
@@ -801,11 +849,11 @@ mod tests {
                 product_code: "R2".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("R2 Curve".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "CURVE".to_string(),
-                track_code: "CODE_100".to_string(),
+                track_type: Some("CURVE".to_string()),
+                track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
                 radius: Some(420),

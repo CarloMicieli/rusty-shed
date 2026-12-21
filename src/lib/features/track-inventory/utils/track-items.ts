@@ -1,9 +1,4 @@
-import type {
-  TrackInventoryItemView,
-  TrackProductView,
-  TrackPurchaseView,
-  TrackType
-} from '$lib/bindings';
+import type { TrackInventoryItemView, TrackProductView, TrackType } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
 
 /** What is still to buy comes first */
@@ -57,15 +52,4 @@ export function groupItems(items: TrackInventoryItemView[]): TrackGroup[] {
     { id: 'missing' as const, items: items.filter(isMissing) },
     { id: 'inStock' as const, items: items.filter((item) => !isMissing(item)) }
   ].filter((group) => group.items.length > 0);
-}
-
-/** What was spent, one total for each currency */
-export function purchaseTotals(
-  purchases: TrackPurchaseView[]
-): { currency: string; amount: number }[] {
-  const totals: Record<string, number> = {};
-  for (const { price } of purchases) {
-    totals[price.currency] = (totals[price.currency] ?? 0) + Number(price.amount);
-  }
-  return Object.entries(totals).map(([currency, amount]) => ({ currency, amount }));
 }

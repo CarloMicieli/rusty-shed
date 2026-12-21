@@ -2,8 +2,15 @@
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import { Button, EmptyState, Input, PageHeader, Skeleton } from '$lib/components';
+  import { Button, EmptyState, Input, Skeleton } from '$lib/components';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import {
+    AccessoriesHeader,
+    CreateInventoryDialog,
+    InventoryTabs,
+    PurchaseHistory,
+    RenameInventoryDialog
+  } from '$lib/features/accessories';
   import { getTrackInventoryContext } from '$lib/features/track-inventory';
   import type {
     TrackInventoryItemView,
@@ -12,11 +19,7 @@
   } from '$lib/features/track-inventory';
   import type { TrackPurchaseView } from '$lib/bindings';
   import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
-  import CreateInventoryDialog from '$lib/features/track-inventory/components/CreateInventoryDialog.svelte';
-  import InventoryTabs from '$lib/features/track-inventory/components/InventoryTabs.svelte';
-  import PurchaseHistory from '$lib/features/track-inventory/components/PurchaseHistory.svelte';
   import QuantitiesDialog from '$lib/features/track-inventory/components/QuantitiesDialog.svelte';
-  import RenameInventoryDialog from '$lib/features/track-inventory/components/RenameInventoryDialog.svelte';
   import TrackTable from '$lib/features/track-inventory/components/TrackTable.svelte';
   import {
     groupItems,
@@ -52,6 +55,17 @@
 
   const groups = $derived(
     groupItems((inventory?.items ?? []).filter((item) => matchesQuery(item, query)))
+  );
+
+  const history = $derived(
+    (inventory?.purchases ?? []).map((purchase) => ({
+      id: purchase.id,
+      title: trackTitle(purchase.track_product),
+      quantity: purchase.quantity,
+      date: purchase.purchase_date,
+      sellerName: purchase.seller_name,
+      price: purchase.price
+    }))
   );
 
   /** Reads the list and the inventory on screen, or the first one when that is gone */
@@ -117,9 +131,13 @@
     purchaseOpen = true;
   }
 
-  function confirmDeletePurchase(purchase: TrackPurchaseView) {
+  function findPurchase(id: string): TrackPurchaseView | null {
+    return inventory?.purchases.find((purchase) => purchase.id === id) ?? null;
+  }
+
+  function confirmDeletePurchase(purchase: TrackPurchaseView | null) {
     const id = activeId;
-    if (!id) return;
+    if (!id || !purchase) return;
     confirmation = {
       title: m.track_purchase_delete_confirm_title(),
       message: m.track_purchase_delete_confirm_message({
@@ -182,30 +200,28 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
+  <AccessoriesHeader
+    title={m.track_inventories_title()}
+    description={m.track_inventories_subtitle()}
   >
-    <PageHeader
-      compact
-      title={m.track_inventories_title()}
-      subtitle={m.app_nav_group_layout()}
-      description={m.track_inventories_subtitle()}
-    >
-      {#snippet actions()}
-        {#if inventory}
-          <Button variant="rusty" class="h-11 md:h-9" onclick={() => openPurchase()}>
-            <Plus size={18} aria-hidden="true" />
-            {m.track_inventory_detail_add_purchase()}
-          </Button>
-        {/if}
-      {/snippet}
-    </PageHeader>
-  </div>
+    {#snippet actions()}
+      {#if inventory}
+        <Button variant="rusty" class="h-11 md:h-9" onclick={() => openPurchase()}>
+          <Plus size={18} aria-hidden="true" />
+          {m.track_inventory_detail_add_purchase()}
+        </Button>
+      {/if}
+    {/snippet}
+  </AccessoriesHeader>
 
   <div class="space-y-4 pt-4 md:pt-6">
     {#if inventories && inventories.length > 0}
       <InventoryTabs
-        {inventories}
+        inventories={inventories.map(({ id, name, total_quantity }) => ({
+          id,
+          name,
+          quantity: total_quantity
+        }))}
         {activeId}
         onSelect={(id) => void select(id)}
         onCreate={() => (createOpen = true)}
@@ -274,18 +290,24 @@
 
       <div class="pt-6">
         <PurchaseHistory
-          purchases={inventory.purchases}
-          onEdit={openPurchase}
-          onDelete={confirmDeletePurchase}
+          purchases={history}
+          onEdit={(id) => openPurchase(findPurchase(id))}
+          onDelete={(id) => confirmDeletePurchase(findPurchase(id))}
         />
       </div>
     {/if}
   </div>
 </div>
 
-<CreateInventoryDialog bind:open={createOpen} onCreate={handleCreate} />
+<CreateInventoryDialog
+  bind:open={createOpen}
+  title={m.track_inventory_create_dialog_title()}
+  descriptionPlaceholder={m.create_inventory_desc_placeholder()}
+  onCreate={handleCreate}
+/>
 <RenameInventoryDialog
   bind:open={renameOpen}
+  title={m.track_inventory_rename_dialog_title()}
   currentName={inventory?.name}
   onRename={handleRename}
 />

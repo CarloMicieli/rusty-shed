@@ -2,12 +2,18 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { TrackInventoryListItem } from '$lib/bindings';
   import ActionMenu from '$lib/components/ActionMenu.svelte';
   import * as m from '$lib/paraglide/messages.js';
 
+  interface Inventory {
+    id: string;
+    name: string;
+    /** Units in stock */
+    quantity: number;
+  }
+
   interface Props {
-    inventories: TrackInventoryListItem[];
+    inventories: Inventory[];
     activeId: string | null;
     onSelect: (id: string) => void;
     onCreate: () => void;
@@ -38,7 +44,7 @@
         ]}
       >
         {inventory.name}
-        <span class="text-muted-foreground tabular-nums">{inventory.total_quantity}</span>
+        <span class="text-muted-foreground tabular-nums">{inventory.quantity}</span>
       </button>
     {/each}
   </div>

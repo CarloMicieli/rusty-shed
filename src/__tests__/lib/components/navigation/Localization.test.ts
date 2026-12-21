@@ -23,7 +23,7 @@ describe('User Story 5: Localized Navigation', () => {
       expect(typeof m.app_maintenance).toBe('function');
       expect(typeof m.app_depot).toBe('function');
       expect(typeof m.app_digital_dcc).toBe('function');
-      expect(typeof m.app_railway_tracks).toBe('function');
+      expect(typeof m.app_accessories).toBe('function');
       expect(typeof m.app_more).toBe('function');
       expect(typeof m.app_more_aria).toBe('function');
 
@@ -35,7 +35,7 @@ describe('User Story 5: Localized Navigation', () => {
       expect(m.app_maintenance()).toBeTruthy();
       expect(m.app_depot()).toBeTruthy();
       expect(m.app_digital_dcc()).toBeTruthy();
-      expect(m.app_railway_tracks()).toBeTruthy();
+      expect(m.app_accessories()).toBeTruthy();
       expect(m.app_more()).toBeTruthy();
       expect(m.app_more_aria()).toBeTruthy();
     });
@@ -50,7 +50,7 @@ describe('User Story 5: Localized Navigation', () => {
         m.app_maintenance(),
         m.app_depot(),
         m.app_digital_dcc(),
-        m.app_railway_tracks(),
+        m.app_accessories(),
         m.app_more(),
         m.app_more_aria()
       ];
@@ -67,7 +67,7 @@ describe('User Story 5: Localized Navigation', () => {
         m.app_home(),
         m.app_finance(),
         m.app_digital_dcc(),
-        m.app_railway_tracks()
+        m.app_accessories()
       ];
 
       // These should NOT match the old English text
@@ -130,7 +130,7 @@ describe('User Story 5: Localized Navigation', () => {
       expect(typeof m.app_maintenance).toBe('function');
       expect(typeof m.app_depot).toBe('function');
       expect(typeof m.app_digital_dcc).toBe('function');
-      expect(typeof m.app_railway_tracks).toBe('function');
+      expect(typeof m.app_accessories).toBe('function');
     });
   });
 
@@ -154,7 +154,7 @@ describe('User Story 5: Localized Navigation', () => {
       // - Maintenance → Manutenzione
       // - Depot → Deposito
       // - Digital (DCC) → Digitale (DCC)
-      // - Railway Tracks → Binari
+      // - Accessories → Accessori
       // - More → Altro
       //
       // Reactivity is provided natively by Paraglide-JS: message functions
@@ -206,7 +206,7 @@ describe('User Story 5: Localized Navigation', () => {
         'app_maintenance',
         'app_depot',
         'app_digital_dcc',
-        'app_railway_tracks',
+        'app_accessories',
         'app_more',
         'app_more_aria'
       ];

@@ -3,6 +3,7 @@ pub mod calendar;
 pub mod currency;
 pub mod domain_error;
 pub mod error_id;
+pub mod full_text;
 pub mod id_provider;
 pub mod identifiers;
 pub mod language;

@@ -14,6 +14,8 @@ pub struct RecordCounts {
     pub maintenance_cards: u32,
     pub track_products: u32,
     pub track_inventories: u32,
+    pub scenery_products: u32,
+    pub scenery_inventories: u32,
     pub prototypes: u32,
     pub formation_categories: u32,
     pub train_formations: u32,
@@ -39,6 +41,8 @@ impl RecordCounts {
             + self.maintenance_cards
             + self.track_products
             + self.track_inventories
+            + self.scenery_products
+            + self.scenery_inventories
             + self.prototypes
             + self.formation_categories
             + self.train_formations
@@ -58,6 +62,8 @@ impl RecordCounts {
         self.maintenance_cards += other.maintenance_cards;
         self.track_products += other.track_products;
         self.track_inventories += other.track_inventories;
+        self.scenery_products += other.scenery_products;
+        self.scenery_inventories += other.scenery_inventories;
         self.prototypes += other.prototypes;
         self.formation_categories += other.formation_categories;
         self.train_formations += other.train_formations;
@@ -83,6 +89,8 @@ mod tests {
             maintenance_cards: 6,
             track_products: 7,
             track_inventories: 8,
+            scenery_products: 9,
+            scenery_inventories: 10,
             prototypes: 0,
             formation_categories: 0,
             train_formations: 0,
@@ -90,7 +98,7 @@ mod tests {
             decoders: 0,
             digital_rolling_stocks: 0,
         };
-        assert_eq!(counts.total(), 36);
+        assert_eq!(counts.total(), 55);
     }
 
     #[test]

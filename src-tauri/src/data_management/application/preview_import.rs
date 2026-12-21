@@ -59,6 +59,8 @@ impl PreviewImportUseCase {
             maintenance_cards: manifest.data.maintenance_cards.len() as u32,
             track_products: manifest.data.track_products.len() as u32,
             track_inventories: manifest.data.track_inventories.len() as u32,
+            scenery_products: manifest.data.scenery_products.len() as u32,
+            scenery_inventories: manifest.data.scenery_inventories.len() as u32,
             prototypes: manifest.data.prototypes.len() as u32,
             formation_categories: manifest.data.formation_categories.len() as u32,
             train_formations: manifest.data.train_formations.len() as u32,
@@ -85,6 +87,8 @@ impl PreviewImportUseCase {
             maintenance_cards: 0, // Maintenance cards are linked to collection items
             track_products: duplicates.track_product_dupes.duplicate_count() as u32,
             track_inventories: duplicates.track_inventory_dupes.duplicate_count() as u32,
+            scenery_products: duplicates.scenery_product_dupes.duplicate_count() as u32,
+            scenery_inventories: duplicates.scenery_inventory_dupes.duplicate_count() as u32,
             prototypes: duplicates.prototype_dupes.duplicate_count() as u32,
             formation_categories: duplicates.formation_category_dupes.duplicate_count() as u32,
             train_formations: duplicates.train_formation_dupes.duplicate_count() as u32,
@@ -104,6 +108,8 @@ impl PreviewImportUseCase {
             maintenance_cards: manifest.data.maintenance_cards.len() as u32,
             track_products: duplicates.track_product_dupes.new_count() as u32,
             track_inventories: duplicates.track_inventory_dupes.new_count() as u32,
+            scenery_products: duplicates.scenery_product_dupes.new_count() as u32,
+            scenery_inventories: duplicates.scenery_inventory_dupes.new_count() as u32,
             prototypes: duplicates.prototype_dupes.new_count() as u32,
             formation_categories: duplicates.formation_category_dupes.new_count() as u32,
             train_formations: duplicates.train_formation_dupes.new_count() as u32,
@@ -124,6 +130,9 @@ impl PreviewImportUseCase {
         preview.duplicate_details.track_products = duplicates.track_product_dupes.duplicate_ids;
         preview.duplicate_details.track_inventories =
             duplicates.track_inventory_dupes.duplicate_ids;
+        preview.duplicate_details.scenery_products = duplicates.scenery_product_dupes.duplicate_ids;
+        preview.duplicate_details.scenery_inventories =
+            duplicates.scenery_inventory_dupes.duplicate_ids;
         preview.duplicate_details.train_formations = duplicates.train_formation_dupes.duplicate_ids;
         preview.duplicate_details.wishlists = duplicates.wishlist_dupes.duplicate_ids;
         preview.duplicate_details.decoders = duplicates.decoder_dupes.duplicate_ids;
@@ -277,6 +286,8 @@ mod tests {
                 seller_dupes: self.duplicates.seller_dupes.clone(),
                 track_product_dupes: self.duplicates.track_product_dupes.clone(),
                 track_inventory_dupes: self.duplicates.track_inventory_dupes.clone(),
+                scenery_product_dupes: self.duplicates.scenery_product_dupes.clone(),
+                scenery_inventory_dupes: self.duplicates.scenery_inventory_dupes.clone(),
                 formation_category_dupes: self.duplicates.formation_category_dupes.clone(),
                 train_formation_dupes: self.duplicates.train_formation_dupes.clone(),
                 prototype_dupes: self.duplicates.prototype_dupes.clone(),
@@ -306,6 +317,8 @@ mod tests {
             seller_dupes: empty.clone(),
             track_product_dupes: empty.clone(),
             track_inventory_dupes: empty.clone(),
+            scenery_product_dupes: empty.clone(),
+            scenery_inventory_dupes: empty.clone(),
             formation_category_dupes: empty.clone(),
             train_formation_dupes: empty.clone(),
             prototype_dupes: empty.clone(),
@@ -328,7 +341,7 @@ mod tests {
                 product_code: format!("P{idx}"),
                 description: LocalizedTextRecord {
                     en: Some("desc".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 scale: "HO".to_string(),
                 epoch: "IV".to_string(),

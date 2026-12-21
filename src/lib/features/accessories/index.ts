@@ -1,0 +1,7 @@
+/** Parts shared by the pages of the accessories section */
+export { default as AccessoriesHeader } from './components/AccessoriesHeader.svelte';
+export { default as CreateInventoryDialog } from './components/CreateInventoryDialog.svelte';
+export { default as InventoryTabs } from './components/InventoryTabs.svelte';
+export { default as PurchaseHistory } from './components/PurchaseHistory.svelte';
+export { default as PurchaseLoadingState } from './components/PurchaseLoadingState.svelte';
+export { default as RenameInventoryDialog } from './components/RenameInventoryDialog.svelte';

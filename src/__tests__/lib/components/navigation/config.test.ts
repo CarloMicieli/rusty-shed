@@ -41,7 +41,7 @@ describe('Navigation config - groups', () => {
     expect(NAVIGATION_GROUPS.map((g) => [g.id, g.items.map((i) => i.id)])).toEqual([
       ['models', ['home', 'collection', 'wishlists']],
       ['workshop', ['maintenance', 'depot', 'digital-dcc']],
-      ['layout', ['railway-tracks', 'train-formations']],
+      ['layout', ['accessories', 'train-formations']],
       ['money', ['finance']]
     ]);
   });

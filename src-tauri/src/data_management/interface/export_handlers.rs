@@ -26,6 +26,7 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_dcc_roster: true,
         include_orphaned_images: false,
         include_track_inventory: true,
+        include_scenery_inventory: true,
         include_train_formations: true,
         include_wishlists: true,
     };
@@ -101,6 +102,7 @@ pub async fn execute_export_inner(
         include_dcc_roster: false,
         include_orphaned_images: false,
         include_track_inventory: true,
+        include_scenery_inventory: true,
         include_train_formations: true,
         include_wishlists: true,
     };

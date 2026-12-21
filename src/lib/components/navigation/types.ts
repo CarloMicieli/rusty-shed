@@ -46,7 +46,7 @@ export interface NavigationItem {
   /**
    * Optional: Use prefix matching for active state (for routes with subroutes)
    * @default false (uses exact match)
-   * @example true for '/railway-tracks' to match '/my-tracks/all', '/my-tracks/n-scale', etc.
+   * @example true for '/accessories' to match '/accessories/tracks', '/accessories/scenery', etc.
    */
   usePrefixMatch?: boolean;
 

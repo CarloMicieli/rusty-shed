@@ -36,7 +36,7 @@ vi.mock(
   }
 );
 
-import RailwayTracksPage from '../../routes/railway-tracks/+page.svelte';
+import RailwayTracksPage from '../../routes/accessories/tracks/+page.svelte';
 import { makeTrackItem, makeTrackPurchase } from '../lib/features/track-inventory/fixtures';
 
 const listItem = (id: string, name: string) => ({
@@ -61,7 +61,7 @@ async function chooseAction(menu: string | RegExp, action: string) {
   await fireEvent.click(item);
 }
 
-describe('routes/railway-tracks/+page.svelte', () => {
+describe('routes/accessories/tracks/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     commands.getTrackInventories.mockResolvedValue([

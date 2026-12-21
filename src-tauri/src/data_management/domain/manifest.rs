@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -35,6 +36,10 @@ pub struct DataContainerDto {
     pub track_products: Vec<TrackProductRecord>,
     #[serde(rename = "trackInventories", default)]
     pub track_inventories: Vec<TrackInventoryRecord>,
+    #[serde(rename = "sceneryProducts", default)]
+    pub scenery_products: Vec<SceneryProductRecord>,
+    #[serde(rename = "sceneryInventories", default)]
+    pub scenery_inventories: Vec<SceneryInventoryRecord>,
     #[serde(default)]
     pub prototypes: Vec<PrototypeRecord>,
     #[serde(rename = "formationCategories", default)]
@@ -119,6 +124,30 @@ pub struct LocalizedTextRecord {
     pub en: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub it: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub de: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fr: Option<String>,
+}
+
+impl LocalizedTextRecord {
+    /// The languages an archive can hold texts in.
+    pub const LANGUAGES: [Language; 4] = [
+        Language::English,
+        Language::Italian,
+        Language::German,
+        Language::French,
+    ];
+
+    /// Returns the text in the given language.
+    pub fn get(&self, language: Language) -> Option<&str> {
+        match language {
+            Language::English => self.en.as_deref(),
+            Language::Italian => self.it.as_deref(),
+            Language::German => self.de.as_deref(),
+            Language::French => self.fr.as_deref(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -319,8 +348,11 @@ pub struct TrackProductRecord {
     pub description: LocalizedTextRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<LocalizedTextRecord>,
-    pub track_type: String,
-    pub track_code: String,
+    /// Missing for pieces the app has no type for, such as crossings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track_code: Option<String>,
     pub with_roadbed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<i64>,
@@ -355,6 +387,59 @@ pub struct TrackInventoryItemRecord {
 pub struct TrackPurchaseRecord {
     pub id: String,
     pub track_id: String,
+    pub quantity: i64,
+    pub price: MoneyRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller_id: Option<String>,
+    pub purchase_date: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneryProductRecord {
+    pub id: String,
+    pub manufacturer_id: String,
+    pub product_code: String,
+    pub description: LocalizedTextRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<LocalizedTextRecord>,
+    /// The code of a scale, or `NEUTRAL`.
+    pub scale: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_mm: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_mm: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneryInventoryRecord {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub items: Vec<SceneryInventoryItemRecord>,
+    #[serde(default)]
+    pub purchases: Vec<SceneryPurchaseRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneryInventoryItemRecord {
+    pub scenery_id: String,
+    pub quantity: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneryPurchaseRecord {
+    pub id: String,
+    pub scenery_id: String,
     pub quantity: i64,
     pub price: MoneyRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]

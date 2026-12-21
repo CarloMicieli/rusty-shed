@@ -122,8 +122,9 @@ pub async fn fk_violations(pool: &SqlitePool) -> Result<Vec<String>, anyhow::Err
 
 #[cfg(test)]
 mod tests {
-    use super::Database;
+    use super::{Database, MIGRATOR};
     use pretty_assertions::assert_eq;
+    use sqlx::SqlitePool;
 
     #[sqlx::test]
     async fn test_ensure_foreign_keys_are_enabled(pool: sqlx::SqlitePool) {
@@ -181,5 +182,53 @@ mod tests {
         assert!(manufacturers > 0, "manufacturers should be seeded");
         assert!(railway_companies > 0, "railway companies should be seeded");
         assert!(sellers > 0, "sellers should be seeded");
+    }
+
+    /// Every value of the track tables, as text and in a fixed order
+    async fn track_rows(pool: &SqlitePool) -> Vec<String> {
+        sqlx::query_scalar(
+            "SELECT 'product|' || track_id || '|' || manufacturer_id || '|' || product_code || '|' || created_at || '|' || version FROM track_products
+             UNION ALL SELECT 'text|' || track_id || '|' || language_code || '|' || description FROM track_product_translations
+             UNION ALL SELECT 'inventory|' || id || '|' || name || '|' || version FROM track_inventories
+             UNION ALL SELECT 'item|' || inventory_id || '|' || track_id || '|' || quantity || '|' || required FROM track_inventory_items
+             UNION ALL SELECT 'purchase|' || id || '|' || quantity || '|' || price_amount || '|' || price_currency || '|' || seller_id || '|' || purchase_date || '|' || created_at FROM track_purchases
+             ORDER BY 1",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("track tables should be readable")
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn scenery_migration_leaves_tracks_unchanged(pool: SqlitePool) {
+        MIGRATOR
+            .run_to(15, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('roco', 'Roco');
+             INSERT INTO sellers (id, name, type) VALUES ('shop', 'Shop', 'SHOP');
+             INSERT INTO track_products (id, track_id, manufacturer_id, product_code) VALUES ('1', 'straight', 'roco', '42410');
+             INSERT INTO track_product_translations (track_id, language_code, description) VALUES ('straight', 'en', 'Straight'), ('straight', 'it', 'Binario');
+             INSERT INTO track_inventories (id, name) VALUES ('main', 'Main');
+             INSERT INTO track_inventory_items (inventory_id, track_id, quantity, required) VALUES ('main', 'straight', 1, 10);
+             INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, price_currency, seller_id, purchase_date) VALUES ('p', 'main', 'straight', 1, 500, 'EUR', 'shop', '2026-01-31');",
+        )
+        .execute(&pool)
+        .await
+        .expect("track data should be inserted");
+        let before = track_rows(&pool).await;
+        assert_eq!(before.len(), 6);
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the scenery migration should apply");
+
+        assert_eq!(track_rows(&pool).await, before);
+        let products: i64 = sqlx::query_scalar("SELECT COUNT(1) FROM scenery_products")
+            .fetch_one(&pool)
+            .await
+            .expect("scenery products should be queryable");
+        assert_eq!(products, 0);
     }
 }
