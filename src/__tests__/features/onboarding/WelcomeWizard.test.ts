@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import WelcomeWizard from '$lib/features/onboarding/WelcomeWizard.svelte';
 
 vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -9,104 +8,193 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-const mockSaveOnboardingSettings = vi.hoisted(() => vi.fn());
+const mocks = vi.hoisted(() => ({
+  saveOnboardingSettings: vi.fn(),
+  safeInvoke: vi.fn(),
+  preview: vi.fn(),
+  applyLanguage: vi.fn(),
+  markOnboardingCompleted: vi.fn(),
+  settings: {
+    currency: 'EUR',
+    language: 'it',
+    theme: 'steampunk-dark',
+    measureUnit: 'Metric',
+    favouriteScale: '',
+    powerMethod: 'DC',
+    has_completed_onboarding: false
+  },
+  cloud: {
+    backups: [] as Array<Record<string, unknown>>,
+    isConnected: false,
+    isOnline: true,
+    isLoading: false,
+    isConnecting: false,
+    isSyncing: false,
+    userEmail: null as string | null,
+    error: null as string | null,
+    connectGoogle: vi.fn(),
+    restoreBackup: vi.fn()
+  }
+}));
+
+vi.mock('@tauri-apps/api/webviewWindow', () => ({
+  getCurrentWebviewWindow: () => ({ onDragDropEvent: vi.fn().mockResolvedValue(vi.fn()) })
+}));
 vi.mock('$lib/services/settings', () => ({
-  saveOnboardingSettings: mockSaveOnboardingSettings
+  saveOnboardingSettings: mocks.saveOnboardingSettings
+}));
+vi.mock('$lib/services', () => ({ safeInvoke: mocks.safeInvoke }));
+vi.mock('$lib/stores/themeStore.svelte', () => ({ themeState: { preview: mocks.preview } }));
+vi.mock('$lib/stores/locale.svelte', () => ({
+  applyLanguage: mocks.applyLanguage,
+  localeState: { activeLocale: 'it' }
+}));
+vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+  settingsState: {
+    settings: mocks.settings,
+    markOnboardingCompleted: mocks.markOnboardingCompleted
+  }
+}));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: { forceRefresh: vi.fn() }
+}));
+vi.mock('$lib/features/cloud-backup/controllers/cloudBackup.svelte', () => ({
+  getCloudBackupController: () => mocks.cloud
 }));
 
-const mockRunLocalArchiveImport = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services/import/localImport', () => ({
-  runLocalArchiveImport: mockRunLocalArchiveImport
-}));
+import WelcomeWizard from '$lib/features/onboarding/WelcomeWizard.svelte';
 
-const mockCloudBackupController = vi.hoisted(() => ({
-  backups: [] as Array<{
-    id: string;
-    label: string;
-    createdAt: string;
-    sizeBytes: number;
-    sizeFormatted: string;
-    recordCount: number;
-    isInitial: boolean;
-  }>,
-  isConnected: false,
-  isOnline: true,
-  refreshConnectionStatus: vi.fn().mockResolvedValue(undefined),
-  connectGoogle: vi.fn().mockResolvedValue(undefined),
-  loadBackups: vi.fn().mockResolvedValue(undefined),
-  restoreBackup: vi.fn().mockResolvedValue(undefined)
-}));
+const radio = (name: RegExp) => screen.getByRole('radio', { name });
+const button = (name: RegExp) => screen.getByRole('button', { name });
 
-vi.mock('$lib/features/cloud-backup', () => ({
-  getCloudBackupController: () => mockCloudBackupController
-}));
-
-vi.mock('$lib/features/cloud-backup/components/RestoreConfirmModal.svelte', () => ({
-  default: function RestoreConfirmModalStub() {}
-}));
+async function goToStep(step: 2 | 3) {
+  for (let next = 2; next <= step; next++) {
+    await fireEvent.click(button(/onboarding_continue/));
+    await screen.findByText(`onboarding_step_${next}_title`);
+  }
+}
 
 describe('WelcomeWizard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSaveOnboardingSettings.mockResolvedValue({ ok: true, data: {} });
-    mockRunLocalArchiveImport.mockResolvedValue({ ok: true });
-    mockCloudBackupController.backups = [];
-    mockCloudBackupController.isConnected = false;
-    mockCloudBackupController.isOnline = true;
-    mockCloudBackupController.refreshConnectionStatus.mockResolvedValue(undefined);
-    mockCloudBackupController.connectGoogle.mockResolvedValue(undefined);
-    mockCloudBackupController.loadBackups.mockResolvedValue(undefined);
+    mocks.saveOnboardingSettings.mockResolvedValue({ ok: true, data: mocks.settings });
+    mocks.safeInvoke.mockResolvedValue({ ok: true, data: undefined });
+    mocks.applyLanguage.mockResolvedValue(undefined);
+    mocks.markOnboardingCompleted.mockResolvedValue(undefined);
+    mocks.cloud.restoreBackup.mockResolvedValue(undefined);
+    mocks.cloud.connectGoogle.mockResolvedValue(undefined);
+    mocks.cloud.backups = [];
+    mocks.cloud.isConnected = false;
   });
 
-  it('supports Step 1 language and theme interactions', async () => {
+  it('starts from the stored settings, with the language of the system', async () => {
     render(WelcomeWizard, { onComplete: vi.fn() });
 
-    const languageTrigger = screen.getByLabelText('settings_language_label');
-    expect(languageTrigger).toHaveTextContent('settings_language_option_english');
+    expect(radio(/Italiano/)).toBeChecked();
+    expect(radio(/settings_theme_dark/)).toBeChecked();
 
-    await fireEvent.click(screen.getByText('settings_theme_light'));
-    await fireEvent.click(screen.getByText('onboarding_continue'));
-
-    await waitFor(() => expect(mockSaveOnboardingSettings).toHaveBeenCalled(), { timeout: 2000 });
-  });
-
-  it('supports Step 2 keyboard selection flow', async () => {
-    render(WelcomeWizard, { onComplete: vi.fn() });
-
-    await fireEvent.click(screen.getByText('onboarding_continue'));
-    await waitFor(() => expect(screen.getByText('onboarding_step_2_title')).toBeInTheDocument(), {
-      timeout: 2000
-    });
-
-    const [scaleGroup] = screen.getAllByRole('radiogroup');
-    await fireEvent.keyDown(scaleGroup, { key: 'ArrowRight' });
-    await fireEvent.keyDown(scaleGroup, { key: 'ArrowRight' });
-
-    await fireEvent.click(screen.getByText('onboarding_continue'));
-    await waitFor(() => expect(screen.getByText('onboarding_step_3_title')).toBeInTheDocument(), {
-      timeout: 2000
+    await goToStep(2);
+    expect(mocks.saveOnboardingSettings).toHaveBeenCalledWith({
+      language: 'it',
+      theme: 'steampunk-dark',
+      measureUnit: 'Metric',
+      favouriteScale: 'H0',
+      powerMethod: 'DC'
     });
   });
 
-  it('locks import actions while local import is running', async () => {
-    const deferred = new Promise<{ ok: boolean }>((resolve) => {
-      setTimeout(() => resolve({ ok: true }), 30);
-    });
-    mockRunLocalArchiveImport.mockReturnValue(deferred);
-
+  it('applies the language and the theme as soon as they are chosen', async () => {
     render(WelcomeWizard, { onComplete: vi.fn() });
-    await fireEvent.click(screen.getByText('onboarding_continue'));
-    await fireEvent.click(screen.getByText('onboarding_continue'));
 
-    const localButton = screen.getByText('onboarding_import_local');
-    await fireEvent.click(localButton);
+    await fireEvent.click(radio(/Deutsch/));
+    await fireEvent.click(radio(/settings_theme_light/));
 
-    expect(localButton.closest('button')).toBeDisabled();
-    await waitFor(() => expect(mockRunLocalArchiveImport).toHaveBeenCalled(), { timeout: 2000 });
+    expect(mocks.applyLanguage).toHaveBeenCalledWith('de');
+    expect(mocks.preview).toHaveBeenCalledWith('steampunk-light');
+    await waitFor(() => expect(radio(/Deutsch/)).toHaveFocus());
+
+    await goToStep(2);
+    expect(mocks.saveOnboardingSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ language: 'de', theme: 'steampunk-light' })
+    );
   });
 
-  it('opens the cloud backup picker when restore from Google Drive is selected', async () => {
-    mockCloudBackupController.backups = [
+  it('saves the modeling choices and moves the focus to the new step', async () => {
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(2);
+
+    await fireEvent.click(radio(/^N \(1:160\)/));
+    await fireEvent.click(radio(/settings_power_ac/));
+    await fireEvent.click(radio(/settings_unit_imperial/));
+    await fireEvent.click(button(/onboarding_continue/));
+    await screen.findByText('onboarding_step_3_title');
+
+    expect(mocks.saveOnboardingSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ favouriteScale: 'N', powerMethod: 'AC', measureUnit: 'Imperial' })
+    );
+    await waitFor(() => expect(screen.getByText('onboarding_step_3_title')).toHaveFocus());
+  });
+
+  it('stays on the step and tells when the settings cannot be saved', async () => {
+    mocks.saveOnboardingSettings.mockResolvedValue({
+      ok: false,
+      error: { code: 'UNKNOWN', message: 'disk full' }
+    });
+    render(WelcomeWizard, { onComplete: vi.fn() });
+
+    await fireEvent.click(button(/onboarding_continue/));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('onboarding_step_1_title')).toBeInTheDocument();
+  });
+
+  it('starts with an empty collection', async () => {
+    const onComplete = vi.fn();
+    render(WelcomeWizard, { onComplete });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_skip_start_fresh/));
+
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('prepares the database before importing an archive', async () => {
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_import_local/));
+
+    expect(await screen.findByText('import.dropzone.title')).toBeInTheDocument();
+    expect(mocks.safeInvoke).toHaveBeenCalledWith('init_database');
+
+    await fireEvent.click(button(/onboarding_back/));
+    expect(await screen.findByText('onboarding_import_drive')).toBeInTheDocument();
+  });
+
+  it('locks the choices while the database is being prepared', async () => {
+    mocks.safeInvoke.mockReturnValue(new Promise(() => {}));
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_import_local/));
+
+    expect(button(/onboarding_import_local/)).toBeDisabled();
+    expect(button(/onboarding_skip_start_fresh/)).toBeDisabled();
+  });
+
+  it('asks to connect before listing the backups of Google Drive', async () => {
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_import_drive/));
+    await fireEvent.click(button(/cloud_backup_connect_google/));
+
+    expect(mocks.cloud.connectGoogle).toHaveBeenCalledOnce();
+  });
+
+  it('completes the welcome and asks to reopen the app after a restore', async () => {
+    mocks.cloud.isConnected = true;
+    mocks.cloud.backups = [
       {
         id: 'backup-1',
         label: 'Latest Backup',
@@ -117,29 +205,22 @@ describe('WelcomeWizard', () => {
         isInitial: false
       }
     ];
-    mockCloudBackupController.isConnected = true;
+    const onComplete = vi.fn();
+    render(WelcomeWizard, { onComplete });
+    await goToStep(3);
 
-    render(WelcomeWizard, { onComplete: vi.fn() });
-    await fireEvent.click(screen.getByText('onboarding_continue'));
-    await fireEvent.click(screen.getByText('onboarding_continue'));
+    await fireEvent.click(button(/onboarding_import_drive/));
+    await fireEvent.click(button(/^cloud_backup_restore$/));
+    await fireEvent.input(await screen.findByRole('textbox'), {
+      target: { value: 'cloud_backup_restore_confirm_keyword' }
+    });
+    const confirm = screen.getAllByText('cloud_backup_restore').at(-1);
+    await fireEvent.submit(confirm!.closest('form')!);
 
-    await fireEvent.click(screen.getByText('onboarding_import_drive'));
-
-    await waitFor(
-      () => expect(screen.getByText('cloud_backup_backups_title')).toBeInTheDocument(),
-      {
-        timeout: 2000
-      }
-    );
-  });
-
-  it('applies transition classes to the step panel container', () => {
-    const { container } = render(WelcomeWizard, { onComplete: vi.fn() });
-    const panel = container.querySelector('section');
-
-    expect(panel).not.toBeNull();
-    expect(panel).toHaveClass('transition-transform');
-    expect(panel).toHaveClass('duration-150');
-    expect(panel).toHaveClass('ease-out');
+    expect(await screen.findByText('onboarding_restored_hint')).toBeInTheDocument();
+    expect(mocks.cloud.restoreBackup).toHaveBeenCalledOnce();
+    expect(mocks.markOnboardingCompleted).toHaveBeenCalledOnce();
+    // The database stays closed until the app starts again
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });
