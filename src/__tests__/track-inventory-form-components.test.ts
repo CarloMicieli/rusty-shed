@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/paraglide/messages', async (importOriginal) => {
@@ -66,6 +66,22 @@ describe('RenameInventoryDialog', () => {
     expect(onRename).toHaveBeenCalledWith('Staging Yard');
   });
 
+  it('closes after a successful rename', async () => {
+    const onRename = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(RenameInventoryDialog, {
+      props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename, onClose }
+    });
+
+    await fireEvent.input(screen.getByDisplayValue('Main Layout'), {
+      target: { value: 'Staging Yard' }
+    });
+    await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('shows rename callback failures', async () => {
     const onRename = vi.fn().mockRejectedValue(new Error('Rename failed'));
     render(RenameInventoryDialog, {
@@ -78,6 +94,7 @@ describe('RenameInventoryDialog', () => {
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
     expect(await screen.findByText('Rename failed')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
 
