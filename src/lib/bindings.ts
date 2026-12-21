@@ -27,6 +27,8 @@ export const commands = {
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
 	/** Tauri command to retrieve a railway company by its identifier. */
 	getRailwayCompanyById: (railwayCompanyId: RailwayCompanyId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize | null>("get_railway_company_by_id", { railwayCompanyId }, options),
+	/** Retrieves a model from the online catalogue set by the user, without saving it. */
+	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
 	/** Tauri command to create a new railway model. */
 	createRailwayModel: (args: CreateRailwayModelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId>("create_railway_model", { args }, options),
 	/** Tauri command to update a text field of a railway model. */
@@ -878,6 +880,9 @@ export const tauriEvents = {
 	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
+/* Constants */
+export const DEFAULT_CATALOGUE_BASE_URL = "https://carlomicieli.github.io/railway-catalogue/models" as const;
+
 /* Types */
 /**  Per-item args within a single acquisition batch. */
 export type AcquisitionItemArgs = {
@@ -1645,6 +1650,85 @@ export type CancelImportSessionArgs = {
 export type CancelImportSessionResponse = {
 	sessionId: string,
 	cancelled: boolean,
+};
+
+/**
+ *  Reasons why a model could not be retrieved from the online catalogue.
+ *
+ *  It is sent to the frontend, which has a message for each of them.
+ */
+export type CatalogueLookupError =
+/**  The manufacturer or the product code cannot be looked up. */
+{ kind: "invalidInput"; message: string } |
+/**  The catalogue has no such model. */
+{ kind: "notFound" } |
+/**  The catalogue could not be contacted, or it failed to answer. */
+{ kind: "unreachable"; message: string } |
+/**  The answer is not a valid model, or not the one asked for. */
+{ kind: "invalidResponse"; message: string } |
+/**  The model refers to a railway company the application does not have. */
+{ kind: "unknownRailwayCompany"; name: string } |
+/**  The application failed on its own side. */
+{ kind: "internal"; message: string };
+
+/**  A model of the online catalogue, ready to fill in the form of a new model. */
+export type CatalogueModelView = CatalogueModelView_Serialize | CatalogueModelView_Deserialize;
+
+/**  A model of the online catalogue, ready to fill in the form of a new model. */
+export type CatalogueModelView_Deserialize = {
+	manufacturerId: ManufacturerId,
+	productCode: string,
+	/**  In the language of the application, when the catalogue has it. */
+	description: string,
+	details?: string | null,
+	scale: Scale,
+	epoch: string,
+	category: Category,
+	powerMethod: PowerMethod,
+	deliveryDate?: string | null,
+	availabilityStatus?: AvailabilityStatus | null,
+	rollingStocks: CatalogueRollingStockView_Deserialize[],
+};
+
+/**  A model of the online catalogue, ready to fill in the form of a new model. */
+export type CatalogueModelView_Serialize = {
+	manufacturerId: ManufacturerId,
+	productCode: string,
+	/**  In the language of the application, when the catalogue has it. */
+	description: string,
+	details: string | null,
+	scale: Scale,
+	epoch: string,
+	category: Category,
+	powerMethod: PowerMethod,
+	deliveryDate: string | null,
+	availabilityStatus: AvailabilityStatus | null,
+	rollingStocks: CatalogueRollingStockView_Serialize[],
+};
+
+/**  A rolling stock of a [`CatalogueModelView`]. */
+export type CatalogueRollingStockView = CatalogueRollingStockView_Serialize | CatalogueRollingStockView_Deserialize;
+
+/**  A rolling stock of a [`CatalogueModelView`]. */
+export type CatalogueRollingStockView_Deserialize = {
+	railwayCompanyId: RailwayCompanyId,
+	seriesCode: string,
+	roadNumber?: string | null,
+	/**  `null` when the catalogue does not tell, and the user has to choose. */
+	category?: RollingStockCategory | null,
+	subcategory?: string | null,
+	details: RollingStockDetails_Deserialize,
+};
+
+/**  A rolling stock of a [`CatalogueModelView`]. */
+export type CatalogueRollingStockView_Serialize = {
+	railwayCompanyId: RailwayCompanyId,
+	seriesCode: string,
+	roadNumber: string | null,
+	/**  `null` when the catalogue does not tell, and the user has to choose. */
+	category: RollingStockCategory | null,
+	subcategory: string | null,
+	details: RollingStockDetails_Serialize,
 };
 
 /**  The enumeration of the railway model categories. */
@@ -4053,6 +4137,12 @@ export type LocomotiveType =
  */
 "ELECTRIC_LOCOMOTIVE";
 
+/**  Arguments to look up a model in the online catalogue. */
+export type LookupCatalogueModelArgs = {
+	manufacturerId: string,
+	productCode: string,
+};
+
 /**  One issue of a magazine. */
 export type MagazineIssue = {
 	series: MagazineSeries,
@@ -5763,6 +5853,55 @@ export type RollingStockCategory =
 "RAILCAR";
 
 /**
+ *  Characteristics of a rolling stock beyond the ones needed to identify it.
+ *
+ *  They are all optional. The ones that make no sense for the category of the
+ *  rolling stock, such as the service level of a locomotive, are ignored when
+ *  it is saved.
+ */
+export type RollingStockDetails = RollingStockDetails_Serialize | RollingStockDetails_Deserialize;
+
+/**
+ *  Characteristics of a rolling stock beyond the ones needed to identify it.
+ *
+ *  They are all optional. The ones that make no sense for the category of the
+ *  rolling stock, such as the service level of a locomotive, are ignored when
+ *  it is saved.
+ */
+export type RollingStockDetails_Deserialize = {
+	friendlyName?: string | null,
+	livery?: string | null,
+	series?: string | null,
+	depot?: string | null,
+	serviceLevel?: ServiceLevel | null,
+	isDummy?: boolean,
+	lengthOverBuffers?: LengthOverBuffers_Deserialize | null,
+	control?: Control | null,
+	dccInterface?: DccInterface | null,
+	technicalSpecifications?: TechnicalSpecifications_Deserialize | null,
+};
+
+/**
+ *  Characteristics of a rolling stock beyond the ones needed to identify it.
+ *
+ *  They are all optional. The ones that make no sense for the category of the
+ *  rolling stock, such as the service level of a locomotive, are ignored when
+ *  it is saved.
+ */
+export type RollingStockDetails_Serialize = {
+	friendlyName: string | null,
+	livery: string | null,
+	series: string | null,
+	depot: string | null,
+	serviceLevel: ServiceLevel | null,
+	isDummy: boolean,
+	lengthOverBuffers: LengthOverBuffers_Serialize | null,
+	control: Control | null,
+	dccInterface: DccInterface | null,
+	technicalSpecifications: TechnicalSpecifications_Serialize | null,
+};
+
+/**
  *  Human-readable identity information sourced from the catalog rolling stock
  *  and railway model tables. All fields are optional because a rolling stock
  *  may not have a catalog entry.
@@ -6708,6 +6847,11 @@ export type SimplifiedRailwayModelArgs_Deserialize = {
 	epoch: string,
 	powerMethod: string,
 	rollingStocks: SimplifiedRollingStockArgs_Deserialize[],
+	/**  Additional details, when known. */
+	details?: string | null,
+	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
+	deliveryDate?: string | null,
+	availabilityStatus?: AvailabilityStatus | null,
 };
 
 /**
@@ -6724,6 +6868,11 @@ export type SimplifiedRailwayModelArgs_Serialize = {
 	epoch: string,
 	powerMethod: string,
 	rollingStocks: SimplifiedRollingStockArgs_Serialize[],
+	/**  Additional details, when known. */
+	details: string | null,
+	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
+	deliveryDate: string | null,
+	availabilityStatus: AvailabilityStatus | null,
 };
 
 export type SimplifiedRollingStockArgs = SimplifiedRollingStockArgs_Serialize | SimplifiedRollingStockArgs_Deserialize;
@@ -6734,6 +6883,8 @@ export type SimplifiedRollingStockArgs_Deserialize = {
 	roadNumber?: string | null,
 	subcategory?: string | null,
 	category: string,
+	/**  Characteristics beyond the simplified ones, when they are known. */
+	details?: RollingStockDetails_Deserialize | null,
 };
 
 export type SimplifiedRollingStockArgs_Serialize = {
@@ -6742,6 +6893,8 @@ export type SimplifiedRollingStockArgs_Serialize = {
 	roadNumber: string | null,
 	subcategory: string | null,
 	category: string,
+	/**  Characteristics beyond the simplified ones, when they are known. */
+	details: RollingStockDetails_Serialize | null,
 };
 
 /**
@@ -7661,6 +7814,7 @@ export type UpdateSettingsInput_Deserialize = {
 	powerMethod?: PowerMethod | null,
 	theme?: AppTheme | null,
 	hasCompletedOnboarding?: boolean | null,
+	catalogueBaseUrl?: string | null,
 };
 
 /**  Input for partial settings updates */
@@ -7672,6 +7826,7 @@ export type UpdateSettingsInput_Serialize = {
 	powerMethod: PowerMethod | null,
 	theme: AppTheme | null,
 	hasCompletedOnboarding: boolean | null,
+	catalogueBaseUrl: string | null,
 };
 
 /**  Command argument to update an existing track product */
@@ -7929,6 +8084,8 @@ export type UserSettings_Deserialize = {
 	favouriteScale?: string,
 	/**  Flag indicating onboarding completion status */
 	has_completed_onboarding?: boolean,
+	/**  Base URL of the online railway model catalogue, without a trailing slash */
+	catalogueBaseUrl?: string,
 } & ({
 	/**  Preferred power method for model railways */
 	powerMethod?: PowerMethod,
@@ -7953,6 +8110,8 @@ export type UserSettings_Serialize = {
 	powerMethod: PowerMethod,
 	/**  Flag indicating onboarding completion status */
 	has_completed_onboarding: boolean,
+	/**  Base URL of the online railway model catalogue, without a trailing slash */
+	catalogueBaseUrl: string,
 };
 
 /**

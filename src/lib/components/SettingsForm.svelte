@@ -4,6 +4,8 @@
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
   import { settingsSchema } from '$lib/schemas/settings';
+  import { DEFAULT_CATALOGUE_BASE_URL } from '$lib/bindings';
+  import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import * as Select from '$lib/components/ui/select';
   import { scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
@@ -36,7 +38,8 @@
       favouriteScale: settingsSnapshot.favouriteScale,
       powerMethod: settingsSnapshot.powerMethod,
       language: settingsSnapshot.language,
-      theme: settingsSnapshot.theme
+      theme: settingsSnapshot.theme,
+      catalogueBaseUrl: settingsSnapshot.catalogueBaseUrl
     },
     {
       SPA: true,
@@ -226,6 +229,44 @@
           <p class="mt-1 text-xs text-destructive">{$errors.powerMethod}</p>
         {/if}
       </fieldset>
+    </div>
+  </section>
+
+  <section
+    aria-labelledby="settings-catalogue"
+    class="rounded-lg border border-border bg-card p-4 md:p-6"
+  >
+    <h2 id="settings-catalogue" class="text-xl font-semibold">{m.settings_catalogue_title()}</h2>
+    <p class="text-sm text-muted-foreground">{m.settings_catalogue_subtitle()}</p>
+
+    <div class="mt-4 space-y-2">
+      <label class="text-sm font-medium" for="catalogue-url">
+        {m.settings_catalogue_url_label()}
+      </label>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <Input
+          id="catalogue-url"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          class="h-11 md:h-9"
+          bind:value={$form.catalogueBaseUrl}
+          aria-invalid={!!$errors.catalogueBaseUrl}
+          aria-describedby={$errors.catalogueBaseUrl ? 'catalogue-url-error' : undefined}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          class="h-11 md:h-9"
+          disabled={$form.catalogueBaseUrl === DEFAULT_CATALOGUE_BASE_URL}
+          onclick={() => ($form.catalogueBaseUrl = DEFAULT_CATALOGUE_BASE_URL)}
+        >
+          {m.settings_catalogue_restore()}
+        </Button>
+      </div>
+      {#if $errors.catalogueBaseUrl}
+        <p id="catalogue-url-error" class="text-xs text-destructive">{$errors.catalogueBaseUrl}</p>
+      {/if}
     </div>
   </section>
 

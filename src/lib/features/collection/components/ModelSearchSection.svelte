@@ -1,5 +1,10 @@
 <script lang="ts">
-  import type { Manufacturer, RailwayCompany, SellerView } from '$lib/bindings';
+  import type {
+    CatalogueModelView_Serialize,
+    Manufacturer,
+    RailwayCompany,
+    SellerView
+  } from '$lib/bindings';
   import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
   import * as m from '$lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -8,6 +13,7 @@
   import { Collapsible as CollapsiblePrimitive } from 'bits-ui';
   import { Button } from '$lib/components';
   import ModelInfoSection from '$lib/components/drawer/sections/ModelInfoSection.svelte';
+  import CatalogueLookup from './CatalogueLookup.svelte';
   import RollingStockEntry from './RollingStockEntry.svelte';
   import PurchaseSection from './PurchaseSection.svelte';
 
@@ -24,6 +30,7 @@
       railwayCompanyId?: string;
       seriesCode?: string;
       category?: string;
+      subcategory?: string;
     }>;
   }
 
@@ -48,6 +55,8 @@
     onTogglePurchaseSection: () => void;
     onQuickAddManufacturer?: () => void;
     onQuickAddSeller?: () => void;
+    /** Applies a model of the catalogue to the form; false when the user keeps their own details */
+    onCatalogueModelFound?: (model: CatalogueModelView_Serialize) => boolean;
   }
 
   let {
@@ -63,7 +72,8 @@
     onRemoveRollingStock,
     onTogglePurchaseSection,
     onQuickAddManufacturer,
-    onQuickAddSeller
+    onQuickAddSeller,
+    onCatalogueModelFound
   }: Props = $props();
 
   const rollingStockCountLabel = $derived(m.add_model_rolling_stock_items_label());
@@ -82,7 +92,17 @@
   {isLoading}
   {onQuickAddManufacturer}
   errors={validationErrors}
-/>
+>
+  {#snippet lookup()}
+    {#if onCatalogueModelFound}
+      <CatalogueLookup
+        manufacturerId={form.manufacturerId}
+        productCode={form.productCode}
+        onFound={onCatalogueModelFound}
+      />
+    {/if}
+  {/snippet}
+</ModelInfoSection>
 
 <!-- Rolling Stocks Section -->
 <CollapsiblePrimitive.Root bind:open={isRollingStockExpanded}>

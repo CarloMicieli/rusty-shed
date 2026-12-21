@@ -54,6 +54,7 @@ describe('ModelSearchSection', () => {
       powerMethod: 'AC',
       epoch: 'IV',
       rollingStocks: [],
+      catalogue: null,
       purchase: {
         sellerId: null,
         priceAmount: null,
@@ -173,7 +174,8 @@ describe('ModelSearchSection', () => {
           seriesCode: '218',
           category: 'DIESEL_LOCOMOTIVE',
           roadNumber: '218 101',
-          subcategory: null
+          subcategory: null,
+          details: null
         }
       ]
     };
@@ -208,7 +210,8 @@ describe('ModelSearchSection', () => {
           seriesCode: '218',
           category: 'DIESEL_LOCOMOTIVE',
           roadNumber: '',
-          subcategory: null
+          subcategory: null,
+          details: null
         },
         {
           uid: 'uuid-2',
@@ -216,7 +219,8 @@ describe('ModelSearchSection', () => {
           seriesCode: '103',
           category: 'ELECTRIC_LOCOMOTIVE',
           roadNumber: '',
-          subcategory: null
+          subcategory: null,
+          details: null
         }
       ]
     };

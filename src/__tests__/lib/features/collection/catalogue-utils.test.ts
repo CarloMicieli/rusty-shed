@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { catalogueDetails, catalogueModel } from '../../../collection/catalogue-fixture';
+import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
+import { catalogueExtrasFor, toFormFields } from '$lib/features/collection/utils/catalogueMapper';
+import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
+import * as m from '$lib/paraglide/messages.js';
+import { addCollectionSchema, rollingStockEntrySchema } from '$lib/schemas/collection-form';
+
+const formOf = (overrides: Partial<AddModelFormState> = {}) =>
+  ({ ...toFormFields(catalogueModel), ...overrides }) as AddModelFormState;
+
+describe('toFormFields', () => {
+  it('leaves the category for the user to choose when it is unknown', () => {
+    const fields = toFormFields({
+      ...catalogueModel,
+      rollingStocks: [{ ...catalogueModel.rollingStocks[0], category: null, subcategory: null }]
+    });
+
+    expect(fields.rollingStocks[0]).toMatchObject({ category: null, roadNumber: '' });
+    expect(rollingStockEntrySchema.safeParse(fields.rollingStocks[0]).success).toBe(false);
+  });
+});
+
+describe('catalogueExtrasFor', () => {
+  it('returns the extras of the model they were retrieved for', () => {
+    expect(catalogueExtrasFor(formOf())?.deliveryDate).toBe('2019/05');
+    expect(catalogueExtrasFor(formOf({ productCode: ' 1680 ' }))).not.toBeNull();
+  });
+
+  it('drops them when the form is now about another model', () => {
+    expect(catalogueExtrasFor(formOf({ productCode: '1681' }))).toBeNull();
+    expect(catalogueExtrasFor(formOf({ manufacturerId: 'trn:manufacturer:roco' }))).toBeNull();
+    expect(catalogueExtrasFor(formOf({ catalogue: null }))).toBeNull();
+  });
+});
+
+describe('summarizeDetails', () => {
+  it('lists the known details only', () => {
+    const rows = summarizeDetails(catalogueDetails, 'ELECTRIC_MULTIPLE_UNIT');
+
+    expect(rows).toContainEqual({ label: m.catalogue_details_length(), value: '315 mm' });
+    expect(rows).toContainEqual({ label: m.specs_drawer_field_dcc_interface(), value: 'PLUX 22' });
+    expect(rows).toContainEqual({
+      label: m.vehicle_interior_lights(),
+      value: m.catalogue_details_no()
+    });
+    const labels = rows.map((row) => row.label);
+    expect(labels).not.toContain(m.specs_drawer_field_digital_shunting());
+    expect(labels).not.toContain(m.specs_drawer_field_coupling_socket());
+  });
+
+  it('leaves out what is not saved for the category', () => {
+    const labels = summarizeDetails(catalogueDetails, 'FREIGHT_CAR').map((row) => row.label);
+
+    expect(labels).toContain(m.rolling_stock_field_livery());
+    expect(labels).not.toContain(m.rolling_stock_field_depot());
+    expect(labels).not.toContain(m.specs_drawer_field_control_type());
+  });
+});
+
+describe('add collection validation', () => {
+  it('requires the type of a locomotive', () => {
+    const entry = { ...formOf().rollingStocks[0], category: 'LOCOMOTIVE', subcategory: null };
+    const result = rollingStockEntrySchema.safeParse(entry);
+
+    expect(result.error?.issues[0].path).toEqual(['subcategory']);
+    expect(
+      rollingStockEntrySchema.safeParse({ ...entry, subcategory: 'STEAM_LOCOMOTIVE' }).success
+    ).toBe(true);
+  });
+
+  it('limits the length of the description', () => {
+    const result = addCollectionSchema.shape.description.safeParse('x'.repeat(501));
+
+    expect(result.success).toBe(false);
+  });
+});

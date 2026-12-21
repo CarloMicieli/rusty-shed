@@ -1,0 +1,183 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page as kitPage } from '$app/stores';
+import type { Writable } from 'svelte/store';
+import type { Page } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages.js';
+import { catalogueDetails, catalogueModel } from './catalogue-fixture';
+
+const commands = vi.hoisted(() => ({
+  getManufacturers: vi.fn(),
+  getRailwayCompanies: vi.fn(),
+  getSellers: vi.fn(),
+  getPrototypes: vi.fn(),
+  lookupCatalogueModel: vi.fn()
+}));
+const collectionState = vi.hoisted(() => ({ addRailwayModel: vi.fn() }));
+
+vi.mock('$lib/bindings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/bindings')>()),
+  commands
+}));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({ collectionState }));
+
+// Submits for real, unlike the shared mock, so that Superforms validates the form
+vi.mock('$app/forms', () => ({
+  applyAction: async (result: { status: number; data: unknown }) =>
+    page.update((current) => ({ ...current, status: result.status, form: result.data })),
+  deserialize: vi.fn(),
+  enhance: (form: HTMLFormElement, submit: (input: unknown) => unknown) => {
+    const onSubmit = (event: Event) => {
+      event.preventDefault();
+      void submit({
+        action: new URL('http://localhost/'),
+        formData: new FormData(form),
+        formElement: form,
+        controller: new AbortController(),
+        submitter: null,
+        cancel: () => {}
+      });
+    };
+    form.addEventListener('submit', onSubmit);
+    return { destroy: () => form.removeEventListener('submit', onSubmit) };
+  }
+}));
+
+const page = kitPage as Writable<Page>;
+
+import Harness from './AddCollectionItemDrawerHarness.svelte';
+
+/** Opens the drawer and picks ACME 1680, leaving the rest empty. */
+async function openWithModelCode() {
+  const user = userEvent.setup();
+  const onSuccess = vi.fn();
+  render(Harness, { onSuccess });
+  await waitFor(() => expect(commands.getManufacturers).toHaveBeenCalled());
+
+  await user.click(await screen.findByRole('combobox', { name: /manufacturer/i }));
+  await user.click(await screen.findByRole('option', { name: /ACME/ }));
+  await user.type(codeInput(), '1680');
+  return { user, onSuccess };
+}
+
+const codeInput = () => document.querySelector<HTMLInputElement>('#model-info-product-code')!;
+const descriptionInput = () => document.querySelector<HTMLInputElement>('#model-info-description')!;
+const lookupButton = () => screen.getByRole('button', { name: m.catalogue_lookup_button() });
+
+describe('AddCollectionItemDrawer catalogue lookup', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commands.getManufacturers.mockResolvedValue([{ id: 'trn:manufacturer:acme', name: 'ACME' }]);
+    commands.getRailwayCompanies.mockResolvedValue([{ id: 'trn:railway-company:fs', name: 'FS' }]);
+    commands.getSellers.mockResolvedValue([]);
+    commands.getPrototypes.mockResolvedValue([]);
+    commands.lookupCatalogueModel.mockResolvedValue(catalogueModel);
+    collectionState.addRailwayModel.mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('needs a manufacturer and a product code', async () => {
+    render(Harness, { onSuccess: vi.fn() });
+
+    expect(lookupButton()).toBeDisabled();
+    expect(screen.getByText(m.catalogue_lookup_hint())).toBeInTheDocument();
+  });
+
+  it('fills in the form, and saves only when it is submitted', async () => {
+    const { user, onSuccess } = await openWithModelCode();
+    await user.click(lookupButton());
+
+    expect(await screen.findByText(m.catalogue_lookup_success())).toBeInTheDocument();
+    expect(commands.lookupCatalogueModel).toHaveBeenCalledWith({
+      manufacturerId: 'trn:manufacturer:acme',
+      productCode: '1680'
+    });
+    expect(descriptionInput().value).toBe(catalogueModel.description);
+    expect(await screen.findByDisplayValue('ALe 601')).toBeInTheDocument();
+    expect(screen.getByText('315 mm')).toBeInTheDocument();
+    expect(collectionState.addRailwayModel).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    const { railwayModel } = collectionState.addRailwayModel.mock.calls[0][0];
+    expect(railwayModel).toMatchObject({
+      manufacturerId: 'trn:manufacturer:acme',
+      productCode: '1680',
+      details: 'Edizione limitata',
+      deliveryDate: '2019/05',
+      availabilityStatus: 'DISCONTINUED'
+    });
+    expect(railwayModel.rollingStocks[0].details).toEqual(catalogueDetails);
+  });
+
+  it('makes the user choose the category the catalogue does not tell', async () => {
+    commands.lookupCatalogueModel.mockResolvedValue({
+      ...catalogueModel,
+      rollingStocks: [{ ...catalogueModel.rollingStocks[0], category: null, subcategory: null }]
+    });
+    const { user } = await openWithModelCode();
+    await user.click(lookupButton());
+    await screen.findByText(m.catalogue_lookup_success());
+
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    expect(await screen.findByText(m.add_model_validation_rs_category())).toBeInTheDocument();
+    expect(collectionState.addRailwayModel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: 'notFound' }, m.catalogue_lookup_error_not_found()],
+    [{ kind: 'unreachable', message: 'x' }, m.catalogue_lookup_error_unreachable()],
+    [
+      { kind: 'unknownRailwayCompany', name: 'NS' },
+      m.catalogue_lookup_error_unknown_company({ name: 'NS' })
+    ],
+    [new Error('boom'), m.catalogue_lookup_error_internal()]
+  ])('explains %o and leaves the form as it is', async (error, message) => {
+    commands.lookupCatalogueModel.mockRejectedValue(error);
+    const { user } = await openWithModelCode();
+    await user.type(descriptionInput(), 'Mine');
+    await user.click(lookupButton());
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(descriptionInput().value).toBe('Mine');
+  });
+
+  it('asks before replacing the details already entered', async () => {
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    vi.stubGlobal('confirm', confirm);
+    const { user } = await openWithModelCode();
+    await user.type(descriptionInput(), 'Mine');
+
+    await user.click(lookupButton());
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(descriptionInput().value).toBe('Mine');
+
+    await user.click(lookupButton());
+    await waitFor(() => expect(descriptionInput().value).toBe(catalogueModel.description));
+    vi.unstubAllGlobals();
+  });
+
+  it('ignores an answer for a product code that was changed meanwhile', async () => {
+    let answer: (model: typeof catalogueModel) => void = () => {};
+    commands.lookupCatalogueModel.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { user } = await openWithModelCode();
+    await user.click(lookupButton());
+    expect(await screen.findByText(m.catalogue_lookup_loading())).toBeInTheDocument();
+
+    await user.type(codeInput(), '9');
+    answer(catalogueModel);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(codeInput().value).toBe('16809');
+    expect(descriptionInput().value).toBe('');
+    expect(screen.queryByText(m.catalogue_lookup_success())).not.toBeInTheDocument();
+    expect(lookupButton()).toBeEnabled();
+  });
+});

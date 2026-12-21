@@ -1,11 +1,11 @@
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
-    Category, ElectricMultipleUnitType, Epoch, FreightCarType, LocomotiveType, PassengerCarType,
-    PowerMethod, ProductCode, RailcarType, RollingStockCategory,
+    AvailabilityStatus, Category, DeliveryDate, ElectricMultipleUnitType, Epoch, FreightCarType,
+    LocomotiveType, PassengerCarType, PowerMethod, ProductCode, RailcarType, RollingStockCategory,
 };
 use crate::catalog::domain::railway_model::{
-    RailwayModel, RailwayModelEvent, RailwayModelId, RailwayModelParams, RailwayModelUowExt,
-    RollingStock, RollingStockParams,
+    LengthOverBuffers, RailwayModel, RailwayModelEvent, RailwayModelId, RailwayModelParams,
+    RailwayModelUowExt, RollingStock, RollingStockDetails, RollingStockParams,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::domain::{manufacturer::ManufacturerId, railway_company::RailwayCompanyId};
@@ -25,6 +25,9 @@ pub struct SaveRailwayModelInput {
     pub epoch: String,
     pub power_method: String,
     pub rolling_stocks: Vec<SimplifiedRollingStockInput>,
+    pub details: Option<String>,
+    pub delivery_date: Option<DeliveryDate>,
+    pub availability_status: Option<AvailabilityStatus>,
 }
 
 /// Simplified rolling stock input used by the simplified commands.
@@ -35,6 +38,8 @@ pub struct SimplifiedRollingStockInput {
     pub road_number: Option<String>,
     pub subcategory: Option<String>,
     pub category: String,
+    /// Characteristics beyond the simplified ones, when they are known.
+    pub details: Option<RollingStockDetails>,
 }
 
 /// Maps a `SimplifiedRollingStockInput` and its resolved `RailwayCompanyId` into
@@ -44,6 +49,10 @@ fn map_simple_rolling_stock(
     rs: SimplifiedRollingStockInput,
     company_id: RailwayCompanyId,
 ) -> Result<RollingStockParams, DomainError> {
+    let details = rs.details.unwrap_or_default();
+    let length_over_buffers = validate_length(details.length_over_buffers)?;
+    let friendly_name = details.friendly_name.unwrap_or_default();
+
     match rs.category.parse::<RollingStockCategory>() {
         Ok(RollingStockCategory::Locomotive) => {
             let loco_type = rs.subcategory.ok_or_else(|| {
@@ -55,18 +64,18 @@ fn map_simple_rolling_stock(
 
             Ok(RollingStockParams::LocomotiveParams {
                 railway_company_id: company_id,
-                livery: None,
-                length_over_buffers: None,
-                technical_specifications: None,
-                friendly_name: "".to_string(),
+                livery: details.livery,
+                length_over_buffers,
+                technical_specifications: details.technical_specifications,
+                friendly_name,
                 series_code: Some(rs.series_code),
                 road_number: rs.road_number.unwrap_or_default(),
-                series: None,
-                depot: None,
+                series: details.series,
+                depot: details.depot,
                 locomotive_type: loco_type,
-                dcc_interface: None,
-                control: None,
-                is_dummy: false,
+                dcc_interface: details.dcc_interface,
+                control: details.control,
+                is_dummy: details.is_dummy,
             })
         }
         Ok(RollingStockCategory::PassengerCar) => {
@@ -76,15 +85,15 @@ fn map_simple_rolling_stock(
                 .and_then(|s| s.parse::<PassengerCarType>().ok());
             Ok(RollingStockParams::PassengerCarParams {
                 railway_company_id: company_id,
-                livery: None,
-                length_over_buffers: None,
-                technical_specifications: None,
-                friendly_name: "".to_string(),
+                livery: details.livery,
+                length_over_buffers,
+                technical_specifications: details.technical_specifications,
+                friendly_name,
                 series_code: Some(rs.series_code),
                 road_number: rs.road_number,
-                series: None,
+                series: details.series,
                 passenger_car_type,
-                service_level: None,
+                service_level: details.service_level,
             })
         }
         Ok(RollingStockCategory::FreightCar) => {
@@ -94,13 +103,13 @@ fn map_simple_rolling_stock(
                 .and_then(|s| s.parse::<FreightCarType>().ok());
             Ok(RollingStockParams::FreightCarParams {
                 railway_company_id: company_id,
-                livery: None,
-                length_over_buffers: None,
-                technical_specifications: None,
-                friendly_name: "".to_string(),
+                livery: details.livery,
+                length_over_buffers,
+                technical_specifications: details.technical_specifications,
+                friendly_name,
                 series_code: Some(rs.series_code),
                 road_number: rs.road_number,
-                series: None,
+                series: details.series,
                 freight_car_type,
             })
         }
@@ -112,18 +121,18 @@ fn map_simple_rolling_stock(
                 .unwrap_or_default();
             Ok(RollingStockParams::ElectricMultipleUnitParams {
                 railway_company_id: company_id,
-                livery: None,
-                length_over_buffers: None,
-                technical_specifications: None,
-                friendly_name: "".to_string(),
+                livery: details.livery,
+                length_over_buffers,
+                technical_specifications: details.technical_specifications,
+                friendly_name,
                 series_code: Some(rs.series_code),
                 road_number: rs.road_number,
-                series: None,
-                depot: None,
+                series: details.series,
+                depot: details.depot,
                 electric_multiple_unit_type,
-                dcc_interface: None,
-                control: None,
-                is_dummy: false,
+                dcc_interface: details.dcc_interface,
+                control: details.control,
+                is_dummy: details.is_dummy,
             })
         }
         Ok(RollingStockCategory::Railcar) => {
@@ -134,18 +143,18 @@ fn map_simple_rolling_stock(
                 .unwrap_or_default();
             Ok(RollingStockParams::RailcarParams {
                 railway_company_id: company_id,
-                livery: None,
-                length_over_buffers: None,
-                technical_specifications: None,
-                friendly_name: "".to_string(),
+                livery: details.livery,
+                length_over_buffers,
+                technical_specifications: details.technical_specifications,
+                friendly_name,
                 series_code: Some(rs.series_code),
                 road_number: rs.road_number,
-                series: None,
-                depot: None,
+                series: details.series,
+                depot: details.depot,
                 railcar_type,
-                dcc_interface: None,
-                control: None,
-                is_dummy: false,
+                dcc_interface: details.dcc_interface,
+                control: details.control,
+                is_dummy: details.is_dummy,
             })
         }
         Err(_) => Err(DomainError::validation(
@@ -154,13 +163,30 @@ fn map_simple_rolling_stock(
     }
 }
 
+/// Checks a length received from outside the domain, where its invariants may not hold.
+fn validate_length(
+    length: Option<LengthOverBuffers>,
+) -> Result<Option<LengthOverBuffers>, DomainError> {
+    length
+        .filter(|length| length.inches.is_some() || length.millimeters.is_some())
+        .map(|length| {
+            LengthOverBuffers::new(
+                length.inches.map(|value| value.quantity()),
+                length.millimeters.map(|value| value.quantity()),
+            )
+        })
+        .transpose()
+        .map_err(|e| DomainError::validation(e.to_string()))
+}
+
 /// Use case that saves or merges a simplified railway model into the catalog.
 pub struct SaveRailwayModel;
 
 impl SaveRailwayModel {
     /// Save or merge a simplified railway model. If a model already exists
-    /// it is patched with the provided values (incoming values win). New
-    /// rolling stocks are appended.
+    /// it is patched with the provided values (incoming values win). The
+    /// details, delivery date and availability only fill in missing values.
+    /// New rolling stocks are appended.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
@@ -242,6 +268,29 @@ impl SaveRailwayModel {
                 aggregate.push_event(ev);
             }
 
+            if aggregate.delivery_date.is_none() && input.delivery_date.is_some() {
+                aggregate.update_delivery_date(input.delivery_date);
+            }
+            if aggregate.availability_status.is_none() && input.availability_status.is_some() {
+                aggregate.set_availability_status(input.availability_status);
+            }
+            if aggregate.details.is_none()
+                && let Some(details) = input.details
+            {
+                aggregate.details = Some(LocalizedField {
+                    lang: Language::English,
+                    value: details.clone(),
+                });
+                aggregate.push_event(RailwayModelEvent::TranslationUpserted {
+                    event_id: uuid::Uuid::new_v4(),
+                    railway_model_id: railway_model_id.clone(),
+                    timestamp: Utc::now().naive_utc(),
+                    lang: Language::English,
+                    description: None,
+                    details: Some(details),
+                });
+            }
+
             // Append rolling stocks (but skip duplicates)
             for rs in input.rolling_stocks.into_iter() {
                 let company_id = RailwayCompanyId::try_from(&rs.railway_company_id)
@@ -297,10 +346,10 @@ impl SaveRailwayModel {
                 scale,
                 category,
                 epoch,
-                delivery_date: None,
-                availability_status: None,
+                delivery_date: input.delivery_date,
+                availability_status: input.availability_status,
                 description: input.description,
-                details: None,
+                details: input.details,
                 rolling_stocks,
             };
 
@@ -366,6 +415,9 @@ mod tests {
             epoch: "IV".to_string(),
             power_method: "DC".to_string(),
             rolling_stocks: vec![],
+            details: None,
+            delivery_date: None,
+            availability_status: None,
         }
     }
 
@@ -447,7 +499,11 @@ mod tests {
                 road_number: Some("100".to_string()),
                 subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
                 category: "Locomotive".to_string(),
+                details: None,
             }],
+            details: None,
+            delivery_date: None,
+            availability_status: None,
         };
 
         let id = SaveRailwayModel::execute(&mut uow, input)
@@ -467,6 +523,7 @@ mod tests {
             road_number: Some("001".to_string()),
             subcategory: None,
             category: "Locomotive".to_string(),
+            details: None,
         };
 
         let result = map_simple_rolling_stock(input, company_id);
@@ -483,6 +540,7 @@ mod tests {
             road_number: Some("50 83".to_string()),
             subcategory: None,
             category: "PASSENGER_CAR".to_string(),
+            details: None,
         };
 
         let mapped = map_simple_rolling_stock(input, company_id).expect("mapping should succeed");
@@ -505,6 +563,7 @@ mod tests {
             road_number: None,
             subcategory: Some("NOT_A_REAL_EMU_TYPE".to_string()),
             category: "ELECTRIC_MULTIPLE_UNIT".to_string(),
+            details: None,
         };
         let railcar = SimplifiedRollingStockInput {
             railway_company_id: "trn:railway-company:rc1".to_string(),
@@ -512,6 +571,7 @@ mod tests {
             road_number: None,
             subcategory: Some("NOT_A_REAL_RAILCAR_TYPE".to_string()),
             category: "RAILCAR".to_string(),
+            details: None,
         };
 
         let emu_mapped =
@@ -539,6 +599,7 @@ mod tests {
             road_number: None,
             subcategory: None,
             category: "UnknownCategory".to_string(),
+            details: None,
         };
 
         let result = map_simple_rolling_stock(input, company_id);
@@ -595,6 +656,7 @@ mod tests {
             road_number: Some("100".to_string()),
             subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
             category: "Locomotive".to_string(),
+            details: None,
         }];
 
         let id = SaveRailwayModel::execute(&mut uow, input)
@@ -622,6 +684,7 @@ mod tests {
             road_number: Some("100".to_string()),
             subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
             category: "Locomotive".to_string(),
+            details: None,
         }];
 
         let result = SaveRailwayModel::execute(&mut uow, input).await;

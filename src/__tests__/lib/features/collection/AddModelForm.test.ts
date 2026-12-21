@@ -21,6 +21,7 @@ function createDefaultFormState(): AddModelFormState {
     powerMethod: null,
     epoch: null,
     rollingStocks: [],
+    catalogue: null,
     purchase: createDefaultPurchaseState()
   };
 }
@@ -43,7 +44,8 @@ function createDefaultRollingStock(): RollingStockFormEntry {
     seriesCode: '',
     category: null,
     roadNumber: '',
-    subcategory: null
+    subcategory: null,
+    details: null
   };
 }
 
@@ -366,7 +368,8 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
         seriesCode: 'TEE',
         category: 'POWER_CAR',
         roadNumber: 'VT 11.5 001',
-        subcategory: null
+        subcategory: null,
+        details: null
       },
       {
         uid: crypto.randomUUID(),
@@ -374,7 +377,8 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
         seriesCode: 'TEE',
         category: 'TRAILER_CAR',
         roadNumber: 'VT 11.5 002',
-        subcategory: null
+        subcategory: null,
+        details: null
       },
       {
         uid: crypto.randomUUID(),
@@ -382,7 +386,8 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
         seriesCode: 'TEE',
         category: 'TRAILER_CAR',
         roadNumber: 'VT 11.5 003',
-        subcategory: null
+        subcategory: null,
+        details: null
       }
     ];
 

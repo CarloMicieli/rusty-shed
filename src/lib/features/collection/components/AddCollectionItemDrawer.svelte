@@ -11,7 +11,9 @@
     RollingStockFormEntry,
     PurchaseFormState
   } from '$lib/features/collection/types/AddModelFormTypes';
+  import { catalogueExtrasFor, toFormFields } from '$lib/features/collection/utils/catalogueMapper';
   import type {
+    CatalogueModelView_Serialize,
     Manufacturer,
     RailwayCompany,
     SellerView,
@@ -57,7 +59,8 @@
       seriesCode: '',
       category: null,
       roadNumber: '',
-      subcategory: null
+      subcategory: null,
+      details: null
     };
   }
 
@@ -90,6 +93,7 @@
       powerMethod: null,
       epoch: null,
       rollingStocks: [],
+      catalogue: null,
       purchase: createDefaultPurchaseState()
     };
   }
@@ -169,12 +173,31 @@
     $form.rollingStocks = stocks.filter((rs) => rs.uid !== uid);
   }
 
+  function handleCatalogueModelFound(model: CatalogueModelView_Serialize): boolean {
+    const current = $form as AddModelFormState;
+    const hasDetails =
+      !!current.description.trim() ||
+      !!current.category ||
+      !!current.scale ||
+      !!current.powerMethod ||
+      !!current.epoch ||
+      current.rollingStocks.length > 0;
+    if (hasDetails && !window.confirm(m.catalogue_lookup_replace_confirm())) {
+      return false;
+    }
+
+    $form = { ...current, ...toFormFields(model) };
+    isRollingStockExpanded = true;
+    return true;
+  }
+
   function toAddRailwayModelArgs(formState: AddModelFormState): AddRailwayModelToCollectionArgs {
     const today = new Date().toISOString().split('T')[0];
     const isPreorder = formState.purchase.purchaseType === 'PREORDER';
 
     // priceAmount is stored as integer cents in the form state
     const priceInCents = formState.purchase.priceAmount ?? 0;
+    const catalogue = catalogueExtrasFor(formState);
 
     return {
       railwayModel: {
@@ -190,8 +213,12 @@
           seriesCode: rs.seriesCode,
           roadNumber: rs.roadNumber || null,
           subcategory: rs.subcategory || null,
-          category: rs.category!
-        }))
+          category: rs.category!,
+          details: rs.details
+        })),
+        details: catalogue?.details ?? null,
+        deliveryDate: catalogue?.deliveryDate ?? null,
+        availabilityStatus: catalogue?.availabilityStatus ?? null
       },
       priceAmount: priceInCents as number,
       priceCurrency: formState.purchase.priceCurrency,
@@ -230,7 +257,8 @@
     rollingStockErrors: ($form.rollingStocks as RollingStockFormEntry[]).map((_, i) => ({
       railwayCompanyId: rsErrors?.[i]?.railwayCompanyId?.[0] as string | undefined,
       seriesCode: rsErrors?.[i]?.seriesCode?.[0] as string | undefined,
-      category: rsErrors?.[i]?.category?.[0] as string | undefined
+      category: rsErrors?.[i]?.category?.[0] as string | undefined,
+      subcategory: rsErrors?.[i]?.subcategory?.[0] as string | undefined
     }))
   });
 
@@ -305,6 +333,7 @@
       bind:isRollingStockExpanded
       validationErrors={mappedErrors}
       isLoading={isLoadingData}
+      onCatalogueModelFound={handleCatalogueModelFound}
       onAddRollingStock={handleAddRollingStock}
       onRemoveRollingStock={handleRemoveRollingStock}
       onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}

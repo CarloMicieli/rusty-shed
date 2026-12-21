@@ -25,6 +25,8 @@ pub mod wishlist;
 pub mod test_utils;
 
 use crate::budget::interface::command_handlers as budget_command_handlers;
+use crate::catalog::domain::catalogue::CatalogueLookupError;
+use crate::catalog::interface::catalogue as catalogue_command_handlers;
 use crate::catalog::interface::command_handlers as catalog_command_handlers;
 use crate::catalog::interface::manufacturers as manufacturers_command_handlers;
 use crate::catalog::interface::railway_companies as railway_companies_command_handlers;
@@ -51,6 +53,7 @@ use crate::scenery_inventory::interface::command_handlers as scenery_inventory_c
 use crate::scenery_inventory::interface::query_handlers as scenery_inventory_query_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
 use crate::sellers::interface::command_handlers as sellers_command_handlers;
+use crate::settings::domain::user_settings::DEFAULT_CATALOGUE_BASE_URL;
 use crate::settings::interface::commands::{
     get_locale, get_settings, initialize_settings, update_settings,
 };
@@ -128,6 +131,8 @@ fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
 fn create_specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .dangerously_cast_bigints_to_number()
+        .typ::<CatalogueLookupError>()
+        .constant("DEFAULT_CATALOGUE_BASE_URL", DEFAULT_CATALOGUE_BASE_URL)
         .commands(collect_commands![
             core_command_handlers::is_db_initialized,
             core_command_handlers::get_app_version,
@@ -144,6 +149,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::get_railway_model_by_id,
             railway_companies_command_handlers::get_railway_companies,
             railway_companies_command_handlers::get_railway_company_by_id,
+            catalogue_command_handlers::lookup_catalogue_model,
             catalog_command_handlers::create_railway_model,
             catalog_command_handlers::update_railway_model_text,
             catalog_command_handlers::update_rolling_stock_identification,

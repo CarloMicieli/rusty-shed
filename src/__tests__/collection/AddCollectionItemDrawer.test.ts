@@ -261,7 +261,8 @@ describe('AddCollectionItemDrawer', () => {
               seriesCode: 'E.656',
               roadNumber: '656 001',
               subcategory: 'ELECTRIC_LOCOMOTIVE',
-              category: 'LOCOMOTIVE'
+              category: 'LOCOMOTIVE',
+              details: null
             }
           ]
         }),

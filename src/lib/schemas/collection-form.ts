@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import * as m from '$lib/paraglide/messages.js';
+import type { CatalogueExtras } from '$lib/features/collection/types/AddModelFormTypes';
+import type { RollingStockDetails_Serialize } from '$lib/bindings';
 import {
   currencySchema,
   purchaseConditionSchema,
@@ -21,14 +23,21 @@ const nullableRequired = (message: string) =>
 // Rolling stock entry inside the Add Collection form
 // ---------------------------------------------------------------------------
 
-export const rollingStockEntrySchema = z.object({
-  uid: z.string(),
-  railwayCompanyId: nullableRequired(m.add_model_validation_rs_company()),
-  seriesCode: z.string().min(1, m.add_model_validation_rs_series()),
-  category: nullableRequired(m.add_model_validation_rs_category()),
-  roadNumber: z.string().default(''),
-  subcategory: z.string().nullable().default(null)
-});
+export const rollingStockEntrySchema = z
+  .object({
+    uid: z.string(),
+    railwayCompanyId: nullableRequired(m.add_model_validation_rs_company()),
+    seriesCode: z.string().min(1, m.add_model_validation_rs_series()),
+    category: nullableRequired(m.add_model_validation_rs_category()),
+    roadNumber: z.string().default(''),
+    subcategory: z.string().nullable().default(null),
+    // Passed through as received: the backend checks it when saving
+    details: z.custom<RollingStockDetails_Serialize>().nullable().default(null)
+  })
+  .refine((entry) => entry.category !== 'LOCOMOTIVE' || !!entry.subcategory, {
+    path: ['subcategory'],
+    message: m.add_model_validation_rs_locomotive_type()
+  });
 
 // ---------------------------------------------------------------------------
 // Optional purchase section (all fields optional — not validated)
@@ -58,12 +67,16 @@ const purchaseSchema = z.object({
 export const addCollectionSchema = z.object({
   manufacturerId: nullableRequired(m.add_model_validation_manufacturer()),
   productCode: z.string().min(1, m.add_model_validation_product_code()),
-  description: z.string().min(1, m.add_model_validation_description()),
+  description: z
+    .string()
+    .min(1, m.add_model_validation_description())
+    .max(500, m.add_model_validation_description_length()),
   category: nullableRequired(m.add_model_validation_category()),
   scale: nullableRequired(m.add_model_validation_scale()),
   powerMethod: nullableRequired(m.add_model_validation_power()),
   epoch: nullableRequired(m.add_model_validation_epoch()),
   rollingStocks: z.array(rollingStockEntrySchema),
+  catalogue: z.custom<CatalogueExtras>().nullable().default(null),
   purchase: purchaseSchema
 });
 
