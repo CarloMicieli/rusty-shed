@@ -16,7 +16,8 @@
         "title": "rusty-shed",
         "width": 1024,
         "height": 768,
-        "visible": true
+        "visible": false,
+        "backgroundColor": "#0d0d0d"
       }
     ],
     "withGlobalTauri": true,
