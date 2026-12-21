@@ -3,6 +3,7 @@
   import { getContext } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Plus from '@lucide/svelte/icons/plus';
+  import Bug from '@lucide/svelte/icons/bug';
   import Settings from '@lucide/svelte/icons/settings';
   import { page } from '$app/stores';
   import { resolve } from '$app/paths';
@@ -27,7 +28,7 @@
   const leadingItems = PRIMARY_ITEMS.slice(0, 2);
   const trailingItems = PRIMARY_ITEMS.slice(2);
 
-  // The sidebar footer holds Settings on desktop; on mobile this menu is the only way in
+  // The sidebar footer holds Settings and Debug on desktop; on mobile this menu is the only way in
   const moreItems: NavigationItem[] = [
     ...SECONDARY_ITEMS,
     {
@@ -37,6 +38,13 @@
       href: '/settings',
       isPrimary: false,
       usePrefixMatch: true
+    },
+    {
+      id: 'debug',
+      label: () => m.app_debug(),
+      icon: Bug,
+      href: '/debug',
+      isPrimary: false
     }
   ];
 

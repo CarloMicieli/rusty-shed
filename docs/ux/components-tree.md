@@ -244,6 +244,22 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 ---
 
+## Debug (`src/routes/debug/+page.svelte`)
+
+### Hierarchy
+
+- **Debug Page**
+  - **Location:** src/routes/debug/+page.svelte
+  - **Summary:** Developer view with database totals, a searchable log filtered by level (newest first, copyable) and per-table row counts and sizes. Reached from the sidebar footer, or from More on phones.
+  - **Children:**
+    - **DebugSummary**
+    - **LogViewer**
+    - **DatabaseTablesList**
+    - **FilterChip**  
+      _(The three debug components are under the debug feature, with `DebugState` holding the data, filters and sort; the level chips come from the collection.)_
+
+---
+
 ## Collection Detail (`src/routes/collection/[itemId]/+page.svelte`)
 
 ### Hierarchy

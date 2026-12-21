@@ -26,7 +26,7 @@ vi.mock('$app/paths', () => ({
 // Mock paraglide messages with new navigation keys
 vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('$lib/paraglide/messages.js')>();
-  return { ...actual, app_settings: () => 'Settings' };
+  return { ...actual, app_settings: () => 'Settings', app_debug: () => 'Debug' };
 });
 
 // Mock Badge component
@@ -140,6 +140,14 @@ describe('BottomNavigation', () => {
 
     expect(wrapper?.classList.contains('md:hidden')).toBe(false);
     expect(wrapper?.classList.contains('lg:hidden')).toBe(true);
+  });
+
+  it('offers debug in the More menu, as phones have no sidebar', async () => {
+    render(BottomNavigation);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Open more features menu' }));
+
+    expect(screen.getByRole('link', { name: 'Debug' })).toHaveAttribute('href', '/debug');
   });
 
   it('offers finance and settings in the More menu', async () => {

@@ -25,15 +25,21 @@ vi.mock('$lib/services/errors', () => ({
   getToastMessage: vi.fn((error: unknown) => String(error))
 }));
 
+vi.mock('$lib/toaster', () => ({
+  toaster: { success: vi.fn(), error: vi.fn() }
+}));
+
 import DebugPage from '../../routes/debug/+page.svelte';
 
 const MOCK_DB_STATS = [
-  {
-    tableName: 'collection_items',
-    rowCount: 42,
-    estimatedBytes: 2048
-  }
+  { tableName: 'collection_items', rowCount: 42, estimatedBytes: 2048 },
+  { tableName: 'sellers', rowCount: 0, estimatedBytes: null }
 ];
+
+const line = (level: string, message: string) =>
+  `[2026-12-20][19:14:08][rusty_shed_lib::sellers::handlers][${level}] ${message}`;
+
+const MOCK_LOGS = [line('INFO', 'log one'), line('ERROR', 'log two')];
 
 describe('routes/debug/+page.svelte', () => {
   beforeEach(() => {
@@ -44,24 +50,58 @@ describe('routes/debug/+page.svelte', () => {
     mockFetchDbStats.mockImplementation(() => new Promise(() => {}));
     mockFetchRecentLogs.mockImplementation(() => new Promise(() => {}));
 
-    const { container } = render(DebugPage);
+    render(DebugPage);
 
-    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(screen.getAllByRole('status', { name: 'debug_loading' })).toHaveLength(2);
   });
 
-  it('renders database stats and recent log lines after a successful load', async () => {
+  it('renders the summary, tables and parsed log lines after a successful load', async () => {
     mockFetchDbStats.mockResolvedValue({ ok: true, data: MOCK_DB_STATS });
-    mockFetchRecentLogs.mockResolvedValue({ ok: true, data: ['log one', 'log two'] });
+    mockFetchRecentLogs.mockResolvedValue({ ok: true, data: MOCK_LOGS });
 
     render(DebugPage);
 
     await waitFor(() => {
-      expect(screen.getByText('collection_items')).toBeInTheDocument();
+      expect(screen.getAllByText('collection_items').length).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText('2.0 KB')).toBeInTheDocument();
+    expect(screen.getByText('debug_summary_tables')).toBeInTheDocument();
+    expect(screen.getAllByText('2kB').length).toBeGreaterThan(0);
     expect(screen.getByText('log one')).toBeInTheDocument();
     expect(screen.getByText('log two')).toBeInTheDocument();
+    expect(screen.getAllByText('sellers::handlers')).toHaveLength(2);
+  });
+
+  it('shows the newest log line first', async () => {
+    mockFetchDbStats.mockResolvedValue({ ok: true, data: MOCK_DB_STATS });
+    mockFetchRecentLogs.mockResolvedValue({ ok: true, data: MOCK_LOGS });
+
+    render(DebugPage);
+
+    const newest = await screen.findByText('log two');
+    const oldest = screen.getByText('log one');
+    expect(newest.compareDocumentPosition(oldest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('filters the log by level and by search text', async () => {
+    mockFetchDbStats.mockResolvedValue({ ok: true, data: MOCK_DB_STATS });
+    mockFetchRecentLogs.mockResolvedValue({ ok: true, data: MOCK_LOGS });
+
+    render(DebugPage);
+    await screen.findByText('log one');
+
+    await fireEvent.click(screen.getByRole('button', { name: /debug_logs_level_error/ }));
+    expect(screen.queryByText('log one')).not.toBeInTheDocument();
+    expect(screen.getByText('log two')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: /debug_logs_level_error/ }));
+    await fireEvent.input(screen.getByPlaceholderText('debug_logs_search_placeholder'), {
+      target: { value: 'nothing like this' }
+    });
+
+    expect(screen.getByText('debug_logs_no_results')).toBeInTheDocument();
+    await fireEvent.click(screen.getByText('collection_clear_filters'));
+    expect(screen.getByText('log one')).toBeInTheDocument();
   });
 
   it('shows retry controls when either debug panel fails to load', async () => {
@@ -73,19 +113,18 @@ describe('routes/debug/+page.svelte', () => {
     await waitFor(() => {
       expect(screen.getAllByText('errors_retry_page')).toHaveLength(2);
     });
+    expect(screen.getByText('db unavailable')).toBeInTheDocument();
+    expect(screen.getByText('log unavailable')).toBeInTheDocument();
   });
 
   it('refreshes log lines when the refresh button is pressed', async () => {
     mockFetchDbStats.mockResolvedValue({ ok: true, data: MOCK_DB_STATS });
     mockFetchRecentLogs
-      .mockResolvedValueOnce({ ok: true, data: ['initial log'] })
-      .mockResolvedValueOnce({ ok: true, data: ['refreshed log'] });
+      .mockResolvedValueOnce({ ok: true, data: [line('INFO', 'initial log')] })
+      .mockResolvedValueOnce({ ok: true, data: [line('INFO', 'refreshed log')] });
 
     render(DebugPage);
-
-    await waitFor(() => {
-      expect(screen.getByText('initial log')).toBeInTheDocument();
-    });
+    await screen.findByText('initial log');
 
     await fireEvent.click(screen.getByText('debug_logs_refresh'));
 
@@ -93,5 +132,19 @@ describe('routes/debug/+page.svelte', () => {
       expect(mockFetchRecentLogs).toHaveBeenCalledTimes(2);
       expect(screen.getByText('refreshed log')).toBeInTheDocument();
     });
+    expect(mockFetchDbStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies the visible log lines', async () => {
+    mockFetchDbStats.mockResolvedValue({ ok: true, data: MOCK_DB_STATS });
+    mockFetchRecentLogs.mockResolvedValue({ ok: true, data: MOCK_LOGS });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(DebugPage);
+    await screen.findByText('log one');
+    await fireEvent.click(screen.getByText('debug_logs_copy'));
+
+    expect(writeText).toHaveBeenCalledWith(MOCK_LOGS.join('\n'));
   });
 });
