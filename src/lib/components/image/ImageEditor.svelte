@@ -10,13 +10,17 @@
   import ImagePanel from './ImagePanel.svelte';
 
   interface Props {
-    /** The id of what the image belongs to */
-    id: string;
-    imagePath: string | null;
+    /** The id of what the image belongs to; missing while the image is only chosen, not stored */
+    id?: string;
+    imagePath?: string | null;
+    /** The chosen image, when it is not stored yet */
+    imageUrl?: string | null;
     alt: string;
     /** Accessible name of the whole panel */
     label?: string;
     editable?: boolean;
+    /** Whether it is a portrait picture, such as the cover of a book */
+    isCover?: boolean;
     /** Rejects when the image could not be stored */
     onSave: (fileName: string, fileData: number[]) => Promise<void>;
     /** Rejects when the image could not be deleted */
@@ -28,10 +32,12 @@
 
   const {
     id,
-    imagePath,
+    imagePath = null,
+    imageUrl = null,
     alt,
     label = alt,
     editable = false,
+    isCover = false,
     onSave,
     onDelete,
     onChanged,
@@ -74,9 +80,15 @@
 
   function handleSaved() {
     closeCrop();
-    clearCachedImage(id);
+    if (id) clearCachedImage(id);
     version++;
     void onChanged?.('saved');
+  }
+
+  /** Asks first, unless there is nothing stored to lose */
+  function handleDeleteRequest() {
+    if (id) confirmingDelete = true;
+    else void handleDelete();
   }
 
   async function handleDelete() {
@@ -88,21 +100,24 @@
       toaster.error(m.delete_image_error());
       return;
     }
-    clearCachedImage(id);
-    toaster.success(m.image_deleted());
+    if (id) {
+      clearCachedImage(id);
+      toaster.success(m.image_deleted());
+    }
     await onChanged?.('deleted');
   }
 </script>
 
 <ImagePanel
   {imagePath}
+  {imageUrl}
   {alt}
   {label}
   {editable}
   {version}
   onBrowseImage={editable ? handleBrowse : undefined}
   onImageDropped={editable ? handleDropped : undefined}
-  onDeleteImage={editable ? () => (confirmingDelete = true) : undefined}
+  onDeleteImage={editable ? handleDeleteRequest : undefined}
   {onError}
 />
 
@@ -125,7 +140,8 @@
   <ImageCropDialog
     imageSrc={pending.src}
     fileName={pending.fileName}
-    label={id}
+    label={id ?? label}
+    {isCover}
     {onSave}
     onSaved={handleSaved}
     onCancel={closeCrop}

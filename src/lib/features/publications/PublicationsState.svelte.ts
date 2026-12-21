@@ -18,6 +18,12 @@ import {
   type TypeFilter
 } from './utils/publications';
 
+/** A cover that was chosen, but not stored yet */
+export interface CoverFile {
+  fileName: string;
+  fileData: number[];
+}
+
 /**
  * The books and magazine issues, with the filters of their page.
  *
@@ -76,9 +82,27 @@ export class PublicationsState {
 
   // The changes below reject when they fail, and otherwise load everything again
 
-  async create(publication: PublicationArgs, ownership: Ownership | null): Promise<void> {
-    await commands.createPublication({ publication, ownership });
+  /** @returns Whether everything was saved: the publication is kept when only its cover fails */
+  async create(
+    publication: PublicationArgs,
+    ownership: Ownership | null,
+    cover: CoverFile | null
+  ): Promise<boolean> {
+    const id = await commands.createPublication({ publication, ownership });
+    const isComplete = cover === null || (await this.#uploadCover(id, cover));
     await this.load();
+    return isComplete;
+  }
+
+  async #uploadCover(id: string, { fileName, fileData }: CoverFile): Promise<boolean> {
+    try {
+      const owner = { type: 'publication', id } as const;
+      await commands.uploadProductImageBytes({ owner, fileName, fileData });
+      return true;
+    } catch (err) {
+      console.error('[Publications] Failed to save the cover:', err);
+      return false;
+    }
   }
 
   async update(id: string, publication: PublicationArgs): Promise<void> {

@@ -1726,5 +1726,7 @@
   "publications_validation_year": "Inserisci un anno di quattro cifre",
   "publications_validation_month": "Scegli un mese",
   "publications_validation_end_month": "Scegli un mese successivo al primo",
-  "publications_validation_quarter": "Scegli un trimestre"
+  "publications_validation_quarter": "Scegli un trimestre",
+  "publications_cover": "Copertina",
+  "publications_error_cover": "La pubblicazione è stata salvata, ma non la copertina. Puoi aggiungerla dai dettagli."
 }

@@ -1664,5 +1664,7 @@
   "publications_validation_year": "Geben Sie ein vierstelliges Jahr ein",
   "publications_validation_month": "Wählen Sie einen Monat",
   "publications_validation_end_month": "Wählen Sie einen Monat nach dem ersten",
-  "publications_validation_quarter": "Wählen Sie ein Quartal"
+  "publications_validation_quarter": "Wählen Sie ein Quartal",
+  "publications_cover": "Titelbild",
+  "publications_error_cover": "Die Publikation wurde gespeichert, aber nicht ihr Titelbild. Sie können es in den Details hinzufügen."
 }

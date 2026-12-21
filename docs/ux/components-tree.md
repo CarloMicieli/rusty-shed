@@ -176,7 +176,7 @@ inventory tabs and dialogs and the purchase history are shared, under
     - **PublicationDetailsDrawer**  
       _Summary:_ A publication with its cover, and the actions that change its status.
     - **PublicationFormDrawer**  
-      _Summary:_ Creates or edits a book or an issue; uses **AuthorFields**, **PeriodFields** and **OwnershipFields**.
+      _Summary:_ Creates or edits a book or an issue; uses **CoverPicker**, **AuthorFields**, **PeriodFields** and **OwnershipFields**.
     - **OwnershipDialog**  
       _Summary:_ Marks a publication as owned, or changes the date and notes of its status.
 

@@ -1726,5 +1726,7 @@
   "publications_validation_year": "Enter a year with four digits",
   "publications_validation_month": "Choose a month",
   "publications_validation_end_month": "Choose a month after the first one",
-  "publications_validation_quarter": "Choose a quarter"
+  "publications_validation_quarter": "Choose a quarter",
+  "publications_cover": "Front cover",
+  "publications_error_cover": "The publication was saved, but not its cover. You can add it from the details."
 }

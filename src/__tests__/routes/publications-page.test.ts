@@ -9,7 +9,8 @@ const commands = vi.hoisted(() => ({
   deletePublication: vi.fn(),
   setPublicationOwnership: vi.fn(),
   renameMagazineSeries: vi.fn(),
-  getProductImage: vi.fn()
+  getProductImage: vi.fn(),
+  uploadProductImageBytes: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -18,13 +19,33 @@ vi.mock('$lib/toaster', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
 }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(() => Promise.resolve(null)) }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({
+  open: vi.fn(() => Promise.resolve('/a/front.png'))
+}));
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn(() => Promise.resolve('/home')) }));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve(null)),
   convertFileSrc: (path: string) => path
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+
+vi.mock('cropperjs', () => {
+  const selection = {
+    $center: () => {},
+    $change: () => {},
+    $toCanvas: () =>
+      Promise.resolve({ toBlob: (done: BlobCallback) => done(new Blob([new Uint8Array([7])])) })
+  };
+  const image = { $ready: () => Promise.resolve(), $center: () => {} };
+  return {
+    default: class {
+      getCropperCanvas = () => document.createElement('div');
+      getCropperSelection = () => selection;
+      getCropperImage = () => image;
+      destroy = () => {};
+    }
+  };
+});
 
 import { PublicationsState } from '$lib/features/publications';
 import { makeBook, makeIssue, owned, wanted } from '../lib/features/publications/fixtures';
@@ -73,6 +94,7 @@ describe('routes/publications/+page.svelte', () => {
     ]);
     commands.createPublication.mockResolvedValue('trn:publication:new');
     commands.getProductImage.mockResolvedValue(null);
+    commands.uploadProductImageBytes.mockResolvedValue(null);
     for (const command of [
       'updatePublication',
       'deletePublication',
@@ -156,6 +178,60 @@ describe('routes/publications/+page.svelte', () => {
       })
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  describe('cover of a new publication', () => {
+    async function fillFormWithCover() {
+      await renderPage();
+      await click('Add publication');
+      const form = within(await screen.findByRole('dialog', { name: 'Add publication' }));
+      await type(form.getByLabelText('Title *'), 'Diesel');
+      await type(form.getByLabelText('Author 1'), 'First');
+      await type(form.getByLabelText('Publisher *'), 'Ian Allan');
+      await fireEvent.click(form.getByRole('button', { name: 'Upload Image' }));
+      const crop = within(await screen.findByRole('dialog', { name: 'Crop Image' }));
+      const confirm = crop.getByRole('button', { name: 'Apply Crop' });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await fireEvent.click(confirm);
+      await form.findByRole('button', { name: 'Change Image' });
+      return form;
+    }
+
+    it('is stored once the publication is saved', async () => {
+      const form = await fillFormWithCover();
+      expect(commands.uploadProductImageBytes).not.toHaveBeenCalled();
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(commands.uploadProductImageBytes).toHaveBeenCalledExactlyOnceWith({
+          owner: { type: 'publication', id: 'trn:publication:new' },
+          fileName: 'front.jpg',
+          fileData: [7]
+        })
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(toaster.error).not.toHaveBeenCalled();
+    });
+
+    it('can be removed again without asking', async () => {
+      const form = await fillFormWithCover();
+      await fireEvent.click(form.getByRole('button', { name: 'Delete Image' }));
+      await form.findByRole('button', { name: 'Upload Image' });
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(commands.createPublication).toHaveBeenCalledOnce());
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.uploadProductImageBytes).not.toHaveBeenCalled();
+    });
+
+    it('does not lose the publication when only the cover fails', async () => {
+      commands.uploadProductImageBytes.mockRejectedValue(new Error('Disk full'));
+      const form = await fillFormWithCover();
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.createPublication).toHaveBeenCalledOnce();
+      expect(toaster.error).toHaveBeenCalledWith({
+        title: expect.stringContaining('was saved, but not its cover')
+      });
+    });
   });
 
   it('keeps the form open when the ISBN is taken', async () => {

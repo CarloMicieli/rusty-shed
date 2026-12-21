@@ -1,6 +1,7 @@
 <script lang="ts">
   import { browser } from '$app/environment';
   import type Cropper from 'cropperjs';
+  import type { CropperSelection } from 'cropperjs';
   // NO CSS import — v2 uses Shadow DOM styles built-in
   import { Button } from '$lib/components/ui/button';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
@@ -38,13 +39,15 @@
     fileName: string;
     /** Tells what the image belongs to */
     label: string;
+    /** Starts with a frame around the picture, instead of a wide one with white sides */
+    isCover?: boolean;
     /** Rejects when the image could not be stored */
     onSave: (fileName: string, fileData: number[]) => Promise<void>;
     onSaved: () => void;
     onCancel: () => void;
   }
 
-  const { imageSrc, fileName, label, onSave, onSaved, onCancel }: Props = $props();
+  const { imageSrc, fileName, label, isCover = false, onSave, onSaved, onCancel }: Props = $props();
 
   let imageEl = $state<HTMLImageElement | null>(null);
   let cropperInstance: Cropper | null = null;
@@ -53,6 +56,18 @@
   let saveError = $state<string | null>(null);
   let activeRatio = $state<'free' | '16:9' | '3:1'>('free');
   let resetKey = $state(0);
+
+  /** Puts the frame on the edges of an image that is centered and fully visible */
+  function frameImage(
+    { naturalWidth, naturalHeight }: HTMLImageElement,
+    { offsetWidth, offsetHeight }: HTMLElement,
+    selection: CropperSelection
+  ) {
+    if (!naturalWidth || !naturalHeight) return;
+    const scale = Math.min(offsetWidth / naturalWidth, offsetHeight / naturalHeight);
+    const [width, height] = [naturalWidth * scale, naturalHeight * scale];
+    selection.$change((offsetWidth - width) / 2, (offsetHeight - height) / 2, width, height);
+  }
 
   // Use $effect instead of onMount: bits-ui Dialog renders content lazily,
   // so imageEl is null until the dialog actually opens and the <img> is mounted.
@@ -101,6 +116,7 @@
           // selection so any manual resize still starts from a centered position.
           instance.getCropperImage()!.$center('contain');
           sel.$center();
+          if (isCover && canvas) frameImage(imageEl, canvas, sel);
           isReady = true;
         }
       } catch (err: unknown) {
@@ -149,7 +165,8 @@
     try {
       const sel = cropperInstance.getCropperSelection()!;
       const canvas = await sel.$toCanvas({
-        width: 2560,
+        // A cover is narrow: the same width would make it several times larger
+        width: isCover ? 1200 : 2560,
         beforeDraw(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, c.width, c.height);

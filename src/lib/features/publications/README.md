@@ -16,7 +16,10 @@ Railway books and magazine issues, owned or wanted, shown at `/publications`.
 - **Missing issues** are the gaps between the lowest and the highest whole number of a magazine,
   found by the backend. When a number is used in more than one year, each year is looked at by
   itself. A gap opens the form for its first issue, already on the want list.
-- **Cover**: one image, edited in the details drawer (`ProductImage` in `../accessories`).
+- **Cover**: one image, chosen in the form of a new publication (`CoverPicker`) and later edited in
+  the details drawer (`ProductImage` in `../accessories`). A new publication has no id to store it
+  under, so the form keeps the picture until the publication is saved. If only the cover fails, the
+  publication stays and the user is told.
 - **Archive**: publications are exported and imported with their status and cover.
 
 `PublicationsState` loads the data, runs the commands and holds the filters, which work on the data

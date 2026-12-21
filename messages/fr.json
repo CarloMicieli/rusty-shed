@@ -1664,5 +1664,7 @@
   "publications_validation_year": "Saisissez une année à quatre chiffres",
   "publications_validation_month": "Choisissez un mois",
   "publications_validation_end_month": "Choisissez un mois postérieur au premier",
-  "publications_validation_quarter": "Choisissez un trimestre"
+  "publications_validation_quarter": "Choisissez un trimestre",
+  "publications_cover": "Couverture",
+  "publications_error_cover": "La publication a été enregistrée, mais pas sa couverture. Vous pouvez l’ajouter depuis les détails."
 }

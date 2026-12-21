@@ -79,9 +79,12 @@
   {#if item}
     {@const { publication, ownership } = item}
     <div class="space-y-6">
-      {#key publication.id}
-        <ProductImage owner={{ type: 'publication', id: publication.id }} {title} />
-      {/key}
+      <section class="space-y-1">
+        <h3 class="text-sm text-muted-foreground">{m.publications_cover()}</h3>
+        {#key publication.id}
+          <ProductImage owner={{ type: 'publication', id: publication.id }} {title} />
+        {/key}
+      </section>
 
       <section class="space-y-3 rounded-sm border border-border p-4">
         {#if ownership}

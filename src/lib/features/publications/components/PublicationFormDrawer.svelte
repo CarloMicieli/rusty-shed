@@ -22,10 +22,13 @@
     type PublicationForm
   } from '$lib/schemas/publication-forms';
   import { getErrorMessage, normalizeError } from '$lib/services';
+  import { toaster } from '$lib/toaster';
   import { localeState } from '$lib/stores/locale.svelte';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
+  import type { CoverFile } from '../PublicationsState.svelte';
   import AuthorFields from './AuthorFields.svelte';
+  import CoverPicker from './CoverPicker.svelte';
   import OwnershipFields from './OwnershipFields.svelte';
   import PeriodFields from './PeriodFields.svelte';
 
@@ -47,6 +50,7 @@
   let error = $state<string | null>(null);
   /** Whether the name of the magazine is typed instead of chosen */
   let isNewSeries = $state(false);
+  let cover = $state.raw<CoverFile | null>(null);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(publicationForm(null), validators),
@@ -73,6 +77,7 @@
     if (!open) return;
     error = null;
     isNewSeries = false;
+    cover = null;
     reset({
       data: publicationForm(publication, { language: localeState.activeLocale, ...initial })
     });
@@ -102,7 +107,9 @@
       if (!result.valid) return;
       const args = toPublicationArgs(result.data);
       if (publication) await publications.update(publication.id, args);
-      else await publications.create(args, toOwnership(result.data));
+      else if (!(await publications.create(args, toOwnership(result.data), cover))) {
+        toaster.error({ title: m.publications_error_cover() });
+      }
       open = false;
     } catch (err) {
       console.error('[Publications] Failed to save:', err);
@@ -117,7 +124,7 @@
   {open}
   onClose={() => !isSaving && (open = false)}
   size="xl"
-  hasChanges={isTainted($tainted)}
+  hasChanges={isTainted($tainted) || cover !== null}
   labelledby="publication-form-title"
   {error}
 >
@@ -147,6 +154,8 @@
           />
         {/each}
       </div>
+      <!-- The cover of an existing publication is changed in its details -->
+      <CoverPicker bind:cover />
     {/if}
 
     {#if $form.type === 'BOOK'}
