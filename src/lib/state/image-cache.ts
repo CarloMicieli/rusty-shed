@@ -7,7 +7,7 @@ import { SvelteMap } from 'svelte/reactivity';
  * Avoids redundant Tauri IPC calls and file-system reads when a virtual-scrolled
  * card or a table row scrolls back into view.
  *
- * Keys are the ids of railway models, tracks or scenery products; values are
+ * Keys are the ids of railway models, tracks, scenery products or publications; values are
  * blob: URLs created via URL.createObjectURL().
  * Entries are dropped when a photo is replaced or deleted. URLs are never revoked — the collection is bounded in size and the app
  * session is short-lived (Tauri desktop), so the memory trade-off is fine.

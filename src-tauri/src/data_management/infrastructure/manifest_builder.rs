@@ -2,6 +2,7 @@ use serde_json::{Map, Value, json};
 use sqlx::{Row, SqlitePool};
 use std::path::Path;
 
+use super::publication_records::export_publications;
 use crate::data_management::domain::{ExportEntitySelection, ExportError};
 
 // ─── DB-to-schema value converters ──────────────────────────────────────────
@@ -213,7 +214,7 @@ fn build_seller_value(row: &sqlx::sqlite::SqliteRow) -> Value {
     }))
 }
 
-/// The image file stored for a railway model, track or scenery product.
+/// The image file stored for a railway model, track or scenery product, or publication.
 fn probe_image(media_dir: &Path, id: &str) -> Option<String> {
     let base = id.replace(':', "_");
     for ext in &["png", "jpg", "jpeg"] {
@@ -233,6 +234,7 @@ struct ExportInclusions {
     include_railway_models: bool,
     include_track_inventory: bool,
     include_scenery_inventory: bool,
+    include_publications: bool,
     include_sellers: bool,
     include_dcc_roster: bool,
 }
@@ -245,6 +247,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
         selection.include_railway_models || include_collection_items || include_wishlists;
     let include_track_inventory = selection.include_track_inventory;
     let include_scenery_inventory = selection.include_scenery_inventory;
+    let include_publications = selection.include_publications;
     let include_sellers = selection.include_sellers;
     let include_dcc_roster = selection.include_dcc_roster;
 
@@ -255,6 +258,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
         include_railway_models,
         include_track_inventory,
         include_scenery_inventory,
+        include_publications,
         include_sellers,
         include_dcc_roster,
     }
@@ -1007,6 +1011,30 @@ async fn export_scenery_inventory_if_needed(
     add_referenced_sellers(data, pool, &referenced_seller_ids).await
 }
 
+async fn export_publications_if_needed(
+    data: &mut Value,
+    pool: &SqlitePool,
+    media_dir: &Path,
+    should_export: bool,
+) -> Result<(), ExportError> {
+    if !should_export {
+        return Ok(());
+    }
+    let mut connection = pool
+        .acquire()
+        .await
+        .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    let (series, mut publications) = export_publications(&mut connection)
+        .await
+        .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    for publication in &mut publications {
+        publication.image = probe_image(media_dir, &publication.id);
+    }
+    data["magazineSeries"] = json!(series);
+    data["publications"] = strip_null_fields(json!(publications));
+    Ok(())
+}
+
 async fn export_train_formations_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
@@ -1381,6 +1409,9 @@ pub async fn build_manifest(
         inclusions.include_scenery_inventory,
     )
     .await?;
+
+    export_publications_if_needed(&mut data, pool, media_dir, inclusions.include_publications)
+        .await?;
 
     export_train_formations_if_needed(&mut data, pool, selection.include_train_formations).await?;
 
@@ -2021,6 +2052,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_publications: false,
             include_train_formations: false,
             include_wishlists: true,
         };
@@ -2047,6 +2079,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_publications: true,
             include_train_formations: true,
             include_wishlists: true,
         };
@@ -2081,6 +2114,7 @@ mod tests {
         );
         assert_eq!(data["trainFormations"].as_array().map(|v| v.len()), Some(0));
         assert_eq!(data["wishlists"].as_array().map(|v| v.len()), Some(0));
+        assert_eq!(data["publications"].as_array().map(|v| v.len()), Some(0));
         assert_eq!(data["decoders"].as_array().map(|v| v.len()), Some(0));
         assert_eq!(
             data["digitalRollingStocks"].as_array().map(|v| v.len()),

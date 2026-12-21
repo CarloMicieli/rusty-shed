@@ -506,6 +506,20 @@ export const commands = {
 	 * `lang`, the manufacturer name or the product code.
 	 */
 	searchSceneryProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_products", { query, lang }, options),
+	/** Add a book or a magazine issue and return its id. */
+	createPublication: (input: CreatePublicationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublicationId>("create_publication", { input }, options),
+	/** Change the metadata of a publication; its id and ownership stay the same. */
+	updatePublication: (id: PublicationId, input: PublicationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_publication", { id, input }, options),
+	/** Delete a publication with its cover. */
+	deletePublication: (id: PublicationId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_publication", { id }, options),
+	/** Mark a publication as owned, wanted or neither. */
+	setPublicationOwnership: (input: SetPublicationOwnershipArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_ownership", { input }, options),
+	/** Rename a magazine. */
+	renameMagazineSeries: (input: RenameMagazineSeriesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_magazine_series", { input }, options),
+	/** Return all the books and magazine issues. */
+	getPublications: (options?: InvokeOptions) => __TAURI_INVOKE<PublicationView_Serialize[]>("get_publications", undefined, options),
+	/** Return the magazines with the numbers missing between their issues. */
+	getMagazineSeries: (options?: InvokeOptions) => __TAURI_INVOKE<MagazineSeriesView_Serialize[]>("get_magazine_series", undefined, options),
 	/** A command handler to create a new digital rolling stock. */
 	newDigitalRollingStock: (args: NewDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
 	/** A command handler to change the DCC address of a digital rolling stock. */
@@ -755,11 +769,11 @@ export const commands = {
 	 */
 	deleteModelImage: (args: DeleteModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_model_image", { args }, options),
 	getImagePath: (id: string, category: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_image_path", { id, category }, options),
-	/** The path of the image of a track or scenery product, if it has one. */
+	/** The path of the image of a track product, scenery product or publication, if it has one. */
 	getProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_product_image", { owner }, options),
-	/** Adds or replaces the image of a track or scenery product. */
+	/** Adds or replaces the image of a track product, scenery product or publication. */
 	uploadProductImageBytes: (args: UploadProductImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_product_image_bytes", { args }, options),
-	/** Deletes the image of a track or scenery product. */
+	/** Deletes the image of a track product, scenery product or publication. */
 	deleteProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_product_image", { owner }, options),
 	/** Initialize settings on first run */
 	initializeSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("initialize_settings", undefined, options),
@@ -1497,6 +1511,46 @@ export type BodyShellType =
 "PLASTIC" |
 /**  Metal die-cast body shell construction (heavier, metal cast components). */
 "METAL_DIE_CAST";
+
+export type Book = Book_Serialize | Book_Deserialize;
+
+export type BookArgs = BookArgs_Serialize | BookArgs_Deserialize;
+
+export type BookArgs_Deserialize = {
+	title: string,
+	authors: string[],
+	publisher: string,
+	/**  ISBN-10 or ISBN-13. */
+	isbn?: string | null,
+	edition?: string | null,
+};
+
+export type BookArgs_Serialize = {
+	title: string,
+	authors: string[],
+	publisher: string,
+	/**  ISBN-10 or ISBN-13. */
+	isbn: string | null,
+	edition: string | null,
+};
+
+export type Book_Deserialize = {
+	title: string,
+	/**  At least one, in the order they are credited. */
+	authors: string[],
+	publisher: string,
+	isbn?: Isbn | null,
+	edition?: string | null,
+};
+
+export type Book_Serialize = {
+	title: string,
+	/**  At least one, in the order they are credited. */
+	authors: string[],
+	publisher: string,
+	isbn: Isbn | null,
+	edition: string | null,
+};
 
 /**
  *  The condition of the original packaging box for a collectible item.
@@ -2433,6 +2487,20 @@ export type CreateManufacturerArgs_Serialize = {
 	countryCode: string | null,
 };
 
+export type CreatePublicationArgs = CreatePublicationArgs_Serialize | CreatePublicationArgs_Deserialize;
+
+export type CreatePublicationArgs_Deserialize = {
+	publication: PublicationArgs_Deserialize,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership?: Ownership_Deserialize | null,
+};
+
+export type CreatePublicationArgs_Serialize = {
+	publication: PublicationArgs_Serialize,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership: Ownership_Serialize | null,
+};
+
 /**  Arguments for creating a new railway model (transport from IPC to application). */
 export type CreateRailwayModelArgs = CreateRailwayModelArgs_Serialize | CreateRailwayModelArgs_Deserialize;
 
@@ -3191,6 +3259,8 @@ export type DuplicateDetails = {
 	sceneryProducts: string[],
 	/**  Duplicate scenery inventory IDs */
 	sceneryInventories: string[],
+	/**  Duplicate publication IDs */
+	publications: string[],
 	/**  Duplicate train formation names */
 	trainFormations: string[],
 	/**  Duplicate wishlist names */
@@ -3863,6 +3933,14 @@ export type InstallableRollingStockView_Serialize = {
 	railway_model_id: RailwayModelId,
 };
 
+/**
+ *  An ISBN, kept as the 13 digits without hyphens.
+ *
+ *  An ISBN-10 is turned into the ISBN-13 of the same book, so that the two
+ *  forms of one number are never taken for different books.
+ */
+export type Isbn = string;
+
 /**  Application display language */
 export type Language = "en" | "it" | "de" | "fr";
 
@@ -3974,6 +4052,47 @@ export type LocomotiveType =
  *  overhead catenary wires or a third rail.
  */
 "ELECTRIC_LOCOMOTIVE";
+
+/**  One issue of a magazine. */
+export type MagazineIssue = {
+	series: MagazineSeries,
+	/**  Usually a number, but special issues may have anything else. */
+	number: string,
+	period: PublicationPeriod,
+};
+
+export type MagazineIssueArgs = {
+	/**  The magazine is created when there is none with this name. */
+	seriesName: string,
+	number: string,
+	period: PublicationPeriod,
+};
+
+/**  A magazine, as opposed to one of its issues. */
+export type MagazineSeries = {
+	id: MagazineSeriesId,
+	name: string,
+};
+
+/**  Unique identifier of a magazine, such as `trn:magazine-series:railway-modeller`. */
+export type MagazineSeriesId = string;
+
+/**  A magazine with the gaps in the numbers of its issues. */
+export type MagazineSeriesView = MagazineSeriesView_Serialize | MagazineSeriesView_Deserialize;
+
+/**  A magazine with the gaps in the numbers of its issues. */
+export type MagazineSeriesView_Deserialize = {
+	id: MagazineSeriesId,
+	name: string,
+	missing: MissingIssues_Deserialize[],
+};
+
+/**  A magazine with the gaps in the numbers of its issues. */
+export type MagazineSeriesView_Serialize = {
+	id: MagazineSeriesId,
+	name: string,
+	missing: MissingIssues_Serialize[],
+};
 
 /**  Lightweight view representation of a maintenance event for UI consumption. */
 export type MaintenanceCardEventView = MaintenanceCardEventView_Serialize | MaintenanceCardEventView_Deserialize;
@@ -4164,6 +4283,25 @@ export type Metadata = {
 	version: number,
 	created_at: string,
 	updated_at: string,
+};
+
+/**  Consecutive numbers without an issue; both ends are included. */
+export type MissingIssues = MissingIssues_Serialize | MissingIssues_Deserialize;
+
+/**  Consecutive numbers without an issue; both ends are included. */
+export type MissingIssues_Deserialize = {
+	from: number,
+	to: number,
+	/**  Only for magazines that number their issues from 1 again every year. */
+	year?: number | null,
+};
+
+/**  Consecutive numbers without an issue; both ends are included. */
+export type MissingIssues_Serialize = {
+	from: number,
+	to: number,
+	/**  Only for magazines that number their issues from 1 again every year. */
+	year: number | null,
 };
 
 /**  Compact view of a railway model for dashboard card display */
@@ -4493,6 +4631,25 @@ export type OwnedRollingStockView_Serialize = {
 	currentCouplerId: CouplerTypeId | null,
 };
 
+/**  What the user has to do with a publication, apart from its metadata. */
+export type Ownership = Ownership_Serialize | Ownership_Deserialize;
+
+/**  What the user has to do with a publication, apart from its metadata. */
+export type Ownership_Deserialize = {
+	status: PublicationStatus,
+	/**  Only for owned publications. */
+	acquiredAt?: string | null,
+	notes?: string | null,
+};
+
+/**  What the user has to do with a publication, apart from its metadata. */
+export type Ownership_Serialize = {
+	status: PublicationStatus,
+	/**  Only for owned publications. */
+	acquiredAt: string | null,
+	notes: string | null,
+};
+
 /**  The types for passenger car rolling stocks */
 export type PassengerCarType =
 /**
@@ -4670,12 +4827,14 @@ export type PreOrderInfo_Serialize = {
 export type ProductCode = string;
 
 /**
- *  An accessory product that can have one image.
+ *  A product, other than a railway model, that can have one image.
+ *
+ *  The image of a publication is its cover.
  *
  *  Images are stored by id next to those of the railway models; the prefixes
  *  of the ids keep them apart.
  */
-export type ProductImageOwner = { type: "track"; id: TrackId } | { type: "scenery"; id: SceneryId };
+export type ProductImageOwner = { type: "track"; id: TrackId } | { type: "scenery"; id: SceneryId } | { type: "publication"; id: PublicationId };
 
 /**  Prototypes grouped by railway company (for the search drawer). */
 export type PrototypeGroupView = PrototypeGroupView_Serialize | PrototypeGroupView_Deserialize;
@@ -4768,6 +4927,117 @@ export type PrototypeView_Serialize = {
 	electric_multiple_unit_type: string | null,
 	elements_count: number | null,
 	is_permanently_coupled: boolean | null,
+};
+
+/**  A book or a magazine issue, whether or not the user has it. */
+export type Publication = Publication_Serialize | Publication_Deserialize;
+
+/**  The metadata of a publication; the domain checks it. */
+export type PublicationArgs = PublicationArgs_Serialize | PublicationArgs_Deserialize;
+
+/**  The metadata of a publication; the domain checks it. */
+export type PublicationArgs_Deserialize = {
+	/**  ISO 639-1 code. */
+	language: string,
+	pages?: number | null,
+	details: PublicationDetailsArgs_Deserialize,
+};
+
+/**  The metadata of a publication; the domain checks it. */
+export type PublicationArgs_Serialize = {
+	/**  ISO 639-1 code. */
+	language: string,
+	pages: number | null,
+	details: PublicationDetailsArgs_Serialize,
+};
+
+/**  The attributes that depend on the type of the publication. */
+export type PublicationDetails = PublicationDetails_Serialize | PublicationDetails_Deserialize;
+
+export type PublicationDetailsArgs = PublicationDetailsArgs_Serialize | PublicationDetailsArgs_Deserialize;
+
+export type PublicationDetailsArgs_Deserialize = {
+	type: "BOOK",
+} & BookArgs_Deserialize | {
+	type: "MAGAZINE",
+} & MagazineIssueArgs;
+
+export type PublicationDetailsArgs_Serialize = {
+	type: "BOOK",
+} & BookArgs_Serialize | {
+	type: "MAGAZINE",
+} & MagazineIssueArgs;
+
+/**  The attributes that depend on the type of the publication. */
+export type PublicationDetails_Deserialize = {
+	type: "BOOK",
+} & Book_Deserialize | {
+	type: "MAGAZINE",
+} & MagazineIssue;
+
+/**  The attributes that depend on the type of the publication. */
+export type PublicationDetails_Serialize = {
+	type: "BOOK",
+} & Book_Serialize | {
+	type: "MAGAZINE",
+} & MagazineIssue;
+
+/**
+ *  Unique identifier of a publication, such as `trn:publication:railway-modeller-issue-125`.
+ *
+ *  It is built when the publication is created and never changes afterwards.
+ */
+export type PublicationId = string;
+
+/**
+ *  The language a publication is written in, as an ISO 639-1 code.
+ *
+ *  Unlike [`Language`](crate::core::domain::Language), it is not limited to
+ *  the languages of the application.
+ */
+export type PublicationLanguage = string;
+
+/**  The period an issue of a magazine covers. */
+export type PublicationPeriod = { kind: "month"; year: number; month: number } |
+/**  Two or more months of the same year; both ends are included. */
+{ kind: "monthRange"; year: number; start: number; end: number } | { kind: "quarter"; year: number; quarter: number } | { kind: "year"; year: number };
+
+/**  Whether the user has a publication or is looking for it. */
+export type PublicationStatus = "OWNED" |
+/**  On the want list. */
+"WANTED";
+
+/**  A publication together with what the user has to do with it. */
+export type PublicationView = PublicationView_Serialize | PublicationView_Deserialize;
+
+/**  A publication together with what the user has to do with it. */
+export type PublicationView_Deserialize = {
+	publication: Publication_Deserialize,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership?: Ownership_Deserialize | null,
+};
+
+/**  A publication together with what the user has to do with it. */
+export type PublicationView_Serialize = {
+	publication: Publication_Serialize,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership: Ownership_Serialize | null,
+};
+
+/**  A book or a magazine issue, whether or not the user has it. */
+export type Publication_Deserialize = {
+	id: PublicationId,
+	language: PublicationLanguage,
+	pages?: number | null,
+	details: PublicationDetails_Deserialize,
+};
+
+/**  A book or a magazine issue, whether or not the user has it. */
+export type Publication_Serialize = {
+	id: PublicationId,
+	language: PublicationLanguage,
+	pages: number | null,
+	details: PublicationDetails_Serialize,
 };
 
 /**  The condition under which a collectible item was purchased. */
@@ -5381,6 +5651,7 @@ export type RecordCounts = {
 	trackInventories: number,
 	sceneryProducts: number,
 	sceneryInventories: number,
+	publications: number,
 	prototypes: number,
 	formationCategories: number,
 	trainFormations: number,
@@ -5409,6 +5680,11 @@ export type RemoveDecoderArgs = {
 export type RemoveExtraBudgetArgs = {
 	/**  ID of the extra budget entry to remove */
 	id: string,
+};
+
+export type RenameMagazineSeriesArgs = {
+	id: MagazineSeriesId,
+	newName: string,
 };
 
 /**  Command argument to rename a scenery inventory. */
@@ -6352,6 +6628,20 @@ export type SetItemRequiredArgs = {
 	trackId: TrackId,
 	/**  Required quantity for planning */
 	required: number,
+};
+
+export type SetPublicationOwnershipArgs = SetPublicationOwnershipArgs_Serialize | SetPublicationOwnershipArgs_Deserialize;
+
+export type SetPublicationOwnershipArgs_Deserialize = {
+	id: PublicationId,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership?: Ownership_Deserialize | null,
+};
+
+export type SetPublicationOwnershipArgs_Serialize = {
+	id: PublicationId,
+	/**  `None` when it is neither owned nor wanted. */
+	ownership: Ownership_Serialize | null,
 };
 
 /**  Arguments for setting (or clearing) the installed coupler on an owned rolling stock. */

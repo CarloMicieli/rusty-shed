@@ -1,0 +1,286 @@
+//! Exercises the publication commands against a real database.
+
+use super::command_args::*;
+use super::command_handlers::*;
+use super::query_handlers::*;
+use crate::core::infrastructure::error::CommandError;
+use crate::media::domain::ProductImageOwner;
+use crate::media::interface::product_image_handlers::{
+    UploadProductImageBytesArgs, get_product_image_inner, upload_product_image_bytes_inner,
+};
+use crate::publications::domain::{
+    MagazineSeriesView, Ownership, PublicationDetails, PublicationId, PublicationPeriod,
+    PublicationStatus, PublicationView,
+};
+use crate::state::AppState;
+use pretty_assertions::assert_eq;
+use sqlx::SqlitePool;
+use std::path::PathBuf;
+
+fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {
+    PublicationArgs {
+        language: "en".to_string(),
+        pages: Some(192),
+        details: PublicationDetailsArgs::Book(BookArgs {
+            title: title.to_string(),
+            authors: vec!["Zoe Smith".to_string(), "Adam Brown".to_string()],
+            publisher: "Ian Allan".to_string(),
+            isbn: isbn.map(str::to_string),
+            edition: Some("2nd".to_string()),
+        }),
+    }
+}
+
+fn issue(series: &str, number: &str, year: i32) -> PublicationArgs {
+    PublicationArgs {
+        language: "en".to_string(),
+        pages: None,
+        details: PublicationDetailsArgs::Magazine(MagazineIssueArgs {
+            series_name: series.to_string(),
+            number: number.to_string(),
+            period: PublicationPeriod::MonthRange {
+                year,
+                start: 7,
+                end: 8,
+            },
+        }),
+    }
+}
+
+fn wanted() -> Option<Ownership> {
+    Some(Ownership {
+        status: PublicationStatus::Wanted,
+        acquired_at: None,
+        notes: Some("Ask at the fair".to_string()),
+    })
+}
+
+async fn add(
+    state: &AppState,
+    publication: PublicationArgs,
+    ownership: Option<Ownership>,
+) -> Result<PublicationId, CommandError> {
+    let args = CreatePublicationArgs {
+        publication,
+        ownership,
+    };
+    create_publication_inner(state, args).await
+}
+
+async fn find(state: &AppState, id: &PublicationId) -> PublicationView {
+    get_publications_inner(state)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|view| view.publication.id == *id)
+        .expect("publication")
+}
+
+async fn series(state: &AppState) -> Vec<MagazineSeriesView> {
+    get_magazine_series_inner(state).await.unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_keep_every_attribute(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let book_id = add(&state, book("Steam", Some("0-306-40615-2")), wanted())
+        .await
+        .unwrap();
+    let issue_id = add(&state, issue("Railway Modeller", "125", 2025), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        issue_id.as_ref(),
+        "trn:publication:railway-modeller-issue-125"
+    );
+
+    let view = find(&state, &book_id).await;
+    assert_eq!(view.ownership, wanted());
+    assert_eq!(view.publication.pages, Some(192));
+    let PublicationDetails::Book(book) = view.publication.details else {
+        panic!("not a book");
+    };
+    assert_eq!(book.title, "Steam");
+    assert_eq!(book.authors, ["Zoe Smith", "Adam Brown"]);
+    assert_eq!(book.isbn.unwrap().as_ref(), "9780306406157");
+    assert_eq!(book.edition.as_deref(), Some("2nd"));
+
+    let view = find(&state, &issue_id).await;
+    assert_eq!(view.ownership, None);
+    let PublicationDetails::Magazine(issue) = view.publication.details else {
+        panic!("not an issue");
+    };
+    assert_eq!(issue.series.name, "Railway Modeller");
+    assert_eq!(
+        issue.period,
+        PublicationPeriod::MonthRange {
+            year: 2025,
+            start: 7,
+            end: 8
+        }
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_keep_identity_and_metadata_when_acquired(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, issue("Railway Modeller", "125", 2025), wanted())
+        .await
+        .unwrap();
+    let before = find(&state, &id).await;
+
+    let owned = Some(Ownership {
+        status: PublicationStatus::Owned,
+        acquired_at: "2026-01-31".parse().ok(),
+        notes: None,
+    });
+    for ownership in [owned, None] {
+        let args = SetPublicationOwnershipArgs {
+            id: id.clone(),
+            ownership: ownership.clone(),
+        };
+        set_publication_ownership_inner(&state, args).await.unwrap();
+        let after = find(&state, &id).await;
+        assert_eq!(after.publication, before.publication);
+        assert_eq!(after.ownership, ownership);
+    }
+
+    let unknown = SetPublicationOwnershipArgs {
+        id: PublicationId::try_from("trn:publication:unknown").unwrap(),
+        ownership: wanted(),
+    };
+    let result = set_publication_ownership_inner(&state, unknown).await;
+    assert!(matches!(result, Err(CommandError::NotFound { .. })));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_change_metadata_but_not_id_type_or_ownership(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, issue("Modeller", "1", 2025), wanted())
+        .await
+        .unwrap();
+
+    update_publication_inner(&state, id.clone(), issue("Bahn", "2", 2024))
+        .await
+        .unwrap();
+
+    let view = find(&state, &id).await;
+    assert_eq!(view.ownership, wanted());
+    let PublicationDetails::Magazine(changed) = view.publication.details else {
+        panic!("not an issue");
+    };
+    assert_eq!(
+        (changed.number.as_str(), changed.period.year()),
+        ("2", 2024)
+    );
+    // The former magazine had no other issue
+    let names: Vec<String> = series(&state).await.into_iter().map(|s| s.name).collect();
+    assert_eq!(names, ["Bahn"]);
+
+    let result = update_publication_inner(&state, id, book("Steam", None)).await;
+    assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_reject_duplicates(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let first = add(&state, book("Steam", Some("9780306406157")), None)
+        .await
+        .unwrap();
+    add(&state, issue("Modeller", "1a", 2025), None)
+        .await
+        .unwrap();
+
+    for duplicate in [
+        book("Other", Some("0306406152")),
+        issue(" MODELLER ", "1A", 2025),
+    ] {
+        let result = add(&state, duplicate, None).await;
+        assert!(matches!(result, Err(CommandError::Conflict { .. })));
+    }
+
+    // Another edition, the same number of another year, and the book itself
+    let second = add(&state, book("Steam", None), None).await.unwrap();
+    assert_ne!(first, second);
+    add(&state, issue("Modeller", "1a", 2026), None)
+        .await
+        .unwrap();
+    update_publication_inner(&state, first, book("Steam", Some("9780306406157")))
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_find_missing_issues_and_rename_magazines(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    for (name, number) in [("Modeller", "100"), ("modeller", "102"), ("Bahn", "7")] {
+        add(&state, issue(name, number, 2025), None).await.unwrap();
+    }
+
+    let found = series(&state).await;
+    let summary: Vec<_> = found
+        .iter()
+        .map(|s| {
+            let gaps: Vec<_> = s.missing.iter().map(|gap| (gap.from, gap.to)).collect();
+            (s.name.as_str(), gaps)
+        })
+        .collect();
+    assert_eq!(summary, [("Bahn", vec![]), ("Modeller", vec![(101, 101)])]);
+
+    let rename = |new_name: &str| RenameMagazineSeriesArgs {
+        id: found[0].id.clone(),
+        new_name: new_name.to_string(),
+    };
+    let result = rename_magazine_series_inner(&state, rename("MODELLER")).await;
+    assert!(matches!(result, Err(CommandError::Conflict { .. })));
+    // Only the case changes
+    rename_magazine_series_inner(&state, rename("BAHN"))
+        .await
+        .unwrap();
+    assert_eq!(series(&state).await[0].name, "BAHN");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
+    const JPEG: &[u8] = &[
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00,
+        0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9,
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::new(
+        pool.clone(),
+        dir.path().to_path_buf(),
+        PathBuf::new(),
+        PathBuf::new(),
+    );
+    for publication in [book("Steam", None), issue("Modeller", "1", 2025)] {
+        let id = add(&state, publication, wanted()).await.unwrap();
+        let owner = ProductImageOwner::Publication(id.clone());
+        let cover = UploadProductImageBytesArgs {
+            owner: owner.clone(),
+            file_name: "cover.jpg".to_string(),
+            file_data: JPEG.to_vec(),
+        };
+        upload_product_image_bytes_inner(&state, cover)
+            .await
+            .unwrap();
+
+        delete_publication_inner(&state, id.clone()).await.unwrap();
+
+        let image = get_product_image_inner(&state, owner).await.unwrap();
+        assert_eq!(image, None);
+        let result = delete_publication_inner(&state, id).await;
+        assert!(matches!(result, Err(CommandError::NotFound { .. })));
+    }
+
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(1) FROM publications) + (SELECT COUNT(1) FROM books) \
+              + (SELECT COUNT(1) FROM book_authors) + (SELECT COUNT(1) FROM magazine_issues) \
+              + (SELECT COUNT(1) FROM magazine_series) \
+              + (SELECT COUNT(1) FROM user_publications)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+}

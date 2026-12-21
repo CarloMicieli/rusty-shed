@@ -19,6 +19,7 @@ pub struct AllDuplicates {
     pub scenery_product_dupes: DuplicateCheckResult,
     pub scenery_inventory_dupes: DuplicateCheckResult,
     pub maintenance_card_dupes: DuplicateCheckResult,
+    pub publication_dupes: DuplicateCheckResult,
     pub formation_category_dupes: DuplicateCheckResult,
     pub train_formation_dupes: DuplicateCheckResult,
     pub prototype_dupes: DuplicateCheckResult,

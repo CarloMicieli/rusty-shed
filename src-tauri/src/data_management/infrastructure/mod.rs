@@ -13,6 +13,7 @@ pub mod media_collector;
 pub mod media_storage;
 pub mod normalizer;
 pub mod package_manipulation_impl;
+mod publication_records;
 pub mod schema_mapper;
 pub mod schema_validator;
 pub mod sqlite_export_repository;

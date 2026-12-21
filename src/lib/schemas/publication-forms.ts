@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import type { Ownership, Publication, PublicationArgs, PublicationPeriod } from '$lib/bindings';
+import { toIsbn13 } from '$lib/features/publications/utils/isbn';
+import * as m from '$lib/paraglide/messages.js';
+
+const MAX_PAGES = 2_147_483_647;
+
+/** Built when a form is created: its messages follow the language in use. */
+export function publicationSchema() {
+  return z
+    .object({
+      type: z.enum(['BOOK', 'MAGAZINE']),
+      language: z.string().min(1, m.publications_validation_language()),
+      pages: z.number().nullable().default(null),
+      title: z.string(),
+      authors: z.array(z.string()),
+      publisher: z.string(),
+      isbn: z.string(),
+      edition: z.string(),
+      seriesName: z.string(),
+      number: z.string(),
+      periodKind: z.enum(['month', 'monthRange', 'quarter', 'year']),
+      year: z.number().nullable().default(null),
+      /** Months and quarters are the values of select fields */
+      month: z.string(),
+      endMonth: z.string(),
+      quarter: z.string(),
+      /** Used for new publications only */
+      status: z.enum(['OWNED', 'WANTED', 'NONE']),
+      acquiredAt: z.string().nullable().default(null),
+      notes: z.string()
+    })
+    .superRefine((form, context) => {
+      const check = (valid: boolean, field: keyof typeof form, message: string) => {
+        if (!valid) context.addIssue({ code: 'custom', path: [field], message });
+      };
+      const isWhole = (value: number | null, min: number, max: number) =>
+        value !== null && Number.isInteger(value) && value >= min && value <= max;
+
+      check(
+        form.pages === null || isWhole(form.pages, 1, MAX_PAGES),
+        'pages',
+        m.publications_validation_pages()
+      );
+      if (form.type === 'BOOK') {
+        check(form.title.trim() !== '', 'title', m.publications_validation_title());
+        check(
+          form.authors.some((author) => author.trim()),
+          'authors',
+          m.publications_validation_author()
+        );
+        check(form.publisher.trim() !== '', 'publisher', m.publications_validation_publisher());
+        check(
+          form.isbn.trim() === '' || toIsbn13(form.isbn) !== null,
+          'isbn',
+          m.publications_validation_isbn()
+        );
+        return;
+      }
+      check(form.seriesName.trim() !== '', 'seriesName', m.publications_validation_magazine());
+      check(form.number.trim() !== '', 'number', m.publications_validation_number());
+      check(isWhole(form.year, 1800, 9999), 'year', m.publications_validation_year());
+      if (form.periodKind === 'month' || form.periodKind === 'monthRange') {
+        check(form.month !== '', 'month', m.publications_validation_month());
+      }
+      if (form.periodKind === 'monthRange') {
+        check(
+          Number(form.endMonth) > Number(form.month),
+          'endMonth',
+          m.publications_validation_end_month()
+        );
+      }
+      if (form.periodKind === 'quarter') {
+        check(form.quarter !== '', 'quarter', m.publications_validation_quarter());
+      }
+    });
+}
+
+export type PublicationForm = z.infer<ReturnType<typeof publicationSchema>>;
+
+function periodFields(period: PublicationPeriod): Partial<PublicationForm> {
+  const { kind, year } = period;
+  switch (kind) {
+    case 'month':
+      return { periodKind: kind, year, month: String(period.month) };
+    case 'monthRange':
+      return {
+        periodKind: kind,
+        year,
+        month: String(period.start),
+        endMonth: String(period.end)
+      };
+    case 'quarter':
+      return { periodKind: kind, year, quarter: String(period.quarter) };
+    case 'year':
+      return { periodKind: kind, year };
+  }
+}
+
+/** @param defaults What a new publication starts with */
+export function publicationForm(
+  publication: Publication | null,
+  defaults: Partial<PublicationForm> = {}
+): PublicationForm {
+  const empty: PublicationForm = {
+    type: 'BOOK',
+    language: '',
+    pages: null,
+    title: '',
+    authors: [''],
+    publisher: '',
+    isbn: '',
+    edition: '',
+    seriesName: '',
+    number: '',
+    periodKind: 'month',
+    year: null,
+    month: '',
+    endMonth: '',
+    quarter: '',
+    status: 'OWNED',
+    acquiredAt: null,
+    notes: ''
+  };
+  if (!publication) return { ...empty, ...defaults };
+
+  const { language, pages = null, details } = publication;
+  const common = { ...empty, type: details.type, language, pages };
+  if (details.type === 'BOOK') {
+    return {
+      ...common,
+      title: details.title,
+      authors: [...details.authors],
+      publisher: details.publisher,
+      isbn: details.isbn ?? '',
+      edition: details.edition ?? ''
+    };
+  }
+  return {
+    ...common,
+    seriesName: details.series.name,
+    number: details.number,
+    ...periodFields(details.period)
+  };
+}
+
+function toPeriod(form: PublicationForm): PublicationPeriod {
+  const year = form.year ?? 0;
+  switch (form.periodKind) {
+    case 'month':
+      return { kind: 'month', year, month: Number(form.month) };
+    case 'monthRange':
+      return { kind: 'monthRange', year, start: Number(form.month), end: Number(form.endMonth) };
+    case 'quarter':
+      return { kind: 'quarter', year, quarter: Number(form.quarter) };
+    case 'year':
+      return { kind: 'year', year };
+  }
+}
+
+export function toPublicationArgs(form: PublicationForm): PublicationArgs {
+  return {
+    language: form.language,
+    pages: form.pages,
+    details:
+      form.type === 'BOOK'
+        ? {
+            type: 'BOOK',
+            title: form.title.trim(),
+            authors: form.authors.map((author) => author.trim()).filter(Boolean),
+            publisher: form.publisher.trim(),
+            isbn: form.isbn.trim() || null,
+            edition: form.edition.trim() || null
+          }
+        : {
+            type: 'MAGAZINE',
+            seriesName: form.seriesName.trim(),
+            number: form.number.trim(),
+            period: toPeriod(form)
+          }
+  };
+}
+
+export function toOwnership({
+  status,
+  acquiredAt,
+  notes
+}: Pick<PublicationForm, 'status' | 'acquiredAt' | 'notes'>): Ownership | null {
+  if (status === 'NONE') return null;
+  return {
+    status,
+    // What is only wanted has no date
+    acquiredAt: status === 'OWNED' ? acquiredAt : null,
+    notes: notes.trim() || null
+  };
+}

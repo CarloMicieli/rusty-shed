@@ -1,0 +1,209 @@
+use super::{
+    Isbn, MagazineSeries, Ownership, PublicationId, PublicationLanguage, PublicationPeriod,
+    id_segment, optional, required,
+};
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::identifiers::Identifier;
+use serde::Serialize;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    pub title: String,
+    /// At least one, in the order they are credited.
+    pub authors: Vec<String>,
+    pub publisher: String,
+    pub isbn: Option<Isbn>,
+    pub edition: Option<String>,
+}
+
+impl Book {
+    pub fn new(
+        title: &str,
+        authors: Vec<String>,
+        publisher: &str,
+        isbn: Option<String>,
+        edition: Option<String>,
+    ) -> Result<Self, DomainError> {
+        let authors: Vec<String> = authors
+            .into_iter()
+            .filter_map(|author| optional(Some(author)))
+            .collect();
+        if authors.is_empty() {
+            return Err(DomainError::validation_general(
+                "At least one author is required",
+            ));
+        }
+        Ok(Self {
+            title: required(title, "Title")?,
+            authors,
+            publisher: required(publisher, "Publisher")?,
+            isbn: optional(isbn).map(|isbn| Isbn::parse(&isbn)).transpose()?,
+            edition: optional(edition),
+        })
+    }
+}
+
+/// One issue of a magazine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MagazineIssue {
+    pub series: MagazineSeries,
+    /// Usually a number, but special issues may have anything else.
+    pub number: String,
+    pub period: PublicationPeriod,
+}
+
+impl MagazineIssue {
+    pub fn new(
+        series: MagazineSeries,
+        number: &str,
+        period: PublicationPeriod,
+    ) -> Result<Self, DomainError> {
+        Ok(Self {
+            series,
+            number: required(number, "Issue number")?,
+            period: period.validated()?,
+        })
+    }
+}
+
+/// The attributes that depend on the type of the publication.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PublicationDetails {
+    Book(Book),
+    Magazine(MagazineIssue),
+}
+
+impl PublicationDetails {
+    /// The code of the type in the database and in archives.
+    pub fn type_code(&self) -> &'static str {
+        match self {
+            Self::Book(_) => "BOOK",
+            Self::Magazine(_) => "MAGAZINE",
+        }
+    }
+}
+
+/// A book or a magazine issue, whether or not the user has it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Publication {
+    pub id: PublicationId,
+    pub language: PublicationLanguage,
+    pub pages: Option<u32>,
+    pub details: PublicationDetails,
+}
+
+impl Publication {
+    pub fn new(
+        id: PublicationId,
+        language: &str,
+        pages: Option<u32>,
+        details: PublicationDetails,
+    ) -> Result<Self, DomainError> {
+        if pages.is_some_and(|pages| pages == 0 || pages > i32::MAX as u32) {
+            return Err(DomainError::validation_general(
+                "The number of pages must be greater than zero",
+            ));
+        }
+        Ok(Self {
+            id,
+            language: PublicationLanguage::parse(language)?,
+            pages,
+            details,
+        })
+    }
+
+    /// The identifier for a new publication; later attempts give other ones.
+    pub fn id_for(details: &PublicationDetails, attempt: u32) -> PublicationId {
+        let segment = match details {
+            PublicationDetails::Book(book) => id_segment(&book.title, "book", attempt),
+            PublicationDetails::Magazine(issue) => id_segment(
+                &format!("{} issue {}", issue.series.name, issue.number),
+                "issue",
+                attempt,
+            ),
+        };
+        PublicationId::new_from_parts(&[&segment])
+    }
+}
+
+/// A publication together with what the user has to do with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationView {
+    pub publication: Publication,
+    /// `None` when it is neither owned nor wanted.
+    pub ownership: Option<Ownership>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    fn book(title: &str, authors: &[&str], isbn: Option<&str>) -> Result<Book, DomainError> {
+        Book::new(
+            title,
+            authors.iter().map(ToString::to_string).collect(),
+            " Ian Allan ",
+            isbn.map(str::to_string),
+            Some(" ".to_string()),
+        )
+    }
+
+    fn issue(series: &str, number: &str) -> PublicationDetails {
+        let series = MagazineSeries::new(MagazineSeries::id_for(series, 0), series).unwrap();
+        let period = PublicationPeriod::Year { year: 2025 };
+        PublicationDetails::Magazine(MagazineIssue::new(series, number, period).unwrap())
+    }
+
+    #[test]
+    fn it_should_trim_texts() {
+        let book = book(" Steam ", &[" A ", "", "B"], Some(" ")).unwrap();
+        assert_eq!(book.title, "Steam");
+        assert_eq!(book.authors, ["A", "B"]);
+        assert_eq!(book.publisher, "Ian Allan");
+        assert_eq!((book.isbn, book.edition), (None, None));
+    }
+
+    #[test]
+    fn it_should_reject_invalid_books() {
+        assert!(book(" ", &["A"], None).is_err());
+        assert!(book("Steam", &[" "], None).is_err());
+        assert!(book("Steam", &["A"], Some("123")).is_err());
+    }
+
+    #[rstest]
+    #[case("en", Some(0))]
+    #[case("en", Some(u32::MAX))]
+    #[case("xx", None)]
+    fn it_should_reject_invalid_attributes(#[case] language: &str, #[case] pages: Option<u32>) {
+        let details = issue("Railway Modeller", "125");
+        let id = Publication::id_for(&details, 0);
+        assert!(Publication::new(id, language, pages, details).is_err());
+    }
+
+    #[test]
+    fn it_should_build_readable_identifiers() {
+        let id = |details: &PublicationDetails, attempt| {
+            Publication::id_for(details, attempt).to_string()
+        };
+        let modeller = issue("Railway Modeller", "125");
+        assert_eq!(
+            id(&modeller, 0),
+            "trn:publication:railway-modeller-issue-125"
+        );
+        assert_eq!(
+            id(&modeller, 1),
+            "trn:publication:railway-modeller-issue-125-2"
+        );
+
+        let symbols = PublicationDetails::Book(book("???", &["A"], None).unwrap());
+        assert_eq!(id(&symbols, 0), "trn:publication:book");
+        let long = PublicationDetails::Book(book(&"steam ".repeat(80), &["A"], None).unwrap());
+        assert!(id(&long, 0).len() < 130);
+    }
+}

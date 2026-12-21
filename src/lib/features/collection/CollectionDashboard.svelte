@@ -22,7 +22,7 @@
   import VirtualGrid from '$lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
   import FilterSheet from './components/FilterSheet.svelte';
-  import FilterChip from './components/FilterChip.svelte';
+  import FilterChip from '$lib/components/FilterChip.svelte';
   import FilterMenu from './components/FilterMenu.svelte';
   import CollectionItemPanel from './components/CollectionItemPanel.svelte';
   import { buildFilterGroups, type FilterGroupsProps } from './utils/filter-groups';

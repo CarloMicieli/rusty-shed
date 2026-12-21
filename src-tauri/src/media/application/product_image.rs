@@ -1,9 +1,10 @@
-//! The image of a track or scenery product.
+//! The image of a track product, scenery product or publication.
 
 use crate::core::domain::domain_error::DomainError;
 use crate::media::application::MediaStoragePort;
 use crate::media::domain::image_validation::StorageError;
 use crate::media::domain::{ImageError, ProductImageOwner};
+use crate::publications::domain::PublicationsUowExt;
 use crate::scenery_inventory::domain::SceneryInventoryUowExt;
 use crate::tracks_inventory::domain::TracksInventoryUowExt;
 use std::path::{Path, PathBuf};
@@ -54,7 +55,7 @@ impl UploadProductImage {
     ) -> Result<(), ProductImageError>
     where
         S: MediaStoragePort,
-        U: TracksInventoryUowExt + SceneryInventoryUowExt,
+        U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
     {
         let id = owner.storage_id()?;
         ensure_product_exists(owner, unit_of_work).await?;
@@ -76,7 +77,7 @@ impl DeleteProductImage {
     ) -> Result<(), ProductImageError>
     where
         S: MediaStoragePort,
-        U: TracksInventoryUowExt + SceneryInventoryUowExt,
+        U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
     {
         let id = owner.storage_id()?;
         ensure_product_exists(owner, unit_of_work).await?;
@@ -90,7 +91,7 @@ async fn ensure_product_exists<U>(
     unit_of_work: &mut U,
 ) -> Result<(), ProductImageError>
 where
-    U: TracksInventoryUowExt + SceneryInventoryUowExt,
+    U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
 {
     let exists = match owner {
         ProductImageOwner::Track(id) => unit_of_work
@@ -100,6 +101,11 @@ where
             .is_some(),
         ProductImageOwner::Scenery(id) => unit_of_work
             .scenery_products_repo()
+            .find_by_id(id)
+            .await?
+            .is_some(),
+        ProductImageOwner::Publication(id) => unit_of_work
+            .publications_repo()
             .find_by_id(id)
             .await?
             .is_some(),

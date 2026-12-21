@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import {
+  publicationForm,
+  publicationSchema,
+  toOwnership,
+  toPublicationArgs,
+  type PublicationForm
+} from '$lib/schemas/publication-forms';
+import { makeBook, makeIssue } from '../features/publications/fixtures';
+
+const book = publicationForm(makeBook('Steam').publication);
+const issue = publicationForm(
+  makeIssue('iTreni', '9', { kind: 'month', year: 2025, month: 6 }).publication
+);
+
+function failingPaths(input: PublicationForm): string[] {
+  const result = publicationSchema().safeParse(input);
+  return result.success ? [] : result.error.issues.map((one) => one.path.join('.'));
+}
+
+describe('publication form', () => {
+  it('asks only for what the type needs', () => {
+    const common = { language: 'en' };
+    expect(failingPaths(publicationForm(null, common))).toEqual(['title', 'authors', 'publisher']);
+    expect(failingPaths(publicationForm(null, { ...common, type: 'MAGAZINE' }))).toEqual([
+      'seriesName',
+      'number',
+      'year',
+      'month'
+    ]);
+    expect(failingPaths(publicationForm(null))).toContain('language');
+  });
+
+  it.each([
+    ['isbn', { isbn: '123' }],
+    ['pages', { pages: 0 }],
+    ['pages', { pages: 1.5 }],
+    ['authors', { authors: [' ', ''] }]
+  ])('refuses a wrong %s', (field, change) => {
+    expect(failingPaths({ ...book, ...change })).toEqual([field]);
+  });
+
+  it('checks the fields of the chosen kind of period', () => {
+    const range = { ...issue, periodKind: 'monthRange' as const, month: '7' };
+    expect(failingPaths({ ...range, endMonth: '' })).toEqual(['endMonth']);
+    expect(failingPaths({ ...range, endMonth: '7' })).toEqual(['endMonth']);
+    expect(failingPaths({ ...range, endMonth: '10' })).toEqual([]);
+    expect(failingPaths({ ...issue, periodKind: 'quarter' })).toEqual(['quarter']);
+    expect(failingPaths({ ...issue, periodKind: 'year', month: '' })).toEqual([]);
+    expect(failingPaths({ ...issue, year: 25 })).toEqual(['year']);
+  });
+
+  it.each([
+    { kind: 'month', year: 2025, month: 6 },
+    { kind: 'monthRange', year: 2025, start: 7, end: 8 },
+    { kind: 'quarter', year: 2025, quarter: 4 },
+    { kind: 'year', year: 2025 }
+  ] as const)('keeps a period of the kind $kind', (period) => {
+    const form = publicationForm(makeIssue('iTreni', '9', period).publication);
+    expect(failingPaths(form)).toEqual([]);
+    expect(toPublicationArgs(form).details).toEqual({
+      type: 'MAGAZINE',
+      seriesName: 'iTreni',
+      number: '9',
+      period
+    });
+  });
+
+  it('leaves out blank texts of a book', () => {
+    const args = toPublicationArgs({ ...book, title: ' Steam ', authors: ['A ', ''], isbn: ' ' });
+    expect(args.details).toEqual({
+      type: 'BOOK',
+      title: 'Steam',
+      authors: ['A'],
+      publisher: 'Ian Allan',
+      isbn: null,
+      edition: null
+    });
+  });
+
+  it('keeps the date only of what is owned', () => {
+    const values = { acquiredAt: '2025-01-31', notes: ' Gift ' };
+    expect(toOwnership({ status: 'OWNED', ...values })).toEqual({
+      status: 'OWNED',
+      acquiredAt: '2025-01-31',
+      notes: 'Gift'
+    });
+    expect(toOwnership({ status: 'WANTED', ...values })?.acquiredAt).toBeNull();
+    expect(toOwnership({ status: 'NONE', ...values })).toBeNull();
+  });
+});

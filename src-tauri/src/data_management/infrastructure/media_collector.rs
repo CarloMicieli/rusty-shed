@@ -80,6 +80,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
         }

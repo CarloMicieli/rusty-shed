@@ -42,6 +42,7 @@ describe('Navigation config - groups', () => {
       ['models', ['home', 'collection', 'wishlists']],
       ['workshop', ['maintenance', 'depot', 'digital-dcc']],
       ['layout', ['accessories', 'train-formations']],
+      ['library', ['publications']],
       ['money', ['finance']]
     ]);
   });

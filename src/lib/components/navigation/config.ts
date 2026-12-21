@@ -6,6 +6,7 @@ import Wrench from '@lucide/svelte/icons/wrench';
 import Warehouse from '@lucide/svelte/icons/warehouse';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Blocks from '@lucide/svelte/icons/blocks';
+import LibraryBig from '@lucide/svelte/icons/library-big';
 import Combine from '@lucide/svelte/icons/combine';
 import * as m from '$lib/paraglide/messages.js';
 import type { NavigationGroup, NavigationItem } from './types';
@@ -92,6 +93,19 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         href: '/train-formations',
         isPrimary: false,
         usePrefixMatch: true
+      }
+    ]
+  },
+  {
+    id: 'library',
+    label: () => m.app_nav_group_library(),
+    items: [
+      {
+        id: 'publications',
+        label: () => m.app_publications(),
+        icon: LibraryBig,
+        href: '/publications',
+        isPrimary: false
       }
     ]
   },

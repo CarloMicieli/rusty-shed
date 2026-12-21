@@ -11,6 +11,8 @@
 
   interface Props {
     imagePath: string | null;
+    /** An image that is not stored yet, shown instead of the file */
+    imageUrl?: string | null;
     alt: string;
     /** Accessible name of the whole panel */
     label?: string;
@@ -25,6 +27,7 @@
 
   const {
     imagePath,
+    imageUrl = null,
     alt,
     label = alt,
     editable = false,
@@ -38,6 +41,8 @@
   let panel = $state<HTMLElement | null>(null);
   let dragState = $state(false);
   let blobUrl = $state<string | null>(null);
+
+  const src = $derived(imageUrl ?? (imagePath ? blobUrl : null));
 
   // Read the image directly from disk into a blob URL so the WebView asset
   // cache (which ignores query parameters) is bypassed completely.
@@ -191,7 +196,7 @@
   bind:this={panel}
   class={[
     'hero-section relative overflow-hidden rounded-lg bg-muted',
-    imagePath ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
+    imagePath || imageUrl ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
     dragState && 'ring-2 ring-primary'
   ]}
   role="img"
@@ -200,16 +205,16 @@
   ondragleave={editable ? handleDragLeave : undefined}
   ondrop={editable ? handleDrop : undefined}
 >
-  {#if imagePath && blobUrl}
+  {#if src}
     <!-- Blurred backdrop: fills letterbox bars with a softened version of the image -->
     <img
-      src={blobUrl}
+      {src}
       alt=""
       aria-hidden="true"
       class="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
     />
     <!-- Primary image: always fully visible, centered -->
-    <img src={blobUrl} {alt} class="absolute inset-0 z-10 h-full w-full object-contain" />
+    <img {src} {alt} class="absolute inset-0 z-10 h-full w-full object-contain" />
     {#if editable}
       <div class="absolute top-2 right-2 z-20 flex gap-2">
         <Button

@@ -38,6 +38,7 @@
   {imagePath}
   alt={m.product_image_alt({ name: title })}
   editable
+  isCover={owner.type === 'publication'}
   onSave={async (fileName, fileData) => {
     await commands.uploadProductImageBytes({ owner, fileName, fileData });
   }}

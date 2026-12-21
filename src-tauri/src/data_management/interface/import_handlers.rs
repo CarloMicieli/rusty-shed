@@ -175,6 +175,10 @@ pub async fn get_import_preview_inner(
             .total_records
             .scenery_inventories
             .saturating_sub(preview.duplicate_records.scenery_inventories),
+        publications: preview
+            .total_records
+            .publications
+            .saturating_sub(preview.duplicate_records.publications),
         prototypes: preview
             .total_records
             .prototypes

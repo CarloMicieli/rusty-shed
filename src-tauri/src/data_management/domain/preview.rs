@@ -62,6 +62,8 @@ pub struct DuplicateDetails {
     pub scenery_products: Vec<String>,
     /// Duplicate scenery inventory IDs
     pub scenery_inventories: Vec<String>,
+    /// Duplicate publication IDs
+    pub publications: Vec<String>,
     /// Duplicate train formation names
     pub train_formations: Vec<String>,
     /// Duplicate wishlist names

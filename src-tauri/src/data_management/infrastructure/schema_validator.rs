@@ -129,6 +129,7 @@ impl SchemaValidator {
         );
         Self::validate_formation_element_references(data, &owned_rolling_stock_ids, &mut errors);
         Self::validate_scenery_references(data, &manufacturer_ids, &seller_ids, &mut errors);
+        Self::validate_magazine_references(data, &mut errors);
 
         if errors.is_empty() {
             Ok(())
@@ -359,6 +360,22 @@ impl SchemaValidator {
                 let path = format!("{path}.purchases[{idx}]");
                 check(purchase, path.clone(), "sceneryId", &scenery_ids);
                 check(purchase, path, "sellerId", seller_ids);
+            }
+        }
+    }
+
+    fn validate_magazine_references(data: &Value, errors: &mut Vec<ValidationError>) {
+        let series_ids = Self::extract_ids(data, "magazineSeries");
+        let publications = data.get("publications").and_then(|v| v.as_array());
+        for (idx, publication) in publications.into_iter().flatten().enumerate() {
+            if let Some(id) = publication["issue"]["seriesId"].as_str()
+                && !series_ids.contains(id)
+            {
+                errors.push(ValidationError::new(
+                    format!("data.publications[{idx}].issue.seriesId"),
+                    "referential_integrity",
+                    format!("'{id}' not found in the package"),
+                ));
             }
         }
     }
@@ -673,6 +690,23 @@ mod tests {
                 "data.sceneryInventories[0].purchases[1].sellerId",
             ]
         );
+    }
+
+    #[test]
+    fn test_validate_referential_integrity_checks_magazines() {
+        let manifest = json!({ "data": {
+            "magazineSeries": [{ "id": "s" }],
+            "publications": [
+                { "book": {} },
+                { "issue": { "seriesId": "s" } },
+                { "issue": { "seriesId": "missing" } },
+            ],
+        }});
+
+        let errors = SchemaValidator::validate_referential_integrity(&manifest)
+            .expect_err("expected referential integrity errors");
+        let paths: Vec<&str> = errors.iter().map(|error| error.path.as_str()).collect();
+        assert_eq!(paths, ["data.publications[2].issue.seriesId"]);
     }
 
     #[test]

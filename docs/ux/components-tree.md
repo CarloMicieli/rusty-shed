@@ -158,6 +158,30 @@ inventory tabs and dialogs and the purchase history are shared, under
 
 ---
 
+## Publications (`src/routes/publications/+page.svelte`)
+
+### Hierarchy
+
+- **Publications Page**
+  - **Location:** src/routes/publications/+page.svelte
+  - **Summary:** Lists books and magazine issues, optionally grouped by magazine.
+  - **Children:**
+    - **PageHeader**, **EmptyState**, **RenameInventoryDialog**
+    - **PublicationFilters**  
+      _Summary:_ Search, type, status, sorting and grouping.
+    - **PublicationsTable**  
+      _Summary:_ The publications, with their cover, number or ISBN and status.
+    - **SeriesHeader**  
+      _Summary:_ A magazine with its missing issues.
+    - **PublicationDetailsDrawer**  
+      _Summary:_ A publication with its cover, and the actions that change its status.
+    - **PublicationFormDrawer**  
+      _Summary:_ Creates or edits a book or an issue; uses **CoverPicker**, **AuthorFields**, **PeriodFields** and **OwnershipFields**.
+    - **OwnershipDialog**  
+      _Summary:_ Marks a publication as owned, or changes the date and notes of its status.
+
+---
+
 ## Train Formations (`src/routes/train-formations/+page.svelte`)
 
 ### Hierarchy

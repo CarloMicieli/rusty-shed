@@ -1,9 +1,12 @@
 use crate::media::domain::ImageError;
+use crate::publications::domain::PublicationId;
 use crate::scenery_inventory::domain::SceneryId;
 use crate::tracks_inventory::domain::TrackId;
 use serde::{Deserialize, Serialize};
 
-/// An accessory product that can have one image.
+/// A product, other than a railway model, that can have one image.
+///
+/// The image of a publication is its cover.
 ///
 /// Images are stored by id next to those of the railway models; the prefixes
 /// of the ids keep them apart.
@@ -12,6 +15,7 @@ use serde::{Deserialize, Serialize};
 pub enum ProductImageOwner {
     Track(TrackId),
     Scenery(SceneryId),
+    Publication(PublicationId),
 }
 
 impl AsRef<str> for ProductImageOwner {
@@ -19,6 +23,7 @@ impl AsRef<str> for ProductImageOwner {
         match self {
             Self::Track(id) => id.as_ref(),
             Self::Scenery(id) => id.as_ref(),
+            Self::Publication(id) => id.as_ref(),
         }
     }
 }
@@ -32,6 +37,7 @@ impl ProductImageOwner {
         let prefix = match self {
             Self::Track(_) => "trn:track:",
             Self::Scenery(_) => "trn:scenery:",
+            Self::Publication(_) => "trn:publication:",
         };
         if !id.starts_with(prefix) || id.contains(['/', '\\']) || id.contains("..") {
             return Err(ImageError::InvalidPath(id.to_string()));

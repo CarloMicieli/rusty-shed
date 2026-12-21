@@ -1,4 +1,4 @@
-//! Commands for the images of track and scenery products.
+//! Commands for the images of track products, scenery products and publications.
 
 use super::command_handlers::{map_image_error, map_storage_error};
 use crate::core::infrastructure::error::CommandError;
@@ -47,7 +47,7 @@ pub async fn get_product_image_inner(
     Ok(path.map(|path| path.to_string_lossy().into_owned()))
 }
 
-/// The path of the image of a track or scenery product, if it has one.
+/// The path of the image of a track product, scenery product or publication, if it has one.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_product_image(
@@ -76,7 +76,7 @@ pub async fn upload_product_image_bytes_inner(
     Ok(())
 }
 
-/// Adds or replaces the image of a track or scenery product.
+/// Adds or replaces the image of a track product, scenery product or publication.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn upload_product_image_bytes(
@@ -98,7 +98,7 @@ pub async fn delete_product_image_inner(
     Ok(())
 }
 
-/// Deletes the image of a track or scenery product.
+/// Deletes the image of a track product, scenery product or publication.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn delete_product_image(

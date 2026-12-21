@@ -27,6 +27,7 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_orphaned_images: false,
         include_track_inventory: true,
         include_scenery_inventory: true,
+        include_publications: true,
         include_train_formations: true,
         include_wishlists: true,
     };
@@ -103,6 +104,7 @@ pub async fn execute_export_inner(
         include_orphaned_images: false,
         include_track_inventory: true,
         include_scenery_inventory: true,
+        include_publications: true,
         include_train_formations: true,
         include_wishlists: true,
     };
