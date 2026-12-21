@@ -50,10 +50,10 @@ const mockSecondaryItems: NavigationItem[] = [
     isPrimary: false
   },
   {
-    id: 'railway-tracks',
-    label: () => 'Railway Tracks',
+    id: 'accessories',
+    label: () => 'Accessories',
     icon: iconStub,
-    href: '/railway-tracks',
+    href: '/accessories',
     isPrimary: false,
     usePrefixMatch: true
   }
@@ -84,7 +84,7 @@ describe('MoreMenu', () => {
   });
 
   it('uses prefix matching when pathname is nested under a section', () => {
-    currentPathname = '/railway-tracks/layout-a';
+    currentPathname = '/accessories/layout-a';
     const onClose = vi.fn();
 
     render(MoreMenu, {
@@ -95,8 +95,8 @@ describe('MoreMenu', () => {
       }
     });
 
-    const tracksLink = screen.getByRole('link', { name: /Railway Tracks/i });
-    expect(tracksLink).toHaveAttribute('aria-current', 'page');
+    const accessoriesLink = screen.getByRole('link', { name: /Accessories/i });
+    expect(accessoriesLink).toHaveAttribute('aria-current', 'page');
   });
 
   it('calls onClose when a menu item is clicked', async () => {

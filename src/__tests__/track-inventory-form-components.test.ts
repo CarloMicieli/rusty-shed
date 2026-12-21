@@ -22,7 +22,7 @@ vi.mock('$lib/components/DatePickerInput.svelte', () => ({
   default: function DatePickerInputStub() {}
 }));
 
-import RenameInventoryDialog from '$lib/features/track-inventory/components/RenameInventoryDialog.svelte';
+import RenameInventoryDialog from '$lib/features/accessories/components/RenameInventoryDialog.svelte';
 import PurchaseFormFields from '$lib/features/track-inventory/components/PurchaseFormFields.svelte';
 import ProductFormFields from '$lib/features/track-inventory/components/ProductFormFields.svelte';
 
@@ -31,7 +31,7 @@ describe('RenameInventoryDialog', () => {
 
   it('populates the current name and validates empty names', async () => {
     render(RenameInventoryDialog, {
-      props: { open: true, currentName: 'Main Layout', onRename: vi.fn() }
+      props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename: vi.fn() }
     });
 
     expect(screen.getByDisplayValue('Main Layout')).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe('RenameInventoryDialog', () => {
     const onRename = vi.fn();
     const onClose = vi.fn();
     render(RenameInventoryDialog, {
-      props: { open: true, currentName: 'Main Layout', onRename, onClose }
+      props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename, onClose }
     });
 
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
@@ -55,7 +55,7 @@ describe('RenameInventoryDialog', () => {
   it('trims and submits a changed name', async () => {
     const onRename = vi.fn().mockResolvedValue(undefined);
     render(RenameInventoryDialog, {
-      props: { open: true, currentName: 'Main Layout', onRename }
+      props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename }
     });
 
     await fireEvent.input(screen.getByDisplayValue('Main Layout'), {
@@ -69,7 +69,7 @@ describe('RenameInventoryDialog', () => {
   it('shows rename callback failures', async () => {
     const onRename = vi.fn().mockRejectedValue(new Error('Rename failed'));
     render(RenameInventoryDialog, {
-      props: { open: true, currentName: 'Main Layout', onRename }
+      props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename }
     });
 
     await fireEvent.input(screen.getByDisplayValue('Main Layout'), {

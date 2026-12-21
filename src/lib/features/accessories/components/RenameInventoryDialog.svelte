@@ -6,12 +6,13 @@
 
   interface Props {
     open?: boolean;
+    title: string;
     currentName?: string;
     onClose?: () => void;
     onRename?: (newName: string) => void;
   }
 
-  let { open = $bindable(false), currentName = '', onClose, onRename }: Props = $props();
+  let { open = $bindable(false), title, currentName = '', onClose, onRename }: Props = $props();
 
   let name = $state('');
   let submitting = $state(false);
@@ -92,7 +93,7 @@
           id="rename-modal-title"
           class="text-xl font-bold tracking-tight text-foreground uppercase"
         >
-          {m.track_inventory_rename_dialog_title()}
+          {title}
         </h2>
         <button
           onclick={handleClose}
@@ -149,7 +150,7 @@
           >
             {#if submitting}
               <Loader2 size={18} class="mr-2 animate-spin" />
-              <span>Saving...</span>
+              <span>{m.create_inventory_saving()}</span>
             {:else}
               {m.track_inventory_rename_submit()}
             {/if}

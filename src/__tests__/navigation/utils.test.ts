@@ -72,17 +72,17 @@ describe('isActive()', () => {
 
   describe('usePrefixMatch behaviour (existing feature)', () => {
     it('returns true when usePrefixMatch and pathname starts with href', () => {
-      const item = makeItem({ href: '/railway-tracks', usePrefixMatch: true });
-      expect(isActive(item, '/railway-tracks/n-scale')).toBe(true);
+      const item = makeItem({ href: '/accessories', usePrefixMatch: true });
+      expect(isActive(item, '/accessories/n-scale')).toBe(true);
     });
 
     it('returns true for exact match with usePrefixMatch', () => {
-      const item = makeItem({ href: '/railway-tracks', usePrefixMatch: true });
-      expect(isActive(item, '/railway-tracks')).toBe(true);
+      const item = makeItem({ href: '/accessories', usePrefixMatch: true });
+      expect(isActive(item, '/accessories')).toBe(true);
     });
 
     it('returns false for unrelated path with usePrefixMatch', () => {
-      const item = makeItem({ href: '/railway-tracks', usePrefixMatch: true });
+      const item = makeItem({ href: '/accessories', usePrefixMatch: true });
       expect(isActive(item, '/collection')).toBe(false);
     });
   });

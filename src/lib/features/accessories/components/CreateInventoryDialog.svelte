@@ -6,11 +6,19 @@
 
   interface Props {
     open?: boolean;
+    title: string;
+    descriptionPlaceholder?: string;
     onClose?: () => void;
     onCreate?: (name: string, description: string) => void;
   }
 
-  let { open = $bindable(false), onClose, onCreate }: Props = $props();
+  let {
+    open = $bindable(false),
+    title,
+    descriptionPlaceholder,
+    onClose,
+    onCreate
+  }: Props = $props();
 
   let name = $state('');
   let description = $state('');
@@ -95,7 +103,7 @@
       <!-- Header -->
       <div class="flex items-center justify-between border-b border-border p-6">
         <h2 id="modal-title" class="font-bebas text-2xl tracking-wider text-primary uppercase">
-          {m.track_inventory_create_dialog_title()}
+          {title}
         </h2>
         <!-- Close icon in top right corner -->
         <button
@@ -140,7 +148,7 @@
           <Textarea
             id="inventory-desc"
             bind:value={description}
-            placeholder={m.create_inventory_desc_placeholder()}
+            placeholder={descriptionPlaceholder}
             class="min-h-[120px] resize-none rounded-sm border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary"
             disabled={submitting}
           />

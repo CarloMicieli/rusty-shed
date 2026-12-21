@@ -23,9 +23,9 @@ describe('navigation/utils', () => {
   });
 
   it('matches by href prefix when usePrefixMatch is enabled', () => {
-    const item = makeItem({ href: '/railway-tracks', usePrefixMatch: true });
+    const item = makeItem({ href: '/accessories', usePrefixMatch: true });
 
-    expect(isActive(item, '/railway-tracks/layouts')).toBe(true);
+    expect(isActive(item, '/accessories/layouts')).toBe(true);
   });
 
   it('matches by additionalPrefixes when configured', () => {

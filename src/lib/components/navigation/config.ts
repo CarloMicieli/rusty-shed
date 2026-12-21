@@ -5,7 +5,7 @@ import Heart from '@lucide/svelte/icons/heart';
 import Wrench from '@lucide/svelte/icons/wrench';
 import Warehouse from '@lucide/svelte/icons/warehouse';
 import Cpu from '@lucide/svelte/icons/cpu';
-import TrainTrack from '@lucide/svelte/icons/train-track';
+import Blocks from '@lucide/svelte/icons/blocks';
 import Combine from '@lucide/svelte/icons/combine';
 import * as m from '$lib/paraglide/messages.js';
 import type { NavigationGroup, NavigationItem } from './types';
@@ -78,10 +78,10 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     label: () => m.app_nav_group_layout(),
     items: [
       {
-        id: 'railway-tracks',
-        label: () => m.app_railway_tracks(),
-        icon: TrainTrack,
-        href: '/railway-tracks',
+        id: 'accessories',
+        label: () => m.app_accessories(),
+        icon: Blocks,
+        href: '/accessories',
         isPrimary: false,
         usePrefixMatch: true
       },

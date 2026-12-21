@@ -13,7 +13,7 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import CreateProductDialog from './CreateProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
-  import PurchaseLoadingState from './PurchaseLoadingState.svelte';
+  import { PurchaseLoadingState } from '$lib/features/accessories';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
