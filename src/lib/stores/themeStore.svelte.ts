@@ -99,21 +99,25 @@ class ThemeStateClass {
         'data' in result
           ? (result.data as UserSettings)
           : (result as UserSettings);
-      const updatedTheme = updated.theme ?? theme;
-      const resolved = resolveTheme(updatedTheme);
-      this.current = updatedTheme;
-      this.resolved = resolved;
-
-      applyTheme(resolved);
-
-      // Re-setup system listener if switched to system mode
-      if (theme === 'system') {
-        this.setupSystemThemeListener();
-      } else {
-        this.cleanupSystemThemeListener();
-      }
+      this.preview(updated.theme ?? theme);
     } catch (error) {
       console.error('Failed to set theme:', error);
+    }
+  }
+
+  /**
+   * Show a theme without saving it
+   */
+  preview(theme: ThemeValue): void {
+    this.current = theme;
+    this.resolved = resolveTheme(theme);
+    applyTheme(this.resolved);
+
+    // Follow the system only in system mode
+    if (theme === 'system') {
+      this.setupSystemThemeListener();
+    } else {
+      this.cleanupSystemThemeListener();
     }
   }
 

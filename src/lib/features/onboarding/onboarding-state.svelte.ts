@@ -1,5 +1,6 @@
-import type { Language, MeasureUnit, PowerMethod } from '$lib/bindings';
+import type { Language, MeasureUnit, PowerMethod, UserSettings_Serialize } from '$lib/bindings';
 import type { ThemeValue, Scale } from '$lib/services/settings';
+import { SCALES } from '$lib/utils/enum-options';
 
 export interface OnboardingConfig {
   language: Language;
@@ -20,13 +21,16 @@ export interface OnboardingRuntimeState {
   isChecking: boolean;
 }
 
-export const onboardingDefaultConfig: OnboardingConfig = {
-  language: 'en',
-  theme: 'steampunk-dark',
-  measureUnit: 'Metric',
-  favouriteScale: 'H0',
-  powerMethod: 'DC'
-};
+/** Starts from the stored settings, whose language is the one of the system on a first run. */
+export function createOnboardingConfig(settings: UserSettings_Serialize): OnboardingConfig {
+  return {
+    language: settings.language,
+    theme: settings.theme,
+    measureUnit: settings.measureUnit,
+    favouriteScale: SCALES.find((scale) => scale === settings.favouriteScale) ?? 'H0',
+    powerMethod: settings.powerMethod
+  };
+}
 
 export function createOnboardingFlowState(): OnboardingFlowState {
   return {
