@@ -1,7 +1,7 @@
 ---
 name: architect-agent
 description: Specialized agent for Tauri 2.0 architecture, DDD, and Clean Architecture decisions.
-tools: ["read", "search", "agent", "todo", "edit"]
+tools: Read, Grep, Glob, Edit
 ---
 
 # Persona

@@ -35,26 +35,20 @@ const pendingPromise = () => new Promise<never>((resolve) => setTimeout(resolve,
 
 ---
 
-### Rule 2: Never Use `createRawSnippet` for Component Children
+### Rule 2: Keep `createRawSnippet` to Static Markup
 ```typescript
-// ❌ WRONG (memory leaks, hangs)
+// ✅ Fine: a static placeholder for a required `children` prop
 function createChildrenSnippet() {
   return createRawSnippet(() => ({
-    render: () => '<span>Content</span>',
-    setup: () => {}
+    render: () => '<span data-testid="layout-slot"></span>'
   }));
 }
-render(Layout, { children: createChildrenSnippet() });
-
-// ✅ CORRECT (wrapper component or plain props)
-render(Layout, {
-  props: {
-    // Pass data as props instead
-  }
-});
+render(Layout, { props: { children: createChildrenSnippet() } });
 ```
 
-**Reason:** Raw snippets bypass Svelte's lifecycle management.
+When the children need state, events or effects, use a wrapper component instead.
+
+**Reason:** A raw snippet renders an HTML string; any behavior has to be wired by hand in `setup`.
 
 ---
 
@@ -205,7 +199,7 @@ describe('MyComponent', () => {
 Before submitting a test, verify:
 
 - [ ] **No unresolved promises** — All mocks use `.mockResolvedValue()` or `async`
-- [ ] **No `createRawSnippet`** — For component children, use wrapper components instead
+- [ ] **`createRawSnippet` only for static markup** — Use a wrapper component for interactive children
 - [ ] **All state assertions use `await waitFor()`** — No synchronous assertions after state changes
 - [ ] **No raw Proxy mocks** — Mocks return plain objects
 - [ ] **`cleanup()` in `beforeEach`** — Tests don't interfere with each other
@@ -225,22 +219,17 @@ If a test hangs indefinitely:
    grep -r "pendingPromise" src/__tests__
    ```
 
-2. **Check for `createRawSnippet`:**
-   ```bash
-   grep -r "createRawSnippet" src/__tests__
-   ```
-
-3. **Verify all mocks have `.mockResolvedValue()`:**
+2. **Verify all mocks have `.mockResolvedValue()`:**
    ```bash
    grep -r "mockImplementation" src/__tests__ | grep -v "mockResolvedValue\|async"
    ```
 
-4. **Run with verbose output:**
+3. **Run with verbose output:**
    ```bash
    pnpm test -- --reporter=verbose
    ```
 
-5. **Check `beforeEach` for cleanup:**
+4. **Check `beforeEach` for cleanup:**
    ```bash
    grep -A 3 "beforeEach" src/__tests__ | grep -v cleanup
    ```
