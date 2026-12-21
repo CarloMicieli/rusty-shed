@@ -30,11 +30,16 @@
     }
   });
 
-  function handleClose() {
-    if (submitting) return;
+  function close() {
     open = false;
     error = null;
     onClose?.();
+  }
+
+  /** Closes on user request, unless a rename is in progress */
+  function handleClose() {
+    if (submitting) return;
+    close();
   }
 
   async function handleSubmit(e: Event) {
@@ -54,7 +59,7 @@
       submitting = true;
       error = null;
       await onRename?.(name.trim());
-      handleClose();
+      close();
     } catch (err) {
       console.error('Failed to rename inventory:', err);
       error = err instanceof Error ? err.message : m.track_inventory_rename_toast_error();
