@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { Button, PageHeader, Skeleton } from '$lib/components';
-  import FilterChip from '$lib/features/collection/components/FilterChip.svelte';
+  import FilterChip from '$lib/components/FilterChip.svelte';
   import DatabaseTablesList from '$lib/features/debug/components/DatabaseTablesList.svelte';
   import DebugSummary from '$lib/features/debug/components/DebugSummary.svelte';
   import LogViewer from '$lib/features/debug/components/LogViewer.svelte';
@@ -79,7 +79,6 @@
                 {#each debug.levelOptions as option (option.level)}
                   <FilterChip
                     option={{
-                      value: option.level,
                       label: logLevelLabel(option.level),
                       count: option.count,
                       selected: option.selected,

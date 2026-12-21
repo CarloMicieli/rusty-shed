@@ -61,3 +61,8 @@ export function loadTrackImage(id: string): Promise<string | null> {
 export function loadSceneryImage(id: string): Promise<string | null> {
   return loadProductImage({ type: 'scenery', id });
 }
+
+/** Returns a blob URL for the cover of a publication, if it has one. */
+export function loadPublicationImage(id: string): Promise<string | null> {
+  return loadProductImage({ type: 'publication', id });
+}

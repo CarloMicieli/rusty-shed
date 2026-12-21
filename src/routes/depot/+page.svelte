@@ -5,7 +5,7 @@
   import { Button, Input, PageHeader, Skeleton } from '$lib/components';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import AddCollectionItemDrawer from '$lib/features/collection/components/AddCollectionItemDrawer.svelte';
-  import FilterChip from '$lib/features/collection/components/FilterChip.svelte';
+  import FilterChip from '$lib/components/FilterChip.svelte';
   import { getDepotContext } from '$lib/features/depot/DepotState.svelte';
   import DepotTable from '$lib/features/depot/components/DepotTable.svelte';
   import { groupTitle } from '$lib/features/depot/utils/group-title';
@@ -80,7 +80,6 @@
           {#each depot.groupOptions as option (option.id)}
             <FilterChip
               option={{
-                value: option.id,
                 label: groupTitle(option.id),
                 count: option.count,
                 selected: option.selected,

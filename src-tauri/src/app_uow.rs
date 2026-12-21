@@ -23,6 +23,7 @@ use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::data_management::domain::{ExportRepository, ExportUowExt};
 use crate::dcc_inventory::domain::{DccInventoryUowExt, DigitalRollingStockRepository};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
+use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
 use crate::scenery_inventory::domain::{
     SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
 };
@@ -51,6 +52,7 @@ pub trait AppUnitOfWork:
     + GlobalSearchUowExt
     + MaintenanceUowExt
     + ManufacturerUowExt
+    + PublicationsUowExt
     + RailwayCompanyUowExt
     + RailwayModelUowExt
     + SceneryInventoryUowExt
@@ -102,6 +104,7 @@ forward_uow_ext! {
     GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
     MaintenanceUowExt :: maintenance_repository -> MaintenanceRepository + Send,
     ManufacturerUowExt :: manufacturers_repo -> ManufacturerRepository,
+    PublicationsUowExt :: publications_repo -> PublicationRepository,
     RailwayCompanyUowExt :: railway_companies_repo -> RailwayCompanyRepository,
     RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
     SellersUowExt :: sellers_repository -> SellersRepository,
@@ -172,6 +175,7 @@ pub mod testing {
         global_search: Option<RepoFactory<dyn GlobalSearchRepository>>,
         maintenance: Option<RepoFactory<dyn MaintenanceRepository + Send>>,
         manufacturer: Option<RepoFactory<dyn ManufacturerRepository>>,
+        publications: Option<RepoFactory<dyn PublicationRepository>>,
         railway_company: Option<RepoFactory<dyn RailwayCompanyRepository>>,
         railway_model: Option<RepoFactory<dyn RailwayModelRepository>>,
         scenery_product: Option<RepoFactory<dyn SceneryProductRepository>>,
@@ -252,6 +256,15 @@ pub mod testing {
             self.scenery_product = Some(Box::new(move || {
                 opt.take()
                     .unwrap_or_else(|| panic!("MockAppUow::scenery_products_repo already accessed"))
+            }));
+            self
+        }
+
+        pub fn with_publications(mut self, r: impl PublicationRepository + 'static) -> Self {
+            let mut opt = Some(Box::new(r) as Box<dyn PublicationRepository>);
+            self.publications = Some(Box::new(move || {
+                opt.take()
+                    .unwrap_or_else(|| panic!("MockAppUow::publications_repo already accessed"))
             }));
             self
         }
@@ -347,6 +360,11 @@ pub mod testing {
     impl SellersUowExt for MockAppUow {
         fn sellers_repository(&mut self) -> Box<dyn SellersRepository + '_> {
             get_or_panic!(self.sellers, "MockAppUow::sellers_repository")
+        }
+    }
+    impl PublicationsUowExt for MockAppUow {
+        fn publications_repo(&mut self) -> Box<dyn PublicationRepository + '_> {
+            get_or_panic!(self.publications, "MockAppUow::publications_repo")
         }
     }
     impl SceneryInventoryUowExt for MockAppUow {

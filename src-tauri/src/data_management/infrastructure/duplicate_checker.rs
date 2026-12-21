@@ -1,3 +1,4 @@
+use super::publication_records::local_publication_ids;
 use crate::data_management::domain::{
     CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
     FormationCategoryRecord, MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord,
@@ -5,6 +6,7 @@ use crate::data_management::domain::{
     SceneryProductRecord, SellerRecord, TrackInventoryRecord, TrackProductRecord,
     TrainFormationRecord, WishlistRecord,
 };
+use crate::data_management::domain::{DataContainerDto, DataManagementError};
 use sqlx::SqlitePool;
 use std::collections::HashSet;
 
@@ -335,6 +337,31 @@ impl DuplicateChecker {
                 false => &mut result.new_ids,
             };
             ids.push(inventory.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for publications already present, by id, by ISBN or by magazine, number and year.
+    pub async fn check_publications(
+        &self,
+        data: &DataContainerDto,
+    ) -> Result<DuplicateCheckResult, DataManagementError> {
+        let mut result = DuplicateCheckResult::default();
+        if data.publications.is_empty() {
+            return Ok(result);
+        }
+        let mut connection = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+        let local_ids = local_publication_ids(&mut connection, data).await?;
+        for publication in &data.publications {
+            let ids = match local_ids.contains_key(publication.id.as_str()) {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(publication.id.clone());
         }
         Ok(result)
     }

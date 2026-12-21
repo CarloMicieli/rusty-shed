@@ -1,0 +1,313 @@
+<script lang="ts">
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import { defaults, superForm } from 'sveltekit-superforms';
+  import { zod4 as zod } from 'sveltekit-superforms/adapters';
+  import type { Publication } from '$lib/bindings';
+  import { Button } from '$lib/components';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    FormInput,
+    FormSelect
+  } from '$lib/components/drawer';
+  import FilterChip from '$lib/components/FilterChip.svelte';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import {
+    publicationForm,
+    publicationSchema,
+    toOwnership,
+    toPublicationArgs,
+    type PublicationForm
+  } from '$lib/schemas/publication-forms';
+  import { getErrorMessage, normalizeError } from '$lib/services';
+  import { localeState } from '$lib/stores/locale.svelte';
+  import { getPublicationsContext } from '../PublicationsState.svelte';
+  import { languageOptions } from '../utils/publications';
+  import AuthorFields from './AuthorFields.svelte';
+  import OwnershipFields from './OwnershipFields.svelte';
+  import PeriodFields from './PeriodFields.svelte';
+
+  interface Props {
+    open?: boolean;
+    /** The publication to edit; a new one is created when missing */
+    publication?: Publication | null;
+    /** What a new publication starts with */
+    initial?: Partial<PublicationForm>;
+  }
+
+  let { open = $bindable(false), publication = null, initial = {} }: Props = $props();
+
+  const formId = $props.id();
+  const publications = getPublicationsContext();
+  const validators = zod(publicationSchema());
+
+  let isSaving = $state(false);
+  let error = $state<string | null>(null);
+  /** Whether the name of the magazine is typed instead of chosen */
+  let isNewSeries = $state(false);
+
+  const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
+    defaults(publicationForm(null), validators),
+    { id: formId, SPA: true, dataType: 'json', validators }
+  );
+
+  const types = [
+    { value: 'BOOK', label: m.publications_type_book() },
+    { value: 'MAGAZINE', label: m.publications_type_magazine() }
+  ] as const;
+  const statuses = [
+    { value: 'OWNED', label: m.publications_status_owned() },
+    { value: 'WANTED', label: m.publications_status_wanted() },
+    { value: 'NONE', label: m.publications_status_none() }
+  ] as const;
+
+  const languages = $derived(languageOptions(regionalManager.locale));
+  const seriesOptions = $derived(
+    publications.series.map(({ name }) => ({ value: name, label: name }))
+  );
+  const typesSeries = $derived(isNewSeries || seriesOptions.length === 0);
+
+  $effect(() => {
+    if (!open) return;
+    error = null;
+    isNewSeries = false;
+    reset({
+      data: publicationForm(publication, { language: localeState.activeLocale, ...initial })
+    });
+  });
+
+  function chooseSeries(isNew: boolean) {
+    isNewSeries = isNew;
+    $form.seriesName = '';
+  }
+
+  function errorMessage(err: unknown): string {
+    if (typeof err === 'object' && err !== null && 'Conflict' in err) {
+      return $form.type === 'BOOK'
+        ? m.publications_error_duplicate_isbn()
+        : m.publications_error_duplicate_issue();
+    }
+    return `${m.publications_error_save()}: ${getErrorMessage(normalizeError(err))}`;
+  }
+
+  async function handleSubmit(event?: SubmitEvent) {
+    event?.preventDefault();
+    if (isSaving) return;
+    isSaving = true;
+    error = null;
+    try {
+      const result = await validateForm({ update: true });
+      if (!result.valid) return;
+      const args = toPublicationArgs(result.data);
+      if (publication) await publications.update(publication.id, args);
+      else await publications.create(args, toOwnership(result.data));
+      open = false;
+    } catch (err) {
+      console.error('[Publications] Failed to save:', err);
+      error = errorMessage(err);
+    } finally {
+      isSaving = false;
+    }
+  }
+</script>
+
+<DrawerShell
+  {open}
+  onClose={() => !isSaving && (open = false)}
+  size="xl"
+  hasChanges={isTainted($tainted)}
+  labelledby="publication-form-title"
+  {error}
+>
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="publication-form-title"
+      title={publication ? m.publications_edit() : m.publications_add()}
+      icon={BookOpen}
+      onClose={requestClose}
+      disabled={isSaving}
+    />
+  {/snippet}
+
+  <form class="space-y-6" novalidate onsubmit={handleSubmit}>
+    <!-- Lets Enter submit the form, as the footer is outside of it -->
+    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+    {#if !publication}
+      <div class="flex flex-wrap gap-2" role="group" aria-label={m.publications_type()}>
+        {#each types as { value, label } (value)}
+          <FilterChip
+            option={{
+              label,
+              selected: $form.type === value,
+              onSelect: () => ($form.type = value)
+            }}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if $form.type === 'BOOK'}
+      <FormInput
+        id="publication-title"
+        label={m.publications_title()}
+        bind:value={$form.title}
+        error={$errors.title?.[0]}
+        disabled={isSaving}
+        required
+      />
+      <AuthorFields
+        bind:authors={$form.authors}
+        error={$errors.authors?._errors?.[0]}
+        disabled={isSaving}
+      />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <FormInput
+          id="publication-publisher"
+          label={m.publications_publisher()}
+          bind:value={$form.publisher}
+          error={$errors.publisher?.[0]}
+          disabled={isSaving}
+          required
+        />
+        <FormInput
+          id="publication-edition"
+          label={m.publications_edition()}
+          bind:value={$form.edition}
+          disabled={isSaving}
+        />
+        <div>
+          <FormInput
+            id="publication-isbn"
+            label={m.publications_isbn()}
+            bind:value={$form.isbn}
+            error={$errors.isbn?.[0]}
+            aria-describedby="publication-isbn-hint"
+            disabled={isSaving}
+          />
+          {#if !$errors.isbn}
+            <p id="publication-isbn-hint" class="mt-1 text-xs text-muted-foreground">
+              {m.publications_isbn_hint()}
+            </p>
+          {/if}
+        </div>
+      </div>
+    {:else}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {#if typesSeries}
+          <div>
+            <FormInput
+              id="publication-series-name"
+              label={m.publications_magazine()}
+              bind:value={$form.seriesName}
+              error={$errors.seriesName?.[0]}
+              disabled={isSaving}
+              required
+            />
+            {#if seriesOptions.length > 0}
+              <Button
+                variant="link"
+                class="h-11 px-0 md:h-9"
+                disabled={isSaving}
+                onclick={() => chooseSeries(false)}
+              >
+                {m.publications_magazine_existing()}
+              </Button>
+            {/if}
+          </div>
+        {:else}
+          <FormSelect
+            id="publication-series"
+            label={m.publications_magazine()}
+            options={seriesOptions}
+            bind:value={$form.seriesName}
+            placeholder={m.publications_magazine_placeholder()}
+            error={$errors.seriesName?.[0]}
+            disabled={isSaving}
+            isSearchable
+            required
+            onQuickAdd={() => chooseSeries(true)}
+            quickAddLabel={m.publications_magazine_new()}
+          />
+        {/if}
+        <FormInput
+          id="publication-number"
+          label={m.publications_number()}
+          bind:value={$form.number}
+          error={$errors.number?.[0]}
+          disabled={isSaving}
+          required
+        />
+      </div>
+      <PeriodFields
+        bind:kind={$form.periodKind}
+        bind:year={$form.year}
+        bind:month={$form.month}
+        bind:endMonth={$form.endMonth}
+        bind:quarter={$form.quarter}
+        errors={$errors}
+        disabled={isSaving}
+      />
+    {/if}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <FormSelect
+        id="publication-language"
+        label={m.publications_language()}
+        options={languages}
+        bind:value={$form.language}
+        placeholder={m.publications_language_placeholder()}
+        error={$errors.language?.[0]}
+        disabled={isSaving}
+        isSearchable
+        required
+      />
+      <FormInput
+        id="publication-pages"
+        type="number"
+        min="1"
+        label={m.publications_pages()}
+        bind:value={$form.pages}
+        error={$errors.pages?.[0]}
+        disabled={isSaving}
+      />
+    </div>
+
+    <!-- The status of an existing publication is changed in its details -->
+    {#if !publication}
+      <div class="space-y-4 border-t border-border pt-6">
+        <div class="flex flex-wrap gap-2" role="group" aria-label={m.publications_status()}>
+          {#each statuses as { value, label } (value)}
+            <FilterChip
+              option={{
+                label,
+                selected: $form.status === value,
+                onSelect: () => ($form.status = value)
+              }}
+            />
+          {/each}
+        </div>
+        {#if $form.status !== 'NONE'}
+          <OwnershipFields
+            status={$form.status}
+            bind:acquiredAt={$form.acquiredAt}
+            bind:notes={$form.notes}
+            disabled={isSaving}
+          />
+        {/if}
+      </div>
+    {/if}
+  </form>
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.common_cancel()}
+      submitLabel={m.common_save()}
+      onCancel={requestClose}
+      onSubmit={() => void handleSubmit()}
+      submitting={isSaving}
+    />
+  {/snippet}
+</DrawerShell>

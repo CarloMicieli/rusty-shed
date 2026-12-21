@@ -87,6 +87,16 @@
           "items": { "$ref": "#/$defs/SceneryInventory" },
           "default": []
         },
+        "magazineSeries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MagazineSeries" },
+          "default": []
+        },
+        "publications": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Publication" },
+          "default": []
+        },
         "prototypes": {
           "type": "array",
           "items": { "$ref": "#/$defs/Prototype" },
@@ -1004,6 +1014,143 @@
           "type": "string",
           "format": "date",
           "description": "Date when the track purchase occurred"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicationId": {
+      "type": "string",
+      "pattern": "^trn:publication:[a-z0-9-]+$",
+      "description": "Publication TRN in the form trn:publication:{slug-or-uuid}"
+    },
+    "MagazineSeriesId": {
+      "type": "string",
+      "pattern": "^trn:magazine-series:[a-z0-9-]+$",
+      "description": "Magazine TRN in the form trn:magazine-series:{slug-or-uuid}"
+    },
+    "MagazineSeries": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/MagazineSeriesId" },
+        "name": { "type": "string", "pattern": "\\S", "description": "Name of the magazine" }
+      },
+      "additionalProperties": false
+    },
+    "PublicationPeriod": {
+      "description": "Period a magazine issue covers",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "year", "month"],
+          "properties": {
+            "kind": { "const": "month" },
+            "year": { "type": "integer", "minimum": 1800, "maximum": 9999 },
+            "month": { "type": "integer", "minimum": 1, "maximum": 12 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "year", "start", "end"],
+          "properties": {
+            "kind": { "const": "monthRange" },
+            "year": { "type": "integer", "minimum": 1800, "maximum": 9999 },
+            "start": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "end": { "type": "integer", "minimum": 1, "maximum": 12 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "year", "quarter"],
+          "properties": {
+            "kind": { "const": "quarter" },
+            "year": { "type": "integer", "minimum": 1800, "maximum": 9999 },
+            "quarter": { "type": "integer", "minimum": 1, "maximum": 4 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "year"],
+          "properties": {
+            "kind": { "const": "year" },
+            "year": { "type": "integer", "minimum": 1800, "maximum": 9999 }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Publication": {
+      "type": "object",
+      "description": "Either a book or a magazine issue",
+      "required": ["id", "language"],
+      "oneOf": [{ "required": ["book"] }, { "required": ["issue"] }],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/PublicationId",
+          "description": "Unique identifier for the publication"
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$",
+          "description": "ISO 639-1 code of the language it is written in"
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "Number of pages"
+        },
+        "book": {
+          "type": "object",
+          "required": ["title", "authors", "publisher"],
+          "properties": {
+            "title": { "type": "string", "pattern": "\\S" },
+            "authors": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "pattern": "\\S" }
+            },
+            "publisher": { "type": "string", "pattern": "\\S" },
+            "isbn": { "type": "string", "description": "ISBN-10 or ISBN-13" },
+            "edition": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "issue": {
+          "type": "object",
+          "required": ["seriesId", "number", "period"],
+          "properties": {
+            "seriesId": {
+              "$ref": "#/$defs/MagazineSeriesId",
+              "description": "References magazineSeries[].id"
+            },
+            "number": { "type": "string", "pattern": "\\S" },
+            "period": { "$ref": "#/$defs/PublicationPeriod" }
+          },
+          "additionalProperties": false
+        },
+        "ownership": {
+          "type": "object",
+          "description": "Missing when the publication is neither owned nor wanted",
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "string", "enum": ["OWNED", "WANTED"] },
+            "acquiredAt": {
+              "type": "string",
+              "format": "date",
+              "description": "Only for owned publications"
+            },
+            "notes": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename in /images/ folder"
         }
       },
       "additionalProperties": false

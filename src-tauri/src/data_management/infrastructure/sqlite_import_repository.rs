@@ -1,3 +1,4 @@
+use super::publication_records::{local_publication_ids, persist_publications};
 use crate::data_management::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::data_management::domain::{
     DataContainerDto, DataManagementError, ImageFailure, LocalizedTextRecord,
@@ -34,6 +35,7 @@ struct NewIdSets {
     track_inventory_ids: HashSet<String>,
     scenery_product_ids: HashSet<String>,
     scenery_inventory_ids: HashSet<String>,
+    publication_ids: HashSet<String>,
     formation_category_ids: HashSet<String>,
     train_formation_ids: HashSet<String>,
     prototype_ids: HashSet<String>,
@@ -169,6 +171,12 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
             .collect(),
         scenery_inventory_ids: duplicates
             .scenery_inventory_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
+        publication_ids: duplicates
+            .publication_dupes
             .new_ids
             .iter()
             .cloned()
@@ -1079,7 +1087,7 @@ impl SqliteImportRepository {
         Ok(local_ids)
     }
 
-    /// The images of the track and scenery products, new or already present.
+    /// The images of the track and scenery products and publications, new or already present.
     async fn product_images(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
@@ -1104,7 +1112,17 @@ impl SqliteImportRepository {
                 },
             })
         });
-        Ok(tracks.chain(scenery).collect())
+        let local_ids = local_publication_ids(tx, data).await?;
+        let publications = data.publications.iter().filter_map(|publication| {
+            Some(PendingImage {
+                source: publication.image.clone()?,
+                target: ImageTarget::Product {
+                    id: local_ids.get(publication.id.as_str())?.to_string(),
+                    is_new: new_ids.publication_ids.contains(&publication.id),
+                },
+            })
+        });
+        Ok(tracks.chain(scenery).chain(publications).collect())
     }
 
     async fn persist_scenery_inventories(
@@ -1562,6 +1580,13 @@ impl SqliteImportRepository {
             added,
         );
 
+        let added = persist_publications(tx, data, &new_ids.publication_ids).await?;
+        acc.record(
+            |counts| &mut counts.publications,
+            data.publications.len(),
+            added,
+        );
+
         let images = Self::product_images(tx, data, new_ids).await?;
         acc.pending_images.extend(images);
 
@@ -1714,6 +1739,7 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_digital_roster(&data.digital_rolling_stocks),
         )
         .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+        let publication_dupes = checker.check_publications(&data).await?;
 
         Ok(AllDuplicates {
             manufacturer_dupes,
@@ -1727,6 +1753,7 @@ impl ImportRepository for SqliteImportRepository {
             scenery_product_dupes,
             scenery_inventory_dupes,
             maintenance_card_dupes,
+            publication_dupes,
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
@@ -1809,6 +1836,7 @@ mod tests {
             scenery_product_dupes: DuplicateCheckResult::default(),
             scenery_inventory_dupes: DuplicateCheckResult::default(),
             maintenance_card_dupes: DuplicateCheckResult::default(),
+            publication_dupes: DuplicateCheckResult::default(),
             formation_category_dupes: DuplicateCheckResult::default(),
             train_formation_dupes: DuplicateCheckResult::default(),
             prototype_dupes: DuplicateCheckResult::default(),

@@ -1,8 +1,15 @@
-<script lang="ts">
-  import type { FilterOption } from '../utils/filter-groups';
+<script lang="ts" module>
+  export interface FilterChipOption {
+    label: string;
+    count?: number;
+    selected: boolean;
+    onSelect: () => void;
+  }
+</script>
 
+<script lang="ts">
   interface Props {
-    option: FilterOption;
+    option: FilterChipOption;
     size?: 'sm' | 'md' | 'touch';
   }
 

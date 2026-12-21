@@ -1,4 +1,5 @@
 use crate::core::domain::Language;
+use crate::publications::domain::{Ownership, PublicationPeriod, PublicationStatus};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -40,6 +41,10 @@ pub struct DataContainerDto {
     pub scenery_products: Vec<SceneryProductRecord>,
     #[serde(rename = "sceneryInventories", default)]
     pub scenery_inventories: Vec<SceneryInventoryRecord>,
+    #[serde(rename = "magazineSeries", default)]
+    pub magazine_series: Vec<MagazineSeriesRecord>,
+    #[serde(default)]
+    pub publications: Vec<PublicationRecord>,
     #[serde(default)]
     pub prototypes: Vec<PrototypeRecord>,
     #[serde(rename = "formationCategories", default)]
@@ -451,6 +456,86 @@ pub struct SceneryPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+}
+
+/// A magazine; its issues are among the publications.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MagazineSeriesRecord {
+    pub id: String,
+    pub name: String,
+}
+
+/// Either a book or a magazine issue.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationRecord {
+    pub id: String,
+    /// ISO 639-1 code.
+    pub language: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<BookRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<MagazineIssueRecord>,
+    /// Missing when the publication is neither owned nor wanted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ownership: Option<OwnershipRecord>,
+    /// The name of a file in `images/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+}
+
+/// Like [`Ownership`], but without the empty fields, which the schema refuses.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnershipRecord {
+    pub status: PublicationStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acquired_at: Option<chrono::NaiveDate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+impl From<Ownership> for OwnershipRecord {
+    fn from(ownership: Ownership) -> Self {
+        Self {
+            status: ownership.status,
+            acquired_at: ownership.acquired_at,
+            notes: ownership.notes,
+        }
+    }
+}
+
+impl From<OwnershipRecord> for Ownership {
+    fn from(record: OwnershipRecord) -> Self {
+        Self {
+            status: record.status,
+            acquired_at: record.acquired_at,
+            notes: record.notes,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BookRecord {
+    pub title: String,
+    pub authors: Vec<String>,
+    pub publisher: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isbn: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MagazineIssueRecord {
+    pub series_id: String,
+    pub number: String,
+    pub period: PublicationPeriod,
 }
 
 /// A rolling stock prototype from the train formations catalog.

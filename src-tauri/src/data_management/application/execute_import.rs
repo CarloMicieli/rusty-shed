@@ -78,6 +78,7 @@ mod tests {
                 scenery_product_dupes: DuplicateCheckResult::default(),
                 scenery_inventory_dupes: DuplicateCheckResult::default(),
                 maintenance_card_dupes: DuplicateCheckResult::default(),
+                publication_dupes: DuplicateCheckResult::default(),
                 formation_category_dupes: DuplicateCheckResult::default(),
                 train_formation_dupes: DuplicateCheckResult::default(),
                 prototype_dupes: DuplicateCheckResult::default(),

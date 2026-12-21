@@ -1,0 +1,126 @@
+use crate::core::infrastructure::error::CommandError;
+use crate::media::domain::ProductImageOwner;
+use crate::media::interface::product_image_handlers::discard_product_image;
+use crate::publications::application::{
+    CreatePublicationUseCase, DeletePublicationUseCase, RenameMagazineSeriesUseCase,
+    SetPublicationOwnershipUseCase, UpdatePublicationUseCase,
+};
+use crate::publications::domain::PublicationId;
+use crate::publications::interface::command_args::{
+    CreatePublicationArgs, PublicationArgs, RenameMagazineSeriesArgs, SetPublicationOwnershipArgs,
+};
+use crate::state::AppState;
+use tracing::info;
+
+pub async fn create_publication_inner(
+    state: &AppState,
+    input: CreatePublicationArgs,
+) -> Result<PublicationId, CommandError> {
+    info!("create_publication");
+    let mut unit_of_work = state.unit_of_work().await?;
+    let id = CreatePublicationUseCase::execute(
+        &mut unit_of_work,
+        input.publication.into(),
+        input.ownership,
+    )
+    .await?;
+    unit_of_work.commit().await?;
+    Ok(id)
+}
+
+/// Add a book or a magazine issue and return its id.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn create_publication(
+    state: tauri::State<'_, AppState>,
+    input: CreatePublicationArgs,
+) -> Result<PublicationId, CommandError> {
+    create_publication_inner(&state, input).await
+}
+
+pub async fn update_publication_inner(
+    state: &AppState,
+    id: PublicationId,
+    input: PublicationArgs,
+) -> Result<(), CommandError> {
+    info!("update_publication");
+    let mut unit_of_work = state.unit_of_work().await?;
+    UpdatePublicationUseCase::execute(&mut unit_of_work, id, input.into()).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Change the metadata of a publication; its id and ownership stay the same.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_publication(
+    state: tauri::State<'_, AppState>,
+    id: PublicationId,
+    input: PublicationArgs,
+) -> Result<(), CommandError> {
+    update_publication_inner(&state, id, input).await
+}
+
+pub async fn delete_publication_inner(
+    state: &AppState,
+    id: PublicationId,
+) -> Result<(), CommandError> {
+    info!("delete_publication");
+    let mut unit_of_work = state.unit_of_work().await?;
+    DeletePublicationUseCase::execute(&mut unit_of_work, &id).await?;
+    unit_of_work.commit().await?;
+    discard_product_image(state, &ProductImageOwner::Publication(id)).await;
+    Ok(())
+}
+
+/// Delete a publication with its cover.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_publication(
+    state: tauri::State<'_, AppState>,
+    id: PublicationId,
+) -> Result<(), CommandError> {
+    delete_publication_inner(&state, id).await
+}
+
+pub async fn set_publication_ownership_inner(
+    state: &AppState,
+    input: SetPublicationOwnershipArgs,
+) -> Result<(), CommandError> {
+    info!("set_publication_ownership");
+    let mut unit_of_work = state.unit_of_work().await?;
+    SetPublicationOwnershipUseCase::execute(&mut unit_of_work, &input.id, input.ownership).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Mark a publication as owned, wanted or neither.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_publication_ownership(
+    state: tauri::State<'_, AppState>,
+    input: SetPublicationOwnershipArgs,
+) -> Result<(), CommandError> {
+    set_publication_ownership_inner(&state, input).await
+}
+
+pub async fn rename_magazine_series_inner(
+    state: &AppState,
+    input: RenameMagazineSeriesArgs,
+) -> Result<(), CommandError> {
+    info!("rename_magazine_series");
+    let mut unit_of_work = state.unit_of_work().await?;
+    RenameMagazineSeriesUseCase::execute(&mut unit_of_work, input.id, &input.new_name).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Rename a magazine.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn rename_magazine_series(
+    state: tauri::State<'_, AppState>,
+    input: RenameMagazineSeriesArgs,
+) -> Result<(), CommandError> {
+    rename_magazine_series_inner(&state, input).await
+}

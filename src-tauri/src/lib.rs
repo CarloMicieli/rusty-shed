@@ -10,6 +10,7 @@ pub mod data_management;
 pub mod dcc_inventory;
 pub mod maintenance;
 pub mod media;
+pub mod publications;
 pub mod scenery_inventory;
 pub mod search;
 pub mod sellers;
@@ -44,6 +45,8 @@ use crate::dcc_inventory::interface::command_handlers as dcc_inventory_command_h
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
 use crate::media::interface::product_image_handlers;
+use crate::publications::interface::command_handlers as publications_command_handlers;
+use crate::publications::interface::query_handlers as publications_query_handlers;
 use crate::scenery_inventory::interface::command_handlers as scenery_inventory_command_handlers;
 use crate::scenery_inventory::interface::query_handlers as scenery_inventory_query_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
@@ -226,6 +229,13 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             scenery_inventory_query_handlers::get_scenery_products,
             scenery_inventory_query_handlers::get_scenery_product,
             scenery_inventory_query_handlers::search_scenery_products,
+            publications_command_handlers::create_publication,
+            publications_command_handlers::update_publication,
+            publications_command_handlers::delete_publication,
+            publications_command_handlers::set_publication_ownership,
+            publications_command_handlers::rename_magazine_series,
+            publications_query_handlers::get_publications,
+            publications_query_handlers::get_magazine_series,
             dcc_inventory_command_handlers::new_digital_rolling_stock,
             dcc_inventory_command_handlers::change_dcc_address,
             dcc_inventory_command_handlers::change_decoder,

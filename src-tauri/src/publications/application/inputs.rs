@@ -1,0 +1,26 @@
+use crate::publications::domain::PublicationPeriod;
+
+/// The metadata of a publication as given by the user, not checked yet.
+#[derive(Debug, Clone)]
+pub struct PublicationInput {
+    pub language: String,
+    pub pages: Option<u32>,
+    pub details: PublicationDetailsInput,
+}
+
+#[derive(Debug, Clone)]
+pub enum PublicationDetailsInput {
+    Book {
+        title: String,
+        authors: Vec<String>,
+        publisher: String,
+        isbn: Option<String>,
+        edition: Option<String>,
+    },
+    Magazine {
+        /// The magazine is created when there is none with this name.
+        series_name: String,
+        number: String,
+        period: PublicationPeriod,
+    },
+}

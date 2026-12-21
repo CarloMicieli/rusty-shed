@@ -231,4 +231,37 @@ mod tests {
             .expect("scenery products should be queryable");
         assert_eq!(products, 0);
     }
+
+    #[sqlx::test(migrations = false)]
+    async fn publications_migration_leaves_wishlists_unchanged(pool: SqlitePool) {
+        async fn wishlist_rows(pool: &SqlitePool) -> Vec<String> {
+            sqlx::query_scalar(
+                "SELECT id || '|' || name || '|' || is_default || '|' || version FROM wishlists \
+                 UNION ALL \
+                 SELECT id || '|' || wishlist_id || '|' || railway_model_id || '|' || priority \
+                        || '|' || status || '|' || desired_price_amount || '|' || notes \
+                 FROM wishlist_items ORDER BY 1",
+            )
+            .fetch_all(pool)
+            .await
+            .expect("wishlist tables should be readable")
+        }
+
+        MIGRATOR
+            .run_to(16, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(include_str!("../../../fixtures/test_wishlists.sql"))
+            .execute(&pool)
+            .await
+            .expect("wishlists should be inserted");
+        let before = wishlist_rows(&pool).await;
+        assert!(!before.is_empty());
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the publications migration should apply");
+
+        assert_eq!(wishlist_rows(&pool).await, before);
+    }
 }

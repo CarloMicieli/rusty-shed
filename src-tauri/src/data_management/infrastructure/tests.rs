@@ -12,7 +12,7 @@
 mod roundtrip {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::data_management::application::execute_export::export_to_archive;
-    use crate::data_management::application::ports::ImportRepository;
+    use crate::data_management::application::ports::{ImportRepository, PackageManipulationPort};
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::data_management::domain::{
         DataContainerDto, ExportEntitySelection, ImportResult, ImportSession, RecordCounts,
@@ -36,6 +36,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_publications: false,
             include_train_formations: true,
             include_wishlists: true,
         }
@@ -339,6 +340,11 @@ mod roundtrip {
             ValidatePackageUseCase::execute(&package_port, archive_path)
                 .await
                 .expect("ValidatePackageUseCase should succeed");
+        // The preview validates the manifest again, after it went through these types
+        package_port
+            .validate_manifest(&serde_json::to_value(&manifest).expect("manifest to JSON"))
+            .await
+            .expect("the manifest should still follow the schema");
 
         let repo = SqliteImportRepository::new(import_pool.clone());
         let use_case = ExecuteImportUseCase::new(Arc::new(repo));
@@ -1008,6 +1014,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -1111,6 +1118,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -1218,6 +1226,7 @@ mod roundtrip {
         let selection = ExportEntitySelection {
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_publications: true,
             ..test_selection()
         };
         let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
@@ -1288,6 +1297,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: true,
+            include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
         }
@@ -1372,6 +1382,144 @@ mod roundtrip {
                 .unwrap();
             assert_eq!(ids, ["trn:scenery:local"]);
         }
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    fn publications_selection() -> ExportEntitySelection {
+        ExportEntitySelection {
+            include_scenery_inventory: false,
+            include_publications: true,
+            ..scenery_selection()
+        }
+    }
+
+    async fn seed_publications(pool: &sqlx::SqlitePool) {
+        sqlx::raw_sql(
+            "INSERT INTO publications (id, type, language, pages) VALUES
+                ('trn:publication:steam', 'BOOK', 'en', 192),
+                ('trn:publication:bare', 'BOOK', 'es', NULL),
+                ('trn:publication:bahn-issue-1', 'MAGAZINE', 'de', 84),
+                ('trn:publication:bahn-issue-2', 'MAGAZINE', 'de', NULL),
+                ('trn:publication:bahn-issue-3', 'MAGAZINE', 'de', NULL),
+                ('trn:publication:bahn-issue-4', 'MAGAZINE', 'de', NULL);
+             INSERT INTO books (publication_id, title, publisher, isbn, edition) VALUES
+                ('trn:publication:steam', 'Steam', 'Ian Allan', '9780306406157', '2nd'),
+                ('trn:publication:bare', 'Bare', 'P', NULL, NULL);
+             INSERT INTO book_authors (publication_id, position, name) VALUES
+                ('trn:publication:steam', 0, 'Zoe'), ('trn:publication:steam', 1, 'Adam'),
+                ('trn:publication:bare', 0, 'A');
+             INSERT INTO magazine_series (id, name) VALUES ('trn:magazine-series:bahn', 'Bahn');
+             INSERT INTO magazine_issues (publication_id, series_id, number, period_kind,
+                                          period_year, start_month, end_month) VALUES
+                ('trn:publication:bahn-issue-1', 'trn:magazine-series:bahn', '1', 'MONTH', 2025, 1, 1),
+                ('trn:publication:bahn-issue-2', 'trn:magazine-series:bahn', '2', 'MONTH_RANGE', 2025, 2, 3),
+                ('trn:publication:bahn-issue-3', 'trn:magazine-series:bahn', '3', 'QUARTER', 2025, 4, 6),
+                ('trn:publication:bahn-issue-4', 'trn:magazine-series:bahn', '4', 'YEAR', 2025, 1, 12);
+             INSERT INTO user_publications (publication_id, status, acquired_at, notes) VALUES
+                ('trn:publication:steam', 'OWNED', '2025-01-10', 'Signed'),
+                ('trn:publication:bahn-issue-1', 'WANTED', NULL, NULL);",
+        )
+        .execute(pool)
+        .await
+        .expect("seed publications");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_publications(pool: sqlx::SqlitePool) {
+        seed_publications(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let cover = "trn_publication_steam.jpg";
+        std::fs::write(media_dir.path().join(cover), b"cover").unwrap();
+        let archive_path =
+            build_archive_with(&pool, media_dir.path(), &publications_selection()).await;
+
+        let import_pool = fresh_import_pool().await;
+        let target = tempfile::tempdir().expect("target tempdir");
+        let result = run_import(&import_pool, &archive_path, target.path()).await;
+
+        assert_eq!(result.added.publications, 6);
+        assert_eq!(result.images_imported, 1);
+        assert_eq!(read(target.path(), cover).as_deref(), Some("cover"));
+        for sql in [
+            "SELECT id || type || language || COALESCE(pages, '-') FROM publications ORDER BY 1",
+            "SELECT publication_id || title || publisher || COALESCE(isbn, '-') \
+             || COALESCE(edition, '-') FROM books ORDER BY 1",
+            "SELECT publication_id || position || name FROM book_authors ORDER BY 1",
+            "SELECT id || name FROM magazine_series ORDER BY 1",
+            "SELECT publication_id || series_id || number || period_kind || period_year \
+             || start_month || '/' || end_month FROM magazine_issues ORDER BY 1",
+            "SELECT publication_id || status || COALESCE(acquired_at, '-') || COALESCE(notes, '-') \
+             FROM user_publications ORDER BY 1",
+        ] {
+            let before: Vec<String> = sqlx::query_scalar(sql).fetch_all(&pool).await.unwrap();
+            let after: Vec<String> = sqlx::query_scalar(sql)
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+            assert!(!before.is_empty());
+            assert_eq!(after, before, "{sql}");
+        }
+
+        // A second import changes nothing, not even what was edited in the meantime
+        sqlx::query("UPDATE user_publications SET status = 'OWNED'")
+            .execute(&import_pool)
+            .await
+            .unwrap();
+        let result = run_import(&import_pool, &archive_path, target.path()).await;
+        assert_eq!(result.added.publications, 0);
+        assert_eq!(result.skipped.publications, 6);
+        assert_eq!(result.images_imported, 0);
+        let wanted: i64 =
+            sqlx::query_scalar("SELECT COUNT(1) FROM user_publications WHERE status = 'WANTED'")
+                .fetch_one(&import_pool)
+                .await
+                .unwrap();
+        assert_eq!(wanted, 0);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_recognises_publications_known_under_another_id(pool: sqlx::SqlitePool) {
+        seed_publications(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        std::fs::write(media_dir.path().join("trn_publication_steam.png"), b"cover").unwrap();
+        let archive_path =
+            build_archive_with(&pool, media_dir.path(), &publications_selection()).await;
+
+        let import_pool = fresh_import_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO publications (id, type, language) VALUES
+                ('trn:publication:my-book', 'BOOK', 'en'),
+                ('trn:publication:my-issue', 'MAGAZINE', 'de');
+             INSERT INTO books (publication_id, title, publisher, isbn)
+                VALUES ('trn:publication:my-book', 'Steam!', 'P', '9780306406157');
+             INSERT INTO book_authors (publication_id, position, name)
+                VALUES ('trn:publication:my-book', 0, 'A');
+             INSERT INTO magazine_series (id, name) VALUES ('trn:magazine-series:mine', 'BAHN');
+             INSERT INTO magazine_issues (publication_id, series_id, number, period_kind,
+                                          period_year, start_month, end_month)
+                VALUES ('trn:publication:my-issue', 'trn:magazine-series:mine', '1', 'YEAR', 2025, 1, 12);",
+        )
+        .execute(&import_pool)
+        .await
+        .expect("seed");
+        let target = tempfile::tempdir().expect("target tempdir");
+        let result = run_import(&import_pool, &archive_path, target.path()).await;
+
+        assert_eq!(result.skipped.publications, 2);
+        assert_eq!(result.added.publications, 4);
+        let series: Vec<String> =
+            sqlx::query_scalar("SELECT DISTINCT series_id FROM magazine_issues")
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+        assert_eq!(series, ["trn:magazine-series:mine"]);
+        assert_eq!(
+            read(target.path(), "trn_publication_my-book.png").as_deref(),
+            Some("cover")
+        );
 
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
@@ -1520,6 +1668,7 @@ mod roundtrip {
         let selection = ExportEntitySelection {
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_publications: true,
             ..test_selection()
         };
         let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;

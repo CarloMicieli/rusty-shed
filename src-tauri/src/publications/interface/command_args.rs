@@ -1,0 +1,86 @@
+use crate::publications::application::{PublicationDetailsInput, PublicationInput};
+use crate::publications::domain::{MagazineSeriesId, Ownership, PublicationId, PublicationPeriod};
+use serde::Deserialize;
+
+/// The metadata of a publication; the domain checks it.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationArgs {
+    /// ISO 639-1 code.
+    pub language: String,
+    pub pages: Option<u32>,
+    pub details: PublicationDetailsArgs,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BookArgs {
+    pub title: String,
+    pub authors: Vec<String>,
+    pub publisher: String,
+    /// ISBN-10 or ISBN-13.
+    pub isbn: Option<String>,
+    pub edition: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MagazineIssueArgs {
+    /// The magazine is created when there is none with this name.
+    pub series_name: String,
+    pub number: String,
+    pub period: PublicationPeriod,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PublicationDetailsArgs {
+    Book(BookArgs),
+    Magazine(MagazineIssueArgs),
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePublicationArgs {
+    pub publication: PublicationArgs,
+    /// `None` when it is neither owned nor wanted.
+    pub ownership: Option<Ownership>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SetPublicationOwnershipArgs {
+    pub id: PublicationId,
+    /// `None` when it is neither owned nor wanted.
+    pub ownership: Option<Ownership>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameMagazineSeriesArgs {
+    pub id: MagazineSeriesId,
+    pub new_name: String,
+}
+
+impl From<PublicationArgs> for PublicationInput {
+    fn from(args: PublicationArgs) -> Self {
+        Self {
+            language: args.language,
+            pages: args.pages,
+            details: match args.details {
+                PublicationDetailsArgs::Book(book) => PublicationDetailsInput::Book {
+                    title: book.title,
+                    authors: book.authors,
+                    publisher: book.publisher,
+                    isbn: book.isbn,
+                    edition: book.edition,
+                },
+                PublicationDetailsArgs::Magazine(issue) => PublicationDetailsInput::Magazine {
+                    series_name: issue.series_name,
+                    number: issue.number,
+                    period: issue.period,
+                },
+            },
+        }
+    }
+}
