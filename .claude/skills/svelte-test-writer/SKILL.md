@@ -35,26 +35,20 @@ const pendingPromise = () => new Promise<never>((resolve) => setTimeout(resolve,
 
 ---
 
-### Rule 2: Never Use `createRawSnippet` for Component Children
+### Rule 2: Keep `createRawSnippet` to Static Markup
 ```typescript
-// ❌ WRONG (memory leaks, hangs)
+// ✅ Fine: a static placeholder for a required `children` prop
 function createChildrenSnippet() {
   return createRawSnippet(() => ({
-    render: () => '<span>Content</span>',
-    setup: () => {}
+    render: () => '<span data-testid="layout-slot"></span>'
   }));
 }
-render(Layout, { children: createChildrenSnippet() });
-
-// ✅ CORRECT (wrapper component or plain props)
-render(Layout, {
-  props: {
-    // Pass data as props instead
-  }
-});
+render(Layout, { props: { children: createChildrenSnippet() } });
 ```
 
-**Reason:** Raw snippets bypass Svelte's lifecycle management.
+When the children need state, events or effects, use a wrapper component instead.
+
+**Reason:** A raw snippet renders an HTML string; any behavior has to be wired by hand in `setup`.
 
 ---
 
@@ -147,9 +141,9 @@ expect(mockFetch).toHaveBeenCalled();
 
 ---
 
-## Gold Standard Test Template
+## Example Test Template
 
-Always use this structure:
+An illustrative starting point; adapt it to the component:
 
 ```typescript
 import { render, screen, waitFor, cleanup } from '@testing-library/svelte';
@@ -186,7 +180,7 @@ describe('MyComponent', () => {
   it('handles errors', async () => {
     mockData.mockRejectedValueOnce(new Error('Network error'));
 
-    render(MyComponent);
+    render(MyComponent, { props: { onFetch: mockData } });
 
     await waitFor(
       () => {
@@ -205,7 +199,7 @@ describe('MyComponent', () => {
 Before submitting a test, verify:
 
 - [ ] **No unresolved promises** — All mocks use `.mockResolvedValue()` or `async`
-- [ ] **No `createRawSnippet`** — For component children, use wrapper components instead
+- [ ] **`createRawSnippet` only for static markup** — Use a wrapper component for interactive children
 - [ ] **All state assertions use `await waitFor()`** — No synchronous assertions after state changes
 - [ ] **No raw Proxy mocks** — Mocks return plain objects
 - [ ] **`cleanup()` in `beforeEach`** — Tests don't interfere with each other
@@ -225,22 +219,17 @@ If a test hangs indefinitely:
    grep -r "pendingPromise" src/__tests__
    ```
 
-2. **Check for `createRawSnippet`:**
-   ```bash
-   grep -r "createRawSnippet" src/__tests__
-   ```
-
-3. **Verify all mocks have `.mockResolvedValue()`:**
+2. **Verify all mocks have `.mockResolvedValue()`:**
    ```bash
    grep -r "mockImplementation" src/__tests__ | grep -v "mockResolvedValue\|async"
    ```
 
-4. **Run with verbose output:**
+3. **Run with verbose output:**
    ```bash
    pnpm test -- --reporter=verbose
    ```
 
-5. **Check `beforeEach` for cleanup:**
+4. **Check `beforeEach` for cleanup:**
    ```bash
    grep -A 3 "beforeEach" src/__tests__ | grep -v cleanup
    ```
@@ -292,27 +281,8 @@ it('shows error on fetch failure', async () => {
 
 ---
 
-## Documentation & Resources
+## Resources
 
-- **Full Guide:** [docs/testing/svelte-5-testing.md](svelte-5-testing.md)
-- **Test Template:** [docs/testing/test-template.svelte.ts](test-template.svelte.ts)
-- **Memory Note:** [.claude/projects/.../memory/svelte-testing.md](../../.claude/projects/-home-carlo-Projects-rusty-shed/memory/svelte-testing.md)
-- **Project Tests:** [src/__tests__/](../../src/__tests__/)
-- **Svelte 5 Runes:** https://svelte.dev/docs/svelte/runes
-- **Testing Library:** https://testing-library.com/docs/svelte-testing-library/intro
-
----
-
-## Version History
-
-| Version | Date | Changes |
-|---------|------|---------|
-| 1.0 | 2026-03-06 | Initial skill definition for Svelte 5 testing |
-
----
-
-## Skill Keywords
-`svelte`, `testing`, `vitest`, `svelte-5`, `runes`, `effects`, `async-testing`, `mocking`, `test-debugging`
-
-## Skill Status
-**Active** — Use for all new Svelte component tests
+- Project testing guide: `docs/testing.md`
+- Project tests: `src/__tests__/`
+- Testing Library: https://testing-library.com/docs/svelte-testing-library/intro
