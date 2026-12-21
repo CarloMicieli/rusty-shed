@@ -936,6 +936,8 @@
   "confirm_delete_image_description": "Möchten Sie dieses Bild wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
   "image_deleted": "Bild erfolgreich gelöscht",
   "delete_image_error": "Das Bild konnte nicht gelöscht werden",
+  "product_image_alt": "Bild von {name}",
+  "image_file_filter": "Bilder",
   "export_error_no_data": "Keine Daten zum Exportieren. Fügen Sie Ihrer Sammlung zuerst Artikel hinzu.",
   "export_error_disk_space": "Nicht genügend Speicherplatz. Bitte geben Sie Speicherplatz frei und versuchen Sie es erneut.",
   "export_error_permission": "Am ausgewählten Speicherort kann nicht geschrieben werden. Bitte wählen Sie einen anderen Ordner.",

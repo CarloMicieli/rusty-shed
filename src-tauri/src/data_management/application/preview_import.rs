@@ -179,20 +179,18 @@ impl PreviewImportUseCase {
 fn collect_referenced_images(
     manifest: &crate::data_management::domain::ManifestDto,
 ) -> HashSet<String> {
-    manifest
-        .data
-        .railway_models
-        .iter()
-        .filter_map(|model| model.image.as_deref())
-        .chain(
-            manifest
-                .data
-                .collection_items
-                .iter()
-                .filter_map(|item| item.image.as_deref()),
-        )
+    let data = &manifest.data;
+    let models = data.railway_models.iter().map(|model| &model.image);
+    let items = data.collection_items.iter().map(|item| &item.image);
+    let tracks = data.track_products.iter().map(|product| &product.image);
+    let scenery = data.scenery_products.iter().map(|product| &product.image);
+    models
+        .chain(items)
+        .chain(tracks)
+        .chain(scenery)
+        .flatten()
         .filter(|image| !image.is_empty())
-        .map(ToString::to_string)
+        .cloned()
         .collect()
 }
 
@@ -437,6 +435,31 @@ mod tests {
         assert_eq!(images.len(), 2);
         assert!(images.contains("same.png"));
         assert!(images.contains("other.jpg"));
+    }
+
+    #[test]
+    fn test_collect_referenced_images_includes_accessories() {
+        let data = serde_json::json!({
+            "trackProducts": [{
+                "trackId": "trn:track:acme:1", "manufacturerId": "m", "productCode": "1",
+                "description": {}, "withRoadbed": false, "image": "track.jpg"
+            }],
+            "sceneryProducts": [
+                { "id": "trn:scenery:acme:1", "manufacturerId": "m", "productCode": "1",
+                  "description": {}, "scale": "H0", "image": "station.png" },
+                { "id": "trn:scenery:acme:2", "manufacturerId": "m", "productCode": "2",
+                  "description": {}, "scale": "H0" }
+            ]
+        });
+        let mut manifest = make_manifest(vec![], vec![]);
+        manifest.data = serde_json::from_value(data).expect("valid data");
+
+        let images = collect_referenced_images(&manifest);
+
+        assert_eq!(
+            images,
+            HashSet::from(["track.jpg".to_string(), "station.png".to_string()])
+        );
     }
 
     #[tokio::test]

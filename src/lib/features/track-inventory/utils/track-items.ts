@@ -1,4 +1,11 @@
-import type { TrackInventoryItemView, TrackProductView, TrackType } from '$lib/bindings';
+import type {
+  Length,
+  TrackCode,
+  TrackInventoryItemView,
+  TrackProductView,
+  TrackType
+} from '$lib/bindings';
+import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 import * as m from '$lib/paraglide/messages.js';
 
 /** What is still to buy comes first */
@@ -24,6 +31,41 @@ export function trackTypeLabel(type: TrackType): string {
     default:
       return type;
   }
+}
+
+export function trackCodeLabel(code: TrackCode): string {
+  switch (code) {
+    case 'CODE_70':
+      return m.enum_track_code_70();
+    case 'CODE_75':
+      return m.enum_track_code_75();
+    case 'CODE_83':
+      return m.enum_track_code_83();
+    case 'CODE_100':
+      return m.enum_track_code_100();
+    default:
+      return code;
+  }
+}
+
+const MILLIMETERS = {
+  Millimeters: 1,
+  Meters: 1_000,
+  Kilometers: 1_000_000,
+  Inches: 25.4,
+  Miles: 1_609_344
+} as const;
+
+/** The length in the unit the user prefers; null when it is not known */
+export function trackLength(length: Length | null | undefined): string | null {
+  if (!length) return null;
+  for (const [unit, factor] of Object.entries(MILLIMETERS)) {
+    const value = length[unit as keyof typeof MILLIMETERS];
+    if (value !== undefined) {
+      return regionalManager.formatLength(Number((Number(value) * factor).toFixed(1)));
+    }
+  }
+  return null;
 }
 
 export function trackTitle(product: TrackProductView): string {

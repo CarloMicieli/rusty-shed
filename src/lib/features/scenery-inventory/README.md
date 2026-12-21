@@ -8,6 +8,8 @@ Stock and purchases of buildings, kits and landscape materials, shown at `/acces
 - **Delivery date** belongs to the product: a year, a month (`2024/05`) or a quarter (`2024/Q2`).
 - **Purchases** change the stock with them. The same product can be bought many times. The price is
   entered per unit for a new purchase and as the total when editing one.
+- **Image**: each product can have one, added, cropped, replaced or deleted in its details drawer
+  (`ProductImage` in `../accessories`). It is exported and imported along with the product.
 - **Search** runs in the backend, on the texts the user sees, the manufacturer and the product code.
 
 `SceneryInventoryService` wraps the Tauri commands. The root layout puts it in context; components

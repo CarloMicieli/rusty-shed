@@ -936,6 +936,8 @@
   "confirm_delete_image_description": "Voulez-vous vraiment supprimer cette image ? Cette action est irréversible.",
   "image_deleted": "Image supprimée avec succès",
   "delete_image_error": "Impossible de supprimer l'image",
+  "product_image_alt": "Image de {name}",
+  "image_file_filter": "Images",
   "export_error_no_data": "Aucune donnée à exporter. Ajoutez d'abord des articles à votre collection.",
   "export_error_disk_space": "Espace disque insuffisant. Libérez de l'espace et réessayez.",
   "export_error_permission": "Impossible d'écrire à l'emplacement sélectionné. Veuillez choisir un autre dossier.",

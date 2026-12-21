@@ -430,7 +430,7 @@ fn map_validation_error_message(err: &ValidationError) -> String {
 }
 
 /// Map StorageError to CommandError
-fn map_storage_error(err: StorageError) -> CommandError {
+pub(super) fn map_storage_error(err: StorageError) -> CommandError {
     match err {
         StorageError::DirectoryCreation(msg) => {
             CommandError::unknown(format!("Failed to create storage directory: {}", msg))
@@ -459,7 +459,7 @@ fn map_storage_error(err: StorageError) -> CommandError {
 ///
 /// Converts domain-level image errors to application-level command errors
 /// that the frontend can understand and display to users.
-fn map_image_error(err: ImageError) -> CommandError {
+pub(super) fn map_image_error(err: ImageError) -> CommandError {
     match err {
         ImageError::NotFound(msg) => CommandError::not_found(msg),
         ImageError::InvalidPath(msg) => {

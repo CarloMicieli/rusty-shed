@@ -1,20 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { RailwayModel } from '$lib/types/railway-model';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { toaster } from '$lib/toaster';
-  import { clearCachedImage } from '$lib/state/image-cache';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
-  import { convertFileSrc } from '@tauri-apps/api/core';
-  import { open } from '@tauri-apps/plugin-dialog';
-  import { homeDir } from '@tauri-apps/api/path';
   import * as m from '$lib/paraglide/messages';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { commands, type Scale, type Category } from '$lib/bindings';
-  import ImageCropDialog from '$lib/components/model-details/ImageCropDialog.svelte';
+  import ImageEditor from '$lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from '$lib/components/model-details/RailwayModelCardHeader.svelte';
-  import RailwayModelImagePanel from '$lib/components/model-details/RailwayModelImagePanel.svelte';
   import RailwayModelTabsContainer from '$lib/components/model-details/RailwayModelTabsContainer.svelte';
 
   interface RailwayModelCardProps {
@@ -60,18 +53,6 @@
   // ─────────────────────────────────────────────────────────────────────────
   // State
   // ─────────────────────────────────────────────────────────────────────────
-
-  // Crop dialog state — drop path
-  let pendingDropFile = $state<File | null>(null);
-  let dropBlobUrl = $state<string | null>(null);
-
-  // Crop dialog state — browse path
-  let pendingBrowsePath = $state<string | null>(null);
-
-  let confirmingImageDelete = $state(false);
-
-  // Incremented after each successful upload to bust the browser image cache
-  let imageVersion = $state(0);
 
   interface ModelOverrides {
     scale?: string;
@@ -194,44 +175,18 @@
   // Image handling
   // ─────────────────────────────────────────────────────────────────────────
 
-  async function handleBrowseImage() {
-    try {
-      const selected = await open({
-        multiple: false,
-        defaultPath: await homeDir().catch(() => undefined),
-        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
-      });
-      if (selected && typeof selected === 'string') {
-        pendingBrowsePath = selected;
-      }
-    } catch (err) {
-      console.error('File selection error:', err);
-      onError?.(m.upload_error_unknown());
+  async function uploadImage(fileName: string, fileData: number[]) {
+    await commands.uploadModelImageBytes({ modelId: model.id, fileName, fileData });
+  }
+
+  async function deleteImage() {
+    await commands.deleteModelImage({ modelId: model.id });
+  }
+
+  async function handleImageChanged(change: 'saved' | 'deleted') {
+    if (change === 'saved') {
+      onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
     }
-  }
-
-  function handleImageDropped(file: File, blobUrl: string) {
-    pendingDropFile = file;
-    dropBlobUrl = blobUrl;
-  }
-
-  function handleImageSaved() {
-    clearCachedImage(model.id);
-    imageVersion++;
-    onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
-    void onModelUpdated?.();
-  }
-
-  async function handleDeleteImage() {
-    try {
-      await commands.deleteModelImage({ modelId: model.id });
-    } catch (err) {
-      console.error('Image deletion failed:', err);
-      toaster.error(m.delete_image_error());
-      return;
-    }
-    clearCachedImage(model.id);
-    toaster.success(m.image_deleted());
     await onModelUpdated?.();
   }
 
@@ -352,13 +307,15 @@
 <div
   class="railway-model-card @container space-y-4 rounded-lg border border-border bg-card p-4 {className}"
 >
-  <RailwayModelImagePanel
-    {model}
+  <ImageEditor
+    id={model.id}
+    imagePath={model.image_path ?? null}
+    alt="{model.manufacturer} {model.product_code}"
+    label={m.railway_model_image_alt()}
     {editable}
-    {imageVersion}
-    onBrowseImage={editable ? handleBrowseImage : undefined}
-    onImageDropped={editable ? handleImageDropped : undefined}
-    onDeleteImage={editable ? () => (confirmingImageDelete = true) : undefined}
+    onSave={uploadImage}
+    onDelete={deleteImage}
+    onChanged={handleImageChanged}
     {onError}
   />
 
@@ -433,59 +390,4 @@
       {modelFacts}
     />
   </div>
-
-  <AlertDialog.Root bind:open={confirmingImageDelete}>
-    <AlertDialog.Content>
-      <AlertDialog.Header>
-        <AlertDialog.Title>{m.confirm_delete_image_title()}</AlertDialog.Title>
-        <AlertDialog.Description>
-          {m.confirm_delete_image_description()}
-        </AlertDialog.Description>
-      </AlertDialog.Header>
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
-        <AlertDialog.Action
-          onclick={() => {
-            confirmingImageDelete = false;
-            void handleDeleteImage();
-          }}
-        >
-          {m.delete_image()}
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
-
-  <!-- ═══ Crop dialogs ════════════════════════════════════════════════════ -->
-  <!-- Crop dialog — drop path -->
-  <ImageCropDialog
-    open={pendingDropFile !== null}
-    imageSrc={dropBlobUrl ?? ''}
-    fileName={pendingDropFile?.name ?? 'image.jpg'}
-    modelId={model.id}
-    onSaveSuccess={() => {
-      pendingDropFile = null;
-      dropBlobUrl = null;
-      handleImageSaved();
-    }}
-    onCancel={() => {
-      pendingDropFile = null;
-      dropBlobUrl = null;
-    }}
-  />
-
-  <!-- Crop dialog — browse path -->
-  <ImageCropDialog
-    open={pendingBrowsePath !== null}
-    imageSrc={pendingBrowsePath ? convertFileSrc(pendingBrowsePath) : ''}
-    fileName={pendingBrowsePath ? (pendingBrowsePath.split('/').pop() ?? 'image.jpg') : 'image.jpg'}
-    modelId={model.id}
-    onSaveSuccess={() => {
-      pendingBrowsePath = null;
-      handleImageSaved();
-    }}
-    onCancel={() => {
-      pendingBrowsePath = null;
-    }}
-  />
 </div>

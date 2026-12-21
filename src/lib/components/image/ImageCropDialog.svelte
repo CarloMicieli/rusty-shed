@@ -2,7 +2,6 @@
   import { browser } from '$app/environment';
   import type Cropper from 'cropperjs';
   // NO CSS import — v2 uses Shadow DOM styles built-in
-  import { commands } from '$lib/bindings';
   import { Button } from '$lib/components/ui/button';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
   import Loader2 from '@lucide/svelte/icons/loader-2';
@@ -25,30 +24,27 @@
     crop_rotate_left,
     crop_rotate_right,
     crop_reset,
+    upload_error_corrupted,
+    upload_error_unknown,
     uploading
   } from '$lib/paraglide/messages.js';
-  import type { RailwayModelId } from '$lib/bindings';
+  import { getErrorMessage, normalizeError } from '$lib/services';
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
   let _cropperCtor: (new (image: HTMLImageElement) => Cropper) | null = null;
 
   interface Props {
-    open: boolean;
     imageSrc: string;
     fileName: string;
-    modelId: RailwayModelId;
-    onSaveSuccess?: () => void;
-    onCancel?: () => void;
+    /** Tells what the image belongs to */
+    label: string;
+    /** Rejects when the image could not be stored */
+    onSave: (fileName: string, fileData: number[]) => Promise<void>;
+    onSaved: () => void;
+    onCancel: () => void;
   }
 
-  let {
-    open = $bindable(),
-    imageSrc,
-    fileName,
-    modelId,
-    onSaveSuccess,
-    onCancel
-  }: Props = $props();
+  const { imageSrc, fileName, label, onSave, onSaved, onCancel }: Props = $props();
 
   let imageEl = $state<HTMLImageElement | null>(null);
   let cropperInstance: Cropper | null = null;
@@ -109,7 +105,7 @@
         }
       } catch (err: unknown) {
         if (!stale) {
-          saveError = 'Failed to load image for cropping. Check the file format.';
+          saveError = upload_error_corrupted();
           console.error('[ImageCropDialog] CropperJS $ready() failed:', err);
         }
       }
@@ -140,16 +136,8 @@
     cropperInstance?.getCropperImage()?.$scale(-1, 1);
   }
 
-  function handleClose() {
-    if (imageSrc.startsWith('blob:')) {
-      URL.revokeObjectURL(imageSrc);
-    }
-    open = false;
-  }
-
   function handleCancel() {
-    onCancel?.();
-    handleClose();
+    if (!isSaving) onCancel();
   }
 
   async function handleConfirm() {
@@ -180,43 +168,19 @@
       });
 
       const normalizedFileName = fileName.replace(/\.[^.]+$/, '.jpg');
-      await commands.uploadModelImageBytes({
-        modelId,
-        fileName: normalizedFileName,
-        fileData
-      });
-
-      onSaveSuccess?.();
-      handleClose();
+      await onSave(normalizedFileName, fileData);
     } catch (err) {
-      if (err !== null && typeof err === 'object') {
-        if ('BusinessRule' in err) saveError = err.BusinessRule as string;
-        else if ('NotFound' in err) saveError = err.NotFound as string;
-        else if ('Unknown' in err) saveError = (err.Unknown as { message: string }).message;
-        else if ('DatabaseError' in err) saveError = err.DatabaseError as string;
-        else if ('ValidationError' in err) {
-          const allErrors = Object.values(
-            err.ValidationError as Record<string, Array<{ message?: string }>>
-          ).flat();
-          saveError = allErrors[0]?.message ?? 'Validation error';
-        } else if ('Conflict' in err) saveError = err.Conflict as string;
-        else if ('PermissionDenied' in err) saveError = err.PermissionDenied as string;
-        else saveError = 'Upload failed';
-      } else {
-        saveError = err instanceof Error ? err.message : 'Upload failed';
-      }
+      console.error('[ImageCropDialog] Failed to save the image:', err);
+      saveError = `${upload_error_unknown()}: ${getErrorMessage(normalizeError(err))}`;
+      return;
     } finally {
       isSaving = false;
     }
+    onSaved();
   }
 </script>
 
-<Dialog
-  bind:open
-  onOpenChange={(o) => {
-    if (!o) handleCancel();
-  }}
->
+<Dialog bind:open={() => true, (next) => !next && handleCancel()}>
   <DialogContent class="max-w-5xl gap-3">
     <DialogHeader>
       <DialogTitle>{crop_dialog_title()}</DialogTitle>
@@ -300,8 +264,8 @@
       </Button>
     </div>
 
-    <!-- Model ID metadata -->
-    <p class="font-mono text-xs text-zinc-600">{modelId}</p>
+    <!-- What the image belongs to -->
+    <p class="font-mono text-xs text-zinc-600">{label}</p>
 
     {#if saveError}
       <p class="text-sm text-destructive">{saveError}</p>

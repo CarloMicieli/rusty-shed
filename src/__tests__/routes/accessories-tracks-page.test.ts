@@ -6,6 +6,9 @@ const commands = vi.hoisted(() => ({
   getTrackInventory: vi.fn(),
   getTrackProducts: vi.fn(),
   getSellers: vi.fn(),
+  getProductImage: vi.fn(),
+  uploadProductImageBytes: vi.fn(),
+  deleteProductImage: vi.fn(),
   getManufacturers: vi.fn(),
   createTrackProduct: vi.fn(),
   addTrackPurchase: vi.fn(),
@@ -19,6 +22,34 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('$lib/bindings', () => ({ commands }));
 vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
+}));
+vi.mock('@tauri-apps/plugin-dialog', () => ({
+  open: vi.fn(() => Promise.resolve('/a/photo.png'))
+}));
+vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn(() => Promise.resolve('/home')) }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (path: string) => path
+}));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+vi.mock('cropperjs', () => {
+  const selection = {
+    $center: () => {},
+    $toCanvas: () =>
+      Promise.resolve({ toBlob: (done: BlobCallback) => done(new Blob([new Uint8Array([7])])) })
+  };
+  const image = { $ready: () => Promise.resolve(), $center: () => {} };
+  return {
+    default: class {
+      getCropperCanvas = () => null;
+      getCropperSelection = () => selection;
+      getCropperImage = () => image;
+      destroy = () => {};
+    }
+  };
+});
 vi.mock('$lib/features/track-inventory', async () => {
   const { TrackInventoryService } =
     await import('$lib/features/track-inventory/services/TrackInventoryService.svelte');
@@ -64,6 +95,9 @@ async function chooseAction(menu: string | RegExp, action: string) {
 describe('routes/accessories/tracks/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    commands.getProductImage.mockResolvedValue(null);
+    commands.uploadProductImageBytes.mockResolvedValue(null);
+    commands.deleteProductImage.mockResolvedValue(null);
     commands.getTrackInventories.mockResolvedValue([
       listItem('main', 'Main layout'),
       listItem('yard', 'Yard')
@@ -282,5 +316,67 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await waitFor(() =>
       expect(toaster.error).toHaveBeenCalledWith({ title: 'Failed to delete purchase' })
     );
+  });
+
+  describe('the image in the details', () => {
+    async function openDetails() {
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Straight 42410' }));
+      return within(await screen.findByRole('dialog', { name: 'Straight 42410' }));
+    }
+
+    it('adds a cropped image and shows it', async () => {
+      const details = await openDetails();
+      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await fireEvent.click(confirm);
+
+      expect(await details.findByRole('button', { name: 'Change Image' })).toBeInTheDocument();
+      expect(commands.uploadProductImageBytes).toHaveBeenCalledExactlyOnceWith({
+        owner: { type: 'track', id: 'trn:track:42410' },
+        fileName: 'photo.jpg',
+        fileData: [7]
+      });
+      expect(screen.queryByRole('dialog', { name: 'Crop Image' })).not.toBeInTheDocument();
+    });
+
+    it('asks before it deletes the image', async () => {
+      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      const details = await openDetails();
+      await fireEvent.click(await details.findByRole('button', { name: 'Delete Image' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      expect(commands.deleteProductImage).not.toHaveBeenCalled();
+      await fireEvent.click(dialog.getByRole('button', { name: 'Delete Image' }));
+
+      expect(await details.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+      expect(commands.deleteProductImage).toHaveBeenCalledExactlyOnceWith({
+        type: 'track',
+        id: 'trn:track:42410'
+      });
+    });
+
+    it('closes only the crop dialog on Escape', async () => {
+      const details = await openDetails();
+      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      const crop = await screen.findByRole('dialog', { name: 'Crop Image' });
+      await fireEvent.keyDown(crop, { key: 'Escape' });
+      await waitFor(() => expect(crop).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog', { name: 'Straight 42410' })).toBeInTheDocument();
+    });
+  });
+
+  it('shows the facts and the purchases of one track in its details', async () => {
+    await renderPage();
+    await chooseAction('More actions: Straight 42425', 'Show details');
+    const details = within(await screen.findByRole('dialog', { name: 'Straight 42425' }));
+    expect(details.getByText('Need').nextElementSibling).toHaveTextContent('10');
+    expect(details.getAllByRole('time').map((time) => time.getAttribute('datetime'))).toEqual([
+      '2026-03-01'
+    ]);
+
+    await fireEvent.click(details.getByRole('button', { name: 'Edit quantities' }));
+    expect(await screen.findByLabelText('Have')).toHaveValue(2);
   });
 });

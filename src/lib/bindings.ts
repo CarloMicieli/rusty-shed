@@ -755,6 +755,12 @@ export const commands = {
 	 */
 	deleteModelImage: (args: DeleteModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_model_image", { args }, options),
 	getImagePath: (id: string, category: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_image_path", { id, category }, options),
+	/** The path of the image of a track or scenery product, if it has one. */
+	getProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_product_image", { owner }, options),
+	/** Adds or replaces the image of a track or scenery product. */
+	uploadProductImageBytes: (args: UploadProductImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_product_image_bytes", { args }, options),
+	/** Deletes the image of a track or scenery product. */
+	deleteProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_product_image", { owner }, options),
 	/** Initialize settings on first run */
 	initializeSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("initialize_settings", undefined, options),
 	/** Get current user settings */
@@ -4663,6 +4669,14 @@ export type PreOrderInfo_Serialize = {
  */
 export type ProductCode = string;
 
+/**
+ *  An accessory product that can have one image.
+ *
+ *  Images are stored by id next to those of the railway models; the prefixes
+ *  of the ids keep them apart.
+ */
+export type ProductImageOwner = { type: "track"; id: TrackId } | { type: "scenery"; id: SceneryId };
+
 /**  Prototypes grouped by railway company (for the search drawer). */
 export type PrototypeGroupView = PrototypeGroupView_Serialize | PrototypeGroupView_Deserialize;
 
@@ -7544,6 +7558,12 @@ export type UploadModelImageArgs = {
 /**  Arguments for uploading a model image from bytes */
 export type UploadModelImageBytesArgs = {
 	modelId: string,
+	fileName: string,
+	fileData: number[],
+};
+
+export type UploadProductImageBytesArgs = {
+	owner: ProductImageOwner,
 	fileName: string,
 	fileData: number[],
 };

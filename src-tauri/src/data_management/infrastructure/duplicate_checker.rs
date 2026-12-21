@@ -842,6 +842,7 @@ mod tests {
                 with_roadbed: false,
                 length: None,
                 radius: Some(360),
+                image: None,
             },
             TrackProductRecord {
                 track_id: "trn:track:r2".to_string(),
@@ -857,6 +858,7 @@ mod tests {
                 with_roadbed: false,
                 length: None,
                 radius: Some(420),
+                image: None,
             },
         ];
 

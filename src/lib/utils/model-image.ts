@@ -1,6 +1,7 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { commands } from '$lib/bindings';
-import { getCachedImage, setCachedImage } from '$lib/state/image-cache';
+import type { ProductImageOwner } from '$lib/bindings';
+import { getCachedImage, imageVersion, setCachedImage } from '$lib/state/image-cache';
 import { log } from '$lib/tauri-logger';
 
 const MIME_TYPES: Record<string, string> = {
@@ -10,27 +11,53 @@ const MIME_TYPES: Record<string, string> = {
   webp: 'image/webp'
 };
 
-/** Returns a blob URL for the model's photo, or null when it has none or it can't be read. */
-export async function loadModelImage(modelId: string): Promise<string | null> {
-  const cached = getCachedImage(modelId);
+async function loadImage(
+  id: string,
+  findPath: () => Promise<string | null>
+): Promise<string | null> {
+  const cached = getCachedImage(id);
   if (cached) return cached;
 
+  const version = imageVersion(id);
   try {
-    const image = await commands.getRailwayModelImage(modelId);
-    if (!image?.hasImage || !image.imagePath) return null;
+    const path = await findPath();
+    if (!path) return null;
 
-    const bytes = await readFile(image.imagePath);
-    const extension = image.imagePath.split('.').pop()?.toLowerCase() ?? '';
+    const bytes = await readFile(path);
+    const extension = path.split('.').pop()?.toLowerCase() ?? '';
     const type = MIME_TYPES[extension] ?? 'image/jpeg';
 
-    // Another caller may have finished first; keep a single URL per model
-    const existing = getCachedImage(modelId);
+    // Another caller may have finished first; keep a single URL per image
+    const existing = getCachedImage(id);
     if (existing) return existing;
     const url = URL.createObjectURL(new Blob([bytes], { type }));
-    setCachedImage(modelId, url);
+    // A photo replaced in the meantime must not come back from the cache
+    if (imageVersion(id) === version) setCachedImage(id, url);
     return url;
   } catch (error) {
-    log.warn(`Failed to load image for model ${modelId}: ${String(error)}`);
+    log.warn(`Failed to load the image of ${id}: ${String(error)}`);
     return null;
   }
+}
+
+/** Returns a blob URL for the model's photo, or null when it has none or it can't be read. */
+export function loadModelImage(modelId: string): Promise<string | null> {
+  return loadImage(modelId, async () => {
+    const image = await commands.getRailwayModelImage(modelId);
+    return image?.hasImage ? image.imagePath : null;
+  });
+}
+
+function loadProductImage(owner: ProductImageOwner): Promise<string | null> {
+  return loadImage(owner.id, () => commands.getProductImage(owner));
+}
+
+/** Returns a blob URL for the photo of a track product, if it has one. */
+export function loadTrackImage(id: string): Promise<string | null> {
+  return loadProductImage({ type: 'track', id });
+}
+
+/** Returns a blob URL for the photo of a scenery product, if it has one. */
+export function loadSceneryImage(id: string): Promise<string | null> {
+  return loadProductImage({ type: 'scenery', id });
 }

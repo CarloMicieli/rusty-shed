@@ -1,19 +1,24 @@
 <script lang="ts">
+  import Info from '@lucide/svelte/icons/info';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import TrainTrack from '@lucide/svelte/icons/train-track';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { TrackInventoryItemView } from '$lib/bindings';
   import ActionMenu from '$lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { loadTrackImage } from '$lib/utils/model-image';
   import { shortage, trackTitle, trackTypeLabel } from '../utils/track-items';
   import type { TrackGroup } from '../utils/track-items';
 
   interface Props {
     groups: TrackGroup[];
+    onShow: (item: TrackInventoryItemView) => void;
     onEdit: (item: TrackInventoryItemView) => void;
     onRemove: (item: TrackInventoryItemView) => void;
   }
 
-  const { groups, onEdit, onRemove }: Props = $props();
+  const { groups, onShow, onEdit, onRemove }: Props = $props();
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -53,16 +58,32 @@
           <tr class="hover:bg-muted/50">
             <!-- Long words may break, or they would push the table past a phone screen -->
             <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
-              <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
-              {#if product.description}
-                <span class="line-clamp-1 text-muted-foreground">
-                  {product.manufacturer_name}
-                  <span class="font-mono">{product.product_code}</span>
-                </span>
-              {/if}
-              <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
-                {trackTypeLabel(product.track_type)}
-              </span>
+              <div class="flex items-center gap-3">
+                <ModelThumbnail
+                  modelId={item.track_id}
+                  load={loadTrackImage}
+                  icon={TrainTrack}
+                  class="w-11 shrink-0 @md:w-16"
+                />
+                <div class="min-w-0">
+                  <button
+                    type="button"
+                    class="min-h-11 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                    onclick={() => onShow(item)}
+                  >
+                    <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
+                  </button>
+                  {#if product.description}
+                    <span class="line-clamp-1 text-muted-foreground">
+                      {product.manufacturer_name}
+                      <span class="font-mono">{product.product_code}</span>
+                    </span>
+                  {/if}
+                  <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
+                    {trackTypeLabel(product.track_type)}
+                  </span>
+                </div>
+              </div>
             </th>
             <td class="{cellClass} hidden @2xl:table-cell">{trackTypeLabel(product.track_type)}</td>
             <td class={cellClass}>
@@ -92,6 +113,7 @@
               <ActionMenu
                 label={`${m.track_inventory_actions()}: ${title}`}
                 actions={[
+                  { label: m.scenery_show_details(), icon: Info, onSelect: () => onShow(item) },
                   {
                     label: m.track_edit_quantities(),
                     icon: Pencil,

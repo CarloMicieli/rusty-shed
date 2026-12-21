@@ -209,7 +209,7 @@ mod tests {
 
         async fn find_image(
             &self,
-            _model_id: &crate::catalog::domain::railway_model::RailwayModelId,
+            _model_id: &str,
             _models_dir: &Path,
         ) -> Result<std::path::PathBuf, crate::media::domain::ImageError> {
             unimplemented!("Not needed for upload tests")

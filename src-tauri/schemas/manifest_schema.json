@@ -914,6 +914,11 @@
           "type": "integer",
           "minimum": 0,
           "description": "Radius in mm (for curved track)"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename in /images/ folder"
         }
       },
       "additionalProperties": false
@@ -1054,6 +1059,11 @@
         "deliveryDate": {
           "$ref": "#/$defs/DeliveryDate",
           "description": "When the manufacturer released the product"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filename in /images/ folder"
         }
       },
       "additionalProperties": false
