@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -119,6 +120,30 @@ pub struct LocalizedTextRecord {
     pub en: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub it: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub de: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fr: Option<String>,
+}
+
+impl LocalizedTextRecord {
+    /// The languages an archive can hold texts in.
+    pub const LANGUAGES: [Language; 4] = [
+        Language::English,
+        Language::Italian,
+        Language::German,
+        Language::French,
+    ];
+
+    /// Returns the text in the given language.
+    pub fn get(&self, language: Language) -> Option<&str> {
+        match language {
+            Language::English => self.en.as_deref(),
+            Language::Italian => self.it.as_deref(),
+            Language::German => self.de.as_deref(),
+            Language::French => self.fr.as_deref(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -319,8 +344,11 @@ pub struct TrackProductRecord {
     pub description: LocalizedTextRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<LocalizedTextRecord>,
-    pub track_type: String,
-    pub track_code: String,
+    /// Missing for pieces the app has no type for, such as crossings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track_code: Option<String>,
     pub with_roadbed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<i64>,

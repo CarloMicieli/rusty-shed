@@ -300,6 +300,15 @@ mod roundtrip {
     /// The archive is written to `test_exports/` (gitignored) with a UUID filename
     /// so concurrent test runs never collide.
     async fn build_archive(pool: &sqlx::SqlitePool, media_dir: &Path) -> std::path::PathBuf {
+        build_archive_with(pool, media_dir, &test_selection()).await
+    }
+
+    /// Run a full export of the selected entities and return the archive path.
+    async fn build_archive_with(
+        pool: &sqlx::SqlitePool,
+        media_dir: &Path,
+        selection: &ExportEntitySelection,
+    ) -> std::path::PathBuf {
         let test_exports = Path::new("test_exports");
         tokio::fs::create_dir_all(test_exports)
             .await
@@ -309,14 +318,9 @@ mod roundtrip {
         let mut unit_of_work = SqliteUnitOfWork::new(pool)
             .await
             .expect("create export unit of work");
-        export_to_archive(
-            &mut unit_of_work,
-            &archive_path,
-            media_dir,
-            &test_selection(),
-        )
-        .await
-        .expect("export_to_archive should succeed");
+        export_to_archive(&mut unit_of_work, &archive_path, media_dir, selection)
+            .await
+            .expect("export_to_archive should succeed");
         archive_path
     }
 
@@ -874,5 +878,96 @@ mod roundtrip {
             roster_count, 0,
             "roster entry must not exist (never inserted)"
         );
+    }
+
+    /// Tracks with texts in every language survive an export and import.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_track_inventory(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        for sql in [
+            "INSERT INTO track_products \
+             (id, track_id, manufacturer_id, product_code, track_type, track_code, with_roadbed, length_mm) \
+             VALUES ('tp-1', 'trn:track:test-manufacturer:24172', 'trn:manufacturer:test-manufacturer', \
+                     '24172', 'STRAIGHT', 'CODE_83', 1, 172)",
+            "INSERT INTO track_product_translations (track_id, language_code, description, details) VALUES \
+             ('trn:track:test-manufacturer:24172', 'en', 'Straight', 'With roadbed'), \
+             ('trn:track:test-manufacturer:24172', 'it', 'Binario', NULL), \
+             ('trn:track:test-manufacturer:24172', 'de', 'Gerade', NULL), \
+             ('trn:track:test-manufacturer:24172', 'fr', 'Droit', 'Avec ballast')",
+            // Only in German, so there is neither an English nor an Italian text
+            "INSERT INTO track_products \
+             (id, track_id, manufacturer_id, product_code, track_type, track_code) \
+             VALUES ('tp-2', 'trn:track:test-manufacturer:24224', 'trn:manufacturer:test-manufacturer', \
+                     '24224', 'CURVE', 'CODE_83')",
+            "INSERT INTO track_product_translations (track_id, language_code, description) VALUES \
+             ('trn:track:test-manufacturer:24224', 'de', 'Bogen')",
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description) VALUES \
+             ('trn:railway-model:test-manufacturer:test-001', 'de', 'Testlokomotive')",
+            "INSERT INTO track_inventories (id, name) VALUES ('trn:track-inventory:main', 'Main')",
+            "INSERT INTO track_inventory_items (inventory_id, track_id, quantity, required) VALUES \
+             ('trn:track-inventory:main', 'trn:track:test-manufacturer:24172', 1, 10)",
+            "INSERT INTO track_purchases \
+             (id, inventory_id, track_id, quantity, price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:track-purchase:1', 'trn:track-inventory:main', \
+                     'trn:track:test-manufacturer:24172', 1, 599, 'EUR', 'trn:seller:test-shop', '2025-01-10')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed tracks");
+        }
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let selection = ExportEntitySelection {
+            include_track_inventory: true,
+            ..test_selection()
+        };
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.track_products, 2);
+        assert_eq!(result.added.track_inventories, 1);
+        for sql in [
+            "SELECT track_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
+             FROM track_product_translations ORDER BY 1",
+            "SELECT railway_model_id || language_code || COALESCE(description, '-') \
+             FROM railway_model_translations ORDER BY 1",
+            "SELECT track_id || quantity || '/' || required FROM track_inventory_items ORDER BY 1",
+            "SELECT id || quantity || price_amount || price_currency || seller_id || purchase_date \
+             FROM track_purchases ORDER BY 1",
+        ] {
+            let before: Vec<String> = sqlx::query_scalar(sql).fetch_all(&pool).await.unwrap();
+            let after: Vec<String> = sqlx::query_scalar(sql)
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+            assert!(!before.is_empty());
+            assert_eq!(after, before, "{sql}");
+        }
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    /// The archive of a real installation, which holds all the seeded records, can be imported.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_accepts_seeded_records(pool: sqlx::SqlitePool) {
+        crate::core::infrastructure::db::Database::run_initial_seed(&pool)
+            .await
+            .expect("seed the database");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let selection = ExportEntitySelection {
+            include_track_inventory: true,
+            ..test_selection()
+        };
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        let products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM track_products")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(i64::from(result.added.track_products), products);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
     }
 }

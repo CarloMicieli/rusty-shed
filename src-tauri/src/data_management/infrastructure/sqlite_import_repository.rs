@@ -1,7 +1,7 @@
 use crate::data_management::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::data_management::domain::{
-    DataContainerDto, DataManagementError, ImageFailure, MaintenanceCardRecord, RailwayModelRecord,
-    RecordCounts,
+    DataContainerDto, DataManagementError, ImageFailure, LocalizedTextRecord,
+    MaintenanceCardRecord, RailwayModelRecord, RecordCounts,
 };
 use crate::data_management::infrastructure::ArchiveExtractor;
 use crate::data_management::infrastructure::DuplicateChecker;
@@ -638,15 +638,9 @@ impl SqliteImportRepository {
                 continue;
             }
 
-            for language_code in ["en", "it"] {
-                let description = match language_code {
-                    "en" => model.description.en.as_deref(),
-                    _ => model.description.it.as_deref(),
-                };
-                let details = model.details.as_ref().and_then(|d| match language_code {
-                    "en" => d.en.as_deref(),
-                    _ => d.it.as_deref(),
-                });
+            for language in LocalizedTextRecord::LANGUAGES {
+                let description = model.description.get(language);
+                let details = model.details.as_ref().and_then(|d| d.get(language));
 
                 if description.is_some() || details.is_some() {
                     sqlx::query(
@@ -655,7 +649,7 @@ impl SqliteImportRepository {
                          VALUES (?, ?, ?, ?)",
                     )
                     .bind(&model.id)
-                    .bind(language_code)
+                    .bind(language.to_string())
                     .bind(description)
                     .bind(details)
                     .execute(&mut **tx)
@@ -785,15 +779,9 @@ impl SqliteImportRepository {
             .await
             .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
 
-            for language_code in ["en", "it"] {
-                let description = match language_code {
-                    "en" => product.description.en.as_deref(),
-                    _ => product.description.it.as_deref(),
-                };
-                let details = product.details.as_ref().and_then(|d| match language_code {
-                    "en" => d.en.as_deref(),
-                    _ => d.it.as_deref(),
-                });
+            for language in LocalizedTextRecord::LANGUAGES {
+                let description = product.description.get(language);
+                let details = product.details.as_ref().and_then(|d| d.get(language));
 
                 if description.is_some() || details.is_some() {
                     sqlx::query(
@@ -802,7 +790,7 @@ impl SqliteImportRepository {
                          VALUES (?, ?, ?, ?)",
                     )
                     .bind(&product.track_id)
-                    .bind(language_code)
+                    .bind(language.to_string())
                     .bind(description)
                     .bind(details)
                     .execute(&mut **tx)
@@ -1697,7 +1685,7 @@ mod tests {
             product_code: "SUM-001".to_string(),
             description: LocalizedTextRecord {
                 en: Some("Summary model".to_string()),
-                it: None,
+                ..Default::default()
             },
             scale: "H0".to_string(),
             epoch: "VI".to_string(),
@@ -1780,7 +1768,7 @@ mod tests {
             product_code: "T-001".to_string(),
             description: LocalizedTextRecord {
                 en: Some("Duplicate model payload".to_string()),
-                it: None,
+                ..Default::default()
             },
             scale: "H0".to_string(),
             epoch: "VI".to_string(),
@@ -1855,11 +1843,11 @@ mod tests {
                 product_code: "TR-001".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("Straight track".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "STRAIGHT".to_string(),
-                track_code: "ST".to_string(),
+                track_type: Some("STRAIGHT".to_string()),
+                track_code: Some("ST".to_string()),
                 with_roadbed: false,
                 length: Some(230),
                 radius: None,
@@ -2014,6 +2002,7 @@ mod tests {
             description: LocalizedTextRecord {
                 en: Some("E2E model".to_string()),
                 it: Some("Modello E2E".to_string()),
+                ..Default::default()
             },
             scale: "H0".to_string(),
             epoch: "V".to_string(),
@@ -2022,6 +2011,7 @@ mod tests {
             details: Some(LocalizedTextRecord {
                 en: Some("English details".to_string()),
                 it: Some("Dettagli italiani".to_string()),
+                ..Default::default()
             }),
             delivery_date: Some("2025-Q1".to_string()),
             availability_status: Some("AVAILABLE".to_string()),
@@ -2113,11 +2103,11 @@ mod tests {
                 product_code: "TR-E2E-001".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("Track segment".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "STRAIGHT".to_string(),
-                track_code: "ST".to_string(),
+                track_type: Some("STRAIGHT".to_string()),
+                track_code: Some("ST".to_string()),
                 with_roadbed: true,
                 length: Some(231),
                 radius: None,

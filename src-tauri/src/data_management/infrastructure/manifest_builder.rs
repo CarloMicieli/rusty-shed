@@ -160,6 +160,25 @@ where
         .unwrap_or(Value::Null)
 }
 
+/// Collect the `description` and `details` of translation rows by language.
+fn localized_texts(rows: &[sqlx::sqlite::SqliteRow]) -> (Map<String, Value>, Map<String, Value>) {
+    let mut description = Map::new();
+    let mut details = Map::new();
+    for row in rows {
+        let Ok(language) = row.try_get::<String, _>("language_code") else {
+            continue;
+        };
+        for (column, texts) in [("description", &mut description), ("details", &mut details)] {
+            if let Some(text) = row.try_get::<Option<String>, _>(column).ok().flatten()
+                && !text.is_empty()
+            {
+                texts.insert(language.clone(), Value::String(text));
+            }
+        }
+    }
+    (description, details)
+}
+
 /// Build a seller JSON value from a database row.
 ///
 /// Centralises the field mapping so both the explicit-sellers export and the
@@ -396,27 +415,7 @@ async fn export_railway_models_if_needed(
         .fetch_all(pool)
         .await
         .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-
-        let mut description = Map::new();
-        let mut details = Map::new();
-        for tr in &translation_rows {
-            let language = tr
-                .try_get::<String, _>("language_code")
-                .unwrap_or_else(|_| "en".to_string());
-            if language != "en" && language != "it" {
-                continue;
-            }
-            if let Some(text) = tr
-                .try_get::<Option<String>, _>("description")
-                .ok()
-                .flatten()
-            {
-                description.insert(language.clone(), Value::String(text));
-            }
-            if let Some(text) = tr.try_get::<Option<String>, _>("details").ok().flatten() {
-                details.insert(language, Value::String(text));
-            }
-        }
+        let (mut description, details) = localized_texts(&translation_rows);
         if !description.contains_key("en") {
             description.insert("en".to_string(), Value::String(product_code.clone()));
         }
@@ -722,14 +721,6 @@ async fn export_track_inventory_if_needed(
 
     let tp_rows = sqlx::query(
         "SELECT track_id, manufacturer_id, product_code, \
-            (SELECT description FROM track_product_translations t \
-             WHERE t.track_id = track_products.track_id AND t.language_code = 'en' LIMIT 1) AS description_en, \
-            (SELECT description FROM track_product_translations t \
-             WHERE t.track_id = track_products.track_id AND t.language_code = 'it' LIMIT 1) AS description_it, \
-            (SELECT details FROM track_product_translations t \
-             WHERE t.track_id = track_products.track_id AND t.language_code = 'en' LIMIT 1) AS details_en, \
-            (SELECT details FROM track_product_translations t \
-             WHERE t.track_id = track_products.track_id AND t.language_code = 'it' LIMIT 1) AS details_it, \
                 track_type, track_code, with_roadbed, length_mm, radius_mm \
          FROM track_products ORDER BY track_id",
     )
@@ -737,29 +728,38 @@ async fn export_track_inventory_if_needed(
     .await
     .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
 
-    let track_products: Vec<Value> = tp_rows
-        .iter()
-        .map(|row| {
-            strip_null_fields(json!({
-                "trackId": row.try_get::<String, _>("track_id").ok(),
-                "manufacturerId": row.try_get::<String, _>("manufacturer_id").ok(),
-                "productCode": row.try_get::<String, _>("product_code").ok(),
-                "description": {
-                    "en": row.try_get::<Option<String>, _>("description_en").ok().flatten(),
-                    "it": row.try_get::<Option<String>, _>("description_it").ok().flatten(),
-                },
-                "details": {
-                    "en": row.try_get::<Option<String>, _>("details_en").ok().flatten(),
-                    "it": row.try_get::<Option<String>, _>("details_it").ok().flatten(),
-                },
-                "trackType": row.try_get::<String, _>("track_type").ok(),
-                "trackCode": row.try_get::<String, _>("track_code").ok(),
-                "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
-                "length": row.try_get::<Option<i64>, _>("length_mm").ok().flatten(),
-                "radius": row.try_get::<Option<i64>, _>("radius_mm").ok().flatten(),
-            }))
-        })
-        .collect();
+    let mut track_products: Vec<Value> = Vec::with_capacity(tp_rows.len());
+    for row in &tp_rows {
+        let track_id: String = row
+            .try_get("track_id")
+            .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+        let product_code: String = row.try_get("product_code").unwrap_or_default();
+        let translation_rows = sqlx::query(
+            "SELECT language_code, description, details \
+             FROM track_product_translations WHERE track_id = ?",
+        )
+        .bind(&track_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+        let (mut description, details) = localized_texts(&translation_rows);
+        if description.is_empty() {
+            description.insert("en".to_string(), Value::String(product_code.clone()));
+        }
+
+        track_products.push(strip_null_fields(json!({
+            "trackId": track_id,
+            "manufacturerId": row.try_get::<String, _>("manufacturer_id").ok(),
+            "productCode": product_code,
+            "description": description,
+            "details": if details.is_empty() { Value::Null } else { Value::Object(details) },
+            "trackType": row.try_get::<Option<String>, _>("track_type").ok().flatten(),
+            "trackCode": row.try_get::<Option<String>, _>("track_code").ok().flatten(),
+            "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
+            "length": row.try_get::<Option<i64>, _>("length_mm").ok().flatten(),
+            "radius": row.try_get::<Option<i64>, _>("radius_mm").ok().flatten(),
+        })));
+    }
     data["trackProducts"] = json!(track_products);
 
     let inv_rows = sqlx::query("SELECT id, name, description FROM track_inventories ORDER BY id")

@@ -786,11 +786,11 @@ mod tests {
                 product_code: "R1".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("R1 Curve".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "CURVE".to_string(),
-                track_code: "CODE_100".to_string(),
+                track_type: Some("CURVE".to_string()),
+                track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
                 radius: Some(360),
@@ -801,11 +801,11 @@ mod tests {
                 product_code: "R2".to_string(),
                 description: LocalizedTextRecord {
                     en: Some("R2 Curve".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 details: None,
-                track_type: "CURVE".to_string(),
-                track_code: "CODE_100".to_string(),
+                track_type: Some("CURVE".to_string()),
+                track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
                 radius: Some(420),

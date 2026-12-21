@@ -1,11 +1,11 @@
 use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerUowExt};
 use crate::core::domain::domain_error::DomainError;
 
-/// Use case that merges two manufacturers by relinking models and removing the source.
+/// Use case that merges two manufacturers by relinking products and removing the source.
 pub struct MergeManufacturers;
 
 impl MergeManufacturers {
-    /// Merges `source_id` into `target_id` and returns the number of relinked models.
+    /// Merges `source_id` into `target_id` and returns the number of relinked products.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
@@ -49,9 +49,7 @@ impl MergeManufacturers {
             ));
         }
 
-        let relinked_count = repository
-            .relink_railway_models(source_id, target_id)
-            .await?;
+        let relinked_count = repository.relink_products(source_id, target_id).await?;
 
         let deleted = repository.delete_by_id(source_id).await?;
 
@@ -109,7 +107,7 @@ mod tests {
 
         let source_id_for_relink = source_id.clone();
         let target_id_for_relink = target_id.clone();
-        mock.expect_relink_railway_models()
+        mock.expect_relink_products()
             .with(eq(source_id_for_relink), eq(target_id_for_relink))
             .returning(|_, _| Ok(3));
 
@@ -192,7 +190,7 @@ mod tests {
 
         let source_id_for_relink = source_id.clone();
         let target_id_for_relink = target_id.clone();
-        mock.expect_relink_railway_models()
+        mock.expect_relink_products()
             .with(eq(source_id_for_relink), eq(target_id_for_relink))
             .returning(|_, _| Ok(0));
 

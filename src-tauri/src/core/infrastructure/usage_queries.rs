@@ -1,14 +1,17 @@
 /// Shared usage-count helpers for entity-management flows.
-/// Counts how many railway models currently reference a given manufacturer.
+/// Counts how many products currently reference a given manufacturer.
 pub async fn manufacturer_usage_count(
     executor: &mut sqlx::SqliteConnection,
     manufacturer_id: &str,
 ) -> sqlx::Result<i64> {
     sqlx::query_scalar::<_, i64>(
         r#"
-        SELECT COUNT(*)
-        FROM railway_models
-        WHERE manufacturer_id = ?1
+        SELECT
+            (
+                SELECT COUNT(*) FROM railway_models WHERE manufacturer_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM track_products WHERE manufacturer_id = ?1
+            )
         "#,
     )
     .bind(manufacturer_id)
@@ -28,6 +31,8 @@ pub async fn canonical_party_usage_count(
                 SELECT COUNT(*) FROM purchase_infos WHERE seller_id = ?1
             ) + (
                 SELECT COUNT(*) FROM purchase_infos WHERE buyer_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM track_purchases WHERE seller_id = ?1
             )
         "#,
     )

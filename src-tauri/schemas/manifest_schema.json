@@ -290,7 +290,9 @@
       "description": "Localized text values keyed by language code",
       "properties": {
         "en": { "type": "string", "minLength": 1, "description": "English text" },
-        "it": { "type": "string", "minLength": 1, "description": "Italian text" }
+        "it": { "type": "string", "minLength": 1, "description": "Italian text" },
+        "de": { "type": "string", "minLength": 1, "description": "German text" },
+        "fr": { "type": "string", "minLength": 1, "description": "French text" }
       },
       "additionalProperties": false,
       "minProperties": 1
@@ -837,15 +839,7 @@
     },
     "TrackProduct": {
       "type": "object",
-      "required": [
-        "trackId",
-        "manufacturerId",
-        "productCode",
-        "description",
-        "trackType",
-        "trackCode",
-        "withRoadbed"
-      ],
+      "required": ["trackId", "manufacturerId", "productCode", "description", "withRoadbed"],
       "properties": {
         "trackId": {
           "$ref": "#/$defs/TrackId",
@@ -861,9 +855,12 @@
           "description": "Manufacturer product code for the track piece"
         },
         "description": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/LocalizedText",
           "description": "Human-readable description of the track product"
+        },
+        "details": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Optional long details of the track product"
         },
         "trackType": {
           "type": "string",

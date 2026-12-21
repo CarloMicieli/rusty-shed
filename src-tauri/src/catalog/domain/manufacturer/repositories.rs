@@ -42,11 +42,11 @@ pub trait ManufacturerRepository: Send + Sync {
         id: &ManufacturerId,
     ) -> Result<Option<(String, bool)>, DomainError>;
 
-    /// Relinks all railway models currently referencing `source_id` so they
-    /// reference `target_id` instead.
+    /// Relinks every product (railway models and accessories) currently
+    /// referencing `source_id` so it references `target_id` instead.
     ///
     /// Returns the number of affected rows.
-    async fn relink_railway_models(
+    async fn relink_products(
         &mut self,
         source_id: &ManufacturerId,
         target_id: &ManufacturerId,
@@ -57,7 +57,7 @@ pub trait ManufacturerRepository: Send + Sync {
     /// Returns the number of deleted rows.
     async fn delete_by_id(&mut self, id: &ManufacturerId) -> Result<u64, DomainError>;
 
-    /// Returns the number of railway models that reference this manufacturer.
+    /// Returns the number of products that reference this manufacturer.
     ///
     /// Used to populate the `usage_count` field in the view DTO and to guard
     /// against deleting a manufacturer that is still in use.

@@ -328,7 +328,7 @@ mod tests {
                 product_code: format!("P{idx}"),
                 description: LocalizedTextRecord {
                     en: Some("desc".to_string()),
-                    it: None,
+                    ..Default::default()
                 },
                 scale: "HO".to_string(),
                 epoch: "IV".to_string(),
