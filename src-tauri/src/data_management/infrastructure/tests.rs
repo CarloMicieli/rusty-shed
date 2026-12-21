@@ -12,8 +12,11 @@
 mod roundtrip {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::data_management::application::execute_export::export_to_archive;
+    use crate::data_management::application::ports::ImportRepository;
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
-    use crate::data_management::domain::{ExportEntitySelection, ImportResult, ImportSession};
+    use crate::data_management::domain::{
+        DataContainerDto, ExportEntitySelection, ImportResult, ImportSession, RecordCounts,
+    };
     use crate::data_management::infrastructure::{
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
     };
@@ -548,14 +551,290 @@ mod roundtrip {
         assert_eq!(wishlist_item_count, 1, "wishlist item must roundtrip");
     }
 
+    /// Manufacturers and railway companies known here by name, under another id, are not
+    /// inserted: neither the preview nor the report may count them as new.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn records_known_by_name_are_counted_as_skipped(pool: sqlx::SqlitePool) {
+        for table in ["manufacturers", "railway_companies"] {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO {table} (id, name, status) VALUES ('local', 'Known Name', 'ACTIVE')"
+            )))
+            .execute(&pool)
+            .await
+            .expect("seed local record");
+        }
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [
+                { "id": "other", "name": "KNOWN NAME" },
+                { "id": "new", "name": "New Name" }
+            ],
+            "railwayCompanies": [
+                { "id": "other", "name": "KNOWN NAME" },
+                { "id": "new", "name": "New Name" }
+            ]
+        }))
+        .expect("valid data");
+
+        let repo = SqliteImportRepository::new(pool.clone());
+        let duplicates = repo.check_duplicates(&data).await.expect("check");
+        for dupes in [
+            &duplicates.manufacturer_dupes,
+            &duplicates.railway_company_dupes,
+        ] {
+            assert_eq!(dupes.duplicate_ids, ["other"]);
+            assert_eq!(dupes.new_ids, ["new"]);
+        }
+
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let result = repo
+            .persist(
+                &data,
+                &duplicates,
+                Path::new("unused.zip"),
+                media_dir.path(),
+            )
+            .await
+            .expect("persist");
+        assert_eq!(result.added.manufacturers, 1);
+        assert_eq!(result.skipped.manufacturers, 1);
+        assert_eq!(result.added.railway_companies, 1);
+        assert_eq!(result.skipped.railway_companies, 1);
+    }
+
+    async fn count(pool: &sqlx::SqlitePool, table: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+            .fetch_one(pool)
+            .await
+            .expect("count rows")
+    }
+
+    /// An item whose added date was edited after the export is still the same item: its
+    /// purchase must not be inserted again.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn reimport_after_date_edit_keeps_one_purchase(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        assert_eq!(count(&pool, "purchase_infos").await, 1);
+        sqlx::query("UPDATE collection_items SET added_date = '2024-03-03'")
+            .execute(&pool)
+            .await
+            .expect("edit added date");
+
+        let result = run_import(&pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.collection_items, 0);
+        assert_eq!(result.skipped.collection_items, 1);
+        assert_eq!(count(&pool, "purchase_infos").await, 1);
+    }
+
+    /// A manufacturer and a railway company known here under other ids: the imported records
+    /// must refer to the local ones.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_links_records_to_local_manufacturer_and_company(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let local = fresh_import_pool().await;
+        seed_local_names(&local).await;
+        let result = run_import(&local, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.manufacturers, 0);
+        assert_eq!(result.added.railway_models, 1);
+        assert_eq!(result.added.owned_rolling_stocks, 1);
+        assert_eq!(result.added.train_formations, 1);
+        let linked: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM railway_models m \
+             JOIN rolling_stocks r ON r.railway_model_id = m.id \
+             WHERE m.manufacturer_id = 'local-maker' AND r.railway_company_id = 'local-company'",
+        )
+        .fetch_one(&local)
+        .await
+        .expect("query links");
+        assert_eq!(linked, 1);
+    }
+
+    /// The model is known here too, under another id: it must not be duplicated, and the
+    /// items, owned rolling stocks, wishlists and image must follow it.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_links_items_to_local_model(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let image = "trn_railway-model_test-manufacturer_test-001.png";
+        std::fs::write(media_dir.path().join(image), b"FAKE_PNG_DATA").expect("write image");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let local = fresh_import_pool().await;
+        seed_local_names(&local).await;
+        for statement in [
+            "INSERT INTO railway_models \
+             (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
+             VALUES ('local:model', 'local-maker', 'TEST-001', 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
+            "INSERT INTO rolling_stocks \
+             (id, railway_model_id, category, railway_company_id, series_code) \
+             VALUES ('local-stock', 'local:model', 'LOCOMOTIVES', 'local-company', 'BR 101')",
+            "INSERT INTO prototypes \
+             (id, railway_company_id, series_code, specification_type, locomotive_type, \
+              is_motorized, is_custom) \
+             VALUES ('local-prototype', 'local-company', 'BR 101', 'LOCOMOTIVE', \
+                     'ELECTRIC_LOCOMOTIVE', 1, 1)",
+        ] {
+            sqlx::query(statement)
+                .execute(&local)
+                .await
+                .expect("seed local model");
+        }
+        let local_media = tempfile::tempdir().expect("local media tempdir");
+        let result = run_import(&local, &archive_path, local_media.path()).await;
+
+        assert_eq!(result.skipped.railway_models, 1);
+        assert_eq!(result.added.collection_items, 1);
+        assert_eq!(count(&local, "railway_models").await, 1);
+        assert_eq!(count(&local, "rolling_stocks").await, 1);
+        for (query, expected) in [
+            (
+                "SELECT railway_model_id FROM collection_items",
+                "local:model",
+            ),
+            ("SELECT railway_model_id FROM wishlist_items", "local:model"),
+            (
+                "SELECT rolling_stock_id FROM owned_rolling_stocks",
+                "local-stock",
+            ),
+            (
+                "SELECT prototype_id FROM formation_elements",
+                "local-prototype",
+            ),
+        ] {
+            let id: String = sqlx::query_scalar(query)
+                .fetch_one(&local)
+                .await
+                .expect("query link");
+            assert_eq!(id, expected, "{query}");
+        }
+        assert_eq!(result.images_imported, 1);
+        assert!(local_media.path().join("local_model.png").exists());
+    }
+
+    /// A formation category known here under another id: the imported formation must use it.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_links_formations_to_local_category(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let local = fresh_import_pool().await;
+        sqlx::query(
+            "INSERT INTO formation_categories (id, name, is_custom) \
+             VALUES ('local-category', 'Test Category', 1)",
+        )
+        .execute(&local)
+        .await
+        .expect("seed local category");
+        let result = run_import(&local, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.train_formations, 1);
+        let category: Option<String> =
+            sqlx::query_scalar("SELECT category_id FROM train_formations WHERE id = 'tf-test-001'")
+                .fetch_one(&local)
+                .await
+                .expect("query category");
+        assert_eq!(category.as_deref(), Some("local-category"));
+        let same_name: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM formation_categories WHERE name = 'Test Category'",
+        )
+        .fetch_one(&local)
+        .await
+        .expect("count categories");
+        assert_eq!(same_name, 1);
+    }
+
+    /// Track products and decoders of a manufacturer known under another id.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_links_tracks_and_decoders_to_local_records(pool: sqlx::SqlitePool) {
+        seed_local_names(&pool).await;
+        for statement in [
+            "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
+             VALUES ('t', 'local-track', 'local-maker', 'T1')",
+            "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, \
+              decoder_interface) \
+             VALUES ('local-decoder', 'local-maker', 'D1', 'MOBILE', 'DCC', 'NEM_652')",
+        ] {
+            sqlx::query(statement)
+                .execute(&pool)
+                .await
+                .expect("seed local product");
+        }
+        let track = |id: &str, code: &str| {
+            serde_json::json!({
+                "trackId": id, "manufacturerId": "other-maker", "productCode": code,
+                "description": { "en": "Track" }, "withRoadbed": false
+            })
+        };
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [{ "id": "other-maker", "name": "Test Manufacturer" }],
+            "trackProducts": [track("other-track", "T1"), track("new-track", "T2")],
+            "trackInventories": [{
+                "id": "inventory", "name": "Layout", "purchases": [],
+                "items": [
+                    { "trackId": "other-track", "quantity": 3, "required": 0 },
+                    { "trackId": "new-track", "quantity": 2, "required": 0 }
+                ]
+            }],
+            "decoders": [{
+                "id": "other-decoder", "manufacturerId": "other-maker", "productCode": "D1",
+                "decoderType": "MOBILE", "protocol": "DCC", "decoderInterface": "NEM_652"
+            }]
+        }))
+        .expect("valid data");
+
+        let repo = SqliteImportRepository::new(pool.clone());
+        let duplicates = repo.check_duplicates(&data).await.expect("check");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let result = repo
+            .persist(
+                &data,
+                &duplicates,
+                Path::new("unused.zip"),
+                media_dir.path(),
+            )
+            .await
+            .expect("persist");
+
+        assert_eq!(
+            (result.added.track_products, result.skipped.track_products),
+            (1, 1)
+        );
+        assert_eq!((result.added.decoders, result.skipped.decoders), (0, 1));
+        let quantity: i64 = sqlx::query_scalar(
+            "SELECT quantity FROM track_inventory_items WHERE track_id = 'local-track'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("query item");
+        assert_eq!(quantity, 3);
+    }
+
+    /// The manufacturer and railway company of `seed_pool`, under other ids.
+    async fn seed_local_names(pool: &sqlx::SqlitePool) {
+        for statement in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('local-maker', 'TEST Manufacturer', 'ACTIVE')",
+            "INSERT INTO railway_companies (id, name, status) \
+             VALUES ('local-company', 'TEST Railway', 'ACTIVE')",
+        ] {
+            sqlx::query(statement)
+                .execute(pool)
+                .await
+                .expect("seed local name");
+        }
+    }
+
     /// Importing the same archive twice must not create duplicates.
     ///
-    /// On the second import, all entities with explicit deduplication
-    /// (manufacturers, railway_models, collection_items, sellers) must be
-    /// counted as skipped, not added.
-    ///
-    /// Note: `railway_companies` uses `INSERT OR IGNORE` without a dedicated
-    /// deduplication phase, so its counter is excluded from the skipped assertions.
+    /// On the second import, every record
+    /// must be counted as skipped, not added.
     #[sqlx::test(migrations = "./migrations")]
     async fn second_import_skips_duplicates(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
@@ -585,8 +864,27 @@ mod roundtrip {
         assert_eq!(first.added.train_formations, 1);
         assert_eq!(first.added.wishlists, 1);
 
+        assert!(first.added.railway_companies > 0);
+        assert!(first.added.owned_rolling_stocks > 0);
+
         // Second import of the same archive into the same pool
         let second = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
+
+        let counts =
+            |counts: &RecordCounts| serde_json::to_value(counts).expect("counts serialize");
+        assert_eq!(
+            counts(&second.added),
+            counts(&RecordCounts::default()),
+            "a re-import adds nothing"
+        );
+        assert_eq!(
+            second.skipped.railway_companies,
+            first.added.railway_companies + first.skipped.railway_companies
+        );
+        assert_eq!(
+            second.skipped.owned_rolling_stocks,
+            first.added.owned_rolling_stocks + first.skipped.owned_rolling_stocks
+        );
 
         assert_eq!(
             second.added.manufacturers, 0,

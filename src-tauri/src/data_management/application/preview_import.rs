@@ -79,12 +79,12 @@ impl PreviewImportUseCase {
         // Calculate duplicate counts
         let duplicate_counts = RecordCounts {
             manufacturers: duplicates.manufacturer_dupes.duplicate_count() as u32,
-            railway_companies: 0, // Railway companies checked by name via unique index
+            railway_companies: duplicates.railway_company_dupes.duplicate_count() as u32,
             railway_models: duplicates.railway_model_dupes.duplicate_count() as u32,
             collection_items: duplicates.collection_item_dupes.duplicate_count() as u32,
-            owned_rolling_stocks: 0, // Owned rolling stocks deduplicated via INSERT OR IGNORE
+            owned_rolling_stocks: duplicates.owned_rolling_stock_dupes.duplicate_count() as u32,
             sellers: duplicates.seller_dupes.duplicate_count() as u32,
-            maintenance_cards: 0, // Maintenance cards are linked to collection items
+            maintenance_cards: duplicates.maintenance_card_dupes.duplicate_count() as u32,
             track_products: duplicates.track_product_dupes.duplicate_count() as u32,
             track_inventories: duplicates.track_inventory_dupes.duplicate_count() as u32,
             scenery_products: duplicates.scenery_product_dupes.duplicate_count() as u32,
@@ -100,12 +100,12 @@ impl PreviewImportUseCase {
         // Calculate new records
         let new_records = RecordCounts {
             manufacturers: duplicates.manufacturer_dupes.new_count() as u32,
-            railway_companies: manifest.data.railway_companies.len() as u32,
+            railway_companies: duplicates.railway_company_dupes.new_count() as u32,
             railway_models: duplicates.railway_model_dupes.new_count() as u32,
             collection_items: duplicates.collection_item_dupes.new_count() as u32,
-            owned_rolling_stocks: manifest.data.owned_rolling_stocks.len() as u32,
+            owned_rolling_stocks: duplicates.owned_rolling_stock_dupes.new_count() as u32,
             sellers: duplicates.seller_dupes.new_count() as u32,
-            maintenance_cards: manifest.data.maintenance_cards.len() as u32,
+            maintenance_cards: duplicates.maintenance_card_dupes.new_count() as u32,
             track_products: duplicates.track_product_dupes.new_count() as u32,
             track_inventories: duplicates.track_inventory_dupes.new_count() as u32,
             scenery_products: duplicates.scenery_product_dupes.new_count() as u32,
@@ -279,13 +279,16 @@ mod tests {
 
             Ok(AllDuplicates {
                 manufacturer_dupes: self.duplicates.manufacturer_dupes.clone(),
+                railway_company_dupes: self.duplicates.railway_company_dupes.clone(),
                 railway_model_dupes: self.duplicates.railway_model_dupes.clone(),
                 collection_item_dupes: self.duplicates.collection_item_dupes.clone(),
+                owned_rolling_stock_dupes: self.duplicates.owned_rolling_stock_dupes.clone(),
                 seller_dupes: self.duplicates.seller_dupes.clone(),
                 track_product_dupes: self.duplicates.track_product_dupes.clone(),
                 track_inventory_dupes: self.duplicates.track_inventory_dupes.clone(),
                 scenery_product_dupes: self.duplicates.scenery_product_dupes.clone(),
                 scenery_inventory_dupes: self.duplicates.scenery_inventory_dupes.clone(),
+                maintenance_card_dupes: self.duplicates.maintenance_card_dupes.clone(),
                 formation_category_dupes: self.duplicates.formation_category_dupes.clone(),
                 train_formation_dupes: self.duplicates.train_formation_dupes.clone(),
                 prototype_dupes: self.duplicates.prototype_dupes.clone(),
@@ -310,13 +313,16 @@ mod tests {
         let empty = DuplicateCheckResult::default();
         AllDuplicates {
             manufacturer_dupes: empty.clone(),
+            railway_company_dupes: empty.clone(),
             railway_model_dupes: empty.clone(),
             collection_item_dupes: empty.clone(),
+            owned_rolling_stock_dupes: empty.clone(),
             seller_dupes: empty.clone(),
             track_product_dupes: empty.clone(),
             track_inventory_dupes: empty.clone(),
             scenery_product_dupes: empty.clone(),
             scenery_inventory_dupes: empty.clone(),
+            maintenance_card_dupes: empty.clone(),
             formation_category_dupes: empty.clone(),
             train_formation_dupes: empty.clone(),
             prototype_dupes: empty.clone(),
@@ -548,8 +554,17 @@ mod tests {
 
     #[tokio::test]
     async fn test_execute_with_valid_manifest_returns_counts() {
+        let one_known_two_new = DuplicateCheckResult {
+            duplicate_ids: vec!["known".to_string()],
+            new_ids: vec!["new-1".to_string(), "new-2".to_string()],
+        };
         let repo = Arc::new(FakeImportRepository {
-            duplicates: empty_duplicates(),
+            duplicates: AllDuplicates {
+                railway_company_dupes: one_known_two_new.clone(),
+                owned_rolling_stock_dupes: one_known_two_new.clone(),
+                maintenance_card_dupes: one_known_two_new,
+                ..empty_duplicates()
+            },
             fail_duplicates: false,
         });
         let pkg_port = Arc::new(InfrastructurePackageManipulation);
@@ -590,5 +605,21 @@ mod tests {
         assert_eq!(preview.duplicate_records.collection_items, 0);
         assert_eq!(preview.new_records.railway_models, 0);
         assert_eq!(preview.new_records.collection_items, 0);
+        for (new, duplicate) in [
+            (
+                preview.new_records.railway_companies,
+                preview.duplicate_records.railway_companies,
+            ),
+            (
+                preview.new_records.owned_rolling_stocks,
+                preview.duplicate_records.owned_rolling_stocks,
+            ),
+            (
+                preview.new_records.maintenance_cards,
+                preview.duplicate_records.maintenance_cards,
+            ),
+        ] {
+            assert_eq!((new, duplicate), (2, 1));
+        }
     }
 }

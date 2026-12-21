@@ -68,13 +68,16 @@ mod tests {
         ) -> Result<AllDuplicates, DataManagementError> {
             Ok(AllDuplicates {
                 manufacturer_dupes: DuplicateCheckResult::default(),
+                railway_company_dupes: DuplicateCheckResult::default(),
                 railway_model_dupes: DuplicateCheckResult::default(),
                 collection_item_dupes: DuplicateCheckResult::default(),
+                owned_rolling_stock_dupes: DuplicateCheckResult::default(),
                 seller_dupes: DuplicateCheckResult::default(),
                 track_product_dupes: DuplicateCheckResult::default(),
                 track_inventory_dupes: DuplicateCheckResult::default(),
                 scenery_product_dupes: DuplicateCheckResult::default(),
                 scenery_inventory_dupes: DuplicateCheckResult::default(),
+                maintenance_card_dupes: DuplicateCheckResult::default(),
                 formation_category_dupes: DuplicateCheckResult::default(),
                 train_formation_dupes: DuplicateCheckResult::default(),
                 prototype_dupes: DuplicateCheckResult::default(),
