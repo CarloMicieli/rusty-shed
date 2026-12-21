@@ -1,8 +1,9 @@
 use crate::data_management::domain::{
     CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
-    FormationCategoryRecord, ManufacturerRecord, PrototypeRecord, RailwayModelRecord,
-    SceneryInventoryRecord, SceneryProductRecord, SellerRecord, TrackInventoryRecord,
-    TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    FormationCategoryRecord, MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord,
+    PrototypeRecord, RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord,
+    SceneryProductRecord, SellerRecord, TrackInventoryRecord, TrackProductRecord,
+    TrainFormationRecord, WishlistRecord,
 };
 use sqlx::SqlitePool;
 use std::collections::HashSet;
@@ -21,53 +22,95 @@ impl DuplicateChecker {
         Self { pool }
     }
 
-    /// Check for duplicate manufacturers by id.
-    ///
-    /// Returns which manufacturer IDs already exist in the database.
+    /// Check for manufacturers already present, by id or by name (unique ignoring case).
     pub async fn check_manufacturers(
         &self,
         manufacturers: &[ManufacturerRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if manufacturers.is_empty() {
-            return Ok(DuplicateCheckResult::default());
-        }
-
-        // Extract ids for lookup
-        let ids: Vec<String> = manufacturers.iter().map(|m| m.id.clone()).collect();
-
-        // Query existing manufacturers by id
-        let query = format!(
-            "SELECT id FROM manufacturers WHERE id IN ({})",
-            ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for id in &ids {
-            query_builder = query_builder.bind(id);
-        }
-
-        let existing_ids: HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        // Partition into duplicates and new records
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
+        let mut result = DuplicateCheckResult::default();
         for manufacturer in manufacturers {
-            if existing_ids.contains(&manufacturer.id) {
-                duplicate_ids.push(manufacturer.id.clone());
-            } else {
-                new_ids.push(manufacturer.id.clone());
-            }
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM manufacturers \
+                 WHERE id = ?1 OR LOWER(name) = LOWER(?2))",
+            )
+            .bind(&manufacturer.id)
+            .bind(&manufacturer.name)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(manufacturer.id.clone());
         }
+        Ok(result)
+    }
 
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+    /// Check for railway companies already present, by id or by name (unique ignoring case).
+    pub async fn check_railway_companies(
+        &self,
+        railway_companies: &[RailwayCompanyRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for company in railway_companies {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM railway_companies \
+                 WHERE id = ?1 OR LOWER(name) = LOWER(?2))",
+            )
+            .bind(&company.id)
+            .bind(&company.name)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(company.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for owned rolling stocks already present, by id.
+    pub async fn check_owned_rolling_stocks(
+        &self,
+        owned_rolling_stocks: &[OwnedRollingStockRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for owned in owned_rolling_stocks {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM owned_rolling_stocks WHERE id = ?)",
+            )
+            .bind(&owned.id)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(owned.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for maintenance cards already present, by id.
+    pub async fn check_maintenance_cards(
+        &self,
+        maintenance_cards: &[MaintenanceCardRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for card in maintenance_cards {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM maintenance_cards WHERE id = ?)")
+                    .bind(&card.id)
+                    .fetch_one(&self.pool)
+                    .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(card.id.clone());
+        }
+        Ok(result)
     }
 
     /// Check for duplicate railway models by manufacturer_id + product_code.
@@ -129,63 +172,31 @@ impl DuplicateChecker {
         })
     }
 
-    /// Check for duplicate collection items by railway_model_id + added_date.
+    /// Check for collection items already present, by id or by railway model and added date.
     ///
-    /// Uses a single batch query with composite key concatenation to avoid
-    /// the N+1 query problem.
+    /// The id alone is enough: the added date may have been edited here since the export.
     pub async fn check_collection_items(
         &self,
         items: &[CollectionItemRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if items.is_empty() {
-            return Ok(DuplicateCheckResult::default());
-        }
-
-        // Build composite keys using added_date (matches the DB column used in the query).
-        // Separator '|' must not appear in valid railway_model_id or date values.
-        let composite_keys: Vec<String> = items
-            .iter()
-            .map(|item| format!("{}|{}", item.railway_model_id, item.added_date))
-            .collect();
-
-        let query = format!(
-            "SELECT (railway_model_id || '|' || added_date) \
-             FROM collection_items \
-             WHERE (railway_model_id || '|' || added_date) IN ({})",
-            composite_keys
-                .iter()
-                .map(|_| "?")
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for key in &composite_keys {
-            query_builder = query_builder.bind(key);
-        }
-
-        let existing_keys: HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
+        let mut result = DuplicateCheckResult::default();
         for item in items {
-            let key = format!("{}|{}", item.railway_model_id, item.added_date);
-            if existing_keys.contains(&key) {
-                duplicate_ids.push(item.id.clone());
-            } else {
-                new_ids.push(item.id.clone());
-            }
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM collection_items \
+                 WHERE id = ?1 OR (railway_model_id = ?2 AND added_date = ?3))",
+            )
+            .bind(&item.id)
+            .bind(&item.railway_model_id)
+            .bind(&item.added_date)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(item.id.clone());
         }
-
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+        Ok(result)
     }
 
     /// Check for duplicate sellers by id.
@@ -372,48 +383,27 @@ impl DuplicateChecker {
         })
     }
 
-    /// Check for duplicate formation categories by name (case-sensitive).
+    /// Check for formation categories already present, by id or by name (case-sensitive).
     pub async fn check_formation_categories(
         &self,
         categories: &[FormationCategoryRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if categories.is_empty() {
-            return Ok(DuplicateCheckResult::default());
+        let mut result = DuplicateCheckResult::default();
+        for category in categories {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM formation_categories WHERE id = ?1 OR name = ?2)",
+            )
+            .bind(&category.id)
+            .bind(&category.name)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(category.id.clone());
         }
-
-        let names: Vec<String> = categories.iter().map(|c| c.name.clone()).collect();
-
-        let query = format!(
-            "SELECT name FROM formation_categories WHERE name IN ({})",
-            names.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for name in &names {
-            query_builder = query_builder.bind(name);
-        }
-
-        let existing_names: std::collections::HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
-        for cat in categories {
-            if existing_names.contains(&cat.name) {
-                duplicate_ids.push(cat.id.clone());
-            } else {
-                new_ids.push(cat.id.clone());
-            }
-        }
-
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+        Ok(result)
     }
 
     /// Check for duplicate train formations by name.

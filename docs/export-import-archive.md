@@ -166,6 +166,6 @@ The importer:
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
 
-Records that are already present are skipped. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
+Records that are already present are skipped. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by manufacturer and product code, and collection items by id or by model and added date. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 
 Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.

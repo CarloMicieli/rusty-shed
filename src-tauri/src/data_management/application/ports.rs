@@ -9,13 +9,16 @@ use std::path::Path;
 /// All duplicate-check results grouped for a single import run.
 pub struct AllDuplicates {
     pub manufacturer_dupes: DuplicateCheckResult,
+    pub railway_company_dupes: DuplicateCheckResult,
     pub railway_model_dupes: DuplicateCheckResult,
     pub collection_item_dupes: DuplicateCheckResult,
+    pub owned_rolling_stock_dupes: DuplicateCheckResult,
     pub seller_dupes: DuplicateCheckResult,
     pub track_product_dupes: DuplicateCheckResult,
     pub track_inventory_dupes: DuplicateCheckResult,
     pub scenery_product_dupes: DuplicateCheckResult,
     pub scenery_inventory_dupes: DuplicateCheckResult,
+    pub maintenance_card_dupes: DuplicateCheckResult,
     pub formation_category_dupes: DuplicateCheckResult,
     pub train_formation_dupes: DuplicateCheckResult,
     pub prototype_dupes: DuplicateCheckResult,
@@ -38,7 +41,7 @@ pub struct PersistResult {
 /// A fake/stub implementation can be provided in tests so use cases run without a real DB.
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
-    /// Run all six duplicate checks and return the combined results.
+    /// Run all duplicate checks and return the combined results.
     async fn check_duplicates(
         &self,
         data: &DataContainerDto,
