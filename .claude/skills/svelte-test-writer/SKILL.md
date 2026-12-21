@@ -1,6 +1,6 @@
 ---
 name: svelte-test-writer
-description: Use this skill when writing Svelte 5 component tests to ensure they are reliable and don't hang due to unresolved promises or improper handling of effects.
+description: Use this skill when writing Svelte 5 component tests to ensure they are reliable and don't hang on awaited promises that never resolve or mishandle effects.
 ---
 
 # 🧪 svelte-test-writer Skill Definition
@@ -20,18 +20,28 @@ Write **reliable, non-hanging Svelte 5 component tests** that properly handle Ru
 
 ## Constraints & Hard Rules
 
-### Rule 1: All Mocks Must Return Resolved Promises
+### Rule 1: Mocks Resolve by Default; Never Await a Pending One
 ```typescript
-// ✅ CORRECT
-vi.fn().mockResolvedValue({ ok: true, data: undefined });
-vi.fn().mockImplementation(async (cmd) => ({ ok: true, data: 'value' }));
+// ✅ Default: the mock resolves
+mockFetch.mockResolvedValue({ ok: true, data: 'value' });
 
-// ❌ WRONG (causes hangs)
-vi.fn().mockImplementation(() => new Promise(() => {}));
-const pendingPromise = () => new Promise<never>((resolve) => setTimeout(resolve, 60_000));
+// ✅ Fine: a never-resolving promise to test a loading or pending state
+it('shows the loading status', () => {
+  mockFetch.mockReturnValue(new Promise(() => {}));
+  render(MyComponent);
+  expect(screen.getByRole('status')).toBeInTheDocument();
+});
+
+// ❌ WRONG: the test awaits something that never happens
+mockFetch.mockReturnValue(new Promise(() => {}));
+await mockFetch(); // Runs until the test timeout
+render(MyComponent);
+await waitFor(() => expect(screen.getByText('value')).toBeInTheDocument()); // Times out
 ```
 
-**Reason:** Svelte 5 effects wait for promises. An unresolved promise blocks the entire test suite.
+`vi.clearAllMocks()` keeps implementations, so a pending mock carries over to later tests. Set the resolved value again in `beforeEach`, or use `mockReturnValueOnce` when the component makes a single call.
+
+**Reason:** Svelte 5 effects don't wait for promises, so a pending mock leaves the component in its loading state and blocks nothing else. Only a test that awaits the promise, or content that depends on it, times out.
 
 ---
 
@@ -198,7 +208,7 @@ describe('MyComponent', () => {
 
 Before submitting a test, verify:
 
-- [ ] **No unresolved promises** — All mocks use `.mockResolvedValue()` or `async`
+- [ ] **No awaited pending promises** — Mocks resolve by default; never-resolving ones only test a loading or pending state
 - [ ] **`createRawSnippet` only for static markup** — Use a wrapper component for interactive children
 - [ ] **All state assertions use `await waitFor()`** — No synchronous assertions after state changes
 - [ ] **No raw Proxy mocks** — Mocks return plain objects
@@ -211,18 +221,15 @@ Before submitting a test, verify:
 
 ## Debugging Hanging Tests
 
-If a test hangs indefinitely:
+If a test hangs or times out:
 
-1. **Check for unresolved promises:**
+1. **Check whether the test awaits a pending promise:**
    ```bash
-   grep -r "new Promise(() => {})" src/__tests__
-   grep -r "pendingPromise" src/__tests__
+   grep -rn "new Promise" src/__tests__
    ```
+   A match is only a problem if the test awaits that promise or content that needs it to resolve. Loading-state tests use never-resolving mocks on purpose.
 
-2. **Verify all mocks have `.mockResolvedValue()`:**
-   ```bash
-   grep -r "mockImplementation" src/__tests__ | grep -v "mockResolvedValue\|async"
-   ```
+2. **Check for a pending mock left over from an earlier test:** `vi.clearAllMocks()` doesn't reset implementations (see rule 1).
 
 3. **Run with verbose output:**
    ```bash
