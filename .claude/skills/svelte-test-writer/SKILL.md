@@ -147,9 +147,9 @@ expect(mockFetch).toHaveBeenCalled();
 
 ---
 
-## Gold Standard Test Template
+## Example Test Template
 
-Always use this structure:
+An illustrative starting point; adapt it to the component:
 
 ```typescript
 import { render, screen, waitFor, cleanup } from '@testing-library/svelte';
@@ -186,7 +186,7 @@ describe('MyComponent', () => {
   it('handles errors', async () => {
     mockData.mockRejectedValueOnce(new Error('Network error'));
 
-    render(MyComponent);
+    render(MyComponent, { props: { onFetch: mockData } });
 
     await waitFor(
       () => {
@@ -292,27 +292,8 @@ it('shows error on fetch failure', async () => {
 
 ---
 
-## Documentation & Resources
+## Resources
 
-- **Full Guide:** [docs/testing/svelte-5-testing.md](svelte-5-testing.md)
-- **Test Template:** [docs/testing/test-template.svelte.ts](test-template.svelte.ts)
-- **Memory Note:** [.claude/projects/.../memory/svelte-testing.md](../../.claude/projects/-home-carlo-Projects-rusty-shed/memory/svelte-testing.md)
-- **Project Tests:** [src/__tests__/](../../src/__tests__/)
-- **Svelte 5 Runes:** https://svelte.dev/docs/svelte/runes
-- **Testing Library:** https://testing-library.com/docs/svelte-testing-library/intro
-
----
-
-## Version History
-
-| Version | Date | Changes |
-|---------|------|---------|
-| 1.0 | 2026-03-06 | Initial skill definition for Svelte 5 testing |
-
----
-
-## Skill Keywords
-`svelte`, `testing`, `vitest`, `svelte-5`, `runes`, `effects`, `async-testing`, `mocking`, `test-debugging`
-
-## Skill Status
-**Active** — Use for all new Svelte component tests
+- Project testing guide: `docs/testing.md`
+- Project tests: `src/__tests__/`
+- Testing Library: https://testing-library.com/docs/svelte-testing-library/intro

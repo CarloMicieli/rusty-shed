@@ -33,7 +33,7 @@ Use this skill when:
 ### Security First
 
 - Minimize IPC surface area (principle of least privilege)
-- Use strict allowlist in `tauri.conf.json`
+- Grant only the permissions a feature needs in `src-tauri/capabilities/`
 - Validate all inputs from frontend
 - Never trust data from the UI layer
 - Use Content Security Policy (CSP)
@@ -55,104 +55,15 @@ Use this skill when:
 
 ## Tauri Commands
 
-### Command Structure
+- Handlers live in `src-tauri/src/<context>/interface/`, take `tauri::State<'_, AppState>`, and
+  return `Result<T, CommandError>` (`src-tauri/src/core/infrastructure/error.rs`).
+- Each handler carries `#[tracing::instrument]` with payloads skipped (ADR 0012).
+- Register new commands in `collect_commands!` in `src-tauri/src/lib.rs`.
+- Regenerate `src/lib/bindings.ts` with `pnpm specta:generate`; never edit it by hand.
+- `src-tauri/src/sellers/interface/command_handlers.rs` is a working example.
 
-```rust
-use tauri::State;
-use specta::Type;
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Serialize, Deserialize, Type)]
-pub struct LoginRequest {
-    email: String,
-    password: String,
-}
-
-#[derive(Debug, Serialize, Deserialize, Type)]
-pub struct User {
-    id: String,
-    email: String,
-    name: String,
-}
-
-/// Authenticates a user with email and password.
-///
-/// # Errors
-/// Returns error if credentials are invalid or service is unavailable.
-#[tauri::command]
-pub async fn login(
-    request: LoginRequest,
-    auth_service: State<'_, AuthService>,
-) -> Result<User, String> {
-    auth_service
-        .login(&request.email, &request.password)
-        .await
-        .map_err(|e| e.to_string())
-}
-```
-
-### Command Registration
-
-```rust
-use tauri_specta::Builder as SpecBuilder;
-
-fn main() {
-    // Generate TypeScript bindings
-    let builder = SpecBuilder::<tauri::Wry>::new()
-        .commands(tauri_specta::collect_commands![
-            login,
-            logout,
-            get_dashboard_summary,
-        ]);
-
-    #[cfg(debug_assertions)]
-    builder
-        .export(specta_typescript::Typescript::default(), "../src/lib/bindings.ts")
-        .expect("Failed to export TypeScript bindings");
-
-    tauri::Builder::default()
-        .invoke_handler(builder.invoke_handler())
-        .setup(|app| {
-            // App setup
-            Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
-}
-```
-
-### Frontend Usage
-
-```typescript
-// src/lib/bindings.ts (auto-generated)
-import { invoke } from '@tauri-apps/api/core';
-
-export type LoginRequest = { email: string; password: string };
-export type User = { id: string; email: string; name: string };
-
-export async function login(request: LoginRequest): Promise<User> {
-  return invoke('login', { request });
-}
-```
-
-```svelte
-<script lang="ts">
-  import { login } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages';
-
-  let email = $state('');
-  let password = $state('');
-
-  async function handleLogin() {
-    try {
-      const user = await login({ email, password });
-      // Handle successful login
-    } catch (error) {
-      // Handle error
-    }
-  }
-</script>
-```
+Snippets below that return `Result<_, String>` are abbreviated to show a Tauri API; project commands
+return `CommandError`.
 
 ## State Management
 
@@ -219,18 +130,11 @@ async fn open_settings_window(app: AppHandle) -> Result<(), String> {
 
 ### File System Plugin
 
-```rust
-// In tauri.conf.json
-{
-  "plugins": {
-    "fs": {
-      "scope": [
-        "$APPDATA/*",
-        "$DOCUMENT/*"
-      ]
-    }
-  }
-}
+File system access is granted in `src-tauri/capabilities/default.json`, for example:
+
+```json
+"fs:default",
+"fs:scope-applocaldata-recursive"
 ```
 
 ```typescript
@@ -381,127 +285,10 @@ async fn start_sync(app: AppHandle) -> Result<(), String> {
 <div>Progress: {progress}%</div>
 ```
 
-## Configuration
-
-### tauri.conf.json Structure
-
-```json
-{
-  "productName": "RustyShed",
-  "version": "0.1.0",
-  "identifier": "com.example.rustyshed",
-  "build": {
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build",
-    "devUrl": "http://localhost:5173",
-    "frontendDist": "../build"
-  },
-  "app": {
-    "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
-    },
-    "windows": [
-      {
-        "title": "RustyShed",
-        "width": 1200,
-        "height": 800,
-        "resizable": true,
-        "fullscreen": false
-      }
-    ]
-  },
-  "bundle": {
-    "active": true,
-    "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"]
-  },
-  "plugins": {
-    "fs": {
-      "scope": ["$APPDATA/*", "$DOCUMENT/*"]
-    },
-    "http": {
-      "scope": ["https://api.example.com/*"]
-    }
-  }
-}
-```
-
 ## Error Handling
 
-### Backend Error Mapping
-
-```rust
-use thiserror::Error;
-
-#[derive(Debug, Error)]
-pub enum AppError {
-    #[error("Database error: {0}")]
-    Database(#[from] sqlx::Error),
-
-    #[error("Not found: {0}")]
-    NotFound(String),
-
-    #[error("Validation error: {0}")]
-    Validation(String),
-}
-
-impl From<AppError> for String {
-    fn from(error: AppError) -> Self {
-        error.to_string()
-    }
-}
-
-#[tauri::command]
-async fn get_item(id: String) -> Result<Item, String> {
-    find_item(&id)
-        .await
-        .map_err(|e: AppError| e.into())
-}
-```
-
-### Frontend Error Handling
-
-```typescript
-try {
-  const item = await getItem(id);
-  // Handle success
-} catch (error) {
-  if (typeof error === 'string') {
-    // Show user-friendly error message
-    console.error('Error:', error);
-  }
-}
-```
-
-## Mobile Support
-
-### Platform-Specific Code
-
-```rust
-#[cfg(target_os = "android")]
-use tauri_plugin_android::*;
-
-#[cfg(target_os = "ios")]
-use tauri_plugin_ios::*;
-
-#[tauri::command]
-async fn platform_specific_action() -> Result<String, String> {
-    #[cfg(target_os = "android")]
-    {
-        Ok("Android".to_string())
-    }
-
-    #[cfg(target_os = "ios")]
-    {
-        Ok("iOS".to_string())
-    }
-
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        Ok("Desktop".to_string())
-    }
-}
-```
+Map failures to `CommandError`, which is serializable and typed in the generated bindings. On the
+frontend, follow the error-handling section of `docs/frontend-architecture.md`.
 
 ## Best Practices
 
@@ -569,7 +356,6 @@ mod tests {
 - Stream large data sets instead of loading all at once
 - Use background tasks for long-running operations
 - Cache frequently accessed data in managed state
-- Use efficient serialization (bincode for binary, serde_json for JSON)
 
 ## Resources
 

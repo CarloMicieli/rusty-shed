@@ -28,7 +28,7 @@ Use this skill when:
 
 ```
 ┌─────────────────────────────────────────┐
-│         Infrastructure (Adapters)       │ ← Tauri commands, DB, File system
+│         Infrastructure (Adapters)       │ ← DB, File system, Tauri commands (`interface/`)
 ├─────────────────────────────────────────┤
 │         Application (Use Cases)         │ ← Orchestration, workflows
 ├─────────────────────────────────────────┤
@@ -57,10 +57,14 @@ Use this skill when:
 **Infrastructure Layer (Adapters)**
 
 - Implements repository interfaces
-- Tauri commands (UI adapter)
 - Database access (persistence adapter)
 - File system, HTTP clients, external APIs
 - Framework-specific code
+
+**Interface Layer**
+
+- Tauri command handlers and their argument types
+- Validates input, calls a use case, maps failures to `CommandError`
 
 ## Tauri 2.0 Clean Architecture
 
@@ -69,53 +73,17 @@ Use this skill when:
 ```
 src-tauri/src/
 ├── main.rs                      # App entry point
-├── lib.rs                       # Library exports
-├── core/                        # Shared domain concepts
-│   ├── domain/                  # Core domain types
-│   │   ├── value_objects.rs     # Shared value objects
-│   │   └── errors.rs            # Domain errors
-│   └── infrastructure/          # Shared infrastructure
-│       ├── database.rs          # DB connection setup
-│       └── error.rs             # Infrastructure errors
-├── <bounded_context>/           # e.g., catalog, inventory, dashboard
-│   ├── domain/                  # Domain layer
-│   │   ├── mod.rs               # Domain exports
-│   │   ├── model.rs             # Entities & Aggregates
-│   │   ├── value_objects.rs     # Value Objects
-│   │   ├── repository.rs        # Repository traits
-│   │   └── service.rs           # Domain Services
-│   ├── application/             # Application layer
-│   │   ├── mod.rs               # Application exports
-│   │   ├── use_cases.rs         # Use case implementations
-│   │   └── dto.rs               # Data Transfer Objects
-│   └── infrastructure/          # Infrastructure layer
-│       ├── mod.rs               # Infrastructure exports
-│       ├── commands.rs          # Tauri commands
-│       ├── repositories.rs      # Repository implementations
-│       └── entities.rs          # Database entities (sqlx)
+├── lib.rs                       # Command registration and app setup
+├── state.rs                     # AppState
+├── core/                        # Shared domain, infrastructure and interface code
+├── <bounded_context>/           # e.g., catalog, collecting, sellers
+│   ├── domain/                  # Entities, value objects, events, repository traits
+│   ├── application/             # One file per use case, plus ports
+│   ├── infrastructure/          # Repository implementations, sqlx entities, mappers
+│   └── interface/               # Tauri command handlers and their argument types
 ```
 
-### Example: Catalog Bounded Context
-
-```
-src-tauri/src/catalog/
-├── domain/
-│   ├── mod.rs
-│   ├── model.rs               # CatalogItem, Brand (entities)
-│   ├── value_objects.rs       # ItemNumber, Scale, Price
-│   ├── repository.rs          # CatalogRepository trait
-│   └── service.rs             # CatalogService
-├── application/
-│   ├── mod.rs
-│   ├── get_catalog_items.rs   # GetCatalogItems use case
-│   ├── add_catalog_item.rs    # AddCatalogItem use case
-│   └── dto.rs                 # CatalogItemDto
-└── infrastructure/
-    ├── mod.rs
-    ├── commands.rs            # Tauri commands
-    ├── repositories.rs        # SqliteCatalogRepository
-    └── entities.rs            # Database row structs
-```
+`src-tauri/src/sellers/` is a compact example of the full layout.
 
 ## Domain Layer Patterns
 
@@ -529,135 +497,35 @@ impl TryFrom<CatalogItemEntity> for CatalogItem {
 }
 ```
 
-### Tauri Commands (Adapters)
+### Tauri Commands (Interface Layer)
+
+Commands live in `<context>/interface/`, take the shared `AppState`, and return `CommandError`.
+`src-tauri/tests/architecture` fails commands placed in other layers or missing tracing.
 
 ```rust
-// infrastructure/commands.rs
-use tauri::State;
-use specta::Type;
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Serialize, Deserialize, Type)]
-pub struct AddCatalogItemCommand {
-    pub brand: String,
-    pub item_number: String,
-    pub description: String,
-    pub scale: String,
-    pub price: Option<f64>,
+// interface/command_handlers.rs
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_sellers(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<SellerView>, CommandError> {
+    get_sellers_inner(&state).await
 }
 
-/// Adds a new catalog item.
-#[tauri::command]
-pub async fn add_catalog_item(
-    command: AddCatalogItemCommand,
-    pool: State<'_, SqlitePool>,
-) -> Result<String, String> {
-    // Create infrastructure dependencies
-    let repository = SqliteCatalogRepository::new(pool.inner().clone());
-    let service = CatalogService;
-    let use_case = AddCatalogItemUseCase::new(repository, service);
-
-    // Convert command to request
-    let request = AddCatalogItemRequest {
-        brand: command.brand,
-        item_number: command.item_number,
-        description: command.description,
-        scale: command.scale,
-        price: command.price,
-    };
-
-    // Execute use case
-    let item_id = use_case
-        .execute(request)
-        .await
-        .map_err(|e| e.to_string())?;
-
-    Ok(item_id.to_string())
-}
-
-/// Gets all catalog items.
-#[tauri::command]
-pub async fn get_catalog_items(
-    pool: State<'_, SqlitePool>,
-) -> Result<Vec<CatalogItemDto>, String> {
-    let repository = SqliteCatalogRepository::new(pool.inner().clone());
-    let use_case = GetCatalogItemsUseCase::new(repository);
-
-    let items = use_case
-        .execute()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let dtos = items.into_iter().map(CatalogItemDto::from).collect();
-
-    Ok(dtos)
+pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let sellers = GetSellers::execute(&mut unit_of_work).await?;
+    unit_of_work.commit().await?;
+    Ok(sellers)
 }
 ```
+
+See ADR 0008 for argument and input naming, and ADR 0012 for tracing.
 
 ## Frontend Architecture
 
-### Feature-First Organization
-
-```
-src/lib/features/catalog/
-├── components/
-│   ├── CatalogItemCard.svelte
-│   ├── CatalogItemForm.svelte
-│   └── CatalogList.svelte
-├── stores/
-│   └── catalogStore.svelte.ts
-├── services/
-│   └── catalogService.ts
-└── index.ts
-```
-
-### Service Layer (Frontend Adapter)
-
-```typescript
-// src/lib/features/catalog/services/catalogService.ts
-import { addCatalogItem, getCatalogItems } from '$lib/bindings';
-import type { CatalogItemDto } from '$lib/bindings';
-
-export class CatalogService {
-  async getItems(): Promise<CatalogItemDto[]> {
-    return getCatalogItems();
-  }
-
-  async addItem(data: AddItemData): Promise<string> {
-    return addCatalogItem(data);
-  }
-}
-
-export const catalogService = new CatalogService();
-```
-
-### Store (Frontend State)
-
-```typescript
-// src/lib/features/catalog/stores/catalogStore.svelte.ts
-import { catalogService } from '../services/catalogService';
-import type { CatalogItemDto } from '$lib/bindings';
-
-export class CatalogStore {
-  items = $state<CatalogItemDto[]>([]);
-  loading = $state(false);
-  error = $state<string | null>(null);
-
-  async loadItems() {
-    this.loading = true;
-    this.error = null;
-    try {
-      this.items = await catalogService.getItems();
-    } catch (err) {
-      this.error = err instanceof Error ? err.message : 'Unknown error';
-    } finally {
-      this.loading = false;
-    }
-  }
-}
-
-export const catalogStore = new CatalogStore();
-```
+Follow `docs/frontend-architecture.md` for feature structure, state classes, and the
+boundary around the generated bindings. Features live in `src/lib/features/<feature>/`.
 
 ## Bounded Contexts
 
@@ -670,15 +538,12 @@ export const catalogStore = new CatalogStore();
 
 ### Context Mapping
 
-```rust
-// Core domain types (shared)
-src-tauri/src/core/domain/
-
-// Bounded contexts
-src-tauri/src/catalog/        // Catalog management
-src-tauri/src/inventory/      // Inventory tracking
-src-tauri/src/collection/     // User collections
-src-tauri/src/dashboard/      // Summary views
+```text
+src-tauri/src/core/               // Shared domain types, errors and infrastructure
+src-tauri/src/catalog/            // Railway models, manufacturers, railway companies
+src-tauri/src/collecting/         // User collections
+src-tauri/src/tracks_inventory/   // Track inventory
+src-tauri/src/dashboard/          // Summary views
 ```
 
 ### Anti-Corruption Layer
