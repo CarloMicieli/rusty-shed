@@ -428,22 +428,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 {
                     // Set window icon explicitly so GNOME shows it during `tauri dev`
                     // (no .desktop file exists in dev mode, so we push the pixel buffer directly)
-                    let icon_path = app
-                        .path()
-                        .resolve("icons/128x128.png", BaseDirectory::Resource)
-                        .map_err(|e| anyhow::anyhow!("Failed to resolve icon path: {e}"))?;
-
-                    match tauri::image::Image::from_path(&icon_path) {
-                        Ok(icon) => {
-                            if let Err(e) = window.set_icon(icon) {
-                                tracing::warn!(error = %e, "failed to set window icon");
-                            }
-                        }
-                        Err(e) => tracing::warn!(
-                            "Failed to load window icon from {}: {}",
-                            icon_path.display(),
-                            e
-                        ),
+                    // The icon is embedded at compile time, so no resource file is needed at runtime.
+                    let icon = tauri::include_image!("icons/128x128.png");
+                    if let Err(e) = window.set_icon(icon) {
+                        tracing::warn!(error = %e, "failed to set window icon");
                     }
                 }
 
