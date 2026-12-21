@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   groupItems,
   matchesQuery,
-  purchaseTotals,
   shortage,
   trackTitle
 } from '$lib/features/track-inventory/utils/track-items';
+import { purchaseTotals } from '$lib/features/accessories/utils/purchases';
 import { makeTrackItem, makeTrackPurchase } from './fixtures';
 
 describe('track items', () => {

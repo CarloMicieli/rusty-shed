@@ -8,6 +8,7 @@
     AccessoriesHeader,
     CreateInventoryDialog,
     InventoryTabs,
+    PurchaseHistory,
     RenameInventoryDialog
   } from '$lib/features/accessories';
   import { getTrackInventoryContext } from '$lib/features/track-inventory';
@@ -18,7 +19,6 @@
   } from '$lib/features/track-inventory';
   import type { TrackPurchaseView } from '$lib/bindings';
   import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
-  import PurchaseHistory from '$lib/features/track-inventory/components/PurchaseHistory.svelte';
   import QuantitiesDialog from '$lib/features/track-inventory/components/QuantitiesDialog.svelte';
   import TrackTable from '$lib/features/track-inventory/components/TrackTable.svelte';
   import {
@@ -55,6 +55,17 @@
 
   const groups = $derived(
     groupItems((inventory?.items ?? []).filter((item) => matchesQuery(item, query)))
+  );
+
+  const history = $derived(
+    (inventory?.purchases ?? []).map((purchase) => ({
+      id: purchase.id,
+      title: trackTitle(purchase.track_product),
+      quantity: purchase.quantity,
+      date: purchase.purchase_date,
+      sellerName: purchase.seller_name,
+      price: purchase.price
+    }))
   );
 
   /** Reads the list and the inventory on screen, or the first one when that is gone */
@@ -120,9 +131,13 @@
     purchaseOpen = true;
   }
 
-  function confirmDeletePurchase(purchase: TrackPurchaseView) {
+  function findPurchase(id: string): TrackPurchaseView | null {
+    return inventory?.purchases.find((purchase) => purchase.id === id) ?? null;
+  }
+
+  function confirmDeletePurchase(purchase: TrackPurchaseView | null) {
     const id = activeId;
-    if (!id) return;
+    if (!id || !purchase) return;
     confirmation = {
       title: m.track_purchase_delete_confirm_title(),
       message: m.track_purchase_delete_confirm_message({
@@ -275,9 +290,9 @@
 
       <div class="pt-6">
         <PurchaseHistory
-          purchases={inventory.purchases}
-          onEdit={openPurchase}
-          onDelete={confirmDeletePurchase}
+          purchases={history}
+          onEdit={(id) => openPurchase(findPurchase(id))}
+          onDelete={(id) => confirmDeletePurchase(findPurchase(id))}
         />
       </div>
     {/if}

@@ -24,6 +24,10 @@
     setDashboardContext
   } from '$lib/features/dashboard/DashboardState.svelte';
   import { createDepotState, setDepotContext } from '$lib/features/depot/DepotState.svelte';
+  import {
+    SceneryInventoryService,
+    setSceneryInventoryContext
+  } from '$lib/features/scenery-inventory';
   import { TrackInventoryService, setTrackInventoryContext } from '$lib/features/track-inventory';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Tooltip from '$lib/components/ui/tooltip';
@@ -94,6 +98,7 @@
   setDashboardContext(dashboardState);
   setDepotContext(depotState);
   setTrackInventoryContext(trackInventoryService);
+  setSceneryInventoryContext(new SceneryInventoryService());
 
   type TauriAwareWindow = Window & {
     __TAURI_INTERNALS__?: unknown;

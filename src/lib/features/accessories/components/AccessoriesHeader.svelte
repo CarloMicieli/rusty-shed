@@ -13,7 +13,10 @@
 
   const { title, description, actions }: Props = $props();
 
-  const tabs = [{ href: resolve('/accessories/tracks'), label: m.app_railway_tracks() }];
+  const tabs = [
+    { href: resolve('/accessories/tracks'), label: m.app_railway_tracks() },
+    { href: resolve('/accessories/scenery'), label: m.app_scenery() }
+  ];
 </script>
 
 <div

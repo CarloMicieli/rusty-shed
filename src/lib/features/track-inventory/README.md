@@ -1,27 +1,12 @@
-# Track Inventory Feature (Future)
+# Track Inventory
 
-## Overview
+Stock and purchases of railway tracks, shown at `/accessories/tracks`.
 
-This feature will manage track sections, turnouts, and layout inventory.
-
-## Planned Capabilities
-
-- Track piece catalog
-- Layout planning
-- Track section inventory
-- Turnout management
-- Power routing management
-
-## Service Structure
-
-```typescript
-export class TrackInventoryService {
-  async fetchInventory(): Promise<void> {}
-  async addTrackPiece(data: TrackPieceInput): Promise<void> {}
-  async removeTrackPiece(id: string): Promise<void> {}
-}
-```
-
-## Status
-
-🚧 **Not Yet Implemented** - Backend commands need to be created first.
+- An inventory holds track products with the quantity in stock and the quantity required. Pieces
+  short of what is required come first.
+- Adding, editing or deleting a purchase changes the stock with it. The price is entered per unit
+  for a new purchase and as the total when editing one.
+- `TrackInventoryService` wraps the Tauri commands. The root layout puts it in context; components
+  read it with `getTrackInventoryContext()`.
+- The header with the tabs, the inventory dialogs and the purchase history are shared with scenery
+  and live in `../accessories`.

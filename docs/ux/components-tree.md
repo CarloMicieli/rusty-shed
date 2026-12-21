@@ -93,14 +93,19 @@ This document provides a structural audit and component mapping for all "Page" c
 
 ---
 
-## Railway Tracks (`src/routes/railway-tracks/+page.svelte`)
+## Accessories (`src/routes/accessories/`)
+
+`/accessories` opens the tracks. **AccessoriesHeader** links the two pages as tabs. The header, the
+inventory tabs and dialogs and the purchase history are shared, under
+`src/lib/features/accessories/components/`.
 
 ### Hierarchy
 
-- **Track Inventory Page**
-  - **Location:** src/routes/railway-tracks/+page.svelte
+- **Railway Tracks Page**
+  - **Location:** src/routes/accessories/tracks/+page.svelte
   - **Summary:** Shows one track inventory at a time, with the pieces still to buy first and the purchases below.
   - **Children:**
+    - **AccessoriesHeader**
     - **InventoryTabs**  
       _Summary:_ Switches between inventories; its menu creates, renames and deletes them.
     - **TrackTable**  
@@ -110,8 +115,22 @@ This document provides a structural audit and component mapping for all "Page" c
     - **PurchaseHistory**
     - **CreateInventoryDialog**
     - **RenameInventoryDialog**
-    - **AddTracksPurchaseDrawer**  
-      _(All above are under the track-inventory feature.)_
+    - **AddTracksPurchaseDrawer**
+- **Scenery Page**
+  - **Location:** src/routes/accessories/scenery/+page.svelte
+  - **Summary:** Shows one scenery inventory at a time, with a search and the purchases below.
+  - **Children:**
+    - **AccessoriesHeader**, **InventoryTabs**, **PurchaseHistory**, **CreateInventoryDialog**, **RenameInventoryDialog**
+    - **SceneryTable**  
+      _Summary:_ The products, with their scale and stock.
+    - **SceneryDetailsDrawer**  
+      _Summary:_ A product with its purchases.
+    - **SceneryProductDrawer**  
+      _Summary:_ Creates or edits a product, with its texts in four languages.
+    - **SceneryPurchaseDrawer**  
+      _Summary:_ Adds or edits a purchase; can open the product drawer on top.
+    - **QuantityDialog**  
+      _Summary:_ Corrects the stock of a product.
 
 ---
 
