@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { RailwayModel } from '$lib/types/railway-model';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { toaster } from '$lib/toaster';
+  import { clearCachedImage } from '$lib/state/image-cache';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
@@ -64,6 +67,8 @@
 
   // Crop dialog state — browse path
   let pendingBrowsePath = $state<string | null>(null);
+
+  let confirmingImageDelete = $state(false);
 
   // Incremented after each successful upload to bust the browser image cache
   let imageVersion = $state(0);
@@ -210,6 +215,26 @@
     dropBlobUrl = blobUrl;
   }
 
+  function handleImageSaved() {
+    clearCachedImage(model.id);
+    imageVersion++;
+    onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
+    void onModelUpdated?.();
+  }
+
+  async function handleDeleteImage() {
+    try {
+      await commands.deleteModelImage({ modelId: model.id });
+    } catch (err) {
+      console.error('Image deletion failed:', err);
+      toaster.error(m.delete_image_error());
+      return;
+    }
+    clearCachedImage(model.id);
+    toaster.success(m.image_deleted());
+    await onModelUpdated?.();
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // Scale & Era
   // ─────────────────────────────────────────────────────────────────────────
@@ -333,6 +358,7 @@
     {imageVersion}
     onBrowseImage={editable ? handleBrowseImage : undefined}
     onImageDropped={editable ? handleImageDropped : undefined}
+    onDeleteImage={editable ? () => (confirmingImageDelete = true) : undefined}
     {onError}
   />
 
@@ -408,6 +434,28 @@
     />
   </div>
 
+  <AlertDialog.Root bind:open={confirmingImageDelete}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{m.confirm_delete_image_title()}</AlertDialog.Title>
+        <AlertDialog.Description>
+          {m.confirm_delete_image_description()}
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action
+          onclick={() => {
+            confirmingImageDelete = false;
+            void handleDeleteImage();
+          }}
+        >
+          {m.delete_image()}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
+
   <!-- ═══ Crop dialogs ════════════════════════════════════════════════════ -->
   <!-- Crop dialog — drop path -->
   <ImageCropDialog
@@ -418,9 +466,7 @@
     onSaveSuccess={() => {
       pendingDropFile = null;
       dropBlobUrl = null;
-      imageVersion++;
-      onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
-      void onModelUpdated?.();
+      handleImageSaved();
     }}
     onCancel={() => {
       pendingDropFile = null;
@@ -436,9 +482,7 @@
     modelId={model.id}
     onSaveSuccess={() => {
       pendingBrowsePath = null;
-      imageVersion++;
-      onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
-      void onModelUpdated?.();
+      handleImageSaved();
     }}
     onCancel={() => {
       pendingBrowsePath = null;

@@ -11,4 +11,3 @@ export * from './services';
 export * from './domain';
 
 // Components (will be added as they're moved)
-export { default as SearchBar } from './components/SearchBar.svelte';

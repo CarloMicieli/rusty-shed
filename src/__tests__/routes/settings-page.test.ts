@@ -85,9 +85,6 @@ vi.mock('$lib/features/cloud-backup/components/BackupList.svelte', () => ({
 vi.mock('$lib/features/cloud-backup/components/RestoreConfirmModal.svelte', () => ({
   default: function RestoreConfirmModalStub() {}
 }));
-vi.mock('$lib/features/database-backup/components/DataManagementSection.svelte', () => ({
-  default: function DataManagementSectionStub() {}
-}));
 vi.mock('$lib/features/export/components/ExportArchiveSection.svelte', () => ({
   default: function ExportArchiveSectionStub() {}
 }));

@@ -2,6 +2,7 @@
   import type { RailwayModel } from '$lib/types/railway-model';
   import { Button } from '$lib/components/ui/button';
   import Upload from '@lucide/svelte/icons/upload';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import Box from '@lucide/svelte/icons/box';
   import { listen } from '@tauri-apps/api/event';
   import { readFile } from '@tauri-apps/plugin-fs';
@@ -13,6 +14,7 @@
     editable?: boolean;
     imageVersion?: number;
     onBrowseImage?: () => void;
+    onDeleteImage?: () => void;
     onImageDropped?: (file: File, blobUrl: string) => void;
     onError?: (error: string) => void;
   }
@@ -22,6 +24,7 @@
     editable = false,
     imageVersion = 0,
     onBrowseImage,
+    onDeleteImage,
     onImageDropped,
     onError
   }: _Props = $props();
@@ -188,7 +191,7 @@
       class="absolute inset-0 z-10 h-full w-full object-contain"
     />
     {#if editable}
-      <div class="absolute top-2 right-2 z-20">
+      <div class="absolute top-2 right-2 z-20 flex gap-2">
         <Button
           variant="secondary"
           size="sm"
@@ -198,6 +201,16 @@
           <Upload class="h-4 w-4" />
           <span class="ml-2">{m.replace_image()}</span>
         </Button>
+        {#if onDeleteImage}
+          <Button
+            variant="secondary"
+            size="sm"
+            onclick={onDeleteImage}
+            aria-label={m.delete_image()}
+          >
+            <Trash2 class="h-4 w-4 text-destructive" />
+          </Button>
+        {/if}
       </div>
     {/if}
   {:else}
