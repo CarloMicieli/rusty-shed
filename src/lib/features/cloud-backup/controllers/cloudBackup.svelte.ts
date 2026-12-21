@@ -9,6 +9,7 @@ import { listen } from '@tauri-apps/api/event';
 import { commands } from '$lib/bindings';
 import type { ConnectionStatusResponse, BackupListItem } from '$lib/bindings';
 import { setConnectivityOffline, setConnectivityStatus } from '../stores/connectivity';
+import { normalizeError } from '$lib/shared/services/TauriAdapter';
 import * as m from '$lib/paraglide/messages.js';
 
 interface CloudBackupState {
@@ -22,6 +23,19 @@ interface CloudBackupState {
   lastSyncAt: string | null;
   backups: BackupListItem[];
   syncStatusMessage: string;
+}
+
+function syncStageMessage(stage: string, percent: number): string {
+  switch (stage) {
+    case 'compressing':
+      return m.cloud_backup_progress_compressing();
+    case 'uploading':
+      return m.cloud_backup_progress_uploading({ percent: Math.round(percent) });
+    case 'finalizing':
+      return m.cloud_backup_progress_finalizing();
+    default:
+      return stage;
+  }
 }
 
 export class CloudBackupController {
@@ -121,8 +135,9 @@ export class CloudBackupController {
     try {
       const result = await commands.cloudBackupConnectGoogle();
       this.#state.connectionStatus = result;
+      await this.loadBackups();
     } catch (err) {
-      this.#state.error = err instanceof Error ? err.message : String(err);
+      this.#state.error = normalizeError(err).message;
       throw err;
     } finally {
       this.#state.isConnecting = false;
@@ -148,7 +163,7 @@ export class CloudBackupController {
       };
       this.#state.backups = [];
     } catch (err) {
-      this.#state.error = err instanceof Error ? err.message : String(err);
+      this.#state.error = normalizeError(err).message;
       throw err;
     } finally {
       this.#state.isDisconnecting = false;
@@ -175,7 +190,7 @@ export class CloudBackupController {
       this.#state.syncProgress = 100;
       await this.loadBackups();
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
+      const errorMsg = normalizeError(err).message;
       this.#state.error = errorMsg;
       this.#state.syncStatusMessage = m.cloud_backup_sync_failed({ error: errorMsg });
     } finally {
@@ -228,7 +243,7 @@ export class CloudBackupController {
       });
       return;
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
+      const errorMsg = normalizeError(err).message;
       this.#state.error = errorMsg;
       throw err;
     }
@@ -269,8 +284,13 @@ export class CloudBackupController {
         await this.loadBackups();
       }
     } catch (err) {
-      this.#state.error = err instanceof Error ? err.message : String(err);
+      this.#state.error = normalizeError(err).message;
     }
+  }
+
+  /** The account can be known before the connection is, and backups need both */
+  async #loadMissingBackups(): Promise<void> {
+    if (this.#state.backups.length === 0) await this.loadBackups();
   }
 
   async #checkConnectivity(): Promise<void> {
@@ -278,6 +298,7 @@ export class CloudBackupController {
       const result = await commands.cloudBackupCheckConnectivity();
       this.#state.isOnline = result.isOnline;
       setConnectivityStatus(result);
+      await this.#loadMissingBackups();
     } catch (err) {
       console.error('Failed to check connectivity:', err);
       this.#state.isOnline = false;
@@ -292,6 +313,7 @@ export class CloudBackupController {
         (event) => {
           this.#state.isOnline = event.payload.isOnline;
           setConnectivityStatus(event.payload);
+          void this.#loadMissingBackups();
         }
       );
     } catch (err) {
@@ -305,7 +327,10 @@ export class CloudBackupController {
         'cloud-backup://sync-progress',
         (event) => {
           this.#state.syncProgress = event.payload.progressPercent;
-          this.#state.syncStatusMessage = event.payload.stage;
+          this.#state.syncStatusMessage = syncStageMessage(
+            event.payload.stage,
+            event.payload.progressPercent
+          );
         }
       );
     } catch (err) {

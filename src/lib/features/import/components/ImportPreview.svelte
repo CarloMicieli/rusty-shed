@@ -1,11 +1,11 @@
 <script lang="ts">
   import * as m from '$lib/paraglide/messages.js';
   import type { ImportPreviewResponse } from '$lib/bindings';
-  import ImportSummaryCards from './ImportSummaryCards.svelte';
+  import { Button } from '$lib/components/ui/button';
+  import { totalRecords } from '../utils/record-counts';
   import ImportDuplicateDetails from './ImportDuplicateDetails.svelte';
-  import ImportErrorSection from './ImportErrorSection.svelte';
-  import ImportWarningsSection from './ImportWarningsSection.svelte';
-  import ImportPreviewActions from './ImportPreviewActions.svelte';
+  import ImportIssueList from './ImportIssueList.svelte';
+  import RecordCountCard from './RecordCountCard.svelte';
 
   interface Props {
     preview: ImportPreviewResponse;
@@ -21,55 +21,56 @@
     loading = false
   }: Props = $props();
 
-  const hasDuplicates = $derived(
-    preview.duplicateRecords.manufacturers > 0 ||
-      preview.duplicateRecords.railwayModels > 0 ||
-      preview.duplicateRecords.collectionItems > 0 ||
-      preview.duplicateRecords.sellers > 0
+  const errors = $derived(
+    preview.errors.map(({ message, path }) => ({
+      message,
+      detail: path ? m.import_report_error_at({ path }) : null
+    }))
   );
 </script>
 
-<div class="import-preview">
-  <div class="preview-header">
-    <h2>{m['import.preview.title']()}</h2>
-    <p class="preview-subtitle">Review the import details before proceeding</p>
+<div class="space-y-4">
+  <div>
+    <h2 class="text-xl font-semibold">{m['import.preview.title']()}</h2>
+    <p class="text-sm text-muted-foreground">{m.import_preview_subtitle()}</p>
   </div>
 
-  <!-- Summary Cards -->
-  <ImportSummaryCards {preview} />
+  <ImportIssueList
+    kind="error"
+    title={m.import_report_validation_errors_title()}
+    subtitle={m.import_report_validation_errors_subtitle()}
+    issues={errors}
+  />
 
-  <!-- Duplicate Details (Expandable) -->
-  {#if hasDuplicates}
-    <ImportDuplicateDetails {preview} />
-  {/if}
+  <div class="grid items-start gap-4 sm:grid-cols-2">
+    <RecordCountCard
+      title={m.import_new_records_heading()}
+      counts={preview.newRecords}
+      highlighted
+    />
+    {#if totalRecords(preview.duplicateRecords) > 0}
+      <RecordCountCard
+        title={m.import_duplicate_records_heading()}
+        hint={m.import_duplicate_records_hint()}
+        counts={preview.duplicateRecords}
+      />
+    {/if}
+  </div>
 
-  <!-- Errors -->
-  <ImportErrorSection {preview} />
+  <ImportDuplicateDetails details={preview.duplicateDetails} />
 
-  <!-- Warnings -->
-  <ImportWarningsSection {preview} />
+  <ImportIssueList
+    kind="warning"
+    title={m.import_report_warnings_title()}
+    issues={preview.warnings}
+  />
 
-  <!-- Actions -->
-  <ImportPreviewActions {preview} {onConfirm} {onCancel} {loading} />
+  <div class="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
+    <Button variant="outline" onclick={onCancel} disabled={loading} type="button">
+      {m.common_cancel()}
+    </Button>
+    <Button onclick={onConfirm} disabled={!preview.canImport || loading} type="button">
+      {loading ? m['import.progress.importing']() : m['import.confirm.button']()}
+    </Button>
+  </div>
 </div>
-
-<style>
-  .import-preview {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    padding: 1.5rem;
-    background: hsl(var(--card));
-    border-radius: var(--radius-lg);
-  }
-
-  .preview-header {
-    text-align: center;
-  }
-
-  .preview-subtitle {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
-    margin-top: 0.5rem;
-  }
-</style>

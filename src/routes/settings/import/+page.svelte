@@ -1,65 +1,29 @@
 <script lang="ts">
   import { PageHeader } from '$lib/components';
-  import ImportDropZone from '$lib/features/import/components/ImportDropZone.svelte';
-  import ImportPreview from '$lib/features/import/components/ImportPreview.svelte';
-  import ImportReport from '$lib/features/import/components/ImportReport.svelte';
+  import ImportWizard from '$lib/features/import/components/ImportWizard.svelte';
   import { createImportController } from '$lib/features/import/import.controller.svelte';
   import * as m from '$lib/paraglide/messages.js';
 
   const controller = createImportController();
-
-  let isProcessing = $state(false);
-
-  async function handleFileSelected(filePath: string) {
-    isProcessing = true;
-
-    try {
-      await controller.analyzePackage(filePath);
-      await controller.getPreview();
-    } catch (error) {
-      console.error('Error analyzing package:', error);
-    } finally {
-      isProcessing = false;
-    }
-  }
-
-  async function handleConfirmImport() {
-    isProcessing = true;
-    try {
-      await controller.executeImport();
-    } catch (error) {
-      console.error('Error executing import:', error);
-    } finally {
-      isProcessing = false;
-    }
-  }
-
-  async function handleCancelImport() {
-    await controller.cancelSession();
-  }
-
-  function handleCloseReport() {
-    controller.reset();
-  }
 </script>
 
-<PageHeader
-  title={m['import.title']()}
-  subtitle={m.app_settings()}
-  description={m.import_page_description()}
-/>
+<svelte:head>
+  <title>{m['import.title']()}</title>
+</svelte:head>
 
-<div class="mt-8 space-y-6">
-  {#if controller.result}
-    <ImportReport result={controller.result} onClose={handleCloseReport} />
-  {:else if !controller.sessionId}
-    <ImportDropZone onFileSelected={handleFileSelected} disabled={isProcessing} />
-  {:else if controller.preview}
-    <ImportPreview
-      preview={controller.preview}
-      onConfirm={handleConfirmImport}
-      onCancel={handleCancelImport}
-      loading={isProcessing}
+<div class="mb-10 flex flex-col">
+  <div
+    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
+  >
+    <PageHeader
+      compact
+      title={m['import.title']()}
+      subtitle={m.app_settings()}
+      description={m.import_page_description()}
     />
-  {/if}
+  </div>
+
+  <div class="pt-4 md:pt-6">
+    <ImportWizard {controller} />
+  </div>
 </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -18,7 +18,7 @@ vi.mock('$lib/paraglide/runtime.js', () => ({
 }));
 
 vi.mock('$lib/toaster', () => ({
-  toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
+  toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), signal: vi.fn() }
 }));
 
 const { mockFetchSettings, mockSaveSettings } = vi.hoisted(() => ({
@@ -37,13 +37,8 @@ vi.mock('$lib/services/errors', () => ({
   getToastMessage: vi.fn((e: unknown) => String(e))
 }));
 
-vi.mock('$lib/stores/locale.svelte', () => ({
-  localeState: {
-    activeLocale: 'en',
-    setActiveLocale: vi.fn()
-  },
-  setActiveLocale: vi.fn()
-}));
+const mockApplyLanguage = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('$lib/stores/locale.svelte', () => ({ applyLanguage: mockApplyLanguage }));
 
 vi.mock('$lib/stores/themeStore.svelte', () => ({
   themeState: {
@@ -52,38 +47,15 @@ vi.mock('$lib/stores/themeStore.svelte', () => ({
   }
 }));
 
-const mockCloudBackupController = vi.hoisted(() => ({
-  isConnected: false,
-  lastSyncAt: null,
-  backups: [] as unknown[],
-  connect: vi.fn(),
-  disconnect: vi.fn(),
-  sync: vi.fn(),
-  fetchBackups: vi.fn()
-}));
-
-vi.mock('$lib/features/cloud-backup', () => ({
-  getCloudBackupController: vi.fn(() => mockCloudBackupController)
-}));
-
 // Stub complex child components
-vi.mock('$lib/components/SettingsForm.svelte', () => ({
-  default: function SettingsFormStub() {}
+vi.mock('$lib/components/SettingsForm.svelte', async () => ({
+  default: (await import('../stubs/SettingsFormStub.svelte')).default
 }));
-vi.mock('$lib/features/cloud-backup/components/GoogleConnectButton.svelte', () => ({
-  default: function GoogleConnectButtonStub() {}
+vi.mock('$lib/features/cloud-backup/components/CloudBackupSection.svelte', () => ({
+  default: function CloudBackupSectionStub() {}
 }));
-vi.mock('$lib/features/cloud-backup/components/ConnectivityIndicator.svelte', () => ({
-  default: function ConnectivityIndicatorStub() {}
-}));
-vi.mock('$lib/features/cloud-backup/components/SyncButton.svelte', () => ({
-  default: function SyncButtonStub() {}
-}));
-vi.mock('$lib/features/cloud-backup/components/BackupList.svelte', () => ({
-  default: function BackupListStub() {}
-}));
-vi.mock('$lib/features/cloud-backup/components/RestoreConfirmModal.svelte', () => ({
-  default: function RestoreConfirmModalStub() {}
+vi.mock('$lib/features/settings/components/library/LibrarySection.svelte', () => ({
+  default: function LibrarySectionStub() {}
 }));
 vi.mock('$lib/features/export/components/ExportArchiveSection.svelte', () => ({
   default: function ExportArchiveSectionStub() {}
@@ -95,6 +67,8 @@ vi.mock('$lib/components/PageHeader.svelte', () => ({
 // ── Test target ───────────────────────────────────────────────
 
 import SettingsPage from '../../routes/settings/+page.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import { toaster } from '$lib/toaster';
 
 const MOCK_SETTINGS = {
   currency: 'EUR',
@@ -137,11 +111,36 @@ describe('routes/settings/+page.svelte', () => {
 
     render(SettingsPage);
 
-    await waitFor(() => {
-      // SettingsForm is rendered (stubbed). We verify the cloud backup section
-      // heading is visible which is rendered directly in this route.
-      expect(screen.getByText('cloud_backup_title')).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('button', { name: 'submit-settings' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      'settings_tab_preferences',
+      'settings_library_title',
+      'settings_tab_data_management'
+    ]);
+  });
+
+  it('shares saved settings with the app and switches the language', async () => {
+    const saved = { ...MOCK_SETTINGS, currency: 'USD', language: 'de' };
+    mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
+    mockSaveSettings.mockResolvedValue({ ok: true, data: saved });
+
+    render(SettingsPage);
+    await fireEvent.click(await screen.findByRole('button', { name: 'submit-settings' }));
+
+    await waitFor(() => expect(mockApplyLanguage).toHaveBeenCalledWith('de'));
+    expect(settingsState.settings.currency).toBe('USD');
+    expect(toaster.success).toHaveBeenCalledWith({ title: 'settings_saved_toast' });
+  });
+
+  it('keeps the language when saving fails', async () => {
+    mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
+    mockSaveSettings.mockResolvedValue({ ok: false, error: { message: 'no' } });
+
+    render(SettingsPage);
+    await fireEvent.click(await screen.findByRole('button', { name: 'submit-settings' }));
+
+    await waitFor(() => expect(toaster.signal).toHaveBeenCalled());
+    expect(mockApplyLanguage).not.toHaveBeenCalled();
   });
 
   it('calls fetchSettings on mount', async () => {

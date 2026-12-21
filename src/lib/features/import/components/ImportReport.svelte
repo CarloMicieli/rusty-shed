@@ -1,10 +1,13 @@
 <script lang="ts">
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleX from '@lucide/svelte/icons/circle-x';
   import type { ImportResultResponse } from '$lib/bindings';
-  import ImportReportHeader from './ImportReportHeader.svelte';
-  import ImportReportSummaryCards from './ImportReportSummaryCards.svelte';
-  import ImportReportWarnings from './ImportReportWarnings.svelte';
-  import ImportReportImageFailures from './ImportReportImageFailures.svelte';
-  import ImportReportActions from './ImportReportActions.svelte';
+  import { Button } from '$lib/components/ui/button';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { totalRecords } from '../utils/record-counts';
+  import ImportIssueList from './ImportIssueList.svelte';
+  import RecordCountCard from './RecordCountCard.svelte';
 
   interface Props {
     result: ImportResultResponse;
@@ -16,28 +19,60 @@
   const isSuccess = $derived(
     result.status === 'success' || result.status === 'successWithWarnings'
   );
+  const Icon = $derived(isSuccess ? CircleCheck : CircleX);
+  const duration = $derived(
+    new Intl.NumberFormat(regionalManager.locale, {
+      style: 'unit',
+      unit: 'second',
+      maximumFractionDigits: 1
+    }).format(Number(result.durationMs) / 1000)
+  );
+  const imageFailures = $derived(
+    result.imagesFailed.map(({ filename, reason }) => ({ message: filename, detail: reason }))
+  );
 </script>
 
-<div class="import-report">
-  <ImportReportHeader {isSuccess} durationMs={result.durationMs} />
-  <ImportReportSummaryCards
-    added={result.added}
-    skipped={result.skipped}
-    imagesImported={result.imagesImported}
-    imagesFailed={result.imagesFailed}
-  />
-  <ImportReportWarnings warnings={result.warnings} />
-  <ImportReportImageFailures failures={result.imagesFailed} />
-  <ImportReportActions {onClose} />
-</div>
+<div class="space-y-4">
+  <div class="flex items-center gap-3" role="status">
+    <Icon
+      size={32}
+      aria-hidden="true"
+      class={isSuccess ? 'shrink-0 text-primary' : 'shrink-0 text-destructive'}
+    />
+    <div>
+      <h2 class="text-xl font-semibold">
+        {isSuccess ? m.import_report_title_complete() : m.import_report_title_failed()}
+      </h2>
+      <p class="text-sm text-muted-foreground">{m.import_report_completed_in({ duration })}</p>
+    </div>
+  </div>
 
-<style>
-  .import-report {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    padding: 1.5rem;
-    background: hsl(var(--card));
-    border-radius: var(--radius-lg);
-  }
-</style>
+  <div class="grid items-start gap-4 sm:grid-cols-2">
+    <RecordCountCard title={m.import_report_added_title()} counts={result.added} highlighted />
+    {#if totalRecords(result.skipped) > 0}
+      <RecordCountCard title={m.import_report_skipped_title()} counts={result.skipped} />
+    {/if}
+  </div>
+
+  {#if result.imagesImported > 0 || imageFailures.length > 0}
+    <p class="flex justify-between gap-4 rounded-lg border border-border bg-card p-4 text-sm">
+      <span class="text-muted-foreground">{m.import_report_images_title()}</span>
+      <span class="tabular-nums">{result.imagesImported}</span>
+    </p>
+  {/if}
+
+  <ImportIssueList
+    kind="error"
+    title={m.import_report_image_failures_title()}
+    issues={imageFailures}
+  />
+  <ImportIssueList
+    kind="warning"
+    title={m.import_report_warnings_title()}
+    issues={result.warnings}
+  />
+
+  <div class="flex border-t border-border pt-4 sm:justify-end">
+    <Button class="flex-1 sm:flex-none" onclick={onClose} type="button">{m.common_close()}</Button>
+  </div>
+</div>

@@ -85,6 +85,16 @@ describe('CloudBackupController', () => {
     expect(controller.isConnecting).toBe(false);
   });
 
+  it('reads the message of backend errors', async () => {
+    commandMocks.cloudBackupConnectGoogle.mockRejectedValue({
+      BusinessRule: { message: 'OAuth rejected', error_id: 'e1' }
+    });
+    const controller = new CloudBackupController();
+
+    await expect(controller.connectGoogle()).rejects.toBeDefined();
+    expect(controller.error).toBe('OAuth rejected');
+  });
+
   it('disconnects, clears the account, and clears backups', async () => {
     commandMocks.cloudBackupGetConnectionStatus.mockResolvedValue({
       isConnected: true,
@@ -180,6 +190,27 @@ describe('CloudBackupController', () => {
     await controller.loadBackups();
 
     expect(controller.backups).toHaveLength(2);
+  });
+
+  it('loads backups when the connection is found after the account', async () => {
+    commandMocks.cloudBackupGetConnectionStatus.mockResolvedValue({
+      isConnected: true,
+      email: 'person@example.com',
+      connectedAt: null,
+      lastSyncAt: null
+    });
+    commandMocks.cloudBackupListBackups.mockResolvedValue({ backups: [{ id: 'backup-1' }] });
+    let online = (_: unknown) => {};
+    commandMocks.cloudBackupCheckConnectivity.mockReturnValue(
+      new Promise((resolve) => (online = resolve))
+    );
+    const controller = new CloudBackupController();
+    await controller.refreshConnectionStatus();
+    expect(controller.backups).toHaveLength(0);
+
+    online({ isOnline: true, checkedAt: '2026-11-27T18:00:00Z' });
+
+    await vi.waitFor(() => expect(controller.backups).toHaveLength(1));
   });
 
   it('validates restore connection, connectivity, and confirmation', async () => {

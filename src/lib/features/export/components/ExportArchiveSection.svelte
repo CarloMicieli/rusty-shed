@@ -1,36 +1,52 @@
 <script lang="ts">
-  import { Button } from '$lib/components';
+  import Download from '@lucide/svelte/icons/download';
+  import Loader2 from '@lucide/svelte/icons/loader-2';
+  import Upload from '@lucide/svelte/icons/upload';
+  import { Button } from '$lib/components/ui/button';
   import { exportController } from '../export.controller.svelte';
   import { ImportDrawer } from '$lib/features/import';
   import * as m from '$lib/paraglide/messages.js';
 
-  const controller = exportController;
-
-  let isExporting = $derived(controller.isExporting);
   let importDrawerOpen = $state(false);
 </script>
 
-<div class="card border border-border/60 bg-card/50 shadow-xl">
-  <header class="flex items-center justify-between gap-4 border-b border-border/60 p-6">
-    <div>
-      <p class="text-surface-400 text-sm font-semibold tracking-widest uppercase">
-        {m.export_archive_title()}
-      </p>
-      <p class="mt-1 text-sm text-muted-foreground">{m.export_archive_subtitle()}</p>
-    </div>
-  </header>
+<section
+  aria-labelledby="export-archive-title"
+  class="rounded-lg border border-border bg-card p-4 md:p-6"
+>
+  <h2 id="export-archive-title" class="text-xl font-semibold">{m.export_archive_title()}</h2>
 
-  <div class="space-y-4 p-6">
-    <div class="flex flex-wrap gap-4">
-      <Button variant="default" disabled={isExporting} onclick={() => controller.handleExport()}>
-        {isExporting ? m.export_archive_exporting() : m.export_archive_button()}
+  <div class="mt-2 divide-y divide-border">
+    <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <p class="max-w-prose text-sm text-muted-foreground">{m.export_archive_export_hint()}</p>
+      <Button
+        class="sm:min-w-44"
+        disabled={exportController.isExporting}
+        onclick={() => void exportController.handleExport()}
+      >
+        {#if exportController.isExporting}
+          <Loader2 class="animate-spin" aria-hidden="true" />
+          {m.export_archive_exporting()}
+        {:else}
+          <Download aria-hidden="true" />
+          {m.export_archive_button()}
+        {/if}
       </Button>
+    </div>
 
-      <Button variant="outline" onclick={() => (importDrawerOpen = true)}>
+    <div class="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <p class="max-w-prose text-sm text-muted-foreground">{m.export_archive_import_hint()}</p>
+      <Button
+        variant="outline"
+        class="sm:min-w-44"
+        disabled={exportController.isExporting}
+        onclick={() => (importDrawerOpen = true)}
+      >
+        <Upload aria-hidden="true" />
         {m.export_archive_import_button()}
       </Button>
     </div>
   </div>
-</div>
+</section>
 
 <ImportDrawer bind:open={importDrawerOpen} />
