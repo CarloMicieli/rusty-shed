@@ -946,6 +946,28 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_accepts_every_delivery_date(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        for date in ["2024", "2024/05", "2024/Q2"] {
+            sqlx::query("UPDATE railway_models SET delivery_date = ?")
+                .bind(date)
+                .execute(&pool)
+                .await
+                .expect("set delivery date");
+            let archive_path = build_archive(&pool, media_dir.path()).await;
+            let import_pool = fresh_import_pool().await;
+            run_import(&import_pool, &archive_path, media_dir.path()).await;
+            let imported: String = sqlx::query_scalar("SELECT delivery_date FROM railway_models")
+                .fetch_one(&import_pool)
+                .await
+                .unwrap();
+            assert_eq!(imported, date);
+            let _ = tokio::fs::remove_file(&archive_path).await;
+        }
+    }
+
     /// The archive of a real installation, which holds all the seeded records, can be imported.
     #[sqlx::test(migrations = "./migrations")]
     async fn roundtrip_accepts_seeded_records(pool: sqlx::SqlitePool) {
