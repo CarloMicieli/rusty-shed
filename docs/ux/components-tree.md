@@ -80,12 +80,14 @@ Shown by the root layout in place of the app until the welcome is completed.
 
 - **Finance Page**
   - **Location:** src/routes/finance/+page.svelte
-  - **Summary:** Shows what is left of the hobby budget this month and this year, with the spending of each month. Without a budget, only the spending of the current year.
+  - **Summary:** Shows what is left of the hobby budget this month and this year, with the spending of each month, split into models and accessories. Without a budget, only the spending of the current year.
   - **Children:**
     - **BudgetTotalCard**  
       _Summary:_ What is left of, or over, the budget of a month or a year.
     - **MonthTable**  
       _Summary:_ The months of a year, with what was spent, available and left.
+    - **SpendingSources**  
+      _Summary:_ How much of an amount spent went on models and on accessories. Used by the card, the table and the page.
     - **ExtraBudgetList**  
       _Summary:_ Money added to the budget of single months.
     - **BudgetDrawer**  

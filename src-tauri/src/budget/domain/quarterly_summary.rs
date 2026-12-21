@@ -1,5 +1,5 @@
 use super::dashboard::BudgetQuarter;
-use crate::catalog::domain::railway_model::Category;
+use super::spending::SpendingCategory;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategorySpending {
-    pub category: Category,
+    pub category: SpendingCategory,
     pub amount: MonetaryAmount,
     pub percentage: f64,
 }

@@ -61,6 +61,41 @@ describe('routes/finance/+page.svelte', () => {
     expect(screen.getAllByText('€25.00 spent of €100.00').length).toBeGreaterThan(0);
   });
 
+  it('splits the spending into models and accessories', async () => {
+    const split = [...records];
+    split[month - 1] = makeRecord({
+      year,
+      month,
+      actualSpend: 2500,
+      accessoriesSpend: 1000,
+      remaining: 7500
+    });
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), split));
+    await renderPage();
+    const sources = 'Models €15.00 · Accessories €10.00';
+    for (const title of ['Left this month', `Left in ${year}`]) {
+      expect(card(title).parentElement).toHaveTextContent(sources);
+    }
+    expect(document.querySelector('tr[aria-current="date"]')).toHaveTextContent(sources);
+    // The other months have no accessories to tell apart
+    expect(document.querySelectorAll('tbody tr:not([aria-current])')[0]).not.toHaveTextContent(
+      'Accessories'
+    );
+  });
+
+  it('does not split the spending when there are no accessories', async () => {
+    await renderPage();
+    expect(screen.queryByText(/Accessories €/)).not.toBeInTheDocument();
+  });
+
+  it('splits the spending without a budget too', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(null, [], [4200], [1200]));
+    await renderPage();
+    const sources = 'Models €30.00 · Accessories €12.00';
+    expect(card(`Spent in ${year}`)).toHaveTextContent(sources);
+    expect(screen.getByRole('row', { name: /January/ })).toHaveTextContent(sources);
+  });
+
   it('says when the month is over budget, without a negative amount', async () => {
     const over = [...records];
     over[month - 1] = makeRecord({ year, month, actualSpend: 13000, remaining: -3000 });

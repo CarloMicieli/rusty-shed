@@ -1,6 +1,8 @@
 # Budget Feature
 
-The hobby budget behind the Finance page: a monthly or yearly amount, extra money for single months, and the spending counted from the purchases in the collection.
+The hobby budget behind the Finance page: a monthly or yearly amount, extra money for single months, and the spending counted from what was bought.
+
+What was spent is the sum of the railway model, track and scenery purchases, in the month of their purchase date. Tracks and scenery are the accessories, shown apart from the models but counted against the same budget. Only purchases in the currency of the budget count. The price of an accessory purchase is the total paid, so it is never multiplied by the quantity.
 
 - `BudgetYearState.svelte.ts` loads one year from the backend and saves changes. It caches nothing, as a purchase or a new budget changes every month after it.
 - `utils/budget-year.ts` holds the calculations and the view types.

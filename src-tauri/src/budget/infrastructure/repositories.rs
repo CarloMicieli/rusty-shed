@@ -1,6 +1,6 @@
 use crate::budget::BudgetEvent;
 use crate::budget::domain::{
-    BudgetConfiguration, BudgetRepository, BudgetUowExt, ExtraBudgetEntry, ExtraBudgetId,
+    BudgetConfiguration, BudgetRepository, BudgetUowExt, ExtraBudgetEntry, ExtraBudgetId, Spending,
 };
 use crate::budget::infrastructure::database;
 use crate::budget::infrastructure::mappers::{row_to_budget_config, row_to_extra_budget};
@@ -252,7 +252,7 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
         &mut self,
         year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i64)>, DomainError> {
+    ) -> Result<Vec<(i32, Spending)>, DomainError> {
         database::get_monthly_spending(self.executor, year, currency).await
     }
 
@@ -261,7 +261,7 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
         start_year: i32,
         end_year: i32,
         currency: &str,
-    ) -> Result<Vec<(i32, i32, i64)>, DomainError> {
+    ) -> Result<Vec<(i32, i32, Spending)>, DomainError> {
         database::get_multi_year_monthly_spending(self.executor, start_year, end_year, currency)
             .await
     }
@@ -477,7 +477,7 @@ mod tests {
                 .get_monthly_spending(2025, "EUR")
                 .await
                 .expect("EUR spending query should succeed");
-            assert_eq!(eur, vec![(12, 17_500)]);
+            assert_eq!(eur, vec![(12, Spending::new(17_500, 0))]);
 
             let usd = repo
                 .get_monthly_spending(2025, "USD")
@@ -505,7 +505,7 @@ mod tests {
                 .get_multi_year_monthly_spending(2024, 2025, "EUR")
                 .await
                 .expect("multi year query should succeed");
-            assert_eq!(multi_year, vec![(2025, 12, 17_500)]);
+            assert_eq!(multi_year, vec![(2025, 12, Spending::new(17_500, 0))]);
 
             let quarterly = repo
                 .get_quarterly_spending_by_category(2025, "EUR")

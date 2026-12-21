@@ -4,7 +4,10 @@ import type { BudgetBootstrapDto, BudgetConfigDto, Currency, ExtraBudgetDto } fr
 export interface BudgetMonth {
   /** 1 to 12 */
   month: number;
+  /** Models and accessories together */
   spent: number;
+  /** The part of `spent` that went on accessories */
+  accessories: number;
   /** Null when no budget is set */
   budget: {
     available: number;
@@ -25,6 +28,8 @@ export interface BudgetYear {
 
 export interface BudgetTotal {
   spent: number;
+  /** The part of `spent` that went on accessories */
+  accessories: number;
   budget: number;
   /** Negative when over budget */
   remaining: number;
@@ -43,6 +48,7 @@ export function toBudgetYear(
     ? (monthlyRecords ?? []).map((record) => ({
         month: record.month,
         spent: record.actualSpend,
+        accessories: record.accessoriesSpend,
         budget: {
           available: record.available,
           remaining: record.remaining,
@@ -50,9 +56,10 @@ export function toBudgetYear(
           carriedOver: record.rolloverIn
         }
       }))
-    : dashboardSummary.monthlySpending.map(({ month, amount }) => ({
+    : dashboardSummary.monthlySpending.map(({ month, amount, accessoriesAmount }) => ({
         month,
         spent: amount,
+        accessories: accessoriesAmount,
         budget: null
       }));
   return {
@@ -68,17 +75,26 @@ export function spentInYear({ months }: BudgetYear): number {
   return months.reduce((total, { spent }) => total + spent, 0);
 }
 
+export function accessoriesInYear({ months }: BudgetYear): number {
+  return months.reduce((total, { accessories }) => total + accessories, 0);
+}
+
 /** The whole year against its budget, or null when no budget is set */
 export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
   if (!budgetYear.config) return null;
   const spent = spentInYear(budgetYear);
   const extra = budgetYear.months.reduce((total, month) => total + (month.budget?.extra ?? 0), 0);
   const budget = budgetYear.config.yearlyAmount + extra;
-  return { spent, budget, remaining: budget - spent };
+  return {
+    spent,
+    accessories: accessoriesInYear(budgetYear),
+    budget,
+    remaining: budget - spent
+  };
 }
 
-export function monthTotal({ spent, budget }: BudgetMonth): BudgetTotal | null {
-  return budget && { spent, budget: budget.available, remaining: budget.remaining };
+export function monthTotal({ spent, accessories, budget }: BudgetMonth): BudgetTotal | null {
+  return budget && { spent, accessories, budget: budget.available, remaining: budget.remaining };
 }
 
 /** How much of the bar to fill, from 0 to 100 */

@@ -1,7 +1,6 @@
-use crate::budget::domain::BudgetUowExt;
 use crate::budget::domain::dashboard::BudgetQuarter;
 use crate::budget::domain::quarterly_summary::{CategorySpending, QuarterlySummary};
-use crate::catalog::domain::railway_model::Category;
+use crate::budget::domain::{BudgetUowExt, SpendingCategory};
 use crate::core::domain::Currency;
 use crate::core::domain::calendar::Year;
 use crate::core::domain::domain_error::DomainError;
@@ -32,10 +31,10 @@ where
             .await?
     };
 
-    let mut quarterly_data: HashMap<i32, Vec<(Category, i64)>> = HashMap::new();
+    let mut quarterly_data: HashMap<i32, Vec<(SpendingCategory, i64)>> = HashMap::new();
 
     for (quarter_num, category_str, amount) in rows {
-        let category = Category::from_str(&category_str)
+        let category = SpendingCategory::from_str(&category_str)
             .map_err(|e| DomainError::validation(format!("Invalid category: {}", e)))?;
 
         quarterly_data
@@ -155,6 +154,32 @@ mod tests {
             .map(|c| c.amount.amount)
             .sum();
         assert_eq!(q1_total, 50_000);
+    }
+
+    #[tokio::test]
+    async fn it_should_report_accessories_next_to_the_model_categories() {
+        let rows = vec![
+            (1i32, "ACCESSORIES".to_string(), 10_000i64),
+            (1i32, "LOCOMOTIVES".to_string(), 30_000i64),
+        ];
+
+        let mut mock = MockBudgetRepository::new();
+        mock.expect_get_quarterly_spending_by_category()
+            .once()
+            .returning(move |_, _| Ok(rows.clone()));
+
+        let mut uow = FakeBudgetUow::new().with_repo(mock);
+        let year = Year::try_from(2025).unwrap();
+
+        let result = get_quarterly_summaries(&mut uow, year, "EUR")
+            .await
+            .expect("expected Ok");
+
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].total_spending.amount, 40_000);
+        let accessories = &result[0].category_breakdown[0];
+        assert_eq!(accessories.category, SpendingCategory::Accessories);
+        assert_eq!(accessories.percentage, 25.0);
     }
 
     #[tokio::test]

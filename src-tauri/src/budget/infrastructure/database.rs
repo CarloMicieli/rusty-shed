@@ -1,3 +1,4 @@
+use crate::budget::domain::Spending;
 use crate::budget::infrastructure::entities::{BudgetConfigRow, ExtraBudgetRow};
 use crate::core::domain::domain_error::DomainError;
 use sqlx::SqliteConnection;
@@ -160,8 +161,11 @@ pub async fn remove_extra_budget(
 
 /// Get monthly spending for a range of years in a single query.
 ///
-/// Returns `(year, month, total_amount)` triples for all months in `[start_year, end_year]`
+/// Returns `(year, month, spending)` triples for all months in `[start_year, end_year]`
 /// that have at least one purchase in the given `currency`.  Months with no spending are omitted.
+///
+/// Accessories are the track and scenery purchases. Their price is the total paid for the
+/// purchase, whatever its quantity.
 ///
 /// Prefer this over calling [`get_monthly_spending`] in a loop when multiple years of data
 /// are needed at once (e.g., the 5-year heatmap in the budget dashboard).
@@ -170,85 +174,92 @@ pub async fn get_multi_year_monthly_spending(
     start_year: i32,
     end_year: i32,
     currency: &str,
-) -> Result<Vec<(i32, i32, i64)>, DomainError> {
+) -> Result<Vec<(i32, i32, Spending)>, DomainError> {
     let sql = r#"
+        WITH purchases AS (
+            SELECT pi.purchase_date,
+                   pi.purchased_price_currency AS currency,
+                   pi.purchased_price_amount AS models,
+                   0 AS accessories
+            FROM collection_items ci
+            JOIN purchase_infos pi ON ci.id = pi.collection_item_id
+            UNION ALL
+            SELECT purchase_date, price_currency, 0, price_amount FROM track_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, 0, price_amount FROM scenery_purchases
+        )
         SELECT
-            CAST(strftime('%Y', pi.purchase_date) AS INTEGER) AS year,
-            CAST(strftime('%m', pi.purchase_date) AS INTEGER) AS month,
-            SUM(pi.purchased_price_amount) AS total_amount
-        FROM collection_items ci
-        JOIN purchase_infos pi ON ci.id = pi.collection_item_id
-        WHERE pi.purchase_date IS NOT NULL
-            AND CAST(strftime('%Y', pi.purchase_date) AS INTEGER) BETWEEN ?1 AND ?2
-            AND pi.purchased_price_currency = ?3
+            CAST(strftime('%Y', purchase_date) AS INTEGER) AS year,
+            CAST(strftime('%m', purchase_date) AS INTEGER) AS month,
+            COALESCE(SUM(models), 0) AS models,
+            SUM(accessories) AS accessories
+        FROM purchases
+        WHERE CAST(strftime('%Y', purchase_date) AS INTEGER) BETWEEN ?1 AND ?2
+            AND currency = ?3
         GROUP BY year, month
         ORDER BY year ASC, month ASC
     "#;
 
-    let rows: Vec<(i32, i32, i64)> = sqlx::query_as(sql)
+    let rows: Vec<(i32, i32, i64, i64)> = sqlx::query_as(sql)
         .bind(start_year)
         .bind(end_year)
         .bind(currency)
         .fetch_all(executor)
         .await?;
 
-    Ok(rows)
+    Ok(rows
+        .into_iter()
+        .map(|(year, month, models, accessories)| (year, month, Spending::new(models, accessories)))
+        .collect())
 }
 
-/// Get monthly spending aggregated from collection_items.purchase_info.
-/// Returns list of (month, total_amount) pairs for a given year.
+/// Get monthly spending for a given year, with the rules of [`get_multi_year_monthly_spending`].
+/// Returns list of (month, spending) pairs.
 pub async fn get_monthly_spending(
     executor: &mut SqliteConnection,
     year: i32,
     currency: &str,
-) -> Result<Vec<(i32, i64)>, DomainError> {
-    let sql = r#"
-        SELECT
-            CAST(strftime('%m', pi.purchase_date) AS INTEGER) AS month,
-            SUM(pi.purchased_price_amount) AS total_amount
-        FROM collection_items ci
-        JOIN purchase_infos pi ON ci.id = pi.collection_item_id
-        WHERE pi.purchase_date IS NOT NULL
-            AND strftime('%Y', pi.purchase_date) = ?1
-            AND pi.purchased_price_currency = ?2
-        GROUP BY month
-        ORDER BY month ASC
-    "#;
+) -> Result<Vec<(i32, Spending)>, DomainError> {
+    let rows = get_multi_year_monthly_spending(executor, year, year, currency).await?;
 
-    let rows: Vec<(i32, i64)> = sqlx::query_as(sql)
-        .bind(year.to_string())
-        .bind(currency)
-        .fetch_all(executor)
-        .await?;
-
-    Ok(rows)
+    Ok(rows
+        .into_iter()
+        .map(|(_, month, spending)| (month, spending))
+        .collect())
 }
 
 /// Get quarterly spending broken down by category.
 /// Returns list of (quarter, category, total_amount) tuples for a given year.
+///
+/// Track and scenery purchases are reported under the `ACCESSORIES` category.
 pub async fn get_quarterly_spending_by_category(
     executor: &mut SqliteConnection,
     year: i32,
     currency: &str,
 ) -> Result<Vec<(i32, String, i64)>, DomainError> {
     let sql = r#"
+        WITH purchases AS (
+            SELECT pi.purchase_date,
+                   pi.purchased_price_currency AS currency,
+                   pi.purchased_price_amount AS amount,
+                   rm.category
+            FROM collection_items ci
+            JOIN purchase_infos pi ON ci.id = pi.collection_item_id
+            JOIN railway_models rm ON ci.railway_model_id = rm.id
+            UNION ALL
+            SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM track_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM scenery_purchases
+        )
         SELECT
-            CASE
-                WHEN CAST(strftime('%m', pi.purchase_date) AS INTEGER) BETWEEN 1 AND 3 THEN 1
-                WHEN CAST(strftime('%m', pi.purchase_date) AS INTEGER) BETWEEN 4 AND 6 THEN 2
-                WHEN CAST(strftime('%m', pi.purchase_date) AS INTEGER) BETWEEN 7 AND 9 THEN 3
-                ELSE 4
-            END AS quarter,
-            rm.category,
-            SUM(pi.purchased_price_amount) AS total_amount
-        FROM collection_items ci
-        JOIN purchase_infos pi ON ci.id = pi.collection_item_id
-        JOIN railway_models rm ON ci.railway_model_id = rm.id
-        WHERE pi.purchase_date IS NOT NULL
-            AND strftime('%Y', pi.purchase_date) = ?1
-            AND pi.purchased_price_currency = ?2
-        GROUP BY quarter, rm.category
-        ORDER BY quarter ASC, rm.category ASC
+            (CAST(strftime('%m', purchase_date) AS INTEGER) + 2) / 3 AS quarter,
+            category,
+            SUM(amount) AS total_amount
+        FROM purchases
+        WHERE strftime('%Y', purchase_date) = ?1
+            AND currency = ?2
+        GROUP BY quarter, category
+        ORDER BY quarter ASC, category ASC
     "#;
 
     let rows: Vec<(i32, String, i64)> = sqlx::query_as(sql)
@@ -413,7 +424,13 @@ mod tests {
             .await
             .expect("multi year query should succeed");
 
-        assert_eq!(eur_rows, vec![(2024, 1, 5000), (2025, 12, 17_500)]);
+        assert_eq!(
+            eur_rows,
+            vec![
+                (2024, 1, Spending::new(5000, 0)),
+                (2025, 12, Spending::new(17_500, 0))
+            ]
+        );
 
         let usd_rows = get_multi_year_monthly_spending(&mut conn, 2024, 2025, "USD")
             .await
@@ -772,6 +789,130 @@ mod tests {
                 (2, "LEGACY_MIXED".to_string(), 111_i64),
                 (2, "LOCOMOTIVES".to_string(), 222_i64),
                 (2, "PASSENGER_CARS".to_string(), 333_i64),
+            ]
+        );
+    }
+
+    /// Adds a purchase of three pieces for each `(table, date, total price, currency)`.
+    async fn seed_accessories(conn: &mut SqliteConnection, purchases: &[(&str, &str, i64, &str)]) {
+        for sql in [
+            "INSERT OR IGNORE INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:accessories', 'Accessories Inc', 'ACTIVE')",
+            "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
+             VALUES ('t1', 'trn:track:accessories:1', 'trn:manufacturer:accessories', '1')",
+            "INSERT INTO track_inventories (id, name) VALUES ('trn:track-inventory:1', 'Main')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:accessories:1', 'trn:manufacturer:accessories', '1', 'NEUTRAL')",
+            "INSERT INTO scenery_inventories (id, name) VALUES ('trn:scenery-inventory:1', 'Main')",
+        ] {
+            sqlx::query(sql)
+                .execute(&mut *conn)
+                .await
+                .expect("seed products");
+        }
+
+        for (index, (table, date, amount, currency)) in purchases.iter().enumerate() {
+            let sql = match *table {
+                "track" => {
+                    "INSERT INTO track_purchases \
+                     (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date) \
+                     VALUES (?1, 'trn:track-inventory:1', 'trn:track:accessories:1', 3, ?2, ?3, ?4)"
+                }
+                _ => {
+                    "INSERT INTO scenery_purchases \
+                     (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
+                     VALUES (?1, 'trn:scenery-inventory:1', 'trn:scenery:accessories:1', 3, ?2, ?3, ?4)"
+                }
+            };
+            sqlx::query(sql)
+                .bind(format!("purchase-{index}"))
+                .bind(amount)
+                .bind(currency)
+                .bind(date)
+                .execute(&mut *conn)
+                .await
+                .expect("seed purchase");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn spending_adds_tracks_and_scenery_to_the_models(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        // The fixture has a model bought for 17_500 EUR in December 2025
+        seed_accessories(
+            &mut conn,
+            &[
+                ("track", "2025-12-05", 900, "EUR"),
+                ("scenery", "2025-12-20", 450, "EUR"),
+                ("track", "2025-12-06", 7_000, "USD"),
+                ("scenery", "2025-12-06", 8_000, "USD"),
+            ],
+        )
+        .await;
+
+        // The prices are totals: the three pieces of each purchase don't multiply them
+        assert_eq!(
+            get_monthly_spending(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![(12, Spending::new(17_500, 1_350))]
+        );
+        assert_eq!(
+            get_monthly_spending(&mut conn, 2025, "USD")
+                .await
+                .expect("query should succeed"),
+            vec![(12, Spending::new(0, 15_000))]
+        );
+        assert_eq!(
+            get_quarterly_spending_by_category(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![
+                (4, "ACCESSORIES".to_string(), 1_350),
+                (4, "LOCOMOTIVES".to_string(), 17_500),
+            ]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn accessories_count_in_the_month_they_were_bought(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        seed_accessories(
+            &mut conn,
+            &[
+                ("track", "2024-12-31", 1, "EUR"),
+                ("scenery", "2025-01-01", 10, "EUR"),
+                ("track", "2025-01-31", 20, "EUR"),
+                ("scenery", "2025-02-01", 100, "EUR"),
+                ("track", "2025-02-28", 200, "EUR"),
+                ("scenery", "2025-12-31", 1_000, "EUR"),
+                ("track", "2026-01-01", 5_000, "EUR"),
+            ],
+        )
+        .await;
+
+        assert_eq!(
+            get_monthly_spending(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![
+                (1, Spending::new(0, 30)),
+                (2, Spending::new(0, 300)),
+                (12, Spending::new(0, 1_000)),
+            ]
+        );
+        assert_eq!(
+            get_multi_year_monthly_spending(&mut conn, 2024, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![
+                (2024, 12, Spending::new(0, 1)),
+                (2025, 1, Spending::new(0, 30)),
+                (2025, 2, Spending::new(0, 300)),
+                (2025, 12, Spending::new(0, 1_000)),
             ]
         );
     }
