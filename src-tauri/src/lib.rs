@@ -281,11 +281,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Android cannot write to the workspace path during startup, so keep this
     // desktop-dev only and avoid aborting mobile launches.
     #[cfg(all(debug_assertions, not(target_os = "android")))]
-    builder
-        .export(ts_config, "../src/lib/bindings.ts")
-        .map_err(|error| {
+    {
+        const BINDINGS_PATH: &str = "../src/lib/bindings.ts";
+        builder.export(ts_config, BINDINGS_PATH).map_err(|error| {
             std::io::Error::other(format!("failed to export TypeScript bindings: {error}"))
         })?;
+        // Keep the output identical to `pnpm specta:generate`.
+        normalize_generated_bindings(BINDINGS_PATH).map_err(std::io::Error::other)?;
+    }
 
     let mut builder = tauri::Builder::default()
         .plugin(
