@@ -1583,6 +1583,8 @@
   "import_record_maintenance_cards": "Schede di manutenzione",
   "import_record_track_products": "Articoli di binario",
   "import_record_track_inventories": "Inventari dei binari",
+  "import_record_scenery_products": "Prodotti per scenografia",
+  "import_record_scenery_inventories": "Inventari scenografia",
   "import_record_prototypes": "Prototipi",
   "import_record_formation_categories": "Categorie di composizioni",
   "import_record_decoders": "Decoder",

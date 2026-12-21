@@ -163,6 +163,15 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
                 .map_err(|e| DomainError::infrastructure(e.to_string()))?
                 .rows_affected() as i64;
 
+        let scenery_purchases_relinked =
+            sqlx::query("UPDATE scenery_purchases SET seller_id = ?2 WHERE seller_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .rows_affected() as i64;
+
         let deleted = sqlx::query(
             r#"
             DELETE FROM sellers
@@ -183,7 +192,12 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
             });
         }
 
-        Ok(seller_relinked + buyer_relinked + track_purchases_relinked)
+        Ok(
+            seller_relinked
+                + buyer_relinked
+                + track_purchases_relinked
+                + scenery_purchases_relinked,
+        )
     }
 }
 
@@ -254,7 +268,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sqlite_merge_port_relinks_track_purchases(pool: SqlitePool) {
+    async fn sqlite_merge_port_relinks_track_and_scenery_purchases(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
@@ -267,6 +281,13 @@ mod tests {
              (id, inventory_id, track_id, quantity, price_amount, price_currency, seller_id, purchase_date) \
              VALUES ('trn:track-purchase:1', 'trn:track-inventory:1', 'trn:track:acme:1', 1, 100, 'EUR', \
                      'trn:seller:source', '2025-01-01')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:acme:1', 'trn:manufacturer:acme', '1', 'NEUTRAL')",
+            "INSERT INTO scenery_inventories (id, name) VALUES ('trn:scenery-inventory:1', 'Main')",
+            "INSERT INTO scenery_purchases \
+             (id, inventory_id, scenery_id, quantity, price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 1, 100, \
+                     'EUR', 'trn:seller:source', '2025-01-01')",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -283,12 +304,15 @@ mod tests {
             .merge_sellers(&source, &target)
             .await
             .expect("merge should succeed");
-        assert_eq!(relinked, 1);
+        assert_eq!(relinked, 2);
 
-        let seller: Option<String> = sqlx::query_scalar("SELECT seller_id FROM track_purchases")
-            .fetch_one(&mut *conn)
-            .await
-            .unwrap();
-        assert_eq!(seller.as_deref(), Some("trn:seller:target"));
+        for sql in [
+            "SELECT seller_id FROM track_purchases",
+            "SELECT seller_id FROM scenery_purchases",
+        ] {
+            let seller: Option<String> =
+                sqlx::query_scalar(sql).fetch_one(&mut *conn).await.unwrap();
+            assert_eq!(seller.as_deref(), Some("trn:seller:target"));
+        }
     }
 }

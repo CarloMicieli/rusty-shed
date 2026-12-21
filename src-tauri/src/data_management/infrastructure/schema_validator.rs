@@ -128,6 +128,7 @@ impl SchemaValidator {
             &mut errors,
         );
         Self::validate_formation_element_references(data, &owned_rolling_stock_ids, &mut errors);
+        Self::validate_scenery_references(data, &manufacturer_ids, &seller_ids, &mut errors);
 
         if errors.is_empty() {
             Ok(())
@@ -317,6 +318,47 @@ impl SchemaValidator {
                         ),
                     ));
                 }
+            }
+        }
+    }
+
+    fn validate_scenery_references(
+        data: &Value,
+        manufacturer_ids: &HashSet<String>,
+        seller_ids: &HashSet<String>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        fn records<'a>(parent: &'a Value, field: &str) -> impl Iterator<Item = (usize, &'a Value)> {
+            let array = parent.get(field).and_then(|v| v.as_array());
+            array.into_iter().flatten().enumerate()
+        }
+        let mut check = |record: &Value, path: String, field: &str, known: &HashSet<String>| {
+            if let Some(id) = record.get(field).and_then(|v| v.as_str())
+                && !known.contains(id)
+            {
+                errors.push(ValidationError::new(
+                    format!("{path}.{field}"),
+                    "referential_integrity",
+                    format!("'{id}' not found in the package"),
+                ));
+            }
+        };
+
+        let scenery_ids = Self::extract_ids(data, "sceneryProducts");
+        for (idx, product) in records(data, "sceneryProducts") {
+            let path = format!("data.sceneryProducts[{idx}]");
+            check(product, path, "manufacturerId", manufacturer_ids);
+        }
+        for (inventory_idx, inventory) in records(data, "sceneryInventories") {
+            let path = format!("data.sceneryInventories[{inventory_idx}]");
+            for (idx, item) in records(inventory, "items") {
+                let path = format!("{path}.items[{idx}]");
+                check(item, path, "sceneryId", &scenery_ids);
+            }
+            for (idx, purchase) in records(inventory, "purchases") {
+                let path = format!("{path}.purchases[{idx}]");
+                check(purchase, path.clone(), "sceneryId", &scenery_ids);
+                check(purchase, path, "sellerId", seller_ids);
             }
         }
     }
@@ -597,6 +639,39 @@ mod tests {
             errors
                 .iter()
                 .any(|e| e.path == "data.trainFormations[0].elements[0].ownedRollingStockId")
+        );
+    }
+
+    #[test]
+    fn test_validate_referential_integrity_checks_scenery() {
+        let purchase =
+            |scenery: &str, seller: &str| json!({ "sceneryId": scenery, "sellerId": seller });
+        let manifest = json!({ "data": {
+            "manufacturers": [{ "id": "m" }],
+            "sellers": [{ "id": "s" }],
+            "sceneryProducts": [
+                { "id": "p", "manufacturerId": "m" },
+                { "id": "q", "manufacturerId": "missing" },
+            ],
+            "sceneryInventories": [{
+                "items": [{ "sceneryId": "p" }, { "sceneryId": "missing" }],
+                "purchases": [purchase("p", "s"), purchase("missing", "missing")],
+            }],
+        }});
+
+        let paths: Vec<String> = SchemaValidator::validate_referential_integrity(&manifest)
+            .expect_err("expected referential integrity errors")
+            .into_iter()
+            .map(|error| error.path)
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "data.sceneryProducts[1].manufacturerId",
+                "data.sceneryInventories[0].items[1].sceneryId",
+                "data.sceneryInventories[0].purchases[1].sceneryId",
+                "data.sceneryInventories[0].purchases[1].sellerId",
+            ]
         );
     }
 

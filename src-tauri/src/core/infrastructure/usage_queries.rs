@@ -11,6 +11,8 @@ pub async fn manufacturer_usage_count(
                 SELECT COUNT(*) FROM railway_models WHERE manufacturer_id = ?1
             ) + (
                 SELECT COUNT(*) FROM track_products WHERE manufacturer_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM scenery_products WHERE manufacturer_id = ?1
             )
         "#,
     )
@@ -33,6 +35,8 @@ pub async fn canonical_party_usage_count(
                 SELECT COUNT(*) FROM purchase_infos WHERE buyer_id = ?1
             ) + (
                 SELECT COUNT(*) FROM track_purchases WHERE seller_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM scenery_purchases WHERE seller_id = ?1
             )
         "#,
     )

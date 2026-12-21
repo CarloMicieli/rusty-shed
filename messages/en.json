@@ -1583,6 +1583,8 @@
   "import_record_maintenance_cards": "Maintenance cards",
   "import_record_track_products": "Track products",
   "import_record_track_inventories": "Track inventories",
+  "import_record_scenery_products": "Scenery products",
+  "import_record_scenery_inventories": "Scenery inventories",
   "import_record_prototypes": "Prototypes",
   "import_record_formation_categories": "Formation categories",
   "import_record_decoders": "Decoders",

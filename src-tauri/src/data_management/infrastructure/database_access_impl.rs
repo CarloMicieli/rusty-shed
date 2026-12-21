@@ -283,6 +283,7 @@ mod tests {
             include_dcc_roster: true,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: true,
             include_wishlists: false,
         };

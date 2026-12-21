@@ -231,6 +231,7 @@ struct ExportInclusions {
     include_wishlists: bool,
     include_railway_models: bool,
     include_track_inventory: bool,
+    include_scenery_inventory: bool,
     include_sellers: bool,
     include_dcc_roster: bool,
 }
@@ -242,6 +243,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
     let include_railway_models =
         selection.include_railway_models || include_collection_items || include_wishlists;
     let include_track_inventory = selection.include_track_inventory;
+    let include_scenery_inventory = selection.include_scenery_inventory;
     let include_sellers = selection.include_sellers;
     let include_dcc_roster = selection.include_dcc_roster;
 
@@ -251,6 +253,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
         include_wishlists,
         include_railway_models,
         include_track_inventory,
+        include_scenery_inventory,
         include_sellers,
         include_dcc_roster,
     }
@@ -838,48 +841,165 @@ async fn export_track_inventory_if_needed(
     }
     data["trackInventories"] = json!(track_inventories);
 
-    if !referenced_seller_ids.is_empty() {
-        let existing_sellers: Vec<Value> = data["sellers"].as_array().cloned().unwrap_or_default();
-        let existing_ids: std::collections::HashSet<String> = existing_sellers
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
+}
+
+/// Adds the sellers that exported purchases refer to, unless they are already there.
+async fn add_referenced_sellers(
+    data: &mut Value,
+    pool: &SqlitePool,
+    referenced_seller_ids: &std::collections::HashSet<String>,
+) -> Result<(), ExportError> {
+    if referenced_seller_ids.is_empty() {
+        return Ok(());
+    }
+
+    let existing_sellers: Vec<Value> = data["sellers"].as_array().cloned().unwrap_or_default();
+    let existing_ids: std::collections::HashSet<String> = existing_sellers
+        .iter()
+        .filter_map(|seller| seller["id"].as_str().map(|id| id.to_string()))
+        .collect();
+
+    let missing_ids: Vec<&String> = referenced_seller_ids
+        .iter()
+        .filter(|id| !existing_ids.contains(*id))
+        .collect();
+
+    if !missing_ids.is_empty() {
+        let placeholders = missing_ids
             .iter()
-            .filter_map(|seller| seller["id"].as_str().map(|id| id.to_string()))
-            .collect();
-
-        let missing_ids: Vec<&String> = referenced_seller_ids
-            .iter()
-            .filter(|id| !existing_ids.contains(*id))
-            .collect();
-
-        if !missing_ids.is_empty() {
-            let placeholders = missing_ids
-                .iter()
-                .map(|_| "?")
-                .collect::<Vec<_>>()
-                .join(", ");
-            let query = format!(
-                "SELECT id, name, type, email, phone, website_url, \
-                        street_address, city, state_region, postal_code, country_code \
-                 FROM sellers WHERE id IN ({}) ORDER BY name",
-                placeholders
-            );
-            let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
-            for id in &missing_ids {
-                q = q.bind(id.as_str());
-            }
-            let seller_rows = q
-                .fetch_all(pool)
-                .await
-                .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-
-            let mut all_sellers = existing_sellers;
-            for row in &seller_rows {
-                all_sellers.push(build_seller_value(row));
-            }
-            data["sellers"] = json!(all_sellers);
+            .map(|_| "?")
+            .collect::<Vec<_>>()
+            .join(", ");
+        let query = format!(
+            "SELECT id, name, type, email, phone, website_url, \
+                    street_address, city, state_region, postal_code, country_code \
+             FROM sellers WHERE id IN ({}) ORDER BY name",
+            placeholders
+        );
+        let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
+        for id in &missing_ids {
+            q = q.bind(id.as_str());
         }
+        let seller_rows = q
+            .fetch_all(pool)
+            .await
+            .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+
+        let mut all_sellers = existing_sellers;
+        for row in &seller_rows {
+            all_sellers.push(build_seller_value(row));
+        }
+        data["sellers"] = json!(all_sellers);
     }
 
     Ok(())
+}
+
+async fn export_scenery_inventory_if_needed(
+    data: &mut Value,
+    pool: &SqlitePool,
+    should_export: bool,
+) -> Result<(), ExportError> {
+    if !should_export {
+        return Ok(());
+    }
+    let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
+
+    let product_rows = sqlx::query(
+        "SELECT id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
+                delivery_date \
+         FROM scenery_products ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+
+    let mut products: Vec<Value> = Vec::with_capacity(product_rows.len());
+    for row in &product_rows {
+        let id: String = row.try_get("id").map_err(db_error)?;
+        let translation_rows = sqlx::query(
+            "SELECT language_code, description, details \
+             FROM scenery_product_translations WHERE scenery_id = ?",
+        )
+        .bind(&id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+        let (description, details) = localized_texts(&translation_rows);
+        products.push(strip_null_fields(json!({
+            "id": id,
+            "manufacturerId": row.try_get::<String, _>("manufacturer_id").map_err(db_error)?,
+            "productCode": row.try_get::<String, _>("product_code").map_err(db_error)?,
+            "description": description,
+            "details": if details.is_empty() { Value::Null } else { Value::Object(details) },
+            "scale": row.try_get::<String, _>("scale").map_err(db_error)?,
+            "lengthMm": row.try_get::<Option<i64>, _>("length_mm").map_err(db_error)?,
+            "widthMm": row.try_get::<Option<i64>, _>("width_mm").map_err(db_error)?,
+            "heightMm": row.try_get::<Option<i64>, _>("height_mm").map_err(db_error)?,
+            "deliveryDate": row.try_get::<Option<String>, _>("delivery_date").map_err(db_error)?,
+        })));
+    }
+    data["sceneryProducts"] = json!(products);
+
+    let inventory_rows: Vec<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT id, name, description FROM scenery_inventories ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .map_err(db_error)?;
+
+    let mut referenced_seller_ids = std::collections::HashSet::new();
+    let mut inventories: Vec<Value> = Vec::with_capacity(inventory_rows.len());
+    for (id, name, description) in inventory_rows {
+        let items: Vec<Value> = sqlx::query_as::<_, (String, i64)>(
+            "SELECT scenery_id, quantity \
+             FROM scenery_inventory_items WHERE inventory_id = ? ORDER BY scenery_id",
+        )
+        .bind(&id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?
+        .into_iter()
+        .map(|(scenery_id, quantity)| json!({ "sceneryId": scenery_id, "quantity": quantity }))
+        .collect();
+
+        let purchase_rows = sqlx::query(
+            "SELECT id, scenery_id, quantity, price_amount, price_currency, seller_id, \
+                    purchase_date \
+             FROM scenery_purchases WHERE inventory_id = ? ORDER BY purchase_date, rowid",
+        )
+        .bind(&id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+        let mut purchases: Vec<Value> = Vec::with_capacity(purchase_rows.len());
+        for row in &purchase_rows {
+            let seller_id: Option<String> = row.try_get("seller_id").map_err(db_error)?;
+            referenced_seller_ids.extend(seller_id.clone());
+            purchases.push(strip_null_fields(json!({
+                "id": row.try_get::<String, _>("id").map_err(db_error)?,
+                "sceneryId": row.try_get::<String, _>("scenery_id").map_err(db_error)?,
+                "quantity": row.try_get::<i64, _>("quantity").map_err(db_error)?,
+                "price": {
+                    "amount": row.try_get::<i64, _>("price_amount").map_err(db_error)?,
+                    "currency": row.try_get::<String, _>("price_currency").map_err(db_error)?,
+                },
+                "sellerId": seller_id,
+                "purchaseDate": row.try_get::<String, _>("purchase_date").map_err(db_error)?,
+            })));
+        }
+
+        inventories.push(strip_null_fields(json!({
+            "id": id,
+            "name": name,
+            "description": description,
+            "items": items,
+            "purchases": purchases,
+        })));
+    }
+    data["sceneryInventories"] = json!(inventories);
+
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
 }
 
 async fn export_train_formations_if_needed(
@@ -1222,6 +1342,7 @@ pub async fn build_manifest(
         pool,
         inclusions.include_railway_models
             || inclusions.include_track_inventory
+            || inclusions.include_scenery_inventory
             || inclusions.include_dcc_roster,
     )
     .await?;
@@ -1241,6 +1362,9 @@ pub async fn build_manifest(
     export_maintenance_logs_if_needed(&mut data, pool, inclusions.include_maintenance_logs).await?;
 
     export_track_inventory_if_needed(&mut data, pool, inclusions.include_track_inventory).await?;
+
+    export_scenery_inventory_if_needed(&mut data, pool, inclusions.include_scenery_inventory)
+        .await?;
 
     export_train_formations_if_needed(&mut data, pool, selection.include_train_formations).await?;
 
@@ -1880,6 +2004,7 @@ mod tests {
             include_dcc_roster: false,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: true,
         };
@@ -1905,6 +2030,7 @@ mod tests {
             include_dcc_roster: true,
             include_orphaned_images: false,
             include_track_inventory: true,
+            include_scenery_inventory: true,
             include_train_formations: true,
             include_wishlists: true,
         };

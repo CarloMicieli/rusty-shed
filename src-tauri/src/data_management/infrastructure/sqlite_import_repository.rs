@@ -11,10 +11,11 @@ use crate::data_management::infrastructure::schema_mapper::{
     schema_power_method_to_db, schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
+use crate::scenery_inventory::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
 use sqlx::{Sqlite, SqlitePool, Transaction};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use tracing::warn;
 use uuid::Uuid;
@@ -29,6 +30,8 @@ struct NewIdSets {
     seller_ids: HashSet<String>,
     track_product_ids: HashSet<String>,
     track_inventory_ids: HashSet<String>,
+    scenery_product_ids: HashSet<String>,
+    scenery_inventory_ids: HashSet<String>,
     formation_category_ids: HashSet<String>,
     train_formation_ids: HashSet<String>,
     prototype_ids: HashSet<String>,
@@ -73,6 +76,18 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
             .collect(),
         track_inventory_ids: duplicates
             .track_inventory_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
+        scenery_product_ids: duplicates
+            .scenery_product_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
+        scenery_inventory_ids: duplicates
+            .scenery_inventory_dupes
             .new_ids
             .iter()
             .cloned()
@@ -864,6 +879,138 @@ impl SqliteImportRepository {
         Ok(())
     }
 
+    async fn persist_scenery_products(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+    ) -> Result<(), DataManagementError> {
+        for product in data
+            .scenery_products
+            .iter()
+            .filter(|p| new_ids.scenery_product_ids.contains(&p.id))
+        {
+            sqlx::query(
+                "INSERT INTO scenery_products \
+                 (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
+                  delivery_date) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&product.id)
+            .bind(&product.manufacturer_id)
+            .bind(&product.product_code)
+            .bind(&product.scale)
+            .bind(product.length_mm)
+            .bind(product.width_mm)
+            .bind(product.height_mm)
+            .bind(&product.delivery_date)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| map_db_error(e, "scenery product"))?;
+
+            for language in LocalizedTextRecord::LANGUAGES {
+                let description = product.description.get(language);
+                let details = product.details.as_ref().and_then(|d| d.get(language));
+                if description.is_none() && details.is_none() {
+                    continue;
+                }
+                sqlx::query(
+                    "INSERT INTO scenery_product_translations \
+                     (scenery_id, language_code, description, details) VALUES (?, ?, ?, ?)",
+                )
+                .bind(&product.id)
+                .bind(language.to_string())
+                .bind(description)
+                .bind(details)
+                .execute(&mut **tx)
+                .await
+                .map_err(|e| map_db_error(e, "scenery product text"))?;
+            }
+
+            rebuild_scenery_search_index(tx, &product.id)
+                .await
+                .map_err(|e| map_db_error(e, "scenery search index"))?;
+        }
+
+        Ok(())
+    }
+
+    async fn persist_scenery_inventories(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+    ) -> Result<(), DataManagementError> {
+        // A product already present may have got another id here
+        let mut local_ids: HashMap<&str, String> = HashMap::new();
+        for product in &data.scenery_products {
+            let local_id: Option<String> = sqlx::query_scalar(
+                "SELECT id FROM scenery_products \
+                 WHERE id = ?1 OR (manufacturer_id = ?2 AND product_code = ?3) \
+                 ORDER BY product_code = ?3 AND manufacturer_id = ?2 DESC LIMIT 1",
+            )
+            .bind(&product.id)
+            .bind(&product.manufacturer_id)
+            .bind(&product.product_code)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|e| map_db_error(e, "scenery inventory"))?;
+            if let Some(local_id) = local_id {
+                local_ids.insert(&product.id, local_id);
+            }
+        }
+        let local_id = |id: &str| local_ids.get(id).cloned().unwrap_or_else(|| id.to_string());
+
+        for inventory in data
+            .scenery_inventories
+            .iter()
+            .filter(|inventory| new_ids.scenery_inventory_ids.contains(&inventory.id))
+        {
+            sqlx::query("INSERT INTO scenery_inventories (id, name, description) VALUES (?, ?, ?)")
+                .bind(&inventory.id)
+                .bind(&inventory.name)
+                .bind(&inventory.description)
+                .execute(&mut **tx)
+                .await
+                .map_err(|e| map_db_error(e, "scenery inventory"))?;
+
+            for item in inventory.items.iter().filter(|item| item.quantity > 0) {
+                sqlx::query(
+                    "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
+                     VALUES (?, ?, ?) \
+                     ON CONFLICT (inventory_id, scenery_id) \
+                     DO UPDATE SET quantity = quantity + excluded.quantity",
+                )
+                .bind(&inventory.id)
+                .bind(local_id(&item.scenery_id))
+                .bind(item.quantity)
+                .execute(&mut **tx)
+                .await
+                .map_err(|e| map_db_error(e, "scenery inventory item"))?;
+            }
+
+            for purchase in &inventory.purchases {
+                sqlx::query(
+                    "INSERT INTO scenery_purchases \
+                     (id, inventory_id, scenery_id, quantity, price_amount, price_currency, \
+                      seller_id, purchase_date) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&purchase.id)
+                .bind(&inventory.id)
+                .bind(local_id(&purchase.scenery_id))
+                .bind(purchase.quantity)
+                .bind(purchase.price.amount as i64)
+                .bind(&purchase.price.currency)
+                .bind(&purchase.seller_id)
+                .bind(&purchase.purchase_date)
+                .execute(&mut **tx)
+                .await
+                .map_err(|e| map_db_error(e, "scenery purchase"))?;
+            }
+        }
+
+        Ok(())
+    }
+
     async fn persist_maintenance_cards(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
@@ -1198,6 +1345,15 @@ impl SqliteImportRepository {
         acc.added.track_inventories = duplicates.track_inventory_dupes.new_count() as u32;
         acc.skipped.track_inventories = duplicates.track_inventory_dupes.duplicate_count() as u32;
 
+        Self::persist_scenery_products(tx, data, new_ids).await?;
+        acc.added.scenery_products = duplicates.scenery_product_dupes.new_count() as u32;
+        acc.skipped.scenery_products = duplicates.scenery_product_dupes.duplicate_count() as u32;
+
+        Self::persist_scenery_inventories(tx, data, new_ids).await?;
+        acc.added.scenery_inventories = duplicates.scenery_inventory_dupes.new_count() as u32;
+        acc.skipped.scenery_inventories =
+            duplicates.scenery_inventory_dupes.duplicate_count() as u32;
+
         let (added_maintenance_cards, skipped_maintenance_cards) =
             Self::persist_maintenance_cards(tx, data).await?;
         acc.added.maintenance_cards = added_maintenance_cards;
@@ -1301,6 +1457,8 @@ impl ImportRepository for SqliteImportRepository {
             seller_dupes,
             track_product_dupes,
             track_inventory_dupes,
+            scenery_product_dupes,
+            scenery_inventory_dupes,
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
@@ -1314,6 +1472,8 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_sellers(&data.sellers),
             checker.check_track_products(&data.track_products),
             checker.check_track_inventories(&data.track_inventories),
+            checker.check_scenery_products(&data.scenery_products),
+            checker.check_scenery_inventories(&data.scenery_inventories),
             checker.check_formation_categories(&data.formation_categories),
             checker.check_train_formations(&data.train_formations),
             checker.check_prototypes(&data.prototypes),
@@ -1330,6 +1490,8 @@ impl ImportRepository for SqliteImportRepository {
             seller_dupes,
             track_product_dupes,
             track_inventory_dupes,
+            scenery_product_dupes,
+            scenery_inventory_dupes,
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
@@ -1396,6 +1558,8 @@ mod tests {
             seller_dupes: DuplicateCheckResult::default(),
             track_product_dupes: DuplicateCheckResult::default(),
             track_inventory_dupes: DuplicateCheckResult::default(),
+            scenery_product_dupes: DuplicateCheckResult::default(),
+            scenery_inventory_dupes: DuplicateCheckResult::default(),
             formation_category_dupes: DuplicateCheckResult::default(),
             train_formation_dupes: DuplicateCheckResult::default(),
             prototype_dupes: DuplicateCheckResult::default(),

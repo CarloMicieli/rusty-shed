@@ -32,6 +32,7 @@ mod roundtrip {
             include_dcc_roster: false,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: true,
             include_wishlists: true,
         }
@@ -708,6 +709,7 @@ mod roundtrip {
             include_dcc_roster: true,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -810,6 +812,7 @@ mod roundtrip {
             include_dcc_roster: true,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -916,6 +919,7 @@ mod roundtrip {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let selection = ExportEntitySelection {
             include_track_inventory: true,
+            include_scenery_inventory: true,
             ..test_selection()
         };
         let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
@@ -941,6 +945,134 @@ mod roundtrip {
                 .unwrap();
             assert!(!before.is_empty());
             assert_eq!(after, before, "{sql}");
+        }
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    async fn seed_scenery(pool: &sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO scenery_products \
+             (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date) VALUES \
+             ('trn:scenery:test-manufacturer:110100', 'trn:manufacturer:test-manufacturer', \
+              '110100', 'H0', 200, 120, 95, '2024/Q2'), \
+             ('trn:scenery:test-manufacturer:paint', 'trn:manufacturer:test-manufacturer', \
+              'PAINT', 'NEUTRAL', NULL, NULL, NULL, NULL)",
+            "INSERT INTO scenery_product_translations (scenery_id, language_code, description, details) VALUES \
+             ('trn:scenery:test-manufacturer:110100', 'en', 'Station', 'With lights'), \
+             ('trn:scenery:test-manufacturer:110100', 'it', 'Stazione', NULL), \
+             ('trn:scenery:test-manufacturer:110100', 'de', 'Bahnhof', NULL), \
+             ('trn:scenery:test-manufacturer:110100', 'fr', 'Gare', NULL), \
+             ('trn:scenery:test-manufacturer:paint', 'de', 'Farbe', NULL)",
+            "INSERT INTO scenery_inventories (id, name, description) \
+             VALUES ('trn:scenery-inventory:main', 'Village', 'Attic')",
+            "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
+             VALUES ('trn:scenery-inventory:main', 'trn:scenery:test-manufacturer:110100', 3)",
+            "INSERT INTO scenery_purchases \
+             (id, inventory_id, scenery_id, quantity, price_amount, price_currency, seller_id, purchase_date) VALUES \
+             ('trn:scenery-purchase:1', 'trn:scenery-inventory:main', \
+              'trn:scenery:test-manufacturer:110100', 1, 5999, 'EUR', 'trn:seller:test-shop', '2025-01-10'), \
+             ('trn:scenery-purchase:2', 'trn:scenery-inventory:main', \
+              'trn:scenery:test-manufacturer:110100', 2, 9900, 'USD', NULL, '2025-02-10')",
+        ] {
+            sqlx::query(sql).execute(pool).await.expect("seed scenery");
+        }
+    }
+
+    /// Only scenery, so everything it refers to has to come along.
+    fn scenery_selection() -> ExportEntitySelection {
+        ExportEntitySelection {
+            include_railway_models: false,
+            include_collection_items: false,
+            include_sellers: false,
+            include_maintenance_logs: false,
+            include_dcc_roster: false,
+            include_orphaned_images: false,
+            include_track_inventory: false,
+            include_scenery_inventory: true,
+            include_train_formations: false,
+            include_wishlists: false,
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_scenery(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        seed_scenery(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive_with(&pool, media_dir.path(), &scenery_selection()).await;
+
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.scenery_products, 2);
+        assert_eq!(result.added.scenery_inventories, 1);
+        for sql in [
+            "SELECT id || manufacturer_id || product_code || scale || COALESCE(length_mm, '-') \
+             || COALESCE(width_mm, '-') || COALESCE(height_mm, '-') || COALESCE(delivery_date, '-') \
+             FROM scenery_products ORDER BY 1",
+            "SELECT scenery_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
+             FROM scenery_product_translations ORDER BY 1",
+            "SELECT id || name || description FROM scenery_inventories ORDER BY 1",
+            "SELECT inventory_id || scenery_id || quantity FROM scenery_inventory_items ORDER BY 1",
+            "SELECT id || inventory_id || scenery_id || quantity || price_amount || price_currency \
+             || COALESCE(seller_id, '-') || purchase_date FROM scenery_purchases ORDER BY 1",
+        ] {
+            let before: Vec<String> = sqlx::query_scalar(sql).fetch_all(&pool).await.unwrap();
+            let after: Vec<String> = sqlx::query_scalar(sql)
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+            assert!(!before.is_empty());
+            assert_eq!(after, before, "{sql}");
+        }
+        let found: Vec<String> = sqlx::query_scalar(
+            "SELECT scenery_id FROM scenery_product_search_idx \
+             WHERE scenery_product_search_idx MATCH 'bahnhof'",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(found, ["trn:scenery:test-manufacturer:110100"]);
+
+        // A second import finds everything in place
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+        assert_eq!(result.added.scenery_products, 0);
+        assert_eq!(result.skipped.scenery_products, 2);
+        assert_eq!(result.skipped.scenery_inventories, 1);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_links_scenery_known_under_another_id(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        seed_scenery(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive_with(&pool, media_dir.path(), &scenery_selection()).await;
+
+        let import_pool = fresh_import_pool().await;
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:local', 'trn:manufacturer:test-manufacturer', '110100', 'H0')",
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.expect("seed");
+        }
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.scenery_products, 1);
+        assert_eq!(result.skipped.scenery_products, 1);
+        for sql in [
+            "SELECT DISTINCT scenery_id FROM scenery_inventory_items",
+            "SELECT DISTINCT scenery_id FROM scenery_purchases",
+        ] {
+            let ids: Vec<String> = sqlx::query_scalar(sql)
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+            assert_eq!(ids, ["trn:scenery:local"]);
         }
 
         let _ = tokio::fs::remove_file(&archive_path).await;
@@ -977,6 +1109,7 @@ mod roundtrip {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let selection = ExportEntitySelection {
             include_track_inventory: true,
+            include_scenery_inventory: true,
             ..test_selection()
         };
         let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;

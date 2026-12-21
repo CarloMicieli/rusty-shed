@@ -3181,6 +3181,10 @@ export type DuplicateDetails = {
 	trackProducts: string[],
 	/**  Duplicate track inventory IDs */
 	trackInventories: string[],
+	/**  Duplicate scenery product IDs */
+	sceneryProducts: string[],
+	/**  Duplicate scenery inventory IDs */
+	sceneryInventories: string[],
 	/**  Duplicate train formation names */
 	trainFormations: string[],
 	/**  Duplicate wishlist names */
@@ -5355,6 +5359,8 @@ export type RecordCounts = {
 	maintenanceCards: number,
 	trackProducts: number,
 	trackInventories: number,
+	sceneryProducts: number,
+	sceneryInventories: number,
 	prototypes: number,
 	formationCategories: number,
 	trainFormations: number,

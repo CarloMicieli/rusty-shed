@@ -17,6 +17,8 @@ pub struct ExportEntitySelection {
     pub include_orphaned_images: bool,
     /// Include track inventory (products, inventories, purchases)
     pub include_track_inventory: bool,
+    /// Include scenery inventory (products, inventories, purchases)
+    pub include_scenery_inventory: bool,
     /// Include train formations (formations, elements, prototypes, categories)
     pub include_train_formations: bool,
     /// Include wishlists and their items
@@ -32,6 +34,7 @@ impl ExportEntitySelection {
             || self.include_maintenance_logs
             || self.include_dcc_roster
             || self.include_track_inventory
+            || self.include_scenery_inventory
             || self.include_train_formations
             || self.include_wishlists
     }
@@ -55,6 +58,9 @@ impl ExportEntitySelection {
             count += 1;
         }
         if self.include_track_inventory {
+            count += 1;
+        }
+        if self.include_scenery_inventory {
             count += 1;
         }
         if self.include_train_formations {
@@ -243,6 +249,7 @@ mod tests {
             include_dcc_roster: false,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -259,6 +266,7 @@ mod tests {
             include_dcc_roster: false,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: false,
         };
@@ -274,6 +282,7 @@ mod tests {
             include_dcc_roster: false,
             include_orphaned_images: false,
             include_track_inventory: false,
+            include_scenery_inventory: false,
             include_train_formations: false,
             include_wishlists: false,
         }
@@ -383,10 +392,11 @@ mod tests {
             include_dcc_roster: true,
             include_orphaned_images: false,
             include_track_inventory: true,
+            include_scenery_inventory: true,
             include_train_formations: false,
             include_wishlists: false,
         };
-        assert_eq!(selection.get_entity_count(), 6);
+        assert_eq!(selection.get_entity_count(), 7);
     }
 
     #[test]
