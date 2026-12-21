@@ -274,6 +274,51 @@ describe('routes/+layout.svelte', () => {
     });
   });
 
+  it('keeps the page unmounted until init_database completes', async () => {
+    let finishInit: (result: { ok: true; data: undefined }) => void = () => {};
+    mockSafeInvoke.mockImplementation((command: string) =>
+      command === 'init_database'
+        ? new Promise((resolve) => (finishInit = resolve))
+        : Promise.resolve({ ok: true, data: undefined })
+    );
+
+    render(Layout, { children: createChildrenSnippet() });
+    await waitFor(() => expect(mockSafeInvoke).toHaveBeenCalledWith('init_database'), {
+      timeout: 2000
+    });
+
+    // The page queries the database on mount, so it must wait for the migrations.
+    expect(screen.queryByTestId('layout-slot')).not.toBeInTheDocument();
+    expect(screen.getByText('app_loading_message')).toBeInTheDocument();
+
+    finishInit({ ok: true, data: undefined });
+    await waitFor(() => expect(screen.getByTestId('layout-slot')).toBeInTheDocument(), {
+      timeout: 2000
+    });
+  });
+
+  it('never mounts the page before the onboarding wizard on a first launch', async () => {
+    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    settingsState.settings.has_completed_onboarding = false;
+    let finishSettings: () => void = () => {};
+    settingsState.initialize = vi.fn(
+      () => new Promise<void>((resolve) => (finishSettings = resolve))
+    );
+
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await waitFor(() => expect(settingsState.initialize).toHaveBeenCalled(), { timeout: 2000 });
+
+    expect(screen.queryByTestId('layout-slot')).not.toBeInTheDocument();
+    expect(screen.getByText('app_loading_message')).toBeInTheDocument();
+
+    finishSettings();
+    await waitFor(() => expect(screen.getByText('onboarding_title')).toBeInTheDocument(), {
+      timeout: 2000
+    });
+    expect(screen.queryByTestId('layout-slot')).not.toBeInTheDocument();
+  });
+
   it('removes the #app-loading spinner element on mount', async () => {
     const loader = document.createElement('div');
     loader.id = 'app-loading';
