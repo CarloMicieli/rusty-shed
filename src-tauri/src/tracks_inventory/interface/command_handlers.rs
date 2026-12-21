@@ -1,5 +1,7 @@
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
+use crate::media::domain::ProductImageOwner;
+use crate::media::interface::product_image_handlers::discard_product_image;
 use crate::state::AppState;
 use crate::tracks_inventory::application::{
     AddTrackPurchaseInput, AddTrackPurchaseUseCase, CreateTrackInventoryUseCase,
@@ -331,9 +333,11 @@ pub async fn delete_track_product_inner(
 
     let input: DeleteTrackProductInput = input.into();
 
+    let image_owner = ProductImageOwner::Track(input.track_id.clone());
     DeleteTrackProductUseCase::execute(&mut unit_of_work, input).await?;
 
     unit_of_work.commit().await?;
+    discard_product_image(state, &image_owner).await;
 
     Ok(())
 }

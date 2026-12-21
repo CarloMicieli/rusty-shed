@@ -15,6 +15,9 @@ const commands = vi.hoisted(() => ({
   addSceneryPurchase: vi.fn(),
   updateSceneryPurchase: vi.fn(),
   deleteSceneryPurchase: vi.fn(),
+  getProductImage: vi.fn(),
+  uploadProductImageBytes: vi.fn(),
+  deleteProductImage: vi.fn(),
   getManufacturers: vi.fn(),
   getSellers: vi.fn()
 }));
@@ -22,6 +25,34 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('$lib/bindings', () => ({ commands }));
 vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
+}));
+vi.mock('@tauri-apps/plugin-dialog', () => ({
+  open: vi.fn(() => Promise.resolve('/a/photo.png'))
+}));
+vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn(() => Promise.resolve('/home')) }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (path: string) => path
+}));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+vi.mock('cropperjs', () => {
+  const selection = {
+    $center: () => {},
+    $toCanvas: () =>
+      Promise.resolve({ toBlob: (done: BlobCallback) => done(new Blob([new Uint8Array([7])])) })
+  };
+  const image = { $ready: () => Promise.resolve(), $center: () => {} };
+  return {
+    default: class {
+      getCropperCanvas = () => null;
+      getCropperSelection = () => selection;
+      getCropperImage = () => image;
+      destroy = () => {};
+    }
+  };
+});
 vi.mock(
   '$lib/features/scenery-inventory/services/SceneryInventoryService.svelte',
   async (importOriginal) => {
@@ -82,6 +113,9 @@ async function openNewProduct() {
 describe('routes/accessories/scenery/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    commands.getProductImage.mockResolvedValue(null);
+    commands.uploadProductImageBytes.mockResolvedValue(null);
+    commands.deleteProductImage.mockResolvedValue(null);
     commands.getSceneryInventories.mockResolvedValue([
       listItem('main', 'Main layout'),
       listItem('box', 'Paint box')
@@ -335,5 +369,54 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       expect(screen.queryByRole('dialog', { name: 'New product' })).not.toBeInTheDocument()
     );
     expect(screen.getByRole('dialog', { name: 'Add scenery purchase' })).toBeInTheDocument();
+  });
+
+  describe('the image in the details', () => {
+    async function openDetails() {
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Station 110' }));
+      return within(await screen.findByRole('dialog', { name: 'Station 110' }));
+    }
+
+    it('adds a cropped image and shows it', async () => {
+      const details = await openDetails();
+      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await fireEvent.click(confirm);
+
+      expect(await details.findByRole('button', { name: 'Change Image' })).toBeInTheDocument();
+      expect(commands.uploadProductImageBytes).toHaveBeenCalledExactlyOnceWith({
+        owner: { type: 'scenery', id: 'trn:scenery:faller:110' },
+        fileName: 'photo.jpg',
+        fileData: [7]
+      });
+      expect(screen.queryByRole('dialog', { name: 'Crop Image' })).not.toBeInTheDocument();
+    });
+
+    it('asks before it deletes the image', async () => {
+      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      const details = await openDetails();
+      await fireEvent.click(await details.findByRole('button', { name: 'Delete Image' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      expect(commands.deleteProductImage).not.toHaveBeenCalled();
+      await fireEvent.click(dialog.getByRole('button', { name: 'Delete Image' }));
+
+      expect(await details.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+      expect(commands.deleteProductImage).toHaveBeenCalledExactlyOnceWith({
+        type: 'scenery',
+        id: 'trn:scenery:faller:110'
+      });
+    });
+
+    it('closes only the crop dialog on Escape', async () => {
+      const details = await openDetails();
+      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      const crop = await screen.findByRole('dialog', { name: 'Crop Image' });
+      await fireEvent.keyDown(crop, { key: 'Escape' });
+      await waitFor(() => expect(crop).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog', { name: 'Station 110' })).toBeInTheDocument();
+    });
   });
 });

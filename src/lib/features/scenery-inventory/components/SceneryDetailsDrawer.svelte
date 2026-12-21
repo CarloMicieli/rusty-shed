@@ -4,7 +4,7 @@
   import type { SceneryProductView } from '$lib/bindings';
   import { Button } from '$lib/components';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { PurchaseHistory } from '$lib/features/accessories';
+  import { ProductImage, PurchaseHistory } from '$lib/features/accessories';
   import type { PurchaseRow } from '$lib/features/accessories/utils/purchases';
   import * as m from '$lib/paraglide/messages.js';
   import { sceneryDimensions, sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
@@ -59,6 +59,9 @@
 
   {#if product}
     <div class="space-y-6">
+      {#key product.id}
+        <ProductImage owner={{ type: 'scenery', id: product.id }} title={sceneryTitle(product)} />
+      {/key}
       <dl class="grid gap-4 sm:grid-cols-2">
         {#each facts as [label, value] (label)}
           <div>

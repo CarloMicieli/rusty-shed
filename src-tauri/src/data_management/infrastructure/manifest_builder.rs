@@ -213,8 +213,9 @@ fn build_seller_value(row: &sqlx::sqlite::SqliteRow) -> Value {
     }))
 }
 
-fn probe_model_image(media_dir: &Path, model_id: &str) -> Option<String> {
-    let base = model_id.replace(':', "_");
+/// The image file stored for a railway model, track or scenery product.
+fn probe_image(media_dir: &Path, id: &str) -> Option<String> {
+    let base = id.replace(':', "_");
     for ext in &["png", "jpg", "jpeg"] {
         let filename = format!("{}.{}", base, ext);
         if media_dir.join(&filename).exists() {
@@ -563,7 +564,7 @@ async fn export_collection_items_if_needed(
             let model_id_for_image: Option<String> = row.try_get::<String, _>("railway_model_id").ok();
             let image = model_id_for_image
                 .as_deref()
-                .and_then(|id| probe_model_image(media_dir, id));
+                .and_then(|id| probe_image(media_dir, id));
             strip_null_fields(json!({
                 "id": row.try_get::<String, _>("id").ok(),
                 "railwayModelId": row.try_get::<String, _>("railway_model_id").ok(),
@@ -716,6 +717,7 @@ async fn export_maintenance_logs_if_needed(
 async fn export_track_inventory_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
+    media_dir: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -761,6 +763,7 @@ async fn export_track_inventory_if_needed(
             "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
             "length": row.try_get::<Option<i64>, _>("length_mm").ok().flatten(),
             "radius": row.try_get::<Option<i64>, _>("radius_mm").ok().flatten(),
+            "image": probe_image(media_dir, &track_id),
         })));
     }
     data["trackProducts"] = json!(track_products);
@@ -899,6 +902,7 @@ async fn add_referenced_sellers(
 async fn export_scenery_inventory_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
+    media_dir: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -938,6 +942,7 @@ async fn export_scenery_inventory_if_needed(
             "widthMm": row.try_get::<Option<i64>, _>("width_mm").map_err(db_error)?,
             "heightMm": row.try_get::<Option<i64>, _>("height_mm").map_err(db_error)?,
             "deliveryDate": row.try_get::<Option<String>, _>("delivery_date").map_err(db_error)?,
+            "image": probe_image(media_dir, &id),
         })));
     }
     data["sceneryProducts"] = json!(products);
@@ -1361,10 +1366,21 @@ pub async fn build_manifest(
 
     export_maintenance_logs_if_needed(&mut data, pool, inclusions.include_maintenance_logs).await?;
 
-    export_track_inventory_if_needed(&mut data, pool, inclusions.include_track_inventory).await?;
+    export_track_inventory_if_needed(
+        &mut data,
+        pool,
+        media_dir,
+        inclusions.include_track_inventory,
+    )
+    .await?;
 
-    export_scenery_inventory_if_needed(&mut data, pool, inclusions.include_scenery_inventory)
-        .await?;
+    export_scenery_inventory_if_needed(
+        &mut data,
+        pool,
+        media_dir,
+        inclusions.include_scenery_inventory,
+    )
+    .await?;
 
     export_train_formations_if_needed(&mut data, pool, selection.include_train_formations).await?;
 
@@ -1607,7 +1623,7 @@ mod tests {
     async fn export_track_inventory_if_needed_returns_early_when_disabled(pool: SqlitePool) {
         let mut data = json!({});
 
-        export_track_inventory_if_needed(&mut data, &pool, false)
+        export_track_inventory_if_needed(&mut data, &pool, Path::new("unused"), false)
             .await
             .expect("export should no-op when disabled");
 
@@ -1729,7 +1745,7 @@ mod tests {
             ]
         });
 
-        export_track_inventory_if_needed(&mut data, &pool, true)
+        export_track_inventory_if_needed(&mut data, &pool, Path::new("unused"), true)
             .await
             .expect("track inventory export should succeed");
 

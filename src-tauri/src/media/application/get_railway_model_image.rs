@@ -55,7 +55,7 @@ impl GetRailwayModelImage {
             })?;
 
         // Find the actual image file on disk with the correct extension using the port
-        let image_path = storage.find_image(model_id, models_dir).await?;
+        let image_path = storage.find_image(model_id.as_ref(), models_dir).await?;
 
         // Create domain entity for the image with the correct path
         let image = RailwayModelImage::from_model_id(model_id, models_dir)?
@@ -130,14 +130,14 @@ mod tests {
 
         async fn find_image(
             &self,
-            model_id: &RailwayModelId,
+            model_id: &str,
             models_dir: &Path,
         ) -> Result<PathBuf, ImageError> {
             use std::fs;
 
             // Try to find the image file with standard extensions
             const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
-            let filename_base = RailwayModelImage::resolve_filename(model_id);
+            let filename_base = model_id.replace(':', "_");
 
             for ext in EXTENSIONS {
                 let filename = format!("{}.{}", filename_base, ext);
@@ -150,7 +150,7 @@ mod tests {
 
             Err(ImageError::NotFound(format!(
                 "No image found for model {} in directory {}",
-                model_id.as_ref(),
+                model_id,
                 models_dir.display()
             )))
         }

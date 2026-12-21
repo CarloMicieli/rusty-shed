@@ -44,7 +44,7 @@ It is pretty-printed in archives created by Rusty Shed.
 
 `images/` contains media referenced by the manifest. Each file is stored using only its filename, for example `images/photo.jpg`; nested media directories are not created by the exporter.
 
-The supported image extensions are `.png`, `.jpg`, and `.jpeg`. Manifest image references may use a bare filename or a path beginning with `images/`; import resolves both forms against the archive. Exported manifests use paths beginning with `images/`.
+The supported image extensions are `.png`, `.jpg`, and `.jpeg`. Manifest image references are bare filenames, without the `images/` folder.
 
 Paths containing `..`, absolute paths, or platform-specific prefixes are rejected. The `manifest.json` entry must be named exactly `manifest.json`.
 
@@ -102,8 +102,8 @@ The relevant entity groups are:
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
 - `sellers`: shops or private sellers and optional addresses.
 - `maintenanceCards` and their nested `events`: service history for collection items.
-- `trackProducts` and `trackInventories`: track catalogue products, inventory quantities, and purchases.
-- `sceneryProducts` and `sceneryInventories`: scenery products, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
+- `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
+- `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
 - `prototypes`, `formationCategories`, and `trainFormations`: formation catalogue and composition.
 - `wishlists` and nested `items`: wishlist names and desired models.
 - `decoders`: decoder hardware catalogue records.
@@ -165,5 +165,7 @@ The importer:
 5. Runs a referential-integrity pass to verify entity references.
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
+
+Records that are already present are skipped. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 
 Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.

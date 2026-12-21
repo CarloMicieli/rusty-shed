@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { trackTypeLabel } from '../utils/track-items';
+  import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
   import * as m from '$lib/paraglide/messages';
   import Ruler from '@lucide/svelte/icons/ruler';
   import Compass from '@lucide/svelte/icons/compass';
@@ -44,21 +44,6 @@
   const manufacturerOptions = $derived(
     manufacturers.map((mfr) => ({ value: mfr.id, label: mfr.name }))
   );
-
-  function trackCodeLabel(code: TrackCode): string {
-    switch (code) {
-      case 'CODE_70':
-        return m.enum_track_code_70();
-      case 'CODE_75':
-        return m.enum_track_code_75();
-      case 'CODE_83':
-        return m.enum_track_code_83();
-      case 'CODE_100':
-        return m.enum_track_code_100();
-      default:
-        return code;
-    }
-  }
 
   const trackTypeOptions = $derived.by(() => {
     const locale = localeState.activeLocale;

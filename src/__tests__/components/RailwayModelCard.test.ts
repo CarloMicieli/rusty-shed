@@ -175,6 +175,7 @@ vi.mock('$lib/paraglide/messages', () => ({
   rolling_stock_delete_loading: () => 'Deleting...',
   common_cancel: () => 'Cancel',
   delete_image: () => 'Delete Image',
+  image_file_filter: () => 'Images',
   delete_image_error: () => 'Could not delete the image',
   image_deleted: () => 'Image deleted successfully',
   confirm_delete_image_title: () => 'Delete Image',

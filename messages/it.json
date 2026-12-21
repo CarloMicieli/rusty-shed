@@ -931,6 +931,8 @@
   "confirm_delete_image_description": "Sei sicuro di voler eliminare questa immagine? Questa azione non può essere annullata.",
   "image_deleted": "Immagine eliminata con successo",
   "delete_image_error": "Impossibile eliminare l'immagine",
+  "product_image_alt": "Immagine di {name}",
+  "image_file_filter": "Immagini",
   "export_error_no_data": "Nessun dato da esportare. Aggiungi elementi alla tua collezione.",
   "export_error_disk_space": "Spazio su disco insufficiente. Libera spazio e riprova.",
   "export_error_permission": "Impossibile scrivere nella posizione selezionata. Scegli un'altra cartella.",

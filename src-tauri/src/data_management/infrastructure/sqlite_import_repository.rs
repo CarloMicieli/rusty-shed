@@ -11,12 +11,13 @@ use crate::data_management::infrastructure::schema_mapper::{
     schema_power_method_to_db, schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
+use crate::media::domain::{ImageFormat, ModelImagePath};
 use crate::scenery_inventory::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tracing::warn;
 use uuid::Uuid;
 
@@ -44,7 +45,76 @@ struct NewIdSets {
 struct PersistAccumulator {
     added: RecordCounts,
     skipped: RecordCounts,
-    pending_images: Vec<String>,
+    pending_images: Vec<PendingImage>,
+}
+
+/// An image to copy out of the archive once the records are saved.
+#[derive(Debug)]
+struct PendingImage {
+    /// The name in the `images/` folder of the archive
+    source: String,
+    target: ImageTarget,
+}
+
+#[derive(Debug)]
+enum ImageTarget {
+    /// Keeps the name it has in the archive
+    SameName,
+    /// The image of a product: the archive may name it after an id that is not in use here
+    Product { id: String, is_new: bool },
+}
+
+/// The image files a product has in any supported format.
+fn stored_product_images(media_dir: &Path, id: &str) -> Vec<PathBuf> {
+    [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP]
+        .into_iter()
+        .map(|format| ModelImagePath::new(media_dir, id, format))
+        .filter(ModelImagePath::exists)
+        .map(|path| path.full_path().to_path_buf())
+        .chain(
+            Some(media_dir.join(format!("{}.jpeg", id.replace(':', "_"))))
+                .filter(|path| path.exists()),
+        )
+        .collect()
+}
+
+async fn save_image(
+    media_dir: &Path,
+    image: &PendingImage,
+    bytes: &[u8],
+) -> Result<(), DataManagementError> {
+    let io_error = |e: std::io::Error| DataManagementError::IoError(e.to_string());
+    let ImageTarget::Product { id, .. } = &image.target else {
+        return tokio::fs::write(media_dir.join(&image.source), bytes)
+            .await
+            .map_err(io_error);
+    };
+    if !ArchiveExtractor::is_valid_image_extension(&image.source) {
+        return Err(DataManagementError::IoError(
+            "Only .png, .jpg and .jpeg images are supported".to_string(),
+        ));
+    }
+    let extension = Path::new(&image.source)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("jpg")
+        .to_lowercase();
+    let name = format!("{}.{extension}", id.replace(':', "_"));
+    if !is_plain_file_name(&name) {
+        return Err(DataManagementError::IoError(format!(
+            "Invalid image name: {name}"
+        )));
+    }
+    for old in stored_product_images(media_dir, id) {
+        tokio::fs::remove_file(old).await.map_err(io_error)?;
+    }
+    tokio::fs::write(media_dir.join(name), bytes)
+        .await
+        .map_err(io_error)
+}
+
+fn is_plain_file_name(name: &str) -> bool {
+    !name.contains(['/', '\\']) && ArchiveExtractor::is_safe_archive_path(name)
 }
 
 fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
@@ -298,7 +368,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
-        pending_images: &mut Vec<String>,
+        pending_images: &mut Vec<PendingImage>,
     ) -> Result<(), DataManagementError> {
         for item in data
             .collection_items
@@ -330,7 +400,10 @@ impl SqliteImportRepository {
             .map_err(|e| map_db_error(e, "collection item"))?;
 
             if let Some(ref image_filename) = item.image {
-                pending_images.push(image_filename.clone());
+                pending_images.push(PendingImage {
+                    source: image_filename.clone(),
+                    target: ImageTarget::SameName,
+                });
             }
 
             if let Some(ref purchase) = item.purchase {
@@ -934,13 +1007,14 @@ impl SqliteImportRepository {
         Ok(())
     }
 
-    async fn persist_scenery_inventories(
+    /// The ids of the scenery products here, by their id in the archive.
+    ///
+    /// A product already present may have got another id here.
+    async fn local_scenery_ids<'d>(
         tx: &mut Transaction<'_, Sqlite>,
-        data: &DataContainerDto,
-        new_ids: &NewIdSets,
-    ) -> Result<(), DataManagementError> {
-        // A product already present may have got another id here
-        let mut local_ids: HashMap<&str, String> = HashMap::new();
+        data: &'d DataContainerDto,
+    ) -> Result<HashMap<&'d str, String>, DataManagementError> {
+        let mut local_ids = HashMap::new();
         for product in &data.scenery_products {
             let local_id: Option<String> = sqlx::query_scalar(
                 "SELECT id FROM scenery_products \
@@ -952,11 +1026,48 @@ impl SqliteImportRepository {
             .bind(&product.product_code)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|e| map_db_error(e, "scenery inventory"))?;
+            .map_err(|e| map_db_error(e, "scenery product"))?;
             if let Some(local_id) = local_id {
-                local_ids.insert(&product.id, local_id);
+                local_ids.insert(product.id.as_str(), local_id);
             }
         }
+        Ok(local_ids)
+    }
+
+    /// The images of the track and scenery products, new or already present.
+    async fn product_images(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+    ) -> Result<Vec<PendingImage>, DataManagementError> {
+        let tracks = data.track_products.iter().filter_map(|product| {
+            Some(PendingImage {
+                source: product.image.clone()?,
+                target: ImageTarget::Product {
+                    id: product.track_id.clone(),
+                    is_new: new_ids.track_product_ids.contains(&product.track_id),
+                },
+            })
+        });
+        let local_ids = Self::local_scenery_ids(tx, data).await?;
+        let scenery = data.scenery_products.iter().filter_map(|product| {
+            Some(PendingImage {
+                source: product.image.clone()?,
+                target: ImageTarget::Product {
+                    id: local_ids.get(product.id.as_str())?.clone(),
+                    is_new: new_ids.scenery_product_ids.contains(&product.id),
+                },
+            })
+        });
+        Ok(tracks.chain(scenery).collect())
+    }
+
+    async fn persist_scenery_inventories(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+    ) -> Result<(), DataManagementError> {
+        let local_ids = Self::local_scenery_ids(tx, data).await?;
         let local_id = |id: &str| local_ids.get(id).cloned().unwrap_or_else(|| id.to_string());
 
         for inventory in data
@@ -1354,6 +1465,9 @@ impl SqliteImportRepository {
         acc.skipped.scenery_inventories =
             duplicates.scenery_inventory_dupes.duplicate_count() as u32;
 
+        let images = Self::product_images(tx, data, new_ids).await?;
+        acc.pending_images.extend(images);
+
         let (added_maintenance_cards, skipped_maintenance_cards) =
             Self::persist_maintenance_cards(tx, data).await?;
         acc.added.maintenance_cards = added_maintenance_cards;
@@ -1402,37 +1516,39 @@ impl SqliteImportRepository {
     async fn import_pending_images(
         archive_path: &Path,
         media_dir: &Path,
-        pending_images: &[String],
+        mut pending_images: Vec<PendingImage>,
     ) -> Result<(u32, Vec<ImageFailure>), DataManagementError> {
-        let archive_path_owned = archive_path.to_path_buf();
+        // The image of a product already present is never replaced
+        pending_images.retain(|image| match &image.target {
+            ImageTarget::Product { id, is_new: false } => {
+                stored_product_images(media_dir, id).is_empty()
+            }
+            _ => true,
+        });
         let entry_paths: Vec<String> = pending_images
             .iter()
-            .map(|f| format!("images/{f}"))
+            .map(|image| format!("images/{}", image.source))
             .collect();
         let extracted =
-            ArchiveExtractor::extract_files_batch_async(archive_path_owned, entry_paths)
+            ArchiveExtractor::extract_files_batch_async(archive_path.to_path_buf(), entry_paths)
                 .await
                 .map_err(|e| DataManagementError::IoError(e.to_string()))?;
 
         let mut images_imported: u32 = 0;
         let mut images_failed: Vec<ImageFailure> = vec![];
 
-        for (image_filename, extract_result) in pending_images.iter().zip(extracted) {
-            let (_, bytes_result) = extract_result;
-            match bytes_result {
-                Ok(bytes) => {
-                    let dest = media_dir.join(image_filename);
-                    if let Err(e) = tokio::fs::write(&dest, &bytes).await {
-                        warn!("Failed to write image '{}': {}", image_filename, e);
-                        images_failed
-                            .push(ImageFailure::new(image_filename.clone(), e.to_string()));
-                    } else {
-                        images_imported += 1;
-                    }
-                }
-                Err(e) => {
-                    warn!("Image '{}' not found in archive: {}", image_filename, e);
-                    images_failed.push(ImageFailure::new(image_filename.clone(), e.to_string()));
+        for (image, (_, extracted)) in pending_images.iter().zip(extracted) {
+            let result = match extracted {
+                Ok(bytes) => save_image(media_dir, image, &bytes)
+                    .await
+                    .map_err(|e| e.to_string()),
+                Err(e) => Err(e.to_string()),
+            };
+            match result {
+                Ok(()) => images_imported += 1,
+                Err(reason) => {
+                    warn!("Failed to import image '{}': {reason}", image.source);
+                    images_failed.push(ImageFailure::new(image.source.clone(), reason));
                 }
             }
         }
@@ -1529,7 +1645,7 @@ impl ImportRepository for SqliteImportRepository {
             .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
 
         let (images_imported, images_failed) =
-            Self::import_pending_images(archive_path, media_dir, &acc.pending_images).await?;
+            Self::import_pending_images(archive_path, media_dir, acc.pending_images).await?;
 
         Ok(PersistResult {
             added: acc.added,
@@ -2015,6 +2131,7 @@ mod tests {
                 with_roadbed: false,
                 length: Some(230),
                 radius: None,
+                image: None,
             });
 
         data.track_inventories
@@ -2275,6 +2392,7 @@ mod tests {
                 with_roadbed: true,
                 length: Some(231),
                 radius: None,
+                image: None,
             });
 
         data.track_inventories

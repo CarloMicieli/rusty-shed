@@ -3,6 +3,7 @@ import {
   groupItems,
   matchesQuery,
   shortage,
+  trackLength,
   trackTitle
 } from '$lib/features/track-inventory/utils/track-items';
 import { purchaseTotals } from '$lib/features/accessories/utils/purchases';
@@ -46,5 +47,13 @@ describe('track items', () => {
       { currency: 'EUR', amount: 1500 },
       { currency: 'USD', amount: 700 }
     ]);
+  });
+});
+
+describe('trackLength', () => {
+  it('converts every unit to the one on display', () => {
+    expect(trackLength({ Millimeters: '188.3' })).toBe('188.3 mm');
+    expect(trackLength({ Inches: '10' })).toBe('254 mm');
+    expect(trackLength(null)).toBeNull();
   });
 });

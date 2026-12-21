@@ -43,6 +43,7 @@ use crate::data_management::interface::import_handlers as import_command_handler
 use crate::dcc_inventory::interface::command_handlers as dcc_inventory_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
+use crate::media::interface::product_image_handlers;
 use crate::scenery_inventory::interface::command_handlers as scenery_inventory_command_handlers;
 use crate::scenery_inventory::interface::query_handlers as scenery_inventory_query_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
@@ -263,6 +264,9 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             media_command_handlers::upload_model_image_bytes,
             media_command_handlers::delete_model_image,
             media_command_handlers::get_image_path,
+            product_image_handlers::get_product_image,
+            product_image_handlers::upload_product_image_bytes,
+            product_image_handlers::delete_product_image,
             initialize_settings,
             get_settings,
             update_settings,

@@ -358,6 +358,9 @@ pub struct TrackProductRecord {
     pub length: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<i64>,
+    /// The name of a file in `images/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -413,6 +416,9 @@ pub struct SceneryProductRecord {
     pub height_mm: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery_date: Option<String>,
+    /// The name of a file in `images/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

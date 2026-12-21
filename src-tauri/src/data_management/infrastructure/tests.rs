@@ -15,9 +15,9 @@ mod roundtrip {
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::data_management::domain::{ExportEntitySelection, ImportResult, ImportSession};
     use crate::data_management::infrastructure::{
-        InfrastructurePackageManipulation, SqliteImportRepository,
+        ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
     };
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -1074,6 +1074,118 @@ mod roundtrip {
                 .unwrap();
             assert_eq!(ids, ["trn:scenery:local"]);
         }
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    const TRACK_IMAGE: &str = "trn_track_test-manufacturer_24172";
+    const STATION_IMAGE: &str = "trn_scenery_test-manufacturer_110100";
+
+    /// Exports a track and a scenery product along with their images.
+    async fn archive_with_product_images(pool: &sqlx::SqlitePool, media_dir: &Path) -> PathBuf {
+        seed_pool(pool).await;
+        seed_scenery(pool).await;
+        sqlx::query(
+            "INSERT OR IGNORE INTO track_products \
+             (id, track_id, manufacturer_id, product_code, track_type, track_code) \
+             VALUES ('tp-1', 'trn:track:test-manufacturer:24172', \
+                     'trn:manufacturer:test-manufacturer', '24172', 'STRAIGHT', 'CODE_83')",
+        )
+        .execute(pool)
+        .await
+        .expect("seed track");
+        std::fs::write(media_dir.join(format!("{TRACK_IMAGE}.jpg")), b"track").unwrap();
+        std::fs::write(media_dir.join(format!("{STATION_IMAGE}.png")), b"station").unwrap();
+        let selection = ExportEntitySelection {
+            include_track_inventory: true,
+            ..scenery_selection()
+        };
+        build_archive_with(pool, media_dir, &selection).await
+    }
+
+    fn read(dir: &Path, name: &str) -> Option<String> {
+        std::fs::read_to_string(dir.join(name)).ok()
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_restores_product_images(pool: sqlx::SqlitePool) {
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        let target = tempfile::tempdir().expect("target tempdir");
+        // Left behind by a product that is no longer there
+        std::fs::write(target.path().join(format!("{TRACK_IMAGE}.png")), b"stale").unwrap();
+        let result = run_import(&import_pool, &archive_path, target.path()).await;
+
+        assert_eq!(result.images_imported, 2);
+        assert!(result.images_failed.is_empty());
+        let track = format!("{TRACK_IMAGE}.jpg");
+        let station = format!("{STATION_IMAGE}.png");
+        assert_eq!(read(target.path(), &track).as_deref(), Some("track"));
+        assert_eq!(read(target.path(), &format!("{TRACK_IMAGE}.png")), None);
+        assert_eq!(read(target.path(), &station).as_deref(), Some("station"));
+
+        // Later imports fill in what is missing and replace nothing
+        std::fs::remove_file(target.path().join(&track)).unwrap();
+        std::fs::remove_file(target.path().join(&station)).unwrap();
+        let own = format!("{STATION_IMAGE}.jpg");
+        std::fs::write(target.path().join(&own), b"own").unwrap();
+        let result = run_import(&import_pool, &archive_path, target.path()).await;
+
+        assert_eq!(result.images_imported, 1);
+        assert_eq!(read(target.path(), &track).as_deref(), Some("track"));
+        assert_eq!(read(target.path(), &own).as_deref(), Some("own"));
+        assert_eq!(read(target.path(), &station), None);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_names_images_after_the_local_product(pool: sqlx::SqlitePool) {
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:local', 'trn:manufacturer:test-manufacturer', '110100', 'H0')",
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.expect("seed");
+        }
+        let target = tempfile::tempdir().expect("target tempdir");
+        run_import(&import_pool, &archive_path, target.path()).await;
+
+        assert_eq!(
+            read(target.path(), "trn_scenery_local.png").as_deref(),
+            Some("station")
+        );
+        assert_eq!(read(target.path(), &format!("{STATION_IMAGE}.png")), None);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_reports_product_images_missing_from_the_archive(pool: sqlx::SqlitePool) {
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
+        let bytes = ArchiveExtractor::extract_file(&archive_path, "manifest.json").unwrap();
+        let broken = media_dir.path().join("broken.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&broken).unwrap());
+        zip.start_file("manifest.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(&mut zip, &bytes).unwrap();
+        zip.finish().unwrap();
+
+        let import_pool = fresh_import_pool().await;
+        let target = tempfile::tempdir().expect("target tempdir");
+        let result = run_import(&import_pool, &broken, target.path()).await;
+
+        assert_eq!(result.added.scenery_products, 2);
+        assert_eq!(result.images_imported, 0);
+        assert_eq!(result.images_failed.len(), 2);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
     }

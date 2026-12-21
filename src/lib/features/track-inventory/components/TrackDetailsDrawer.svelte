@@ -1,0 +1,86 @@
+<script lang="ts">
+  import TrainTrack from '@lucide/svelte/icons/train-track';
+  import type { TrackInventoryItemView, TrackProductView } from '$lib/bindings';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
+  import { ProductImage, PurchaseHistory } from '$lib/features/accessories';
+  import type { PurchaseRow } from '$lib/features/accessories/utils/purchases';
+  import * as m from '$lib/paraglide/messages.js';
+  import { trackCodeLabel, trackLength, trackTitle, trackTypeLabel } from '../utils/track-items';
+
+  interface Props {
+    /** The product to show; the drawer is closed without one */
+    product: TrackProductView | null;
+    /** Its quantities; missing when it is only known from its purchases */
+    item?: TrackInventoryItemView;
+    /** The purchases of this product only */
+    purchases: PurchaseRow[];
+    onClose: () => void;
+    onEditQuantities: () => void;
+    onEditPurchase: (id: string) => void;
+    onDeletePurchase: (id: string) => void;
+  }
+
+  const {
+    product,
+    item,
+    purchases,
+    onClose,
+    onEditQuantities,
+    onEditPurchase,
+    onDeletePurchase
+  }: Props = $props();
+
+  const facts = $derived(
+    product
+      ? [
+          [m.track_product_manufacturer(), product.manufacturer_name],
+          [m.track_product_code(), product.product_code],
+          [m.track_product_type(), trackTypeLabel(product.track_type)],
+          [m.track_product_track_code(), trackCodeLabel(product.track_code)],
+          [m.track_have(), String(item?.quantity ?? 0)],
+          [m.track_need(), String(item?.required ?? 0)],
+          [m.track_product_length(), trackLength(product.length)],
+          [m.track_product_radius(), trackLength(product.radius)],
+          [m.track_product_roadbed(), product.with_roadbed ? m.boolean_yes() : m.boolean_no()]
+        ].filter((fact): fact is [string, string] => Boolean(fact[1]))
+      : []
+  );
+</script>
+
+<DrawerShell open={product !== null} {onClose} labelledby="track-details-title">
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="track-details-title"
+      title={product ? trackTitle(product) : ''}
+      icon={TrainTrack}
+      onClose={requestClose}
+    />
+  {/snippet}
+
+  {#if product}
+    <div class="space-y-6">
+      {#key product.track_id}
+        <ProductImage owner={{ type: 'track', id: product.track_id }} title={trackTitle(product)} />
+      {/key}
+      <dl class="grid gap-4 sm:grid-cols-2">
+        {#each facts as [label, value] (label)}
+          <div>
+            <dt class="text-sm text-muted-foreground">{label}</dt>
+            <dd class="wrap-anywhere">{value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <PurchaseHistory {purchases} onEdit={onEditPurchase} onDelete={onDeletePurchase} />
+    </div>
+  {/if}
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.common_close()}
+      submitLabel={m.track_edit_quantities()}
+      onCancel={requestClose}
+      onSubmit={onEditQuantities}
+      disabled={!item}
+    />
+  {/snippet}
+</DrawerShell>

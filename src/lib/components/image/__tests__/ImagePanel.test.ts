@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
-import RailwayModelImagePanel from '../RailwayModelImagePanel.svelte';
-import type { RailwayModel } from '$lib/types/railway-model';
+import { listen } from '@tauri-apps/api/event';
+import ImagePanel from '../ImagePanel.svelte';
 
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(() => Promise.resolve(() => {}))
@@ -20,44 +20,14 @@ vi.mock('$lib/toaster', () => ({
   }
 }));
 
-vi.mock('$lib/paraglide/messages', () => ({
-  railway_model_image_alt: () => 'Model image',
-  drag_drop_image_here: () => 'Drop image here',
-  railway_model_no_image: () => 'No image',
-  replace_image: () => 'Replace image',
-  upload_image: () => 'Upload image',
-  upload_error_unsupported_format: () => 'Unsupported format',
-  upload_error_unknown: () => 'Unknown upload error'
-}));
-
-function makeModel(overrides: Partial<RailwayModel> = {}): RailwayModel {
-  return {
-    id: 'rm-1',
-    manufacturer: 'Roco',
-    product_code: '1234',
-    scale: 'H0',
-    era: null,
-    power_method: null,
-    category: null,
-    delivery_date: null,
-    description: 'Demo model',
-    descriptionLang: 'en',
-    details: null,
-    detailsLang: null,
-    image_path: null,
-    status: 'InCollection',
-    rolling_stock: [],
-    ...overrides
-  };
-}
-
-describe('RailwayModelImagePanel', () => {
+describe('ImagePanel', () => {
   it('calls onError for non-image file drops', async () => {
     const onError = vi.fn();
 
-    const { container } = render(RailwayModelImagePanel, {
+    const { container } = render(ImagePanel, {
       props: {
-        model: makeModel(),
+        imagePath: null,
+        alt: 'Roco 1234',
         editable: true,
         onError
       }
@@ -70,15 +40,16 @@ describe('RailwayModelImagePanel', () => {
       dataTransfer: { files: [file] }
     });
 
-    expect(onError).toHaveBeenCalledWith('Invalid image format');
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('Unsupported image format'));
   });
 
   it('calls onError when dropped image exceeds 50MB', async () => {
     const onError = vi.fn();
 
-    const { container } = render(RailwayModelImagePanel, {
+    const { container } = render(ImagePanel, {
       props: {
-        model: makeModel(),
+        imagePath: null,
+        alt: 'Roco 1234',
         editable: true,
         onError
       }
@@ -92,15 +63,16 @@ describe('RailwayModelImagePanel', () => {
       dataTransfer: { files: [file] }
     });
 
-    expect(onError).toHaveBeenCalledWith('File too large. Maximum size is 50 MB.');
+    expect(onError).toHaveBeenCalledWith('Image file is too large. Maximum size is 50 MB.');
   });
 
   it('calls onImageDropped for valid image files', async () => {
     const onImageDropped = vi.fn();
 
-    const { container } = render(RailwayModelImagePanel, {
+    const { container } = render(ImagePanel, {
       props: {
-        model: makeModel(),
+        imagePath: null,
+        alt: 'Roco 1234',
         editable: true,
         onImageDropped
       }
@@ -115,5 +87,26 @@ describe('RailwayModelImagePanel', () => {
 
     expect(onImageDropped).toHaveBeenCalledOnce();
     expect(onImageDropped.mock.calls[0][0]).toBe(file);
+  });
+
+  it('ignores files dropped on what covers it', async () => {
+    const onImageDropped = vi.fn();
+    vi.mocked(listen).mockClear();
+    render(ImagePanel, {
+      props: { imagePath: null, alt: 'Roco 1234', editable: true, onImageDropped }
+    });
+    const drop = vi.mocked(listen).mock.calls.find(([name]) => name === 'tauri://drag-drop')![1];
+    const event = { event: 'tauri://drag-drop', id: 1, payload: { paths: ['/a/photo.png'] } };
+    const onTop = vi.spyOn(document, 'elementFromPoint');
+
+    onTop.mockReturnValue(document.body);
+    await drop(event as never);
+    expect(onImageDropped).not.toHaveBeenCalled();
+
+    onTop.mockReturnValue(document.querySelector('[role="img"]'));
+    await drop(event as never);
+    expect(onImageDropped).toHaveBeenCalledOnce();
+    expect(onImageDropped.mock.calls[0][0].name).toBe('photo.png');
+    onTop.mockRestore();
   });
 });

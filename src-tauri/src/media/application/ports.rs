@@ -1,4 +1,3 @@
-use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::media::domain::ImageError;
 use crate::media::domain::image_validation::{ImageFormat, StorageError};
 use std::path::{Path, PathBuf};
@@ -123,9 +122,5 @@ pub trait MediaStoragePort: Send + Sync {
     /// - `ImageError::NotFound` - No image file found with supported extensions
     /// - `ImageError::InvalidPath` - Path validation failed (security)
     /// - `ImageError::IoError` - Filesystem access error
-    async fn find_image(
-        &self,
-        model_id: &RailwayModelId,
-        models_dir: &Path,
-    ) -> Result<PathBuf, ImageError>;
+    async fn find_image(&self, model_id: &str, models_dir: &Path) -> Result<PathBuf, ImageError>;
 }

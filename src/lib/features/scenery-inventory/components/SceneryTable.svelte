@@ -3,9 +3,12 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Package from '@lucide/svelte/icons/package';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Trees from '@lucide/svelte/icons/trees';
   import type { SceneryInventoryItemView } from '$lib/bindings';
   import ActionMenu from '$lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { loadSceneryImage } from '$lib/utils/model-image';
   import { sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
@@ -45,16 +48,26 @@
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
-            <button type="button" class={linkClass} onclick={() => onShow(item)}>
-              <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
-            </button>
-            <span class="line-clamp-1 text-muted-foreground">
-              {product.manufacturerName}
-              <span class="font-mono">{product.productCode}</span>
-            </span>
-            <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
-              {sceneryScaleLabel(product.scale)}
-            </span>
+            <div class="flex items-center gap-3">
+              <ModelThumbnail
+                modelId={product.id}
+                load={loadSceneryImage}
+                icon={Trees}
+                class="w-11 shrink-0 @md:w-16"
+              />
+              <div class="min-w-0">
+                <button type="button" class={linkClass} onclick={() => onShow(item)}>
+                  <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
+                </button>
+                <span class="line-clamp-1 text-muted-foreground">
+                  {product.manufacturerName}
+                  <span class="font-mono">{product.productCode}</span>
+                </span>
+                <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
+                  {sceneryScaleLabel(product.scale)}
+                </span>
+              </div>
+            </div>
           </th>
           <td class="{cellClass} hidden @2xl:table-cell">{sceneryScaleLabel(product.scale)}</td>
           <td class={cellClass}>

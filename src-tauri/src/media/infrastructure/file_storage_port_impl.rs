@@ -175,8 +175,9 @@ impl MediaStoragePort for FileStoragePortImpl {
         file_name: &str,
         data: Vec<u8>,
     ) -> Result<ImageFormat, StorageError> {
-        // Write to temporary file for validation
-        let temp_file = tempfile::NamedTempFile::new().map_err(|e| {
+        // Validate a temporary file first. It lives next to the final one, as a
+        // file cannot be renamed across file systems.
+        let temp_file = tempfile::NamedTempFile::new_in(self.storage_dir()).map_err(|e| {
             StorageError::WriteFailed(format!("Failed to create temporary file: {}", e))
         })?;
         let temp_path = temp_file.path().to_path_buf();
@@ -246,12 +247,12 @@ impl MediaStoragePort for FileStoragePortImpl {
 
     async fn find_image(
         &self,
-        model_id: &crate::catalog::domain::railway_model::RailwayModelId,
+        model_id: &str,
         models_dir: &Path,
     ) -> Result<std::path::PathBuf, crate::media::domain::ImageError> {
-        use crate::media::domain::{ImageError, RailwayModelImage};
+        use crate::media::domain::ImageError;
 
-        let filename_base = RailwayModelImage::resolve_filename(model_id);
+        let filename_base = model_id.replace(':', "_");
         const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 
         // Try each supported extension
@@ -277,7 +278,7 @@ impl MediaStoragePort for FileStoragePortImpl {
         // No image found with any supported extension
         Err(ImageError::NotFound(format!(
             "No image found for model {} in directory {}",
-            model_id.as_ref(),
+            model_id,
             models_dir.display()
         )))
     }

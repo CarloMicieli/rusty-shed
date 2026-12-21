@@ -20,6 +20,7 @@
   import type { TrackPurchaseView } from '$lib/bindings';
   import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import QuantitiesDialog from '$lib/features/track-inventory/components/QuantitiesDialog.svelte';
+  import TrackDetailsDrawer from '$lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
   import TrackTable from '$lib/features/track-inventory/components/TrackTable.svelte';
   import {
     groupItems,
@@ -50,6 +51,7 @@
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
   let editedPurchase = $state.raw<TrackPurchaseView | null>(null);
+  let shownTrackId = $state<string | null>(null);
   let toEdit = $state.raw<TrackInventoryItemView | null>(null);
   let confirmation = $state.raw<Confirmation | null>(null);
 
@@ -57,16 +59,27 @@
     groupItems((inventory?.items ?? []).filter((item) => matchesQuery(item, query)))
   );
 
-  const history = $derived(
-    (inventory?.purchases ?? []).map((purchase) => ({
+  const shownItem = $derived(inventory?.items.find((item) => item.track_id === shownTrackId));
+  const shownPurchases = $derived(
+    (inventory?.purchases ?? []).filter(
+      (purchase) => purchase.track_product.track_id === shownTrackId
+    )
+  );
+  /** Still known from its purchases when none are left in stock */
+  const shownProduct = $derived(
+    shownItem?.track_product ?? shownPurchases[0]?.track_product ?? null
+  );
+
+  function toRow(purchase: TrackPurchaseView) {
+    return {
       id: purchase.id,
       title: trackTitle(purchase.track_product),
       quantity: purchase.quantity,
       date: purchase.purchase_date,
       sellerName: purchase.seller_name,
       price: purchase.price
-    }))
-  );
+    };
+  }
 
   /** Reads the list and the inventory on screen, or the first one when that is gone */
   async function load(id: string | null = activeId) {
@@ -85,6 +98,7 @@
   async function select(id: string | null) {
     if (id !== activeId) {
       inventory = null;
+      shownTrackId = null;
       query = '';
     }
     activeId = id;
@@ -275,7 +289,12 @@
           bind:value={query}
         />
         {#if groups.length > 0}
-          <TrackTable {groups} onEdit={(item) => (toEdit = item)} onRemove={confirmRemove} />
+          <TrackTable
+            {groups}
+            onShow={(item) => (shownTrackId = item.track_id)}
+            onEdit={(item) => (toEdit = item)}
+            onRemove={confirmRemove}
+          />
         {:else}
           <div
             class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
@@ -290,7 +309,7 @@
 
       <div class="pt-6">
         <PurchaseHistory
-          purchases={history}
+          purchases={inventory.purchases.map(toRow)}
           onEdit={(id) => openPurchase(findPurchase(id))}
           onDelete={(id) => confirmDeletePurchase(findPurchase(id))}
         />
@@ -310,6 +329,16 @@
   title={m.track_inventory_rename_dialog_title()}
   currentName={inventory?.name}
   onRename={handleRename}
+/>
+
+<TrackDetailsDrawer
+  product={shownProduct}
+  item={shownItem}
+  purchases={shownPurchases.map(toRow)}
+  onClose={() => (shownTrackId = null)}
+  onEditQuantities={() => (toEdit = shownItem ?? null)}
+  onEditPurchase={(id) => openPurchase(findPurchase(id))}
+  onDeletePurchase={(id) => confirmDeletePurchase(findPurchase(id))}
 />
 <AddTracksPurchaseDrawer
   bind:open={purchaseOpen}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RailwayModel } from '$lib/types/railway-model';
+  import { onDestroy } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -9,10 +9,14 @@
   import * as m from '$lib/paraglide/messages';
   import { toaster } from '$lib/toaster';
 
-  interface _Props {
-    model: RailwayModel;
+  interface Props {
+    imagePath: string | null;
+    alt: string;
+    /** Accessible name of the whole panel */
+    label?: string;
     editable?: boolean;
-    imageVersion?: number;
+    /** Changing it reads the file again */
+    version?: number;
     onBrowseImage?: () => void;
     onDeleteImage?: () => void;
     onImageDropped?: (file: File, blobUrl: string) => void;
@@ -20,24 +24,27 @@
   }
 
   const {
-    model,
+    imagePath,
+    alt,
+    label = alt,
     editable = false,
-    imageVersion = 0,
+    version = 0,
     onBrowseImage,
     onDeleteImage,
     onImageDropped,
     onError
-  }: _Props = $props();
+  }: Props = $props();
 
+  let panel = $state<HTMLElement | null>(null);
   let dragState = $state(false);
   let blobUrl = $state<string | null>(null);
 
   // Read the image directly from disk into a blob URL so the WebView asset
   // cache (which ignores query parameters) is bypassed completely.
-  // Re-runs whenever image_path or imageVersion changes (upload trigger).
+  // Re-runs whenever imagePath or version changes (upload trigger).
   $effect(() => {
-    const path = model.image_path;
-    void imageVersion; // register as dependency so upload bumps re-read
+    const path = imagePath;
+    void version; // register as dependency so upload bumps re-read
 
     if (!path) {
       if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -57,12 +64,16 @@
         if (prev) URL.revokeObjectURL(prev);
       })
       .catch((err: unknown) => {
-        if (!stale) console.error('[RailwayModelImagePanel] readFile failed:', err);
+        if (!stale) console.error('[ImagePanel] readFile failed:', err);
       });
 
     return () => {
       stale = true;
     };
+  });
+
+  onDestroy(() => {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
   });
 
   const extMimeMap: Record<string, string> = {
@@ -72,6 +83,18 @@
     webp: 'image/webp'
   };
   const validMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  const MAX_SIZE_MB = 50;
+
+  /**
+   * Tauri reports drops for the whole window, so a panel underneath a dialog
+   * or another drawer has to ignore them.
+   */
+  function isCovered(): boolean {
+    if (!panel) return true;
+    const { left, top, width, height } = panel.getBoundingClientRect();
+    const onTop = document.elementFromPoint(left + width / 2, top + height / 2);
+    return onTop !== null && !panel.contains(onTop);
+  }
 
   $effect(() => {
     let unlistenEnter: (() => void) | undefined;
@@ -80,7 +103,7 @@
     let isDestroyed = false;
 
     listen<{ paths: string[]; position: unknown }>('tauri://drag-enter', () => {
-      if (!editable) return;
+      if (!editable || isCovered()) return;
       dragState = true;
     }).then((fn) => {
       if (isDestroyed) fn();
@@ -96,7 +119,7 @@
 
     listen<{ paths: string[]; position: unknown }>('tauri://drag-drop', async (event) => {
       dragState = false;
-      if (!editable) return;
+      if (!editable || isCovered()) return;
 
       const paths = event.payload.paths;
       if (paths.length === 0) return;
@@ -113,7 +136,7 @@
       try {
         const bytes = await readFile(filePath);
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        const file = new File([bytes], filePath.split('/').pop() ?? 'image', { type: mime });
+        const file = new File([bytes], filePath.split(/[\\/]/).pop() ?? 'image', { type: mime });
         onImageDropped?.(file, blobUrl);
       } catch {
         toaster.error(m.upload_error_unknown());
@@ -150,12 +173,12 @@
     const file = files[0];
 
     if (!file.type.startsWith('image/')) {
-      onError?.('Invalid image format');
+      onError?.(m.upload_error_unsupported_format());
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      onError?.('File too large. Maximum size is 50 MB.');
+    if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+      onError?.(m.error_image_too_large({ maxSize: MAX_SIZE_MB }));
       return;
     }
 
@@ -165,18 +188,19 @@
 </script>
 
 <div
+  bind:this={panel}
   class={[
     'hero-section relative overflow-hidden rounded-lg bg-muted',
-    model.image_path ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
+    imagePath ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
     dragState && 'ring-2 ring-primary'
   ]}
   role="img"
-  aria-label={m.railway_model_image_alt()}
+  aria-label={label}
   ondragover={editable ? handleDragOver : undefined}
   ondragleave={editable ? handleDragLeave : undefined}
   ondrop={editable ? handleDrop : undefined}
 >
-  {#if model.image_path && blobUrl}
+  {#if imagePath && blobUrl}
     <!-- Blurred backdrop: fills letterbox bars with a softened version of the image -->
     <img
       src={blobUrl}
@@ -185,11 +209,7 @@
       class="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
     />
     <!-- Primary image: always fully visible, centered -->
-    <img
-      src={blobUrl}
-      alt="{model.manufacturer} {model.product_code}"
-      class="absolute inset-0 z-10 h-full w-full object-contain"
-    />
+    <img src={blobUrl} {alt} class="absolute inset-0 z-10 h-full w-full object-contain" />
     {#if editable}
       <div class="absolute top-2 right-2 z-20 flex gap-2">
         <Button
