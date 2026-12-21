@@ -908,7 +908,7 @@ export type AddCollectionItemArgs_Deserialize = {
 	railwayModelId: string,
 	/**
 	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
 	 */
 	priceAmount: number,
 	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
@@ -935,7 +935,7 @@ export type AddCollectionItemArgs_Serialize = {
 	railwayModelId: string,
 	/**
 	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
 	 */
 	priceAmount: number,
 	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
@@ -1042,7 +1042,7 @@ export type AddRailwayModelToCollectionArgs_Deserialize = {
 	railwayModel: SimplifiedRailwayModelArgs_Deserialize,
 	/**
 	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
 	 */
 	priceAmount: number,
 	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
@@ -1081,7 +1081,7 @@ export type AddRailwayModelToCollectionArgs_Serialize = {
 	railwayModel: SimplifiedRailwayModelArgs_Serialize,
 	/**
 	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
 	 */
 	priceAmount: number,
 	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */

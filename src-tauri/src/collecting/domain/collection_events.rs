@@ -22,7 +22,8 @@ pub enum CollectionEvent {
         railway_model_id: RailwayModelId,
         category: Category,
         rolling_stock: Vec<OwnedRollingStockIds>,
-        price: MonetaryAmount,
+        /// The price paid, or `None` when it is not known.
+        price: Option<MonetaryAmount>,
         seller_id: Option<SellerId>,
         added_date: NaiveDate,
         purchase_info_id: PurchaseInfoId,

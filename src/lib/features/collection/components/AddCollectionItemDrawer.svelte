@@ -106,7 +106,7 @@
       dataType: 'json',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       validators: zod(addCollectionSchema as any),
-      onUpdate: async ({ form: fd }) => {
+      onUpdate: async ({ form: fd, cancel }) => {
         if (fd.valid) {
           isSubmitting = true;
           try {
@@ -116,9 +116,13 @@
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               reset({ data: createDefaultFormState() as any });
               onSuccess();
+            } else {
+              // Keep what was entered, so that it can be submitted again
+              cancel();
             }
           } catch (err) {
             console.error('Error submitting railway model:', err);
+            cancel();
           } finally {
             isSubmitting = false;
           }

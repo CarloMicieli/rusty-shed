@@ -129,7 +129,7 @@ pub struct AddCollectionItemArgs {
     )]
     pub railway_model_id: String,
     /// The category and rolling stock are determined from the referenced railway model.
-    /// The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+    /// The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
     #[garde(range(min = 0))]
     pub price_amount: i64,
     /// The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217).
@@ -304,7 +304,7 @@ pub struct AddRailwayModelToCollectionArgs {
     pub railway_model: SimplifiedRailwayModelArgs,
 
     /// The category and rolling stock are determined from the referenced railway model.
-    /// The price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+    /// The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
     #[garde(range(min = 0))]
     pub price_amount: i64,
     /// The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217).

@@ -644,7 +644,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     self.insert_purchase_info(
                         purchase_info_id,
                         collection_item_id,
-                        Some(price),
+                        price.as_ref(),
                         seller_id.as_ref(),
                         purchase_date,
                     )
@@ -937,8 +937,12 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             r#"UPDATE purchase_infos
                   SET purchase_type = 'PURCHASED',
                       purchase_date = ?1,
-                      purchased_price_amount = COALESCE(preorder_total_amount, deposit_amount),
-                      purchased_price_currency = COALESCE(preorder_total_currency, deposit_currency),
+                      -- Zero means that the amount is not known
+                      purchased_price_amount = COALESCE(NULLIF(preorder_total_amount, 0), NULLIF(deposit_amount, 0)),
+                      purchased_price_currency = CASE
+                          WHEN preorder_total_amount <> 0 THEN COALESCE(preorder_total_currency, deposit_currency)
+                          WHEN deposit_amount <> 0 THEN deposit_currency
+                      END,
                       deposit_amount = NULL,
                       deposit_currency = NULL,
                       preorder_total_amount = NULL,

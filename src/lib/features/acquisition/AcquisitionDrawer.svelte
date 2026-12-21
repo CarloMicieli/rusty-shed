@@ -58,7 +58,7 @@
       dataType: 'json',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       validators: zod(acquisitionSchema as any),
-      onUpdate: async ({ form: fd }) => {
+      onUpdate: async ({ form: fd, cancel }) => {
         if (!fd.valid) return;
         isSubmitting = true;
         try {
@@ -70,6 +70,8 @@
         } catch (e) {
           console.error('Error saving acquisition:', e);
           toaster.error(m.acquisition_error_finalize());
+          // Keep what was entered, so that it can be submitted again
+          cancel();
         } finally {
           isSubmitting = false;
         }

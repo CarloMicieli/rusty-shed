@@ -116,6 +116,25 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     expect(railwayModel.rollingStocks[0].details).toEqual(catalogueDetails);
   });
 
+  it.each([
+    ['is refused', () => collectionState.addRailwayModel.mockResolvedValue(false)],
+    ['fails', () => collectionState.addRailwayModel.mockRejectedValue(new Error('boom'))]
+  ])('keeps the form when saving %s', async (_, prepare) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    prepare();
+    const { user, onSuccess } = await openWithModelCode();
+    await user.click(lookupButton());
+    await screen.findByText(m.catalogue_lookup_success());
+
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+    await waitFor(() => expect(collectionState.addRailwayModel).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(descriptionInput().value).toBe(catalogueModel.description);
+    expect(screen.getByDisplayValue('ALe 601')).toBeInTheDocument();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
   it('makes the user choose the category the catalogue does not tell', async () => {
     commands.lookupCatalogueModel.mockResolvedValue({
       ...catalogueModel,

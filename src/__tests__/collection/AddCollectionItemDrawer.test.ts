@@ -104,6 +104,7 @@ vi.mock('sveltekit-superforms', () => ({
       options: {
         onUpdate?: (ctx: {
           form: { valid: boolean; data: FormState; errors: object };
+          cancel: () => void;
         }) => Promise<void> | void;
       }
     ) => {
@@ -115,7 +116,8 @@ vi.mock('sveltekit-superforms', () => ({
         const onSubmit = async (event: Event) => {
           event.preventDefault();
           await options.onUpdate?.({
-            form: { valid: true, data: get(form), errors: {} }
+            form: { valid: true, data: get(form), errors: {} },
+            cancel: () => {}
           });
         };
 

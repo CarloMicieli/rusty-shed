@@ -28,6 +28,7 @@ const superFormHarness = vi.hoisted(() => {
   let submitValid = true;
 
   return {
+    cancel: vi.fn(),
     reset() {
       formStore = null;
       submitValid = true;
@@ -94,6 +95,7 @@ vi.mock('sveltekit-superforms', () => ({
       options: {
         onUpdate?: (ctx: {
           form: { valid: boolean; data: AcquisitionFormState; errors: Record<string, unknown> };
+          cancel: () => void;
         }) => Promise<void> | void;
       }
     ) => {
@@ -109,7 +111,8 @@ vi.mock('sveltekit-superforms', () => ({
               valid: superFormHarness.isValid(),
               data: get(form),
               errors: {}
-            }
+            },
+            cancel: superFormHarness.cancel
           });
         };
 
@@ -267,6 +270,8 @@ describe('AcquisitionDrawer', () => {
 
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    // Superforms would clear the form otherwise
+    expect(superFormHarness.cancel).toHaveBeenCalledOnce();
   });
 
   it('opens manufacturer quick-add and applies created manufacturer to submit payload', async () => {
