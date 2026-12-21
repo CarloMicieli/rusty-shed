@@ -10,8 +10,8 @@
 
   interface Props {
     controller: ImportController;
-    /** The import was cancelled, or its report closed */
-    onFinish?: () => void;
+    /** The import was cancelled, or its report closed. Tells whether anything was imported. */
+    onFinish?: (imported: boolean) => void;
   }
 
   const { controller, onFinish }: Props = $props();
@@ -28,12 +28,13 @@
 
   async function handleCancel() {
     await controller.cancelSession();
-    onFinish?.();
+    onFinish?.(false);
   }
 
   function handleCloseReport() {
+    const status = controller.result?.status;
     controller.reset();
-    onFinish?.();
+    onFinish?.(status === 'success' || status === 'successWithWarnings');
   }
 </script>
 

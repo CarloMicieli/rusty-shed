@@ -46,6 +46,13 @@ vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
   }
 }));
 
+vi.mock('$lib/services/settings', async () => {
+  const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+  return {
+    saveOnboardingSettings: vi.fn(async () => ({ ok: true, data: settingsState.settings }))
+  };
+});
+
 vi.mock('$lib/stores/themeStore.svelte', () => ({
   themeState: {
     initializeFromSettings: vi.fn().mockResolvedValue(undefined),

@@ -26,11 +26,12 @@
     texts = { ...texts, [lang]: { ...texts[lang], [field]: String(value ?? '') } };
   }
 
+  /** Each language under its own name, as in the settings */
   const labels: Record<Language, string> = {
-    en: m.settings_language_option_english(),
-    it: m.settings_language_option_italian(),
-    de: m.settings_language_option_german(),
-    fr: m.settings_language_option_french()
+    en: 'English',
+    it: 'Italiano',
+    de: 'Deutsch',
+    fr: 'Français'
   };
 </script>
 

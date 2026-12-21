@@ -1,156 +1,175 @@
 <script lang="ts">
+  /** The first screen of a new installation: preferences, then how the collection begins. */
+  import { tick, untrack } from 'svelte';
+  import type { Language } from '$lib/bindings';
   import { Button } from '$lib/components/ui/button';
-  import { Card } from '$lib/components/ui/card';
+  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { getToastMessage } from '$lib/services/errors';
+  import { saveOnboardingSettings } from '$lib/services/settings';
+  import { applyLanguage, localeState } from '$lib/stores/locale.svelte';
+  import { themeState } from '$lib/stores/themeStore.svelte';
+  import type { ThemeValue } from '$lib/types/theme';
   import {
-    onboardingDefaultConfig,
+    createOnboardingConfig,
     createOnboardingFlowState,
     nextStep,
-    previousStep,
-    type OnboardingConfig
+    previousStep
   } from './onboarding-state.svelte';
-  import { saveOnboardingSettings } from '$lib/services/settings';
   import BasicsStep from './steps/BasicsStep.svelte';
-  import ModelingStep from './steps/ModelingStep.svelte';
   import ImportStep from './steps/ImportStep.svelte';
-  import { runLocalArchiveImport } from '$lib/services/import/localImport';
+  import ModelingStep from './steps/ModelingStep.svelte';
 
-  let { onComplete }: { onComplete: () => void } = $props();
+  interface Props {
+    onComplete: () => void;
+  }
 
-  let config = $state<OnboardingConfig>({ ...onboardingDefaultConfig });
-  let flow = $state(createOnboardingFlowState());
-  let stepMetaLine = $derived(
-    flow.currentStep === 1
-      ? m.onboarding_step_1_meta()
-      : flow.currentStep === 2
-        ? m.onboarding_step_2_meta()
-        : m.onboarding_step_3_meta()
-  );
+  const { onComplete }: Props = $props();
 
-  async function handleContinue() {
+  const steps = [
+    { number: 1, title: m.onboarding_step_1_title, hint: m.onboarding_step_1_hint },
+    { number: 2, title: m.onboarding_step_2_title, hint: m.onboarding_step_2_hint },
+    { number: 3, title: m.onboarding_step_3_title, hint: m.onboarding_step_3_hint }
+  ] as const;
+
+  const config = $state(untrack(() => createOnboardingConfig(settingsState.settings)));
+  const flow = $state(createOnboardingFlowState());
+  const step = $derived(steps[flow.currentStep - 1]);
+
+  let page = $state<HTMLElement>();
+  let heading = $state<HTMLElement>();
+
+  /** Reads the new step out from its title, as the button that led to it may be gone */
+  async function showStep() {
+    await tick();
+    page?.scrollTo({ top: 0 });
+    heading?.focus({ preventScroll: true });
+  }
+
+  async function handleContinue(event: SubmitEvent) {
+    event.preventDefault();
     if (flow.isBusy) return;
 
-    if (flow.currentStep === 1 || flow.currentStep === 2) {
-      flow.isBusy = true;
-      flow.errorMessage = null;
-      const result = await saveOnboardingSettings(config);
-      flow.isBusy = false;
-
-      if (!result.ok) {
-        flow.errorMessage = result.error.message;
-        return;
-      }
-    }
-
-    nextStep(flow, config);
-  }
-
-  function handleBack() {
-    previousStep(flow);
-  }
-
-  async function handleLocalImport() {
     flow.isBusy = true;
     flow.errorMessage = null;
-    const result = await runLocalArchiveImport();
+    const result = await saveOnboardingSettings($state.snapshot(config));
     flow.isBusy = false;
 
     if (!result.ok) {
-      flow.errorMessage = result.error ?? m.onboarding_import_local_failed();
+      flow.errorMessage = getToastMessage(result.error);
       return;
     }
 
-    onComplete();
+    settingsState.settings = result.data;
+    nextStep(flow, config);
+    await showStep();
   }
 
-  async function handleCloudRestoreCompleted() {
-    onComplete();
+  async function handleBack() {
+    flow.errorMessage = null;
+    previousStep(flow);
+    await showStep();
   }
 
-  async function handleSkipAndStartFresh() {
-    onComplete();
+  async function handleLanguageChange(language: Language) {
+    config.language = language;
+    await applyLanguage(language);
+    // The new language redrew the page, dropping the focus
+    await tick();
+    page?.querySelector<HTMLElement>('input[name="onboarding-language"]:checked')?.focus();
   }
 
-  function handleWizardKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || flow.currentStep >= 3 || flow.isBusy) {
-      return;
-    }
-
-    event.preventDefault();
-    void handleContinue();
+  function handleThemeChange(theme: ThemeValue) {
+    config.theme = theme;
+    themeState.preview(theme);
   }
 </script>
 
-<div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-background p-4 sm:p-6"
-  role="dialog"
-  aria-modal="true"
-  tabindex="0"
-  onkeydown={handleWizardKeydown}
->
-  <Card
-    class="variant-steampunk-riveted relative w-full max-w-3xl overflow-hidden border border-border bg-card px-5 pt-12 pb-6 shadow-[0_25px_50px_-12px_hsl(var(--foreground)/0.45)] sm:px-8 sm:pt-14 sm:pb-8"
-  >
-    <div
-      class="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-75"
-      aria-hidden="true"
-    ></div>
+<svelte:head>
+  <title>{m.app_name()}</title>
+</svelte:head>
 
+<main bind:this={page} class="h-dvh w-full overflow-y-auto bg-background font-sans text-foreground">
+  <!-- Messages are not reactive: a new language redraws the page -->
+  {#key localeState.activeLocale}
     <div
-      class="pointer-events-none absolute top-2 right-3 z-10 sm:top-3 sm:right-4"
-      aria-hidden="true"
+      class="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:justify-center md:gap-6 md:py-10"
     >
-      <div class="w-20 opacity-95 drop-shadow-[0_10px_18px_hsl(var(--foreground)/0.35)] sm:w-24">
-        <img src="/logo.png" alt="" class="h-auto w-full object-contain" />
+      <header class="flex items-center gap-4">
+        <img src="/logo.png" alt="" class="size-14 shrink-0 object-contain md:size-20" />
+        <div>
+          <h1 class="text-2xl font-bold lg:text-3xl">{m.onboarding_title()}</h1>
+          <p class="text-sm text-muted-foreground">{m.onboarding_subtitle()}</p>
+        </div>
+      </header>
+
+      <div>
+        <p class="text-sm text-muted-foreground tabular-nums">
+          {m.onboarding_step_progress({ current: flow.currentStep, total: steps.length })}
+        </p>
+        <div class="mt-2 flex gap-2" aria-hidden="true">
+          {#each steps as { number } (number)}
+            <div
+              class={[
+                'h-1 flex-1 rounded-full transition-colors',
+                number <= flow.currentStep ? 'bg-primary' : 'bg-muted'
+              ]}
+            ></div>
+          {/each}
+        </div>
       </div>
+
+      <section
+        aria-labelledby="onboarding-step-title"
+        class="rounded-lg border border-border bg-card p-4 md:p-6"
+      >
+        <h2
+          id="onboarding-step-title"
+          bind:this={heading}
+          tabindex="-1"
+          class="text-xl font-semibold outline-none"
+        >
+          {step.title()}
+        </h2>
+        <p class="mb-6 text-sm text-muted-foreground">{step.hint()}</p>
+
+        {#if flow.currentStep === 3}
+          <ImportStep onBack={() => void handleBack()} {onComplete} />
+        {:else}
+          <form class="space-y-6" onsubmit={handleContinue}>
+            {#if flow.currentStep === 1}
+              <BasicsStep
+                {config}
+                disabled={flow.isBusy}
+                onLanguageChange={(language) => void handleLanguageChange(language)}
+                onThemeChange={handleThemeChange}
+              />
+            {:else}
+              <ModelingStep {config} disabled={flow.isBusy} />
+            {/if}
+
+            {#if flow.errorMessage}
+              <p
+                class="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm break-words"
+                role="alert"
+              >
+                {flow.errorMessage}
+              </p>
+            {/if}
+
+            <div class="flex gap-3 border-t border-border pt-4">
+              {#if flow.currentStep > 1}
+                <Button variant="ghost" onclick={() => void handleBack()} disabled={flow.isBusy}>
+                  {m.onboarding_back()}
+                </Button>
+              {/if}
+              <Button type="submit" class="ml-auto" disabled={flow.isBusy}>
+                {m.onboarding_continue()}
+              </Button>
+            </div>
+          </form>
+        {/if}
+      </section>
     </div>
-
-    <header class="mb-6 border-b border-border/50 pb-4">
-      <h1 class="font-bebas text-3xl tracking-widest text-foreground sm:text-4xl">
-        {m.onboarding_title()}
-      </h1>
-      <p class="font-mono text-[11px] tracking-[0.22em] text-muted-foreground uppercase">
-        {stepMetaLine}
-      </p>
-    </header>
-
-    <div class="mb-8 flex items-center gap-2 sm:gap-3">
-      {#each [1, 2, 3] as step (step)}
-        <div
-          class={[
-            'h-2 flex-1 rounded-full border transition-all duration-150',
-            flow.currentStep >= step
-              ? 'border-primary bg-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.16)]'
-              : 'border-border bg-background'
-          ]}
-        ></div>
-      {/each}
-    </div>
-
-    <section class="min-h-[220px] transition-transform duration-150 ease-out">
-      {#if flow.currentStep === 1}
-        <BasicsStep {config} disabled={flow.isBusy} />
-      {:else if flow.currentStep === 2}
-        <ModelingStep {config} disabled={flow.isBusy} />
-      {:else}
-        <ImportStep
-          isBusy={flow.isBusy}
-          errorMessage={flow.errorMessage}
-          onLocalImport={handleLocalImport}
-          onCloudRestoreCompleted={handleCloudRestoreCompleted}
-          onSkipAndStartFresh={handleSkipAndStartFresh}
-        />
-      {/if}
-    </section>
-
-    <footer class="mt-8 flex items-center justify-between border-t border-border pt-6">
-      <Button variant="ghost" onclick={handleBack} disabled={flow.currentStep === 1 || flow.isBusy}>
-        {m.onboarding_back()}
-      </Button>
-
-      {#if flow.currentStep < 3}
-        <Button onclick={handleContinue} disabled={flow.isBusy}>{m.onboarding_continue()}</Button>
-      {/if}
-    </footer>
-  </Card>
-</div>
+  {/key}
+</main>

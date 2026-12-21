@@ -4,6 +4,28 @@ This document provides a structural audit and component mapping for all "Page" c
 
 ---
 
+## Welcome (`src/routes/+layout.svelte`)
+
+Shown by the root layout in place of the app until the welcome is completed.
+
+### Hierarchy
+
+- **WelcomeWizard**
+  - **Location:** src/lib/features/onboarding/WelcomeWizard.svelte
+  - **Summary:** The first screen of a new installation, in three steps. Language and theme apply as they are chosen.
+  - **Children:**
+    - **BasicsStep**  
+      _Location:_ src/lib/features/onboarding/steps/BasicsStep.svelte  
+      _Summary:_ Language and theme, as **ChoiceGroup** cards.
+    - **ModelingStep**  
+      _Location:_ src/lib/features/onboarding/steps/ModelingStep.svelte  
+      _Summary:_ Favourite scale, power system and units, as **ChoiceGroup** cards.
+    - **ImportStep**  
+      _Location:_ src/lib/features/onboarding/steps/ImportStep.svelte  
+      _Summary:_ Starts with an empty collection, an archive (**ImportWizard**) or a Google Drive backup (**DriveRestore**).
+
+---
+
 ## Dashboard (`src/routes/dashboard/+page.svelte`)
 
 ### Hierarchy
