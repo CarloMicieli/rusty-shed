@@ -177,7 +177,23 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .await?
         .rows_affected() as i64;
 
-        Ok(rows + tracks + scenery)
+        let decoders =
+            sqlx::query("UPDATE decoders SET manufacturer_id = ?2 WHERE manufacturer_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await?
+                .rows_affected() as i64;
+
+        let couplers =
+            sqlx::query("UPDATE coupler_types SET manufacturer_id = ?2 WHERE manufacturer_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await?
+                .rows_affected() as i64;
+
+        Ok(rows + tracks + scenery + decoders + couplers)
     }
 
     async fn delete_by_id(&mut self, id: &ManufacturerId) -> Result<u64, DomainError> {
@@ -499,8 +515,8 @@ mod tests {
                 version
             )
             VALUES
-                ('trn:railway-model:source:one', ?1, 'SRC-001', 'ANALOG_DC', 'H0', 'V', 'LOCOMOTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1),
-                ('trn:railway-model:source:two', ?1, 'SRC-002', 'ANALOG_DC', 'H0', 'V', 'LOCOMOTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
+                ('trn:railway-model:source:one', ?1, 'SRC-001', 'DC', 'H0', 'V', 'LOCOMOTIVES', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1),
+                ('trn:railway-model:source:two', ?1, 'SRC-002', 'DC', 'H0', 'V', 'LOCOMOTIVES', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
             "#,
         )
         .bind(source_id.as_ref())
@@ -528,13 +544,26 @@ mod tests {
         .await
         .expect("rolling stocks should insert");
 
+        for statement in [
+            "INSERT INTO coupler_types (id, manufacturer_id, name, compatible_socket) \
+             VALUES ('trn:coupler:source:one', ?1, 'Hook', 'NEM_362')",
+            "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:source:one', ?1, 'D-1', 'PLAIN', 'DCC', 'PLUX_22')",
+        ] {
+            sqlx::query(statement)
+                .bind(source_id.as_ref())
+                .execute(&mut *conn)
+                .await
+                .expect("coupler and decoder should insert");
+        }
+
         let mut repository = SqliteManufacturerRepository::new(&mut conn);
 
         let relinked = repository
             .relink_products(&source_id, &target_id)
             .await
             .expect("relink should succeed");
-        assert_eq!(relinked, 2);
+        assert_eq!(relinked, 4);
 
         let deleted = repository
             .delete_by_id(&source_id)

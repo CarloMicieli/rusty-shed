@@ -83,6 +83,7 @@ mod tests {
             include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         }
     }
 

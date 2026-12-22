@@ -684,7 +684,8 @@ pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
 
 /// Seed the coupler type catalogue from the embedded CSV file.
 ///
-/// CSV columns (0-based): id, manufacturer, name, compatible_socket
+/// CSV columns (0-based): id, manufacturer_id, name, compatible_socket
+/// The manufacturers must be there already.
 /// Uses an `ON CONFLICT(id) DO UPDATE SET` upsert so it is safe to call on every startup.
 pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
@@ -700,23 +701,23 @@ pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
 
     for chunk in records.chunks(CHUNK_SIZE) {
         let mut query_builder: QueryBuilder<sqlx::Sqlite> = QueryBuilder::new(
-            "INSERT INTO coupler_types (id, manufacturer, name, compatible_socket) ",
+            "INSERT INTO coupler_types (id, manufacturer_id, name, compatible_socket) ",
         );
 
         query_builder.push_values(chunk, |mut b, record| {
             let id = record.get(0).unwrap_or_default();
-            let manufacturer = record.get(1).unwrap_or_default();
+            let manufacturer_id = record.get(1).unwrap_or_default();
             let name = record.get(2).unwrap_or_default();
             let compatible_socket = record.get(3).unwrap_or_default();
 
             b.push_bind(id.to_string())
-                .push_bind(manufacturer.to_string())
+                .push_bind(manufacturer_id.to_string())
                 .push_bind(name.to_string())
                 .push_bind(compatible_socket.to_string());
         });
 
         query_builder.push(" ON CONFLICT(id) DO UPDATE SET ");
-        query_builder.push("manufacturer = EXCLUDED.manufacturer, ");
+        query_builder.push("manufacturer_id = EXCLUDED.manufacturer_id, ");
         query_builder.push("name = EXCLUDED.name, ");
         query_builder.push("compatible_socket = EXCLUDED.compatible_socket");
 

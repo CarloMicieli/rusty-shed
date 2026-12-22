@@ -30,6 +30,7 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_publications: true,
         include_train_formations: true,
         include_wishlists: true,
+        include_budget: true,
     };
 
     let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
@@ -107,6 +108,7 @@ pub async fn execute_export_inner(
         include_publications: true,
         include_train_formations: true,
         include_wishlists: true,
+        include_budget: true,
     };
 
     let mut unit_of_work = state.unit_of_work().await?;

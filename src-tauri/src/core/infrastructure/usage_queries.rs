@@ -13,6 +13,10 @@ pub async fn manufacturer_usage_count(
                 SELECT COUNT(*) FROM track_products WHERE manufacturer_id = ?1
             ) + (
                 SELECT COUNT(*) FROM scenery_products WHERE manufacturer_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM decoders WHERE manufacturer_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM coupler_types WHERE manufacturer_id = ?1
             )
         "#,
     )

@@ -84,7 +84,12 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 'COLLECTION' AS source,
                 rm.created_at
             FROM railway_models rm
-            LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = 'en'
+            LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
             JOIN collection_items ci ON ci.railway_model_id = rm.id
             WHERE ci.removed_date IS NULL
             ORDER BY rm.created_at DESC
@@ -157,7 +162,12 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 JOIN collection_items ci ON pi.collection_item_id = ci.id
                 JOIN railway_models rm ON ci.railway_model_id = rm.id
                 JOIN manufacturers m ON rm.manufacturer_id = m.id
-                LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = 'en'
+                LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
                 WHERE pi.purchase_date = ?1
                   AND (
                     (pi.seller_id IS NULL AND ?2 IS NULL)

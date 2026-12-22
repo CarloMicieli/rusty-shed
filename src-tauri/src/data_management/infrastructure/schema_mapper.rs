@@ -141,7 +141,7 @@ pub(crate) fn schema_purchase_type_to_db(
     match schema_value {
         "purchased" | "PURCHASED" => Ok("PURCHASED"),
         "sold" | "SOLD" => Ok("SOLD"),
-        "preOrdered" | "preordered" | "PRE_ORDERED" => Ok("PRE_ORDERED"),
+        "preOrdered" | "preordered" | "PRE_ORDERED" | "PREORDER" => Ok("PREORDER"),
         other => Err(DataManagementError::SchemaViolation(format!(
             "Unknown purchase type: '{other}'"
         ))),
@@ -301,7 +301,7 @@ mod tests {
         );
         assert_eq!(
             schema_purchase_type_to_db("preOrdered").unwrap(),
-            "PRE_ORDERED"
+            "PREORDER"
         );
     }
 }

@@ -5,6 +5,7 @@
   import { totalRecords } from '../utils/record-counts';
   import ImportDuplicateDetails from './ImportDuplicateDetails.svelte';
   import ImportIssueList from './ImportIssueList.svelte';
+  import ImportWarnings from './ImportWarnings.svelte';
   import RecordCountCard from './RecordCountCard.svelte';
 
   interface Props {
@@ -59,11 +60,7 @@
 
   <ImportDuplicateDetails details={preview.duplicateDetails} />
 
-  <ImportIssueList
-    kind="warning"
-    title={m.import_report_warnings_title()}
-    issues={preview.warnings}
-  />
+  <ImportWarnings warnings={preview.warnings} />
 
   <div class="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
     <Button variant="outline" onclick={onCancel} disabled={loading} type="button">

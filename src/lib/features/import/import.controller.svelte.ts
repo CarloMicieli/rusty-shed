@@ -12,7 +12,24 @@ import * as m from '$lib/paraglide/messages.js';
 
 const IMPORT_CONTEXT_KEY = Symbol('import-controller');
 
+/** What went wrong according to the backend, such as the record that breaks the file format */
+function errorDetail(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  for (const value of Object.values(error) as unknown[]) {
+    if (value && typeof value === 'object' && 'message' in value) {
+      return typeof value.message === 'string' ? value.message : null;
+    }
+  }
+  return null;
+}
+
 function extractErrorMessage(error: unknown): string {
+  const detail = errorDetail(error);
+  const summary = errorSummary(error);
+  return detail ? `${summary} (${detail})` : summary;
+}
+
+function errorSummary(error: unknown): string {
   if (error && typeof error === 'object') {
     if ('NotFound' in error) return m['import.error.manifestMissing']();
     if ('DatabaseError' in error) return m['import.error.importFailed']();

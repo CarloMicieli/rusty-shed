@@ -101,6 +101,7 @@ The relevant entity groups are:
 - `collectionItems`: owned collection records, condition, notes, images, and purchase/sale information.
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
 - `sellers`: shops or private sellers and optional addresses.
+- `budget`: the spending limit, and `extraBudgets`: the amounts added to single months.
 - `maintenanceCards` and their nested `events`: service history for collection items.
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
 - `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
@@ -153,7 +154,7 @@ The exporter:
 4. Stores media directly below `images/`.
 5. Creates a ZIP archive at the requested output path.
 
-The export selection can include railway models, collection items, sellers, maintenance logs, DCC roster data, track inventory, scenery inventory, publications, train formations, wishlists, and orphaned-image handling. Automatically included records may be added when needed to keep references complete.
+The export selection can include railway models, collection items, sellers, maintenance logs, DCC roster data, track inventory, scenery inventory, publications, train formations, wishlists, the budget, and orphaned-image handling. Automatically included records may be added when needed to keep references complete.
 
 ## Import behavior
 
@@ -167,8 +168,23 @@ The importer:
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
 
-Records that are already present are skipped. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by manufacturer and product code, and collection items by id or by model and added date. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
+Records that are already present are skipped. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, and collection items by id or by model and added date, counting the copies. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 
 A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status of a publication that is already present is never changed, and its cover is imported only when it has none.
 
 Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.
+
+### Texts
+
+Descriptions and details are exported and imported only in the languages they were written in. No language is filled in from another one or from the product code.
+
+### Models that share a product code
+
+- The same model listed more than once in the archive is imported once. Every collection item and purchase that refers to any of its entries is kept.
+- Different models with the same manufacturer and product code are all imported, since the code of one of them is probably wrong.
+
+Both cases are listed as warnings before and after the import.
+
+### Records left out
+
+A record that cannot be saved does not stop the import. The report lists each one with the reason: a missing reference, a value that is not allowed, a missing value, or a conflict with another record. A link to something missing that is not essential, such as an installed decoder, is removed and reported while the record itself is imported.

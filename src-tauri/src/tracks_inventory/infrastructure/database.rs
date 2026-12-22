@@ -664,18 +664,6 @@ pub async fn delete_track_product(
     Ok(())
 }
 
-/// Deletes all FTS rows for a track product.
-pub async fn delete_track_product_search_index(
-    executor: &mut sqlx::SqliteConnection,
-    track_id: &TrackId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM track_product_search_idx WHERE track_id = ?1")
-        .bind(track_id)
-        .execute(executor)
-        .await?;
-    Ok(())
-}
-
 /// Creates or updates one translation row for a track product.
 pub async fn upsert_track_product_translation(
     executor: &mut sqlx::SqliteConnection,
@@ -723,45 +711,6 @@ pub async fn delete_track_product_translation(
     .bind(track_id)
     .bind(language_code)
     .execute(executor)
-    .await?;
-
-    Ok(())
-}
-
-/// Rebuilds FTS rows for a single track product within the current transaction.
-pub async fn rebuild_track_product_search_index(
-    executor: &mut sqlx::SqliteConnection,
-    track_id: &TrackId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM track_product_search_idx WHERE track_id = ?1")
-        .bind(track_id)
-        .execute(&mut *executor)
-        .await?;
-
-    sqlx::query(
-        r#"
-            INSERT INTO track_product_search_idx (
-                track_id,
-                language_code,
-                description,
-                details,
-                track_code,
-                track_type
-            )
-            SELECT
-                t.track_id,
-                t.language_code,
-                COALESCE(t.description, ''),
-                COALESCE(t.details, ''),
-                COALESCE(p.track_code, ''),
-                COALESCE(p.track_type, '')
-            FROM track_product_translations t
-            JOIN track_products p ON p.track_id = t.track_id
-            WHERE t.track_id = ?1
-        "#,
-    )
-    .bind(track_id)
-    .execute(&mut *executor)
     .await?;
 
     Ok(())

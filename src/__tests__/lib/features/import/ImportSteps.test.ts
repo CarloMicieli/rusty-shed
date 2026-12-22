@@ -23,7 +23,9 @@ const none: RecordCounts = {
   trainFormations: 0,
   wishlists: 0,
   decoders: 0,
-  digitalRollingStocks: 0
+  digitalRollingStocks: 0,
+  budget: 0,
+  extraBudgets: 0
 };
 
 const preview: ImportPreviewResponse = {
@@ -76,6 +78,28 @@ describe('ImportPreview', () => {
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeEnabled();
   });
 
+  it('lists the models that share a product code apart from the other warnings', () => {
+    render(ImportPreview, {
+      props: {
+        preview: {
+          ...preview,
+          warnings: [
+            { code: 'repeated_model', message: 'raw', context: 'ACME 50049: Coach' },
+            { code: 'shared_product_code', message: 'raw', context: 'ACME 51050: Coach / Van' }
+          ]
+        }
+      }
+    });
+
+    expect(screen.getByRole('heading', { name: /Models listed more than once/ })).toBeVisible();
+    expect(screen.getByText('ACME 50049: Coach')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Different models with the same/ })).toBeVisible();
+    expect(screen.getByText('ACME 51050: Coach / Van')).toBeInTheDocument();
+    expect(screen.queryByText('raw')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Warnings/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeEnabled();
+  });
+
   it('blocks the import when the archive has errors', () => {
     render(ImportPreview, {
       props: {
@@ -104,6 +128,7 @@ describe('ImportReport', () => {
           imagesImported: 7,
           imagesFailed: [{ filename: 'a.png', reason: 'Too large' }],
           warnings: [],
+          issues: [],
           durationMs: 1500
         }
       }
@@ -112,5 +137,37 @@ describe('ImportReport', () => {
     expect(screen.getByRole('heading', { name: 'Import Complete' })).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('a.png')).toBeInTheDocument();
+  });
+
+  it('lists what was left out and why', () => {
+    render(ImportReport, {
+      props: {
+        result: {
+          sessionId: 's1',
+          status: 'successWithWarnings',
+          added: none,
+          skipped: none,
+          imagesImported: 0,
+          imagesFailed: [],
+          warnings: [],
+          issues: [
+            {
+              recordType: 'railwayModels',
+              record: 'ACME 60100',
+              reason: 'invalidValue',
+              detail: 'H1'
+            },
+            { recordType: 'purchases', record: 'ACME 60101', reason: 'missingValue', detail: null }
+          ],
+          durationMs: 1500
+        }
+      }
+    });
+
+    expect(screen.getByRole('heading', { name: /Not imported/ })).toBeInTheDocument();
+    expect(screen.getByText('Models: ACME 60100')).toBeInTheDocument();
+    expect(screen.getByText('Left out: a value is not allowed (H1)')).toBeInTheDocument();
+    expect(screen.getByText('Purchases: ACME 60101')).toBeInTheDocument();
+    expect(screen.getByText('Left out: a required value is missing')).toBeInTheDocument();
   });
 });

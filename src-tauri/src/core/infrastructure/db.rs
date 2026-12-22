@@ -182,6 +182,12 @@ mod tests {
         assert!(manufacturers > 0, "manufacturers should be seeded");
         assert!(railway_companies > 0, "railway companies should be seeded");
         assert!(sellers > 0, "sellers should be seeded");
+
+        let couplers: i64 = sqlx::query_scalar("SELECT COUNT(1) FROM coupler_types")
+            .fetch_one(&pool)
+            .await
+            .expect("coupler_types count should be queryable");
+        assert!(couplers > 0, "coupler types should be seeded");
     }
 
     /// SQLite does not index foreign keys by itself, and rebuilding a table in a
@@ -287,5 +293,112 @@ mod tests {
             .expect("the publications migration should apply");
 
         assert_eq!(wishlist_rows(&pool).await, before);
+    }
+
+    /// The stricter constraints must accept every database there is: known values keep their
+    /// meaning, and what does not fit is set aside rather than lost.
+    #[sqlx::test(migrations = false)]
+    async fn constraints_migration_keeps_the_data(pool: SqlitePool) {
+        MIGRATOR
+            .run_to(14, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('roco', 'Roco');
+             INSERT INTO sellers (id, name, type) VALUES ('shop', 'Shop', 'SHOP');
+             INSERT INTO railway_companies (id, name) VALUES ('fs', 'FS');
+             INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category, availability_status)
+             VALUES ('m1', 'roco', '1', 'DC', 'H0M', 'IV', 'LOCOMOTIVE', NULL), ('m2', 'roco', '2', 'dc', 'SCALE1', 'IV', 'TRAIN_SETS', 'SOON');
+             INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id, series_code) VALUES ('r1', 'm1', 'LOCOMOTIVES', 'fs', 'E 656');
+             INSERT INTO collections (id, name, total_value_amount) VALUES ('c', 'C', 999);
+             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date, notes) VALUES ('i1', 'c', 'm1', '2026-01-01', 'Nice'), ('i2', 'c', 'm2', '2026-01-01', NULL), ('i3', 'c', 'm2', '2026-01-01', NULL);
+             INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date, buyer_id, purchased_price_amount, purchased_price_currency)
+             VALUES ('p1', 'i1', 'PURCHASED', '2026-01-01', 'Mario', 100, 'EUR'), ('p1b', 'i1', 'PURCHASED', '2025-01-01', NULL, 50, 'EUR'),
+                    ('p2', 'i2', 'PRE_ORDERED', '2026-01-01', 'SHOP', NULL, NULL), ('p3', 'i3', 'PURCHASED', '2026-01-01', NULL, 7, 'CHF');
+             INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id) VALUES ('o1', 'i1', 'r1'), ('o2', 'i2', NULL);
+             INSERT INTO coupler_types (id, manufacturer, name, compatible_socket) VALUES ('k1', 'Roco', 'A', 'NEM_362'), ('k2', 'Hornby', 'B', 'NEM_362');
+             UPDATE owned_rolling_stocks SET current_coupler_id = 'k2' WHERE id = 'o1';
+             INSERT INTO maintenance_cards (id, owned_rolling_stock_id, last_maintenance_date, next_maintenance_date) VALUES ('mc1', 'o1', '2026-01-02T10:00:00Z', 'soon');",
+        )
+        .execute(&pool)
+        .await
+        .expect("data should be inserted");
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the constraints migration should apply");
+
+        for (query, expected) in [
+            (
+                "SELECT id || scale || category || COALESCE(availability_status, '-') || power_method FROM railway_models",
+                vec!["m1H0mLOCOMOTIVES-DC", "m21TRAIN_SETS-DC"],
+            ),
+            ("SELECT category FROM rolling_stocks", vec!["LOCOMOTIVE"]),
+            (
+                "SELECT id || purchase_type || COALESCE(buyer_id, '-') FROM purchase_infos",
+                vec!["p1PURCHASED-", "p2PREORDERshop", "p3PURCHASED-"],
+            ),
+            (
+                "SELECT COALESCE(notes, '-') FROM collection_items ORDER BY id",
+                vec!["Nice\nBuyer: Mario", "-", "-"],
+            ),
+            (
+                "SELECT id || COALESCE(rolling_stock_id, '-') || COALESCE(current_coupler_id, '-') FROM owned_rolling_stocks",
+                vec!["o1r1k2", "o2--"],
+            ),
+            (
+                "SELECT c.id || m.name FROM coupler_types c JOIN manufacturers m ON m.id = c.manufacturer_id",
+                vec!["k1Roco", "k2Hornby Railways"],
+            ),
+            (
+                "SELECT last_maintenance_date || COALESCE(next_maintenance_date, '-') FROM maintenance_cards",
+                vec!["2026-01-02-"],
+            ),
+            (
+                "SELECT row_id || '|' || column_name FROM replaced_values ORDER BY 1",
+                vec![
+                    "m2|availability_status",
+                    "mc1|next_maintenance_date",
+                    "p1b|collection_item_id",
+                    "p3|purchased_price_currency",
+                ],
+            ),
+            (
+                "SELECT CAST(total_value_amount AS TEXT) FROM collections",
+                vec!["107"],
+            ),
+        ] {
+            let rows: Vec<String> = sqlx::query_scalar(query)
+                .fetch_all(&pool)
+                .await
+                .expect("query should run");
+            assert_eq!(rows, expected, "{query}");
+        }
+        assert!(
+            super::fk_violations(&pool)
+                .await
+                .expect("fk check")
+                .is_empty()
+        );
+
+        let foreign_keys: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(&pool)
+            .await
+            .expect("query pragma");
+        assert_eq!(foreign_keys, 1);
+        for refused in [
+            "UPDATE railway_models SET scale = 'H1'",
+            "UPDATE railway_models SET category = 'BUS'",
+            "UPDATE manufacturers SET status = 'GONE'",
+            "UPDATE purchase_infos SET purchased_price_currency = 'CHF'",
+            "UPDATE purchase_infos SET buyer_id = 'nobody'",
+            "UPDATE maintenance_cards SET next_maintenance_date = 'soon'",
+            "INSERT INTO purchase_infos (id, collection_item_id, purchase_date) VALUES ('x', 'i1', '2026-01-01')",
+        ] {
+            assert!(
+                sqlx::query(refused).execute(&pool).await.is_err(),
+                "{refused}"
+            );
+        }
     }
 }

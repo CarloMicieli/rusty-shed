@@ -5,8 +5,10 @@
   import { Button } from '$lib/components/ui/button';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { describeIssue } from '../utils/import-issues';
   import { totalRecords } from '../utils/record-counts';
   import ImportIssueList from './ImportIssueList.svelte';
+  import ImportWarnings from './ImportWarnings.svelte';
   import RecordCountCard from './RecordCountCard.svelte';
 
   interface Props {
@@ -27,6 +29,7 @@
       maximumFractionDigits: 1
     }).format(Number(result.durationMs) / 1000)
   );
+  const issues = $derived(result.issues.map(describeIssue));
   const imageFailures = $derived(
     result.imagesFailed.map(({ filename, reason }) => ({ message: filename, detail: reason }))
   );
@@ -47,6 +50,13 @@
     </div>
   </div>
 
+  <ImportIssueList
+    kind="error"
+    title={m.import_report_issues_title()}
+    subtitle={m.import_report_issues_subtitle()}
+    {issues}
+  />
+
   <div class="grid items-start gap-4 sm:grid-cols-2">
     <RecordCountCard title={m.import_report_added_title()} counts={result.added} highlighted />
     {#if totalRecords(result.skipped) > 0}
@@ -66,11 +76,7 @@
     title={m.import_report_image_failures_title()}
     issues={imageFailures}
   />
-  <ImportIssueList
-    kind="warning"
-    title={m.import_report_warnings_title()}
-    issues={result.warnings}
-  />
+  <ImportWarnings warnings={result.warnings} />
 
   <div class="flex border-t border-border pt-4 sm:justify-end">
     <Button class="flex-1 sm:flex-none" onclick={onClose} type="button">{m.common_close()}</Button>

@@ -385,6 +385,22 @@ mod tests {
         assert_eq!(rows[1].month, 11);
     }
 
+    /// Adds another copy of the model of the fixture: an item has a single purchase.
+    async fn add_copy(conn: &mut SqliteConnection, source_item: &str, id: &str) -> String {
+        let copy = format!("{source_item}-{id}");
+        sqlx::query(
+            "INSERT INTO collection_items (id, collection_id, railway_model_id, added_date) \
+             SELECT ?1, collection_id, railway_model_id, added_date \
+             FROM collection_items WHERE id = ?2",
+        )
+        .bind(&copy)
+        .bind(source_item)
+        .execute(&mut *conn)
+        .await
+        .expect("insert another copy");
+        copy
+    }
+
     #[sqlx::test(
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
@@ -398,7 +414,7 @@ mod tests {
              ) VALUES (?1, ?2, 'PURCHASED', ?3, ?4, ?5)",
         )
         .bind("trn:purchase:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-        .bind("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+        .bind(add_copy(&mut conn, "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730", "aa").await)
         .bind("2024-01-15")
         .bind(5000_i64)
         .bind("EUR")
@@ -412,7 +428,7 @@ mod tests {
              ) VALUES (?1, ?2, 'PURCHASED', ?3, ?4, ?5)",
         )
         .bind("trn:purchase:bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
-        .bind("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+        .bind(add_copy(&mut conn, "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730", "bb").await)
         .bind("2023-01-15")
         .bind(7000_i64)
         .bind("USD")
@@ -533,7 +549,7 @@ mod tests {
                  ) VALUES (?1, ?2, 'PURCHASED', ?3, ?4, ?5)",
             )
             .bind(id)
-            .bind(item_id)
+            .bind(add_copy(&mut conn, item_id, id).await)
             .bind(date)
             .bind(amount)
             .bind(currency)
@@ -568,6 +584,12 @@ mod tests {
         pool: sqlx::SqlitePool,
     ) {
         let mut conn = pool.acquire().await.expect("acquire connection");
+
+        // Written before the database limited the categories
+        sqlx::query("PRAGMA ignore_check_constraints = ON")
+            .execute(&mut *conn)
+            .await
+            .expect("allow unknown values");
 
         // Insert two legacy-category railway models that may exist in old persisted datasets.
         sqlx::query(
@@ -674,6 +696,12 @@ mod tests {
         pool: sqlx::SqlitePool,
     ) {
         let mut conn = pool.acquire().await.expect("acquire connection");
+
+        // Written before the database limited the categories
+        sqlx::query("PRAGMA ignore_check_constraints = ON")
+            .execute(&mut *conn)
+            .await
+            .expect("allow unknown values");
 
         // Legacy category model.
         sqlx::query(

@@ -117,26 +117,7 @@ impl ValidatePackageUseCase {
 
     /// Count records by entity type in the manifest.
     fn count_records(manifest: &ManifestDto) -> RecordCounts {
-        RecordCounts {
-            manufacturers: manifest.data.manufacturers.len() as u32,
-            railway_companies: manifest.data.railway_companies.len() as u32,
-            railway_models: manifest.data.railway_models.len() as u32,
-            collection_items: manifest.data.collection_items.len() as u32,
-            owned_rolling_stocks: manifest.data.owned_rolling_stocks.len() as u32,
-            sellers: manifest.data.sellers.len() as u32,
-            maintenance_cards: manifest.data.maintenance_cards.len() as u32,
-            track_products: manifest.data.track_products.len() as u32,
-            track_inventories: manifest.data.track_inventories.len() as u32,
-            scenery_products: manifest.data.scenery_products.len() as u32,
-            scenery_inventories: manifest.data.scenery_inventories.len() as u32,
-            publications: manifest.data.publications.len() as u32,
-            prototypes: manifest.data.prototypes.len() as u32,
-            formation_categories: manifest.data.formation_categories.len() as u32,
-            train_formations: manifest.data.train_formations.len() as u32,
-            wishlists: manifest.data.wishlists.len() as u32,
-            decoders: manifest.data.decoders.len() as u32,
-            digital_rolling_stocks: manifest.data.digital_rolling_stocks.len() as u32,
-        }
+        manifest.data.record_counts()
     }
 }
 
@@ -153,24 +134,8 @@ mod tests {
             source: None,
             data: crate::data_management::domain::DataContainerDto {
                 manufacturers: vec![Default::default()],
-                railway_companies: vec![],
                 railway_models: vec![Default::default(), Default::default()],
-                collection_items: vec![],
-                owned_rolling_stocks: vec![],
-                sellers: vec![],
-                maintenance_cards: vec![],
-                track_products: vec![],
-                track_inventories: vec![],
-                scenery_products: vec![],
-                scenery_inventories: vec![],
-                magazine_series: vec![],
-                publications: vec![],
-                prototypes: vec![],
-                formation_categories: vec![],
-                train_formations: vec![],
-                wishlists: vec![],
-                decoders: vec![],
-                digital_rolling_stocks: vec![],
+                ..Default::default()
             },
         };
 

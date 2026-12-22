@@ -7,6 +7,7 @@ pub mod database_access_impl;
 pub mod disk_space_checker;
 pub mod duplicate_checker;
 pub mod file_picker;
+mod import_issues;
 pub mod local_ids;
 pub mod manifest_builder;
 pub mod media_collector;

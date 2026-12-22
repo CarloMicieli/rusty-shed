@@ -3817,6 +3817,44 @@ export type ImportDatabaseResponse = {
 	requires_restart: boolean,
 };
 
+/**  A record of the archive that could not be imported as it is. */
+export type ImportIssue = ImportIssue_Serialize | ImportIssue_Deserialize;
+
+/**  Why a record, or a part of it, was not imported. */
+export type ImportIssueReason =
+/**  It refers to a record that is neither here nor among the imported ones */
+"missingReference" |
+/**  The record was imported, but without a link to something that is not here */
+"linkRemoved" |
+/**  Another record here has the same identifier */
+"alreadyExists" |
+/**  One of its values is not allowed */
+"invalidValue" |
+/**  A required value is missing */
+"missingValue" |
+/**  The database refused it for another reason */
+"rejected";
+
+/**  A record of the archive that could not be imported as it is. */
+export type ImportIssue_Deserialize = {
+	recordType: ImportRecordType,
+	/**  What the user can recognise the record by */
+	record: string,
+	reason: ImportIssueReason,
+	/**  The value, field or record at fault */
+	detail?: string | null,
+};
+
+/**  A record of the archive that could not be imported as it is. */
+export type ImportIssue_Serialize = {
+	recordType: ImportRecordType,
+	/**  What the user can recognise the record by */
+	record: string,
+	reason: ImportIssueReason,
+	/**  The value, field or record at fault */
+	detail: string | null,
+};
+
 /**  Import outcome */
 export type ImportOutcome =
 /**  All operations succeeded */
@@ -3871,6 +3909,14 @@ export type ImportPreviewResponse_Serialize = {
 	canImport: boolean,
 };
 
+/**
+ *  The kind of record an import issue is about.
+ *
+ *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
+ *  others are parts of those records.
+ */
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems";
+
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
 
@@ -3892,6 +3938,8 @@ export type ImportResultResponse_Deserialize = {
 	durationMs: number,
 	/**  Any warnings during import */
 	warnings: ImportWarning_Deserialize[],
+	/**  Records that could not be imported as they are */
+	issues: ImportIssue_Deserialize[],
 };
 
 /**  Response for execute_import command */
@@ -3912,6 +3960,8 @@ export type ImportResultResponse_Serialize = {
 	durationMs: number,
 	/**  Any warnings during import */
 	warnings: ImportWarning_Serialize[],
+	/**  Records that could not be imported as they are */
+	issues: ImportIssue_Serialize[],
 };
 
 /**  A validation error that blocks import. */
@@ -5748,6 +5798,8 @@ export type RecordCounts = {
 	wishlists: number,
 	decoders: number,
 	digitalRollingStocks: number,
+	budget: number,
+	extraBudgets: number,
 };
 
 /**  Arguments structure for removing an item from the collection. */

@@ -1,14 +1,14 @@
 use super::publication_records::local_publication_ids;
 use crate::data_management::domain::{
-    CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord, DuplicateCheckResult,
-    FormationCategoryRecord, MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord,
-    PrototypeRecord, RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord,
-    SceneryProductRecord, SellerRecord, TrackInventoryRecord, TrackProductRecord,
-    TrainFormationRecord, WishlistRecord,
+    BudgetRecord, CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord,
+    DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord, MaintenanceCardRecord,
+    ManufacturerRecord, OwnedRollingStockRecord, PrototypeRecord, RailwayCompanyRecord,
+    RailwayModelRecord, SceneryInventoryRecord, SceneryProductRecord, SellerRecord,
+    TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use crate::data_management::domain::{DataContainerDto, DataManagementError};
 use sqlx::SqlitePool;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Service for detecting duplicate records in the database before import.
 ///
@@ -115,88 +115,108 @@ impl DuplicateChecker {
         Ok(result)
     }
 
-    /// Check for duplicate railway models by manufacturer_id + product_code.
+    /// Check for railway models already present, by id.
     ///
-    /// Uses a single batch query with composite key concatenation to avoid
-    /// the N+1 query problem.
+    /// The models known here under another id must have been given the local one before:
+    /// the product code alone does not tell, as different products may share it by mistake.
     pub async fn check_railway_models(
         &self,
         models: &[RailwayModelRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if models.is_empty() {
-            return Ok(DuplicateCheckResult::default());
-        }
-
-        // Build composite keys: "manufacturer_id|product_code"
-        // The separator '|' must not appear in valid manufacturer IDs or product codes.
-        let composite_keys: Vec<String> = models
-            .iter()
-            .map(|m| format!("{}|{}", m.manufacturer_id, m.product_code))
-            .collect();
-
-        let query = format!(
-            "SELECT (manufacturer_id || '|' || product_code) \
-             FROM railway_models \
-             WHERE (manufacturer_id || '|' || product_code) IN ({})",
-            composite_keys
-                .iter()
-                .map(|_| "?")
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for key in &composite_keys {
-            query_builder = query_builder.bind(key);
-        }
-
-        let existing_keys: HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
+        let mut result = DuplicateCheckResult::default();
         for model in models {
-            let key = format!("{}|{}", model.manufacturer_id, model.product_code);
-            if existing_keys.contains(&key) {
-                duplicate_ids.push(model.id.clone());
-            } else {
-                new_ids.push(model.id.clone());
-            }
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM railway_models WHERE id = ?)")
+                    .bind(&model.id)
+                    .fetch_one(&self.pool)
+                    .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(model.id.clone());
         }
-
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+        Ok(result)
     }
 
     /// Check for collection items already present, by id or by railway model and added date.
     ///
     /// The id alone is enough: the added date may have been edited here since the export.
+    /// Several copies of a model can be added on the same day, so an item here stands for
+    /// one item of the archive only.
     pub async fn check_collection_items(
         &self,
         items: &[CollectionItemRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
         let mut result = DuplicateCheckResult::default();
+        let archive_ids: HashSet<&str> = items.iter().map(|item| item.id.as_str()).collect();
+        let local: Vec<(String, String, String)> =
+            sqlx::query_as("SELECT id, railway_model_id, added_date FROM collection_items")
+                .fetch_all(&self.pool)
+                .await?;
+        let local_ids: HashSet<&str> = local.iter().map(|(id, ..)| id.as_str()).collect();
+        let mut copies: HashMap<(&str, &str), u32> = HashMap::new();
+        for (id, model, date) in &local {
+            if !archive_ids.contains(id.as_str()) {
+                *copies.entry((model, date)).or_default() += 1;
+            }
+        }
+
         for item in items {
-            let exists: bool = sqlx::query_scalar(
-                "SELECT EXISTS (SELECT 1 FROM collection_items \
-                 WHERE id = ?1 OR (railway_model_id = ?2 AND added_date = ?3))",
-            )
-            .bind(&item.id)
-            .bind(&item.railway_model_id)
-            .bind(&item.added_date)
-            .fetch_one(&self.pool)
-            .await?;
+            let copy = copies.get_mut(&(item.railway_model_id.as_str(), item.added_date.as_str()));
+            let exists = local_ids.contains(item.id.as_str())
+                || copy.is_some_and(|count| match count {
+                    0 => false,
+                    _ => {
+                        *count -= 1;
+                        true
+                    }
+                });
             let ids = match exists {
                 true => &mut result.duplicate_ids,
                 false => &mut result.new_ids,
             };
             ids.push(item.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check whether a budget is already set: there is only one, and the local one stays.
+    pub async fn check_budget(
+        &self,
+        budget: Option<&BudgetRecord>,
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        if let Some(budget) = budget {
+            let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM budget_config)")
+                .fetch_one(&self.pool)
+                .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(budget.mode.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for amounts added to the budget already present, by id.
+    pub async fn check_extra_budgets(
+        &self,
+        extra_budgets: &[ExtraBudgetRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for extra in extra_budgets {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM extra_budgets WHERE id = ?)")
+                    .bind(&extra.id)
+                    .fetch_one(&self.pool)
+                    .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(extra.id.clone());
         }
         Ok(result)
     }
