@@ -128,6 +128,32 @@ fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
     Ok(()).record_trace_err()
 }
 
+/// How long the frontend has to call [`show_main_window`] before the window is shown anyway.
+///
+/// Longer than the 4 seconds the frontend may spend waiting for the Tauri bridge.
+#[cfg(not(target_os = "android"))]
+const SHOW_WINDOW_FALLBACK_DELAY: std::time::Duration = std::time::Duration::from_secs(6);
+
+/// Shows the main window if the frontend has not done so in time, so that a frontend
+/// failure during startup never leaves the app running without a window.
+#[cfg(not(target_os = "android"))]
+fn spawn_show_window_fallback(window: tauri::WebviewWindow) {
+    std::thread::spawn(move || {
+        std::thread::sleep(SHOW_WINDOW_FALLBACK_DELAY);
+
+        match window.is_visible() {
+            Ok(true) => {}
+            Ok(false) => {
+                tracing::warn!("frontend did not show the main window in time, showing it now");
+                if let Err(e) = window.show() {
+                    tracing::error!(error = %e, "failed to show the main window");
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "failed to read main window visibility"),
+        }
+    });
+}
+
 fn create_specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .dangerously_cast_bigints_to_number()
@@ -424,6 +450,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Err(e) = crate::viewport::setup_viewport(&window) {
                     tracing::warn!(error = %e, "failed to setup viewport");
                 }
+
+                #[cfg(not(target_os = "android"))]
+                spawn_show_window_fallback(window);
             }
 
             // Register global shortcuts (desktop only)
@@ -458,7 +487,16 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         builder = builder
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-            .plugin(tauri_plugin_window_state::Builder::default().build());
+            .plugin(
+                // The window starts hidden and is shown by `show_main_window`; restoring
+                // visibility here would show it before the frontend has painted.
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(
+                        tauri_plugin_window_state::StateFlags::all()
+                            - tauri_plugin_window_state::StateFlags::VISIBLE,
+                    )
+                    .build(),
+            );
     }
 
     // Only enable the bridge in debug mode for safety
