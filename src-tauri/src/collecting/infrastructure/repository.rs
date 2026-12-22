@@ -591,6 +591,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         let collection_item_rows = database::get_collection_items_including_removed(
             &mut *self.executor,
             &collection_row.id,
+            lang,
         )
         .await?;
         let mut collection_items = Vec::new();
@@ -722,7 +723,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             .into_group_map();
 
         let collection_item_rows =
-            database::get_collection_items(&mut *self.executor, &collection_row.id).await?;
+            database::get_collection_items(&mut *self.executor, &collection_row.id, lang).await?;
 
         let mut depot_items = Vec::new();
         for collection_item_row in collection_item_rows {
@@ -862,6 +863,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         let collection_item_rows = database::get_collection_items_including_removed(
             &mut *self.executor,
             &collection_row.id,
+            Language::English,
         )
         .await?;
 
@@ -1490,7 +1492,7 @@ mod tests {
         let ors_row = ors.unwrap();
         assert_eq!(ors_row.rolling_stock_id.unwrap(), rolling_stock_id);
 
-        let items = database::get_collection_items(&mut conn2, &collection.id)
+        let items = database::get_collection_items(&mut conn2, &collection.id, Language::English)
             .await
             .expect("query collection_items");
         assert!(!items.is_empty());
@@ -2063,7 +2065,39 @@ mod tests {
         );
     }
 
-    /// The description is shown in English, or else in a language the model has.
+    /// The description is shown in the given language when the model has it.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn items_are_described_in_the_given_language(conn: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
+             SELECT railway_model_id, 'it', 'Tartaruga' FROM railway_model_translations",
+        )
+        .execute(&conn)
+        .await
+        .expect("add Italian texts");
+        let mut executor = conn.acquire().await.expect("acquire connection");
+        let id = CollectionId::try_from("trn:collection:1").expect("valid id");
+
+        for (lang, is_italian) in [(Language::Italian, true), (Language::German, false)] {
+            for items in [
+                database::get_collection_items(&mut executor, &id, lang).await,
+                database::get_collection_items_including_removed(&mut executor, &id, lang).await,
+            ] {
+                let items = items.expect("query items");
+                assert!(!items.is_empty());
+                assert!(
+                    items
+                        .iter()
+                        .all(|item| (item.description == "Tartaruga") == is_italian)
+                );
+            }
+        }
+    }
+
+    /// Without the given language, it is shown in English, or else in one the model has.
     #[sqlx::test(
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
@@ -2080,6 +2114,7 @@ mod tests {
         let items = database::get_collection_items(
             &mut executor,
             &CollectionId::try_from("trn:collection:1").expect("valid id"),
+            Language::French,
         )
         .await
         .expect("query items");

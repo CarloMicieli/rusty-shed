@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::dashboard::domain::DashboardSummary;
 
@@ -34,6 +35,8 @@ pub trait DashboardUowExt: Send {
 pub struct QueryParams {
     /// Number of recent items to retrieve for the dashboard.
     pub number_of_recent_items: u8,
+    /// The language of the model descriptions.
+    pub lang: Language,
     /// Path to the directory where model images are stored.
     pub models_dir: std::path::PathBuf,
 }

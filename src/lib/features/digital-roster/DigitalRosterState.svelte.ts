@@ -5,6 +5,7 @@ import type {
   InstallableRollingStockView,
   Manufacturer
 } from '$lib/bindings';
+import { getLocale } from '$lib/paraglide/runtime.js';
 import { getErrorMessage, safeInvoke } from '$lib/services';
 import {
   groupVehicles,
@@ -52,11 +53,12 @@ export class DigitalRosterState {
 
   async load(): Promise<void> {
     this.#error = null;
+    const lang = getLocale();
     try {
       const [summary, roster, installable] = await Promise.all([
         invoke<DigitalSummary>('get_digital_summary'),
-        invoke<DigitalRollingStockView[]>('get_digital_rolling_stocks'),
-        invoke<InstallableRollingStockView[]>('get_installable_rolling_stocks')
+        invoke<DigitalRollingStockView[]>('get_digital_rolling_stocks', { lang }),
+        invoke<InstallableRollingStockView[]>('get_installable_rolling_stocks', { lang })
       ]);
       this.#data = { summary, vehicles: toDigitalVehicles(roster, installable) };
     } catch (err) {

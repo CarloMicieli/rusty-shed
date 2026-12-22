@@ -999,7 +999,6 @@
   "specs_drawer_unsaved_confirm": "Scarta",
   "specs_drawer_save_success": "Specifiche salvate",
   "specs_drawer_save_error": "Salvataggio delle specifiche fallito. Riprova.",
-  "railway_model_content_in_english_fallback": "(EN)",
   "translation_section_english": "Inglese",
   "translation_section_italian": "Italiano",
   "translation_section_description": "Descrizione",
@@ -1088,7 +1087,6 @@
   "railway_model_digital_features_label": "Funzionalità digitali",
   "railway_model_sound_equipped_title": "Dotato di suono",
   "railway_model_dcc_equipped_title": "Dotato di DCC",
-  "railway_model_fallback_en_title": "Contenuto visualizzato in inglese (fallback)",
   "acquisition_drawer_title": "Nuovo Acquisto",
   "acquisition_drawer_subtitle": "Registra un acquisto",
   "acquisition_seller_label": "Venditore",
@@ -1831,5 +1829,11 @@
   "language_name_fr": "Francese",
   "import_record_liveries": "Livree",
   "import_error_unsupported_version": "Questo archivio è stato creato da una versione precedente dell’app e non può essere importato. Esportalo di nuovo con la versione attuale.",
-  "prototypes_action_edit": "Modifica"
+  "prototypes_action_edit": "Modifica",
+  "model_texts_shown_in": "Testo in {language}",
+  "model_texts_all_languages": "Tutte le lingue ({count})",
+  "model_texts_title": "Testi in tutte le lingue",
+  "model_texts_validation_description": "Inserisci una descrizione in almeno una lingua",
+  "model_texts_error_load": "Impossibile caricare i testi",
+  "model_texts_error_save": "Impossibile salvare i testi"
 }

@@ -203,6 +203,37 @@ describe('RichTextEditor - Save on blur', () => {
     expect(container.querySelector('[class*="ring-primary"]')).toBeNull();
   });
 
+  it('onSave is NOT called when the text is the same after a transaction', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(RichTextEditor, {
+      props: { value: 'Original', editable: true, onSave }
+    });
+
+    await enterEditingMode(container);
+    // Moving the cursor is a transaction too
+    getLastEditorInstance()?._onTransaction();
+    getLastEditorInstance()?._onBlur();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('edits the draft instead of the text shown', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(RichTextEditor, {
+      props: { value: 'English text', draft: '', editable: true, onSave }
+    });
+    expect(container.textContent).toContain('English text');
+
+    await enterEditingMode(container);
+    expect(vi.mocked(Editor).mock.calls[0]?.[0]?.content).toBe('');
+    getLastEditorInstance()?._onBlur();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('English text');
+  });
+
   it('onSave called with Markdown string on blur after edit', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { container } = render(RichTextEditor, {

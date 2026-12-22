@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::dcc_inventory::application::DigitalRollingStockView;
 use crate::dcc_inventory::domain::DccInventoryUowExt;
@@ -20,12 +21,13 @@ impl GetDigitalRollingStocksUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
+        lang: Language,
     ) -> Result<Vec<DigitalRollingStockView>, DomainError>
     where
         U: DccInventoryUowExt + Send,
     {
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
-        repo.find_all_digital_rolling_stocks().await
+        repo.find_all_digital_rolling_stocks(lang).await
     }
 }
 
@@ -74,11 +76,11 @@ mod tests {
 
         mock.expect_find_all_digital_rolling_stocks()
             .times(1)
-            .returning(move || Ok(vec![view.clone()]));
+            .returning(move |_| Ok(vec![view.clone()]));
 
         let mut uow = FakeUow::new(mock);
 
-        let result = GetDigitalRollingStocksUseCase::execute(&mut uow)
+        let result = GetDigitalRollingStocksUseCase::execute(&mut uow, Language::English)
             .await
             .expect("query should succeed");
 

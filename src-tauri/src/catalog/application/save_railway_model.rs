@@ -6,10 +6,10 @@ use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode,
     PrototypeSelection, RailwayModel, RailwayModelEvent, RailwayModelId, RailwayModelParams,
-    RailwayModelUowExt, RollingStockInput,
+    RailwayModelUowExt, RollingStockInput, validate_description,
 };
 use crate::catalog::domain::scale::Scale;
-use crate::core::domain::{Language, domain_error::DomainError};
+use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
 use chrono::Utc;
 use serde_json::json;
 
@@ -18,13 +18,14 @@ use serde_json::json;
 pub struct SaveRailwayModelInput {
     pub manufacturer_id: String,
     pub product_code: String,
-    pub description: String,
+    /// In at least one language.
+    pub description: LocalizedText,
     pub category: String,
     pub scale: String,
     pub epoch: String,
     pub power_method: String,
     pub rolling_stocks: Vec<RollingStockInput>,
-    pub details: Option<String>,
+    pub details: LocalizedText,
     pub delivery_date: Option<DeliveryDate>,
     pub availability_status: Option<AvailabilityStatus>,
 }
@@ -35,7 +36,7 @@ pub struct SaveRailwayModel;
 impl SaveRailwayModel {
     /// Save or merge a simplified railway model. If a model already exists
     /// it is patched with the provided values (incoming values win). The
-    /// details, delivery date and availability only fill in missing values.
+    /// texts, delivery date and availability only fill in missing values.
     /// New rolling stocks are appended.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
@@ -70,23 +71,29 @@ impl SaveRailwayModel {
         let railway_model_id = RailwayModelId::new(&manufacturer_id, &product_code.to_string())
             .map_err(|e| DomainError::validation(e.to_string()))?;
 
-        // Try to find an existing aggregate
-        let existing = unit_of_work
-            .railway_model_repository()
-            .find_by_id(&railway_model_id, Language::English)
-            .await?;
+        let description = input.description.trimmed();
+        validate_description(&description, &())
+            .map_err(|error| DomainError::validation(error.to_string()))?;
+        let details = input.details.trimmed();
 
-        if let Some(mut aggregate) = existing {
+        // Try to find an existing aggregate, with its texts in every language
+        let existing = {
+            let mut repository = unit_of_work.railway_model_repository();
+            match repository
+                .find_by_id(&railway_model_id, Language::default())
+                .await?
+            {
+                Some(aggregate) => repository
+                    .find_translations(&railway_model_id)
+                    .await?
+                    .map(|texts| (aggregate, texts)),
+                None => None,
+            }
+        };
+
+        if let Some((mut aggregate, texts)) = existing {
             // Merge: incoming wins for main fields
             let mut changed = serde_json::Map::new();
-
-            if aggregate.description.value != input.description {
-                aggregate.description = LocalizedField {
-                    lang: aggregate.description.lang,
-                    value: input.description.clone(),
-                };
-                changed.insert("description".to_string(), json!(input.description));
-            }
 
             // power method, scale, category, epoch — treat as replacements
             aggregate.power_method = power_method;
@@ -123,21 +130,17 @@ impl SaveRailwayModel {
             if aggregate.availability_status.is_none() && input.availability_status.is_some() {
                 aggregate.set_availability_status(input.availability_status);
             }
-            if aggregate.details.is_none()
-                && let Some(details) = input.details
-            {
-                aggregate.details = Some(LocalizedField {
-                    lang: Language::English,
-                    value: details.clone(),
-                });
-                aggregate.push_event(RailwayModelEvent::TranslationUpserted {
-                    event_id: uuid::Uuid::new_v4(),
-                    railway_model_id: railway_model_id.clone(),
-                    timestamp: Utc::now().naive_utc(),
-                    lang: Language::English,
-                    description: None,
-                    details: Some(details),
-                });
+            for lang in Language::ALL {
+                let missing =
+                    |known: &LocalizedText, incoming: &LocalizedText| match known.get(lang) {
+                        Some(text) if !text.trim().is_empty() => None,
+                        _ => incoming.get(lang).map(str::to_string),
+                    };
+                let new_description = missing(&texts.description, &description);
+                let new_details = missing(&texts.details, &details);
+                if new_description.is_some() || new_details.is_some() {
+                    aggregate.upsert_translation(lang, new_description, new_details);
+                }
             }
 
             // Append rolling stocks (but skip duplicates)
@@ -185,8 +188,8 @@ impl SaveRailwayModel {
                 epoch,
                 delivery_date: input.delivery_date,
                 availability_status: input.availability_status,
-                description: input.description,
-                details: input.details,
+                description,
+                details,
                 rolling_stocks,
             };
 
@@ -194,17 +197,9 @@ impl SaveRailwayModel {
                 id: railway_model_id.clone(),
                 manufacturer_id: railway_model_params.manufacturer_id.clone(),
                 product_code: railway_model_params.product_code.clone(),
-                description: LocalizedField {
-                    lang: Language::English,
-                    value: railway_model_params.description.clone(),
-                },
-                details: railway_model_params
-                    .details
-                    .clone()
-                    .map(|v| LocalizedField {
-                        lang: Language::English,
-                        value: v,
-                    }),
+                description: LocalizedField::from_text(&railway_model_params.description)
+                    .ok_or_else(|| DomainError::validation("description must not be empty"))?,
+                details: LocalizedField::from_text(&railway_model_params.details),
                 power_method: railway_model_params.power_method,
                 scale: railway_model_params.scale.clone(),
                 epoch: railway_model_params.epoch.clone(),
@@ -241,7 +236,8 @@ mod tests {
     use crate::catalog::domain::prototype::{MockPrototypeRepository, Prototype};
     use crate::catalog::domain::railway_company::RailwayCompanyId;
     use crate::catalog::domain::railway_model::{
-        MockRailwayModelRepository, PrototypeDescription, RollingStock, RollingStockCategory,
+        MockRailwayModelRepository, PrototypeDescription, RailwayModelTranslations, RollingStock,
+        RollingStockCategory,
     };
     use crate::core::domain::identifiers::Identifier;
 
@@ -249,13 +245,13 @@ mod tests {
         SaveRailwayModelInput {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
             product_code: "P100".to_string(),
-            description: "A test model".to_string(),
+            description: LocalizedText::in_language(Language::Italian, "Un modello"),
             category: "Locomotives".to_string(),
             scale: "H0".to_string(),
             epoch: "IV".to_string(),
             power_method: "DC".to_string(),
             rolling_stocks: vec![],
-            details: None,
+            details: LocalizedText::default(),
             delivery_date: None,
             availability_status: None,
         }
@@ -322,6 +318,13 @@ mod tests {
         find.expect_find_by_id()
             .times(1)
             .returning(move |_, _| Ok(existing.clone()));
+        find.expect_find_translations().returning(|id| {
+            Ok(Some(RailwayModelTranslations {
+                railway_model_id: id.clone(),
+                description: LocalizedText::in_language(Language::English, "Old"),
+                details: LocalizedText::default(),
+            }))
+        });
         let mut save = MockRailwayModelRepository::new();
         save.expect_save()
             .withf(move |model| expected(model))
@@ -363,7 +366,32 @@ mod tests {
         let mut input = base_input();
         input.rolling_stocks = vec![rolling_stock("E.656", "E.656.002")];
         let mut uow = uow(Some(existing_model()), |model| {
-            model.description.value == "A test model" && model.rolling_stocks.len() == 2
+            model.description.value == "Old" && model.rolling_stocks.len() == 2
+        });
+
+        SaveRailwayModel::execute(&mut uow, input)
+            .await
+            .expect("should update railway model");
+    }
+
+    #[tokio::test]
+    async fn it_fills_in_missing_languages_and_overwrites_nothing() {
+        let mut input = base_input();
+        input
+            .description
+            .set(Language::English, Some("New".to_string()));
+        let mut uow = uow(Some(existing_model()), |model| {
+            let texts: Vec<_> = model
+                .pending_events
+                .iter()
+                .filter_map(|event| match event {
+                    RailwayModelEvent::TranslationUpserted {
+                        lang, description, ..
+                    } => Some((*lang, description.as_deref())),
+                    _ => None,
+                })
+                .collect();
+            texts == [(Language::Italian, Some("Un modello"))]
         });
 
         SaveRailwayModel::execute(&mut uow, input)

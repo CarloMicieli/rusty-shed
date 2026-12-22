@@ -76,17 +76,25 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
     }
 }
 
+/// The language a text was found in.
+pub(crate) fn resolved_language(code: Option<&str>) -> Language {
+    code.and_then(|code| Language::try_from(code).ok())
+        .unwrap_or_default()
+}
+
 impl TryFrom<RailwayModelRow> for RailwayModel {
     type Error = DomainError;
 
     fn try_from(row: RailwayModelRow) -> Result<Self, Self::Error> {
-        let lang = Language::try_from(row.resolved_lang.as_str()).unwrap_or(Language::English);
-
         let description = LocalizedField {
-            lang,
+            lang: resolved_language(row.description_lang.as_deref()),
             value: row.description.unwrap_or_default(),
         };
-        let details = row.details.map(|v| LocalizedField { lang, value: v });
+        let details_lang = resolved_language(row.details_lang.as_deref());
+        let details = row.details.map(|value| LocalizedField {
+            lang: details_lang,
+            value,
+        });
         Ok(RailwayModel {
             id: row.id,
             manufacturer_id: row.manufacturer_id,
@@ -475,7 +483,8 @@ mod tests {
                 manufacturer_id: manufacturer_id.clone(),
                 manufacturer_name: "ACME Models".to_string(),
                 product_code: product_code.clone(),
-                resolved_lang: "en".to_string(),
+                description_lang: Some("en".to_string()),
+                details_lang: Some("en".to_string()),
                 description: Some("Test model".to_string()),
                 details: Some("Detailed description".to_string()),
                 power_method: PowerMethod::DC,

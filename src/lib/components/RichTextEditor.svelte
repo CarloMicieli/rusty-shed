@@ -8,6 +8,8 @@
 
   interface Props {
     value: string | null;
+    /** The text to edit, when it is not the one shown */
+    draft?: string;
     editable?: boolean;
     placeholder?: string;
     class?: string;
@@ -19,6 +21,7 @@
 
   let {
     value,
+    draft,
     editable = false,
     placeholder = 'Click to add details...',
     class: className = '',
@@ -34,7 +37,8 @@
   let localValue = $state(untrack(() => value ?? ''));
   let editorElement = $state<HTMLDivElement | undefined>(undefined);
   let editor = $state<Editor | null>(null);
-  let isDirty = $state(false);
+  // As the editor writes it, which may differ from the text it was given
+  let initialMarkdown = '';
 
   // Notify parent when editing state changes
   $effect(() => {
@@ -54,12 +58,11 @@
   function startEditing() {
     if (!editable || isEditing) return;
     isEditing = true;
-    isDirty = false;
   }
 
   async function handleBlur() {
     if (!isEditing || isSaving) return;
-    if (!isDirty) {
+    if (!editor || editor.getMarkdown() === initialMarkdown) {
       isEditing = false;
       return;
     }
@@ -70,11 +73,12 @@
     if (!editor) return;
     isSaving = true;
     const markdown = editor.getMarkdown();
+    const shown = value;
     try {
       await onSave(markdown);
-      localValue = markdown;
+      // A text that is cleared may give way to the one in another language
+      localValue = value === shown ? markdown : (value ?? '');
       isEditing = false;
-      isDirty = false;
     } catch {
       // Keep editor open on error — onSave should surface the error toast
     } finally {
@@ -87,7 +91,7 @@
       const instance = new Editor({
         element: editorElement,
         extensions: [StarterKit, Markdown],
-        content: localValue,
+        content: draft ?? localValue,
         contentType: 'markdown',
         editorProps: {
           attributes: {
@@ -96,12 +100,12 @@
         },
         onTransaction: () => {
           editor = instance;
-          isDirty = true;
         },
         onBlur: () => {
           handleBlur();
         }
       });
+      initialMarkdown = instance.getMarkdown();
       editor = instance;
     }
 

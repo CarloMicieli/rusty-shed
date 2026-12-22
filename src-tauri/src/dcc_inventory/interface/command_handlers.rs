@@ -1,4 +1,4 @@
-use crate::core::domain::IdProvider;
+use crate::core::domain::{IdProvider, Language};
 use crate::core::infrastructure::error::CommandError;
 use crate::dcc_inventory::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_inventory::application::change_decoder::ChangeDecoderInput;
@@ -76,9 +76,10 @@ pub async fn remove_decoder_inner(
 
 pub async fn get_digital_rolling_stocks_inner(
     state: &AppState,
+    lang: Language,
 ) -> Result<Vec<DigitalRollingStockView>, CommandError> {
     let mut unit_of_work = state.unit_of_work().await?;
-    let list = GetDigitalRollingStocksUseCase::execute(&mut unit_of_work).await?;
+    let list = GetDigitalRollingStocksUseCase::execute(&mut unit_of_work, lang).await?;
     unit_of_work.commit().await?;
     Ok(list)
 }
@@ -118,9 +119,10 @@ pub async fn check_dcc_address_duplicate_inner(
 
 pub async fn get_installable_rolling_stocks_inner(
     state: &AppState,
+    lang: Language,
 ) -> Result<Vec<InstallableRollingStockView>, CommandError> {
     let mut unit_of_work = state.unit_of_work().await?;
-    let list = GetInstallableRollingStocksUseCase::execute(&mut unit_of_work).await?;
+    let list = GetInstallableRollingStocksUseCase::execute(&mut unit_of_work, lang).await?;
     unit_of_work.commit().await?;
     Ok(list)
 }
@@ -174,9 +176,10 @@ pub async fn remove_decoder(
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_digital_rolling_stocks(
     state: tauri::State<'_, AppState>,
+    lang: Language,
 ) -> Result<Vec<DigitalRollingStockView>, CommandError> {
     info!("Getting digital rolling stocks");
-    get_digital_rolling_stocks_inner(&state).await
+    get_digital_rolling_stocks_inner(&state, lang).await
 }
 
 /// A command handler to get the digital rolling stock summary.
@@ -215,9 +218,10 @@ pub async fn check_dcc_address_duplicate(
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_installable_rolling_stocks(
     state: tauri::State<'_, AppState>,
+    lang: Language,
 ) -> Result<Vec<InstallableRollingStockView>, CommandError> {
     info!("Getting installable rolling stocks");
-    get_installable_rolling_stocks_inner(&state).await
+    get_installable_rolling_stocks_inner(&state, lang).await
 }
 
 #[cfg(test)]

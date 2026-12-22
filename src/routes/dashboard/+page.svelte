@@ -70,7 +70,7 @@
 
     if (dashboardInitInFlight) return;
 
-    if (dashboard.data !== null || dashboard.isLoading) return;
+    if (dashboard.isCurrent || dashboard.isLoading) return;
 
     dashboardInitInFlight = dashboard.load().finally(() => {
       dashboardInitInFlight = null;

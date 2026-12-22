@@ -121,7 +121,7 @@ function toAddRailwayModelArgs(form: AddModelFormState): AddRailwayModelToCollec
     railwayModel: {
       manufacturerId: form.manufacturerId!,
       productCode: form.productCode,
-      description: form.description,
+      description: { en: form.description },
       category: form.category!,
       scale: form.scale!,
       epoch: form.epoch!,
@@ -281,7 +281,7 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
 
     expect(args.railwayModel.manufacturerId).toBe('trn:manufacturer:marklin');
     expect(args.railwayModel.productCode).toBe('37858');
-    expect(args.railwayModel.description).toBe('Class 218 Diesel Locomotive');
+    expect(args.railwayModel.description).toEqual({ en: 'Class 218 Diesel Locomotive' });
     expect(args.railwayModel.category).toBe('LOCOMOTIVES');
     expect(args.railwayModel.scale).toBe('H0');
     expect(args.railwayModel.powerMethod).toBe('AC');

@@ -5,6 +5,7 @@
 
 import type {
   AvailabilityStatus,
+  LocalizedText_Serialize,
   RollingStockCategory,
   RollingStockDetails_Serialize,
   ServiceLevel
@@ -17,7 +18,11 @@ import type {
 export interface CatalogueExtras {
   manufacturerId: string;
   productCode: string;
-  details: string | null;
+  /** The text the form was filled in with */
+  description: string;
+  /** The same text in every language the catalogue has it in */
+  descriptions: LocalizedText_Serialize;
+  details: LocalizedText_Serialize;
   deliveryDate: string | null;
   availabilityStatus: AvailabilityStatus | null;
 }

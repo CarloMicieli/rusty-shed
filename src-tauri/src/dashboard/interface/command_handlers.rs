@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
 use crate::dashboard::application::GetDashboardSummary;
 use crate::dashboard::domain::DashboardSummary;
@@ -28,6 +29,7 @@ impl Default for QueryCriteria {
 pub async fn get_dashboard_summary_inner(
     state: &AppState,
     criteria: Option<QueryCriteria>,
+    lang: Language,
 ) -> Result<DashboardSummary, CommandError> {
     info!("Fetching dashboard summary");
     let criteria = criteria.unwrap_or_default();
@@ -38,6 +40,7 @@ pub async fn get_dashboard_summary_inner(
     let dashboard_summary = GetDashboardSummary::execute(
         &mut uow,
         number_of_recent_items,
+        lang,
         state.models_dir().to_path_buf(),
     )
     .await?;
@@ -51,8 +54,9 @@ pub async fn get_dashboard_summary_inner(
 pub async fn get_dashboard_summary(
     state: tauri::State<'_, AppState>,
     criteria: Option<QueryCriteria>,
+    lang: Language,
 ) -> Result<DashboardSummary, CommandError> {
-    get_dashboard_summary_inner(&state, criteria).await
+    get_dashboard_summary_inner(&state, criteria, lang).await
 }
 
 #[cfg(test)]
@@ -99,7 +103,7 @@ mod tests {
 
         let state = state_with_repo(repo).await;
 
-        let result = get_dashboard_summary_inner(&state, None).await;
+        let result = get_dashboard_summary_inner(&state, None, Language::English).await;
 
         assert!(result.is_ok(), "{result:?}");
     }
@@ -117,7 +121,7 @@ mod tests {
             number_of_recent_items: Some(9),
         });
 
-        let result = get_dashboard_summary_inner(&state, criteria).await;
+        let result = get_dashboard_summary_inner(&state, criteria, Language::English).await;
 
         assert!(result.is_ok(), "{result:?}");
     }
@@ -135,7 +139,7 @@ mod tests {
             number_of_recent_items: None,
         });
 
-        let result = get_dashboard_summary_inner(&state, criteria).await;
+        let result = get_dashboard_summary_inner(&state, criteria, Language::English).await;
 
         assert!(result.is_ok(), "{result:?}");
     }
@@ -151,7 +155,7 @@ mod tests {
 
         let state = state_with_repo(repo).await;
 
-        let result = get_dashboard_summary_inner(&state, None).await;
+        let result = get_dashboard_summary_inner(&state, None, Language::English).await;
 
         assert!(
             matches!(result, Err(CommandError::DatabaseError { message: ref msg, .. }) if msg.contains("dashboard query failed")),

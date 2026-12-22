@@ -4,10 +4,10 @@ use crate::catalog::domain::railway_model::RollingStockId;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RailwayModelId,
-    RollingStock,
+    RollingStock, validate_description,
 };
 use crate::catalog::domain::scale::Scale;
-use crate::core::domain::{Language, domain_error::DomainError};
+use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -95,8 +95,8 @@ impl RailwayModel {
 
     /// Upsert a translation for the given language and emit a `TranslationUpserted` event.
     ///
-    /// At least one of `description` or `details` should be `Some` with a non-empty value;
-    /// when both resolve to `None` the repository will delete the translation row.
+    /// `None` leaves a text unchanged and an empty one clears it; the repository deletes the
+    /// translation when nothing is left.
     pub fn upsert_translation(
         &mut self,
         lang: Language,
@@ -114,30 +114,60 @@ impl RailwayModel {
         self.push_event(ev);
     }
 
-    /// Update the description and emit a `TranslationUpserted` event for the aggregate's current language.
+    /// Update the description in one language, leaving the other ones alone.
     ///
     /// Returns `Err(DomainError::Validation)` when `description` is empty after trimming.
-    pub fn update_description(&mut self, description: String) -> Result<(), DomainError> {
-        let trimmed = description.trim().to_string();
-        if trimmed.is_empty() {
+    pub fn update_description(
+        &mut self,
+        lang: Language,
+        description: String,
+    ) -> Result<(), DomainError> {
+        let value = description.trim().to_string();
+        if value.is_empty() {
             return Err(DomainError::validation(
                 "description must not be empty".to_string(),
             ));
         }
-        let lang = self.description.lang;
         self.description = LocalizedField {
             lang,
-            value: trimmed.clone(),
+            value: value.clone(),
         };
-        self.upsert_translation(lang, Some(trimmed), None);
+        self.upsert_translation(lang, Some(value), None);
         Ok(())
     }
 
-    /// Update details and emit a `TranslationUpserted` event for the aggregate's current language.
-    pub fn update_details(&mut self, details: Option<String>) {
-        let lang = self.description.lang;
-        self.details = details.clone().map(|v| LocalizedField { lang, value: v });
-        self.upsert_translation(lang, None, details);
+    /// Update the details in one language, leaving the other ones alone. A blank text clears them.
+    pub fn update_details(&mut self, lang: Language, details: String) {
+        let details = if details.trim().is_empty() {
+            String::new()
+        } else {
+            details
+        };
+        self.details = (!details.is_empty()).then(|| LocalizedField {
+            lang,
+            value: details.clone(),
+        });
+        self.upsert_translation(lang, None, Some(details));
+    }
+
+    /// Replace the texts in every language: the ones left blank are removed.
+    ///
+    /// Returns `Err(DomainError::Validation)` when there is no description in any language, or
+    /// when one is too long.
+    pub fn update_texts(
+        &mut self,
+        description: LocalizedText,
+        details: LocalizedText,
+    ) -> Result<(), DomainError> {
+        let (description, details) = (description.trimmed(), details.trimmed());
+        validate_description(&description, &())
+            .map_err(|error| DomainError::validation(error.to_string()))?;
+
+        for lang in Language::ALL {
+            let text = |texts: &LocalizedText| texts.get(lang).unwrap_or_default().to_string();
+            self.upsert_translation(lang, Some(text(&description)), Some(text(&details)));
+        }
+        Ok(())
     }
 
     /// Update scale and emit a RailwayModelUpdated event.
@@ -308,7 +338,7 @@ mod tests {
     #[test]
     fn update_description_emits_translation_upserted_event() {
         let mut model = make_test_model();
-        let result = model.update_description("new description".to_string());
+        let result = model.update_description(Language::Italian, "new description".to_string());
         assert!(result.is_ok());
         assert_eq!(model.description.value, "new description");
         let events = model.pull_events();
@@ -318,7 +348,7 @@ mod tests {
                 description, lang, ..
             } => {
                 assert_eq!(description.as_deref(), Some("new description"));
-                assert_eq!(*lang, Language::English);
+                assert_eq!(*lang, Language::Italian);
             }
             _ => panic!("expected TranslationUpserted"),
         }
@@ -327,24 +357,73 @@ mod tests {
     #[test]
     fn update_description_empty_returns_error() {
         let mut model = make_test_model();
-        let result = model.update_description("".to_string());
+        let result = model.update_description(Language::English, "".to_string());
         assert!(result.is_err());
         let events = model.pull_events();
         assert_eq!(events.len(), 0, "no event should be emitted on error");
     }
 
     #[test]
-    fn update_details_none_emits_translation_upserted_event() {
+    fn blank_details_are_cleared_in_the_given_language() {
         let mut model = make_test_model();
-        model.update_details(None);
+        model.update_details(Language::Italian, " ".to_string());
+        assert!(model.details.is_none());
         let events = model.pull_events();
         assert_eq!(events.len(), 1);
         match &events[0] {
-            RailwayModelEvent::TranslationUpserted { details, .. } => {
-                assert!(details.is_none());
+            RailwayModelEvent::TranslationUpserted {
+                lang,
+                description,
+                details,
+                ..
+            } => {
+                assert_eq!(*lang, Language::Italian);
+                assert!(description.is_none());
+                assert_eq!(details.as_deref(), Some(""));
             }
             _ => panic!("expected TranslationUpserted"),
         }
+    }
+
+    #[test]
+    fn update_texts_covers_every_language() {
+        let mut model = make_test_model();
+        model
+            .update_texts(
+                LocalizedText::in_language(Language::German, " Lok "),
+                LocalizedText::default(),
+            )
+            .expect("one description is enough");
+
+        let texts: Vec<_> = model
+            .pull_events()
+            .into_iter()
+            .map(|event| match event {
+                RailwayModelEvent::TranslationUpserted {
+                    lang, description, ..
+                } => (lang, description.unwrap_or_default()),
+                event => panic!("expected TranslationUpserted, got {event:?}"),
+            })
+            .collect();
+        assert_eq!(
+            texts,
+            Language::ALL.map(|lang| {
+                let text = if lang == Language::German { "Lok" } else { "" };
+                (lang, text.to_string())
+            })
+        );
+    }
+
+    #[test]
+    fn update_texts_needs_a_description() {
+        let mut model = make_test_model();
+        let details = LocalizedText::in_language(Language::English, "Details");
+        assert!(
+            model
+                .update_texts(LocalizedText::default(), details)
+                .is_err()
+        );
+        assert!(model.pull_events().is_empty());
     }
 
     #[test]

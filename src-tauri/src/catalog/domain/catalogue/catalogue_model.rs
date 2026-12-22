@@ -5,7 +5,7 @@ use crate::catalog::domain::railway_model::{
     RollingStockCategory, RollingStockDetails,
 };
 use crate::catalog::domain::scale::Scale;
-use crate::core::domain::Language;
+use crate::core::domain::{Language, LocalizedText};
 
 /// A railway model as described by the online catalogue.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +74,16 @@ impl CatalogueText {
             _ => (&self.english, &self.italian),
         };
         first.as_deref().or(second.as_deref()).unwrap_or_default()
+    }
+}
+
+impl From<CatalogueText> for LocalizedText {
+    fn from(text: CatalogueText) -> Self {
+        Self {
+            en: text.english,
+            it: text.italian,
+            ..Default::default()
+        }
     }
 }
 

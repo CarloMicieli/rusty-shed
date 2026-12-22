@@ -9,12 +9,13 @@ use crate::catalog::domain::railway_model::PowerMethod;
 use crate::catalog::domain::railway_model::ProductCode;
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
+use crate::catalog::domain::railway_model::validate_description;
 use crate::catalog::domain::railway_model::{AvailabilityStatus, RailwayModelUowExt};
 use crate::catalog::domain::railway_model::{
     RailwayModel, RailwayModelEvent, RailwayModelParams, RollingStockInput,
 };
 use crate::catalog::domain::scale::Scale;
-use crate::core::domain::{Language, domain_error::DomainError};
+use crate::core::domain::{LocalizedText, domain_error::DomainError};
 use chrono::Utc;
 use garde::Validate;
 use uuid::Uuid;
@@ -89,8 +90,8 @@ impl AddRailwayModel {
             epoch: Epoch::from(input.epoch.as_str()),
             delivery_date,
             availability_status,
-            description: input.description,
-            details: input.details,
+            description: input.description.trimmed(),
+            details: input.details.trimmed(),
             rolling_stocks,
         };
 
@@ -125,14 +126,9 @@ impl AddRailwayModel {
             id: railway_model_id.clone(),
             manufacturer_id: params.manufacturer_id.clone(),
             product_code: params.product_code.clone(),
-            description: LocalizedField {
-                lang: Language::English,
-                value: params.description.clone(),
-            },
-            details: params.details.clone().map(|v| LocalizedField {
-                lang: Language::English,
-                value: v,
-            }),
+            description: LocalizedField::from_text(&params.description)
+                .ok_or_else(|| DomainError::validation("description must not be empty"))?,
+            details: LocalizedField::from_text(&params.details),
             power_method,
             scale: params.scale.clone(),
             epoch: params.epoch.clone(),
@@ -168,10 +164,10 @@ pub struct CreateRailwayModelInput {
     #[garde(length(min = 1, max = 20))]
     pub product_code: String,
     /// Description of the railway model.
-    #[garde(length(min = 1, max = 500))]
-    pub description: String,
+    #[garde(custom(validate_description))]
+    pub description: LocalizedText,
     /// Additional details about the railway model.
-    pub details: Option<String>,
+    pub details: LocalizedText,
     /// Power method used by the railway model.
     #[garde(custom(crate::catalog::domain::railway_model::power_method::validate_power_method))]
     pub power_method: String,
@@ -210,6 +206,7 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::railway_model::MockRailwayModelRepository;
+    use crate::core::domain::Language;
     use pretty_assertions::assert_eq;
 
     fn valid_input() -> CreateRailwayModelInput {
@@ -222,8 +219,8 @@ mod tests {
             epoch: "IV".to_string(),
             delivery_date: None,
             availability_status: None,
-            description: "A fine locomotive".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::Italian, "Una bella locomotiva"),
+            details: LocalizedText::default(),
             rolling_stocks: vec![],
         }
     }
@@ -242,8 +239,8 @@ mod tests {
             epoch: "".to_string(),
             delivery_date: Some("INVALID".to_string()),
             availability_status: Some("INVALID".to_string()),
-            description: "".to_string(),
-            details: Some("Detailed info about the test locomotive".to_string()),
+            description: LocalizedText::default(),
+            details: LocalizedText::in_language(Language::English, "Detailed info"),
             rolling_stocks: vec![],
         };
 

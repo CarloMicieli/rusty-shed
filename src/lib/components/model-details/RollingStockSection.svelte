@@ -3,6 +3,7 @@
   import type { RollingStockId } from '$lib/bindings';
   import { commands } from '$lib/bindings';
   import { onMount } from 'svelte';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { prototypeLibrary } from '$lib/features/prototypes';
   import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
   import * as m from '$lib/paraglide/messages';
@@ -98,7 +99,7 @@
   $effect(() => {
     if (!hasDecoder) return;
     commands
-      .getDigitalRollingStocks()
+      .getDigitalRollingStocks(getLocale())
       .then((vehicles) => {
         decoderNames = Object.fromEntries(
           vehicles.map((vehicle) => [
