@@ -67,7 +67,8 @@ function setupEditorMock(overrides?: Partial<MockEditorInstance>): void {
         run: vi.fn()
       })),
       destroy: vi.fn(),
-      _onTransaction: options?.onTransaction ?? (() => {}),
+      // Simulates an edit: Tiptap passes the transaction that changed the document
+      _onTransaction: () => options?.onTransaction?.({ transaction: { docChanged: true } }),
       _onBlur: options?.onBlur ?? (() => {})
     };
     return Object.assign(instance, overrides);
