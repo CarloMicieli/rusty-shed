@@ -9,6 +9,7 @@ pub struct NewCollectionItem {
     pub collection_item_id: CollectionItemId,
     pub purchase_info_id: PurchaseInfoId,
     pub railway_model: RailwayModel,
+    /// The price paid. Zero means that it is not known.
     pub price: MonetaryAmount,
     pub seller_id: Option<SellerId>,
     pub added_date: chrono::NaiveDate,

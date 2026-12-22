@@ -1,3 +1,4 @@
+pub mod catalogue;
 pub mod coupler;
 pub mod entities;
 pub mod manufacturer;

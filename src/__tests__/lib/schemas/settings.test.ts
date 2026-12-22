@@ -9,8 +9,29 @@ describe('settingsSchema', () => {
     theme: 'steampunk-dark',
     favouriteScale: 'H0',
     powerMethod: 'DC',
-    language: 'en'
+    language: 'en',
+    catalogueBaseUrl: 'https://example.com/models'
   };
+
+  describe('catalogueBaseUrl field', () => {
+    it.each(['https://example.com/models', ' http://localhost:8080/ '])('accepts %s', (url) => {
+      const result = settingsSchema.parse({ ...validSettings, catalogueBaseUrl: url });
+      expect(result.catalogueBaseUrl).toBe(url.trim());
+    });
+
+    it.each([
+      '',
+      'example.com/models',
+      'ftp://example.com/models',
+      'https://user:secret@example.com',
+      'https://example.com/models?key=1',
+      'https://example.com/models#top'
+    ])('rejects "%s"', (url) => {
+      expect(settingsSchema.safeParse({ ...validSettings, catalogueBaseUrl: url }).success).toBe(
+        false
+      );
+    });
+  });
 
   describe('complete valid input', () => {
     it('accepts a fully valid settings object', () => {

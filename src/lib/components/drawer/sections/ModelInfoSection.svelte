@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { DrawerSectionCard, ModelDetails } from '$lib/components/drawer';
   import type { Manufacturer } from '$lib/bindings';
@@ -24,6 +25,8 @@
     isLoading?: boolean;
     disabled?: boolean;
     onQuickAddManufacturer?: () => void;
+    /** Shown right below the manufacturer and the product code */
+    lookup?: Snippet;
   }
 
   let {
@@ -38,7 +41,8 @@
     errors = {},
     isLoading = false,
     disabled = false,
-    onQuickAddManufacturer
+    onQuickAddManufacturer,
+    lookup
   }: Props = $props();
 </script>
 
@@ -55,6 +59,7 @@
     {isLoading}
     {disabled}
     {onQuickAddManufacturer}
+    {lookup}
     {errors}
   />
 </DrawerSectionCard>

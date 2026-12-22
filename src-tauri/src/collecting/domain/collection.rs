@@ -76,7 +76,7 @@ impl Collection {
             railway_model_id: new_item.railway_model.id.clone(),
             added_date: new_item.added_date,
             rolling_stock: owned_rolling_stock,
-            price: new_item.price,
+            price: Some(new_item.price).filter(|price| price.amount != 0),
             seller_id: new_item.seller_id,
             purchase_info_id: new_item.purchase_info_id,
             purchase_date: new_item.purchase_date,
@@ -142,19 +142,21 @@ impl Collection {
                 self.summary.update_count(*category, 1u16);
 
                 // Handle total value update, accounting for currency
-                self.total_value = match self.total_value.take() {
-                    Some(current_total) => {
-                        // Add to existing total (same currency required)
-                        match current_total.add_same_currency(price) {
-                            Ok(total) => Some(total),
-                            Err(_) => Some(current_total),
+                if let Some(price) = price {
+                    self.total_value = match self.total_value.take() {
+                        Some(current_total) => {
+                            // Add to existing total (same currency required)
+                            match current_total.add_same_currency(price) {
+                                Ok(total) => Some(total),
+                                Err(_) => Some(current_total),
+                            }
                         }
-                    }
-                    None => {
-                        // First item - just set the price as the total
-                        Some(price.clone())
-                    }
-                };
+                        None => {
+                            // First priced item - just set the price as the total
+                            Some(price.clone())
+                        }
+                    };
+                }
 
                 // --- 2. Reconstruct Internal Objects ---
                 // We map from the event data back into our internal structs
@@ -171,7 +173,7 @@ impl Collection {
                 let purchase_info = PurchaseInfo::Purchased(PurchasedInfo {
                     id: purchase_info_id.clone(),
                     purchase_date: *purchase_date,
-                    price: Some(price.clone()),
+                    price: price.clone(),
                     seller: seller_id.clone(),
                 });
 

@@ -2,7 +2,8 @@
   import * as Tooltip from '$lib/components/ui/tooltip';
 
   const BASE_EPOCHS = ['I', 'II', 'III', 'IV', 'V', 'Vm', 'VI'] as const;
-  const HALF_EPOCHS = ['IIa', 'IIb', 'IIIa', 'IIIb', 'IVa', 'IVb'] as const;
+  const HALF_EPOCHS = ['IIa', 'IIb', 'IIIa', 'IIIb', 'IVa', 'IVb', 'Va', 'Vb'] as const;
+  const KNOWN_EPOCHS: readonly string[] = [...BASE_EPOCHS, ...HALF_EPOCHS];
 
   const EPOCH_RANGES = {
     I: { start: 1835, end: 1920, context: 'State Railways' },
@@ -34,6 +35,9 @@
 
   const selected = $derived(value ? value.split('/').filter(Boolean) : []);
 
+  // Such as IIIc: valid but rare, so they only show up when they are selected
+  const otherEpochs = $derived(selected.filter((epoch) => !KNOWN_EPOCHS.includes(epoch)));
+
   const tooltipId = (epoch: string) => `epoch-tooltip-${epoch.toLowerCase()}`;
 
   function toggle(epoch: string) {
@@ -45,7 +49,11 @@
   }
 
   function selectHalf(epoch: string) {
-    value = value === epoch ? null : epoch;
+    if (selected.includes(epoch)) {
+      toggle(epoch);
+      return;
+    }
+    value = epoch;
     onchange?.(value);
   }
 </script>
@@ -103,12 +111,12 @@
   </div>
 
   <div class="flex flex-wrap gap-1.5 pt-1">
-    {#each HALF_EPOCHS as epoch (epoch)}
+    {#each [...HALF_EPOCHS, ...otherEpochs] as epoch (epoch)}
       <button
         type="button"
         {disabled}
         class="rounded-sm border px-2.5 py-0.5 text-[11px] font-medium transition-colors
-          {value === epoch
+          {selected.includes(epoch)
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-muted/50 text-muted-foreground hover:bg-primary/10 hover:text-foreground'}
           {disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}"

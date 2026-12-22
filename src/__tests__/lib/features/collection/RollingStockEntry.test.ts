@@ -30,7 +30,8 @@ describe('RollingStockEntry', () => {
       seriesCode: '',
       category: null,
       roadNumber: '',
-      subcategory: null
+      subcategory: null,
+      details: null
     };
   });
 
@@ -107,7 +108,8 @@ describe('RollingStockEntry', () => {
       seriesCode: '218',
       category: 'DIESEL_LOCOMOTIVE',
       roadNumber: '218 101-3',
-      subcategory: null
+      subcategory: null,
+      details: null
     };
 
     const { container } = render(RollingStockEntry, {

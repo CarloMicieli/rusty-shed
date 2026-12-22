@@ -17,6 +17,7 @@ export interface SettingsDto {
   favouriteScale: Scale;
   powerMethod: PowerMethod;
   has_completed_onboarding: boolean;
+  catalogueBaseUrl: string;
 }
 
 export type UpdateSettingsPayload = Partial<SettingsDto> & {

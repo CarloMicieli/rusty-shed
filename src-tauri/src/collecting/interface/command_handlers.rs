@@ -473,7 +473,9 @@ fn parse_optional_price(
             }
             let parsed_currency = Currency::from_code(&raw_currency)
                 .map_err(|_| CommandError::validation_field("currency", "invalid"))?;
-            Ok(Some(MonetaryAmount::new(raw_amount, parsed_currency)))
+            // Zero means that the price is not known
+            Ok(Some(MonetaryAmount::new(raw_amount, parsed_currency))
+                .filter(|price| price.amount != 0))
         }
         (None, None) => Ok(None),
         _ => Err(CommandError::validation_field(
@@ -693,7 +695,7 @@ mod tests {
     use super::*;
     use crate::catalog::interface::{SimplifiedRailwayModelArgs, SimplifiedRollingStockArgs};
     use chrono::NaiveDate;
-    use sqlx::SqlitePool;
+    use sqlx::{Row, SqlitePool};
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
@@ -991,6 +993,161 @@ mod tests {
         );
     }
 
+    fn catalogue_model_args(product_code: &str) -> AddRailwayModelToCollectionArgs {
+        serde_json::from_value(serde_json::json!({
+            "railwayModel": {
+                "manufacturerId": "trn:manufacturer:acme",
+                "productCode": product_code,
+                "description": "Model from the catalogue",
+                "category": "TRAIN_SETS",
+                "scale": "H0",
+                "epoch": "IV",
+                "powerMethod": "DC",
+                "details": "Limited edition",
+                "deliveryDate": "2019/05",
+                "availabilityStatus": "DISCONTINUED",
+                "rollingStocks": [
+                    {
+                        "railwayCompanyId": "trn:railway-company:fs",
+                        "seriesCode": "ALe 601",
+                        "roadNumber": "ALe 601 001",
+                        "category": "ELECTRIC_MULTIPLE_UNIT",
+                        "subcategory": "TRAILER_CAR",
+                        "details": {
+                            "livery": "TEE",
+                            "depot": "Roma",
+                            "isDummy": true,
+                            "lengthOverBuffers": { "inches": null, "millimeters": 315 },
+                            "control": "DCC_READY",
+                            "dccInterface": "PLUX_22",
+                            "technicalSpecifications": {
+                                "minimum_radius": 360,
+                                "coupling": {
+                                    "socket": null,
+                                    "close_couplers": "YES",
+                                    "digital_shunting": "NO"
+                                },
+                                "chassis": "METAL_DIE_CAST",
+                                "interior_lights": "YES"
+                            }
+                        }
+                    },
+                    {
+                        "railwayCompanyId": "trn:railway-company:fs",
+                        "seriesCode": "UIC-X",
+                        "category": "PASSENGER_CAR",
+                        "details": {
+                            "serviceLevel": "FIRST_SECOND",
+                            "technicalSpecifications": { "sprung_buffers": "NO" }
+                        }
+                    }
+                ]
+            },
+            "priceAmount": 25000,
+            "priceCurrency": "EUR",
+            "addedDate": "2025-02-01",
+            "purchaseDate": "2025-02-01"
+        }))
+        .expect("arguments should deserialize")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_collection.sql",
+            "../../../fixtures/test_seller.sql"
+        )
+    )]
+    async fn add_railway_model_to_collection_saves_catalogue_details(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        add_railway_model_to_collection_inner(&state, catalogue_model_args("CAT-1"))
+            .await
+            .expect("model should be added");
+
+        let model: (String, String, String) = sqlx::query_as(
+            "SELECT m.delivery_date, m.availability_status, t.details
+             FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
+             WHERE m.product_code = 'CAT-1'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("model should be queryable");
+        assert_eq!(
+            model,
+            (
+                "2019/05".to_string(),
+                "DISCONTINUED".to_string(),
+                "Limited edition".to_string()
+            )
+        );
+
+        let unit = sqlx::query(
+            "SELECT rs.* FROM rolling_stocks rs JOIN railway_models m ON m.id = rs.railway_model_id
+             WHERE m.product_code = 'CAT-1' AND rs.series_code = 'ALe 601'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("rolling stock should be queryable");
+        for (column, expected) in [
+            ("livery", "TEE"),
+            ("depot", "Roma"),
+            ("control", "DCC_READY"),
+            ("dcc_interface", "PLUX_22"),
+            ("technical_coupling_close_couplers", "YES"),
+            ("technical_chassis", "METAL_DIE_CAST"),
+            ("technical_interior_lights", "YES"),
+        ] {
+            assert_eq!(unit.get::<String, _>(column), expected, "{column}");
+        }
+        assert_eq!(
+            unit.get::<Option<String>, _>("technical_coupling_socket"),
+            None
+        );
+        assert_eq!(unit.get::<f64, _>("length_millimeters"), 315.0);
+        assert_eq!(unit.get::<f64, _>("technical_minimum_radius_mm"), 360.0);
+        assert!(unit.get::<bool, _>("is_dummy"));
+
+        let car = sqlx::query(
+            "SELECT rs.* FROM rolling_stocks rs JOIN railway_models m ON m.id = rs.railway_model_id
+             WHERE m.product_code = 'CAT-1' AND rs.series_code = 'UIC-X'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("rolling stock should be queryable");
+        assert_eq!(car.get::<String, _>("service_level"), "FIRST_SECOND");
+        assert_eq!(car.get::<String, _>("technical_sprung_buffers"), "NO");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_collection.sql",
+            "../../../fixtures/test_seller.sql"
+        )
+    )]
+    async fn catalogue_details_only_fill_the_gaps_of_an_existing_model(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        // The fixture has this model as available, with no delivery date and details
+        add_railway_model_to_collection_inner(&state, catalogue_model_args("60100"))
+            .await
+            .expect("model should be merged");
+
+        let model: (String, String, String, String) = sqlx::query_as(
+            "SELECT m.delivery_date, m.availability_status, t.details, t.description
+             FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
+             WHERE m.product_code = '60100' AND t.language_code = 'en'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("model should be queryable");
+        assert_eq!(model.0, "2019/05");
+        assert_eq!(model.1, "AVAILABLE");
+        assert_eq!(model.2, "Limited edition");
+        assert!(!model.3.is_empty());
+    }
+
     #[sqlx::test(
         migrations = "./migrations",
         fixtures(
@@ -1015,7 +1172,11 @@ mod tests {
                     road_number: Some("E.999.001".to_string()),
                     subcategory: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                     category: "LOCOMOTIVE".to_string(),
+                    details: None,
                 }],
+                details: None,
+                delivery_date: None,
+                availability_status: None,
             },
             price_amount: 25000,
             price_currency: "EUR".to_string(),
@@ -1071,7 +1232,11 @@ mod tests {
                     road_number: Some("E.998.001".to_string()),
                     subcategory: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                     category: "LOCOMOTIVE".to_string(),
+                    details: None,
                 }],
+                details: None,
+                delivery_date: None,
+                availability_status: None,
             },
             price_amount: 1000,
             price_currency: "EUR".to_string(),
@@ -1101,6 +1266,162 @@ mod tests {
         .expect("purchase_infos should be queryable");
 
         assert_eq!(purchase_type.as_deref(), Some("PREORDER"));
+    }
+
+    // ── purchases without a price ──────────────────────────────────────
+
+    /// Type, amount and currency of the purchase added last.
+    async fn last_purchase(pool: &SqlitePool) -> (String, Option<i64>, Option<String>) {
+        sqlx::query_as(
+            "SELECT purchase_type, purchased_price_amount, purchased_price_currency \
+             FROM purchase_infos ORDER BY ROWID DESC LIMIT 1",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("purchase_infos should be queryable")
+    }
+
+    fn args_without_price() -> AddRailwayModelToCollectionArgs {
+        let date = NaiveDate::from_ymd_opt(2025, 2, 1).expect("valid date");
+        AddRailwayModelToCollectionArgs {
+            railway_model: SimplifiedRailwayModelArgs {
+                manufacturer_id: "trn:manufacturer:acme".to_string(),
+                product_code: "NEW-102".to_string(),
+                description: "Model without a price".to_string(),
+                category: "LOCOMOTIVES".to_string(),
+                scale: "H0".to_string(),
+                epoch: "IV".to_string(),
+                power_method: "DC".to_string(),
+                rolling_stocks: vec![],
+                details: None,
+                delivery_date: None,
+                availability_status: None,
+            },
+            price_amount: 0,
+            price_currency: "EUR".to_string(),
+            seller_id: None,
+            added_date: date,
+            purchase_date: date,
+            purchase_condition: None,
+            model_condition: None,
+            box_condition: None,
+            notes: None,
+            purchase_type: None,
+            deposit_amount: None,
+            deposit_currency: None,
+            preorder_total_amount: None,
+            preorder_total_currency: None,
+            expected_date: None,
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn add_railway_model_to_collection_without_a_price(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        add_railway_model_to_collection_inner(&state, args_without_price())
+            .await
+            .expect("a price is not required");
+
+        assert_eq!(
+            last_purchase(&pool).await,
+            ("PURCHASED".to_string(), None, None)
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn receive_a_preorder_without_a_price(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let args = AddRailwayModelToCollectionArgs {
+            purchase_type: Some("PREORDER".to_string()),
+            ..args_without_price()
+        };
+        add_railway_model_to_collection_inner(&state, args)
+            .await
+            .expect("a price is not required");
+        let item_id: String =
+            sqlx::query_scalar("SELECT id FROM collection_items ORDER BY ROWID DESC LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .expect("collection_items should be queryable");
+
+        receive_preorder_inner(
+            &state,
+            ReceivePreorderArgs {
+                item_id,
+                received_date: "2025-03-01".to_string(),
+            },
+        )
+        .await
+        .expect("a price is not required");
+
+        assert_eq!(
+            last_purchase(&pool).await,
+            ("PURCHASED".to_string(), None, None)
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn a_price_set_to_zero_is_cleared(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let args = AddRailwayModelToCollectionArgs {
+            price_amount: 5000,
+            ..args_without_price()
+        };
+        add_railway_model_to_collection_inner(&state, args)
+            .await
+            .expect("the model should be added");
+        let collection_item_id: String =
+            sqlx::query_scalar("SELECT id FROM collection_items ORDER BY ROWID DESC LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .expect("collection_items should be queryable");
+
+        update_collection_item_inner(
+            &state,
+            UpdateCollectionItemArgs {
+                collection_item_id,
+                update: CollectionItemUpdateArgs::Price {
+                    amount: Some(0),
+                    currency: Some("EUR".to_string()),
+                },
+            },
+        )
+        .await
+        .expect("a price is not required");
+
+        assert_eq!(
+            last_purchase(&pool).await,
+            ("PURCHASED".to_string(), None, None)
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn record_acquisition_without_a_price(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let mut args = valid_record_acquisition_args();
+        args.items[0].price_amount = 0;
+
+        record_acquisition_inner(&state, args)
+            .await
+            .expect("a price is not required");
+
+        assert_eq!(
+            last_purchase(&pool).await,
+            ("PURCHASED".to_string(), None, None)
+        );
     }
 
     // ── record_acquisition_inner ───────────────────────────────────────

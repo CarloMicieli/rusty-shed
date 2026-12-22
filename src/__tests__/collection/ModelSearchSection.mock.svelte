@@ -38,7 +38,8 @@
         seriesCode: 'E.656',
         category: 'LOCOMOTIVE',
         roadNumber: '656 001',
-        subcategory: 'ELECTRIC_LOCOMOTIVE'
+        subcategory: 'ELECTRIC_LOCOMOTIVE',
+        details: null
       }
     ];
     form.purchase.sellerId = form.purchase.sellerId ?? 'seller-1';

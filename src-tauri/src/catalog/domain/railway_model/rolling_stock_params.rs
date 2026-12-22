@@ -444,7 +444,7 @@ fn build_locomotive_params(
     let control = validate_opt_parse(&mut ctx, "control", input.control);
     let dcc = validate_opt_parse(&mut ctx, "dcc_interface", input.dcc_interface);
     let length = validate_length(&mut ctx, input.length_over_buffers);
-    let specs = validate_specs(&mut ctx, input.technical_specifications, true);
+    let specs = validate_specs(&mut ctx, input.technical_specifications);
     ctx.finish()?;
     let railway_company_id = company_id
         .ok_or_else(|| DomainError::validation("invalid railway_company_id".to_string()))?;
@@ -482,7 +482,7 @@ fn build_electric_multiple_unit_params(
     let control = validate_opt_parse(&mut ctx, "control", input.control);
     let dcc = validate_opt_parse(&mut ctx, "dcc_interface", input.dcc_interface);
     let length = validate_length(&mut ctx, input.length_over_buffers);
-    let specs = validate_specs(&mut ctx, input.technical_specifications, true);
+    let specs = validate_specs(&mut ctx, input.technical_specifications);
     ctx.finish()?;
     let railway_company_id = company_id
         .ok_or_else(|| DomainError::validation("invalid railway_company_id".to_string()))?;
@@ -518,7 +518,7 @@ fn build_railcar_params(
     let control = validate_opt_parse(&mut ctx, "control", input.control);
     let dcc = validate_opt_parse(&mut ctx, "dcc_interface", input.dcc_interface);
     let length = validate_length(&mut ctx, input.length_over_buffers);
-    let specs = validate_specs(&mut ctx, input.technical_specifications, true);
+    let specs = validate_specs(&mut ctx, input.technical_specifications);
     ctx.finish()?;
     let railway_company_id = company_id
         .ok_or_else(|| DomainError::validation("invalid railway_company_id".to_string()))?;
@@ -552,7 +552,7 @@ fn build_passenger_car_params(
         input.passenger_car_type.parse::<PassengerCarType>(),
     );
     let length = validate_length(&mut ctx, input.length_over_buffers);
-    let specs = validate_specs(&mut ctx, input.technical_specifications, true);
+    let specs = validate_specs(&mut ctx, input.technical_specifications);
     let service_level = input
         .service_level
         .and_then(|s| ctx.collect("service_level", s.parse::<ServiceLevel>()));
@@ -583,7 +583,7 @@ fn build_freight_car_params(
         .freight_car_type
         .and_then(|s| ctx.collect("freight_car_type", s.parse::<FreightCarType>()));
     let length = validate_length(&mut ctx, input.length_over_buffers);
-    let specs = validate_specs(&mut ctx, input.technical_specifications, true);
+    let specs = validate_specs(&mut ctx, input.technical_specifications);
     ctx.finish()?;
     let railway_company_id = company_id
         .ok_or_else(|| DomainError::validation("invalid railway_company_id".to_string()))?;
@@ -635,7 +635,6 @@ fn validate_length(
 fn validate_specs(
     ctx: &mut ValidationContext,
     specs: Option<TechnicalSpecificationsInput>,
-    include_full_details: bool, // Locomotives need more than FreightCars
 ) -> Option<TechnicalSpecifications> {
     specs.map(|ts| {
         let min_radius = ts.minimum_radius.and_then(|v| {
@@ -656,14 +655,6 @@ fn validate_specs(
                 })
         });
 
-        if !include_full_details {
-            return TechnicalSpecifications {
-                minimum_radius: min_radius,
-                ..Default::default()
-            };
-        }
-
-        // Detailed parsing for Locomotives/EMUs
         TechnicalSpecifications {
             minimum_radius: min_radius,
             coupling: validate_coupling(ctx, ts.coupling),
@@ -677,8 +668,18 @@ fn validate_specs(
                 "technical_specifications.body_shell",
                 ts.body_shell,
             ),
-            // ... add others
-            ..Default::default()
+            chassis: validate_opt_parse(ctx, "technical_specifications.chassis", ts.chassis),
+            interior_lights: validate_opt_parse(
+                ctx,
+                "technical_specifications.interior_lights",
+                ts.interior_lights,
+            ),
+            lights: validate_opt_parse(ctx, "technical_specifications.lights", ts.lights),
+            sprung_buffers: validate_opt_parse(
+                ctx,
+                "technical_specifications.sprung_buffers",
+                ts.sprung_buffers,
+            ),
         }
     })
 }
@@ -718,7 +719,9 @@ fn validate_coupling(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::TechnicalSpecificationsBuilder;
+    use crate::catalog::domain::railway_model::{
+        BodyShellType, ChassisType, FeatureFlag, TechnicalSpecificationsBuilder,
+    };
     use crate::core::domain::length::Length;
     use pretty_assertions::assert_eq;
     use rust_decimal_macros::dec;
@@ -858,6 +861,72 @@ mod tests {
             }
             _ => panic!("expected locomotive params"),
         }
+    }
+
+    fn passenger_car_with_specs(specs: TechnicalSpecificationsInput) -> CreateRollingStockInput {
+        CreateRollingStockInput::PassengerCar {
+            railway_company_id: "trn:railway-company:fs".to_string(),
+            friendly_name: String::new(),
+            series_code: "UIC-X".to_string(),
+            road_number: None,
+            series: None,
+            livery: None,
+            passenger_car_type: "OPEN_COACH".to_string(),
+            service_level: None,
+            length_over_buffers: None,
+            technical_specifications: Some(specs),
+        }
+    }
+
+    fn specs_input() -> TechnicalSpecificationsInput {
+        TechnicalSpecificationsInput {
+            minimum_radius: Some(360.0),
+            coupling: Some(CouplingInput {
+                socket: "NEM_362".to_string(),
+                close_couplers: Some("YES".to_string()),
+                digital_shunting: Some("NO".to_string()),
+            }),
+            flywheel_fitted: Some("NO".to_string()),
+            body_shell: Some("PLASTIC".to_string()),
+            chassis: Some("METAL_DIE_CAST".to_string()),
+            interior_lights: Some("YES".to_string()),
+            lights: Some("NO".to_string()),
+            sprung_buffers: Some("YES".to_string()),
+        }
+    }
+
+    #[test]
+    fn it_should_keep_all_the_technical_specifications() {
+        let params = RollingStockParams::try_from(passenger_car_with_specs(specs_input()))
+            .expect("conversion should succeed");
+
+        assert_eq!(
+            params.technical_specifications(),
+            Some(&TechnicalSpecifications {
+                minimum_radius: Radius::from_millimeters(dec!(360)).ok(),
+                coupling: Some(Coupling {
+                    socket: Some(CouplingSocket::Nem362),
+                    close_couplers: Some(FeatureFlag::Yes),
+                    digital_shunting: Some(FeatureFlag::No),
+                }),
+                flywheel_fitted: Some(FeatureFlag::No),
+                body_shell: Some(BodyShellType::Plastic),
+                chassis: Some(ChassisType::MetalDieCast),
+                interior_lights: Some(FeatureFlag::Yes),
+                lights: Some(FeatureFlag::No),
+                sprung_buffers: Some(FeatureFlag::Yes),
+            })
+        );
+    }
+
+    #[test]
+    fn it_should_reject_an_unknown_chassis() {
+        let specs = TechnicalSpecificationsInput {
+            chassis: Some("WOOD".to_string()),
+            ..specs_input()
+        };
+
+        assert!(RollingStockParams::try_from(passenger_car_with_specs(specs)).is_err());
     }
 
     #[test]

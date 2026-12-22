@@ -1,3 +1,4 @@
+pub mod catalogue;
 pub mod manufacturer;
 pub mod prototype;
 pub mod railway_company;

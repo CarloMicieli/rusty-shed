@@ -16,6 +16,7 @@ pub struct UpdateSettingsInput {
     pub power_method: Option<PowerMethod>,
     pub theme: Option<AppTheme>,
     pub has_completed_onboarding: Option<bool>,
+    pub catalogue_base_url: Option<String>,
 }
 
 /// Update user settings (partial update supported)
@@ -72,6 +73,9 @@ fn apply_optional_updates(
     if let Some(has_completed_onboarding) = input.has_completed_onboarding {
         current.has_completed_onboarding = has_completed_onboarding;
     }
+    if let Some(catalogue_base_url) = input.catalogue_base_url {
+        current.set_catalogue_base_url(&catalogue_base_url)?;
+    }
 
     Ok(())
 }
@@ -100,6 +104,7 @@ mod tests {
             power_method: Some(PowerMethod::AC),
             theme: Some(AppTheme::System),
             has_completed_onboarding: Some(true),
+            catalogue_base_url: Some("https://example.com/models/".to_string()),
         };
 
         let updated = apply_settings_update(current, input).expect("update should succeed");
@@ -110,6 +115,19 @@ mod tests {
         assert_eq!(updated.power_method, PowerMethod::AC);
         assert_eq!(updated.theme, AppTheme::System);
         assert!(updated.has_completed_onboarding);
+        assert_eq!(updated.catalogue_base_url, "https://example.com/models");
+    }
+
+    #[test]
+    fn test_apply_settings_update_rejects_invalid_catalogue_url() {
+        let input = UpdateSettingsInput {
+            catalogue_base_url: Some("not a url".to_string()),
+            ..UpdateSettingsInput::default()
+        };
+
+        let error = apply_settings_update(UserSettings::default(), input)
+            .expect_err("invalid catalogue url expected");
+        assert!(error.contains("Catalogue URL"));
     }
 
     #[test]

@@ -38,6 +38,7 @@
   import type { RollingStockFormEntry } from '$lib/features/collection/types/AddModelFormTypes';
   import rollingStockCategories from '$lib/data/constants/rollingStockCategories.json';
   import { getSubcategoryOptions } from '$lib/components/model-details/components/constants';
+  import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
   import { getFlag } from '$lib/utils/flags';
 
   interface Props {
@@ -54,6 +55,7 @@
       railwayCompanyId?: string;
       seriesCode?: string;
       category?: string;
+      subcategory?: string;
     };
     /** Enable mechanical dark mode styling */
     dark?: boolean;
@@ -85,6 +87,12 @@
       entry.subcategory = null;
     }
   });
+
+  const detailsSummary = $derived(
+    entry.details
+      ? summarizeDetails(entry.details, entry.category as RollingStockCategory | null)
+      : []
+  );
 
   // Map options to { value, label }[] for FormSelect
   const companyOptions = $derived(
@@ -341,11 +349,28 @@
         options={subcategoryOptions}
         bind:value={entry.subcategory}
         placeholder="-- {m.add_model_rs_subcategory()} --"
+        error={errors?.subcategory}
       />
     {:else}
       <div></div>
     {/if}
   </div>
+
+  {#if detailsSummary.length > 0}
+    <section class="space-y-2 border-t border-border pt-3" aria-labelledby="details-{entry.uid}">
+      <h4 id="details-{entry.uid}" class="text-[10px] text-muted-foreground uppercase">
+        {m.catalogue_details_title()}
+      </h4>
+      <dl class="grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+        {#each detailsSummary as { label, value } (label)}
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">{label}</dt>
+            <dd class="text-right text-foreground">{value}</dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
+  {/if}
 
   <!-- Remove Button -->
   <div class="flex justify-end">

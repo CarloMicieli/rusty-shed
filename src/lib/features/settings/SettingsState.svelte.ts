@@ -18,7 +18,8 @@ export class SettingsState {
     measureUnit: 'Metric',
     favouriteScale: '',
     powerMethod: 'DC',
-    has_completed_onboarding: false
+    has_completed_onboarding: false,
+    catalogueBaseUrl: ''
   });
 
   loading = $state(false);

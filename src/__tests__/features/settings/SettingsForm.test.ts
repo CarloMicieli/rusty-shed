@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { get, writable, type Writable } from 'svelte/store';
 import SettingsForm from '$lib/components/SettingsForm.svelte';
+import { DEFAULT_CATALOGUE_BASE_URL } from '$lib/bindings';
 import type { SettingsDto, UpdateSettingsPayload } from '$lib/services';
 import * as m from '$lib/paraglide/messages.js';
 
@@ -122,7 +123,8 @@ const baseSettings: SettingsDto = {
   powerMethod: 'DC',
   language: 'en',
   theme: 'steampunk-dark',
-  has_completed_onboarding: false
+  has_completed_onboarding: false,
+  catalogueBaseUrl: 'https://example.com/models'
 };
 
 describe('SettingsForm.svelte', () => {
@@ -158,6 +160,7 @@ describe('SettingsForm.svelte', () => {
         powerMethod: 'DC',
         language: 'en',
         theme: 'steampunk-dark',
+        catalogueBaseUrl: 'https://example.com/models',
         currency: 'USD'
       });
     });
@@ -175,6 +178,27 @@ describe('SettingsForm.svelte', () => {
     await waitFor(() => {
       expect(onsubmit).not.toHaveBeenCalled();
     });
+  });
+
+  it('restores the default address of the catalogue', async () => {
+    render(SettingsForm, { settings: baseSettings, onsubmit: vi.fn() });
+    expect(screen.getByRole('textbox', { name: m.settings_catalogue_url_label() })).toHaveValue(
+      'https://example.com/models'
+    );
+
+    const restore = screen.getByRole('button', { name: m.settings_catalogue_restore() });
+    await fireEvent.click(restore);
+
+    expect(mockSuperFormState.getSnapshot().catalogueBaseUrl).toBe(DEFAULT_CATALOGUE_BASE_URL);
+    expect(restore).toBeDisabled();
+  });
+
+  it('shows what is wrong with the address of the catalogue', () => {
+    mockSuperFormState.setErrors({ catalogueBaseUrl: 'invalid address' });
+    render(SettingsForm, { settings: baseSettings, onsubmit: vi.fn() });
+
+    expect(screen.getByText('invalid address')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: m.settings_catalogue_url_label() })).toBeInvalid();
   });
 
   it('shows saving state and disables submit button when saving is true', () => {

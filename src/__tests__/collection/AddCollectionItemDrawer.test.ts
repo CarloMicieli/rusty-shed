@@ -104,6 +104,7 @@ vi.mock('sveltekit-superforms', () => ({
       options: {
         onUpdate?: (ctx: {
           form: { valid: boolean; data: FormState; errors: object };
+          cancel: () => void;
         }) => Promise<void> | void;
       }
     ) => {
@@ -115,7 +116,8 @@ vi.mock('sveltekit-superforms', () => ({
         const onSubmit = async (event: Event) => {
           event.preventDefault();
           await options.onUpdate?.({
-            form: { valid: true, data: get(form), errors: {} }
+            form: { valid: true, data: get(form), errors: {} },
+            cancel: () => {}
           });
         };
 
@@ -261,7 +263,8 @@ describe('AddCollectionItemDrawer', () => {
               seriesCode: 'E.656',
               roadNumber: '656 001',
               subcategory: 'ELECTRIC_LOCOMOTIVE',
-              category: 'LOCOMOTIVE'
+              category: 'LOCOMOTIVE',
+              details: null
             }
           ]
         }),

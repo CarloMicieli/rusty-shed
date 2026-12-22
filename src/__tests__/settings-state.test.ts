@@ -19,7 +19,8 @@ const baseSettings: UserSettings_Serialize = {
   measureUnit: 'Metric',
   favouriteScale: 'H0',
   powerMethod: 'DC',
-  has_completed_onboarding: false
+  has_completed_onboarding: false,
+  catalogueBaseUrl: 'https://example.com/models'
 };
 
 describe('SettingsState', () => {

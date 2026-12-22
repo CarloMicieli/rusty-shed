@@ -3,6 +3,20 @@
  * These types represent the UI form state before transformation to backend command args.
  */
 
+import type { AvailabilityStatus, RollingStockDetails_Serialize } from '$lib/bindings';
+
+/**
+ * What the catalogue says about a model beyond the fields of the form.
+ * It only applies to the manufacturer and product code it was retrieved for.
+ */
+export interface CatalogueExtras {
+  manufacturerId: string;
+  productCode: string;
+  details: string | null;
+  deliveryDate: string | null;
+  availabilityStatus: AvailabilityStatus | null;
+}
+
 /**
  * Form state for adding a railway model to collection.
  * Managed via Svelte 5 $state rune in the drawer component.
@@ -19,6 +33,9 @@ export interface AddModelFormState {
 
   // Rolling stocks (dynamic list)
   rollingStocks: RollingStockFormEntry[];
+
+  /** Set by a catalogue lookup */
+  catalogue: CatalogueExtras | null;
 
   // Purchase info (optional section)
   purchase: PurchaseFormState;
@@ -50,6 +67,9 @@ export interface RollingStockFormEntry {
    * Maps to SimplifiedRollingStockArgs.subcategory in backend.
    */
   subcategory: string | null;
+
+  /** Characteristics set by a catalogue lookup, shown but not edited in the form */
+  details: RollingStockDetails_Serialize | null;
 }
 
 /**

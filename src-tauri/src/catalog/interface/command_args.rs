@@ -19,9 +19,9 @@ use crate::{
     catalog::domain::railway_company::RailwayCompanyId,
     catalog::domain::railway_model::RollingStockCategory,
     catalog::domain::railway_model::{
-        BodyShellType, Category, ChassisType, Control, CouplerTypeId, CouplingSocket, DccInterface,
-        DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, Radius, RailwayModelId,
-        RollingStockId, RollingStockSpecPatch, ServiceLevel,
+        AvailabilityStatus, BodyShellType, Category, ChassisType, Control, CouplerTypeId,
+        CouplingSocket, DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, Radius,
+        RailwayModelId, RollingStockDetails, RollingStockId, RollingStockSpecPatch, ServiceLevel,
     },
     catalog::domain::scale::Scale,
     collecting::domain::OwnedRollingStockId,
@@ -266,6 +266,21 @@ pub struct SimplifiedRailwayModelArgs {
     #[garde(custom(crate::catalog::domain::railway_model::power_method::validate_power_method))]
     pub power_method: String,
     pub rolling_stocks: Vec<SimplifiedRollingStockArgs>,
+    /// Additional details, when known.
+    pub details: Option<String>,
+    /// Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known.
+    #[garde(custom(validate_opt_delivery_date_text))]
+    pub delivery_date: Option<String>,
+    pub availability_status: Option<AvailabilityStatus>,
+}
+
+fn validate_opt_delivery_date_text(value: &Option<String>, _: &()) -> garde::Result {
+    match value {
+        Some(text) if DeliveryDate::parse(text).is_err() => {
+            Err(garde::Error::new("error_invalid_delivery_date"))
+        }
+        _ => Ok(()),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -276,6 +291,8 @@ pub struct SimplifiedRollingStockArgs {
     pub road_number: Option<String>,
     pub subcategory: Option<String>,
     pub category: String,
+    /// Characteristics beyond the simplified ones, when they are known.
+    pub details: Option<RollingStockDetails>,
 }
 
 impl TryFrom<SimplifiedRailwayModelArgs> for SaveRailwayModelInput {
@@ -291,8 +308,15 @@ impl TryFrom<SimplifiedRailwayModelArgs> for SaveRailwayModelInput {
                 road_number: rs.road_number,
                 subcategory: rs.subcategory,
                 category: rs.category,
+                details: rs.details,
             })
             .collect();
+        let delivery_date = args
+            .delivery_date
+            .as_deref()
+            .map(DeliveryDate::parse)
+            .transpose()
+            .map_err(DomainError::validation)?;
 
         Ok(SaveRailwayModelInput {
             manufacturer_id: args.manufacturer_id,
@@ -303,6 +327,9 @@ impl TryFrom<SimplifiedRailwayModelArgs> for SaveRailwayModelInput {
             epoch: args.epoch,
             power_method: args.power_method,
             rolling_stocks,
+            details: args.details,
+            delivery_date,
+            availability_status: args.availability_status,
         })
     }
 }
@@ -1840,6 +1867,9 @@ mod garde_tests {
             epoch: "IV".to_string(),
             power_method: "DC".to_string(),
             rolling_stocks: vec![],
+            details: None,
+            delivery_date: None,
+            availability_status: None,
         }
     }
 
