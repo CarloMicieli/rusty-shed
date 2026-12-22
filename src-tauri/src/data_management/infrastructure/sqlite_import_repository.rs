@@ -45,6 +45,7 @@ struct NewIdSets {
     livery_ids: HashSet<String>,
     wishlist_ids: HashSet<String>,
     decoder_ids: HashSet<String>,
+    decoder_purchase_ids: HashSet<String>,
     digital_roster_ids: HashSet<String>,
     extra_budget_ids: HashSet<String>,
 }
@@ -210,6 +211,12 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
         livery_ids: duplicates.livery_dupes.new_ids.iter().cloned().collect(),
         wishlist_ids: duplicates.wishlist_dupes.new_ids.iter().cloned().collect(),
         decoder_ids: duplicates.decoder_dupes.new_ids.iter().cloned().collect(),
+        decoder_purchase_ids: duplicates
+            .decoder_purchase_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
         digital_roster_ids: duplicates
             .digital_roster_dupes
             .new_ids
@@ -634,8 +641,8 @@ impl SqliteImportRepository {
             let result = sqlx::query(
                 "INSERT INTO owned_rolling_stocks \
                  (id, collection_item_id, rolling_stock_id, notes, dcc_address, \
-                  installed_decoder_id, current_coupler_id) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  installed_decoder_id, decoder_from_stock, current_coupler_id) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&ors.id)
             .bind(&ors.collection_item_id)
@@ -643,6 +650,7 @@ impl SqliteImportRepository {
             .bind(&ors.notes)
             .bind(ors.dcc_address)
             .bind(decoder_id)
+            .bind(ors.decoder_from_stock && decoder_id.is_some())
             .bind(coupler_id)
             .execute(&mut **tx)
             .await;
@@ -685,11 +693,12 @@ impl SqliteImportRepository {
             let label = log.owned(&item.owned_rolling_stock_id);
             let result = sqlx::query(
                 "UPDATE owned_rolling_stocks \
-                 SET dcc_address = ?, installed_decoder_id = ? \
+                 SET dcc_address = ?, installed_decoder_id = ?, decoder_from_stock = ? \
                  WHERE id = ?",
             )
             .bind(item.dcc_address)
             .bind(&item.decoder_id)
+            .bind(item.decoder_from_stock && item.decoder_id.is_some())
             .bind(&item.owned_rolling_stock_id)
             .execute(&mut **tx)
             .await;
@@ -1795,6 +1804,43 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
+    async fn persist_decoder_purchases(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+        log: &mut IssueLog,
+    ) -> Result<u32, DataManagementError> {
+        let mut added = 0u32;
+
+        for purchase in data
+            .decoder_purchases
+            .iter()
+            .filter(|p| new_ids.decoder_purchase_ids.contains(&p.id))
+        {
+            let result = sqlx::query(
+                "INSERT INTO decoder_purchases \
+                 (id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, \
+                  purchase_date) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&purchase.id)
+            .bind(&purchase.decoder_id)
+            .bind(purchase.quantity)
+            .bind(purchase.unit_price.amount as i64)
+            .bind(&purchase.unit_price.currency)
+            .bind(&purchase.seller_id)
+            .bind(&purchase.purchase_date)
+            .execute(&mut **tx)
+            .await;
+            let label = format!("{} ({})", purchase.decoder_id, purchase.purchase_date);
+            if log.saved(ImportRecordType::DecoderPurchases, &label, result)? {
+                added += 1;
+            }
+        }
+
+        Ok(added)
+    }
+
     /// Adds the budget, unless one is already set here.
     async fn persist_budget(
         tx: &mut Transaction<'_, Sqlite>,
@@ -1942,6 +1988,14 @@ impl SqliteImportRepository {
             |counts| &mut counts.decoders,
             ImportRecordType::Decoders,
             data.decoders.len(),
+            added,
+        );
+
+        let added = Self::persist_decoder_purchases(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.decoder_purchases,
+            ImportRecordType::DecoderPurchases,
+            data.decoder_purchases.len(),
             added,
         );
 
@@ -2154,6 +2208,7 @@ impl ImportRepository for SqliteImportRepository {
             livery_dupes,
             wishlist_dupes,
             decoder_dupes,
+            decoder_purchase_dupes,
             digital_roster_dupes,
             budget_dupes,
             extra_budget_dupes,
@@ -2175,6 +2230,7 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_liveries(&data.liveries),
             checker.check_wishlists(&data.wishlists),
             checker.check_decoders(&data.decoders),
+            checker.check_decoder_purchases(&data.decoder_purchases),
             checker.check_digital_roster(&data.digital_rolling_stocks),
             checker.check_budget(data.budget.as_ref()),
             checker.check_extra_budgets(&data.extra_budgets),
@@ -2202,6 +2258,7 @@ impl ImportRepository for SqliteImportRepository {
             livery_dupes,
             wishlist_dupes,
             decoder_dupes,
+            decoder_purchase_dupes,
             digital_roster_dupes,
             budget_dupes,
             extra_budget_dupes,
@@ -2412,6 +2469,7 @@ mod tests {
                 owned_rolling_stock_id: "trn:owned-rolling-stock:missing".to_string(),
                 dcc_address: 3,
                 decoder_id: None,
+                decoder_from_stock: false,
             },
         );
 
@@ -2448,6 +2506,7 @@ mod tests {
                 notes: None,
                 dcc_address: None,
                 installed_decoder_id: None,
+                decoder_from_stock: false,
                 current_coupler_id: None,
             });
 
@@ -2945,6 +3004,7 @@ mod tests {
                 notes: Some("Owned unit".to_string()),
                 dcc_address: Some(12),
                 installed_decoder_id: None,
+                decoder_from_stock: false,
                 current_coupler_id: None,
             });
 
@@ -3095,6 +3155,7 @@ mod tests {
                 owned_rolling_stock_id: "trn:ors:e2e:001".to_string(),
                 dcc_address: 7,
                 decoder_id: Some("trn:decoder:e2e:001".to_string()),
+                decoder_from_stock: false,
             },
         );
 

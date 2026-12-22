@@ -251,6 +251,7 @@ fn build_monthly_budget_records(
             extra_budget: extra,
             actual_spend,
             accessories_spend: spending.accessories,
+            decoders_spend: spending.decoders,
             rollover_in: rollover,
             rollover_out,
             status,
@@ -289,8 +290,9 @@ fn build_monthly_spending_points(
     if let Some(records) = current_year_records {
         for record in records {
             monthly_totals[(record.month - 1) as usize] = Spending::new(
-                record.actual_spend - record.accessories_spend,
+                record.actual_spend - record.accessories_spend - record.decoders_spend,
                 record.accessories_spend,
+                record.decoders_spend,
             );
         }
     } else {
@@ -312,6 +314,7 @@ fn build_monthly_spending_points(
             month: (index + 1) as u8,
             amount: spending.total(),
             accessories_amount: spending.accessories,
+            decoders_amount: spending.decoders,
             currency,
         })
         .collect()
@@ -613,7 +616,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_should_count_accessories_against_the_budget_and_the_rollover() {
+    async fn it_should_count_accessories_and_decoders_against_the_budget_and_the_rollover() {
         let config = sample_budget_config();
         let base = config.monthly_amount();
 
@@ -629,8 +632,8 @@ mod tests {
             .once()
             .returning(|_, _| {
                 Ok(vec![
-                    (1, Spending::new(300, 200)),
-                    (2, Spending::new(0, 50)),
+                    (1, Spending::new(300, 150, 50)),
+                    (2, Spending::new(0, 50, 0)),
                 ])
             });
 
@@ -645,7 +648,8 @@ mod tests {
             .expect("monthly query should succeed");
 
         assert_eq!(records[0].actual_spend, 500);
-        assert_eq!(records[0].accessories_spend, 200);
+        assert_eq!(records[0].accessories_spend, 150);
+        assert_eq!(records[0].decoders_spend, 50);
         assert_eq!(records[0].remaining(), base - 500);
         assert_eq!(records[0].rollover_out, base - 500);
         assert_eq!(records[1].rollover_in, base - 500);
@@ -655,15 +659,16 @@ mod tests {
     }
 
     #[test]
-    fn accessories_are_part_of_the_chart_and_the_heatmap() {
+    fn accessories_and_decoders_are_part_of_the_chart_and_the_heatmap() {
         let spending = [
-            (2026, 1, Spending::new(100, 40)),
-            (2026, 3, Spending::new(0, 60)),
+            (2026, 1, Spending::new(100, 40, 0)),
+            (2026, 3, Spending::new(0, 35, 25)),
         ];
 
         let points = build_monthly_spending_points(Currency::EUR, 2026, &spending, None);
         assert_eq!((points[0].amount, points[0].accessories_amount), (140, 40));
-        assert_eq!((points[2].amount, points[2].accessories_amount), (60, 60));
+        assert_eq!((points[2].amount, points[2].accessories_amount), (60, 35));
+        assert_eq!(points[2].decoders_amount, 25);
 
         let quarters = build_quarterly_activity_points(2026, 2026, &spending);
         assert_eq!(quarters[0].amount, 200);
@@ -789,7 +794,7 @@ mod tests {
         mock_spending
             .expect_get_monthly_spending()
             .once()
-            .returning(|_, _| Ok(vec![(1, Spending::new(60_000, 0))]));
+            .returning(|_, _| Ok(vec![(1, Spending::new(60_000, 0, 0))]));
 
         let mut mock_extra = MockBudgetRepository::new();
         mock_extra
@@ -884,7 +889,7 @@ mod tests {
             .once()
             .returning(move |year, _| {
                 assert_eq!(year, requested_year);
-                Ok(vec![(1, Spending::new(4_000, 0))])
+                Ok(vec![(1, Spending::new(4_000, 0, 0))])
             });
 
         let mut mock_requested_year_extra = MockBudgetRepository::new();
@@ -910,7 +915,7 @@ mod tests {
             .once()
             .returning(move |year, _| {
                 assert_eq!(year, current_year);
-                Ok(vec![(1, Spending::new(2_500, 0))])
+                Ok(vec![(1, Spending::new(2_500, 0, 0))])
             });
 
         let mut mock_current_year_extra = MockBudgetRepository::new();
@@ -971,6 +976,7 @@ mod tests {
                 base_budget: 1000,
                 actual_spend: 400,
                 accessories_spend: 0,
+                decoders_spend: 0,
                 rollover_in: 100,
                 extra_budget: 0,
                 year: 2026,
@@ -1043,9 +1049,9 @@ mod tests {
             // 2024 Q2: 500        -> 50%
             // 2025 Q1: 2000 (Max) -> 100% (Independent of 2024)
             let spending = vec![
-                (2024, 1, Spending::new(1000, 0)), // Q1
-                (2024, 4, Spending::new(500, 0)),  // Q2
-                (2025, 2, Spending::new(2000, 0)), // Q1
+                (2024, 1, Spending::new(1000, 0, 0)), // Q1
+                (2024, 4, Spending::new(500, 0, 0)),  // Q2
+                (2025, 2, Spending::new(2000, 0, 0)), // Q1
             ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
@@ -1077,8 +1083,8 @@ mod tests {
 
             // Spending in 2024 should be ignored
             let spending = vec![
-                (2024, 1, Spending::new(1000, 0)),
-                (2025, 1, Spending::new(500, 0)),
+                (2024, 1, Spending::new(1000, 0, 0)),
+                (2025, 1, Spending::new(500, 0, 0)),
             ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
@@ -1109,9 +1115,9 @@ mod tests {
             let start_year = 2026;
             let current_year = 2026;
             let spending = vec![
-                (2026, 1, Spending::new(100, 0)),
-                (2026, 2, Spending::new(200, 0)),
-                (2026, 3, Spending::new(300, 0)),
+                (2026, 1, Spending::new(100, 0, 0)),
+                (2026, 2, Spending::new(200, 0, 0)),
+                (2026, 3, Spending::new(300, 0, 0)),
             ];
 
             let result = build_quarterly_activity_points(start_year, current_year, &spending);
@@ -1136,6 +1142,7 @@ mod tests {
                 rollover_in: 200,
                 actual_spend,
                 accessories_spend: 0,
+                decoders_spend: 0,
                 rollover_out: 1300, // (1000 + 500 + 200) - 400
                 status: MonthStatus::InProgress,
                 currency: Currency::USD,
@@ -1148,7 +1155,7 @@ mod tests {
             let current_year = 2026;
 
             // Data in all_spending that SHOULD BE IGNORED
-            let all_spending = vec![(2026, 1, Spending::new(5000, 0))];
+            let all_spending = vec![(2026, 1, Spending::new(5000, 0, 0))];
 
             // Data in records that SHOULD BE USED
             let records = vec![
@@ -1178,9 +1185,9 @@ mod tests {
             let current_year = 2026;
 
             let all_spending = vec![
-                (2025, 1, Spending::new(9999, 0)),  // Wrong year, should be ignored
-                (2026, 2, Spending::new(1200, 0)),  // Correct year, Feb
-                (2026, 12, Spending::new(3000, 0)), // Correct year, Dec
+                (2025, 1, Spending::new(9999, 0, 0)), // Wrong year, should be ignored
+                (2026, 2, Spending::new(1200, 0, 0)), // Correct year, Feb
+                (2026, 12, Spending::new(3000, 0, 0)), // Correct year, Dec
             ];
 
             let result = build_monthly_spending_points(
@@ -1201,9 +1208,9 @@ mod tests {
             let current_year = 2026;
 
             let all_spending = vec![
-                (2026, 0, Spending::new(100, 0)),  // Invalid
-                (2026, 13, Spending::new(200, 0)), // Invalid
-                (2026, 1, Spending::new(500, 0)),  // Valid January
+                (2026, 0, Spending::new(100, 0, 0)),  // Invalid
+                (2026, 13, Spending::new(200, 0, 0)), // Invalid
+                (2026, 1, Spending::new(500, 0, 0)),  // Valid January
             ];
 
             let result = build_monthly_spending_points(currency, current_year, &all_spending, None);

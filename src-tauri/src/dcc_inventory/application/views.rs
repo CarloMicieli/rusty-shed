@@ -1,5 +1,5 @@
 // Re-export view types from domain layer
 pub use crate::dcc_inventory::domain::{
-    CheckDuplicateAddressResult, DecoderView, DigitalRollingStockView, DigitalSummary,
-    InstallableRollingStockView,
+    CheckDuplicateAddressResult, DecoderPurchaseView, DecoderStockView, DecoderView,
+    DigitalRollingStockView, DigitalSummary, InstallableRollingStockView,
 };

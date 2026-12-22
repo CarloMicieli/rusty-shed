@@ -165,7 +165,7 @@ pub async fn remove_extra_budget(
 /// that have at least one purchase in the given `currency`.  Months with no spending are omitted.
 ///
 /// Accessories are the track and scenery purchases. Their price is the total paid for the
-/// purchase, whatever its quantity.
+/// purchase, whatever its quantity. Decoders are bought at a price for each unit.
 ///
 /// Prefer this over calling [`get_monthly_spending`] in a loop when multiple years of data
 /// are needed at once (e.g., the 5-year heatmap in the budget dashboard).
@@ -180,19 +180,24 @@ pub async fn get_multi_year_monthly_spending(
             SELECT pi.purchase_date,
                    pi.purchased_price_currency AS currency,
                    pi.purchased_price_amount AS models,
-                   0 AS accessories
+                   0 AS accessories,
+                   0 AS decoders
             FROM collection_items ci
             JOIN purchase_infos pi ON ci.id = pi.collection_item_id
             UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount FROM track_purchases
+            SELECT purchase_date, price_currency, 0, price_amount, 0 FROM track_purchases
             UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount FROM scenery_purchases
+            SELECT purchase_date, price_currency, 0, price_amount, 0 FROM scenery_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, 0, 0, quantity * unit_price_amount
+            FROM decoder_purchases
         )
         SELECT
             CAST(strftime('%Y', purchase_date) AS INTEGER) AS year,
             CAST(strftime('%m', purchase_date) AS INTEGER) AS month,
             COALESCE(SUM(models), 0) AS models,
-            SUM(accessories) AS accessories
+            SUM(accessories) AS accessories,
+            SUM(decoders) AS decoders
         FROM purchases
         WHERE CAST(strftime('%Y', purchase_date) AS INTEGER) BETWEEN ?1 AND ?2
             AND currency = ?3
@@ -200,7 +205,7 @@ pub async fn get_multi_year_monthly_spending(
         ORDER BY year ASC, month ASC
     "#;
 
-    let rows: Vec<(i32, i32, i64, i64)> = sqlx::query_as(sql)
+    let rows: Vec<(i32, i32, i64, i64, i64)> = sqlx::query_as(sql)
         .bind(start_year)
         .bind(end_year)
         .bind(currency)
@@ -209,7 +214,9 @@ pub async fn get_multi_year_monthly_spending(
 
     Ok(rows
         .into_iter()
-        .map(|(year, month, models, accessories)| (year, month, Spending::new(models, accessories)))
+        .map(|(year, month, models, accessories, decoders)| {
+            (year, month, Spending::new(models, accessories, decoders))
+        })
         .collect())
 }
 
@@ -231,7 +238,8 @@ pub async fn get_monthly_spending(
 /// Get quarterly spending broken down by category.
 /// Returns list of (quarter, category, total_amount) tuples for a given year.
 ///
-/// Track and scenery purchases are reported under the `ACCESSORIES` category.
+/// Track and scenery purchases are reported under the `ACCESSORIES` category, and decoder
+/// purchases under `DECODERS`.
 pub async fn get_quarterly_spending_by_category(
     executor: &mut SqliteConnection,
     year: i32,
@@ -250,6 +258,9 @@ pub async fn get_quarterly_spending_by_category(
             SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM track_purchases
             UNION ALL
             SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM scenery_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, quantity * unit_price_amount, 'DECODERS'
+            FROM decoder_purchases
         )
         SELECT
             (CAST(strftime('%m', purchase_date) AS INTEGER) + 2) / 3 AS quarter,
@@ -443,8 +454,8 @@ mod tests {
         assert_eq!(
             eur_rows,
             vec![
-                (2024, 1, Spending::new(5000, 0)),
-                (2025, 12, Spending::new(17_500, 0))
+                (2024, 1, Spending::new(5000, 0, 0)),
+                (2025, 12, Spending::new(17_500, 0, 0))
             ]
         );
 
@@ -886,13 +897,13 @@ mod tests {
             get_monthly_spending(&mut conn, 2025, "EUR")
                 .await
                 .expect("query should succeed"),
-            vec![(12, Spending::new(17_500, 1_350))]
+            vec![(12, Spending::new(17_500, 1_350, 0))]
         );
         assert_eq!(
             get_monthly_spending(&mut conn, 2025, "USD")
                 .await
                 .expect("query should succeed"),
-            vec![(12, Spending::new(0, 15_000))]
+            vec![(12, Spending::new(0, 15_000, 0))]
         );
         assert_eq!(
             get_quarterly_spending_by_category(&mut conn, 2025, "EUR")
@@ -927,9 +938,9 @@ mod tests {
                 .await
                 .expect("query should succeed"),
             vec![
-                (1, Spending::new(0, 30)),
-                (2, Spending::new(0, 300)),
-                (12, Spending::new(0, 1_000)),
+                (1, Spending::new(0, 30, 0)),
+                (2, Spending::new(0, 300, 0)),
+                (12, Spending::new(0, 1_000, 0)),
             ]
         );
         assert_eq!(
@@ -937,10 +948,56 @@ mod tests {
                 .await
                 .expect("query should succeed"),
             vec![
-                (2024, 12, Spending::new(0, 1)),
-                (2025, 1, Spending::new(0, 30)),
-                (2025, 2, Spending::new(0, 300)),
-                (2025, 12, Spending::new(0, 1_000)),
+                (2024, 12, Spending::new(0, 1, 0)),
+                (2025, 1, Spending::new(0, 30, 0)),
+                (2025, 2, Spending::new(0, 300, 0)),
+                (2025, 12, Spending::new(0, 1_000, 0)),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
+    async fn decoders_cost_their_unit_price_for_each_unit(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        sqlx::query(
+            "INSERT INTO decoder_purchases \
+             (id, decoder_id, quantity, unit_price_amount, price_currency, purchase_date) \
+             VALUES ('1', 'trn:decoder:acme:d-100', 3, 2500, 'EUR', '2025-02-28'), \
+                    ('2', 'trn:decoder:acme:d-100', 1, 3000, 'EUR', '2025-05-01'), \
+                    ('3', 'trn:decoder:acme:d-100', 2, 9000, 'USD', '2025-05-01')",
+        )
+        .execute(&mut *conn)
+        .await
+        .expect("seed purchases");
+        let expected = vec![
+            (2, Spending::new(0, 0, 7_500)),
+            (5, Spending::new(0, 0, 3_000)),
+        ];
+
+        // Installing decoders, or taking them out, costs nothing
+        for installed in ["1", "0"] {
+            sqlx::query("UPDATE owned_rolling_stocks SET decoder_from_stock = ?1")
+                .bind(installed)
+                .execute(&mut *conn)
+                .await
+                .expect("install or remove");
+            assert_eq!(
+                get_monthly_spending(&mut conn, 2025, "EUR")
+                    .await
+                    .expect("query should succeed"),
+                expected
+            );
+        }
+        assert_eq!(
+            get_quarterly_spending_by_category(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![
+                (1, "DECODERS".to_string(), 7_500),
+                (2, "DECODERS".to_string(), 3_000),
             ]
         );
     }

@@ -10,23 +10,26 @@ pub struct Spending {
     pub models: i64,
     /// Spent on accessories: tracks and scenery.
     pub accessories: i64,
+    /// Spent on decoders.
+    pub decoders: i64,
 }
 
 impl Spending {
-    pub const fn new(models: i64, accessories: i64) -> Self {
+    pub const fn new(models: i64, accessories: i64, decoders: i64) -> Self {
         Self {
             models,
             accessories,
+            decoders,
         }
     }
 
     /// The amount that counts against the budget.
     pub const fn total(&self) -> i64 {
-        self.models + self.accessories
+        self.models + self.accessories + self.decoders
     }
 }
 
-/// What a purchase was for: one of the railway model categories, or accessories.
+/// What a purchase was for: one of the railway model categories, accessories or decoders.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Display, Serialize, Deserialize, specta::Type,
 )]
@@ -42,6 +45,7 @@ pub enum SpendingCategory {
     Railcars,
     /// Tracks and scenery, which are not railway models.
     Accessories,
+    Decoders,
 }
 
 impl From<Category> for SpendingCategory {
@@ -62,10 +66,11 @@ impl FromStr for SpendingCategory {
     type Err = <Category as FromStr>::Err;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        if value == "ACCESSORIES" {
-            return Ok(Self::Accessories);
+        match value {
+            "ACCESSORIES" => Ok(Self::Accessories),
+            "DECODERS" => Ok(Self::Decoders),
+            _ => Category::from_str(value).map(Self::from),
         }
-        Category::from_str(value).map(Self::from)
     }
 }
 
@@ -75,8 +80,8 @@ mod tests {
     use rstest::rstest;
 
     #[test]
-    fn total_adds_models_and_accessories() {
-        assert_eq!(Spending::new(1_000, 250).total(), 1_250);
+    fn total_adds_models_accessories_and_decoders() {
+        assert_eq!(Spending::new(1_000, 250, 30).total(), 1_280);
         assert_eq!(Spending::default().total(), 0);
     }
 
@@ -101,10 +106,14 @@ mod tests {
     }
 
     #[test]
-    fn parses_accessories_and_rejects_unknown_codes() {
+    fn parses_the_other_categories_and_rejects_unknown_codes() {
         assert_eq!(
             SpendingCategory::from_str("ACCESSORIES").expect("known category"),
             SpendingCategory::Accessories
+        );
+        assert_eq!(
+            SpendingCategory::from_str("DECODERS").expect("known category"),
+            SpendingCategory::Decoders
         );
         assert!(SpendingCategory::from_str("UNKNOWN").is_err());
     }

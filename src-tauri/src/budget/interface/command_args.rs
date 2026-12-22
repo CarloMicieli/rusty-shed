@@ -120,10 +120,12 @@ pub struct MonthlyBudgetRecordDto {
     pub month: Month,
     pub base_budget: i64,
     pub extra_budget: i64,
-    /// Sum of purchases this month, accessories included
+    /// Sum of purchases this month, accessories and decoders included
     pub actual_spend: i64,
     /// The part of `actual_spend` that went on accessories
     pub accessories_spend: i64,
+    /// The part of `actual_spend` that went on decoders
+    pub decoders_spend: i64,
     pub rollover_in: i64,
     pub rollover_out: i64,
     pub available: i64,
@@ -202,10 +204,12 @@ impl From<crate::budget::domain::dashboard::SpendingLevel> for SpendingLevel {
 #[serde(rename_all = "camelCase")]
 pub struct MonthlySpendingPoint {
     pub month: u8,
-    /// Everything spent in the month, accessories included
+    /// Everything spent in the month, accessories and decoders included
     pub amount: i64,
     /// The part of `amount` that went on accessories
     pub accessories_amount: i64,
+    /// The part of `amount` that went on decoders
+    pub decoders_amount: i64,
     pub currency: Currency,
 }
 

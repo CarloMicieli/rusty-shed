@@ -1,3 +1,4 @@
+use super::decoder_source::takes_from_stock;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::IdProvider;
 use crate::core::domain::domain_error::DomainError;
@@ -19,7 +20,8 @@ impl NewDigitalRollingStockUseCase {
     ///
     /// # Returns
     /// - `Ok(DigitalRollingStockId)` with the created aggregate id on success.
-    /// - `Err(DomainError)` when persistence fails.
+    /// - `Err(DomainError)` when the address is taken, the decoder doesn't fit or is out of
+    ///   stock, or persistence fails.
     ///
     /// # Type Parameters
     /// - `U`: Unit-of-work type that implements `DccInventoryUowExt` and `Send`.
@@ -34,6 +36,13 @@ impl NewDigitalRollingStockUseCase {
         U: DccInventoryUowExt + Send,
         P: IdProvider<DigitalRollingStockId>,
     {
+        let from_stock = takes_from_stock(
+            unit_of_work,
+            &input.owned_rolling_stock_id,
+            &input.decoder_id,
+        )
+        .await?;
+
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
 
         let id = input
@@ -61,6 +70,7 @@ impl NewDigitalRollingStockUseCase {
             input.owned_rolling_stock_id,
             input.dcc_address,
             input.decoder_id,
+            from_stock,
         );
 
         repo.save(drs).await.map(|_| id)
@@ -89,7 +99,7 @@ mod tests {
     use crate::dcc_inventory::domain::{DccAddress, DecoderId};
     use uuid::Uuid;
 
-    use crate::dcc_inventory::application::testing::FakeUow;
+    use crate::dcc_inventory::application::testing::{FakeUow, stock_of};
 
     #[tokio::test]
     async fn it_should_create_new_digital_rolling_stock() {
@@ -109,7 +119,7 @@ mod tests {
             .withf(|drs: &DigitalRollingStock| drs.pending_events.len() == 1)
             .returning(|_| Ok(()));
 
-        let mut uow = FakeUow::new(mock);
+        let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
 
         let fixed_id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
         let id_provider = MockIdProvider::new(fixed_id.clone());
@@ -142,7 +152,7 @@ mod tests {
                 })
             });
 
-        let mut uow = FakeUow::new(mock);
+        let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
 
         let fixed_id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
         let id_provider = MockIdProvider::new(fixed_id.clone());

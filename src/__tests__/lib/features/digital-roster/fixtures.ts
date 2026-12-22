@@ -1,4 +1,9 @@
-import type { DigitalRollingStockView, InstallableRollingStockView } from '$lib/bindings';
+import type {
+  DecoderPurchaseView,
+  DecoderStockView,
+  DigitalRollingStockView,
+  InstallableRollingStockView
+} from '$lib/bindings';
 
 export function makeInstallable(
   id: string,
@@ -36,6 +41,7 @@ export function makeDigital(
       protocol: 'DCC',
       decoder_interface: 'NEM_652'
     },
+    decoder_from_stock: false,
     category: 'LOCOMOTIVE',
     railway_company_name: 'FS',
     scale: 'H0',
@@ -46,5 +52,40 @@ export function makeDigital(
     collection_item_id: `trn:collection-item:${id}`,
     railway_model_id: `trn:railway-model:${id}`,
     ...overrides
+  };
+}
+
+export function makeStock(
+  code: string,
+  available: number,
+  installed = 0,
+  decoder_interface: DecoderStockView['decoder']['decoder_interface'] = 'NEM_652'
+): DecoderStockView {
+  return {
+    decoder: {
+      id: `trn:decoder:esu:${code}`,
+      manufacturer: 'ESU',
+      product_code: code,
+      decoder_type: 'PLAIN',
+      protocol: 'DCC',
+      decoder_interface
+    },
+    available,
+    installed,
+    total: available + installed
+  };
+}
+
+/** Three decoders for €25.00 each */
+export function makePurchase(code: string): DecoderPurchaseView {
+  return {
+    id: `trn:decoder-purchase:${code}`,
+    decoder: makeStock(code, 0).decoder,
+    quantity: 3,
+    unitPrice: { amount: 2500, currency: 'EUR' },
+    total: { amount: 7500, currency: 'EUR' },
+    sellerId: 'trn:seller:shop',
+    sellerName: 'Train Shop',
+    purchaseDate: '2026-03-01'
   };
 }

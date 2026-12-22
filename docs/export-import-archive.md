@@ -111,7 +111,8 @@ The relevant entity groups are:
 - `formationCategories` and `trainFormations`: formation categories and composition.
 - `wishlists` and nested `items`: wishlist names and desired models. An item has the estimated price as `desiredPrice` and, when any was recorded, the prices asked by sellers as `trackedPrices`, each with its `sellerId`, `price` and `observedOn` date. The sellers they refer to are always included in the archive.
 - `decoders`: decoder hardware catalogue records.
-- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock.
+- `decoderPurchases`: the decoders bought, with their quantity, price for each unit, seller and date. Exported with the DCC roster. Optional: archives made before it existed still import.
+- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock. Here and in `ownedRollingStocks`, `decoderFromStock` is `true` when the decoder is one of those in `decoderPurchases`; without it, the decoder does not count as stock.
 
 ### Common record rules
 

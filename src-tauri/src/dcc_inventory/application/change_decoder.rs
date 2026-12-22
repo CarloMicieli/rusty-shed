@@ -1,3 +1,5 @@
+use super::decoder_source::takes_from_stock;
+use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::domain_error::DomainError;
 use crate::dcc_inventory::domain::{DccInventoryUowExt, DecoderId, DigitalRollingStockId};
 
@@ -13,7 +15,8 @@ impl ChangeDecoderUseCase {
     ///
     /// # Returns
     /// - `Ok(())` when the change is persisted successfully.
-    /// - `Err(DomainError)` when the target cannot be found or a repository error occurs.
+    /// - `Err(DomainError)` when the target cannot be found the decoder doesn't fit or is
+    ///   out of stock, or a repository error occurs.
     ///
     /// # Type Parameters
     /// - `U`: Unit-of-work type that implements `DccInventoryUowExt` and `Send`.
@@ -25,6 +28,10 @@ impl ChangeDecoderUseCase {
     where
         U: DccInventoryUowExt + Send,
     {
+        let vehicle_id = OwnedRollingStockId::try_from(input.id.as_ref())
+            .map_err(DomainError::invalid_identifier)?;
+        let from_stock = takes_from_stock(unit_of_work, &vehicle_id, &input.decoder_id).await?;
+
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
 
         let maybe = repo.find_by_id(&input.id).await?;
@@ -34,7 +41,7 @@ impl ChangeDecoderUseCase {
             identifier: input.id.to_string(),
         })?;
 
-        drs.change_decoder(input.decoder_id);
+        drs.change_decoder(input.decoder_id, from_stock);
 
         repo.save(drs).await
     }
@@ -58,7 +65,7 @@ mod tests {
     use crate::dcc_inventory::domain::{DigitalRollingStock, DigitalRollingStockId};
     use uuid::Uuid;
 
-    use crate::dcc_inventory::application::testing::FakeUow;
+    use crate::dcc_inventory::application::testing::{FakeUow, stock_of};
 
     #[tokio::test]
     async fn it_should_change_decoder_and_emit_event() {
@@ -86,7 +93,7 @@ mod tests {
             })
             .returning(|_| Ok(()));
 
-        let mut uow = FakeUow::new(mock);
+        let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
 
         let input = ChangeDecoderInput {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
@@ -99,12 +106,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn it_should_refuse_a_decoder_that_is_out_of_stock() {
+        let mut uow =
+            FakeUow::new(MockDigitalRollingStockRepository::new()).with_stock(stock_of(0));
+
+        let input = ChangeDecoderInput {
+            id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
+            decoder_id: DecoderId::try_from("trn:decoder:new:d-1").unwrap(),
+        };
+
+        let res = ChangeDecoderUseCase::execute(&mut uow, input).await;
+        assert!(matches!(res, Err(DomainError::Conflict { .. })));
+    }
+
+    #[tokio::test]
     async fn it_should_return_not_found_when_target_missing() {
         let mut mock = MockDigitalRollingStockRepository::new();
 
         mock.expect_find_by_id().times(1).returning(|_| Ok(None));
 
-        let mut uow = FakeUow::new(mock);
+        let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
 
         let input = ChangeDecoderInput {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),

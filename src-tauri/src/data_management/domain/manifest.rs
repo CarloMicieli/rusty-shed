@@ -61,6 +61,8 @@ pub struct DataContainerDto {
     pub wishlists: Vec<WishlistRecord>,
     #[serde(default)]
     pub decoders: Vec<DecoderRecord>,
+    #[serde(rename = "decoderPurchases", default)]
+    pub decoder_purchases: Vec<DecoderPurchaseRecord>,
     #[serde(rename = "digitalRollingStocks", default)]
     pub digital_rolling_stocks: Vec<DigitalRollingStockRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -91,6 +93,7 @@ impl DataContainerDto {
             train_formations: self.train_formations.len() as u32,
             wishlists: self.wishlists.len() as u32,
             decoders: self.decoders.len() as u32,
+            decoder_purchases: self.decoder_purchases.len() as u32,
             digital_rolling_stocks: self.digital_rolling_stocks.len() as u32,
             budget: self.budget.iter().count() as u32,
             extra_budgets: self.extra_budgets.len() as u32,
@@ -382,6 +385,9 @@ pub struct OwnedRollingStockRecord {
     pub dcc_address: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installed_decoder_id: Option<String>,
+    /// Whether the decoder was taken from the stock
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub decoder_from_stock: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_coupler_id: Option<String>,
 }
@@ -737,6 +743,20 @@ pub struct DecoderRecord {
     pub decoder_interface: String,
 }
 
+/// A purchase of one or more decoders of the same type.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DecoderPurchaseRecord {
+    pub id: String,
+    pub decoder_id: String,
+    pub quantity: i64,
+    /// Amount paid for each unit
+    pub unit_price: MoneyRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller_id: Option<String>,
+    pub purchase_date: String,
+}
+
 /// A digital roster entry linking a collection item to its DCC address and decoder.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -748,6 +768,9 @@ pub struct DigitalRollingStockRecord {
     pub dcc_address: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decoder_id: Option<String>,
+    /// Whether the decoder was taken from the stock
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub decoder_from_stock: bool,
 }
 
 /// A price a seller asked for the model of a wishlist item.

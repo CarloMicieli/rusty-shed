@@ -8,7 +8,10 @@ export interface PurchaseRow {
   /** ISO date */
   date: string;
   sellerName?: string | null;
+  /** The total paid */
   price: MonetaryAmount;
+  /** The price of each unit, when it is known */
+  unitPrice?: MonetaryAmount;
 }
 
 /** What was spent, one total for each currency */
