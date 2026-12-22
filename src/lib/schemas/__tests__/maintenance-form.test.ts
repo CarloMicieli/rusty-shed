@@ -55,7 +55,9 @@ describe('maintenanceSchema', () => {
       maintenanceType: null,
       notes: '',
       initialCondition: '',
-      nextMaintenanceDate: null
+      nextMaintenanceDate: null,
+      spareProductId: '',
+      sparePieces: null
     });
   });
 

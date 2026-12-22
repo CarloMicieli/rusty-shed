@@ -4,8 +4,8 @@ use crate::data_management::domain::{
     DigitalRollingStockRecord, DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord,
     LiveryRecord, MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord,
     PrototypeRecord, RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord,
-    SceneryProductRecord, SellerRecord, TrackInventoryRecord, TrackProductRecord,
-    TrainFormationRecord, WishlistRecord,
+    SceneryProductRecord, SellerRecord, SpareProductRecord, TrackInventoryRecord,
+    TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use crate::data_management::domain::{DataContainerDto, DataManagementError};
 use sqlx::SqlitePool;
@@ -329,6 +329,31 @@ impl DuplicateChecker {
             .bind(&product.id)
             .bind(&product.manufacturer_id)
             .bind(&product.product_code)
+            .fetch_one(&self.pool)
+            .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(product.id.clone());
+        }
+        Ok(result)
+    }
+
+    /// Check for spare products already present, by id or by manufacturer and name.
+    pub async fn check_spare_products(
+        &self,
+        products: &[SpareProductRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for product in products {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM spare_products \
+                 WHERE id = ?1 OR (manufacturer_id = ?2 AND name = ?3))",
+            )
+            .bind(&product.id)
+            .bind(&product.manufacturer_id)
+            .bind(&product.name)
             .fetch_one(&self.pool)
             .await?;
             let ids = match exists {

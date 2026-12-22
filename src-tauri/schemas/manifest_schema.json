@@ -87,6 +87,11 @@
           "items": { "$ref": "#/$defs/SceneryInventory" },
           "default": []
         },
+        "spareProducts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SpareProduct" },
+          "default": []
+        },
         "magazineSeries": {
           "type": "array",
           "items": { "$ref": "#/$defs/MagazineSeries" },
@@ -446,6 +451,21 @@
       "type": "string",
       "pattern": "^trn:scenery-purchase:[^\\s]+$",
       "description": "Scenery purchase TRN in the form trn:scenery-purchase:{uuid}"
+    },
+    "SpareProductId": {
+      "type": "string",
+      "pattern": "^trn:spare-product:[^\\s]+$",
+      "description": "Spare product TRN in the form trn:spare-product:{uuid}"
+    },
+    "SparePurchaseId": {
+      "type": "string",
+      "pattern": "^trn:spare-purchase:[^\\s]+$",
+      "description": "Spare part purchase TRN in the form trn:spare-purchase:{uuid}"
+    },
+    "SpareMovementId": {
+      "type": "string",
+      "pattern": "^trn:spare-movement:[^\\s]+$",
+      "description": "Spare part stock movement TRN in the form trn:spare-movement:{uuid}"
     },
     "RollingStockId": {
       "type": "string",
@@ -888,7 +908,14 @@
         },
         "type": {
           "type": "string",
-          "enum": ["cleaning", "lubrication", "repair", "modification", "inspection"],
+          "enum": [
+            "cleaning",
+            "lubrication",
+            "repair",
+            "couplerReplacement",
+            "modification",
+            "inspection"
+          ],
           "description": "Type of maintenance activity recorded"
         },
         "description": {
@@ -1319,6 +1346,117 @@
           "format": "date",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "description": "Date of the purchase in YYYY-MM-DD format"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SpareProduct": {
+      "type": "object",
+      "required": ["id", "name", "manufacturerId", "partType", "packageSize"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SpareProductId",
+          "description": "Unique identifier for the spare product"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the product, unique for each manufacturer whatever its case"
+        },
+        "manufacturerId": {
+          "$ref": "#/$defs/ManufacturerId",
+          "description": "References manufacturers[].id"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional description of the product"
+        },
+        "partType": {
+          "type": "string",
+          "enum": ["COUPLERS"],
+          "description": "What the parts are, which tells the services that use them"
+        },
+        "packageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Pieces in one package"
+        },
+        "purchases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SparePurchase" },
+          "default": [],
+          "description": "Purchases of the product; each adds quantity x packageSize pieces"
+        },
+        "consumptions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SpareConsumption" },
+          "default": [],
+          "description": "Pieces used by services; they cannot exceed the pieces bought"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SparePurchase": {
+      "type": "object",
+      "required": ["id", "quantity", "packageSize", "unitPrice", "purchaseDate"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SparePurchaseId",
+          "description": "Unique identifier for the purchase"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Number of packages"
+        },
+        "packageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Pieces in one package when it was bought"
+        },
+        "unitPrice": {
+          "$ref": "#/$defs/Money",
+          "properties": { "amount": { "minimum": 1 } },
+          "description": "Price of one package"
+        },
+        "sellerId": {
+          "$ref": "#/$defs/SellerId",
+          "description": "References sellers[].id"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of the purchase in YYYY-MM-DD format"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SpareConsumption": {
+      "type": "object",
+      "required": ["id", "quantity", "date"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SpareMovementId",
+          "description": "Unique identifier for the stock movement"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of pieces"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of the service in YYYY-MM-DD format"
+        },
+        "maintenanceEventId": {
+          "$ref": "#/$defs/MaintenanceEventId",
+          "description": "References maintenanceCards[].events[].id; absent once the service is gone"
         }
       },
       "additionalProperties": false

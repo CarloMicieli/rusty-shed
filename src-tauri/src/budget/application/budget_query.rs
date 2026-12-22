@@ -252,6 +252,7 @@ fn build_monthly_budget_records(
             actual_spend,
             accessories_spend: spending.accessories,
             decoders_spend: spending.decoders,
+            spare_parts_spend: spending.spare_parts,
             rollover_in: rollover,
             rollover_out,
             status,
@@ -290,10 +291,14 @@ fn build_monthly_spending_points(
     if let Some(records) = current_year_records {
         for record in records {
             monthly_totals[(record.month - 1) as usize] = Spending::new(
-                record.actual_spend - record.accessories_spend - record.decoders_spend,
+                record.actual_spend
+                    - record.accessories_spend
+                    - record.decoders_spend
+                    - record.spare_parts_spend,
                 record.accessories_spend,
                 record.decoders_spend,
-            );
+            )
+            .with_spare_parts(record.spare_parts_spend);
         }
     } else {
         for &(year, month, spending) in all_spending {
@@ -315,6 +320,7 @@ fn build_monthly_spending_points(
             amount: spending.total(),
             accessories_amount: spending.accessories,
             decoders_amount: spending.decoders,
+            spare_parts_amount: spending.spare_parts,
             currency,
         })
         .collect()
@@ -632,7 +638,7 @@ mod tests {
             .once()
             .returning(|_, _| {
                 Ok(vec![
-                    (1, Spending::new(300, 150, 50)),
+                    (1, Spending::new(250, 150, 50).with_spare_parts(50)),
                     (2, Spending::new(0, 50, 0)),
                 ])
             });
@@ -650,6 +656,7 @@ mod tests {
         assert_eq!(records[0].actual_spend, 500);
         assert_eq!(records[0].accessories_spend, 150);
         assert_eq!(records[0].decoders_spend, 50);
+        assert_eq!(records[0].spare_parts_spend, 50);
         assert_eq!(records[0].remaining(), base - 500);
         assert_eq!(records[0].rollover_out, base - 500);
         assert_eq!(records[1].rollover_in, base - 500);
@@ -977,6 +984,7 @@ mod tests {
                 actual_spend: 400,
                 accessories_spend: 0,
                 decoders_spend: 0,
+                spare_parts_spend: 0,
                 rollover_in: 100,
                 extra_budget: 0,
                 year: 2026,
@@ -1143,6 +1151,7 @@ mod tests {
                 actual_spend,
                 accessories_spend: 0,
                 decoders_spend: 0,
+                spare_parts_spend: 0,
                 rollover_out: 1300, // (1000 + 500 + 200) - 400
                 status: MonthStatus::InProgress,
                 currency: Currency::USD,

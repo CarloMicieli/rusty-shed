@@ -47,6 +47,7 @@ use crate::data_management::interface::export_handlers as export_command_handler
 use crate::data_management::interface::import_handlers as import_command_handlers;
 use crate::dcc_inventory::interface::command_handlers as dcc_inventory_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
+use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
 use crate::media::interface::product_image_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
@@ -234,6 +235,15 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             maintenance_command_handlers::add_maintenance_event,
             maintenance_command_handlers::add_maintenance_card,
             maintenance_command_handlers::delete_maintenance_event,
+            maintenance_command_handlers::log_maintenance,
+            spare_parts_command_handlers::create_spare_product,
+            spare_parts_command_handlers::update_spare_product,
+            spare_parts_command_handlers::delete_spare_product,
+            spare_parts_command_handlers::add_spare_purchase,
+            spare_parts_command_handlers::update_spare_purchase,
+            spare_parts_command_handlers::delete_spare_purchase,
+            spare_parts_command_handlers::get_spare_products,
+            spare_parts_command_handlers::get_spare_product_history,
             sellers_command_handlers::get_sellers,
             sellers_command_handlers::get_seller_by_id,
             sellers_command_handlers::create_seller,

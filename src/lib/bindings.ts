@@ -269,6 +269,35 @@ export const commands = {
 	/** Command handler to delete a single maintenance event. */
 	deleteMaintenanceEvent: (eventId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_maintenance_event", { eventId }, options),
 	/**
+	 * Command handler to log a service of an owned rolling stock and the spare parts it used.
+	 *
+	 * A vehicle without a maintenance card gets one. Nothing is stored when any part fails.
+	 *
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The vehicle, what was done and the spare parts used.
+	 *
+	 * # Returns
+	 * The ID of the maintenance card of the vehicle.
+	 */
+	logMaintenance: (input: LogMaintenanceArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardId>("log_maintenance", { input }, options),
+	/** Create a spare product and return its id. */
+	createSpareProduct: (input: SpareProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SpareProductId>("create_spare_product", { input }, options),
+	/** Change a spare product. Past purchases keep their package size. */
+	updateSpareProduct: (input: UpdateSpareProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_spare_product", { input }, options),
+	/** Delete a spare product that was never bought nor used. */
+	deleteSpareProduct: (id: SpareProductId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_spare_product", { id }, options),
+	/** Register a purchase, adding its pieces to the stock, and return its id. */
+	addSparePurchase: (input: NewSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<SparePurchaseId>("add_spare_purchase", { input }, options),
+	/** Correct a purchase and the stock with it. */
+	updateSparePurchase: (input: UpdateSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_spare_purchase", { input }, options),
+	/** Delete a purchase and take its pieces out of the stock. */
+	deleteSparePurchase: (input: DeleteSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_spare_purchase", { input }, options),
+	/** Get every spare product with its stock. */
+	getSpareProducts: (options?: InvokeOptions) => __TAURI_INVOKE<SpareProductView_Serialize[]>("get_spare_products", undefined, options),
+	/** Get a spare product with its purchases and stock movements. */
+	getSpareProductHistory: (id: SpareProductId, options?: InvokeOptions) => __TAURI_INVOKE<SpareProductHistoryView_Serialize>("get_spare_product_history", { id }, options),
+	/**
 	 * Command handler to retrieve all sellers.
 	 *
 	 * This handler constructs the repository and query handler, executes the query
@@ -2971,6 +3000,12 @@ export type DeleteSceneryPurchaseArgs = {
 	purchaseId: SceneryPurchaseId,
 };
 
+/**  Command argument to delete a purchase. */
+export type DeleteSparePurchaseArgs = {
+	spareProductId: SpareProductId,
+	purchaseId: SparePurchaseId,
+};
+
 /**  Command argument to delete an existing track product. */
 export type DeleteTrackProductArgs = {
 	/**  Track product id to delete. */
@@ -3295,6 +3330,8 @@ export type DuplicateDetails = {
 	sceneryProducts: string[],
 	/**  Duplicate scenery inventory IDs */
 	sceneryInventories: string[],
+	/**  Duplicate spare product IDs */
+	spareProducts: string[],
 	/**  Duplicate publication IDs */
 	publications: string[],
 	/**  Duplicate train formation names */
@@ -3869,7 +3906,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems" | "wishlistPrices";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "spareProducts" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "usedSpareParts" | "formationElements" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -4189,6 +4226,31 @@ export type LocomotiveType =
  */
 "ELECTRIC_LOCOMOTIVE";
 
+/**  Command argument to log a service of a vehicle. */
+export type LogMaintenanceArgs = LogMaintenanceArgs_Serialize | LogMaintenanceArgs_Deserialize;
+
+/**  Command argument to log a service of a vehicle. */
+export type LogMaintenanceArgs_Deserialize = {
+	ownedRollingStockId: OwnedRollingStockId,
+	datePerformed: string,
+	maintenanceType?: MaintenanceType | null,
+	notes?: string | null,
+	/**  When the next service is due. */
+	nextMaintenanceDate?: string | null,
+	sparePart?: UsedSparePartArgs | null,
+};
+
+/**  Command argument to log a service of a vehicle. */
+export type LogMaintenanceArgs_Serialize = {
+	ownedRollingStockId: OwnedRollingStockId,
+	datePerformed: string,
+	maintenanceType: MaintenanceType | null,
+	notes: string | null,
+	/**  When the next service is due. */
+	nextMaintenanceDate: string | null,
+	sparePart: UsedSparePartArgs | null,
+};
+
 /**  Arguments to look up a model in the online catalogue. */
 export type LookupCatalogueModelArgs = {
 	manufacturerId: string,
@@ -4249,6 +4311,8 @@ export type MaintenanceCardEventView_Deserialize = {
 	maintenanceType?: MaintenanceType | null,
 	/**  Optional notes associated with the maintenance event. */
 	notes?: string | null,
+	/**  The spare parts the service used, if any. */
+	sparePart?: UsedSparePartView | null,
 };
 
 /**  Lightweight view representation of a maintenance event for UI consumption. */
@@ -4261,6 +4325,8 @@ export type MaintenanceCardEventView_Serialize = {
 	maintenanceType: MaintenanceType | null,
 	/**  Optional notes associated with the maintenance event. */
 	notes: string | null,
+	/**  The spare parts the service used, if any. */
+	sparePart: UsedSparePartView | null,
 };
 
 /**  Strongly-typed identifier for a maintenance card. */
@@ -4573,12 +4639,14 @@ export type MonthlyBudgetRecordDto = {
 	month: Month,
 	baseBudget: number,
 	extraBudget: number,
-	/**  Sum of purchases this month, accessories and decoders included */
+	/**  Sum of purchases this month, accessories, decoders and spare parts included */
 	actualSpend: number,
 	/**  The part of `actual_spend` that went on accessories */
 	accessoriesSpend: number,
 	/**  The part of `actual_spend` that went on decoders */
 	decodersSpend: number,
+	/**  The part of `actual_spend` that went on spare parts */
+	sparePartsSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4591,12 +4659,14 @@ export type MonthlyBudgetRecordDto = {
 /**  Monthly spending point for bar chart. */
 export type MonthlySpendingPoint = {
 	month: number,
-	/**  Everything spent in the month, accessories and decoders included */
+	/**  Everything spent in the month, accessories, decoders and spare parts included */
 	amount: number,
 	/**  The part of `amount` that went on accessories */
 	accessoriesAmount: number,
 	/**  The part of `amount` that went on decoders */
 	decodersAmount: number,
+	/**  The part of `amount` that went on spare parts */
+	sparePartsAmount: number,
 	currency: Currency,
 };
 
@@ -4633,6 +4703,12 @@ export type NewSceneryInventoryArgs_Deserialize = {
 export type NewSceneryInventoryArgs_Serialize = {
 	name: string,
 	description: string | null,
+};
+
+/**  Command argument to register a purchase. */
+export type NewSparePurchaseArgs = {
+	spareProductId: SpareProductId,
+	purchase: SparePurchaseArgs,
 };
 
 /**  Command argument to create a new track inventory */
@@ -5868,6 +5944,7 @@ export type RecordCounts = {
 	trackInventories: number,
 	sceneryProducts: number,
 	sceneryInventories: number,
+	spareProducts: number,
 	publications: number,
 	prototypes: number,
 	liveries: number,
@@ -6912,10 +6989,171 @@ export type SoldInfo_Serialize = {
 
 export type Source = "Collection" | "Wishlist";
 
-/**  What a purchase was for: one of the railway model categories, accessories or decoders. */
+/**  Strongly-typed identifier for a stock movement of a spare product: `trn:spare-movement:{uuid}`. */
+export type SpareMovementId = string;
+
+/**  Why the stock changed. */
+export type SpareMovementKind = "PURCHASE" | "MAINTENANCE";
+
+/**  A change to the stock. */
+export type SpareMovementView = SpareMovementView_Serialize | SpareMovementView_Deserialize;
+
+/**  A change to the stock. */
+export type SpareMovementView_Deserialize = {
+	id: SpareMovementId,
+	kind: SpareMovementKind,
+	/**  Pieces, negative when they left the stock. */
+	quantity: number,
+	date: string,
+	/**  The card of the vehicle the pieces were used on, while it is in the collection. */
+	maintenanceCardId?: MaintenanceCardId | null,
+};
+
+/**  A change to the stock. */
+export type SpareMovementView_Serialize = {
+	id: SpareMovementId,
+	kind: SpareMovementKind,
+	/**  Pieces, negative when they left the stock. */
+	quantity: number,
+	date: string,
+	/**  The card of the vehicle the pieces were used on, while it is in the collection. */
+	maintenanceCardId: MaintenanceCardId | null,
+};
+
+/**  What a spare product is for. */
+export type SparePartType = "COUPLERS";
+
+/**  Command argument with the attributes of a spare product. */
+export type SpareProductArgs = SpareProductArgs_Serialize | SpareProductArgs_Deserialize;
+
+/**  Command argument with the attributes of a spare product. */
+export type SpareProductArgs_Deserialize = {
+	name: string,
+	manufacturerId: ManufacturerId,
+	description?: string | null,
+	partType: SparePartType,
+	/**  Pieces in one package. */
+	packageSize: number,
+};
+
+/**  Command argument with the attributes of a spare product. */
+export type SpareProductArgs_Serialize = {
+	name: string,
+	manufacturerId: ManufacturerId,
+	description: string | null,
+	partType: SparePartType,
+	/**  Pieces in one package. */
+	packageSize: number,
+};
+
+/**  A spare product with everything bought and used, most recent first. */
+export type SpareProductHistoryView = SpareProductHistoryView_Serialize | SpareProductHistoryView_Deserialize;
+
+/**  A spare product with everything bought and used, most recent first. */
+export type SpareProductHistoryView_Deserialize = {
+	product: SpareProductView_Deserialize,
+	purchases: SparePurchaseView_Deserialize[],
+	movements: SpareMovementView_Deserialize[],
+};
+
+/**  A spare product with everything bought and used, most recent first. */
+export type SpareProductHistoryView_Serialize = {
+	product: SpareProductView_Serialize,
+	purchases: SparePurchaseView_Serialize[],
+	movements: SpareMovementView_Serialize[],
+};
+
+/**  Strongly-typed identifier for a spare product: `trn:spare-product:{uuid}`. */
+export type SpareProductId = string;
+
+/**  A spare product with the pieces available. */
+export type SpareProductView = SpareProductView_Serialize | SpareProductView_Deserialize;
+
+/**  A spare product with the pieces available. */
+export type SpareProductView_Deserialize = {
+	id: SpareProductId,
+	name: string,
+	manufacturerId: ManufacturerId,
+	manufacturerName: string,
+	description?: string | null,
+	partType: SparePartType,
+	/**  Pieces in one package. */
+	packageSize: number,
+	/**  Pieces available. */
+	stock: number,
+};
+
+/**  A spare product with the pieces available. */
+export type SpareProductView_Serialize = {
+	id: SpareProductId,
+	name: string,
+	manufacturerId: ManufacturerId,
+	manufacturerName: string,
+	description: string | null,
+	partType: SparePartType,
+	/**  Pieces in one package. */
+	packageSize: number,
+	/**  Pieces available. */
+	stock: number,
+};
+
+/**  Command argument with the content of a purchase. */
+export type SparePurchaseArgs = {
+	sellerId: SellerId,
+	/**  Number of packages. */
+	quantity: number,
+	/**  Price of one package. */
+	unitPrice: MonetaryAmount,
+	purchaseDate: string,
+};
+
+/**  Strongly-typed identifier for a purchase of a spare product: `trn:spare-purchase:{uuid}`. */
+export type SparePurchaseId = string;
+
+/**  A purchase of a spare product. */
+export type SparePurchaseView = SparePurchaseView_Serialize | SparePurchaseView_Deserialize;
+
+/**  A purchase of a spare product. */
+export type SparePurchaseView_Deserialize = {
+	id: SparePurchaseId,
+	/**  Number of packages. */
+	quantity: number,
+	/**  Pieces in one package when it was bought. */
+	packageSize: number,
+	/**  Price of one package. */
+	unitPrice: MonetaryAmount,
+	/**  The whole amount paid. */
+	totalPrice: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase of a spare product. */
+export type SparePurchaseView_Serialize = {
+	id: SparePurchaseId,
+	/**  Number of packages. */
+	quantity: number,
+	/**  Pieces in one package when it was bought. */
+	packageSize: number,
+	/**  Price of one package. */
+	unitPrice: MonetaryAmount,
+	/**  The whole amount paid. */
+	totalPrice: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**
+ *  What a purchase was for: one of the railway model categories, accessories, decoders or spare
+ *  parts.
+ */
 export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
 /**  Tracks and scenery, which are not railway models. */
-"ACCESSORIES" | "DECODERS";
+"ACCESSORIES" | "DECODERS" |
+/**  Parts used by the maintenance of the models. */
+"SPARE_PARTS";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";
@@ -7742,6 +7980,28 @@ export type UpdateSettingsInput_Serialize = {
 	catalogueBaseUrl: string | null,
 };
 
+/**  Command argument to change a spare product. */
+export type UpdateSpareProductArgs = UpdateSpareProductArgs_Serialize | UpdateSpareProductArgs_Deserialize;
+
+/**  Command argument to change a spare product. */
+export type UpdateSpareProductArgs_Deserialize = {
+	id: SpareProductId,
+	product: SpareProductArgs_Deserialize,
+};
+
+/**  Command argument to change a spare product. */
+export type UpdateSpareProductArgs_Serialize = {
+	id: SpareProductId,
+	product: SpareProductArgs_Serialize,
+};
+
+/**  Command argument to correct a purchase. */
+export type UpdateSparePurchaseArgs = {
+	spareProductId: SpareProductId,
+	purchaseId: SparePurchaseId,
+	purchase: SparePurchaseArgs,
+};
+
 /**  Command argument to update an existing track product */
 export type UpdateTrackProductArgs = UpdateTrackProductArgs_Serialize | UpdateTrackProductArgs_Deserialize;
 
@@ -7951,6 +8211,21 @@ export type UpsertTrackProductTranslationArgs_Serialize = {
 	description: string | null,
 	/**  Optional details. */
 	details: string | null,
+};
+
+/**  Command argument with the spare parts used by a service. */
+export type UsedSparePartArgs = {
+	spareProductId: SpareProductId,
+	/**  Number of pieces. */
+	quantity: number,
+};
+
+/**  The spare parts used by a service. */
+export type UsedSparePartView = {
+	spareProductId: SpareProductId,
+	name: string,
+	/**  Number of pieces. */
+	quantity: number,
 };
 
 /**  User-configurable application preferences */

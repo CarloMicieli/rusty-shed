@@ -14,6 +14,8 @@ pub async fn manufacturer_usage_count(
             ) + (
                 SELECT COUNT(*) FROM scenery_products WHERE manufacturer_id = ?1
             ) + (
+                SELECT COUNT(*) FROM spare_products WHERE manufacturer_id = ?1
+            ) + (
                 SELECT COUNT(*) FROM decoders WHERE manufacturer_id = ?1
             ) + (
                 SELECT COUNT(*) FROM coupler_types WHERE manufacturer_id = ?1
@@ -46,6 +48,8 @@ pub async fn canonical_party_usage_count(
                 SELECT COUNT(*) FROM wishlist_item_prices WHERE seller_id = ?1
             ) + (
                 SELECT COUNT(*) FROM decoder_purchases WHERE seller_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM spare_purchases WHERE seller_id = ?1
             )
         "#,
     )

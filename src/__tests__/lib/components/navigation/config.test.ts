@@ -40,7 +40,7 @@ describe('Navigation config - groups', () => {
   it('groups the sections by what the user is doing', () => {
     expect(NAVIGATION_GROUPS.map((g) => [g.id, g.items.map((i) => i.id)])).toEqual([
       ['models', ['home', 'collection', 'wishlists']],
-      ['workshop', ['maintenance', 'depot', 'digital-dcc']],
+      ['workshop', ['spare-parts', 'maintenance', 'depot', 'digital-dcc']],
       ['layout', ['accessories', 'train-formations']],
       ['library', ['publications', 'prototypes']],
       ['money', ['finance']]

@@ -4,7 +4,7 @@ use crate::data_management::application::ports::{AllDuplicates, ImportRepository
 use crate::data_management::domain::{
     CollectionItemRecord, DataContainerDto, DataManagementError, ImageFailure, ImportIssueReason,
     ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord, PurchaseRecord,
-    RailwayModelRecord, RecordCounts,
+    RailwayModelRecord, RecordCounts, SpareProductRecord,
 };
 use crate::data_management::infrastructure::ArchiveExtractor;
 use crate::data_management::infrastructure::DuplicateChecker;
@@ -16,6 +16,7 @@ use crate::data_management::infrastructure::schema_mapper::{
     schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
+use crate::maintenance::domain::SpareMovementId;
 use crate::media::domain::{ImageFormat, ModelImagePath};
 use crate::scenery_inventory::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
@@ -1392,6 +1393,184 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
+    /// Adds the spare products, and to those already here the purchases and the uses they lack.
+    async fn persist_spare_products(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        log: &mut IssueLog,
+    ) -> Result<u32, DataManagementError> {
+        let mut added = 0u32;
+
+        for product in &data.spare_products {
+            let label = log.product(&product.manufacturer_id, &product.name);
+            let local_id: Option<String> = sqlx::query_scalar(
+                "SELECT id FROM spare_products \
+                 WHERE id = ?1 OR (manufacturer_id = ?2 AND name = ?3) \
+                 ORDER BY id = ?1 DESC LIMIT 1",
+            )
+            .bind(&product.id)
+            .bind(&product.manufacturer_id)
+            .bind(&product.name)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|e| map_db_error(e, "spare product"))?;
+            let is_new = local_id.is_none();
+            let id = local_id.unwrap_or_else(|| product.id.clone());
+
+            if is_new {
+                let result = sqlx::query(
+                    "INSERT INTO spare_products \
+                     (id, name, manufacturer_id, description, part_type, package_size) \
+                     VALUES (?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&id)
+                .bind(&product.name)
+                .bind(&product.manufacturer_id)
+                .bind(&product.description)
+                .bind(&product.part_type)
+                .bind(product.package_size)
+                .execute(&mut **tx)
+                .await;
+                if !log.saved(ImportRecordType::SpareProducts, &label, result)? {
+                    continue;
+                }
+                added += 1;
+            }
+
+            Self::persist_spare_purchases(tx, product, &id, &label, log).await?;
+            Self::persist_used_spare_parts(tx, product, &id, is_new, &label, log).await?;
+        }
+
+        Ok(added)
+    }
+
+    async fn persist_spare_purchases(
+        tx: &mut Transaction<'_, Sqlite>,
+        product: &SpareProductRecord,
+        product_id: &str,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<(), DataManagementError> {
+        for purchase in &product.purchases {
+            let is_here = Self::exists_by_id(
+                tx,
+                "SELECT COUNT(1) FROM spare_purchases WHERE id = ?",
+                &purchase.id,
+            )
+            .await?;
+            if is_here {
+                continue;
+            }
+            let label = format!("{label} ({})", purchase.purchase_date);
+            let result = sqlx::query(
+                "INSERT INTO spare_purchases \
+                 (id, spare_product_id, seller_id, quantity, package_size, unit_price_amount, \
+                  price_currency, purchase_date) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&purchase.id)
+            .bind(product_id)
+            .bind(&purchase.seller_id)
+            .bind(purchase.quantity)
+            .bind(purchase.package_size)
+            .bind(purchase.unit_price.amount as i64)
+            .bind(&purchase.unit_price.currency)
+            .bind(&purchase.purchase_date)
+            .execute(&mut **tx)
+            .await;
+            if !log.saved(ImportRecordType::InventoryPurchases, &label, result)? {
+                continue;
+            }
+            sqlx::query(
+                "INSERT INTO spare_stock_movements \
+                 (id, spare_product_id, kind, quantity, movement_date, purchase_id) \
+                 VALUES (?, ?, 'PURCHASE', ?, ?, ?)",
+            )
+            .bind(SpareMovementId::default())
+            .bind(product_id)
+            .bind(purchase.quantity.saturating_mul(purchase.package_size))
+            .bind(&purchase.purchase_date)
+            .bind(&purchase.id)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| map_db_error(e, "spare parts stock"))?;
+        }
+        Ok(())
+    }
+
+    /// Takes the pieces used out of the stock, which never goes below zero.
+    async fn persist_used_spare_parts(
+        tx: &mut Transaction<'_, Sqlite>,
+        product: &SpareProductRecord,
+        product_id: &str,
+        is_new: bool,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<(), DataManagementError> {
+        const KIND: ImportRecordType = ImportRecordType::UsedSpareParts;
+
+        for used in &product.consumptions {
+            let is_here = Self::exists_by_id(
+                tx,
+                "SELECT COUNT(1) FROM spare_stock_movements WHERE id = ?",
+                &used.id,
+            )
+            .await?;
+            if is_here {
+                continue;
+            }
+            let label = format!("{label} ({})", used.date);
+
+            let mut event_id = used.maintenance_event_id.as_ref();
+            if let Some(id) = event_id
+                && !Self::exists_by_id(
+                    tx,
+                    "SELECT COUNT(1) FROM maintenance_events WHERE id = ?",
+                    id,
+                )
+                .await?
+            {
+                // Deleting a service returns its pieces: they must not be taken again
+                if !is_new {
+                    log.missing(KIND, &label, id);
+                    continue;
+                }
+                let detail = Some(id.to_string());
+                log.add(KIND, &label, ImportIssueReason::LinkRemoved, detail);
+                event_id = None;
+            }
+
+            let stock: i64 = sqlx::query_scalar(
+                "SELECT COALESCE(SUM(quantity), 0) FROM spare_stock_movements \
+                 WHERE spare_product_id = ?",
+            )
+            .bind(product_id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| map_db_error(e, "spare parts stock"))?;
+            if used.quantity > stock {
+                let detail = Some(format!("{} > {stock}", used.quantity));
+                log.add(KIND, &label, ImportIssueReason::Rejected, detail);
+                continue;
+            }
+
+            let result = sqlx::query(
+                "INSERT INTO spare_stock_movements \
+                 (id, spare_product_id, kind, quantity, movement_date, maintenance_event_id) \
+                 VALUES (?, ?, 'MAINTENANCE', ?, ?, ?)",
+            )
+            .bind(&used.id)
+            .bind(product_id)
+            .bind(-used.quantity)
+            .bind(&used.date)
+            .bind(event_id)
+            .execute(&mut **tx)
+            .await;
+            log.saved(KIND, &label, result)?;
+        }
+        Ok(())
+    }
+
     async fn persist_maintenance_cards(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
@@ -2078,6 +2257,15 @@ impl SqliteImportRepository {
             added,
         );
 
+        // After the services, which it refers to
+        let added = Self::persist_spare_products(tx, data, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.spare_products,
+            ImportRecordType::SpareProducts,
+            data.spare_products.len(),
+            added,
+        );
+
         Ok(())
     }
 
@@ -2212,6 +2400,7 @@ impl ImportRepository for SqliteImportRepository {
             track_inventory_dupes,
             scenery_product_dupes,
             scenery_inventory_dupes,
+            spare_product_dupes,
             maintenance_card_dupes,
             formation_category_dupes,
             train_formation_dupes,
@@ -2234,6 +2423,7 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_track_inventories(&data.track_inventories),
             checker.check_scenery_products(&data.scenery_products),
             checker.check_scenery_inventories(&data.scenery_inventories),
+            checker.check_spare_products(&data.spare_products),
             checker.check_maintenance_cards(&data.maintenance_cards),
             checker.check_formation_categories(&data.formation_categories),
             checker.check_train_formations(&data.train_formations),
@@ -2261,6 +2451,7 @@ impl ImportRepository for SqliteImportRepository {
             track_inventory_dupes,
             scenery_product_dupes,
             scenery_inventory_dupes,
+            spare_product_dupes,
             maintenance_card_dupes,
             publication_dupes,
             formation_category_dupes,

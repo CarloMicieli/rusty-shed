@@ -3,7 +3,9 @@ import {
   accessoriesInYear,
   decodersInYear,
   monthNames,
+  monthTotal,
   share,
+  sparePartsInYear,
   spentInYear,
   toBudgetYear,
   yearTotal
@@ -28,6 +30,7 @@ describe('budget-year', () => {
       spent: 5000,
       accessories: 0,
       decoders: 0,
+      spareParts: 0,
       budget: 125000,
       remaining: 120000
     });
@@ -64,6 +67,19 @@ describe('budget-year', () => {
     expect(accessoriesInYear(without)).toBe(50);
     expect(without.months.slice(0, 2).map(({ decoders }) => decoders)).toEqual([30, 20]);
     expect(decodersInYear(without)).toBe(50);
+  });
+
+  it('knows how much of the spending went on spare parts', () => {
+    const records = [
+      makeRecord({ month: 1, actualSpend: 4000, sparePartsSpend: 1600 }),
+      makeRecord({ month: 2, actualSpend: 800, sparePartsSpend: 800 })
+    ];
+    const withBudget = toBudgetYear(2026, makeBootstrap(makeConfig(), records), []);
+    expect(yearTotal(withBudget)).toMatchObject({ spent: 4800, accessories: 0, spareParts: 2400 });
+    expect(monthTotal(withBudget.months[0])).toMatchObject({ spent: 4000, spareParts: 1600 });
+
+    const without = toBudgetYear(2026, makeBootstrap(null, [], [100, 250], [], [], [0, 50]), []);
+    expect(sparePartsInYear(without)).toBe(50);
   });
 
   it('keeps the bars between empty and full', () => {

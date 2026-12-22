@@ -20,6 +20,24 @@ describe('MaintenanceEventTimeline', () => {
     expect(rows[1]).toHaveTextContent('Lubrication');
   });
 
+  it('shows the parts used and says that deleting returns them', async () => {
+    const sparePart = { spareProductId: 'close', name: 'Close couplers', quantity: 4 };
+    const service: MaintenanceCardEventView = {
+      id: 'couplers',
+      datePerformed: '2026-02-01',
+      maintenanceType: 'COUPLER_CHANGE',
+      notes: null,
+      sparePart
+    };
+    render(MaintenanceEventTimeline, { props: { events: [service], onDeleteEvent: vi.fn() } });
+    expect(screen.getByRole('listitem')).toHaveTextContent('Parts used: 4 × Close couplers');
+
+    await fireEvent.click(screen.getByRole('button', { name: /Coupler Change/ }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Pieces returned to stock: 4 × Close couplers'
+    );
+  });
+
   it('deletes a service only after confirming', async () => {
     const onDeleteEvent = vi.fn();
     render(MaintenanceEventTimeline, { props: { events, onDeleteEvent } });

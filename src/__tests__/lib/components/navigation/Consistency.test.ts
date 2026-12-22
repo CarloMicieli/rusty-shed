@@ -59,12 +59,13 @@ describe('User Story 4: Consistent Feature Identity', () => {
   });
 
   describe('T054: Feature Names Match Specification', () => {
-    it('all 11 features use correct updated names per specification', () => {
+    it('all 12 features use correct updated names per specification', () => {
       const expectedNames: Record<string, string> = {
         home: 'Home',
         collection: 'Collection',
         finance: 'Finance',
         wishlists: 'Wishlists',
+        'spare-parts': 'Spare parts',
         maintenance: 'Maintenance',
         depot: 'Depot',
         'digital-dcc': 'Digital (DCC)',
@@ -90,6 +91,7 @@ describe('User Story 4: Consistent Feature Identity', () => {
         collection: 'train_front',
         finance: 'wallet',
         wishlists: 'heart',
+        'spare-parts': 'bolt',
         maintenance: 'wrench',
         depot: 'warehouse',
         'digital-dcc': 'cpu',
@@ -112,8 +114,8 @@ describe('User Story 4: Consistent Feature Identity', () => {
 
   describe('T056: Configuration Consolidation', () => {
     it('NAVIGATION_ITEMS config uses correct icons per spec', () => {
-      // Verify config has all 10 items (3 primary + 7 secondary)
-      expect(NAVIGATION_ITEMS).toHaveLength(11);
+      // Verify config has all 12 items (3 primary + 9 secondary)
+      expect(NAVIGATION_ITEMS).toHaveLength(12);
 
       // Verify each item has required properties
       NAVIGATION_ITEMS.forEach((item) => {
@@ -130,8 +132,8 @@ describe('User Story 4: Consistent Feature Identity', () => {
     it('all components reference shared config (no hardcoded navigation data)', () => {
       // Verify PRIMARY_ITEMS is derived from NAVIGATION_ITEMS
       expect(PRIMARY_ITEMS).toHaveLength(3); // Exactly 3 primary items
-      expect(SECONDARY_ITEMS).toHaveLength(8); // Exactly 7 secondary items
-      expect(NAVIGATION_ITEMS).toHaveLength(11); // 3 + 7 (no duplicates)
+      expect(SECONDARY_ITEMS).toHaveLength(9); // Exactly 9 secondary items
+      expect(NAVIGATION_ITEMS).toHaveLength(12); // 3 + 9 (no duplicates)
 
       const totalFeatures = PRIMARY_ITEMS.length + SECONDARY_ITEMS.length;
       expect(totalFeatures).toBe(NAVIGATION_ITEMS.length);

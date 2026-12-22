@@ -10,6 +10,7 @@ const PART_LABELS: Record<Exclude<ImportRecordType, keyof RecordCounts>, () => s
   inventoryItems: () => m.import_record_inventory_items(),
   inventoryPurchases: () => m.import_record_inventory_purchases(),
   maintenanceEvents: () => m.import_record_maintenance_events(),
+  usedSpareParts: () => m.import_record_used_spare_parts(),
   formationElements: () => m.import_record_formation_elements(),
   wishlistItems: () => m.import_record_wishlist_items(),
   wishlistPrices: () => m.import_record_wishlist_prices()

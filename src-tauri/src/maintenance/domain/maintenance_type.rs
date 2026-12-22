@@ -1,3 +1,4 @@
+use crate::maintenance::domain::SparePartType;
 use serde::{Deserialize, Serialize};
 use strum_macros::{Display, EnumString};
 
@@ -48,6 +49,16 @@ pub enum MaintenanceType {
     /// Any maintenance task not covered by the standard categories.
     #[default]
     Other,
+}
+
+impl MaintenanceType {
+    /// The spare parts this kind of service can use, if any.
+    pub fn accepted_spare_part(&self) -> Option<SparePartType> {
+        match self {
+            Self::CouplerChange => Some(SparePartType::Couplers),
+            _ => None,
+        }
+    }
 }
 
 /// Garde validator for `MaintenanceType`.

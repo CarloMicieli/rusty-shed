@@ -60,6 +60,7 @@ fn map_monthly_budget_record_dto(
         actual_spend: record.actual_spend,
         accessories_spend: record.accessories_spend,
         decoders_spend: record.decoders_spend,
+        spare_parts_spend: record.spare_parts_spend,
         rollover_in: record.rollover_in,
         rollover_out: record.rollover_out,
         available: record.available(),
@@ -86,6 +87,7 @@ fn map_budget_dashboard_summary_dto(
                 amount: point.amount,
                 accessories_amount: point.accessories_amount,
                 decoders_amount: point.decoders_amount,
+                spare_parts_amount: point.spare_parts_amount,
                 currency: point.currency,
             })
             .collect(),
@@ -672,7 +674,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn accessories_count_in_the_dashboard_and_the_bootstrap(pool: SqlitePool) {
+    async fn accessories_and_spare_parts_count_in_the_dashboard_and_the_bootstrap(
+        pool: SqlitePool,
+    ) {
         for sql in [
             "INSERT INTO manufacturers (id, name, status) \
              VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
@@ -683,6 +687,12 @@ mod tests {
              (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
              VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 2, \
                      1500, 'EUR', date('now'))",
+            "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) \
+             VALUES ('trn:spare-product:1', 'Couplers', 'trn:manufacturer:acme', 'COUPLERS', 50)",
+            "INSERT INTO spare_purchases \
+             (id, spare_product_id, quantity, package_size, unit_price_amount, price_currency, \
+              purchase_date) \
+             VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 2, 50, 800, 'EUR', date('now'))",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -703,7 +713,12 @@ mod tests {
                 .iter()
                 .map(|p| p.accessories_amount)
                 .sum();
-            assert_eq!((spent, accessories), (1_500, 1_500));
+            let spare_parts: i64 = summary
+                .monthly_spending
+                .iter()
+                .map(|p| p.spare_parts_amount)
+                .sum();
+            assert_eq!((spent, accessories, spare_parts), (3_100, 1_500, 1_600));
         }
 
         let records = bootstrap.monthly_records.expect("records should exist");
@@ -711,8 +726,9 @@ mod tests {
             .iter()
             .find(|record| record.accessories_spend > 0)
             .expect("the month of the purchase should have accessories");
-        assert_eq!(record.actual_spend, 1_500);
-        assert_eq!(record.remaining, record.available - 1_500);
+        assert_eq!(record.spare_parts_spend, 1_600);
+        assert_eq!(record.actual_spend, 3_100);
+        assert_eq!(record.remaining, record.available - 3_100);
         assert_eq!(
             bootstrap.dashboard_summary.remaining_amount,
             Some(record.remaining)
@@ -865,6 +881,7 @@ mod tests {
             actual_spend: 300,
             accessories_spend: 0,
             decoders_spend: 0,
+            spare_parts_spend: 0,
             rollover_in: 100,
             rollover_out: 1_000,
             status: MonthStatus::InProgress,
@@ -890,6 +907,7 @@ mod tests {
             actual_spend: 0,
             accessories_spend: 0,
             decoders_spend: 0,
+            spare_parts_spend: 0,
             rollover_in: 0,
             rollover_out: 100,
             status: MonthStatus::Projected,
@@ -910,6 +928,7 @@ mod tests {
             actual_spend: 0,
             accessories_spend: 0,
             decoders_spend: 0,
+            spare_parts_spend: 0,
             rollover_in: 0,
             rollover_out: 100,
             status: MonthStatus::Projected,

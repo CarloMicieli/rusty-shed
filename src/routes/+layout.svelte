@@ -29,6 +29,7 @@
     setSceneryInventoryContext
   } from '$lib/features/scenery-inventory';
   import { PublicationsState, setPublicationsContext } from '$lib/features/publications';
+  import { SparePartsService, setSparePartsContext } from '$lib/features/spare-parts';
   import { TrackInventoryService, setTrackInventoryContext } from '$lib/features/track-inventory';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Tooltip from '$lib/components/ui/tooltip';
@@ -100,6 +101,7 @@
   setDepotContext(depotState);
   setTrackInventoryContext(trackInventoryService);
   setSceneryInventoryContext(new SceneryInventoryService());
+  setSparePartsContext(new SparePartsService());
   setPublicationsContext(new PublicationsState());
 
   type TauriAwareWindow = Window & {

@@ -36,6 +36,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   app_wishlists: () => 'Wishlists',
   app_maintenance: () => 'Maintenance',
   app_depot: () => 'Depot',
+  app_spare_parts: () => 'Spare parts',
   app_digital_dcc: () => 'Digital (DCC)',
   app_accessories: () => 'Accessories',
   app_train_formations: () => 'Train Formations',
@@ -81,7 +82,7 @@ describe('SidebarNavigation', () => {
     vi.clearAllMocks();
   });
 
-  it('renders all 11 desktop navigation entries including settings and debug', () => {
+  it('renders all 12 desktop navigation entries including settings and debug', () => {
     render(SidebarNavigation);
 
     // Check for all navigation entries rendered in the sidebar.
@@ -188,7 +189,8 @@ describe('SidebarNavigation', () => {
     render(SidebarNavigation);
 
     const workshop = screen.getByRole('list', { name: 'Workshop' });
-    expect(within(workshop).getAllByRole('link')).toHaveLength(3);
+    expect(within(workshop).getAllByRole('link')).toHaveLength(4);
+    expect(within(workshop).getByText('Spare parts')).toBeInTheDocument();
     expect(within(workshop).getByText('Maintenance')).toBeInTheDocument();
   });
 

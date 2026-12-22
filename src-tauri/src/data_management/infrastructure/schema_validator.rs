@@ -136,7 +136,12 @@ impl SchemaValidator {
             &mut errors,
         );
         Self::validate_formation_element_references(data, &owned_rolling_stock_ids, &mut errors);
-        Self::validate_scenery_references(data, &manufacturer_ids, &seller_ids, &mut errors);
+        Self::validate_scenery_and_spare_part_references(
+            data,
+            &manufacturer_ids,
+            &seller_ids,
+            &mut errors,
+        );
         Self::validate_wishlist_references(data, &seller_ids, &mut errors);
         Self::validate_decoder_purchase_references(data, &seller_ids, &mut errors);
         Self::validate_magazine_references(data, &mut errors);
@@ -355,7 +360,7 @@ impl SchemaValidator {
         }
     }
 
-    fn validate_scenery_references(
+    fn validate_scenery_and_spare_part_references(
         data: &Value,
         manufacturer_ids: &HashSet<String>,
         seller_ids: &HashSet<String>,
@@ -392,6 +397,22 @@ impl SchemaValidator {
                 let path = format!("{path}.purchases[{idx}]");
                 check(purchase, path.clone(), "sceneryId", &scenery_ids);
                 check(purchase, path, "sellerId", seller_ids);
+            }
+        }
+
+        let event_ids: HashSet<String> = records(data, "maintenanceCards")
+            .flat_map(|(_, card)| Self::extract_ids(card, "events"))
+            .collect();
+        for (product_idx, product) in records(data, "spareProducts") {
+            let path = format!("data.spareProducts[{product_idx}]");
+            check(product, path.clone(), "manufacturerId", manufacturer_ids);
+            for (idx, purchase) in records(product, "purchases") {
+                let path = format!("{path}.purchases[{idx}]");
+                check(purchase, path, "sellerId", seller_ids);
+            }
+            for (idx, consumption) in records(product, "consumptions") {
+                let path = format!("{path}.consumptions[{idx}]");
+                check(consumption, path, "maintenanceEventId", &event_ids);
             }
         }
     }
@@ -832,6 +853,41 @@ mod tests {
             [
                 "data.decoderPurchases[1].decoderId",
                 "data.decoderPurchases[1].sellerId",
+            ]
+        );
+    }
+
+    #[test]
+    fn test_validate_referential_integrity_checks_spare_parts() {
+        let manifest = json!({ "data": {
+            "manufacturers": [{ "id": "m" }],
+            "sellers": [{ "id": "s" }],
+            "maintenanceCards": [{ "id": "c", "collectionItemId": "i", "events": [{ "id": "e" }] }],
+            "collectionItems": [{ "id": "i", "railwayModelId": "r" }],
+            "railwayModels": [{ "id": "r", "manufacturerId": "m" }],
+            "spareProducts": [
+                {
+                    "manufacturerId": "m",
+                    "purchases": [{ "sellerId": "s" }, {}, { "sellerId": "missing" }],
+                    "consumptions": [
+                        { "maintenanceEventId": "e" }, {}, { "maintenanceEventId": "missing" },
+                    ],
+                },
+                { "manufacturerId": "missing" },
+            ],
+        }});
+
+        let paths: Vec<String> = SchemaValidator::validate_referential_integrity(&manifest)
+            .expect_err("expected referential integrity errors")
+            .into_iter()
+            .map(|error| error.path)
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "data.spareProducts[0].purchases[2].sellerId",
+                "data.spareProducts[0].consumptions[2].maintenanceEventId",
+                "data.spareProducts[1].manufacturerId",
             ]
         );
     }

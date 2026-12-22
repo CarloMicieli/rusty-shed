@@ -1,5 +1,5 @@
 use crate::collecting::domain::OwnedRollingStockId;
-use crate::maintenance::domain::{MaintenanceCardId, MaintenanceEventId};
+use crate::maintenance::domain::{MaintenanceCardId, MaintenanceEventId, SpareProductId};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -60,4 +60,9 @@ pub struct MaintenanceEventRow {
 
     /// Optional maintenance type stored as TEXT.
     pub maintenance_type: Option<String>,
+
+    /// The spare product used, with its name and the number of pieces.
+    pub spare_product_id: Option<SpareProductId>,
+    pub spare_product_name: Option<String>,
+    pub spare_quantity: Option<i64>,
 }

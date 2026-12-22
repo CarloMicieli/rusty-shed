@@ -190,6 +190,15 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
                 .map_err(|e| DomainError::infrastructure(e.to_string()))?
                 .rows_affected() as i64;
 
+        let spare_purchases_relinked =
+            sqlx::query("UPDATE spare_purchases SET seller_id = ?2 WHERE seller_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .rows_affected() as i64;
+
         let deleted = sqlx::query(
             r#"
             DELETE FROM sellers
@@ -215,7 +224,8 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
             + track_purchases_relinked
             + scenery_purchases_relinked
             + tracked_prices_relinked
-            + decoder_purchases_relinked)
+            + decoder_purchases_relinked
+            + spare_purchases_relinked)
     }
 }
 
@@ -286,7 +296,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sqlite_merge_port_relinks_track_scenery_and_decoder_purchases(pool: SqlitePool) {
+    async fn sqlite_merge_port_relinks_track_scenery_decoder_and_spare_purchases(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
@@ -312,6 +322,13 @@ mod tests {
              (id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, purchase_date) \
              VALUES ('trn:decoder-purchase:1', 'trn:decoder:acme:1', 1, 100, 'EUR', 'trn:seller:source', \
                      '2025-01-01')",
+            "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) \
+             VALUES ('trn:spare-product:1', 'Couplers', 'trn:manufacturer:acme', 'COUPLERS', 50)",
+            "INSERT INTO spare_purchases \
+             (id, spare_product_id, seller_id, quantity, package_size, unit_price_amount, \
+              price_currency, purchase_date) \
+             VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 'trn:seller:source', 1, 50, 800, \
+                     'EUR', '2025-01-01')",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -328,12 +345,13 @@ mod tests {
             .merge_sellers(&source, &target)
             .await
             .expect("merge should succeed");
-        assert_eq!(relinked, 3);
+        assert_eq!(relinked, 4);
 
         for sql in [
             "SELECT seller_id FROM track_purchases",
             "SELECT seller_id FROM scenery_purchases",
             "SELECT seller_id FROM decoder_purchases",
+            "SELECT seller_id FROM spare_purchases",
         ] {
             let seller: Option<String> =
                 sqlx::query_scalar(sql).fetch_one(&mut *conn).await.unwrap();

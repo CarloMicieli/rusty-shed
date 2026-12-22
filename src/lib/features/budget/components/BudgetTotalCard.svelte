@@ -44,6 +44,7 @@
       spent={total.spent}
       accessories={total.accessories}
       decoders={total.decoders}
+      spareParts={total.spareParts}
       {currency}
     />
   </div>

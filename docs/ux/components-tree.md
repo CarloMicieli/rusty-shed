@@ -261,7 +261,27 @@ inventory tabs and dialogs and the purchase history are shared, under
       _Location:_ src/lib/features/maintenance/components/MaintenanceEventTimeline.svelte  
       _Summary:_ Service history of a vehicle; deleting a service asks first.
 
-Both pages log services through the **LogMaintenanceDrawer** of the root layout.
+Both pages log services through the **LogMaintenanceDrawer** of the root layout. A coupler replacement can say which spare parts it used.
+
+---
+
+## Spare Parts (`src/routes/spare-parts/+page.svelte`)
+
+### Hierarchy
+
+- **Spare Parts Page**
+  - **Location:** src/routes/spare-parts/+page.svelte
+  - **Summary:** Lists the spare parts with the pieces in stock, with a search.
+  - **Children:**
+    - **PageHeader**, **EmptyState**
+    - **SpareProductTable**  
+      _Summary:_ The products, with their type, package size and stock.
+    - **SpareProductDetailsDrawer**  
+      _Summary:_ A product with its purchases and the movements of its stock.
+    - **SpareProductDrawer**  
+      _Summary:_ Creates or edits a product.
+    - **SparePurchaseDrawer**  
+      _Summary:_ Adds or edits a purchase, showing its total and the pieces it adds; can create a product or a seller.
 
 ---
 

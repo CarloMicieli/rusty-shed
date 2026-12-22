@@ -4,6 +4,7 @@ import Wallet from '@lucide/svelte/icons/wallet';
 import Heart from '@lucide/svelte/icons/heart';
 import Wrench from '@lucide/svelte/icons/wrench';
 import Warehouse from '@lucide/svelte/icons/warehouse';
+import Bolt from '@lucide/svelte/icons/bolt';
 import Cpu from '@lucide/svelte/icons/cpu';
 import Blocks from '@lucide/svelte/icons/blocks';
 import LibraryBig from '@lucide/svelte/icons/library-big';
@@ -51,6 +52,13 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     id: 'workshop',
     label: () => m.app_nav_group_workshop(),
     items: [
+      {
+        id: 'spare-parts',
+        label: () => m.app_spare_parts(),
+        icon: Bolt,
+        href: '/spare-parts',
+        isPrimary: false
+      },
       {
         id: 'maintenance',
         label: () => m.app_maintenance(),

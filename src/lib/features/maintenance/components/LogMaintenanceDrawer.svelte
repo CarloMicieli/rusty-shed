@@ -7,6 +7,7 @@
     type MaintenanceType,
     type MaintenanceCardView,
     type OwnedRollingStockView,
+    type SpareProductView,
     type CollectionView
   } from '$lib/bindings';
   import { safeInvoke } from '$lib/shared/services/TauriAdapter';
@@ -15,8 +16,19 @@
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { maintenanceSchema } from '$lib/schemas/maintenance-form';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
+  import {
+    DrawerShell,
+    DrawerHeader,
+    DrawerFooter,
+    FormInput,
+    FormSelect
+  } from '$lib/components/drawer';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import {
+    acceptedSparePart,
+    spareProductTitle,
+    sparePartsErrorMessage
+  } from '$lib/features/spare-parts/utils/spare-parts';
   import { getMaintenanceTypes } from '../utils/maintenanceTypes';
 
   interface Props {
@@ -44,7 +56,9 @@
       maintenanceType: null as string | null,
       notes: '',
       initialCondition: '',
-      nextMaintenanceDate: null as string | null
+      nextMaintenanceDate: null as string | null,
+      spareProductId: '',
+      sparePieces: null as number | null
     };
   }
 
@@ -53,66 +67,18 @@
   let error = $state<string | null>(null);
   let rollingStocks = $state<OwnedRollingStockView[]>([]);
   let maintenanceCards = $state<MaintenanceCardView[]>([]);
+  let spareProducts = $state.raw<SpareProductView[]>([]);
+  let sparePartsFailed = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
 
-  const { form, errors, tainted, enhance, reset, isTainted } = superForm(
+  const { form, errors, tainted, reset, isTainted, validateForm } = superForm(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     createInitialFormState() as any,
     {
       SPA: true,
       dataType: 'json',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      validators: zod(maintenanceSchema as any),
-      onUpdate: async ({ form: fd }) => {
-        if (!fd.valid) return;
-
-        isSubmitting = true;
-        error = null;
-
-        try {
-          let cardId: string;
-          const locoId = $form.selectedLocoId as string;
-
-          if (hasMaintenanceCard && existingCardForLoco) {
-            cardId = existingCardForLoco.id;
-          } else {
-            cardId = await commands.addMaintenanceCard(locoId);
-          }
-
-          const trimmedCondition = !hasMaintenanceCard
-            ? ($form.initialCondition as string).trim()
-            : '';
-          let notesText = ($form.notes as string).trim();
-          if (trimmedCondition) {
-            notesText = trimmedCondition + (notesText ? '\n' + notesText : '');
-          }
-
-          const nextMaintenanceDate =
-            (($form.nextMaintenanceDate as string | null) ?? '').trim() || null;
-
-          await commands.addMaintenanceEvent({
-            maintenanceCardId: cardId,
-            datePerformed: $form.datePerformed as string,
-            maintenanceType: $form.maintenanceType as MaintenanceType | null,
-            notes: notesText || null,
-            nextMaintenanceDate
-          });
-
-          toaster.success({
-            id: crypto.randomUUID(),
-            title: m.maintenance_add_event_success(),
-            duration: 3000
-          });
-
-          onSuccess?.();
-          onClose();
-        } catch (err) {
-          error = err instanceof Error ? err.message : m.maintenance_add_event_error();
-          console.error('[LogMaintenanceDrawer] Submit error:', err);
-        } finally {
-          isSubmitting = false;
-        }
-      }
+      validators: zod(maintenanceSchema as any)
     }
   );
 
@@ -136,6 +102,33 @@
   // Smart-switch: does the selected loco already have a maintenance card?
   const hasMaintenanceCard = $derived(existingCardForLoco !== null);
 
+  // Spare parts are optional: a service can be logged without tracking the stock
+  const sparePart = $derived(acceptedSparePart($form.maintenanceType as string | null));
+  const spareOptions = $derived(
+    spareProducts
+      .filter((product) => product.partType === sparePart)
+      .map((product) => ({
+        value: product.id,
+        label: m.log_maintenance_spare_option({
+          item: spareProductTitle(product),
+          stock: product.stock
+        })
+      }))
+  );
+  const spareProduct = $derived(
+    spareProducts.find(
+      (product) => product.id === ($form.spareProductId as string) && product.partType === sparePart
+    ) ?? null
+  );
+  const missingPieces = $derived(
+    spareProduct ? Math.max(0, (($form.sparePieces as number | null) ?? 0) - spareProduct.stock) : 0
+  );
+  const sparePiecesError = $derived(
+    spareProduct && missingPieces > 0
+      ? m.spare_parts_shortage({ available: spareProduct.stock, missing: missingPieces })
+      : ($errors.sparePieces?.[0] as string | undefined)
+  );
+
   const hasChanges = $derived(isTainted($tainted));
 
   // Reset form synchronously before render so isDirty is false when the
@@ -154,6 +147,7 @@
     if (open) {
       void loadRollingStocks();
       void loadMaintenanceCards();
+      void loadSpareProducts();
     }
   });
 
@@ -182,8 +176,62 @@
     maintenanceCards = await commands.getMaintenanceCards();
   }
 
-  function handleSubmit() {
-    formEl?.requestSubmit();
+  async function loadSpareProducts() {
+    sparePartsFailed = false;
+    try {
+      spareProducts = await commands.getSpareProducts();
+    } catch (err) {
+      // The service can still be logged without them
+      console.error('[LogMaintenanceDrawer] Failed to load spare parts:', err);
+      sparePartsFailed = true;
+    }
+  }
+
+  async function handleSubmit(event?: SubmitEvent) {
+    event?.preventDefault();
+    if (isSubmitting || missingPieces > 0) return;
+    // The limits of the dates are on their inputs
+    if (!formEl?.reportValidity()) return;
+    isSubmitting = true;
+    error = null;
+    try {
+      const { valid } = await validateForm({ update: true });
+      if (!valid) return;
+      const trimmedCondition = !hasMaintenanceCard ? ($form.initialCondition as string).trim() : '';
+      let notesText = ($form.notes as string).trim();
+      if (trimmedCondition) {
+        notesText = trimmedCondition + (notesText ? '\n' + notesText : '');
+      }
+
+      const nextMaintenanceDate =
+        (($form.nextMaintenanceDate as string | null) ?? '').trim() || null;
+
+      await commands.logMaintenance({
+        ownedRollingStockId: $form.selectedLocoId as string,
+        datePerformed: $form.datePerformed as string,
+        maintenanceType: $form.maintenanceType as MaintenanceType | null,
+        notes: notesText || null,
+        nextMaintenanceDate,
+        sparePart: spareProduct && {
+          spareProductId: spareProduct.id,
+          quantity: $form.sparePieces as number
+        }
+      });
+
+      toaster.success({
+        id: crypto.randomUUID(),
+        title: m.maintenance_add_event_success(),
+        duration: 3000
+      });
+
+      onSuccess?.();
+      onClose();
+    } catch (err) {
+      error = sparePartsErrorMessage(err, m.maintenance_add_event_error());
+      console.error('[LogMaintenanceDrawer] Submit error:', err);
+    } finally {
+      isSubmitting = false;
+    }
   }
 </script>
 
@@ -205,7 +253,7 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} use:enhance class="space-y-5">
+  <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
     <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
 
@@ -368,6 +416,42 @@
           </select>
         </div>
 
+        <!-- Spare parts, only for the services that use them -->
+        {#if sparePart}
+          {#if sparePartsFailed}
+            <p class="text-xs text-destructive" role="alert">{m.spare_parts_error_load()}</p>
+          {:else if spareOptions.length > 0}
+            <FormSelect
+              id="spare-product"
+              label={m.log_maintenance_spare_product()}
+              options={spareOptions}
+              bind:value={$form.spareProductId as string}
+              emptyOption={{ value: '', label: m.log_maintenance_spare_none() }}
+              isSearchable
+            />
+            {#if spareProduct}
+              <div>
+                <FormInput
+                  id="spare-pieces"
+                  type="number"
+                  min="1"
+                  label={m.log_maintenance_spare_pieces()}
+                  bind:value={$form.sparePieces as number | null}
+                  error={sparePiecesError}
+                  required
+                />
+                {#if !sparePiecesError && $form.sparePieces}
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    {m.log_maintenance_spare_left({
+                      stock: spareProduct.stock - ($form.sparePieces as number)
+                    })}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+          {/if}
+        {/if}
+
         <!-- Notes -->
         <div class="space-y-2">
           <label
@@ -393,8 +477,9 @@
       cancelLabel={m.maintenance_add_event_cancel()}
       submitLabel={m.log_maintenance_log_button()}
       onCancel={requestClose}
-      onSubmit={handleSubmit}
+      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
+      disabled={missingPieces > 0}
     />
   {/snippet}
 </DrawerShell>

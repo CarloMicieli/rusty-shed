@@ -4,7 +4,10 @@ import { commands, type MaintenanceCardView_Serialize } from '$lib/bindings';
 import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
 vi.mock('$lib/bindings', () => ({
-  commands: { getMaintenanceCards: vi.fn().mockResolvedValue([]) }
+  commands: {
+    getMaintenanceCards: vi.fn().mockResolvedValue([]),
+    getSpareProducts: vi.fn().mockResolvedValue([])
+  }
 }));
 
 vi.mock('$lib/shared/services/TauriAdapter', () => ({

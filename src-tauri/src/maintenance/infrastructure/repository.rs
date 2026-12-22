@@ -7,7 +7,7 @@ use crate::maintenance::domain::MaintenanceEvent;
 use crate::maintenance::domain::MaintenanceType;
 use crate::maintenance::domain::maintenance_card_event::MaintenanceCardEvent;
 use crate::maintenance::domain::read_models::{
-    MaintenanceCardEventView, MaintenanceCardView, RollingStockDisplayInfo,
+    MaintenanceCardEventView, MaintenanceCardView, RollingStockDisplayInfo, UsedSparePartView,
 };
 use crate::maintenance::domain::{MaintenanceCard, MaintenanceEventId};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
@@ -107,11 +107,25 @@ fn map_event_rows_to_views(
             })
             .transpose()?;
 
+        let spare_part = match (
+            er.spare_product_id,
+            er.spare_product_name,
+            er.spare_quantity,
+        ) {
+            (Some(spare_product_id), Some(name), Some(quantity)) => Some(UsedSparePartView {
+                spare_product_id,
+                name,
+                quantity,
+            }),
+            _ => None,
+        };
+
         events.push(MaintenanceCardEventView {
             id: evt_uuid,
             date_performed: er.date_performed,
             maintenance_type,
             notes: er.notes,
+            spare_part,
         });
     }
 

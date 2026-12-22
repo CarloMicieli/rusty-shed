@@ -122,6 +122,7 @@ fn db_maintenance_type_to_schema(s: &str) -> Option<&'static str> {
         | "FIRMWARE_UPDATE"
         | "STAY_ALIVE_INSTALL"
         | "OTHER" => Some("repair"),
+        "COUPLER_CHANGE" => Some("couplerReplacement"),
         "WEATHERING" => Some("modification"),
         "GENERAL_INSPECTION" => Some("inspection"),
         _ => None,
@@ -235,6 +236,7 @@ struct ExportInclusions {
     include_railway_models: bool,
     include_track_inventory: bool,
     include_scenery_inventory: bool,
+    include_spare_parts: bool,
     include_publications: bool,
     include_sellers: bool,
     include_dcc_roster: bool,
@@ -248,6 +250,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
         selection.include_railway_models || include_collection_items || include_wishlists;
     let include_track_inventory = selection.include_track_inventory;
     let include_scenery_inventory = selection.include_scenery_inventory;
+    let include_spare_parts = selection.include_spare_parts;
     let include_publications = selection.include_publications;
     let include_sellers = selection.include_sellers;
     let include_dcc_roster = selection.include_dcc_roster;
@@ -259,6 +262,7 @@ fn resolve_export_inclusions(selection: &ExportEntitySelection) -> ExportInclusi
         include_railway_models,
         include_track_inventory,
         include_scenery_inventory,
+        include_spare_parts,
         include_publications,
         include_sellers,
         include_dcc_roster,
@@ -860,6 +864,90 @@ async fn add_referenced_sellers(
     }
 
     Ok(())
+}
+
+/// Id, packages, pieces per package, price of a package, currency, seller and date
+type SparePurchaseRow = (String, i64, i64, i64, String, Option<String>, String);
+
+/// The services are referred to only when they are exported too.
+async fn export_spare_parts_if_needed(
+    data: &mut Value,
+    pool: &SqlitePool,
+    should_export: bool,
+    with_services: bool,
+) -> Result<(), ExportError> {
+    if !should_export {
+        return Ok(());
+    }
+    let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
+
+    let product_rows: Vec<(String, String, String, Option<String>, String, i64)> = sqlx::query_as(
+        "SELECT id, name, manufacturer_id, description, part_type, package_size \
+         FROM spare_products ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+
+    let mut referenced_seller_ids = std::collections::HashSet::new();
+    let mut products: Vec<Value> = Vec::with_capacity(product_rows.len());
+    for (id, name, manufacturer_id, description, part_type, package_size) in product_rows {
+        let purchase_rows: Vec<SparePurchaseRow> = sqlx::query_as(
+            "SELECT id, quantity, package_size, unit_price_amount, price_currency, seller_id, \
+                        purchase_date \
+                 FROM spare_purchases WHERE spare_product_id = ? ORDER BY purchase_date, rowid",
+        )
+        .bind(&id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+        let mut purchases: Vec<Value> = Vec::with_capacity(purchase_rows.len());
+        for (id, quantity, package_size, amount, currency, seller_id, date) in purchase_rows {
+            referenced_seller_ids.extend(seller_id.clone());
+            purchases.push(strip_null_fields(json!({
+                "id": id,
+                "quantity": quantity,
+                "packageSize": package_size,
+                "unitPrice": { "amount": amount, "currency": currency },
+                "sellerId": seller_id,
+                "purchaseDate": date,
+            })));
+        }
+
+        let consumptions: Vec<Value> = sqlx::query_as::<_, (String, i64, String, Option<String>)>(
+            "SELECT id, -quantity, movement_date, maintenance_event_id \
+             FROM spare_stock_movements \
+             WHERE spare_product_id = ? AND kind = 'MAINTENANCE' ORDER BY movement_date, rowid",
+        )
+        .bind(&id)
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?
+        .into_iter()
+        .map(|(id, quantity, date, event_id)| {
+            strip_null_fields(json!({
+                "id": id,
+                "quantity": quantity,
+                "date": date,
+                "maintenanceEventId": event_id.filter(|_| with_services),
+            }))
+        })
+        .collect();
+
+        products.push(strip_null_fields(json!({
+            "id": id,
+            "name": name,
+            "manufacturerId": manufacturer_id,
+            "description": description,
+            "partType": part_type,
+            "packageSize": package_size,
+            "purchases": purchases,
+            "consumptions": consumptions,
+        })));
+    }
+    data["spareProducts"] = json!(products);
+
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
 }
 
 async fn export_scenery_inventory_if_needed(
@@ -1538,6 +1626,7 @@ pub async fn build_manifest(
         inclusions.include_railway_models
             || inclusions.include_track_inventory
             || inclusions.include_scenery_inventory
+            || inclusions.include_spare_parts
             || inclusions.include_dcc_roster,
     )
     .await?;
@@ -1569,6 +1658,14 @@ pub async fn build_manifest(
         pool,
         media_dir,
         inclusions.include_scenery_inventory,
+    )
+    .await?;
+
+    export_spare_parts_if_needed(
+        &mut data,
+        pool,
+        inclusions.include_spare_parts,
+        inclusions.include_maintenance_logs,
     )
     .await?;
 
@@ -2229,6 +2326,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: false,
             include_train_formations: false,
             include_wishlists: true,
@@ -2257,6 +2355,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_spare_parts: true,
             include_publications: true,
             include_train_formations: true,
             include_wishlists: true,

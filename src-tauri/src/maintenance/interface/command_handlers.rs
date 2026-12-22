@@ -4,12 +4,14 @@ use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::maintenance::application::AddMaintenanceCard;
 use crate::maintenance::application::AddMaintenanceEvent;
 use crate::maintenance::application::DeleteMaintenanceEvent;
+use crate::maintenance::application::LogMaintenance;
 use crate::maintenance::application::add_maintenance_card::AddMaintenanceCardInput;
 use crate::maintenance::application::add_maintenance_event::AddMaintenanceEventInput;
 use crate::maintenance::domain::MaintenanceCardId;
 use crate::maintenance::domain::MaintenanceEventId;
 use crate::maintenance::domain::MaintenanceType;
 use crate::maintenance::domain::MaintenanceUowExt;
+use crate::maintenance::interface::spare_parts_args::LogMaintenanceArgs;
 use crate::maintenance::interface::{
     AddMaintenanceArgs, AddMaintenanceEventArgs, MaintenanceCardView,
 };
@@ -193,6 +195,42 @@ pub async fn delete_maintenance_event(
     event_id: uuid::Uuid,
 ) -> Result<(), CommandError> {
     delete_maintenance_event_inner(&state, event_id).await
+}
+
+pub async fn log_maintenance_inner(
+    state: &AppState,
+    input: LogMaintenanceArgs,
+) -> Result<MaintenanceCardId, CommandError> {
+    input.validate()?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    let id = LogMaintenance::execute(
+        &mut unit_of_work,
+        RuntimeIdProvider::new(),
+        RuntimeIdProvider::new(),
+        input.into(),
+    )
+    .await?;
+    unit_of_work.commit().await?;
+    Ok(id)
+}
+
+/// Command handler to log a service of an owned rolling stock and the spare parts it used.
+///
+/// A vehicle without a maintenance card gets one. Nothing is stored when any part fails.
+///
+/// # Arguments
+/// - `state`: The application state.
+/// - `input`: The vehicle, what was done and the spare parts used.
+///
+/// # Returns
+/// The ID of the maintenance card of the vehicle.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn log_maintenance(
+    state: tauri::State<'_, AppState>,
+    input: LogMaintenanceArgs,
+) -> Result<MaintenanceCardId, CommandError> {
+    log_maintenance_inner(&state, input).await
 }
 
 pub async fn add_maintenance_event_inner(

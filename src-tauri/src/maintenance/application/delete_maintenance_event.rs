@@ -1,21 +1,28 @@
 use crate::core::domain::domain_error::DomainError;
 use crate::maintenance::domain::MaintenanceEventId;
 use crate::maintenance::domain::MaintenanceUowExt;
+use crate::maintenance::domain::SparePartsUowExt;
 
 /// Use-case responsible for deleting a single maintenance event.
 pub struct DeleteMaintenanceEvent;
 
 impl DeleteMaintenanceEvent {
     /// Remove the maintenance event identified by `event_id` and keep the
-    /// owning card's projection consistent.
+    /// owning card's projection consistent. The spare parts it used go back to the stock.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         event_id: MaintenanceEventId,
     ) -> Result<(), DomainError>
     where
-        U: MaintenanceUowExt + Send,
+        U: MaintenanceUowExt + SparePartsUowExt,
     {
+        // First, as deleting the event would only unlink the pieces it used
+        unit_of_work
+            .spare_parts_repo()
+            .return_pieces(&event_id)
+            .await?;
+
         let mut repo = unit_of_work.maintenance_repository();
         repo.delete_event(&event_id).await
     }
@@ -25,7 +32,9 @@ impl DeleteMaintenanceEvent {
 mod tests {
     use super::*;
     use crate::maintenance::application::testing::FakeUow;
-    use crate::maintenance::domain::{MaintenanceEventId, MockMaintenanceRepository};
+    use crate::maintenance::domain::{
+        MaintenanceEventId, MockMaintenanceRepository, MockSparePartsRepository,
+    };
     use uuid::Uuid;
 
     #[tokio::test]
@@ -40,7 +49,15 @@ mod tests {
             .withf(move |id| id == &expected_id)
             .returning(|_| Ok(()));
 
-        let mut uow = FakeUow::new(mock);
+        let returned_for = event_id.clone();
+        let mut spare_parts = MockSparePartsRepository::new();
+        spare_parts
+            .expect_return_pieces()
+            .times(1)
+            .withf(move |id| id == &returned_for)
+            .returning(|_| Ok(()));
+
+        let mut uow = FakeUow::new(mock).with_spare_parts(spare_parts);
         DeleteMaintenanceEvent::execute(&mut uow, event_id)
             .await
             .expect("execute should succeed");
