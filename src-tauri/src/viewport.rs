@@ -49,40 +49,37 @@ fn smallest_allowed_size(initial_size: (f64, f64), is_dev_build: bool) -> (f64, 
     }
 }
 
-/// Sets up the viewport for the given window based on the current monitor's dimensions.
-///
-/// This function detects the physical width of the monitor and applies appropriate
-/// minimum and initial window sizes. On Desktop platforms, it will resize the window
-/// accordingly. On mobile platforms, window resizing APIs are skipped.
-///
-/// # Platform-Specific Behavior
-///
-/// - **Desktop**: Detects monitor, calculates dimensions, and applies window sizing
-/// - **Mobile/Android**: Function is available but window sizing operations are no-ops
-///
-/// # Arguments
-///
-/// * `window` - A reference to the Tauri `WebviewWindow`
-///
-/// # Errors
-///
-/// Returns an error if:
-/// - Monitor detection fails (Desktop only)
-/// - Window sizing operations fail (Desktop only)
+/// Initial logical window size when no monitor can be detected.
+#[cfg(not(mobile))]
+const FALLBACK_SIZE: (f64, f64) = (1024.0, 768.0);
+
+/// Window operations needed to set up the viewport, abstracted for testing.
 #[cfg(not(mobile))]
 trait ViewportWindow {
-    fn current_monitor_width(&self) -> Result<u32, Box<dyn std::error::Error>>;
+    /// Physical width of the monitor to size the window for, or `None` if none is known.
+    fn monitor_width(&self) -> Result<Option<u32>, Box<dyn std::error::Error>>;
     fn set_min_size(&self, width: f64, height: f64) -> Result<(), Box<dyn std::error::Error>>;
     fn set_size(&self, width: f64, height: f64) -> Result<(), Box<dyn std::error::Error>>;
 }
 
 #[cfg(not(mobile))]
 impl<R: Runtime> ViewportWindow for WebviewWindow<R> {
-    fn current_monitor_width(&self) -> Result<u32, Box<dyn std::error::Error>> {
-        let monitor = self
-            .current_monitor()?
-            .ok_or("Failed to get current monitor")?;
-        Ok(monitor.size().width)
+    fn monitor_width(&self) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+        // On Wayland a window may have no current monitor until it is on screen, and the
+        // compositor may not report a primary one.
+        if let Some(monitor) = self.current_monitor()? {
+            return Ok(Some(monitor.size().width));
+        }
+        if let Some(monitor) = self.primary_monitor()? {
+            return Ok(Some(monitor.size().width));
+        }
+
+        // The window could open on any monitor, so size it for the narrowest.
+        Ok(self
+            .available_monitors()?
+            .iter()
+            .map(|monitor| monitor.size().width)
+            .min())
     }
 
     fn set_min_size(&self, width: f64, height: f64) -> Result<(), Box<dyn std::error::Error>> {
@@ -101,11 +98,16 @@ fn setup_viewport_for_window(
     window: &impl ViewportWindow,
     is_dev_build: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let physical_width = window.current_monitor_width()?;
-
-    tracing::info!("Detected monitor with physical width: {}px", physical_width);
-
-    let (width, height) = calculate_min_size(physical_width);
+    let (width, height) = match window.monitor_width()? {
+        Some(physical_width) => {
+            tracing::info!("Detected monitor with physical width: {}px", physical_width);
+            calculate_min_size(physical_width)
+        }
+        None => {
+            tracing::info!("No monitor detected, using the fallback window size");
+            FALLBACK_SIZE
+        }
+    };
 
     tracing::info!(
         "Setting window dimensions to {}×{} (logical)",
@@ -120,6 +122,18 @@ fn setup_viewport_for_window(
     Ok(())
 }
 
+/// Sets the minimum and initial window sizes based on the monitor's dimensions.
+///
+/// Uses the window's current monitor, then the primary monitor, then the narrowest
+/// available one. If no monitor is detected, a default size is applied.
+///
+/// # Arguments
+///
+/// * `window` - A reference to the Tauri `WebviewWindow`
+///
+/// # Errors
+///
+/// Returns an error if querying the monitors or resizing the window fails.
 #[cfg(not(mobile))]
 pub fn setup_viewport<R: Runtime>(
     window: &WebviewWindow<R>,
@@ -215,9 +229,8 @@ mod tests {
 
     #[cfg(not(mobile))]
     impl ViewportWindow for FakeWindow {
-        fn current_monitor_width(&self) -> Result<u32, Box<dyn std::error::Error>> {
-            self.monitor_width
-                .ok_or_else(|| "Failed to get current monitor".into())
+        fn monitor_width(&self) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+            Ok(self.monitor_width)
         }
 
         fn set_min_size(&self, width: f64, height: f64) -> Result<(), Box<dyn std::error::Error>> {
@@ -261,11 +274,12 @@ mod tests {
 
     #[cfg(not(mobile))]
     #[test]
-    fn test_setup_viewport_for_window_fails_without_monitor() {
+    fn test_setup_viewport_for_window_uses_fallback_size_without_monitor() {
         let window = FakeWindow::default();
 
-        let result = setup_viewport_for_window(&window, false);
+        setup_viewport_for_window(&window, false).expect("setup should succeed");
 
-        assert!(result.is_err());
+        assert_eq!(*window.min_size.borrow(), Some((1024.0, 768.0)));
+        assert_eq!(*window.size.borrow(), Some((1024.0, 768.0)));
     }
 }
