@@ -60,7 +60,7 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
     /// Fetch a railway model row by its ID with language-aware text resolution.
     ///
     /// Uses COALESCE double-LEFT-JOIN to resolve description/details in `lang`,
-    /// falling back to the English translation when the requested language is absent.
+    /// falling back to English, then to any other language, when the requested one is absent.
     async fn select_railway_model_by_id(
         &mut self,
         id: &RailwayModelId,
@@ -72,9 +72,9 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 rm.manufacturer_id,
                 m.name AS manufacturer_name,
                 rm.product_code,
-                COALESCE(t_req.language_code, t_en.language_code, 'en') AS resolved_lang,
-                COALESCE(t_req.description,  t_en.description)          AS description,
-                COALESCE(t_req.details,      t_en.details)               AS details,
+                COALESCE(t_req.language_code, t_any.language_code, 'en') AS resolved_lang,
+                COALESCE(t_req.description,  t_any.description)          AS description,
+                COALESCE(t_req.details,      t_any.details)               AS details,
                 rm.power_method,
                 rm.scale,
                 rm.epoch,
@@ -88,8 +88,13 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
             JOIN manufacturers AS m ON m.id = rm.manufacturer_id
             LEFT JOIN railway_model_translations AS t_req
                 ON t_req.railway_model_id = rm.id AND t_req.language_code = ?1
-            LEFT JOIN railway_model_translations AS t_en
-                ON t_en.railway_model_id = rm.id AND t_en.language_code = 'en'
+            LEFT JOIN railway_model_translations AS t_any
+                ON t_any.railway_model_id = rm.id AND t_any.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
             WHERE rm.id = ?2
             LIMIT 1"#;
 
@@ -1615,7 +1620,7 @@ mod tests {
             event_id: Uuid::new_v4(),
             railway_model_id: aggregate.id.clone(),
             timestamp: Utc::now().naive_utc(),
-            changed: json!({ "availability_status": "OUT_OF_STOCK" }),
+            changed: json!({ "availability_status": "DISCONTINUED" }),
         });
 
         repo.save(&mut aggregate)
@@ -1629,7 +1634,7 @@ mod tests {
                 .await
                 .expect("availability status should be queryable");
 
-        assert_eq!(availability.as_deref(), Some("OUT_OF_STOCK"));
+        assert_eq!(availability.as_deref(), Some("DISCONTINUED"));
     }
 
     #[sqlx::test(
@@ -2489,7 +2494,7 @@ mod tests {
         .expect("should update locomotive type");
         repo.update_rolling_stock_from_patch(
             &rs_id,
-            &serde_json::json!({ "rolling_stock_category": "FREIGHT_CARS" }),
+            &serde_json::json!({ "rolling_stock_category": "FREIGHT_CAR" }),
         )
         .await
         .expect("should update rolling stock category");
@@ -2508,7 +2513,7 @@ mod tests {
 
         assert_eq!(service_level, Some("PREMIUM".to_string()));
         assert_eq!(locomotive_type, Some("ELECTRIC_LOCOMOTIVE".to_string()));
-        assert_eq!(category, "FREIGHT_CARS");
+        assert_eq!(category, "FREIGHT_CAR");
     }
 
     #[sqlx::test(

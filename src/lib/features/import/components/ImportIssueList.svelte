@@ -5,7 +5,7 @@
   interface Props {
     title: string;
     subtitle?: string;
-    /** Errors stop the import, warnings do not */
+    /** With an error something is not imported, with a warning everything is */
     kind: 'error' | 'warning';
     issues: { message: string; detail?: string | null }[];
   }

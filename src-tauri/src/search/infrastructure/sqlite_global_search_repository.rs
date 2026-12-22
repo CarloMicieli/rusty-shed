@@ -137,7 +137,12 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
                 bm25(railway_model_search_idx) AS rank
             FROM railway_model_search_idx si
             WHERE railway_model_search_idx MATCH ?1
-              AND si.language_code IN (?2, 'en')
+              AND (si.language_code IN (?2, 'en')
+                   OR NOT EXISTS (
+                       SELECT 1 FROM railway_model_translations t
+                       WHERE t.railway_model_id = si.railway_model_id
+                         AND t.language_code IN (?2, 'en')
+                   ))
             "#,
         )
         .bind(query)
@@ -182,6 +187,12 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
                      WHERE railway_model_id = ci.railway_model_id
                        AND language_code = 'en'
                      LIMIT 1),
+                    (SELECT description
+                     FROM railway_model_translations
+                     WHERE railway_model_id = ci.railway_model_id
+                       AND TRIM(COALESCE(description, '')) <> ''
+                     ORDER BY language_code
+                     LIMIT 1),
                     ''
                 ) AS display_name,
                 m.name AS manufacturer_name
@@ -213,6 +224,12 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
                      FROM railway_model_translations
                      WHERE railway_model_id = wi.railway_model_id
                        AND language_code = 'en'
+                     LIMIT 1),
+                    (SELECT description
+                     FROM railway_model_translations
+                     WHERE railway_model_id = wi.railway_model_id
+                       AND TRIM(COALESCE(description, '')) <> ''
+                     ORDER BY language_code
                      LIMIT 1),
                     ''
                 ) AS display_name,
@@ -398,7 +415,7 @@ mod tests {
         sqlx::query(
             "INSERT INTO wishlist_items (id, wishlist_id, railway_model_id, priority, status, \
              added_date) \
-             VALUES (?1, ?2, ?3, 'MEDIUM', 'PENDING', '2024-01-01')",
+             VALUES (?1, ?2, ?3, 'NORMAL', 'WANTED', '2024-01-01')",
         )
         .bind(item_id)
         .bind(wishlist_id)

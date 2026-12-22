@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as Dialog from '$lib/components/ui/dialog';
-  import { Button, CurrencyInput, Input, DatePickerInput } from '$lib/components';
-  import { commands } from '$lib/bindings';
+  import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
+  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import { commands, type SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 
@@ -9,11 +10,13 @@
     open: boolean;
     itemId: string;
     defaultCurrency?: string;
+    /** Who the item can be sold to */
+    buyers?: SellerView[];
     onClose: () => void;
     onSold?: () => Promise<void>;
   }
 
-  let { open, itemId, defaultCurrency = 'EUR', onClose, onSold }: Props = $props();
+  let { open, itemId, defaultCurrency = 'EUR', buyers = [], onClose, onSold }: Props = $props();
 
   let saleDate = $state<string | null>(new Date().toISOString().split('T')[0]);
   let amountCents = $state<number | null>(null);
@@ -66,7 +69,7 @@
         saleDate,
         amount: amountCents,
         currency,
-        buyerId: buyerId.trim().length > 0 ? buyerId.trim() : null
+        buyerId: buyerId || null
       });
 
       if (onSold) {
@@ -120,8 +123,10 @@
           <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {m.collection_item_sale_buyer_id()}
           </p>
-          <Input
+          <SearchableSelect
             bind:value={buyerId}
+            options={buyers.map(({ id, name }) => ({ value: id, label: name }))}
+            emptyOption={{ value: '', label: m.collection_item_not_recorded() }}
             disabled={isSubmitting}
             placeholder={m.collection_item_sale_buyer_placeholder()}
           />

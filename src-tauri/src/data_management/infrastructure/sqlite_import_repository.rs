@@ -1,11 +1,13 @@
 use super::publication_records::{local_publication_ids, persist_publications};
 use crate::data_management::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::data_management::domain::{
-    DataContainerDto, DataManagementError, ImageFailure, LocalizedTextRecord,
-    MaintenanceCardRecord, RailwayModelRecord, RecordCounts,
+    CollectionItemRecord, DataContainerDto, DataManagementError, ImageFailure, ImportIssueReason,
+    ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord, PurchaseRecord,
+    RailwayModelRecord, RecordCounts,
 };
 use crate::data_management::infrastructure::ArchiveExtractor;
 use crate::data_management::infrastructure::DuplicateChecker;
+use crate::data_management::infrastructure::import_issues::IssueLog;
 use crate::data_management::infrastructure::local_ids::{LocalizedData, use_local_ids};
 use crate::data_management::infrastructure::schema_mapper::{
     model_category_to_rolling_stock_category, schema_box_condition_to_db, schema_category_to_db,
@@ -17,6 +19,7 @@ use crate::media::domain::{ImageFormat, ModelImagePath};
 use crate::scenery_inventory::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
+use chrono::Datelike;
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -42,6 +45,7 @@ struct NewIdSets {
     wishlist_ids: HashSet<String>,
     decoder_ids: HashSet<String>,
     digital_roster_ids: HashSet<String>,
+    extra_budget_ids: HashSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -51,13 +55,21 @@ struct PersistAccumulator {
     pending_images: Vec<PendingImage>,
     /// Local ids of the railway models that have another id in the archive
     renamed_model_ids: HashSet<String>,
+    log: IssueLog,
 }
 
 impl PersistAccumulator {
-    /// Counts the rows a section inserted; every other record of the section was skipped.
-    fn record(&mut self, field: fn(&mut RecordCounts) -> &mut u32, total: usize, added: u32) {
+    /// Counts the records a section added; the others were already here, unless there is an issue.
+    fn record(
+        &mut self,
+        field: fn(&mut RecordCounts) -> &mut u32,
+        record_type: ImportRecordType,
+        total: usize,
+        added: u32,
+    ) {
         *field(&mut self.added) = added;
-        *field(&mut self.skipped) = (total as u32).saturating_sub(added);
+        *field(&mut self.skipped) =
+            (total as u32).saturating_sub(added + self.log.left_out(record_type));
     }
 }
 
@@ -202,6 +214,12 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
             .iter()
             .cloned()
             .collect(),
+        extra_budget_ids: duplicates
+            .extra_budget_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
     }
 }
 
@@ -263,6 +281,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         model: &RailwayModelRecord,
         rolling_stock_category: &str,
+        log: &mut IssueLog,
     ) -> Result<(), DataManagementError> {
         for (index, rs) in model.rolling_stocks.iter().enumerate() {
             let rs_id = rs.id.clone().unwrap_or_else(|| {
@@ -275,8 +294,28 @@ impl SqliteImportRepository {
                 )
             });
 
-            sqlx::query(
-                "INSERT OR IGNORE INTO rolling_stocks \
+            // Present already when the model was here before
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM rolling_stocks \
+                 WHERE id = ? AND railway_model_id = ?)",
+            )
+            .bind(&rs_id)
+            .bind(&model.id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+            if exists {
+                continue;
+            }
+
+            let label = format!(
+                "{}: {} {}",
+                log.model(&model.id),
+                rs.series_code,
+                rs.road_number.as_deref().unwrap_or_default()
+            );
+            let result = sqlx::query(
+                "INSERT INTO rolling_stocks \
                  (id, railway_model_id, category, railway_company_id, series_code, \
                   series, road_number, friendly_name, depot, livery, \
                   electric_multiple_unit_type, freight_car_type, locomotive_type, \
@@ -320,54 +359,65 @@ impl SqliteImportRepository {
             .bind(&rs.control)
             .bind(rs.is_dummy.unwrap_or(false) as i64)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "rolling stock"))?;
+            .await;
+            log.saved(ImportRecordType::RollingStocks, label.trim_end(), result)?;
         }
 
         Ok(())
     }
 
+    /// The owned rolling stock of a card, added when it is not here yet.
     async fn resolve_maintenance_ors_id(
         tx: &mut Transaction<'_, Sqlite>,
         card: &MaintenanceCardRecord,
-    ) -> Result<String, DataManagementError> {
-        match &card.owned_rolling_stock_id {
-            Some(existing_id) => {
-                let ors_exists = Self::exists_by_id(
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<Option<String>, DataManagementError> {
+        let id = match &card.owned_rolling_stock_id {
+            Some(id) => {
+                let exists = Self::exists_by_id(
                     tx,
                     "SELECT COUNT(1) FROM owned_rolling_stocks WHERE id = ?",
-                    existing_id,
+                    id,
                 )
                 .await?;
-
-                if ors_exists {
-                    return Ok(existing_id.clone());
+                if exists {
+                    return Ok(Some(id.clone()));
                 }
-
-                sqlx::query(
-                    "INSERT OR IGNORE INTO owned_rolling_stocks (id, collection_item_id) VALUES (?, ?)",
-                )
-                .bind(existing_id)
-                .bind(&card.collection_item_id)
-                .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
-
-                Ok(existing_id.clone())
+                id.clone()
             }
-            None => {
-                let new_id = Uuid::new_v4().to_string();
-                sqlx::query(
-                    "INSERT INTO owned_rolling_stocks (id, collection_item_id) VALUES (?, ?)",
-                )
-                .bind(&new_id)
+            None => Uuid::new_v4().to_string(),
+        };
+        let result =
+            sqlx::query("INSERT INTO owned_rolling_stocks (id, collection_item_id) VALUES (?, ?)")
+                .bind(&id)
                 .bind(&card.collection_item_id)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
-                Ok(new_id)
+                .await;
+        let saved = log.saved(ImportRecordType::MaintenanceCards, label, result)?;
+        Ok(saved.then_some(id))
+    }
+
+    /// The items of the archive that are here under another id.
+    async fn items_known_elsewhere(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+    ) -> Result<HashSet<String>, DataManagementError> {
+        let mut known = HashSet::new();
+        for item in &data.collection_items {
+            if !new_ids.item_ids.contains(&item.id)
+                && !Self::exists_by_id(
+                    tx,
+                    "SELECT COUNT(1) FROM collection_items WHERE id = ?",
+                    &item.id,
+                )
+                .await?
+            {
+                known.insert(item.id.clone());
             }
         }
+        Ok(known)
     }
 
     async fn ensure_default_collection(
@@ -389,6 +439,7 @@ impl SqliteImportRepository {
         new_ids: &NewIdSets,
         renamed_model_ids: &HashSet<String>,
         pending_images: &mut Vec<PendingImage>,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -397,13 +448,21 @@ impl SqliteImportRepository {
             .iter()
             .filter(|i| new_ids.item_ids.contains(&i.id))
         {
-            let purchase_condition =
-                schema_purchase_condition_to_db(item.purchase_condition.as_deref())?;
-            let model_condition = schema_model_condition_to_db(item.model_condition.as_deref())?;
-            let box_condition = schema_box_condition_to_db(item.box_condition.as_deref())?;
+            let label = log.item(&item.id);
+            let conditions = schema_purchase_condition_to_db(item.purchase_condition.as_deref())
+                .and_then(|purchase| {
+                    let model = schema_model_condition_to_db(item.model_condition.as_deref())?;
+                    let packaging = schema_box_condition_to_db(item.box_condition.as_deref())?;
+                    Ok((purchase, model, packaging))
+                });
+            let Some((purchase_condition, model_condition, box_condition)) =
+                log.known(ImportRecordType::CollectionItems, &label, conditions)
+            else {
+                continue;
+            };
 
-            let inserted = sqlx::query(
-                "INSERT OR IGNORE INTO collection_items \
+            let result = sqlx::query(
+                "INSERT INTO collection_items \
                  (id, collection_id, railway_model_id, added_date, removed_date, \
                   purchase_condition, model_condition, box_condition, notes) \
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -418,12 +477,9 @@ impl SqliteImportRepository {
             .bind(box_condition)
             .bind(&item.notes)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "collection item"))?
-            .rows_affected();
-
+            .await;
             // The purchase and image belong to a record that was not imported
-            if inserted == 0 {
+            if !log.saved(ImportRecordType::CollectionItems, &label, result)? {
                 continue;
             }
             added += 1;
@@ -442,104 +498,161 @@ impl SqliteImportRepository {
             }
 
             if let Some(ref purchase) = item.purchase {
-                let purchase_date = purchase
-                    .purchase_date
-                    .as_deref()
-                    .unwrap_or(item.added_date.as_str());
-                let purchase_id = Uuid::new_v4().to_string();
-                let purchase_type = schema_purchase_type_to_db(&purchase.r#type)?;
-
-                sqlx::query(
-                    "INSERT OR IGNORE INTO purchase_infos \
-                     (id, collection_item_id, purchase_type, purchase_date, seller_id, \
-                      purchased_price_amount, purchased_price_currency, \
-                      sale_date, sale_price_amount, sale_price_currency, \
-                      deposit_amount, deposit_currency, expected_date) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                )
-                .bind(&purchase_id)
-                .bind(&item.id)
-                .bind(purchase_type)
-                .bind(purchase_date)
-                .bind(&purchase.seller_id)
-                .bind(purchase.price.as_ref().map(|p| p.amount as i64))
-                .bind(purchase.price.as_ref().map(|p| p.currency.as_str()))
-                .bind(&purchase.sale_date)
-                .bind(purchase.sale_price.as_ref().map(|p| p.amount as i64))
-                .bind(purchase.sale_price.as_ref().map(|p| p.currency.as_str()))
-                .bind(purchase.deposit_amount.as_ref().map(|p| p.amount as i64))
-                .bind(
-                    purchase
-                        .deposit_amount
-                        .as_ref()
-                        .map(|p| p.currency.as_str()),
-                )
-                .bind(&purchase.expected_delivery)
-                .execute(&mut **tx)
-                .await
-                .map_err(|e| map_db_error(e, "purchase record"))?;
+                Self::insert_purchase(tx, item, purchase, &label, log).await?;
             }
         }
 
         Ok(added)
     }
 
+    async fn insert_purchase(
+        tx: &mut Transaction<'_, Sqlite>,
+        item: &CollectionItemRecord,
+        purchase: &PurchaseRecord,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<(), DataManagementError> {
+        let purchase_type = schema_purchase_type_to_db(&purchase.r#type);
+        let Some(purchase_type) = log.known(ImportRecordType::Purchases, label, purchase_type)
+        else {
+            return Ok(());
+        };
+        let purchase_date = purchase.purchase_date.as_ref().unwrap_or(&item.added_date);
+        let amount = |money: &Option<MoneyRecord>| money.as_ref().map(|m| m.amount as i64);
+        let currency = |money: &Option<MoneyRecord>| money.as_ref().map(|m| m.currency.clone());
+
+        let result = sqlx::query(
+            "INSERT INTO purchase_infos \
+             (id, collection_item_id, purchase_type, purchase_date, seller_id, buyer_id, \
+              purchased_price_amount, purchased_price_currency, \
+              sale_date, sale_price_amount, sale_price_currency, \
+              deposit_amount, deposit_currency, \
+              preorder_total_amount, preorder_total_currency, expected_date) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(Uuid::new_v4().to_string())
+        .bind(&item.id)
+        .bind(purchase_type)
+        .bind(purchase_date)
+        .bind(&purchase.seller_id)
+        .bind(&purchase.buyer_id)
+        .bind(amount(&purchase.price))
+        .bind(currency(&purchase.price))
+        .bind(&purchase.sale_date)
+        .bind(amount(&purchase.sale_price))
+        .bind(currency(&purchase.sale_price))
+        .bind(amount(&purchase.deposit_amount))
+        .bind(currency(&purchase.deposit_amount))
+        .bind(amount(&purchase.preorder_total))
+        .bind(currency(&purchase.preorder_total))
+        .bind(&purchase.expected_delivery)
+        .execute(&mut **tx)
+        .await;
+        log.saved(ImportRecordType::Purchases, label, result)?;
+        Ok(())
+    }
+
+    /// The id, if the record is here; otherwise the link is reported as removed.
+    async fn link_if_present<'r>(
+        tx: &mut Transaction<'_, Sqlite>,
+        query: &'static str,
+        id: Option<&'r str>,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<Option<&'r str>, DataManagementError> {
+        let Some(id) = id else {
+            return Ok(None);
+        };
+        if Self::exists_by_id(tx, query, id).await? {
+            return Ok(Some(id));
+        }
+        log.add(
+            ImportRecordType::OwnedRollingStocks,
+            label,
+            ImportIssueReason::LinkRemoved,
+            Some(id.to_string()),
+        );
+        Ok(None)
+    }
+
     async fn persist_owned_rolling_stocks(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
         for ors in &data.owned_rolling_stocks {
+            let exists = Self::exists_by_id(
+                tx,
+                "SELECT COUNT(1) FROM owned_rolling_stocks WHERE id = ?",
+                &ors.id,
+            )
+            .await?;
+            // Those of an item that is here under another id are here with it
+            if exists || log.is_known_elsewhere(&ors.id) {
+                continue;
+            }
+
+            let label = log.owned(&ors.id);
             let item_exists = Self::exists_by_id(
                 tx,
                 "SELECT COUNT(1) FROM collection_items WHERE id = ?",
                 &ors.collection_item_id,
             )
             .await?;
-
             if !item_exists {
-                warn!(
-                    "Skipping owned_rolling_stock '{}': collection item '{}' not found",
-                    ors.id, ors.collection_item_id
+                log.missing(
+                    ImportRecordType::OwnedRollingStocks,
+                    &label,
+                    &ors.collection_item_id,
                 );
                 continue;
             }
 
-            if let Some(ref rs_id) = ors.rolling_stock_id {
-                let rs_exists = Self::exists_by_id(
-                    tx,
-                    "SELECT COUNT(1) FROM rolling_stocks WHERE id = ?",
-                    rs_id,
-                )
-                .await?;
+            let rolling_stock_id = Self::link_if_present(
+                tx,
+                "SELECT COUNT(1) FROM rolling_stocks WHERE id = ?",
+                ors.rolling_stock_id.as_deref(),
+                &label,
+                log,
+            )
+            .await?;
+            let decoder_id = Self::link_if_present(
+                tx,
+                "SELECT COUNT(1) FROM decoders WHERE id = ?",
+                ors.installed_decoder_id.as_deref(),
+                &label,
+                log,
+            )
+            .await?;
+            let coupler_id = Self::link_if_present(
+                tx,
+                "SELECT COUNT(1) FROM coupler_types WHERE id = ?",
+                ors.current_coupler_id.as_deref(),
+                &label,
+                log,
+            )
+            .await?;
 
-                if !rs_exists {
-                    warn!(
-                        "Skipping owned_rolling_stock '{}': rolling stock '{}' not found",
-                        ors.id, rs_id
-                    );
-                    continue;
-                }
-            }
-
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO owned_rolling_stocks \
+            let result = sqlx::query(
+                "INSERT INTO owned_rolling_stocks \
                  (id, collection_item_id, rolling_stock_id, notes, dcc_address, \
                   installed_decoder_id, current_coupler_id) \
                  VALUES (?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&ors.id)
             .bind(&ors.collection_item_id)
-            .bind(&ors.rolling_stock_id)
+            .bind(rolling_stock_id)
             .bind(&ors.notes)
             .bind(ors.dcc_address)
-            .bind(&ors.installed_decoder_id)
-            .bind(&ors.current_coupler_id)
+            .bind(decoder_id)
+            .bind(coupler_id)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if log.saved(ImportRecordType::OwnedRollingStocks, &label, result)? {
+                added += 1;
+            }
         }
 
         Ok(added)
@@ -549,6 +662,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -565,13 +679,14 @@ impl SqliteImportRepository {
             .await?;
 
             if !ors_exists {
-                warn!(
-                    "Skipping digital roster entry '{}': owned rolling stock '{}' not found",
-                    item.id, item.owned_rolling_stock_id
-                );
+                let owned_id = &item.owned_rolling_stock_id;
+                if !log.is_known_elsewhere(owned_id) {
+                    log.missing(ImportRecordType::DigitalRollingStocks, &item.id, owned_id);
+                }
                 continue;
             }
 
+            let label = log.owned(&item.owned_rolling_stock_id);
             let result = sqlx::query(
                 "UPDATE owned_rolling_stocks \
                  SET dcc_address = ?, installed_decoder_id = ? \
@@ -581,10 +696,8 @@ impl SqliteImportRepository {
             .bind(&item.decoder_id)
             .bind(&item.owned_rolling_stock_id)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
-
-            if result.rows_affected() > 0 {
+            .await;
+            if log.saved(ImportRecordType::DigitalRollingStocks, &label, result)? {
                 added += 1;
             }
         }
@@ -592,62 +705,46 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
+    /// Counts the items owned and what was paid for them, as the collection itself does:
+    /// pre-orders are not owned yet, and sold items no longer count for the value.
     async fn refresh_collection_summary(
         tx: &mut Transaction<'_, Sqlite>,
     ) -> Result<(), DataManagementError> {
         sqlx::query(
-            r#"UPDATE collections SET
-                locomotives_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'LOCOMOTIVES'
-                ),
-                passenger_cars_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'PASSENGER_CARS'
-                ),
-                freight_cars_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'FREIGHT_CARS'
-                ),
-                railcars_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'RAILCARS'
-                ),
-                train_sets_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'TRAIN_SETS'
-                ),
-                starter_sets_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'STARTER_SETS'
-                ),
-                electric_multiple_units_count = (
-                    SELECT COUNT(*) FROM collection_items ci
-                    JOIN railway_models rm ON rm.id = ci.railway_model_id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL AND rm.category = 'ELECTRIC_MULTIPLE_UNITS'
-                ),
-                total_value_amount = (
-                    SELECT COALESCE(SUM(pi.purchased_price_amount), 0)
-                    FROM collection_items ci
-                    JOIN purchase_infos pi ON pi.collection_item_id = ci.id
-                    WHERE ci.collection_id = ? AND ci.removed_date IS NULL
-                )
-            WHERE id = ?"#,
+            r#"WITH owned AS (
+                SELECT rm.category, pi.purchase_type,
+                       pi.purchased_price_amount AS amount, pi.purchased_price_currency AS currency
+                FROM collection_items ci
+                JOIN railway_models rm ON rm.id = ci.railway_model_id
+                LEFT JOIN purchase_infos pi ON pi.collection_item_id = ci.id
+                WHERE ci.collection_id = ?1 AND ci.removed_date IS NULL
+                  AND COALESCE(pi.purchase_type, '') <> 'PREORDER'
+            ), summary AS (
+                SELECT COUNT(*) FILTER (WHERE category = 'LOCOMOTIVES') AS locomotives,
+                       COUNT(*) FILTER (WHERE category = 'PASSENGER_CARS') AS passenger_cars,
+                       COUNT(*) FILTER (WHERE category = 'FREIGHT_CARS') AS freight_cars,
+                       COUNT(*) FILTER (WHERE category = 'RAILCARS') AS railcars,
+                       COUNT(*) FILTER (WHERE category = 'TRAIN_SETS') AS train_sets,
+                       COUNT(*) FILTER (WHERE category = 'STARTER_SETS') AS starter_sets,
+                       COUNT(*) FILTER (WHERE category = 'ELECTRIC_MULTIPLE_UNITS') AS units,
+                       COALESCE(SUM(amount) FILTER (WHERE purchase_type = 'PURCHASED'), 0)
+                           AS total,
+                       MAX(currency) FILTER (WHERE purchase_type = 'PURCHASED') AS currency
+                FROM owned
+            )
+            UPDATE collections SET
+                locomotives_count = summary.locomotives,
+                passenger_cars_count = summary.passenger_cars,
+                freight_cars_count = summary.freight_cars,
+                railcars_count = summary.railcars,
+                train_sets_count = summary.train_sets,
+                starter_sets_count = summary.starter_sets,
+                electric_multiple_units_count = summary.units,
+                total_value_amount = summary.total,
+                total_value_currency = COALESCE(summary.currency, total_value_currency)
+            FROM summary
+            WHERE id = ?1"#,
         )
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
-        .bind(DEFAULT_COLLECTION_ID)
         .bind(DEFAULT_COLLECTION_ID)
         .execute(&mut **tx)
         .await
@@ -660,6 +757,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -668,9 +766,15 @@ impl SqliteImportRepository {
             .iter()
             .filter(|m| new_ids.manufacturer_ids.contains(&m.id))
         {
-            let status = schema_manufacturer_status_to_db(manufacturer.status.as_deref())?;
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO manufacturers \
+            let status = schema_manufacturer_status_to_db(manufacturer.status.as_deref());
+            let Some(status) =
+                log.known(ImportRecordType::Manufacturers, &manufacturer.name, status)
+            else {
+                continue;
+            };
+            let label = manufacturer.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO manufacturers \
                  (id, name, registered_company_name, country_code, website_url, status, \
                   street_address, extended_address, city, state_region, postal_code) \
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -687,9 +791,11 @@ impl SqliteImportRepository {
             .bind(&manufacturer.state_region)
             .bind(&manufacturer.postal_code)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "manufacturer"))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::Manufacturers, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
         Ok(added)
@@ -698,13 +804,31 @@ impl SqliteImportRepository {
     async fn persist_railway_companies(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
         for company in &data.railway_companies {
-            let status = schema_railway_company_status_to_db(company.status.as_deref())?;
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO railway_companies \
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM railway_companies \
+                 WHERE id = ?1 OR LOWER(name) = LOWER(?2))",
+            )
+            .bind(&company.id)
+            .bind(&company.name)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+            if exists {
+                continue;
+            }
+            let status = schema_railway_company_status_to_db(company.status.as_deref());
+            let Some(status) = log.known(ImportRecordType::RailwayCompanies, &company.name, status)
+            else {
+                continue;
+            };
+            let label = company.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO railway_companies \
                  (id, name, country_code, status, operating_since, operating_until) \
                  VALUES (?, ?, ?, ?, ?, ?)",
             )
@@ -715,9 +839,11 @@ impl SqliteImportRepository {
             .bind(&company.operating_since)
             .bind(&company.operating_until)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::RailwayCompanies, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
         Ok(added)
@@ -728,6 +854,7 @@ impl SqliteImportRepository {
         data: &DataContainerDto,
         new_ids: &NewIdSets,
         duplicates: &AllDuplicates,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -736,11 +863,18 @@ impl SqliteImportRepository {
             .iter()
             .filter(|m| new_ids.model_ids.contains(&m.id))
         {
-            let power_method = schema_power_method_to_db(&model.power_method)?;
-            let category = schema_category_to_db(&model.category)?;
+            let label = log.model(&model.id);
+            let values = schema_power_method_to_db(&model.power_method).and_then(|power_method| {
+                Ok((power_method, schema_category_to_db(&model.category)?))
+            });
+            let Some((power_method, category)) =
+                log.known(ImportRecordType::RailwayModels, &label, values)
+            else {
+                continue;
+            };
 
-            let model_result = sqlx::query(
-                "INSERT OR IGNORE INTO railway_models \
+            let result = sqlx::query(
+                "INSERT INTO railway_models \
                  (id, manufacturer_id, product_code, power_method, scale, epoch, \
                   category, delivery_date, availability_status) \
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -755,14 +889,8 @@ impl SqliteImportRepository {
             .bind(&model.delivery_date)
             .bind(&model.availability_status)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "railway model"))?;
-
-            if model_result.rows_affected() == 0 {
-                warn!(
-                    "Skipping model '{}': manufacturer_id '{}' not found in database",
-                    model.id, model.manufacturer_id
-                );
+            .await;
+            if !log.saved(ImportRecordType::RailwayModels, &label, result)? {
                 continue;
             }
             added += 1;
@@ -772,8 +900,8 @@ impl SqliteImportRepository {
                 let details = model.details.as_ref().and_then(|d| d.get(language));
 
                 if description.is_some() || details.is_some() {
-                    sqlx::query(
-                        "INSERT OR IGNORE INTO railway_model_translations \
+                    let result = sqlx::query(
+                        "INSERT INTO railway_model_translations \
                          (railway_model_id, language_code, description, details) \
                          VALUES (?, ?, ?, ?)",
                     )
@@ -782,13 +910,17 @@ impl SqliteImportRepository {
                     .bind(description)
                     .bind(details)
                     .execute(&mut **tx)
-                    .await
-                    .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                    .await;
+                    log.saved(
+                        ImportRecordType::Descriptions,
+                        &format!("{label} ({language})"),
+                        result,
+                    )?;
                 }
             }
 
             let rolling_stock_category = model_category_to_rolling_stock_category(category);
-            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category).await?;
+            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category, log).await?;
         }
 
         for model_id in &duplicates.railway_model_dupes.new_ids {
@@ -804,6 +936,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<(), DataManagementError> {
         let duplicate_model_ids: Vec<&str> = data
             .railway_models
@@ -839,9 +972,14 @@ impl SqliteImportRepository {
             .iter()
             .filter(|m| confirmed_duplicate_ids.contains(&m.id))
         {
-            let category = schema_category_to_db(&model.category)?;
+            let label = log.model(&model.id);
+            let category = schema_category_to_db(&model.category);
+            let Some(category) = log.known(ImportRecordType::RailwayModels, &label, category)
+            else {
+                continue;
+            };
             let rolling_stock_category = model_category_to_rolling_stock_category(category);
-            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category).await?;
+            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category, log).await?;
         }
 
         Ok(())
@@ -851,6 +989,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -859,11 +998,18 @@ impl SqliteImportRepository {
             .iter()
             .filter(|s| new_ids.seller_ids.contains(&s.id))
         {
-            let seller_type = schema_seller_type_to_db(&seller.seller_type)?;
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO sellers \
-                 (id, name, type, email, phone, website_url) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
+            let seller_type = schema_seller_type_to_db(&seller.seller_type);
+            let Some(seller_type) = log.known(ImportRecordType::Sellers, &seller.name, seller_type)
+            else {
+                continue;
+            };
+            let address = seller.address.as_ref();
+            let label = seller.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO sellers \
+                 (id, name, type, email, phone, website_url, \
+                  street_address, city, state_region, postal_code, country_code) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&seller.id)
             .bind(&seller.name)
@@ -871,10 +1017,17 @@ impl SqliteImportRepository {
             .bind(&seller.email)
             .bind(&seller.phone)
             .bind(&seller.website_url)
+            .bind(address.and_then(|a| a.street.as_deref()))
+            .bind(address.and_then(|a| a.city.as_deref()))
+            .bind(address.and_then(|a| a.region.as_deref()))
+            .bind(address.and_then(|a| a.postal_code.as_deref()))
+            .bind(address.and_then(|a| a.country_code.as_deref()))
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "seller"))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::Sellers, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
         Ok(added)
@@ -884,6 +1037,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -893,8 +1047,9 @@ impl SqliteImportRepository {
             .filter(|p| new_ids.track_product_ids.contains(&p.track_id))
         {
             let product_db_id = Uuid::new_v4().to_string();
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO track_products \
+            let label = log.product(&product.manufacturer_id, &product.product_code);
+            let result = sqlx::query(
+                "INSERT INTO track_products \
                  (id, track_id, manufacturer_id, product_code, \
                   track_type, track_code, with_roadbed, length_mm, radius_mm, \
                   created_at, updated_at, version) \
@@ -910,17 +1065,19 @@ impl SqliteImportRepository {
             .bind(product.length)
             .bind(product.radius)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::TrackProducts, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for language in LocalizedTextRecord::LANGUAGES {
                 let description = product.description.get(language);
                 let details = product.details.as_ref().and_then(|d| d.get(language));
 
                 if description.is_some() || details.is_some() {
-                    sqlx::query(
-                        "INSERT OR IGNORE INTO track_product_translations \
+                    let result = sqlx::query(
+                        "INSERT INTO track_product_translations \
                          (track_id, language_code, description, details) \
                          VALUES (?, ?, ?, ?)",
                     )
@@ -929,8 +1086,8 @@ impl SqliteImportRepository {
                     .bind(description)
                     .bind(details)
                     .execute(&mut **tx)
-                    .await
-                    .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                    .await;
+                    log.saved(ImportRecordType::Descriptions, &label, result)?;
                 }
             }
         }
@@ -942,6 +1099,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -950,8 +1108,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|inv| new_ids.track_inventory_ids.contains(&inv.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO track_inventories \
+            let label = inventory.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO track_inventories \
                  (id, name, description, created_at, updated_at, version) \
                  VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)",
             )
@@ -959,28 +1118,37 @@ impl SqliteImportRepository {
             .bind(&inventory.name)
             .bind(&inventory.description)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::TrackInventories, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for item in &inventory.items {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO track_inventory_items \
+                let result = sqlx::query(
+                    "INSERT INTO track_inventory_items \
                      (inventory_id, track_id, quantity, required) \
-                     VALUES (?, ?, ?, ?)",
+                     VALUES (?, ?, ?, ?) \
+                     ON CONFLICT (inventory_id, track_id) \
+                     DO UPDATE SET quantity = quantity + excluded.quantity, \
+                                   required = MAX(required, excluded.required)",
                 )
                 .bind(&inventory.id)
                 .bind(&item.track_id)
                 .bind(item.quantity)
                 .bind(item.required)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                .await;
+                log.saved(
+                    ImportRecordType::InventoryItems,
+                    &format!("{label}: {}", item.track_id),
+                    result,
+                )?;
             }
 
             for purchase in &inventory.purchases {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO track_purchases \
+                let result = sqlx::query(
+                    "INSERT INTO track_purchases \
                      (id, inventory_id, track_id, quantity, \
                       price_amount, price_currency, seller_id, purchase_date, created_at) \
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
@@ -994,8 +1162,15 @@ impl SqliteImportRepository {
                 .bind(&purchase.seller_id)
                 .bind(&purchase.purchase_date)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                .await;
+                log.saved(
+                    ImportRecordType::InventoryPurchases,
+                    &format!(
+                        "{label}: {} ({})",
+                        purchase.track_id, purchase.purchase_date
+                    ),
+                    result,
+                )?;
             }
         }
 
@@ -1006,6 +1181,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1014,7 +1190,8 @@ impl SqliteImportRepository {
             .iter()
             .filter(|p| new_ids.scenery_product_ids.contains(&p.id))
         {
-            added += sqlx::query(
+            let label = log.product(&product.manufacturer_id, &product.product_code);
+            let result = sqlx::query(
                 "INSERT INTO scenery_products \
                  (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
                   delivery_date) \
@@ -1029,9 +1206,11 @@ impl SqliteImportRepository {
             .bind(product.height_mm)
             .bind(&product.delivery_date)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "scenery product"))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::SceneryProducts, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for language in LocalizedTextRecord::LANGUAGES {
                 let description = product.description.get(language);
@@ -1039,7 +1218,7 @@ impl SqliteImportRepository {
                 if description.is_none() && details.is_none() {
                     continue;
                 }
-                sqlx::query(
+                let result = sqlx::query(
                     "INSERT INTO scenery_product_translations \
                      (scenery_id, language_code, description, details) VALUES (?, ?, ?, ?)",
                 )
@@ -1048,8 +1227,8 @@ impl SqliteImportRepository {
                 .bind(description)
                 .bind(details)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| map_db_error(e, "scenery product text"))?;
+                .await;
+                log.saved(ImportRecordType::Descriptions, &label, result)?;
             }
 
             rebuild_scenery_search_index(tx, &product.id)
@@ -1129,6 +1308,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let local_ids = Self::local_scenery_ids(tx, data).await?;
         let local_id = |id: &str| local_ids.get(id).cloned().unwrap_or_else(|| id.to_string());
@@ -1140,19 +1320,22 @@ impl SqliteImportRepository {
             .iter()
             .filter(|inventory| new_ids.scenery_inventory_ids.contains(&inventory.id))
         {
-            added += sqlx::query(
+            let label = inventory.name.clone();
+            let result = sqlx::query(
                 "INSERT INTO scenery_inventories (id, name, description) VALUES (?, ?, ?)",
             )
             .bind(&inventory.id)
             .bind(&inventory.name)
             .bind(&inventory.description)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "scenery inventory"))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::SceneryInventories, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for item in inventory.items.iter().filter(|item| item.quantity > 0) {
-                sqlx::query(
+                let result = sqlx::query(
                     "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
                      VALUES (?, ?, ?) \
                      ON CONFLICT (inventory_id, scenery_id) \
@@ -1162,12 +1345,16 @@ impl SqliteImportRepository {
                 .bind(local_id(&item.scenery_id))
                 .bind(item.quantity)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| map_db_error(e, "scenery inventory item"))?;
+                .await;
+                log.saved(
+                    ImportRecordType::InventoryItems,
+                    &format!("{label}: {}", item.scenery_id),
+                    result,
+                )?;
             }
 
             for purchase in &inventory.purchases {
-                sqlx::query(
+                let result = sqlx::query(
                     "INSERT INTO scenery_purchases \
                      (id, inventory_id, scenery_id, quantity, price_amount, price_currency, \
                       seller_id, purchase_date) \
@@ -1182,8 +1369,15 @@ impl SqliteImportRepository {
                 .bind(&purchase.seller_id)
                 .bind(&purchase.purchase_date)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| map_db_error(e, "scenery purchase"))?;
+                .await;
+                log.saved(
+                    ImportRecordType::InventoryPurchases,
+                    &format!(
+                        "{label}: {} ({})",
+                        purchase.scenery_id, purchase.purchase_date
+                    ),
+                    result,
+                )?;
             }
         }
 
@@ -1193,6 +1387,7 @@ impl SqliteImportRepository {
     async fn persist_maintenance_cards(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1216,16 +1411,21 @@ impl SqliteImportRepository {
             .await?;
 
             if !item_exists {
-                warn!(
-                    "Skipping maintenance card '{}': collection item '{}' not found",
-                    card.id, card.collection_item_id
-                );
+                let item_id = &card.collection_item_id;
+                if !log.is_known_elsewhere(item_id) {
+                    log.missing(ImportRecordType::MaintenanceCards, &card.id, item_id);
+                }
                 continue;
             }
 
-            let owned_rolling_stock_id = Self::resolve_maintenance_ors_id(tx, card).await?;
+            let label = log.item(&card.collection_item_id);
+            let Some(owned_rolling_stock_id) =
+                Self::resolve_maintenance_ors_id(tx, card, &label, log).await?
+            else {
+                continue;
+            };
 
-            sqlx::query(
+            let result = sqlx::query(
                 "INSERT INTO maintenance_cards \
                  (id, owned_rolling_stock_id, last_maintenance_date, next_maintenance_date) \
                  VALUES (?, ?, ?, ?)",
@@ -1235,23 +1435,34 @@ impl SqliteImportRepository {
             .bind(&card.last_maintenance_date)
             .bind(&card.next_maintenance_date)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+            .await;
+            if !log.saved(ImportRecordType::MaintenanceCards, &label, result)? {
+                continue;
+            }
 
             for event in &card.events {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO maintenance_events \
+                let event_label = format!("{label}: {}", event.date);
+                let maintenance_type = schema_maintenance_type_to_db(&event.r#type);
+                let Some(maintenance_type) = log.known(
+                    ImportRecordType::MaintenanceEvents,
+                    &event_label,
+                    maintenance_type,
+                ) else {
+                    continue;
+                };
+                let result = sqlx::query(
+                    "INSERT INTO maintenance_events \
                      (id, maintenance_card_id, date_performed, maintenance_type, notes) \
                      VALUES (?, ?, ?, ?, ?)",
                 )
                 .bind(&event.id)
                 .bind(&card.id)
                 .bind(&event.date)
-                .bind(schema_maintenance_type_to_db(&event.r#type)?)
+                .bind(maintenance_type)
                 .bind(&event.description)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                .await;
+                log.saved(ImportRecordType::MaintenanceEvents, &event_label, result)?;
             }
 
             added += 1;
@@ -1264,6 +1475,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1272,8 +1484,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|c| new_ids.formation_category_ids.contains(&c.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO formation_categories \
+            let label = category.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO formation_categories \
                  (id, name, is_custom) \
                  VALUES (?, ?, ?)",
             )
@@ -1281,9 +1494,11 @@ impl SqliteImportRepository {
             .bind(&category.name)
             .bind(category.is_custom as i64)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::FormationCategories, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
         Ok(added)
@@ -1293,6 +1508,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1301,8 +1517,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|p| new_ids.prototype_ids.contains(&p.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO prototypes \
+            let label = prototype.series_code.clone();
+            let result = sqlx::query(
+                "INSERT INTO prototypes \
                  (id, railway_company_id, series_code, friendly_name, \
                   specification_type, \
                   locomotive_type, locomotive_series, \
@@ -1329,9 +1546,11 @@ impl SqliteImportRepository {
             .bind(prototype.is_motorized as i64)
             .bind(prototype.is_custom as i64)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::Prototypes, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
         Ok(added)
@@ -1341,6 +1560,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1349,8 +1569,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|f| new_ids.train_formation_ids.contains(&f.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO train_formations \
+            let label = formation.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO train_formations \
                  (id, name, category_id, start_year, end_year, epoch, notes) \
                  VALUES (?, ?, ?, ?, ?, ?, ?)",
             )
@@ -1362,27 +1583,16 @@ impl SqliteImportRepository {
             .bind(&formation.epoch)
             .bind(&formation.notes)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::TrainFormations, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for element in &formation.elements {
-                let owned_rolling_stock_exists = Self::exists_by_id(
-                    tx,
-                    "SELECT COUNT(1) FROM owned_rolling_stocks WHERE id = ?",
-                    &element.owned_rolling_stock_id,
-                )
-                .await?;
-
-                if !owned_rolling_stock_exists {
-                    return Err(DataManagementError::InvalidInput(format!(
-                        "Formation element '{}' in formation '{}' references missing owned rolling stock '{}'",
-                        element.id, formation.id, element.owned_rolling_stock_id
-                    )));
-                }
-
-                sqlx::query(
-                    "INSERT OR IGNORE INTO formation_elements \
+                let element_label = format!("{label}: {}", element.position_order);
+                let result = sqlx::query(
+                    "INSERT INTO formation_elements \
                      (id, formation_id, prototype_id, owned_rolling_stock_id, \
                       position_order, traction_override) \
                      VALUES (?, ?, ?, ?, ?, ?)",
@@ -1394,8 +1604,8 @@ impl SqliteImportRepository {
                 .bind(element.position_order)
                 .bind(element.traction_override)
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                .await;
+                log.saved(ImportRecordType::FormationElements, &element_label, result)?;
             }
         }
 
@@ -1406,6 +1616,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1414,8 +1625,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|w| new_ids.wishlist_ids.contains(&w.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO wishlists \
+            let label = wishlist.name.clone();
+            let result = sqlx::query(
+                "INSERT INTO wishlists \
                  (id, name, notes, is_default, version, created_at, updated_at) \
                  VALUES (?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             )
@@ -1423,13 +1635,16 @@ impl SqliteImportRepository {
             .bind(&wishlist.name)
             .bind(&wishlist.notes)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::Wishlists, &label, result)? {
+                continue;
+            }
+            added += 1;
 
             for item in &wishlist.items {
-                sqlx::query(
-                    "INSERT OR IGNORE INTO wishlist_items \
+                let item_label = format!("{label}: {}", log.model(&item.railway_model_id));
+                let result = sqlx::query(
+                    "INSERT INTO wishlist_items \
                      (id, wishlist_id, railway_model_id, priority, status, \
                       desired_price_amount, desired_price_currency, \
                       added_date, removed_date, notes, \
@@ -1449,8 +1664,8 @@ impl SqliteImportRepository {
                 .bind(item.purchased_price.as_ref().map(|p| p.amount as i64))
                 .bind(item.purchased_price.as_ref().map(|p| p.currency.as_str()))
                 .execute(&mut **tx)
-                .await
-                .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+                .await;
+                log.saved(ImportRecordType::WishlistItems, &item_label, result)?;
             }
         }
 
@@ -1461,6 +1676,7 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
+        log: &mut IssueLog,
     ) -> Result<u32, DataManagementError> {
         let mut added = 0u32;
 
@@ -1469,8 +1685,9 @@ impl SqliteImportRepository {
             .iter()
             .filter(|d| new_ids.decoder_ids.contains(&d.id))
         {
-            added += sqlx::query(
-                "INSERT OR IGNORE INTO decoders \
+            let label = log.product(&decoder.manufacturer_id, &decoder.product_code);
+            let result = sqlx::query(
+                "INSERT INTO decoders \
                  (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
                  VALUES (?, ?, ?, ?, ?, ?)",
             )
@@ -1481,11 +1698,79 @@ impl SqliteImportRepository {
             .bind(&decoder.protocol)
             .bind(&decoder.decoder_interface)
             .execute(&mut **tx)
-            .await
-            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?
-            .rows_affected() as u32;
+            .await;
+            if !log.saved(ImportRecordType::Decoders, &label, result)? {
+                continue;
+            }
+            added += 1;
         }
 
+        Ok(added)
+    }
+
+    /// Adds the budget, unless one is already set here.
+    async fn persist_budget(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        log: &mut IssueLog,
+    ) -> Result<u32, DataManagementError> {
+        let Some(budget) = &data.budget else {
+            return Ok(0);
+        };
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM budget_config)")
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+        if exists {
+            return Ok(0);
+        }
+        let result = sqlx::query(
+            "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
+             VALUES (1, ?, ?, ?, ?)",
+        )
+        .bind(&budget.mode)
+        .bind(budget.base_amount.amount as i64)
+        .bind(&budget.base_amount.currency)
+        .bind(
+            budget
+                .last_reset_year
+                .unwrap_or_else(|| chrono::Utc::now().year()),
+        )
+        .execute(&mut **tx)
+        .await;
+        let saved = log.saved(ImportRecordType::Budget, &budget.mode, result)?;
+        Ok(u32::from(saved))
+    }
+
+    async fn persist_extra_budgets(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+        log: &mut IssueLog,
+    ) -> Result<u32, DataManagementError> {
+        let mut added = 0u32;
+        for extra in data
+            .extra_budgets
+            .iter()
+            .filter(|extra| new_ids.extra_budget_ids.contains(&extra.id))
+        {
+            let result = sqlx::query(
+                "INSERT INTO extra_budgets (id, year, month, amount, currency, reason) \
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&extra.id)
+            .bind(extra.year)
+            .bind(extra.month)
+            .bind(extra.amount.amount as i64)
+            .bind(&extra.amount.currency)
+            .bind(&extra.reason)
+            .execute(&mut **tx)
+            .await;
+            let label = format!("{}-{:02}", extra.year, extra.month);
+            if log.saved(ImportRecordType::ExtraBudgets, &label, result)? {
+                added += 1;
+            }
+        }
         Ok(added)
     }
 
@@ -1496,31 +1781,40 @@ impl SqliteImportRepository {
         new_ids: &NewIdSets,
         acc: &mut PersistAccumulator,
     ) -> Result<(), DataManagementError> {
-        let added = Self::persist_manufacturers(tx, data, new_ids).await?;
+        let added = Self::persist_manufacturers(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.manufacturers,
+            ImportRecordType::Manufacturers,
             data.manufacturers.len(),
             added,
         );
 
-        let added = Self::persist_railway_companies(tx, data).await?;
+        let added = Self::persist_railway_companies(tx, data, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.railway_companies,
+            ImportRecordType::RailwayCompanies,
             data.railway_companies.len(),
             added,
         );
 
-        let added = Self::persist_railway_models(tx, data, new_ids, duplicates).await?;
+        let added =
+            Self::persist_railway_models(tx, data, new_ids, duplicates, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.railway_models,
+            ImportRecordType::RailwayModels,
             data.railway_models.len(),
             added,
         );
 
-        Self::persist_duplicate_model_rolling_stocks(tx, data, new_ids).await?;
+        Self::persist_duplicate_model_rolling_stocks(tx, data, new_ids, &mut acc.log).await?;
 
-        let added = Self::persist_sellers(tx, data, new_ids).await?;
-        acc.record(|counts| &mut counts.sellers, data.sellers.len(), added);
+        let added = Self::persist_sellers(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.sellers,
+            ImportRecordType::Sellers,
+            data.sellers.len(),
+            added,
+        );
 
         let added = Self::persist_collection_items(
             tx,
@@ -1528,17 +1822,29 @@ impl SqliteImportRepository {
             new_ids,
             &acc.renamed_model_ids,
             &mut acc.pending_images,
+            &mut acc.log,
         )
         .await?;
         acc.record(
             |counts| &mut counts.collection_items,
+            ImportRecordType::CollectionItems,
             data.collection_items.len(),
             added,
         );
 
-        let added = Self::persist_owned_rolling_stocks(tx, data).await?;
+        // The owned rolling stocks refer to them
+        let added = Self::persist_decoders(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.decoders,
+            ImportRecordType::Decoders,
+            data.decoders.len(),
+            added,
+        );
+
+        let added = Self::persist_owned_rolling_stocks(tx, data, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.owned_rolling_stocks,
+            ImportRecordType::OwnedRollingStocks,
             data.owned_rolling_stocks.len(),
             added,
         );
@@ -1552,37 +1858,42 @@ impl SqliteImportRepository {
         new_ids: &NewIdSets,
         acc: &mut PersistAccumulator,
     ) -> Result<(), DataManagementError> {
-        let added = Self::persist_track_products(tx, data, new_ids).await?;
+        let added = Self::persist_track_products(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.track_products,
+            ImportRecordType::TrackProducts,
             data.track_products.len(),
             added,
         );
 
-        let added = Self::persist_track_inventories(tx, data, new_ids).await?;
+        let added = Self::persist_track_inventories(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.track_inventories,
+            ImportRecordType::TrackInventories,
             data.track_inventories.len(),
             added,
         );
 
-        let added = Self::persist_scenery_products(tx, data, new_ids).await?;
+        let added = Self::persist_scenery_products(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.scenery_products,
+            ImportRecordType::SceneryProducts,
             data.scenery_products.len(),
             added,
         );
 
-        let added = Self::persist_scenery_inventories(tx, data, new_ids).await?;
+        let added = Self::persist_scenery_inventories(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.scenery_inventories,
+            ImportRecordType::SceneryInventories,
             data.scenery_inventories.len(),
             added,
         );
 
-        let added = persist_publications(tx, data, &new_ids.publication_ids).await?;
+        let added = persist_publications(tx, data, &new_ids.publication_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.publications,
+            ImportRecordType::Publications,
             data.publications.len(),
             added,
         );
@@ -1590,9 +1901,10 @@ impl SqliteImportRepository {
         let images = Self::product_images(tx, data, new_ids).await?;
         acc.pending_images.extend(images);
 
-        let added = Self::persist_maintenance_cards(tx, data).await?;
+        let added = Self::persist_maintenance_cards(tx, data, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.maintenance_cards,
+            ImportRecordType::MaintenanceCards,
             data.maintenance_cards.len(),
             added,
         );
@@ -1606,37 +1918,59 @@ impl SqliteImportRepository {
         new_ids: &NewIdSets,
         acc: &mut PersistAccumulator,
     ) -> Result<(), DataManagementError> {
-        let added = Self::persist_formation_categories(tx, data, new_ids).await?;
+        let added = Self::persist_formation_categories(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.formation_categories,
+            ImportRecordType::FormationCategories,
             data.formation_categories.len(),
             added,
         );
 
-        let added = Self::persist_prototypes(tx, data, new_ids).await?;
+        let added = Self::persist_prototypes(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.prototypes,
+            ImportRecordType::Prototypes,
             data.prototypes.len(),
             added,
         );
 
-        let added = Self::persist_train_formations(tx, data, new_ids).await?;
+        let added = Self::persist_train_formations(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.train_formations,
+            ImportRecordType::TrainFormations,
             data.train_formations.len(),
             added,
         );
 
-        let added = Self::persist_wishlists(tx, data, new_ids).await?;
-        acc.record(|counts| &mut counts.wishlists, data.wishlists.len(), added);
+        let added = Self::persist_wishlists(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.wishlists,
+            ImportRecordType::Wishlists,
+            data.wishlists.len(),
+            added,
+        );
 
-        let added = Self::persist_decoders(tx, data, new_ids).await?;
-        acc.record(|counts| &mut counts.decoders, data.decoders.len(), added);
-
-        let added = Self::persist_digital_roster(tx, data, new_ids).await?;
+        let added = Self::persist_digital_roster(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.digital_rolling_stocks,
+            ImportRecordType::DigitalRollingStocks,
             data.digital_rolling_stocks.len(),
+            added,
+        );
+
+        let added = Self::persist_budget(tx, data, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.budget,
+            ImportRecordType::Budget,
+            data.budget.iter().count(),
+            added,
+        );
+
+        let added = Self::persist_extra_budgets(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.extra_budgets,
+            ImportRecordType::ExtraBudgets,
+            data.extra_budgets.len(),
             added,
         );
 
@@ -1694,7 +2028,12 @@ impl ImportRepository for SqliteImportRepository {
         data: &DataContainerDto,
     ) -> Result<AllDuplicates, DataManagementError> {
         let db_error = |e: sqlx::Error| DataManagementError::DatabaseError(e.to_string());
-        let LocalizedData { data, .. } = {
+        let LocalizedData {
+            data,
+            repeated_model_ids,
+            warnings: model_warnings,
+            ..
+        } = {
             let mut conn = self.pool.acquire().await.map_err(db_error)?;
             use_local_ids(&mut conn, data).await.map_err(db_error)?
         };
@@ -1704,7 +2043,7 @@ impl ImportRepository for SqliteImportRepository {
         let (
             manufacturer_dupes,
             railway_company_dupes,
-            railway_model_dupes,
+            mut railway_model_dupes,
             collection_item_dupes,
             owned_rolling_stock_dupes,
             seller_dupes,
@@ -1719,6 +2058,8 @@ impl ImportRepository for SqliteImportRepository {
             wishlist_dupes,
             decoder_dupes,
             digital_roster_dupes,
+            budget_dupes,
+            extra_budget_dupes,
         ) = tokio::try_join!(
             checker.check_manufacturers(&data.manufacturers),
             checker.check_railway_companies(&data.railway_companies),
@@ -1737,8 +2078,11 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_wishlists(&data.wishlists),
             checker.check_decoders(&data.decoders),
             checker.check_digital_roster(&data.digital_rolling_stocks),
+            checker.check_budget(data.budget.as_ref()),
+            checker.check_extra_budgets(&data.extra_budgets),
         )
         .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+        railway_model_dupes.duplicate_ids.extend(repeated_model_ids);
         let publication_dupes = checker.check_publications(&data).await?;
 
         Ok(AllDuplicates {
@@ -1760,6 +2104,9 @@ impl ImportRepository for SqliteImportRepository {
             wishlist_dupes,
             decoder_dupes,
             digital_roster_dupes,
+            budget_dupes,
+            extra_budget_dupes,
+            model_warnings,
         })
     }
 
@@ -1782,18 +2129,25 @@ impl ImportRepository for SqliteImportRepository {
         let LocalizedData {
             data,
             renamed_model_ids,
+            repeated_model_ids,
+            manufacturer_names,
+            ..
         } = use_local_ids(&mut tx, data)
             .await
             .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
         let data = &data;
+        let known_items = Self::items_known_elsewhere(&mut tx, data, &new_ids).await?;
         let mut acc = PersistAccumulator {
             renamed_model_ids,
+            log: IssueLog::new(data, manufacturer_names, &known_items),
             ..PersistAccumulator::default()
         };
 
         Self::persist_catalog_sections(&mut tx, data, duplicates, &new_ids, &mut acc).await?;
         Self::persist_inventory_sections(&mut tx, data, &new_ids, &mut acc).await?;
         Self::persist_planning_sections(&mut tx, data, &new_ids, &mut acc).await?;
+
+        acc.skipped.railway_models += repeated_model_ids.len() as u32;
 
         Self::refresh_collection_summary(&mut tx).await?;
 
@@ -1809,6 +2163,7 @@ impl ImportRepository for SqliteImportRepository {
             skipped: acc.skipped,
             images_imported,
             images_failed,
+            issues: acc.log.into_issues(),
         })
     }
 }
@@ -1816,7 +2171,6 @@ impl ImportRepository for SqliteImportRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data_management::domain::DuplicateCheckResult;
     use crate::data_management::domain::{
         CollectionItemRecord, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
         PurchaseRecord, RailwayCompanyRecord, RailwayModelRecord,
@@ -1824,26 +2178,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     fn empty_duplicates() -> AllDuplicates {
-        AllDuplicates {
-            manufacturer_dupes: DuplicateCheckResult::default(),
-            railway_company_dupes: DuplicateCheckResult::default(),
-            railway_model_dupes: DuplicateCheckResult::default(),
-            collection_item_dupes: DuplicateCheckResult::default(),
-            owned_rolling_stock_dupes: DuplicateCheckResult::default(),
-            seller_dupes: DuplicateCheckResult::default(),
-            track_product_dupes: DuplicateCheckResult::default(),
-            track_inventory_dupes: DuplicateCheckResult::default(),
-            scenery_product_dupes: DuplicateCheckResult::default(),
-            scenery_inventory_dupes: DuplicateCheckResult::default(),
-            maintenance_card_dupes: DuplicateCheckResult::default(),
-            publication_dupes: DuplicateCheckResult::default(),
-            formation_category_dupes: DuplicateCheckResult::default(),
-            train_formation_dupes: DuplicateCheckResult::default(),
-            prototype_dupes: DuplicateCheckResult::default(),
-            wishlist_dupes: DuplicateCheckResult::default(),
-            decoder_dupes: DuplicateCheckResult::default(),
-            digital_roster_dupes: DuplicateCheckResult::default(),
-        }
+        AllDuplicates::default()
     }
 
     fn app_repo(pool: SqlitePool) -> SqliteImportRepository {
@@ -1987,7 +2322,9 @@ mod tests {
             .expect("persist should succeed and skip dangling digital roster rows");
 
         assert_eq!(result.added.digital_rolling_stocks, 0);
-        assert_eq!(result.skipped.digital_rolling_stocks, 1);
+        assert_eq!(result.skipped.digital_rolling_stocks, 0);
+        assert_eq!(result.issues.len(), 1);
+        assert_eq!(result.issues[0].reason, ImportIssueReason::MissingReference);
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -2161,6 +2498,8 @@ mod tests {
                 sale_price: None,
                 deposit_amount: None,
                 expected_delivery: None,
+                preorder_total: None,
+                buyer_id: None,
             }),
         });
 
@@ -2328,7 +2667,7 @@ mod tests {
                     id: "trn:wishlist-item:001".to_string(),
                     railway_model_id: "trn:railway-model:test:001".to_string(),
                     priority: "HIGH".to_string(),
-                    status: "PENDING".to_string(),
+                    status: "WANTED".to_string(),
                     added_date: "2025-03-02".to_string(),
                     removed_date: None,
                     notes: Some("Need this model".to_string()),
@@ -2524,6 +2863,8 @@ mod tests {
                 sale_price: None,
                 deposit_amount: None,
                 expected_delivery: None,
+                preorder_total: None,
+                buyer_id: None,
             }),
         });
 
@@ -2648,8 +2989,8 @@ mod tests {
                 items: vec![crate::data_management::domain::WishlistItemRecord {
                     id: "trn:wishlist-item:e2e:001".to_string(),
                     railway_model_id: "trn:railway-model:e2e:001".to_string(),
-                    priority: "MEDIUM".to_string(),
-                    status: "PENDING".to_string(),
+                    priority: "NORMAL".to_string(),
+                    status: "WANTED".to_string(),
                     added_date: "2025-04-20".to_string(),
                     removed_date: None,
                     notes: None,

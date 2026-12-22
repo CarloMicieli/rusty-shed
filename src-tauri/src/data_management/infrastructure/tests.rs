@@ -15,7 +15,8 @@ mod roundtrip {
     use crate::data_management::application::ports::{ImportRepository, PackageManipulationPort};
     use crate::data_management::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::data_management::domain::{
-        DataContainerDto, ExportEntitySelection, ImportResult, ImportSession, RecordCounts,
+        DataContainerDto, ExportEntitySelection, ImportIssueReason, ImportRecordType, ImportResult,
+        ImportSession, RecordCounts,
     };
     use crate::data_management::infrastructure::{
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
@@ -39,6 +40,7 @@ mod roundtrip {
             include_publications: false,
             include_train_formations: true,
             include_wishlists: true,
+            include_budget: false,
         }
     }
 
@@ -126,7 +128,7 @@ mod roundtrip {
         )
         .bind("trn:rolling-stock:rs-test-001")
         .bind("trn:railway-model:test-manufacturer:test-001")
-        .bind("LOCOMOTIVES")
+        .bind("LOCOMOTIVE")
         .bind("trn:railway-company:test-railway")
         .bind("BR 101")
         .bind("FIRST_SECOND")
@@ -679,7 +681,7 @@ mod roundtrip {
              VALUES ('local:model', 'local-maker', 'TEST-001', 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
             "INSERT INTO rolling_stocks \
              (id, railway_model_id, category, railway_company_id, series_code) \
-             VALUES ('local-stock', 'local:model', 'LOCOMOTIVES', 'local-company', 'BR 101')",
+             VALUES ('local-stock', 'local:model', 'LOCOMOTIVE', 'local-company', 'BR 101')",
             "INSERT INTO prototypes \
              (id, railway_company_id, series_code, specification_type, locomotive_type, \
               is_motorized, is_custom) \
@@ -1017,6 +1019,7 @@ mod roundtrip {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         };
 
         let test_exports = Path::new("test_exports");
@@ -1052,8 +1055,15 @@ mod roundtrip {
             "roster entry skipped: owned_rolling_stock not in import DB"
         );
         assert_eq!(
-            result.skipped.digital_rolling_stocks, 1,
-            "roster entry counted as skipped due to missing owned_rolling_stock"
+            result.skipped.digital_rolling_stocks, 0,
+            "a roster entry left out is not a duplicate"
+        );
+        assert_eq!(
+            reasons(&result),
+            [(
+                ImportRecordType::DigitalRollingStocks,
+                ImportIssueReason::MissingReference
+            )]
         );
 
         let decoder_count: i64 = sqlx::query_scalar(
@@ -1121,6 +1131,7 @@ mod roundtrip {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         };
 
         let test_exports = Path::new("test_exports");
@@ -1151,7 +1162,8 @@ mod roundtrip {
         assert_eq!(first.added.decoders, 1);
         assert_eq!(first.skipped.decoders, 0);
         assert_eq!(first.added.digital_rolling_stocks, 0);
-        assert_eq!(first.skipped.digital_rolling_stocks, 1);
+        assert_eq!(first.skipped.digital_rolling_stocks, 0);
+        assert_eq!(first.issues.len(), 1);
 
         // Second import: decoder is now a duplicate (same URN already exists)
         let second = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
@@ -1165,9 +1177,10 @@ mod roundtrip {
             "still skipped: owned_rolling_stock absent"
         );
         assert_eq!(
-            second.skipped.digital_rolling_stocks, 1,
-            "still counted as skipped"
+            second.skipped.digital_rolling_stocks, 0,
+            "still reported, not a duplicate"
         );
+        assert_eq!(second.issues.len(), 1);
 
         let decoder_count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM decoders WHERE id = 'trn:decoder:test-manufacturer:d100'",
@@ -1300,6 +1313,7 @@ mod roundtrip {
             include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         }
     }
 
@@ -1683,5 +1697,315 @@ mod roundtrip {
         assert_eq!(i64::from(result.added.track_products), products);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    // ── What the import tells the user ────────────────────────────────────────
+
+    fn reasons(result: &ImportResult) -> Vec<(ImportRecordType, ImportIssueReason)> {
+        result
+            .issues
+            .iter()
+            .map(|issue| (issue.record_type, issue.reason))
+            .collect()
+    }
+
+    fn model(id: &str, code: &str, category: &str, series: &[&str]) -> serde_json::Value {
+        let stocks: Vec<_> = series
+            .iter()
+            .enumerate()
+            .map(|(index, series)| {
+                serde_json::json!({
+                    "id": format!("trn:rolling-stock:{id}-{index}"),
+                    "railwayCompanyId": "trn:railway-company:fs", "seriesCode": series
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "id": format!("trn:railway-model:acme:{id}"), "manufacturerId": "trn:manufacturer:acme",
+            "productCode": code, "description": { "it": format!("Modello {id}") },
+            "scale": "H0", "epoch": "IV", "category": category, "powerMethod": "DC",
+            "rollingStocks": stocks
+        })
+    }
+
+    fn item(id: &str, model: &str) -> serde_json::Value {
+        serde_json::json!({
+            "id": format!("trn:collection-item:{id}"),
+            "railwayModelId": format!("trn:railway-model:acme:{model}"),
+            "addedDate": "2026-01-10",
+            "purchase": {
+                "type": "purchased", "purchaseDate": "2026-01-10",
+                "price": { "amount": 1000, "currency": "EUR" }
+            }
+        })
+    }
+
+    fn archive_data(content: serde_json::Value) -> DataContainerDto {
+        let mut data = serde_json::json!({
+            "manufacturers": [{ "id": "trn:manufacturer:acme", "name": "ACME" }],
+            "railwayCompanies": [{ "id": "trn:railway-company:fs", "name": "FS" }]
+        });
+        for (key, value) in content.as_object().expect("an object") {
+            data[key] = value.clone();
+        }
+        serde_json::from_value(data).expect("valid data")
+    }
+
+    async fn import_data(pool: &sqlx::SqlitePool, data: DataContainerDto) -> ImportResult {
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let repo = SqliteImportRepository::new(pool.clone());
+        let manifest = crate::data_management::domain::ManifestDto {
+            schema: None,
+            version: "1.0".to_string(),
+            exported_at: None,
+            source: None,
+            data,
+        };
+        let session = ImportSession::new(
+            PathBuf::from("unused.zip"),
+            crate::data_management::domain::ArchiveFormat::Zip,
+        );
+        ExecuteImportUseCase::new(Arc::new(repo))
+            .execute(
+                &session,
+                &manifest,
+                Path::new("unused.zip"),
+                media_dir.path(),
+            )
+            .await
+            .expect("the import should not stop")
+    }
+
+    /// A row the database refuses is reported, and everything else is still imported.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_reports_the_records_it_leaves_out(pool: sqlx::SqlitePool) {
+        let mut bad_scale = model("bad", "2", "LOCOMOTIVES", &[]);
+        bad_scale["scale"] = "H1".into();
+        let mut free = item("free", "good");
+        free["purchase"]["price"]["amount"] = 0.into();
+        let data = archive_data(serde_json::json!({
+            "railwayModels": [model("good", "1", "LOCOMOTIVES", &["E 656"]), bad_scale],
+            "collectionItems": [item("good", "good"), item("bad", "bad"), free],
+            "ownedRollingStocks": [{
+                "id": "trn:owned-rolling-stock:1",
+                "collectionItemId": "trn:collection-item:good",
+                "rollingStockId": "trn:rolling-stock:good-0",
+                "installedDecoderId": "trn:decoder:unknown"
+            }]
+        }));
+
+        let result = import_data(&pool, data).await;
+
+        assert_eq!(
+            reasons(&result),
+            [
+                (
+                    ImportRecordType::RailwayModels,
+                    ImportIssueReason::InvalidValue
+                ),
+                (
+                    ImportRecordType::CollectionItems,
+                    ImportIssueReason::MissingReference
+                ),
+                (ImportRecordType::Purchases, ImportIssueReason::InvalidValue),
+                (
+                    ImportRecordType::OwnedRollingStocks,
+                    ImportIssueReason::LinkRemoved
+                ),
+            ]
+        );
+        assert_eq!(result.issues[0].record, "ACME 2");
+        assert_eq!(
+            (result.added.railway_models, result.skipped.railway_models),
+            (1, 0)
+        );
+        assert_eq!(
+            (
+                result.added.collection_items,
+                result.skipped.collection_items
+            ),
+            (2, 0)
+        );
+        assert_eq!(result.added.owned_rolling_stocks, 1);
+        assert_eq!(count(&pool, "purchase_infos").await, 1);
+    }
+
+    /// A model repeated in the archive is imported once, with every copy of it.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_merges_repeated_models_and_keeps_every_copy(pool: sqlx::SqlitePool) {
+        let data = archive_data(serde_json::json!({
+            "railwayModels": [
+                model("a", "50049", "PASSENGER_CARS", &["UIC-Y"]),
+                model("b", "50049", "PASSENGER_CARS", &["UIC-Y"])
+            ],
+            "collectionItems": [item("1", "a"), item("2", "a"), item("3", "b")],
+            "ownedRollingStocks": [{
+                "id": "trn:owned-rolling-stock:3",
+                "collectionItemId": "trn:collection-item:3",
+                "rollingStockId": "trn:rolling-stock:b-0"
+            }]
+        }));
+
+        let result = import_data(&pool, data.clone()).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(result.warnings.len(), 1);
+        assert_eq!(result.warnings[0].code, "repeated_model");
+        assert_eq!(
+            result.warnings[0].context.as_deref(),
+            Some("ACME 50049: Modello a")
+        );
+        assert_eq!(
+            (result.added.railway_models, result.skipped.railway_models),
+            (1, 1)
+        );
+        assert_eq!(result.added.collection_items, 3);
+        assert_eq!(count(&pool, "purchase_infos").await, 3);
+        let stock: String = sqlx::query_scalar("SELECT rolling_stock_id FROM owned_rolling_stocks")
+            .fetch_one(&pool)
+            .await
+            .expect("query link");
+        assert_eq!(stock, "trn:rolling-stock:a-0");
+
+        let again = import_data(&pool, data).await;
+        assert_eq!(again.added.total(), 0);
+        assert_eq!(reasons(&again), []);
+        assert_eq!(count(&pool, "collection_items").await, 3);
+    }
+
+    /// Two products given the same code by mistake are both imported, and reported.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_keeps_different_models_with_the_same_code(pool: sqlx::SqlitePool) {
+        let coach = model("50049", "50049", "PASSENGER_CARS", &["UIC-Y"]);
+        let van = model("50049-2", "50049", "FREIGHT_CARS", &["DUI 1909"]);
+        let first = archive_data(serde_json::json!({ "railwayModels": [coach] }));
+        let both = archive_data(serde_json::json!({
+            "railwayModels": [coach, van],
+            "collectionItems": [item("1", "50049"), item("2", "50049-2")]
+        }));
+        assert_eq!(import_data(&pool, first).await.warnings.len(), 0);
+
+        let result = import_data(&pool, both).await;
+
+        assert_eq!(result.warnings.len(), 1);
+        assert_eq!(result.warnings[0].code, "shared_product_code");
+        assert_eq!(
+            result.warnings[0].context.as_deref(),
+            Some("ACME 50049: Modello 50049 / Modello 50049-2")
+        );
+        assert_eq!(result.added.railway_models, 1);
+        assert_eq!(count(&pool, "railway_models").await, 2);
+        let models: i64 =
+            sqlx::query_scalar("SELECT COUNT(DISTINCT railway_model_id) FROM collection_items")
+                .fetch_one(&pool)
+                .await
+                .expect("query models");
+        assert_eq!(models, 2);
+    }
+
+    /// Two copies added on the same day, one of which is here under another id.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_adds_a_second_copy_of_the_same_day(pool: sqlx::SqlitePool) {
+        let models = || serde_json::json!([model("a", "1", "LOCOMOTIVES", &["E 656"])]);
+        let owned = |id: &str| {
+            serde_json::json!({
+                "id": format!("trn:owned-rolling-stock:{id}"),
+                "collectionItemId": format!("trn:collection-item:{id}"),
+                "rollingStockId": "trn:rolling-stock:a-0"
+            })
+        };
+        import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": models(),
+                "collectionItems": [item("local", "a")],
+                "ownedRollingStocks": [owned("local")]
+            })),
+        )
+        .await;
+
+        let result = import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": models(),
+                "collectionItems": [item("x", "a"), item("y", "a")],
+                "ownedRollingStocks": [owned("x"), owned("y")]
+            })),
+        )
+        .await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(result.added.collection_items, 1);
+        assert_eq!(result.skipped.collection_items, 1);
+        assert_eq!(result.added.owned_rolling_stocks, 1);
+        assert_eq!(count(&pool, "owned_rolling_stocks").await, 2);
+    }
+
+    /// Texts, pre-orders and the budget come back as they were, and no language is made up.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_languages_preorders_and_budget(pool: sqlx::SqlitePool) {
+        import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [model("a", "1", "LOCOMOTIVES", &["E 656"])],
+                "collectionItems": [item("1", "a")]
+            })),
+        )
+        .await;
+        for statement in [
+            "UPDATE railway_models SET scale = 'H0m'",
+            "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:s', 'S', 'SHOP')",
+            "UPDATE purchase_infos SET purchase_type = 'PREORDER', buyer_id = 'trn:seller:s', \
+             preorder_total_amount = 9000, preorder_total_currency = 'EUR', \
+             purchased_price_amount = NULL, purchased_price_currency = NULL",
+            "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
+             VALUES (1, 'YEARLY', 600000, 'EUR', 2025)",
+            "INSERT INTO extra_budgets (id, year, month, amount, currency, reason) \
+             VALUES ('trn:extra-budget:1', 2026, 12, 5000, 'EUR', 'Christmas')",
+        ] {
+            sqlx::query(statement).execute(&pool).await.expect("seed");
+        }
+        let mut selection = test_selection();
+        selection.include_budget = true;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+
+        let local = fresh_import_pool().await;
+        let result = run_import(&local, &archive_path, media_dir.path()).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!((result.added.budget, result.added.extra_budgets), (1, 1));
+        for table_columns in [
+            "language_code || '|' || description FROM railway_model_translations",
+            "scale FROM railway_models",
+            "purchase_type || '|' || buyer_id || '|' || preorder_total_amount FROM purchase_infos",
+            "mode || '|' || base_amount || '|' || currency || '|' || last_reset_year \
+             FROM budget_config",
+            "id || year || month || amount || currency || reason FROM extra_budgets",
+        ] {
+            let rows = |pool: sqlx::SqlitePool| async move {
+                sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
+                    "SELECT {table_columns}"
+                )))
+                .fetch_all(&pool)
+                .await
+                .expect("query rows")
+            };
+            let imported = rows(local.clone()).await;
+            assert_eq!(imported.len(), 1, "{table_columns}");
+            assert_eq!(imported, rows(pool.clone()).await);
+        }
+
+        sqlx::query("UPDATE budget_config SET base_amount = 1")
+            .execute(&local)
+            .await
+            .expect("edit the budget");
+        let again = run_import(&local, &archive_path, media_dir.path()).await;
+        assert_eq!((again.added.budget, again.skipped.budget), (0, 1));
+        let amount: i64 = sqlx::query_scalar("SELECT base_amount FROM budget_config")
+            .fetch_one(&local)
+            .await
+            .expect("query budget");
+        assert_eq!(amount, 1, "the local budget stays");
     }
 }

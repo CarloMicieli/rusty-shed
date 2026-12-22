@@ -74,7 +74,12 @@ pub async fn get_collection_items(
    FROM collection_items ci
    JOIN railway_models rm ON rm.id = ci.railway_model_id
    JOIN manufacturers m ON m.id = rm.manufacturer_id
-   LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = 'en'
+   LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
    WHERE ci.collection_id = ?1
      AND ci.removed_date IS NULL"#;
 
@@ -112,7 +117,12 @@ pub async fn get_collection_items_including_removed(
    FROM collection_items ci
    JOIN railway_models rm ON rm.id = ci.railway_model_id
    JOIN manufacturers m ON m.id = rm.manufacturer_id
-   LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = 'en'
+   LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
    WHERE ci.collection_id = ?1"#;
 
     let rows = sqlx::query_as::<_, CollectionItemRow>(sql)

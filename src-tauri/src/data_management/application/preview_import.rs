@@ -49,26 +49,7 @@ impl PreviewImportUseCase {
                 .map_err(|e| PreviewImportError::Deserialization(e.to_string()))?;
 
         // Count records from manifest
-        let total_counts = RecordCounts {
-            manufacturers: manifest.data.manufacturers.len() as u32,
-            railway_companies: manifest.data.railway_companies.len() as u32,
-            railway_models: manifest.data.railway_models.len() as u32,
-            collection_items: manifest.data.collection_items.len() as u32,
-            owned_rolling_stocks: manifest.data.owned_rolling_stocks.len() as u32,
-            sellers: manifest.data.sellers.len() as u32,
-            maintenance_cards: manifest.data.maintenance_cards.len() as u32,
-            track_products: manifest.data.track_products.len() as u32,
-            track_inventories: manifest.data.track_inventories.len() as u32,
-            scenery_products: manifest.data.scenery_products.len() as u32,
-            scenery_inventories: manifest.data.scenery_inventories.len() as u32,
-            publications: manifest.data.publications.len() as u32,
-            prototypes: manifest.data.prototypes.len() as u32,
-            formation_categories: manifest.data.formation_categories.len() as u32,
-            train_formations: manifest.data.train_formations.len() as u32,
-            wishlists: manifest.data.wishlists.len() as u32,
-            decoders: manifest.data.decoders.len() as u32,
-            digital_rolling_stocks: manifest.data.digital_rolling_stocks.len() as u32,
-        };
+        let total_counts = manifest.data.record_counts();
 
         // Check for duplicates via repository port
         let duplicates = self
@@ -97,6 +78,8 @@ impl PreviewImportUseCase {
             wishlists: duplicates.wishlist_dupes.duplicate_count() as u32,
             decoders: duplicates.decoder_dupes.duplicate_count() as u32,
             digital_rolling_stocks: duplicates.digital_roster_dupes.duplicate_count() as u32,
+            budget: duplicates.budget_dupes.duplicate_count() as u32,
+            extra_budgets: duplicates.extra_budget_dupes.duplicate_count() as u32,
         };
 
         // Calculate new records
@@ -119,6 +102,8 @@ impl PreviewImportUseCase {
             wishlists: duplicates.wishlist_dupes.new_count() as u32,
             decoders: duplicates.decoder_dupes.new_count() as u32,
             digital_rolling_stocks: duplicates.digital_roster_dupes.new_count() as u32,
+            budget: duplicates.budget_dupes.new_count() as u32,
+            extra_budgets: duplicates.extra_budget_dupes.new_count() as u32,
         };
 
         // Create preview
@@ -142,6 +127,8 @@ impl PreviewImportUseCase {
         preview.duplicate_details.decoders = duplicates.decoder_dupes.duplicate_ids;
         preview.duplicate_details.digital_rolling_stocks =
             duplicates.digital_roster_dupes.duplicate_ids;
+
+        preview.warnings.extend(duplicates.model_warnings);
 
         // Check for missing images if archive path is provided
         if let Some(path) = archive_path {
@@ -286,26 +273,7 @@ mod tests {
                 ));
             }
 
-            Ok(AllDuplicates {
-                manufacturer_dupes: self.duplicates.manufacturer_dupes.clone(),
-                railway_company_dupes: self.duplicates.railway_company_dupes.clone(),
-                railway_model_dupes: self.duplicates.railway_model_dupes.clone(),
-                collection_item_dupes: self.duplicates.collection_item_dupes.clone(),
-                owned_rolling_stock_dupes: self.duplicates.owned_rolling_stock_dupes.clone(),
-                seller_dupes: self.duplicates.seller_dupes.clone(),
-                track_product_dupes: self.duplicates.track_product_dupes.clone(),
-                track_inventory_dupes: self.duplicates.track_inventory_dupes.clone(),
-                scenery_product_dupes: self.duplicates.scenery_product_dupes.clone(),
-                scenery_inventory_dupes: self.duplicates.scenery_inventory_dupes.clone(),
-                maintenance_card_dupes: self.duplicates.maintenance_card_dupes.clone(),
-                publication_dupes: self.duplicates.publication_dupes.clone(),
-                formation_category_dupes: self.duplicates.formation_category_dupes.clone(),
-                train_formation_dupes: self.duplicates.train_formation_dupes.clone(),
-                prototype_dupes: self.duplicates.prototype_dupes.clone(),
-                wishlist_dupes: self.duplicates.wishlist_dupes.clone(),
-                decoder_dupes: self.duplicates.decoder_dupes.clone(),
-                digital_roster_dupes: self.duplicates.digital_roster_dupes.clone(),
-            })
+            Ok(self.duplicates.clone())
         }
 
         async fn persist(
@@ -320,27 +288,7 @@ mod tests {
     }
 
     fn empty_duplicates() -> AllDuplicates {
-        let empty = DuplicateCheckResult::default();
-        AllDuplicates {
-            manufacturer_dupes: empty.clone(),
-            railway_company_dupes: empty.clone(),
-            railway_model_dupes: empty.clone(),
-            collection_item_dupes: empty.clone(),
-            owned_rolling_stock_dupes: empty.clone(),
-            seller_dupes: empty.clone(),
-            track_product_dupes: empty.clone(),
-            track_inventory_dupes: empty.clone(),
-            scenery_product_dupes: empty.clone(),
-            scenery_inventory_dupes: empty.clone(),
-            maintenance_card_dupes: empty.clone(),
-            publication_dupes: empty.clone(),
-            formation_category_dupes: empty.clone(),
-            train_formation_dupes: empty.clone(),
-            prototype_dupes: empty.clone(),
-            wishlist_dupes: empty.clone(),
-            decoder_dupes: empty.clone(),
-            digital_roster_dupes: empty,
-        }
+        AllDuplicates::default()
     }
 
     fn make_manifest(

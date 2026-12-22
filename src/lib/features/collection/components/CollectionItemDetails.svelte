@@ -372,6 +372,7 @@
   open={showSellDialog}
   itemId={item.id}
   defaultCurrency={acquisitionPrice?.currency ?? 'EUR'}
+  buyers={sellers}
   onClose={() => (showSellDialog = false)}
   onSold={onItemUpdated}
 />

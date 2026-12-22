@@ -17,7 +17,7 @@ VALUES ('trn:railway-company:fs', 'FS', 'Ferrovie dello Stato Italiane (Trenital
 INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category,
                             availability_status)
 VALUES ('trn:railway-model:acme:60100', 'trn:manufacturer:acme', '60100',
-        'DC', 'H0', 'IV', 'Locomotives', 'Available');
+        'DC', 'H0', 'IV', 'LOCOMOTIVES', 'AVAILABLE');
 
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:acme:60100', 'en', 'Locomotiva elettrica E.444.005 Tartaruga');
@@ -25,7 +25,7 @@ VALUES ('trn:railway-model:acme:60100', 'en', 'Locomotiva elettrica E.444.005 Ta
 INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id,
                             livery, length_millimeters, technical_lights, series_code, road_number,
                             locomotive_type, dcc_interface, control, is_dummy)
-VALUES ('trn:rolling-stock:rs-001', 'trn:railway-model:acme:60100', 'Locomotive', 'trn:railway-company:fs',
+VALUES ('trn:rolling-stock:rs-001', 'trn:railway-model:acme:60100', 'LOCOMOTIVE', 'trn:railway-company:fs',
         'Grigio nebbia / Blu orientale', 195.0, 'White/Red directional', 'E.444', 'E.444.005',
         'Electric', 'MTC21', 'Analog', 0);
 
@@ -33,14 +33,14 @@ VALUES ('trn:rolling-stock:rs-001', 'trn:railway-model:acme:60100', 'Locomotive'
 INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category,
                             availability_status)
 VALUES ('trn:railway-model:rivarossi:hr4315', 'trn:manufacturer:rivarossi', 'HR4315',
-        'DC', 'H0', 'V', 'Passenger_Cars', 'Available');
+        'DC', 'H0', 'V', 'PASSENGER_CARS', 'AVAILABLE');
 
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:rivarossi:hr4315', 'en', 'Carrozza passeggeri UIC-Z1 1a classe');
 
 INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id,
                             livery, length_millimeters, passenger_car_type, service_level, series_code, is_dummy)
-VALUES ('trn:rolling-stock:rs-002', 'trn:railway-model:rivarossi:hr4315', 'Passenger_Car', 'trn:railway-company:fs',
+VALUES ('trn:rolling-stock:rs-002', 'trn:railway-model:rivarossi:hr4315', 'PASSENGER_CAR', 'trn:railway-company:fs',
         'XMPR', 303.0, 'Express Train', 'First', 'UIC-Z1', 0);
 
 INSERT INTO collections(id, name)

@@ -1,4 +1,6 @@
-use crate::data_management::domain::{ArchiveFormat, ImportWarning, RecordCounts, ValidationError};
+use crate::data_management::domain::{
+    ArchiveFormat, ImportIssue, ImportWarning, RecordCounts, ValidationError,
+};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -98,6 +100,8 @@ pub struct ImportResultResponse {
     pub duration_ms: u64,
     /// Any warnings during import
     pub warnings: Vec<ImportWarning>,
+    /// Records that could not be imported as they are
+    pub issues: Vec<ImportIssue>,
 }
 
 /// Import outcome

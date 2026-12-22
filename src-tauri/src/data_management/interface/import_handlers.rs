@@ -129,88 +129,12 @@ pub async fn get_import_preview_inner(
         .update(&args.session_id, |s| s.transition(ImportState::Previewed))
         .await;
 
-    // Calculate new records (total - duplicates)
-    let new_records = crate::data_management::domain::RecordCounts {
-        manufacturers: preview
-            .total_records
-            .manufacturers
-            .saturating_sub(preview.duplicate_records.manufacturers),
-        railway_companies: preview
-            .total_records
-            .railway_companies
-            .saturating_sub(preview.duplicate_records.railway_companies),
-        railway_models: preview
-            .total_records
-            .railway_models
-            .saturating_sub(preview.duplicate_records.railway_models),
-        collection_items: preview
-            .total_records
-            .collection_items
-            .saturating_sub(preview.duplicate_records.collection_items),
-        owned_rolling_stocks: preview
-            .total_records
-            .owned_rolling_stocks
-            .saturating_sub(preview.duplicate_records.owned_rolling_stocks),
-        sellers: preview
-            .total_records
-            .sellers
-            .saturating_sub(preview.duplicate_records.sellers),
-        maintenance_cards: preview
-            .total_records
-            .maintenance_cards
-            .saturating_sub(preview.duplicate_records.maintenance_cards),
-        track_products: preview
-            .total_records
-            .track_products
-            .saturating_sub(preview.duplicate_records.track_products),
-        track_inventories: preview
-            .total_records
-            .track_inventories
-            .saturating_sub(preview.duplicate_records.track_inventories),
-        scenery_products: preview
-            .total_records
-            .scenery_products
-            .saturating_sub(preview.duplicate_records.scenery_products),
-        scenery_inventories: preview
-            .total_records
-            .scenery_inventories
-            .saturating_sub(preview.duplicate_records.scenery_inventories),
-        publications: preview
-            .total_records
-            .publications
-            .saturating_sub(preview.duplicate_records.publications),
-        prototypes: preview
-            .total_records
-            .prototypes
-            .saturating_sub(preview.duplicate_records.prototypes),
-        formation_categories: preview
-            .total_records
-            .formation_categories
-            .saturating_sub(preview.duplicate_records.formation_categories),
-        train_formations: preview
-            .total_records
-            .train_formations
-            .saturating_sub(preview.duplicate_records.train_formations),
-        wishlists: preview
-            .total_records
-            .wishlists
-            .saturating_sub(preview.duplicate_records.wishlists),
-        decoders: preview
-            .total_records
-            .decoders
-            .saturating_sub(preview.duplicate_records.decoders),
-        digital_rolling_stocks: preview
-            .total_records
-            .digital_rolling_stocks
-            .saturating_sub(preview.duplicate_records.digital_rolling_stocks),
-    };
-
     let can_import = preview.can_import();
 
     Ok(ImportPreviewResponse {
         session_id: args.session_id,
         total_records: preview.total_records,
-        new_records,
+        new_records: preview.new_records,
         duplicate_records: preview.duplicate_records,
         duplicate_details: preview.duplicate_details,
         errors: preview.errors,
@@ -279,9 +203,14 @@ async fn run_execute_import_use_case(
 fn map_import_result_response(
     result: crate::data_management::domain::ImportResult,
 ) -> ImportResultResponse {
+    let clean =
+        result.issues.is_empty() && result.warnings.is_empty() && result.images_failed.is_empty();
     ImportResultResponse {
         session_id: result.session_id,
-        status: ImportOutcome::Success,
+        status: match clean {
+            true => ImportOutcome::Success,
+            false => ImportOutcome::SuccessWithWarnings,
+        },
         added: result.added,
         skipped: result.skipped,
         images_imported: result.images_imported,
@@ -295,6 +224,7 @@ fn map_import_result_response(
             .collect(),
         duration_ms: result.duration_ms,
         warnings: result.warnings,
+        issues: result.issues,
     }
 }
 

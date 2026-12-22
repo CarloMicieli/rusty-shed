@@ -75,7 +75,7 @@ VALUES ('trn:railway-company:test', 'Test Railway');
 
 -- sample railway model
 INSERT INTO railway_models (id, manufacturer_id, product_code, epoch, category, scale, power_method)
-VALUES ('trn:railway-model:test', 'trn:manufacturer:acme', 'TEST-001', 'III', 'STARTER_SET', 'H0', 'AC');
+VALUES ('trn:railway-model:test', 'trn:manufacturer:acme', 'TEST-001', 'III', 'STARTER_SETS', 'H0', 'AC');
 
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:test', 'en', 'Test Model');

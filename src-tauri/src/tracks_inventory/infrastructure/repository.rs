@@ -400,10 +400,6 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         .await
         .map_err(DomainError::from)?;
 
-        database::rebuild_track_product_search_index(&mut *self.executor, &track.track_id)
-            .await
-            .map_err(DomainError::from)?;
-
         Ok(())
     }
 
@@ -426,10 +422,6 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         .await
         .map_err(DomainError::from)?;
 
-        database::rebuild_track_product_search_index(&mut *self.executor, &track.track_id)
-            .await
-            .map_err(DomainError::from)?;
-
         Ok(())
     }
 
@@ -439,14 +431,10 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
             .await
             .map_err(DomainError::from)?;
 
-        database::delete_track_product_search_index(&mut *self.executor, track_id)
-            .await
-            .map_err(DomainError::from)?;
-
         Ok(())
     }
 
-    /// Creates or replaces one translation row and refreshes FTS index rows.
+    /// Creates or replaces one translation row.
     async fn upsert_translation(
         &mut self,
         track_id: &TrackId,
@@ -464,14 +452,10 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         .await
         .map_err(DomainError::from)?;
 
-        database::rebuild_track_product_search_index(&mut *self.executor, track_id)
-            .await
-            .map_err(DomainError::from)?;
-
         Ok(())
     }
 
-    /// Deletes one translation row and refreshes FTS index rows.
+    /// Deletes one translation row.
     async fn delete_translation(
         &mut self,
         track_id: &TrackId,
@@ -484,10 +468,6 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         )
         .await
         .map_err(DomainError::from)?;
-
-        database::rebuild_track_product_search_index(&mut *self.executor, track_id)
-            .await
-            .map_err(DomainError::from)?;
 
         Ok(())
     }
