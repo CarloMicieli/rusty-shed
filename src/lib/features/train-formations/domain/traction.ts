@@ -11,9 +11,9 @@ import type { FormationElementView } from '$lib/bindings';
  * Returns `true` if this element counts as an effective traction source.
  *
  * Logic mirrors `FormationElementView.is_traction_slot` from the backend:
- * - prototype must be motorized (`is_motorized = true`)
+ * - prototype must be motorized (`isMotorized = true`)
  * - `traction_override !== -1` (not force-excluded)
- * - If `default_is_dummy`, it only counts when `traction_override === 1`
+ * - If `defaultIsDummy`, it only counts when `traction_override === 1`
  * - A non-motorized unit with `traction_override === 1` counts as traction
  */
 export function isTractionSlot(element: FormationElementView): boolean {
@@ -26,7 +26,7 @@ export function isTractionSlot(element: FormationElementView): boolean {
   if (traction_override === -1) return false;
 
   // Default: motorized AND not a dummy
-  return prototype.is_motorized && !prototype.default_is_dummy;
+  return prototype.isMotorized && !prototype.defaultIsDummy;
 }
 
 /**
@@ -42,7 +42,7 @@ export function hasTraction(elements: FormationElementView[]): boolean {
  */
 export function toggledTractionOverride(element: FormationElementView): number {
   const wanted = !isTractionSlot(element);
-  const byDefault = element.prototype.is_motorized && !element.prototype.default_is_dummy;
+  const byDefault = element.prototype.isMotorized && !element.prototype.defaultIsDummy;
   if (wanted === byDefault) return 0;
   return wanted ? 1 : -1;
 }

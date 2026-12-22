@@ -5,6 +5,7 @@ import type {
   CollectionItemView,
   RailwayModelImageResponse,
   RollingStockView,
+  RollingStockView_Serialize,
   OwnedRollingStockView
 } from '$lib/bindings';
 
@@ -35,106 +36,82 @@ function makeModelView(overrides: Partial<RailwayModelView> = {}): RailwayModelV
   } as unknown as RailwayModelView;
 }
 
-function makeLocomotiveView(id: string = 'rs-loco-1'): RollingStockView {
+function makeView(overrides: Partial<RollingStockView_Serialize>): RollingStockView {
   return {
-    locomotive: {
-      id,
-      railway: { railwayCompanyId: 'rwy-1', display: 'DB', countryCode: 'DE' },
-      prototype_id: null,
-      livery: 'Red',
-      length_over_buffer: { millimeters: '200', inches: null },
-      technical_specifications: null,
-      friendly_name: 'BR 185',
-      series_code: 'BR185',
-      road_number: '185-001',
-      series: 'Series 1',
-      depot: 'München',
-      locomotive_type: 'ELECTRIC_LOCOMOTIVE',
-      dcc_interface: 'NEM_651',
-      control: 'DCC_FITTED',
-      is_dummy: false
-    }
+    id: 'rs-1',
+    category: 'LOCOMOTIVE',
+    railway: { railwayCompanyId: 'rwy-1', display: 'DB', countryCode: 'DE' },
+    prototypeId: 'trn:prototype:db-br185',
+    seriesCode: 'BR185',
+    series: null,
+    liveryId: null,
+    livery: null,
+    rollingStockType: null,
+    serviceLevel: null,
+    friendlyName: null,
+    ownValues: { rollingStockType: null, serviceLevel: null, friendlyName: null },
+    roadNumber: null,
+    depot: null,
+    lengthOverBuffer: null,
+    technicalSpecifications: null,
+    dccInterface: null,
+    control: null,
+    isDummy: false,
+    ...overrides
   };
+}
+
+function makeLocomotiveView(id: string = 'rs-loco-1'): RollingStockView {
+  return makeView({
+    id,
+    livery: 'Red',
+    lengthOverBuffer: { millimeters: '200', inches: null },
+    friendlyName: 'BR 185',
+    roadNumber: '185-001',
+    series: 'Series 1',
+    depot: 'München',
+    rollingStockType: 'ELECTRIC_LOCOMOTIVE',
+    dccInterface: 'NEM_651',
+    control: 'DCC_FITTED'
+  });
 }
 
 function makeEmuView(id: string = 'rs-emu-1'): RollingStockView {
-  return {
-    electricMultipleUnit: {
-      id,
-      railway: { railwayCompanyId: 'rwy-1', display: 'SBB', countryCode: 'CH' },
-      prototype_id: null,
-      livery: 'Silver',
-      length_over_buffer: null,
-      technical_specifications: null,
-      friendly_name: 'ICN',
-      series_code: 'ICN-001',
-      road_number: '1001',
-      series: null,
-      depot: 'Zürich',
-      electric_multiple_unit_type: 'HIGH_SPEED_TRAIN',
-      dcc_interface: null,
-      control: null,
-      is_dummy: false
-    }
-  };
+  return makeView({
+    id,
+    category: 'ELECTRIC_MULTIPLE_UNIT',
+    seriesCode: 'ICN-001',
+    rollingStockType: 'HIGH_SPEED_TRAIN'
+  });
 }
 
 function makeRailcarView(id: string = 'rs-railcar-1'): RollingStockView {
-  return {
-    railcar: {
-      id,
-      railway: { railwayCompanyId: 'rwy-2', display: 'FS', countryCode: 'IT' },
-      prototype_id: null,
-      livery: 'Green',
-      length_over_buffer: null,
-      technical_specifications: null,
-      friendly_name: 'ALe 582',
-      series_code: 'ALe582',
-      road_number: '582-001',
-      series: null,
-      depot: 'Milano',
-      railcar_type: 'TRAILER_CAR',
-      dcc_interface: null,
-      control: null,
-      is_dummy: false
-    }
-  };
+  return makeView({
+    id,
+    category: 'RAILCAR',
+    seriesCode: 'ALe582',
+    rollingStockType: 'TRAILER_CAR'
+  });
 }
 
 function makePassengerCarView(id: string = 'rs-pass-1'): RollingStockView {
-  return {
-    passengerCar: {
-      id,
-      railway: { railwayCompanyId: 'rwy-1', display: 'DB', countryCode: 'DE' },
-      prototype_id: null,
-      livery: 'Blue',
-      length_over_buffer: null,
-      technical_specifications: null,
-      friendly_name: 'Bpmbz',
-      series_code: 'Bpmbz291',
-      road_number: '91-80-0-291-001',
-      series: null,
-      passenger_car_type: 'OPEN_COACH',
-      service_level: 'SECOND'
-    }
-  };
+  return makeView({
+    id,
+    category: 'PASSENGER_CAR',
+    seriesCode: 'Bpmbz291',
+    rollingStockType: 'OPEN_COACH',
+    serviceLevel: 'SECOND'
+  });
 }
 
 function makeFreightCarView(id: string = 'rs-frt-1'): RollingStockView {
-  return {
-    freightCar: {
-      id,
-      railway: { railwayCompanyId: 'rwy-1', display: 'DB', countryCode: 'DE' },
-      prototype_id: null,
-      livery: null,
-      length_over_buffer: { millimeters: '95', inches: null },
-      technical_specifications: null,
-      friendly_name: null,
-      series_code: 'Vbigkl',
-      road_number: '23 45 678 901-2',
-      freight_car_type: 'GONDOLA'
-    }
-  };
+  return makeView({
+    id,
+    category: 'FREIGHT_CAR',
+    seriesCode: 'Vbigkl',
+    lengthOverBuffer: { millimeters: '95', inches: null },
+    rollingStockType: 'GONDOLA'
+  });
 }
 
 function makeCollectionItem(rollingStocks: OwnedRollingStockView[] = []): CollectionItemView {
@@ -354,7 +331,7 @@ describe('toRailwayModel', () => {
       expect(rs.subcategory).toBe('GONDOLA');
       expect(rs.length_mm).toBe(95);
       expect(rs.depot).toBeNull();
-      expect(rs.series_name).toBeNull(); // freightCar has no series field
+      expect(rs.series_name).toBeNull();
     });
 
     it('maps length to null when length_over_buffer is null', () => {

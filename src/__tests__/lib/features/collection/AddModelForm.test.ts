@@ -5,6 +5,11 @@ import type {
   PurchaseFormState
 } from '$lib/features/collection/types/AddModelFormTypes';
 import type { AddRailwayModelToCollectionArgs } from '$lib/bindings';
+import {
+  emptyRollingStock,
+  toRollingStockInput
+} from '$lib/features/collection/utils/catalogueMapper';
+import { rollingStockEntrySchema } from '$lib/schemas/collection-form';
 
 // Helper Functions for Form Logic (these will be implemented in the component)
 
@@ -28,25 +33,10 @@ function createDefaultFormState(): AddModelFormState {
 
 function ensureRollingStock(form: AddModelFormState): RollingStockFormEntry {
   if (form.rollingStocks.length === 0) {
-    form.rollingStocks = [createDefaultRollingStock()];
+    form.rollingStocks = [emptyRollingStock()];
   }
 
   return form.rollingStocks[0]!;
-}
-
-/**
- * Create default rolling stock entry
- */
-function createDefaultRollingStock(): RollingStockFormEntry {
-  return {
-    uid: crypto.randomUUID(),
-    railwayCompanyId: null,
-    seriesCode: '',
-    category: null,
-    roadNumber: '',
-    subcategory: null,
-    details: null
-  };
 }
 
 /**
@@ -84,9 +74,9 @@ interface ValidationErrors {
   epoch?: string;
   rollingStocks?: string;
   rollingStockErrors?: Array<{
-    railwayCompanyId?: string;
-    seriesCode?: string;
+    prototypeId?: string;
     category?: string;
+    type?: string;
   }>;
 }
 
@@ -105,11 +95,8 @@ function validateForm(form: AddModelFormState): ValidationErrors {
   // Rolling stocks validation
   if (form.rollingStocks.length > 0) {
     const rsErrors = form.rollingStocks.map((rs) => {
-      const err: { railwayCompanyId?: string; seriesCode?: string; category?: string } = {};
-      if (!rs.railwayCompanyId) err.railwayCompanyId = 'Railway company is required';
-      if (!rs.seriesCode.trim()) err.seriesCode = 'Series code is required';
-      if (!rs.category) err.category = 'Category is required';
-      return err;
+      const issues = rollingStockEntrySchema.safeParse(rs).error?.issues ?? [];
+      return Object.fromEntries(issues.map(({ path, message }) => [path[0], message]));
     });
 
     if (rsErrors.some((e) => Object.keys(e).length > 0)) {
@@ -139,13 +126,7 @@ function toAddRailwayModelArgs(form: AddModelFormState): AddRailwayModelToCollec
       scale: form.scale!,
       epoch: form.epoch!,
       powerMethod: form.powerMethod!,
-      rollingStocks: form.rollingStocks.map((rs) => ({
-        railwayCompanyId: rs.railwayCompanyId!,
-        seriesCode: rs.seriesCode,
-        roadNumber: rs.roadNumber || null,
-        subcategory: rs.subcategory || null,
-        category: rs.category!
-      }))
+      rollingStocks: form.rollingStocks.map(toRollingStockInput)
     },
     priceAmount: priceInCents as number,
     priceCurrency: form.purchase.priceCurrency,
@@ -203,8 +184,8 @@ describe('AddModelForm - Form State Initialization', () => {
   });
 
   it('should generate unique UIDs for rolling stock entries', () => {
-    const rs1 = createDefaultRollingStock();
-    const rs2 = createDefaultRollingStock();
+    const rs1 = emptyRollingStock();
+    const rs2 = emptyRollingStock();
 
     expect(rs1.uid).not.toBe(rs2.uid);
   });
@@ -239,9 +220,7 @@ describe('AddModelForm - Validation', () => {
     const errors = validateForm(form);
 
     expect(errors.rollingStockErrors).toBeDefined();
-    expect(errors.rollingStockErrors![0].railwayCompanyId).toBeDefined();
-    expect(errors.rollingStockErrors![0].seriesCode).toBeDefined();
-    expect(errors.rollingStockErrors![0].category).toBeDefined();
+    expect(errors.rollingStockErrors![0].prototypeId).toBeDefined();
   });
 
   it('should pass validation with complete data', () => {
@@ -254,9 +233,7 @@ describe('AddModelForm - Validation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'trn:railway-company:db';
-    stock.seriesCode = '218';
-    stock.category = 'DIESEL_LOCOMOTIVE';
+    stock.prototypeId = 'trn:prototype:db-218';
 
     const errors = validateForm(form);
 
@@ -274,9 +251,7 @@ describe('AddModelForm - Validation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'trn:railway-company:db';
-    stock.seriesCode = '218';
-    stock.category = 'DIESEL_LOCOMOTIVE';
+    stock.prototypeId = 'trn:prototype:db-218';
     // roadNumber is optional
     stock.roadNumber = '';
 
@@ -297,10 +272,8 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'trn:railway-company:db';
-    stock.seriesCode = '218';
+    stock.prototypeId = 'trn:prototype:db-218';
     stock.roadNumber = '218 101-3';
-    stock.category = 'DIESEL_LOCOMOTIVE';
     form.purchase.priceAmount = 24999;
     form.purchase.sellerId = 'trn:seller:modellbahnshop';
 
@@ -314,10 +287,11 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     expect(args.railwayModel.powerMethod).toBe('AC');
     expect(args.railwayModel.epoch).toBe('IV');
     expect(args.railwayModel.rollingStocks).toHaveLength(1);
-    expect(args.railwayModel.rollingStocks[0].railwayCompanyId).toBe('trn:railway-company:db');
-    expect(args.railwayModel.rollingStocks[0].seriesCode).toBe('218');
+    expect(args.railwayModel.rollingStocks[0].prototype).toEqual({
+      kind: 'existing',
+      id: 'trn:prototype:db-218'
+    });
     expect(args.railwayModel.rollingStocks[0].roadNumber).toBe('218 101-3');
-    expect(args.railwayModel.rollingStocks[0].category).toBe('DIESEL_LOCOMOTIVE');
     expect(args.priceAmount).toBe(24999 as number); // 249.99 * 100
     expect(args.sellerId).toBe('trn:seller:modellbahnshop');
   });
@@ -333,9 +307,7 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'test';
-    stock.seriesCode = 'test';
-    stock.category = 'DIESEL_LOCOMOTIVE';
+    stock.prototypeId = 'test';
 
     // Test various price formats
     form.purchase.priceAmount = 9999;
@@ -362,33 +334,9 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     form.epoch = 'IV';
 
     form.rollingStocks = [
-      {
-        uid: crypto.randomUUID(),
-        railwayCompanyId: 'trn:railway-company:db',
-        seriesCode: 'TEE',
-        category: 'POWER_CAR',
-        roadNumber: 'VT 11.5 001',
-        subcategory: null,
-        details: null
-      },
-      {
-        uid: crypto.randomUUID(),
-        railwayCompanyId: 'trn:railway-company:db',
-        seriesCode: 'TEE',
-        category: 'TRAILER_CAR',
-        roadNumber: 'VT 11.5 002',
-        subcategory: null,
-        details: null
-      },
-      {
-        uid: crypto.randomUUID(),
-        railwayCompanyId: 'trn:railway-company:db',
-        seriesCode: 'TEE',
-        category: 'TRAILER_CAR',
-        roadNumber: 'VT 11.5 003',
-        subcategory: null,
-        details: null
-      }
+      { ...emptyRollingStock(), prototypeId: 'trn:prototype:db-vt115', roadNumber: 'VT 11.5 001' },
+      { ...emptyRollingStock(), prototypeId: 'trn:prototype:db-vt115', roadNumber: 'VT 11.5 002' },
+      { ...emptyRollingStock(), prototypeId: 'trn:prototype:db-vt115', roadNumber: 'VT 11.5 003' }
     ];
 
     const args = toAddRailwayModelArgs(form);
@@ -409,9 +357,7 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'test';
-    stock.seriesCode = 'test';
-    stock.category = 'DIESEL_LOCOMOTIVE';
+    stock.prototypeId = 'test';
 
     // Leave purchase fields empty
     form.purchase.sellerId = null;
@@ -439,9 +385,7 @@ describe('AddModelForm - toAddRailwayModelArgs Transformation', () => {
     form.powerMethod = 'AC';
     form.epoch = 'IV';
     const stock = ensureRollingStock(form);
-    stock.railwayCompanyId = 'test';
-    stock.seriesCode = 'test';
-    stock.category = 'DIESEL_LOCOMOTIVE';
+    stock.prototypeId = 'test';
 
     const args = toAddRailwayModelArgs(form);
     const today = new Date().toISOString().split('T')[0];

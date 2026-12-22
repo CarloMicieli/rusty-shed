@@ -8,12 +8,11 @@
     type Control,
     type CouplerType,
     type DccInterface,
-    type PrototypeView,
-    type RailwayCompanyId,
     type RailwayModelId,
     type RollingStockId,
     type RollingStockView
   } from '$lib/bindings';
+  import { prototypeLibrary } from '$lib/features/prototypes';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
@@ -55,13 +54,12 @@
   type FormState = RollingStockSpecsFormData & Record<string, unknown>;
 
   const emptyForm: FormState = {
-    category: '',
-    railwayCompanyId: '',
-    seriesCode: '',
-    series: '',
-    roadNumber: '',
+    prototypeId: '',
+    liveryId: null,
+    type: '',
+    serviceLevel: '',
     friendlyName: '',
-    livery: '',
+    roadNumber: '',
     depot: '',
     flywheelFitted: 'NOT_APPLICABLE',
     sprungBuffers: 'NOT_APPLICABLE',
@@ -89,12 +87,12 @@
   let isLoading = $state(false);
   let isSaving = $state(false);
   let inlineError = $state<string | null>(null);
-  let companyOptions = $state<{ value: string; label: string }[]>([]);
   let expandTechnical = $state(false);
   let allCouplers = $state<CouplerType[]>([]);
 
   // ── Derived ─────────────────────────────────────────────────────────────────
   const hasChanges = $derived(isTainted($tainted));
+  const category = $derived(prototypeLibrary.findPrototype($form.prototypeId)?.category ?? null);
 
   const filteredCouplers = $derived(
     ($form.couplingSocket as string)
@@ -160,55 +158,33 @@
   ];
 
   // ── Data loading ─────────────────────────────────────────────────────────────
-  function extractRsData(view: RollingStockView): FormState {
-    const rs =
-      ('locomotive' in view && view.locomotive) ||
-      ('electricMultipleUnit' in view && view.electricMultipleUnit) ||
-      ('freightCar' in view && view.freightCar) ||
-      ('passengerCar' in view && view.passengerCar) ||
-      ('railcar' in view && view.railcar) ||
-      null;
-
-    if (!rs) return { ...emptyForm };
-
-    const category =
-      'locomotive' in view && view.locomotive
-        ? 'LOCOMOTIVE'
-        : 'electricMultipleUnit' in view && view.electricMultipleUnit
-          ? 'ELECTRIC_MULTIPLE_UNIT'
-          : 'freightCar' in view && view.freightCar
-            ? 'FREIGHT_CAR'
-            : 'passengerCar' in view && view.passengerCar
-              ? 'PASSENGER_CAR'
-              : 'RAILCAR';
-
-    const ts = rs.technical_specifications;
-    const lob = rs.length_over_buffer;
-
+  function toFormState(view: RollingStockView): FormState {
+    const { technicalSpecifications: specs, ownValues } = view;
     return {
-      category,
-      railwayCompanyId: rs.railway.railwayCompanyId ?? '',
-      seriesCode: rs.series_code,
-      series: 'series' in rs ? (rs.series ?? '') : '',
-      roadNumber: rs.road_number ?? '',
-      friendlyName: rs.friendly_name ?? '',
-      livery: rs.livery ?? '',
-      depot: 'depot' in rs ? (rs.depot ?? '') : '',
-      flywheelFitted: ts?.flywheel_fitted ?? 'NOT_APPLICABLE',
-      sprungBuffers: ts?.sprung_buffers ?? 'NOT_APPLICABLE',
-      bodyShell: ts?.body_shell ?? '',
-      chassis: ts?.chassis ?? '',
-      interiorLights: ts?.interior_lights ?? 'NOT_APPLICABLE',
-      lights: ts?.lights ?? 'NOT_APPLICABLE',
-      dccInterface: 'dcc_interface' in rs ? (rs.dcc_interface ?? '') : '',
-      control: 'control' in rs ? (rs.control ?? '') : '',
-      couplingSocket: ts?.coupling?.socket ?? '',
-      closeCouplers: ts?.coupling?.close_couplers ?? 'NOT_APPLICABLE',
-      digitalShunting: ts?.coupling?.digital_shunting ?? 'NOT_APPLICABLE',
-      selectedCouplerTypeId: null,
-      lengthMm: lob?.millimeters ? Number(lob.millimeters) : null,
-      minimumRadius: ts?.minimum_radius ? Number(ts.minimum_radius) : null,
-      isDummy: 'is_dummy' in rs ? (rs.is_dummy ? 'YES' : 'NO') : 'NOT_APPLICABLE'
+      prototypeId: view.prototypeId,
+      liveryId: view.liveryId ?? null,
+      type: ownValues.rollingStockType ?? '',
+      serviceLevel: ownValues.serviceLevel ?? '',
+      friendlyName: ownValues.friendlyName ?? '',
+      roadNumber: view.roadNumber ?? '',
+      depot: view.depot ?? '',
+      flywheelFitted: specs?.flywheel_fitted ?? 'NOT_APPLICABLE',
+      sprungBuffers: specs?.sprung_buffers ?? 'NOT_APPLICABLE',
+      bodyShell: specs?.body_shell ?? '',
+      chassis: specs?.chassis ?? '',
+      interiorLights: specs?.interior_lights ?? 'NOT_APPLICABLE',
+      lights: specs?.lights ?? 'NOT_APPLICABLE',
+      dccInterface: view.dccInterface ?? '',
+      control: view.control ?? '',
+      couplingSocket: specs?.coupling?.socket ?? '',
+      closeCouplers: specs?.coupling?.close_couplers ?? 'NOT_APPLICABLE',
+      digitalShunting: specs?.coupling?.digital_shunting ?? 'NOT_APPLICABLE',
+      selectedCouplerTypeId: currentCouplerId,
+      lengthMm: view.lengthOverBuffer?.millimeters
+        ? Number(view.lengthOverBuffer.millimeters)
+        : null,
+      minimumRadius: specs?.minimum_radius ? Number(specs.minimum_radius) : null,
+      isDummy: view.isDummy ? 'YES' : 'NO'
     };
   }
 
@@ -222,10 +198,10 @@
     inlineError = null;
     expandTechnical = false;
     try {
-      const [modelResult, companiesResult, couplersResult] = await Promise.all([
+      const [modelResult, couplersResult] = await Promise.all([
         commands.getRailwayModelById(railwayModelId, getLocale()),
-        commands.getRailwayCompanies(),
-        commands.getCouplerTypes(null)
+        commands.getCouplerTypes(null),
+        prototypeLibrary.load()
       ]);
 
       if (!modelResult) {
@@ -234,48 +210,28 @@
         return;
       }
 
-      companyOptions = companiesResult.map((c) => ({
-        value: c.id,
-        label: c.name,
-        registeredCompanyName: c.registeredCompanyName,
-        countryCode: c.countryCode
-      }));
-
       allCouplers = couplersResult;
 
-      const rs = modelResult.rollingStock.find((r) => {
-        if ('locomotive' in r && r.locomotive) return r.locomotive.id === rollingStockId;
-        if ('electricMultipleUnit' in r && r.electricMultipleUnit)
-          return r.electricMultipleUnit.id === rollingStockId;
-        if ('freightCar' in r && r.freightCar) return r.freightCar.id === rollingStockId;
-        if ('passengerCar' in r && r.passengerCar) return r.passengerCar.id === rollingStockId;
-        if ('railcar' in r && r.railcar) return r.railcar.id === rollingStockId;
-        return false;
-      });
+      const rs = modelResult.rollingStock.find(({ id }) => id === rollingStockId);
       if (!rs) {
         toaster.error(m.specs_drawer_save_error());
         onClose();
         return;
       }
-      const data = extractRsData(rs);
-      data.selectedCouplerTypeId = currentCouplerId ?? null;
+      const data = toFormState(rs);
       reset({ data: { ...data } });
       originalForm = { ...data };
+      if (prototypeLibrary.error) inlineError = m.prototypes_error_load();
     } finally {
       isLoading = false;
     }
   }
 
-  // ── Prototype autofill (edit drawer — does not persist prototype association) ─
-  function handlePrototypeSelect(p: PrototypeView) {
-    $form.railwayCompanyId = p.railway_company_id;
-    $form.seriesCode = p.series_code;
-    $form.friendlyName = p.friendly_name ?? '';
-    expandTechnical = true;
-  }
-
-  function handlePrototypeClear() {
-    // No-op: clearing prototype in edit mode only resets the picker UI
+  /** Whether the prototype, the livery or what differs from the prototype changed */
+  function hasPrototypeChanges(): boolean {
+    return (['prototypeId', 'liveryId', 'type', 'serviceLevel', 'friendlyName'] as const).some(
+      (field) => $form[field] !== originalForm[field]
+    );
   }
 
   // ── Save ────────────────────────────────────────────────────────────────────
@@ -283,14 +239,22 @@
     isSaving = true;
     inlineError = null;
     try {
+      if (hasPrototypeChanges()) {
+        await commands.updateRollingStockPrototype({
+          railwayModelId,
+          rollingStockId,
+          prototypeId: $form.prototypeId,
+          liveryId: $form.liveryId,
+          rollingStockType: $form.type || null,
+          serviceLevel: $form.serviceLevel || null,
+          friendlyName: $form.friendlyName.trim() || null
+        });
+      }
+
       await commands.updateRollingStockSpecifications({
         railwayModelId,
         rollingStockId,
-        seriesCode: $form.seriesCode as string,
-        series: ($form.series as string) || null,
         roadNumber: ($form.roadNumber as string) || null,
-        friendlyName: ($form.friendlyName as string) || null,
-        livery: ($form.livery as string) || null,
         depot: ($form.depot as string) || null,
         flywheelFitted:
           $form.flywheelFitted === 'YES' ? true : $form.flywheelFitted === 'NO' ? false : null,
@@ -315,15 +279,6 @@
         isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
         minimumRadius: $form.minimumRadius ?? null
       });
-
-      // Save railway company separately if it changed.
-      if ($form.railwayCompanyId && $form.railwayCompanyId !== originalForm.railwayCompanyId) {
-        await commands.updateRollingStockRailwayCompany({
-          railwayModelId,
-          rollingStockId,
-          railwayCompanyId: $form.railwayCompanyId as RailwayCompanyId
-        });
-      }
 
       // Save coupler type if it changed.
       if ($form.selectedCouplerTypeId !== originalForm.selectedCouplerTypeId) {
@@ -386,17 +341,15 @@
   {:else}
     <div class="space-y-3">
       <RollingStockPrototypeSection
-        bind:railwayCompanyId={$form.railwayCompanyId}
-        {companyOptions}
-        bind:seriesCode={$form.seriesCode}
-        bind:series={$form.series}
+        bind:prototypeId={$form.prototypeId}
+        bind:liveryId={$form.liveryId}
+        bind:type={$form.type}
+        bind:serviceLevel={$form.serviceLevel}
         bind:friendlyName={$form.friendlyName}
         bind:roadNumber={$form.roadNumber}
-        bind:livery={$form.livery}
         bind:depot={$form.depot}
-        category={$form.category}
-        onPrototypeSelect={handlePrototypeSelect}
-        onPrototypeClear={handlePrototypeClear}
+        onPrototypeSelect={() => (expandTechnical = true)}
+        disabled={isSaving}
       />
 
       <RollingStockTechnicalFields
@@ -414,7 +367,7 @@
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
         bind:minimumRadius={$form.minimumRadius}
-        category={$form.category}
+        {category}
         {bodyShellOptions}
         {chassisOptions}
         {controlOptions}
@@ -434,7 +387,7 @@
       onSubmit={handleSave}
       submitting={isSaving}
       {isLoading}
-      disabled={!($form.seriesCode as string).trim()}
+      disabled={!$form.prototypeId}
     />
   {/snippet}
 </DrawerShell>

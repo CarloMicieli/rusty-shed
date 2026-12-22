@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
-import { makeCategory, makeDetail, makeElement, makePrototypeGroup, makeSummary } from './fixtures';
+import { makeCategory, makeDetail, makeElement, makePrototype, makeSummary } from './fixtures';
 
 const mockedToaster = vi.hoisted(() => ({
   error: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock('$lib/features/train-formations/services/formations.service.js', () => (
   getFormationCategories: vi.fn(),
   createFormationCategory: vi.fn(),
   getPrototypes: vi.fn(),
-  createCustomPrototype: vi.fn(),
+  createPrototype: vi.fn(),
   assignRollingStockToElement: vi.fn(),
   setTractionOverride: vi.fn()
 }));
@@ -43,7 +43,7 @@ describe('TrainFormationState', () => {
     expect(state.summaries).toEqual([]);
     expect(state.detail).toBeNull();
     expect(state.categories).toEqual([]);
-    expect(state.prototypeGroups).toEqual([]);
+    expect(state.prototypes).toEqual([]);
     expect(state.hasTraction).toBe(false);
   });
 
@@ -186,16 +186,16 @@ describe('TrainFormationState', () => {
     });
     vi.mocked(svc.getPrototypes).mockResolvedValueOnce({
       ok: true,
-      data: [makePrototypeGroup()]
+      data: [makePrototype()]
     });
 
     const state = new TrainFormationState();
     const category = await state.createCategory('Regional');
-    await state.searchPrototypes('re');
+    await state.loadPrototypes();
 
     expect(category?.name).toBe('Regional');
     expect(state.categories).toHaveLength(1);
-    expect(state.prototypeGroups).toHaveLength(1);
+    expect(state.prototypes).toHaveLength(1);
   });
 
   it('creates a formation and reloads summaries', async () => {
@@ -325,10 +325,10 @@ describe('TrainFormationState', () => {
     const state = new TrainFormationState();
 
     await state.loadCategories();
-    await state.searchPrototypes('unused');
+    await state.loadPrototypes();
 
     expect(state.categories).toEqual([]);
-    expect(state.prototypeGroups).toEqual([]);
+    expect(state.prototypes).toEqual([]);
   });
 
   it('assigns a model to an element', async () => {
@@ -432,7 +432,7 @@ describe('TrainFormationState', () => {
       ok: false,
       error: { kind: 'unknown', message: 'Categories unavailable' }
     });
-    vi.mocked(svc.createCustomPrototype).mockResolvedValueOnce({
+    vi.mocked(svc.createPrototype).mockResolvedValueOnce({
       ok: false,
       error: { kind: 'validation', message: 'Prototype invalid' }
     });
@@ -440,14 +440,13 @@ describe('TrainFormationState', () => {
 
     await state.loadCategories();
     await expect(
-      state.createCustomPrototype({
-        railway_company_id: 'trn:railway-company:fs',
-        series_code: 'E.444',
-        friendly_name: null,
-        is_motorized: true,
-        default_is_dummy: false,
-        notes: null,
-        specification_type: 'LOCOMOTIVE'
+      state.createPrototype({
+        railwayCompanyId: 'trn:railway-company:fs',
+        category: 'LOCOMOTIVE',
+        seriesCode: 'E.444',
+        isMotorized: true,
+        defaultIsDummy: false,
+        texts: {}
       })
     ).resolves.toBeNull();
 

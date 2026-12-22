@@ -23,7 +23,7 @@ pub trait RailwayModelRepository: Send + Sync {
     ///
     /// ## Implementation Requirements (Infrastructure Layer)
     /// * **Atomicity:** Must use a database transaction. If the parent railway model or
-    ///   any of the [`RollingStockParams`] fail to save, the entire operation must roll back.
+    ///   any of the rolling stocks fail to save, the entire operation must roll back.
     /// * **ID Generation:** The implementation is responsible for generating the
     ///   unique database ID and returning it.
     /// * **Mapping:** Must map the Domain [`RailwayModelParams`] into the specific

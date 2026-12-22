@@ -1,10 +1,5 @@
 <script lang="ts">
-  import type {
-    CatalogueModelView_Serialize,
-    Manufacturer,
-    RailwayCompany,
-    SellerView
-  } from '$lib/bindings';
+  import type { CatalogueModelView_Serialize, Manufacturer, SellerView } from '$lib/bindings';
   import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
   import * as m from '$lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -27,10 +22,9 @@
     epoch?: string;
     rollingStocks?: string;
     rollingStockErrors?: Array<{
-      railwayCompanyId?: string;
-      seriesCode?: string;
+      prototypeId?: string;
       category?: string;
-      subcategory?: string;
+      type?: string;
     }>;
   }
 
@@ -39,7 +33,6 @@
     form: AddModelFormState;
     /** Reference data for dropdowns */
     manufacturers: Manufacturer[];
-    railwayCompanies: RailwayCompany[];
     sellers: SellerView[];
     /** Whether the purchase section is expanded */
     showPurchaseSection: boolean;
@@ -62,7 +55,6 @@
   let {
     form = $bindable(),
     manufacturers,
-    railwayCompanies,
     sellers,
     showPurchaseSection = $bindable(),
     isRollingStockExpanded = $bindable(),
@@ -174,9 +166,7 @@
         <div class="space-y-4">
           {#each form.rollingStocks as entry, index (entry.uid)}
             <RollingStockEntry
-              dark={true}
               bind:entry={form.rollingStocks[index]}
-              {railwayCompanies}
               canRemove={true}
               onRemove={() => onRemoveRollingStock(entry.uid)}
               errors={validationErrors.rollingStockErrors?.[index]}

@@ -8,10 +8,11 @@ vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayModelById: vi.fn(),
     getRailwayCompanies: vi.fn().mockResolvedValue([]),
+    getLiveries: vi.fn(),
+    updateRollingStockPrototype: vi.fn().mockResolvedValue(null),
     getCouplerTypes: vi.fn().mockResolvedValue([]),
-    getPrototypes: vi.fn().mockResolvedValue([]),
+    getPrototypes: vi.fn(),
     updateRollingStockSpecifications: vi.fn(),
-    updateRollingStockRailwayCompany: vi.fn(),
     updateRollingStockDcc: vi.fn().mockResolvedValue(null),
     setRollingStockCoupler: vi.fn().mockResolvedValue(null)
   }
@@ -19,7 +20,8 @@ vi.mock('$lib/bindings', () => ({
 
 // ── Mock Paraglide messages ──────────────────────────────────────────────────
 // NOTE: vi.mock is hoisted so factories must be fully self-contained.
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   specs_drawer_field_headlights: () => 'Headlights',
   specs_drawer_field_coupler_type: () => 'Coupler type',
   specs_drawer_select_socket_first: () => 'Select a socket first…',
@@ -87,7 +89,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   action_close: () => 'close',
   placeholder_mm: () => 'mm'
 }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('$lib/paraglide/messages.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   specs_drawer_field_headlights: () => 'Headlights',
   specs_drawer_field_coupler_type: () => 'Coupler type',
   specs_drawer_select_socket_first: () => 'Select a socket first…',
@@ -162,18 +165,30 @@ vi.mock('$lib/toaster', () => ({
 
 // ── Import mocked commands AFTER vi.mock declarations ────────────────────────
 import { commands } from '$lib/bindings';
+import { e646, e656, makeLivery } from '../lib/features/prototypes/fixtures';
 
 // ── Test fixtures ─────────────────────────────────────────────────────────────
 const RAILWAY_MODEL_ID = 'trn:railway-model:rivarossi:hr2906' as RailwayModelId;
 const ROLLING_STOCK_ID = 'trn:rolling-stock:rs-001' as RollingStockId;
 
+const livery = makeLivery();
+
 /** A fully-populated locomotive fixture for the drawer */
 const mockLocomotive = {
   id: ROLLING_STOCK_ID,
+  category: 'LOCOMOTIVE',
   railway: { railwayCompanyId: 'trn:railway-company:fs', display: 'FS', countryCode: 'IT' },
-  livery: 'Verde FS',
-  length_over_buffer: null,
-  technical_specifications: {
+  prototypeId: e656.id,
+  seriesCode: 'E.656',
+  series: null,
+  liveryId: livery.id,
+  livery: livery.name,
+  rollingStockType: 'ELECTRIC_LOCOMOTIVE',
+  serviceLevel: null,
+  friendlyName: 'Caimano',
+  ownValues: { rollingStockType: null, serviceLevel: null, friendlyName: null },
+  lengthOverBuffer: null,
+  technicalSpecifications: {
     minimum_radius: null,
     flywheel_fitted: 'YES',
     body_shell: 'METAL_DIE_CAST',
@@ -187,15 +202,11 @@ const mockLocomotive = {
       digital_shunting: null
     }
   },
-  friendly_name: null,
-  series_code: 'E.656',
-  road_number: '656 001',
-  series: 'Serie I',
+  roadNumber: '656 001',
   depot: 'Milano Centrale',
-  locomotive_type: 'ELECTRIC',
-  dcc_interface: 'NEXT_18',
+  dccInterface: 'NEXT_18',
   control: 'DCC_FITTED',
-  is_dummy: false
+  isDummy: false
 };
 
 const mockRailwayModelView = {
@@ -211,13 +222,16 @@ const mockRailwayModelView = {
   deliveryDate: null,
   availabilityStatus: null,
   metadata: { version: 1, created_at: '2024-01-01', updated_at: '2024-01-01' },
-  rollingStock: [{ locomotive: mockLocomotive }]
+  rollingStock: [mockLocomotive]
 };
 
 // ── Setup ─────────────────────────────────────────────────────────────────────
 beforeEach(() => {
   vi.mocked(commands.getRailwayModelById).mockResolvedValue(mockRailwayModelView as never);
   vi.mocked(commands.updateRollingStockSpecifications).mockResolvedValue(null);
+  vi.mocked(commands.updateRollingStockPrototype).mockClear();
+  vi.mocked(commands.getPrototypes).mockResolvedValue([e646, e656] as never);
+  vi.mocked(commands.getLiveries).mockResolvedValue([livery] as never);
 });
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -235,15 +249,14 @@ describe('RollingStockSpecsDrawer', () => {
       });
 
       // Wait for loadData to complete
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Road number, livery, depot
       expect((container.querySelector('#proto-road-number') as HTMLInputElement)?.value).toBe(
         '656 001'
       );
-      expect((container.querySelector('#proto-livery') as HTMLInputElement)?.value).toBe(
-        'Verde FS'
-      );
+      expect(container.querySelector('#proto-prototype')).toHaveTextContent('FS · E.656 · Caimano');
+      expect(container.querySelector('#proto-livery')).toHaveTextContent('Brown / isabella');
       expect((container.querySelector('#proto-depot') as HTMLInputElement)?.value).toBe(
         'Milano Centrale'
       );
@@ -288,12 +301,12 @@ describe('RollingStockSpecsDrawer', () => {
       });
 
       // Wait for drawer to load
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Modify a field to make the form dirty
-      const seriesInput = container.querySelector('#proto-series-code') as HTMLInputElement;
-      seriesInput.value = 'E.646';
-      await fireEvent.input(seriesInput);
+      const numberInput = container.querySelector('#proto-road-number') as HTMLInputElement;
+      numberInput.value = '656 002';
+      await fireEvent.input(numberInput);
 
       // Click the close (X) button
       const closeBtn = container.querySelector('[aria-label="close"]') as HTMLElement;
@@ -319,12 +332,12 @@ describe('RollingStockSpecsDrawer', () => {
       });
 
       // Wait for drawer to load
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Make the form dirty
-      const seriesInput = container.querySelector('#proto-series-code') as HTMLInputElement;
-      seriesInput.value = 'E.646';
-      await fireEvent.input(seriesInput);
+      const numberInput = container.querySelector('#proto-road-number') as HTMLInputElement;
+      numberInput.value = '656 002';
+      await fireEvent.input(numberInput);
 
       // Click close to trigger dirty-check
       const closeBtn = container.querySelector('[aria-label="close"]') as HTMLElement;
@@ -353,12 +366,12 @@ describe('RollingStockSpecsDrawer', () => {
         }
       });
 
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Make dirty and trigger dirty-check dialog
-      const seriesInput = container.querySelector('#proto-series-code') as HTMLInputElement;
-      seriesInput.value = 'E.646';
-      await fireEvent.input(seriesInput);
+      const numberInput = container.querySelector('#proto-road-number') as HTMLInputElement;
+      numberInput.value = '656 002';
+      await fireEvent.input(numberInput);
 
       const closeBtn = container.querySelector('[aria-label="close"]') as HTMLElement;
       await fireEvent.click(closeBtn);
@@ -386,7 +399,7 @@ describe('RollingStockSpecsDrawer', () => {
   describe('FR-028: Save failure keeps drawer open with values preserved', () => {
     it('shows inline error, keeps drawer open, and preserves values when updateRollingStockSpecifications rejects', async () => {
       vi.mocked(commands.updateRollingStockSpecifications).mockRejectedValue(
-        new Error('series_code required')
+        new Error('database is locked')
       );
 
       const onClose = vi.fn();
@@ -401,11 +414,11 @@ describe('RollingStockSpecsDrawer', () => {
       });
 
       // Wait for drawer to load
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Change a value so we have something to save
-      const seriesInput = container.querySelector('#proto-series-code') as HTMLInputElement;
-      await fireEvent.input(seriesInput, { target: { value: 'E.646' } });
+      const numberInput = container.querySelector('#proto-road-number') as HTMLInputElement;
+      await fireEvent.input(numberInput, { target: { value: '656 002' } });
 
       // Click the Save button
       const saveBtn = Array.from(container.querySelectorAll('button')).find(
@@ -425,8 +438,67 @@ describe('RollingStockSpecsDrawer', () => {
       expect(onClose).not.toHaveBeenCalled();
 
       // Entered values should be preserved in the form
-      const stillVisible = container.querySelector('#proto-series-code') as HTMLInputElement;
-      expect(stillVisible?.value).toBe('E.646');
+      const stillVisible = container.querySelector('#proto-road-number') as HTMLInputElement;
+      expect(stillVisible?.value).toBe('656 002');
+    });
+  });
+
+  describe('Prototype', () => {
+    function open(onClose = vi.fn()) {
+      render(RollingStockSpecsDrawer, {
+        props: {
+          open: true,
+          railwayModelId: RAILWAY_MODEL_ID,
+          rollingStockId: ROLLING_STOCK_ID,
+          ownedRollingStockId: 'owned-rs-1',
+          onClose
+        }
+      });
+      return screen.findByLabelText(/^Prototype/);
+    }
+
+    it('saves another prototype, keeping the livery of the same company', async () => {
+      await fireEvent.click(await open());
+      await fireEvent.click(await screen.findByRole('button', { name: /E\.646 · First series/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(commands.updateRollingStockPrototype).toHaveBeenCalledExactlyOnceWith({
+          railwayModelId: RAILWAY_MODEL_ID,
+          rollingStockId: ROLLING_STOCK_ID,
+          prototypeId: e646.id,
+          liveryId: livery.id,
+          rollingStockType: null,
+          serviceLevel: null,
+          friendlyName: null
+        })
+      );
+    });
+
+    it('saves a nickname of the single vehicle', async () => {
+      await open();
+      const nickname = await screen.findByLabelText('Nickname of this vehicle');
+      expect(nickname).toHaveAttribute('placeholder', 'Caimano');
+      await fireEvent.input(nickname, { target: { value: 'Pirata' } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(commands.updateRollingStockPrototype).toHaveBeenCalledWith(
+          expect.objectContaining({ prototypeId: e656.id, friendlyName: 'Pirata' })
+        )
+      );
+    });
+
+    it('leaves the prototype alone when something else changes', async () => {
+      const onClose = vi.fn();
+      await open(onClose);
+      await fireEvent.input(await screen.findByDisplayValue('656 001'), {
+        target: { value: '656 002' }
+      });
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(commands.updateRollingStockPrototype).not.toHaveBeenCalled();
     });
   });
 
@@ -437,12 +509,10 @@ describe('RollingStockSpecsDrawer', () => {
         ...mockRailwayModelView,
         rollingStock: [
           {
-            locomotive: {
-              ...mockLocomotive,
-              technical_specifications: {
-                ...mockLocomotive.technical_specifications,
-                minimum_radius: stored
-              }
+            ...mockLocomotive,
+            technicalSpecifications: {
+              ...mockLocomotive.technicalSpecifications,
+              minimum_radius: stored
             }
           }
         ]
@@ -456,10 +526,10 @@ describe('RollingStockSpecsDrawer', () => {
           onClose: vi.fn()
         }
       });
-      const seriesCode = await screen.findByDisplayValue('E.656');
+      const roadNumber = await screen.findByDisplayValue('656 001');
 
       if (typed === null) {
-        await fireEvent.input(seriesCode, { target: { value: 'E.646' } });
+        await fireEvent.input(roadNumber, { target: { value: '656 002' } });
       } else {
         await fireEvent.click(screen.getByRole('button', { name: 'Technical' }));
         await fireEvent.input(await screen.findByLabelText('Minimum radius (mm)'), {
@@ -499,7 +569,7 @@ describe('RollingStockSpecsDrawer', () => {
         }
       });
 
-      await screen.findByDisplayValue('E.656');
+      await screen.findByDisplayValue('656 001');
 
       // Click the close button without making any changes
       const closeBtn = container.querySelector('[aria-label="close"]') as HTMLElement;

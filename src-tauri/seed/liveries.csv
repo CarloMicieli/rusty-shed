@@ -1,0 +1,93 @@
+id,railway_company_id,code,it,en,de,fr
+trn:livery:db-blu-avorio,trn:railway-company:db,blu-avorio,Blu / Avorio,Blue / Ivory,Blau / Elfenbein,Bleu / Ivoire
+trn:livery:db-blu-crema,trn:railway-company:db,blu-crema,Blu / Crema,Blue / Cream,Blau / Creme,Bleu / Crème
+trn:livery:db-rosso,trn:railway-company:db,rosso,Rosso,Red,Rot,Rouge
+trn:livery:db-rosso-vagone,trn:railway-company:db,rosso-vagone,Rosso vagone,Wagon red,Güterwagenrot,Rouge wagon
+trn:livery:fnm-verde-bianco,trn:railway-company:fnm,verde-bianco,Verde / Bianco,Green / White,Grün / Weiß,Vert / Blanc
+trn:livery:fs-agipgas,trn:railway-company:fs,agipgas,Agipgas,Agipgas,Agipgas,Agipgas
+trn:livery:fs-arancio,trn:railway-company:fs,arancio,Arancio,Orange,Orange,Orange
+trn:livery:fs-argento-marrone,trn:railway-company:fs,argento-marrone,Argento / Marrone,Silver / Brown,Silber / Braun,Argent / Marron
+trn:livery:fs-azzurro,trn:railway-company:fs,azzurro,Azzurro,Light blue,Hellblau,Bleu clair
+trn:livery:fs-azzurro-crema,trn:railway-company:fs,azzurro-crema,Azzurro / Crema,Light blue / Cream,Hellblau / Creme,Bleu clair / Crème
+trn:livery:fs-bandiera,trn:railway-company:fs,bandiera,Bandiera,Italian flag,Italienische Flagge,Drapeau italien
+trn:livery:fs-beige-fasce-arancio-viola,trn:railway-company:fs,beige-fasce-arancio-viola,Beige con fasce arancio / viola,Beige with orange / purple bands,Beige mit orange-violetten Streifen,Beige à bandes orange / violet
+trn:livery:fs-beige-rosso-fegato,trn:railway-company:fs,beige-rosso-fegato,Beige / Rosso fegato,Beige / Liver red,Beige / Leberrot,Beige / Rouge foie
+trn:livery:fs-bianco-rosso,trn:railway-company:fs,bianco-rosso,Bianco / Rosso,White / Red,Weiß / Rot,Blanc / Rouge
+trn:livery:fs-bigrigio,trn:railway-company:fs,bigrigio,Bigrigio,Two-tone grey,Zweifarbig grau,Bigris
+trn:livery:fs-blu,trn:railway-company:fs,blu,Blu,Blue,Blau,Bleu
+trn:livery:fs-blu-beige,trn:railway-company:fs,blu-beige,Blu / Beige,Blue / Beige,Blau / Beige,Bleu / Beige
+trn:livery:fs-blu-bianco,trn:railway-company:fs,blu-bianco,Blu / Bianco,Blue / White,Blau / Weiß,Bleu / Blanc
+trn:livery:fs-blu-bianco-rosso,trn:railway-company:fs,blu-bianco-rosso,Blu / Bianco / Rosso,Blue / White / Red,Blau / Weiß / Rot,Bleu / Blanc / Rouge
+trn:livery:fs-blu-fascia-bianca,trn:railway-company:fs,blu-fascia-bianca,Blu con fascia bianca,Blue with white band,Blau mit weißem Streifen,Bleu à bande blanche
+trn:livery:fs-blu-filetti-gialli,trn:railway-company:fs,blu-filetti-gialli,Blu con filetti gialli,Blue with yellow lining,Blau mit gelben Zierlinien,Bleu à filets jaunes
+trn:livery:fs-blu-grigio,trn:railway-company:fs,blu-grigio,Blu / Grigio,Blue / Grey,Blau / Grau,Bleu / Gris
+trn:livery:fs-blu-grigio-baffo-blu,trn:railway-company:fs,blu-grigio-baffo-blu,Blu / Grigio con baffo blu,Blue / Grey with blue whisker,Blau / Grau mit blauem Zierbart,Bleu / Gris à moustache bleue
+trn:livery:fs-blu-grigio-senza-modanature,trn:railway-company:fs,blu-grigio-senza-modanature,Blu / Grigio senza modanature,Blue / Grey without trim mouldings,Blau / Grau ohne Zierleisten,Bleu / Gris sans moulures
+trn:livery:fs-blu-logo-ten,trn:railway-company:fs,blu-logo-ten,Blu con logo TEN,Blue with TEN logo,Blau mit TEN-Logo,Bleu avec logo TEN
+trn:livery:fs-blu-orientale-grigio-nebbia,trn:railway-company:fs,blu-orientale-grigio-nebbia,Blu orientale / Grigio nebbia,Oriental blue / Mist grey,Orientblau / Nebelgrau,Bleu oriental / Gris brume
+trn:livery:fs-caffe-kimbo,trn:railway-company:fs,caffe-kimbo,Caffè Kimbo,Caffè Kimbo,Caffè Kimbo,Caffè Kimbo
+trn:livery:fs-castano,trn:railway-company:fs,castano,Castano,Chestnut,Kastanienbraun,Châtain
+trn:livery:fs-castano-isabella,trn:railway-company:fs,castano-isabella,Castano / Isabella,Chestnut / Isabella,Kastanienbraun / Isabella,Châtain / Isabelle
+trn:livery:fs-castano-isabella-modanature,trn:railway-company:fs,castano-isabella-modanature,Castano / Isabella con modanature,Chestnut / Isabella with trim mouldings,Kastanienbraun / Isabella mit Zierleisten,Châtain / Isabelle à moulures
+trn:livery:fs-castano-isabella-rosso,trn:railway-company:fs,castano-isabella-rosso,Castano / Isabella / Rosso,Chestnut / Isabella / Red,Kastanienbraun / Isabella / Rot,Châtain / Isabelle / Rouge
+trn:livery:fs-ciwl,trn:railway-company:fs,ciwl,CIWL,CIWL,CIWL,CIWL
+trn:livery:fs-eurofima,trn:railway-company:fs,eurofima,Eurofima,Eurofima,Eurofima,Eurofima
+trn:livery:fs-filetto-rosso,trn:railway-company:fs,filetto-rosso,Filetto rosso,Red lining,Rote Zierlinie,Filet rouge
+trn:livery:fs-frecciabianca,trn:railway-company:fs,frecciabianca,Frecciabianca,Frecciabianca,Frecciabianca,Frecciabianca
+trn:livery:fs-giallo,trn:railway-company:fs,giallo,Giallo,Yellow,Gelb,Jaune
+trn:livery:fs-giallo-arancio,trn:railway-company:fs,giallo-arancio,Giallo / Arancio,Yellow / Orange,Gelb / Orange,Jaune / Orange
+trn:livery:fs-giallo-sabbia-rosso-bordeaux,trn:railway-company:fs,giallo-sabbia-rosso-bordeaux,Giallo sabbia / Rosso bordeaux,Sand yellow / Bordeaux red,Sandgelb / Bordeauxrot,Jaune sable / Rouge bordeaux
+trn:livery:fs-grigio,trn:railway-company:fs,grigio,Grigio,Grey,Grau,Gris
+trn:livery:fs-grigio-ardesia,trn:railway-company:fs,grigio-ardesia,Grigio ardesia,Slate grey,Schiefergrau,Gris ardoise
+trn:livery:fs-grigio-ardesia-filetto-rosso,trn:railway-company:fs,grigio-ardesia-filetto-rosso,Grigio ardesia con filetto rosso,Slate grey with red lining,Schiefergrau mit roter Zierlinie,Gris ardoise à filet rouge
+trn:livery:fs-grigio-ardesia-televisore,trn:railway-company:fs,grigio-ardesia-televisore,Grigio ardesia con logo a televisore,"Slate grey with ""television"" logo",Schiefergrau mit „Fernseher“-Logo,Gris ardoise avec logo « téléviseur »
+trn:livery:fs-grigio-azzurro-pergamena,trn:railway-company:fs,grigio-azzurro-pergamena,Grigio azzurro / Pergamena,Blue-grey / Parchment,Blaugrau / Pergament,Gris-bleu / Parchemin
+trn:livery:fs-grigio-cenere,trn:railway-company:fs,grigio-cenere,Grigio cenere,Ash grey,Aschgrau,Gris cendre
+trn:livery:fs-grigio-perla-blu-orientale,trn:railway-company:fs,grigio-perla-blu-orientale,Grigio perla / Blu orientale,Pearl grey / Oriental blue,Perlgrau / Orientblau,Gris perle / Bleu oriental
+trn:livery:fs-grigio-perla-blu-orientale-senza-tigre,trn:railway-company:fs,grigio-perla-blu-orientale-senza-tigre,Grigio perla / Blu orientale senza logo tigre,Pearl grey / Oriental blue without tiger logo,Perlgrau / Orientblau ohne Tiger-Logo,Gris perle / Bleu oriental sans logo tigre
+trn:livery:fs-grigio-polvere-rosso,trn:railway-company:fs,grigio-polvere-rosso,Grigio polvere / Rosso,Dust grey / Red,Staubgrau / Rot,Gris poussière / Rouge
+trn:livery:fs-grigio-scuro,trn:railway-company:fs,grigio-scuro,Grigio scuro,Dark grey,Dunkelgrau,Gris foncé
+trn:livery:fs-isabella,trn:railway-company:fs,isabella,Isabella,Isabella,Isabella,Isabelle
+trn:livery:fs-isabella-rosso-segnale-fasce-castano,trn:railway-company:fs,isabella-rosso-segnale-fasce-castano,Isabella / Rosso segnale con fasce castano,Isabella / Signal red with chestnut bands,Isabella / Signalrot mit kastanienbraunen Streifen,Isabelle / Rouge signal à bandes châtain
+trn:livery:fs-marrone,trn:railway-company:fs,marrone,Marrone,Brown,Braun,Marron
+trn:livery:fs-mdvc,trn:railway-company:fs,mdvc,MDVC,MDVC,MDVC,MDVC
+trn:livery:fs-mdvc-tetto-argento,trn:railway-company:fs,mdvc-tetto-argento,MDVC con tetto argento,MDVC with silver roof,MDVC mit silbernem Dach,MDVC à toit argent
+trn:livery:fs-mdve,trn:railway-company:fs,mdve,MDVE,MDVE,MDVE,MDVE
+trn:livery:fs-nero,trn:railway-company:fs,nero,Nero,Black,Schwarz,Noir
+trn:livery:fs-rosso-arancio,trn:railway-company:fs,rosso-arancio,Rosso / Arancio,Red / Orange,Rot / Orange,Rouge / Orange
+trn:livery:fs-rosso-fasce-oro,trn:railway-company:fs,rosso-fasce-oro,Rosso con fasce oro,Red with gold bands,Rot mit goldenen Streifen,Rouge à bandes or
+trn:livery:fs-rosso-fegato,trn:railway-company:fs,rosso-fegato,Rosso fegato,Liver red,Leberrot,Rouge foie
+trn:livery:fs-rosso-fegato-grigio,trn:railway-company:fs,rosso-fegato-grigio,Rosso fegato / Grigio,Liver red / Grey,Leberrot / Grau,Rouge foie / Gris
+trn:livery:fs-rosso-fegato-grigio-beige,trn:railway-company:fs,rosso-fegato-grigio-beige,Rosso fegato / Grigio beige,Liver red / Beige grey,Leberrot / Beigegrau,Rouge foie / Gris beige
+trn:livery:fs-rosso-grigio,trn:railway-company:fs,rosso-grigio,Rosso / Grigio,Red / Grey,Rot / Grau,Rouge / Gris
+trn:livery:fs-rosso-scuro,trn:railway-company:fs,rosso-scuro,Rosso scuro,Dark red,Dunkelrot,Rouge foncé
+trn:livery:fs-rosso-vagone,trn:railway-company:fs,rosso-vagone,Rosso vagone,Wagon red,Güterwagenrot,Rouge wagon
+trn:livery:fs-sleeperette,trn:railway-company:fs,sleeperette,Sleeperette,Sleeperette,Sleeperette,Sleeperette
+trn:livery:fs-tee,trn:railway-company:fs,tee,TEE,TEE,TEE,TEE
+trn:livery:fs-ten,trn:railway-company:fs,ten,TEN,TEN,TEN,TEN
+trn:livery:fs-ten-railtour,trn:railway-company:fs,ten-railtour,TEN Railtour,TEN Railtour,TEN Railtour,TEN Railtour
+trn:livery:fs-treno-azzurro,trn:railway-company:fs,treno-azzurro,Treno Azzurro,Treno Azzurro,Treno Azzurro,Treno Azzurro
+trn:livery:fs-verde,trn:railway-company:fs,verde,Verde,Green,Grün,Vert
+trn:livery:fs-verde-giallo,trn:railway-company:fs,verde-giallo,Verde / Giallo,Green / Yellow,Grün / Gelb,Vert / Jaune
+trn:livery:fs-verde-grigio,trn:railway-company:fs,verde-grigio,Verde / Grigio,Green / Grey,Grün / Grau,Vert / Gris
+trn:livery:fs-verde-grigio-modanature,trn:railway-company:fs,verde-grigio-modanature,Verde / Grigio con modanature,Green / Grey with trim mouldings,Grün / Grau mit Zierleisten,Vert / Gris à moulures
+trn:livery:fs-verde-isabella,trn:railway-company:fs,verde-isabella,Verde / Isabella,Green / Isabella,Grün / Isabella,Vert / Isabelle
+trn:livery:fs-verde-magnolia,trn:railway-company:fs,verde-magnolia,Verde / Magnolia,Green / Magnolia,Grün / Magnolie,Vert / Magnolia
+trn:livery:fs-verde-magnolia-grigio-medio,trn:railway-company:fs,verde-magnolia-grigio-medio,Verde magnolia / Grigio medio,Magnolia green / Medium grey,Magnoliengrün / Mittelgrau,Vert magnolia / Gris moyen
+trn:livery:fs-verde-magnolia-grigio-nebbia,trn:railway-company:fs,verde-magnolia-grigio-nebbia,Verde magnolia / Grigio nebbia,Magnolia green / Mist grey,Magnoliengrün / Nebelgrau,Vert magnolia / Gris brume
+trn:livery:fs-verde-magnolia-grigio-nebbia-modanature,trn:railway-company:fs,verde-magnolia-grigio-nebbia-modanature,Verde magnolia / Grigio nebbia con modanature,Magnolia green / Mist grey with trim mouldings,Magnoliengrün / Nebelgrau mit Zierleisten,Vert magnolia / Gris brume à moulures
+trn:livery:fs-verde-magnolia-grigio-perla,trn:railway-company:fs,verde-magnolia-grigio-perla,Verde magnolia / Grigio perla,Magnolia green / Pearl grey,Magnoliengrün / Perlgrau,Vert magnolia / Gris perle
+trn:livery:fs-verde-magnolia-isabella,trn:railway-company:fs,verde-magnolia-isabella,Verde magnolia / Isabella,Magnolia green / Isabella,Magnoliengrün / Isabella,Vert magnolia / Isabelle
+trn:livery:fs-verde-vagone-isabella,trn:railway-company:fs,verde-vagone-isabella,Verde vagone / Isabella,Wagon green / Isabella,Wagengrün / Isabella,Vert wagon / Isabelle
+trn:livery:mercitalia-blu,trn:railway-company:mercitalia,blu,Blu,Blue,Blau,Bleu
+trn:livery:nmbs-sncb-railtour,trn:railway-company:nmbs-sncb,railtour,Railtour,Railtour,Railtour,Railtour
+trn:livery:nmbs-sncb-ten-railtour,trn:railway-company:nmbs-sncb,ten-railtour,TEN Railtour,TEN Railtour,TEN Railtour,TEN Railtour
+trn:livery:obb-arancio-sanguigno-grigio-ombra,trn:railway-company:obb,arancio-sanguigno-grigio-ombra,Arancio sanguigno / Grigio ombra,Blood orange / Umber grey,Blutorange / Umbragrau,Orange sanguine / Gris terre d'ombre
+trn:livery:obb-eurofima,trn:railway-company:obb,eurofima,Eurofima,Eurofima,Eurofima,Eurofima
+trn:livery:obb-eurofima-c1,trn:railway-company:obb,eurofima-c1,Eurofima C1,Eurofima C1,Eurofima C1,Eurofima C1
+trn:livery:obb-ten,trn:railway-company:obb,ten,TEN,TEN,TEN,TEN
+trn:livery:sbb-cff-ffs-due-grigi,trn:railway-company:sbb-cff-ffs,due-grigi,Due grigi,Two-tone grey,Zweifarbig grau,Deux gris
+trn:livery:sbb-cff-ffs-eurofima,trn:railway-company:sbb-cff-ffs,eurofima,Eurofima,Eurofima,Eurofima,Eurofima
+trn:livery:sbb-cff-ffs-grigio-chiaro-scuro-righe-bianche,trn:railway-company:sbb-cff-ffs,grigio-chiaro-scuro-righe-bianche,Grigio chiaro / scuro con righe bianche,Light / dark grey with white stripes,Hell- / Dunkelgrau mit weißen Streifen,Gris clair / foncé à lignes blanches
+trn:livery:sncf-gris-fret,trn:railway-company:sncf,gris-fret,Grigio Fret,Fret grey,Fret-Grau,Gris Fret
+trn:livery:trenord-trenord,trn:railway-company:trenord,trenord,Trenord,Trenord,Trenord,Trenord

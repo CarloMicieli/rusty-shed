@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RollingStockUnitSpecsGrid from '../components/RollingStockUnitSpecsGrid.svelte';
+import { prototypeLibrary } from '$lib/features/prototypes';
+import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
 import type { RollingStock } from '$lib/types/railway-model';
 
 const unit: RollingStock = {
@@ -27,10 +29,10 @@ const unit: RollingStock = {
 };
 
 const formState = {
-  seriesCode: 'E.444',
+  railwayCompanyId: 'trn:railway-company:fs',
+  prototypeId: 'trn:prototype:fs-e444',
+  liveryId: null,
   roadNumber: 'E.444.005',
-  friendlyName: '',
-  livery: '',
   depot: '',
   control: 'DCC_FITTED',
   dccInterface: 'MTC_21',
@@ -44,10 +46,10 @@ const formState = {
   interiorLights: '',
   lights: '',
   minimumRadius: '360',
-  category: 'LOCOMOTIVE',
+  category: 'LOCOMOTIVE' as const,
   subcategory: 'ELECTRIC_LOCOMOTIVE',
   serviceLevel: null,
-  subcategoryFlashed: false
+  ownValues: { rollingStockType: null, serviceLevel: null, friendlyName: null }
 };
 
 const save = vi.fn().mockResolvedValue(undefined);
@@ -61,13 +63,17 @@ const props = {
   onSaveSpec: save,
   onSaveBoolSpec: save,
   onSaveLength: save,
-  onSaveServiceLevel: save
+  onSavePrototypeChanges: save
 };
 
 describe('RollingStockUnitSpecsGrid', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    prototypeLibrary.liveries = [
+      makeLivery(),
+      makeLivery({ id: 'db-red', railwayCompanyId: 'db', name: 'Purpurrot' })
+    ];
   });
 
   it('leaves out what is not recorded and says how much that is', () => {
@@ -87,27 +93,40 @@ describe('RollingStockUnitSpecsGrid', () => {
 
     expect(screen.getAllByText('Not recorded')).toHaveLength(7);
     const livery = screen.getByText('Livery').nextElementSibling as HTMLElement;
-    await fireEvent.click(livery.querySelector('button')!);
-    const input = livery.querySelector('input')!;
-    await fireEvent.input(input, { target: { value: 'isabella' } });
-    await fireEvent.keyDown(input, { key: 'Enter' });
-    expect(save).toHaveBeenCalledWith('livery', 'isabella');
+    await fireEvent.click(livery.querySelector('[role="button"]')!);
+    // Only the liveries of the company of the vehicle
+    expect(screen.queryByRole('option', { name: 'Purpurrot' })).toBeNull();
+    await fireEvent.click(screen.getByRole('option', { name: 'Brown / isabella' }));
+    expect(save).toHaveBeenCalledWith({ liveryId: 'trn:livery:fs-castano-isabella' });
 
     await fireEvent.click(screen.getByRole('button', { name: 'Hide empty fields' }));
     expect(screen.queryByText('Body Material')).toBeNull();
   });
 
-  it('edits the series apart from the series code', async () => {
-    const onSaveSpec = vi.fn().mockResolvedValue(undefined);
-    render(RollingStockUnitSpecsGrid, { props: { ...props, onSaveSpec } });
+  it('shows the series of the prototype without editing it', () => {
+    render(RollingStockUnitSpecsGrid, { props });
 
     const series = screen.getByText('Series').nextElementSibling as HTMLElement;
     expect(series).toHaveTextContent('II serie');
-    await fireEvent.click(series.querySelector('button')!);
-    const input = series.querySelector('input')!;
-    await fireEvent.input(input, { target: { value: 'III serie' } });
-    await fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onSaveSpec).toHaveBeenCalledWith('series', 'III serie');
+    expect(series.querySelector('button')).toBeNull();
+  });
+
+  it('goes back to the class of the prototype', async () => {
+    render(RollingStockUnitSpecsGrid, {
+      props: {
+        ...props,
+        formState: {
+          ...formState,
+          category: 'PASSENGER_CAR' as const,
+          serviceLevel: 'FIRST' as const
+        }
+      }
+    });
+
+    const level = screen.getByText('Service Level').nextElementSibling as HTMLElement;
+    await fireEvent.click(level.querySelector('[role="button"]')!);
+    await fireEvent.click(screen.getByRole('option', { name: 'As the prototype' }));
+    expect(save).toHaveBeenCalledWith({ serviceLevel: null });
   });
 
   it('shows what is known as plain text until the specs are loaded', () => {
@@ -133,7 +152,7 @@ describe('RollingStockUnitSpecsGrid', () => {
       props: {
         ...props,
         installed: { dccAddress: null, decoder: null, coupler: null },
-        formState: { ...formState, category: 'FREIGHT_CAR' }
+        formState: { ...formState, category: 'FREIGHT_CAR' as const }
       }
     });
 

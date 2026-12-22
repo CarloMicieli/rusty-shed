@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::trains::domain::{TrainFormationDetail, TrainsUowExt};
 
@@ -9,6 +10,7 @@ impl ReorderFormationElementsUseCase {
         uow: &mut U,
         formation_id: String,
         element_ids: Vec<String>,
+        lang: Language,
     ) -> Result<TrainFormationDetail, DomainError> {
         let mut repo = uow.trains_repo();
 
@@ -35,7 +37,7 @@ impl ReorderFormationElementsUseCase {
 
         repo.reorder_formation_elements(&formation_id, element_ids)
             .await?;
-        repo.get_formation_detail(&formation_id).await
+        repo.get_formation_detail(&formation_id, lang).await
     }
 }
 
@@ -103,6 +105,7 @@ mod tests {
             &mut uow,
             "f-1".into(),
             vec!["el-1".into(), "el-UNKNOWN".into()],
+            Language::English,
         )
         .await;
 
@@ -121,9 +124,13 @@ mod tests {
             .return_once(|_| Ok(formation));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result =
-            ReorderFormationElementsUseCase::execute(&mut uow, "f-1".into(), vec!["el-1".into()])
-                .await;
+        let result = ReorderFormationElementsUseCase::execute(
+            &mut uow,
+            "f-1".into(),
+            vec!["el-1".into()],
+            Language::English,
+        )
+        .await;
 
         assert!(
             matches!(result, Err(DomainError::BusinessRule { .. })),
@@ -145,13 +152,14 @@ mod tests {
             .returning(|_, _| Ok(()));
         repo.expect_get_formation_detail()
             .times(1)
-            .return_once(|_| Ok(detail));
+            .return_once(|_, _| Ok(detail));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
         let result = ReorderFormationElementsUseCase::execute(
             &mut uow,
             "f-1".into(),
             vec!["el-2".into(), "el-1".into()],
+            Language::English,
         )
         .await;
 

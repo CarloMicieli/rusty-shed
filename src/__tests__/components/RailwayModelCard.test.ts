@@ -65,7 +65,8 @@ vi.mock('$lib/bindings', () => ({
 }));
 
 // Mock Paraglide messages
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   constants_rolling_stock_categories_locomotive: () => 'Locomotive',
   constants_rolling_stock_categories_freight_car: () => 'Freight Car',
   constants_rolling_stock_categories_passenger_car: () => 'Passenger Car',

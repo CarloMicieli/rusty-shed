@@ -1,8 +1,12 @@
-use crate::catalog::application::{LookupCatalogueModel, LookupCatalogueModelInput};
+use crate::catalog::application::{
+    CatalogueMatch, LookupCatalogueModel, LookupCatalogueModelInput,
+};
 use crate::catalog::domain::catalogue::{
     CatalogueLookupError, CatalogueModel, CatalogueRollingStock,
 };
+use crate::catalog::domain::livery::LiveryView;
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::PrototypeView;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, PowerMethod, RollingStockCategory, RollingStockDetails,
@@ -53,10 +57,14 @@ pub struct CatalogueRollingStockView {
     pub category: Option<RollingStockCategory>,
     pub subcategory: Option<String>,
     pub details: RollingStockDetails,
+    /// The known prototype it matches, or `null` when saving the model would create one.
+    pub prototype: Option<PrototypeView>,
+    /// The known livery it matches, or `null` when saving the model would create one.
+    pub livery: Option<LiveryView>,
 }
 
 impl CatalogueModelView {
-    fn new(model: CatalogueModel, language: Language) -> Self {
+    fn new(model: CatalogueModel, matches: Vec<CatalogueMatch>, language: Language) -> Self {
         Self {
             manufacturer_id: model.manufacturer_id,
             product_code: model.product_code.to_string(),
@@ -70,13 +78,18 @@ impl CatalogueModelView {
             power_method: model.power_method,
             delivery_date: model.delivery_date.map(|date| date.to_string()),
             availability_status: model.availability_status,
-            rolling_stocks: model.rolling_stocks.into_iter().map(Into::into).collect(),
+            rolling_stocks: model
+                .rolling_stocks
+                .into_iter()
+                .zip(matches)
+                .map(|(rolling_stock, found)| CatalogueRollingStockView::new(rolling_stock, found))
+                .collect(),
         }
     }
 }
 
-impl From<CatalogueRollingStock> for CatalogueRollingStockView {
-    fn from(value: CatalogueRollingStock) -> Self {
+impl CatalogueRollingStockView {
+    fn new(value: CatalogueRollingStock, found: CatalogueMatch) -> Self {
         Self {
             railway_company_id: value.railway_company_id,
             series_code: value.series_code,
@@ -84,6 +97,8 @@ impl From<CatalogueRollingStock> for CatalogueRollingStockView {
             category: value.category,
             subcategory: value.subcategory,
             details: value.details,
+            prototype: found.prototype,
+            livery: found.livery,
         }
     }
 }
@@ -111,7 +126,9 @@ pub async fn lookup_catalogue_model_inner(
         .map_err(|e| CatalogueLookupError::internal(e.to_string()))?;
     LookupCatalogueModel::check_railway_companies(&mut uow, &model).await?;
 
-    Ok(CatalogueModelView::new(model, language))
+    let matches = LookupCatalogueModel::match_prototypes(&mut uow, &model, language).await?;
+
+    Ok(CatalogueModelView::new(model, matches, language))
 }
 
 /// Retrieves a model from the online catalogue set by the user, without saving it.

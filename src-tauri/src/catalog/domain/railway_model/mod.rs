@@ -12,7 +12,6 @@ mod dcc_interface;
 mod delivery_date;
 pub(crate) mod epoch;
 pub(crate) mod feature_flag;
-pub(crate) mod input_types;
 mod length_over_buffers;
 pub mod localized_field;
 pub(crate) mod power_method;
@@ -29,7 +28,7 @@ mod repository;
 mod rolling_stock;
 mod rolling_stock_details;
 mod rolling_stock_id;
-mod rolling_stock_params;
+mod rolling_stock_input;
 mod service_level;
 mod technical_specifications;
 
@@ -42,6 +41,7 @@ pub use category::LocomotiveType;
 pub use category::PassengerCarType;
 pub use category::RailcarType;
 pub use category::RollingStockCategory;
+pub use category::RollingStockType;
 pub use chassis_type::ChassisType;
 pub use control::Control;
 pub use coupler_repository::{CouplerRepository, CouplerUowExt};
@@ -54,9 +54,6 @@ pub use delivery_date::DeliveryDate;
 pub use epoch::Epoch;
 pub use epoch::EpochKind;
 pub use feature_flag::FeatureFlag;
-pub use input_types::{
-    CouplingInput, CreateRollingStockInput, LengthOverBuffersInput, TechnicalSpecificationsInput,
-};
 pub use length_over_buffers::LengthOverBuffers;
 pub use localized_field::LocalizedField;
 pub use power_method::PowerMethod;
@@ -69,16 +66,19 @@ pub use railway_model_id::validate_railway_model_id;
 pub use railway_model_params::RailwayModelParams;
 pub use railway_model_translation::{RailwayModelTranslationEntry, RailwayModelTranslations};
 pub use railway_model_view::{
-    RailwayModelManufacturer, RailwayModelView, RollingStockRailway, RollingStockView,
+    OwnValues, RailwayModelManufacturer, RailwayModelView, RollingStockRailway, RollingStockView,
 };
 pub use repository::RailwayModelRepository;
 pub use repository::RailwayModelUowExt;
-pub use rolling_stock::RollingStock;
-pub use rolling_stock::RollingStockDccPatch;
-pub use rolling_stock::RollingStockSpecPatch;
+pub use rolling_stock::{
+    RollingStock, RollingStockDccPatch, RollingStockOverrides, RollingStockPrototype,
+    RollingStockSpecPatch,
+};
 pub use rolling_stock_details::RollingStockDetails;
 pub use rolling_stock_id::RollingStockId;
-pub use rolling_stock_params::RollingStockParams;
+pub use rolling_stock_input::{
+    LiverySelection, PrototypeDescription, PrototypeSelection, RollingStockInput,
+};
 pub use service_level::ServiceLevel;
 pub use technical_specifications::{TechnicalSpecifications, TechnicalSpecificationsBuilder};
 

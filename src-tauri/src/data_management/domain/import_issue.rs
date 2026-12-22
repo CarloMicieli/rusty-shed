@@ -21,6 +21,7 @@ pub enum ImportRecordType {
     SceneryInventories,
     Publications,
     Prototypes,
+    Liveries,
     FormationCategories,
     TrainFormations,
     Wishlists,

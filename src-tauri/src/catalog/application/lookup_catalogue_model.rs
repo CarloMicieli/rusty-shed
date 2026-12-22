@@ -1,7 +1,13 @@
 use crate::catalog::domain::catalogue::{CatalogueLookupError, CatalogueModel, CatalogueSource};
+use crate::catalog::domain::livery::{LiveryUowExt, LiveryView};
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::{
+    PrototypeUowExt, PrototypeView, find_by_road_number, find_matching,
+};
 use crate::catalog::domain::railway_company::RailwayCompanyUowExt;
 use crate::catalog::domain::railway_model::ProductCode;
+use crate::core::domain::Language;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 
 /// Longest product code a railway model can have.
@@ -78,6 +84,73 @@ impl LookupCatalogueModel {
 
         Ok(())
     }
+
+    /// Finds the known prototype and livery of each rolling stock of the model.
+    ///
+    /// The missing ones are not created here: that happens when the user saves the model.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    pub async fn match_prototypes<U>(
+        unit_of_work: &mut U,
+        model: &CatalogueModel,
+        lang: Language,
+    ) -> Result<Vec<CatalogueMatch>, CatalogueLookupError>
+    where
+        U: PrototypeUowExt + LiveryUowExt + Send,
+    {
+        let internal = |error: DomainError| CatalogueLookupError::internal(error.to_string());
+        let mut matches = Vec::with_capacity(model.rolling_stocks.len());
+
+        for rolling_stock in &model.rolling_stocks {
+            let company = &rolling_stock.railway_company_id;
+            let details = &rolling_stock.details;
+
+            let mut prototypes = unit_of_work.prototype_repository();
+            let known = prototypes
+                .find_by_company(company)
+                .await
+                .map_err(internal)?;
+            let category = rolling_stock.category;
+            let series = details.series.as_deref();
+            let found = match (&rolling_stock.road_number, &rolling_stock.series_code) {
+                (Some(road_number), class) if class.is_empty() => {
+                    find_by_road_number(&known, category, road_number, series)
+                }
+                (_, class) => find_matching(&known, category, class, series),
+            };
+            let prototype = match found {
+                Some(found) => prototypes
+                    .find_view_by_id(&found.id, lang)
+                    .await
+                    .map_err(internal)?,
+                None => None,
+            };
+            drop(prototypes);
+
+            let livery = match &details.livery {
+                Some(name) => {
+                    let mut liveries = unit_of_work.livery_repository();
+                    let known = liveries.find_by_company(company).await.map_err(internal)?;
+                    match known.iter().find(|livery| livery.is_called(name)) {
+                        Some(found) => liveries
+                            .find_view_by_id(&found.id, lang)
+                            .await
+                            .map_err(internal)?,
+                        None => None,
+                    }
+                }
+                None => None,
+            };
+            matches.push(CatalogueMatch { prototype, livery });
+        }
+        Ok(matches)
+    }
+}
+
+/// The known prototype and livery of a rolling stock of the catalogue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogueMatch {
+    pub prototype: Option<PrototypeView>,
+    pub livery: Option<LiveryView>,
 }
 
 fn manufacturer_slug(manufacturer_id: &str) -> Result<&str, CatalogueLookupError> {

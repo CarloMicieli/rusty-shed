@@ -90,7 +90,7 @@ mod tests {
     #[tokio::test]
     async fn test_created_zip_contains_manifest_json() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let manifest = json!({ "version": "1.0" });
+        let manifest = json!({ "version": "2.0" });
 
         let path = create_archive(dir.path(), &manifest, vec![], "out.zip")
             .await
@@ -105,7 +105,7 @@ mod tests {
     #[tokio::test]
     async fn test_manifest_json_content_is_correct() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let manifest = json!({ "version": "1.0", "source": "rusty-shed" });
+        let manifest = json!({ "version": "2.0", "source": "rusty-shed" });
 
         let path = create_archive(dir.path(), &manifest, vec![], "out.zip")
             .await
@@ -118,7 +118,7 @@ mod tests {
         entry.read_to_string(&mut content).expect("read");
         let parsed: serde_json::Value =
             serde_json::from_str(&content).expect("valid JSON in manifest.json");
-        assert_eq!(parsed["version"], json!("1.0"));
+        assert_eq!(parsed["version"], json!("2.0"));
     }
 
     #[tokio::test]

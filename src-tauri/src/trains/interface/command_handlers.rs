@@ -1,13 +1,13 @@
+use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use crate::trains::application::{
     add_formation_element::AddFormationElementUseCase,
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
-    create_custom_prototype::CreateCustomPrototypeUseCase,
     create_formation_category::CreateFormationCategoryUseCase,
     create_train_formation::CreateTrainFormationUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
-    get_formation_categories::GetFormationCategoriesUseCase, get_prototypes::GetPrototypesUseCase,
+    get_formation_categories::GetFormationCategoriesUseCase,
     get_train_formation::GetTrainFormationUseCase, get_train_formations::GetTrainFormationsUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
@@ -15,13 +15,13 @@ use crate::trains::application::{
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::trains::domain::{
-    FormationCategoryView, FormationElementView, PrototypeGroupView, PrototypeView,
-    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
+    TrainFormationView,
 };
 use crate::trains::interface::command_args::{
-    AddFormationElementArgs, AssignRollingStockToElementArgs, CreateCustomPrototypeArgs,
-    CreateFormationCategoryArgs, CreateTrainFormationArgs, ReorderFormationElementsArgs,
-    SetTractionOverrideArgs, UpdateTrainFormationArgs,
+    AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
+    CreateTrainFormationArgs, ReorderFormationElementsArgs, SetTractionOverrideArgs,
+    UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -89,11 +89,12 @@ pub async fn delete_train_formation_inner(
 pub async fn get_train_formation_inner(
     state: &AppState,
     id: String,
+    lang: Language,
 ) -> Result<TrainFormationDetail, CommandError> {
     info!("Getting train formation {}", id);
 
     let mut uow = state.unit_of_work().await?;
-    let result = GetTrainFormationUseCase::execute(&mut uow, id).await?;
+    let result = GetTrainFormationUseCase::execute(&mut uow, id, lang).await?;
     uow.commit().await?;
     Ok(result)
 }
@@ -113,6 +114,7 @@ pub async fn add_formation_element_inner(
     state: &AppState,
     formation_id: String,
     args: AddFormationElementArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
     info!("Adding element to formation {}: {:?}", formation_id, args);
 
@@ -124,6 +126,7 @@ pub async fn add_formation_element_inner(
         formation_id,
         args.prototype_id,
         args.owned_rolling_stock_id,
+        lang,
     )
     .await?;
     uow.commit().await?;
@@ -146,6 +149,7 @@ pub async fn reorder_formation_elements_inner(
     state: &AppState,
     formation_id: String,
     args: ReorderFormationElementsArgs,
+    lang: Language,
 ) -> Result<TrainFormationDetail, CommandError> {
     info!(
         "Reordering elements in formation {}: {:?}",
@@ -156,7 +160,8 @@ pub async fn reorder_formation_elements_inner(
 
     let mut uow = state.unit_of_work().await?;
     let result =
-        ReorderFormationElementsUseCase::execute(&mut uow, formation_id, args.element_ids).await?;
+        ReorderFormationElementsUseCase::execute(&mut uow, formation_id, args.element_ids, lang)
+            .await?;
     uow.commit().await?;
     Ok(result)
 }
@@ -165,6 +170,7 @@ pub async fn assign_rolling_stock_to_element_inner(
     state: &AppState,
     element_id: String,
     args: AssignRollingStockToElementArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
     info!(
         "Assigning rolling stock to element {}: {:?}",
@@ -178,6 +184,7 @@ pub async fn assign_rolling_stock_to_element_inner(
         &mut uow,
         element_id,
         args.owned_rolling_stock_id,
+        lang,
     )
     .await?;
     uow.commit().await?;
@@ -188,6 +195,7 @@ pub async fn set_traction_override_inner(
     state: &AppState,
     element_id: String,
     args: SetTractionOverrideArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
     info!(
         "Setting traction override for element {}: {:?}",
@@ -198,52 +206,8 @@ pub async fn set_traction_override_inner(
 
     let mut uow = state.unit_of_work().await?;
     let result =
-        SetTractionOverrideUseCase::execute(&mut uow, element_id, args.traction_override).await?;
-    uow.commit().await?;
-    Ok(result)
-}
-
-pub async fn get_prototypes_inner(
-    state: &AppState,
-    query: Option<String>,
-) -> Result<Vec<PrototypeGroupView>, CommandError> {
-    info!("Searching prototypes with query: {:?}", query);
-
-    let mut uow = state.unit_of_work().await?;
-    let result = GetPrototypesUseCase::execute(&mut uow, query).await?;
-    uow.commit().await?;
-    Ok(result)
-}
-
-pub async fn create_custom_prototype_inner(
-    state: &AppState,
-    args: CreateCustomPrototypeArgs,
-) -> Result<PrototypeView, CommandError> {
-    info!("Creating custom prototype: {:?}", args);
-
-    args.validate().map_err(CommandError::from)?;
-
-    let mut uow = state.unit_of_work().await?;
-    let result = CreateCustomPrototypeUseCase::execute(
-        &mut uow,
-        args.railway_company_id,
-        args.series_code,
-        args.friendly_name,
-        args.is_motorized,
-        args.default_is_dummy,
-        args.notes,
-        args.specification_type,
-        args.locomotive_type,
-        args.locomotive_series,
-        args.service_level,
-        args.passenger_car_type,
-        args.freight_car_type,
-        args.railcar_type,
-        args.electric_multiple_unit_type,
-        args.elements_count,
-        args.is_permanently_coupled,
-    )
-    .await?;
+        SetTractionOverrideUseCase::execute(&mut uow, element_id, args.traction_override, lang)
+            .await?;
     uow.commit().await?;
     Ok(result)
 }
@@ -310,8 +274,9 @@ pub async fn delete_train_formation(
 pub async fn get_train_formation(
     state: tauri::State<'_, AppState>,
     id: String,
+    lang: Language,
 ) -> Result<TrainFormationDetail, CommandError> {
-    get_train_formation_inner(&state, id).await
+    get_train_formation_inner(&state, id, lang).await
 }
 
 /// List all train formations as summaries.
@@ -330,8 +295,9 @@ pub async fn add_formation_element(
     state: tauri::State<'_, AppState>,
     formation_id: String,
     args: AddFormationElementArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
-    add_formation_element_inner(&state, formation_id, args).await
+    add_formation_element_inner(&state, formation_id, args, lang).await
 }
 
 /// Remove an element from a train formation.
@@ -351,8 +317,9 @@ pub async fn reorder_formation_elements(
     state: tauri::State<'_, AppState>,
     formation_id: String,
     args: ReorderFormationElementsArgs,
+    lang: Language,
 ) -> Result<TrainFormationDetail, CommandError> {
-    reorder_formation_elements_inner(&state, formation_id, args).await
+    reorder_formation_elements_inner(&state, formation_id, args, lang).await
 }
 
 /// Assign or unassign an owned rolling stock to a formation element.
@@ -362,8 +329,9 @@ pub async fn assign_rolling_stock_to_element(
     state: tauri::State<'_, AppState>,
     element_id: String,
     args: AssignRollingStockToElementArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
-    assign_rolling_stock_to_element_inner(&state, element_id, args).await
+    assign_rolling_stock_to_element_inner(&state, element_id, args, lang).await
 }
 
 /// Override the traction status of a formation element.
@@ -373,28 +341,9 @@ pub async fn set_traction_override(
     state: tauri::State<'_, AppState>,
     element_id: String,
     args: SetTractionOverrideArgs,
+    lang: Language,
 ) -> Result<FormationElementView, CommandError> {
-    set_traction_override_inner(&state, element_id, args).await
-}
-
-/// Search prototypes grouped by railway company.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_prototypes(
-    state: tauri::State<'_, AppState>,
-    query: Option<String>,
-) -> Result<Vec<PrototypeGroupView>, CommandError> {
-    get_prototypes_inner(&state, query).await
-}
-
-/// Create a new custom prototype.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn create_custom_prototype(
-    state: tauri::State<'_, AppState>,
-    args: CreateCustomPrototypeArgs,
-) -> Result<PrototypeView, CommandError> {
-    create_custom_prototype_inner(&state, args).await
+    set_traction_override_inner(&state, element_id, args, lang).await
 }
 
 /// List all formation categories.
@@ -420,6 +369,22 @@ pub async fn create_formation_category(
 mod tests {
     use super::*;
     use sqlx::SqlitePool;
+
+    /// A locomotive of a company that is not in the seeds; returns its id.
+    async fn insert_prototype(pool: &SqlitePool) -> String {
+        sqlx::raw_sql(
+            "INSERT INTO railway_companies (id, name, status)
+             VALUES ('trn:railway-company:test-co', 'Test Railway Co', 'ACTIVE');
+             INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, locomotive_type, is_motorized)
+             VALUES ('trn:prototype:test-loc', 'trn:railway-company:test-co', 'TEST-LOC',
+               'LOCOMOTIVE', 'ELECTRIC_LOCOMOTIVE', 1);",
+        )
+        .execute(pool)
+        .await
+        .expect("prototype should be inserted");
+        "trn:prototype:test-loc".to_string()
+    }
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
@@ -519,40 +484,7 @@ mod tests {
         .await
         .expect("create formation should succeed");
 
-        let railway_company_id = "trn:railway-company:test-co".to_string();
-        sqlx::query("INSERT INTO railway_companies (id, name, status) VALUES (?1, ?2, ?3)")
-            .bind(&railway_company_id)
-            .bind("Test Railway Co")
-            .bind("ACTIVE")
-            .execute(&pool)
-            .await
-            .expect("railway company seed should succeed");
-
-        let prototype = create_custom_prototype_inner(
-            &state,
-            CreateCustomPrototypeArgs {
-                railway_company_id,
-                series_code: "TEST-LOC".to_string(),
-                friendly_name: Some("Test Locomotive".to_string()),
-                is_motorized: true,
-                default_is_dummy: false,
-                notes: None,
-                specification_type: "LOCOMOTIVE".to_string(),
-                locomotive_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
-                locomotive_series: None,
-                service_level: None,
-                passenger_car_type: None,
-                freight_car_type: None,
-                railcar_type: None,
-                electric_multiple_unit_type: None,
-                elements_count: None,
-                is_permanently_coupled: None,
-            },
-        )
-        .await
-        .expect("prototype creation should succeed");
-
-        let prototype_id = prototype.id;
+        let prototype_id = insert_prototype(&pool).await;
 
         let added = add_formation_element_inner(
             &state,
@@ -561,14 +493,15 @@ mod tests {
                 prototype_id: prototype_id.clone(),
                 owned_rolling_stock_id: None,
             },
+            Language::English,
         )
         .await
         .expect("add element should succeed");
 
         assert_eq!(added.position_order, 0);
-        assert_eq!(added.prototype.id, prototype_id);
+        assert_eq!(added.prototype.id.to_string(), prototype_id);
 
-        let detail = get_train_formation_inner(&state, formation.id)
+        let detail = get_train_formation_inner(&state, formation.id, Language::English)
             .await
             .expect("read formation detail should succeed");
         assert_eq!(detail.elements.len(), 1);
@@ -578,38 +511,7 @@ mod tests {
     async fn assign_rolling_stock_to_element_inner_updates_existing_element(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
-        let railway_company_id = "trn:railway-company:test-co-assign".to_string();
-        sqlx::query("INSERT INTO railway_companies (id, name, status) VALUES (?1, ?2, ?3)")
-            .bind(&railway_company_id)
-            .bind("Assign Test Railway Co")
-            .bind("ACTIVE")
-            .execute(&pool)
-            .await
-            .expect("railway company seed should succeed");
-
-        let prototype = create_custom_prototype_inner(
-            &state,
-            CreateCustomPrototypeArgs {
-                railway_company_id,
-                series_code: "ASSIGN-LOC".to_string(),
-                friendly_name: Some("Assign Test Locomotive".to_string()),
-                is_motorized: true,
-                default_is_dummy: false,
-                notes: None,
-                specification_type: "LOCOMOTIVE".to_string(),
-                locomotive_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
-                locomotive_series: None,
-                service_level: None,
-                passenger_car_type: None,
-                freight_car_type: None,
-                railcar_type: None,
-                electric_multiple_unit_type: None,
-                elements_count: None,
-                is_permanently_coupled: None,
-            },
-        )
-        .await
-        .expect("prototype creation should succeed");
+        let prototype_id = insert_prototype(&pool).await;
 
         let formation = create_train_formation_inner(
             &state,
@@ -629,9 +531,10 @@ mod tests {
             &state,
             formation.id,
             AddFormationElementArgs {
-                prototype_id: prototype.id,
+                prototype_id,
                 owned_rolling_stock_id: None,
             },
+            Language::English,
         )
         .await
         .expect("add element should succeed");
@@ -642,6 +545,7 @@ mod tests {
             AssignRollingStockToElementArgs {
                 owned_rolling_stock_id: None,
             },
+            Language::English,
         )
         .await
         .expect("assign rolling stock should succeed");
@@ -656,7 +560,13 @@ mod tests {
         let args = ReorderFormationElementsArgs {
             element_ids: vec![],
         };
-        let result = reorder_formation_elements_inner(&state, "some-id".to_string(), args).await;
+        let result = reorder_formation_elements_inner(
+            &state,
+            "some-id".to_string(),
+            args,
+            Language::English,
+        )
+        .await;
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
@@ -670,7 +580,13 @@ mod tests {
         let args = SetTractionOverrideArgs {
             traction_override: 2, // Valid range: -1..=1
         };
-        let result = set_traction_override_inner(&state, "some-element-id".to_string(), args).await;
+        let result = set_traction_override_inner(
+            &state,
+            "some-element-id".to_string(),
+            args,
+            Language::English,
+        )
+        .await;
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
@@ -686,67 +602,13 @@ mod tests {
         let args = SetTractionOverrideArgs {
             traction_override: -2, // Valid range: -1..=1
         };
-        let result = set_traction_override_inner(&state, "some-element-id".to_string(), args).await;
-        assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn create_custom_prototype_invalid_specification_type_returns_validation_error(
-        pool: SqlitePool,
-    ) {
-        let state = app_state(pool);
-        let args = CreateCustomPrototypeArgs {
-            railway_company_id: "trn:railway-company:db".to_string(),
-            series_code: "BR 101".to_string(),
-            friendly_name: None,
-            is_motorized: true,
-            default_is_dummy: false,
-            notes: None,
-            specification_type: "INVALID_TYPE".to_string(),
-            locomotive_type: None,
-            locomotive_series: None,
-            service_level: None,
-            passenger_car_type: None,
-            freight_car_type: None,
-            railcar_type: None,
-            electric_multiple_unit_type: None,
-            elements_count: None,
-            is_permanently_coupled: None,
-        };
-        let result = create_custom_prototype_inner(&state, args).await;
-        assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn create_custom_prototype_empty_series_code_returns_validation_error(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = CreateCustomPrototypeArgs {
-            railway_company_id: "trn:railway-company:db".to_string(),
-            series_code: String::new(), // Fails: length(min = 1, max = 50)
-            friendly_name: None,
-            is_motorized: true,
-            default_is_dummy: false,
-            notes: None,
-            specification_type: "LOCOMOTIVE".to_string(),
-            locomotive_type: None,
-            locomotive_series: None,
-            service_level: None,
-            passenger_car_type: None,
-            freight_car_type: None,
-            railcar_type: None,
-            electric_multiple_unit_type: None,
-            elements_count: None,
-            is_permanently_coupled: None,
-        };
-        let result = create_custom_prototype_inner(&state, args).await;
+        let result = set_traction_override_inner(
+            &state,
+            "some-element-id".to_string(),
+            args,
+            Language::English,
+        )
+        .await;
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",

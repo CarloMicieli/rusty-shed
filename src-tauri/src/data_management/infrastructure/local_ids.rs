@@ -1,6 +1,7 @@
 //! Points the records of an archive at the ids in use in this installation.
 //!
-//! Manufacturers, railway companies and formation categories are unique by name, and railway
+//! Manufacturers, railway companies and formation categories are unique by name, prototypes and
+//! liveries by company and code, and railway
 //! models are recognised by manufacturer, product code and content: a record already present
 //! may have another id here. Such a record is not inserted, so whatever refers to it must
 //! refer to the local one instead. The same goes for a model repeated within the archive.
@@ -29,8 +30,8 @@ pub struct LocalizedData {
 /// The manufacturer and product code of a model.
 type ProductCode = (String, String);
 
-/// What tells the rolling stocks of a model apart: railway company, series and road number.
-type StockKey = (String, String, Option<String>);
+/// What tells the rolling stocks of a model apart: prototype and road number.
+type StockKey = (String, Option<String>);
 
 /// The models to tell the user about.
 #[derive(Default)]
@@ -88,13 +89,7 @@ fn stock_keys(model: &RailwayModelRecord) -> Vec<StockKey> {
     model
         .rolling_stocks
         .iter()
-        .map(|stock| {
-            (
-                stock.railway_company_id.clone(),
-                stock.series_code.clone(),
-                stock.road_number.clone(),
-            )
-        })
+        .map(|stock| (stock.prototype_id.clone(), stock.road_number.clone()))
         .collect()
 }
 
@@ -165,8 +160,7 @@ async fn find_local_model(
             return Ok(LocalModel::Present(id));
         }
         let stocks: Vec<StockKey> = sqlx::query_as(
-            "SELECT railway_company_id, series_code, road_number FROM rolling_stocks \
-             WHERE railway_model_id = ?",
+            "SELECT prototype_id, road_number FROM rolling_stocks WHERE railway_model_id = ?",
         )
         .bind(&id)
         .fetch_all(&mut *conn)
@@ -181,8 +175,9 @@ async fn find_local_model(
 
 /// Rewrites the references to records that are present here under another id.
 ///
-/// Must run before anything is inserted. The manufacturers, railway companies,
-/// prototypes and formation categories of the archive keep their own ids: they are recognised as duplicates by their content.
+/// Must run before anything is inserted. The manufacturers, railway companies, prototypes,
+/// liveries and formation categories of the archive keep their own ids: they are recognised
+/// as duplicates by their content.
 pub async fn use_local_ids(
     conn: &mut SqliteConnection,
     data: &DataContainerDto,
@@ -213,6 +208,40 @@ pub async fn use_local_ids(
         note_renamed(&mut companies, &company.id, local_id);
     }
 
+    let mut prototypes = RenamedIds::new();
+    for prototype in &mut data.prototypes {
+        rename(&mut prototype.railway_company_id, &companies);
+        let local_id = find_local_id(
+            conn,
+            "SELECT id FROM prototypes WHERE id = ?1 \
+             OR (railway_company_id = ?2 AND series_code = ?3 AND specification_type = ?4 \
+                 AND COALESCE(variant_code, '') = ?5) \
+             ORDER BY id = ?1 DESC LIMIT 1",
+            &[
+                &prototype.id,
+                &prototype.railway_company_id,
+                &prototype.series_code,
+                &prototype.specification_type,
+                prototype.variant_code.as_deref().unwrap_or_default(),
+            ],
+        )
+        .await?;
+        note_renamed(&mut prototypes, &prototype.id, local_id);
+    }
+
+    let mut liveries = RenamedIds::new();
+    for livery in &mut data.liveries {
+        rename(&mut livery.railway_company_id, &companies);
+        let local_id = find_local_id(
+            conn,
+            "SELECT id FROM liveries WHERE id = ?1 OR (railway_company_id = ?2 AND code = ?3) \
+             ORDER BY id = ?1 DESC LIMIT 1",
+            &[&livery.id, &livery.railway_company_id, &livery.code],
+        )
+        .await?;
+        note_renamed(&mut liveries, &livery.id, local_id);
+    }
+
     let names = manufacturer_names(&data, &manufacturers);
     let mut models = RenamedIds::new();
     let mut rolling_stocks = RenamedIds::new();
@@ -223,7 +252,8 @@ pub async fn use_local_ids(
     for mut model in std::mem::take(&mut data.railway_models) {
         rename(&mut model.manufacturer_id, &manufacturers);
         for rolling_stock in &mut model.rolling_stocks {
-            rename(&mut rolling_stock.railway_company_id, &companies);
+            rename(&mut rolling_stock.prototype_id, &prototypes);
+            rename_optional(&mut rolling_stock.livery_id, &liveries);
         }
         let code = (model.manufacturer_id.clone(), model.product_code.clone());
         let same_code = kept_by_code.entry(code.clone()).or_default();
@@ -301,25 +331,6 @@ pub async fn use_local_ids(
         rename(&mut product.manufacturer_id, &manufacturers);
     }
 
-    let mut prototypes = RenamedIds::new();
-    for prototype in &mut data.prototypes {
-        rename(&mut prototype.railway_company_id, &companies);
-        let local_id = find_local_id(
-            conn,
-            "SELECT id FROM prototypes WHERE id = ?1 \
-             OR (railway_company_id = ?2 AND series_code = ?3 AND specification_type = ?4) \
-             ORDER BY id = ?1 DESC LIMIT 1",
-            &[
-                &prototype.id,
-                &prototype.railway_company_id,
-                &prototype.series_code,
-                &prototype.specification_type,
-            ],
-        )
-        .await?;
-        note_renamed(&mut prototypes, &prototype.id, local_id);
-    }
-
     let mut categories = RenamedIds::new();
     for category in &data.formation_categories {
         let local_id = find_local_id(
@@ -380,8 +391,8 @@ async fn match_rolling_stocks(
     model: &mut RailwayModelRecord,
     renamed: &mut RenamedIds,
 ) -> Result<(), sqlx::Error> {
-    let mut local: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT id, railway_company_id, series_code, road_number FROM rolling_stocks \
+    let mut local: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT id, prototype_id, road_number FROM rolling_stocks \
          WHERE railway_model_id = ? ORDER BY rowid",
     )
     .bind(&model.id)
@@ -389,10 +400,8 @@ async fn match_rolling_stocks(
     .await?;
 
     for rolling_stock in &mut model.rolling_stocks {
-        let position = local.iter().position(|(_, company, series, road)| {
-            *company == rolling_stock.railway_company_id
-                && *series == rolling_stock.series_code
-                && *road == rolling_stock.road_number
+        let position = local.iter().position(|(_, prototype, road)| {
+            *prototype == rolling_stock.prototype_id && *road == rolling_stock.road_number
         });
         if let Some(position) = position {
             let (local_id, ..) = local.remove(position);

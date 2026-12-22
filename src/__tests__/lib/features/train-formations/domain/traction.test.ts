@@ -15,7 +15,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ specification_type: 'PASSENGER_CAR', is_motorized: false })
+          prototype: makePrototype({ category: 'PASSENGER_CAR', isMotorized: false })
         })
       )
     ).toBe(false);
@@ -29,7 +29,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ specification_type: 'LOCOMOTIVE', series_code: 'RAe TEE II' })
+          prototype: makePrototype({ category: 'LOCOMOTIVE', seriesCode: 'RAe TEE II' })
         })
       )
     ).toBe(true);
@@ -39,7 +39,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ default_is_dummy: true })
+          prototype: makePrototype({ defaultIsDummy: true })
         })
       )
     ).toBe(false);
@@ -49,7 +49,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ specification_type: 'PASSENGER_CAR', is_motorized: false }),
+          prototype: makePrototype({ category: 'PASSENGER_CAR', isMotorized: false }),
           traction_override: 1
         })
       )
@@ -66,7 +66,7 @@ describe('train-formations traction domain', () => {
         makeElement({ id: 'a', traction_override: -1 }),
         makeElement({
           id: 'b',
-          prototype: makePrototype({ specification_type: 'LOCOMOTIVE' }),
+          prototype: makePrototype({ category: 'LOCOMOTIVE' }),
           traction_override: -1
         })
       ])
@@ -78,7 +78,7 @@ describe('train-formations traction domain', () => {
       hasTraction([
         makeElement({
           id: 'coach',
-          prototype: makePrototype({ specification_type: 'PASSENGER_CAR', is_motorized: false })
+          prototype: makePrototype({ category: 'PASSENGER_CAR', isMotorized: false })
         }),
         makeElement({ id: 'loco' })
       ])
@@ -89,7 +89,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ specification_type: 'FREIGHT_CAR', is_motorized: false })
+          prototype: makePrototype({ category: 'FREIGHT_CAR', isMotorized: false })
         })
       )
     ).toBe(false);
@@ -99,7 +99,7 @@ describe('train-formations traction domain', () => {
     expect(
       isTractionSlot(
         makeElement({
-          prototype: makePrototype({ default_is_dummy: true }),
+          prototype: makePrototype({ defaultIsDummy: true }),
           traction_override: 1
         })
       )
@@ -108,8 +108,8 @@ describe('train-formations traction domain', () => {
 });
 
 describe('toggledTractionOverride', () => {
-  const locomotive = makePrototype({ is_motorized: true });
-  const coach = makePrototype({ is_motorized: false, specification_type: 'PASSENGER_CAR' });
+  const locomotive = makePrototype({ isMotorized: true });
+  const coach = makePrototype({ isMotorized: false, category: 'PASSENGER_CAR' });
 
   it.each([
     ['excludes a locomotive', locomotive, 0, -1],

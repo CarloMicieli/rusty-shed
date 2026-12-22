@@ -48,16 +48,6 @@ VALUES
     ('category', 'PASSENGER_CAR', 'PASSENGER_CARS'),
     ('category', 'ELECTRIC_MULTIPLE_UNIT', 'ELECTRIC_MULTIPLE_UNITS'),
     ('category', 'RAILCAR', 'RAILCARS'),
-    ('rolling stock', 'LOCOMOTIVE', 'LOCOMOTIVE'),
-    ('rolling stock', 'FREIGHT_CAR', 'FREIGHT_CAR'),
-    ('rolling stock', 'PASSENGER_CAR', 'PASSENGER_CAR'),
-    ('rolling stock', 'ELECTRIC_MULTIPLE_UNIT', 'ELECTRIC_MULTIPLE_UNIT'),
-    ('rolling stock', 'RAILCAR', 'RAILCAR'),
-    ('rolling stock', 'LOCOMOTIVES', 'LOCOMOTIVE'),
-    ('rolling stock', 'FREIGHT_CARS', 'FREIGHT_CAR'),
-    ('rolling stock', 'PASSENGER_CARS', 'PASSENGER_CAR'),
-    ('rolling stock', 'ELECTRIC_MULTIPLE_UNITS', 'ELECTRIC_MULTIPLE_UNIT'),
-    ('rolling stock', 'RAILCARS', 'RAILCAR'),
     ('scale', 'H0', 'H0'),
     ('scale', 'H0M', 'H0m'),
     ('scale', 'H0E', 'H0e'),
@@ -166,11 +156,6 @@ SELECT 'railway_models', id, 'availability_status', availability_status
 FROM railway_models
 WHERE availability_status IS NOT NULL
   AND UPPER(TRIM(availability_status)) NOT IN (SELECT spelling FROM known_values WHERE kind = 'availability')
-UNION ALL
-SELECT 'rolling_stocks', id, 'category', category
-FROM rolling_stocks
-WHERE category IS NOT NULL
-  AND UPPER(TRIM(category)) NOT IN (SELECT spelling FROM known_values WHERE kind = 'rolling stock')
 UNION ALL
 SELECT 'collections', id, 'total_value_currency', total_value_currency
 FROM collections
@@ -493,94 +478,6 @@ ALTER TABLE new_railway_models
 
 CREATE INDEX idx_railway_models_manufacturer_product_code ON railway_models (manufacturer_id, product_code);
 CREATE INDEX idx_railway_models_product_code ON railway_models (product_code);
-
--- rolling_stocks
-CREATE TABLE new_rolling_stocks
-(
-    id                                  TEXT PRIMARY KEY,
-    railway_model_id                    TEXT    NOT NULL,
-    category                            TEXT    NOT NULL
-        CHECK (category IN ('LOCOMOTIVE', 'FREIGHT_CAR', 'PASSENGER_CAR', 'ELECTRIC_MULTIPLE_UNIT', 'RAILCAR')),
-    railway_company_id                  TEXT    NOT NULL,
-    series_code                         TEXT    NOT NULL,
-    prototype_id                        TEXT,
-    series                              TEXT,
-    road_number                         TEXT,
-    friendly_name                       TEXT,
-    depot                               TEXT,
-    livery                              TEXT,
-    electric_multiple_unit_type         TEXT,
-    freight_car_type                    TEXT,
-    locomotive_type                     TEXT,
-    passenger_car_type                  TEXT,
-    railcar_type                        TEXT,
-    service_level                       TEXT,
-    length_inches                       REAL,
-    length_millimeters                  REAL,
-    technical_minimum_radius_mm         REAL,
-    technical_coupling_socket           TEXT,
-    technical_coupling_close_couplers   TEXT,
-    technical_coupling_digital_shunting TEXT,
-    technical_flywheel_fitted           TEXT,
-    technical_body_shell                TEXT,
-    technical_chassis                   TEXT,
-    technical_interior_lights           TEXT,
-    technical_lights                    TEXT,
-    technical_sprung_buffers            TEXT,
-    dcc_interface                       TEXT,
-    control                             TEXT,
-    is_dummy                            INTEGER NOT NULL DEFAULT 0 CHECK (is_dummy IN (0, 1)),
-    FOREIGN KEY (prototype_id) REFERENCES prototypes (id) ON DELETE SET NULL,
-    FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (railway_company_id) REFERENCES railway_companies (id) ON DELETE RESTRICT
-);
-
-INSERT INTO new_rolling_stocks
-    (id, railway_model_id, category, railway_company_id, series_code, prototype_id, series, road_number, friendly_name, depot, livery, electric_multiple_unit_type, freight_car_type, locomotive_type, passenger_car_type, railcar_type, service_level, length_inches, length_millimeters, technical_minimum_radius_mm, technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting, technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights, technical_lights, technical_sprung_buffers, dcc_interface, control, is_dummy)
-SELECT id,
-       railway_model_id,
-       COALESCE((SELECT value FROM known_values WHERE kind = 'rolling stock' AND spelling = UPPER(TRIM(category))), 'LOCOMOTIVE'),
-       railway_company_id,
-       series_code,
-       prototype_id,
-       series,
-       road_number,
-       friendly_name,
-       depot,
-       livery,
-       electric_multiple_unit_type,
-       freight_car_type,
-       locomotive_type,
-       passenger_car_type,
-       railcar_type,
-       service_level,
-       length_inches,
-       length_millimeters,
-       technical_minimum_radius_mm,
-       technical_coupling_socket,
-       technical_coupling_close_couplers,
-       technical_coupling_digital_shunting,
-       technical_flywheel_fitted,
-       technical_body_shell,
-       technical_chassis,
-       technical_interior_lights,
-       technical_lights,
-       technical_sprung_buffers,
-       dcc_interface,
-       control,
-       is_dummy
-FROM rolling_stocks
-ORDER BY rowid;
-
-DROP TABLE rolling_stocks;
-
-ALTER TABLE new_rolling_stocks
-    RENAME TO rolling_stocks;
-
-CREATE INDEX idx_rolling_stocks_railway_model_id ON rolling_stocks (railway_model_id);
-CREATE INDEX idx_rolling_stocks_railway_company_id ON rolling_stocks (railway_company_id);
-CREATE INDEX idx_rolling_stocks_prototype_id ON rolling_stocks (prototype_id);
-CREATE INDEX idx_rolling_stocks_road_number ON rolling_stocks (road_number);
 
 -- collections
 CREATE TABLE new_collections

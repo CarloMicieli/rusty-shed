@@ -7,6 +7,7 @@ use crate::catalog::domain::catalogue::{
     CatalogueCompany, CatalogueLookupError, CatalogueModel, CatalogueRollingStock, CatalogueText,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::{comparable, is_series_number};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, BodyShellType, Category, ChassisType, Control, Coupling, CouplingSocket,
@@ -155,18 +156,19 @@ impl RollingStockRecord {
         let (category, subcategory) = self.classify(model_category);
         let length_over_buffers = self.length_over_buffers()?;
         let technical_specifications = self.technical_specifications()?;
+        let (series_code, series) = self.class_and_series();
 
         Ok(CatalogueRollingStock {
             railway_company_id: RailwayCompanyId::try_from(&self.railway_company_id)
                 .map_err(invalid)?,
-            series_code: self.series_code.trim().to_string(),
+            series_code,
             road_number: non_blank(self.road_number),
             category,
             subcategory,
             details: RollingStockDetails {
                 friendly_name: non_blank(self.friendly_name),
                 livery: non_blank(self.livery),
-                series: non_blank(self.series),
+                series,
                 depot: non_blank(self.depot),
                 service_level: self.service_level,
                 is_dummy: self.is_dummy,
@@ -176,6 +178,24 @@ impl RollingStockRecord {
                 technical_specifications,
             },
         })
+    }
+
+    /// The class and the sub-series. The class is empty when the catalogue doesn't know it.
+    ///
+    /// The catalogue often has a single text for both: a class, a series number such as
+    /// "5a serie", or a placeholder such as "~".
+    fn class_and_series(&self) -> (String, Option<String>) {
+        let class = self.series_code.trim();
+        let series = non_blank(self.series.clone()).filter(|text| !comparable(text).is_empty());
+
+        if comparable(class).is_empty() {
+            (String::new(), series)
+        } else if is_series_number(class) {
+            (String::new(), series.or_else(|| Some(class.to_string())))
+        } else {
+            let series = series.filter(|text| comparable(text) != comparable(class));
+            (class.to_string(), series)
+        }
     }
 
     /// The category is the one of the given type. Without a type, it follows
@@ -411,6 +431,28 @@ mod tests {
             model.rolling_stocks[0].details,
             RollingStockDetails::default()
         );
+    }
+
+    #[rstest]
+    #[case("E.646", Some("1a serie"), "E.646", Some("1a serie"))]
+    #[case("E.444", Some("E 444"), "E.444", None)]
+    #[case("5a serie", Some("5a serie"), "", Some("5a serie"))]
+    #[case("5a serie", None, "", Some("5a serie"))]
+    #[case("~", Some("~"), "", None)]
+    fn tells_the_class_and_the_series_apart(
+        #[case] code: &str,
+        #[case] series: Option<&str>,
+        #[case] expected_class: &str,
+        #[case] expected_series: Option<&str>,
+    ) {
+        let mut value = response("LOCOMOTIVES", json!({ "series": series }));
+        value["railwayModel"]["rollingStocks"][0]["seriesCode"] = json!(code);
+
+        let model = convert(value).expect("model should be valid");
+
+        let rolling_stock = &model.rolling_stocks[0];
+        assert_eq!(rolling_stock.series_code, expected_class);
+        assert_eq!(rolling_stock.details.series.as_deref(), expected_series);
     }
 
     #[test]

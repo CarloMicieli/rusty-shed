@@ -6,12 +6,12 @@
   import { DrawerHeader, DrawerShell } from '$lib/components/drawer';
   import * as m from '$lib/paraglide/messages.js';
   import {
-    filterPrototypes,
     kindLabel,
     prototypeDetails,
     VEHICLE_KINDS,
     type VehicleKind
   } from '../utils/formation-vehicles';
+  import { filterPrototypes, groupByCompany } from '$lib/features/prototypes/utils/prototypes';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import PrototypeForm from './PrototypeForm.svelte';
   import VehicleShape from './VehicleShape.svelte';
@@ -32,13 +32,13 @@
   let isFormDirty = $state(false);
   let isAdding = $state(false);
 
-  const groups = $derived(filterPrototypes(formations.prototypeGroups, query, kind));
-  const isLoading = $derived(
-    formations.isPrototypesLoading && formations.prototypeGroups.length === 0
+  const groups = $derived(
+    groupByCompany(filterPrototypes(formations.prototypes, { query, category: kind }))
   );
+  const isLoading = $derived(formations.isPrototypesLoading && formations.prototypes.length === 0);
 
   onMount(() => {
-    void formations.searchPrototypes('');
+    void formations.loadPrototypes();
   });
 
   const countInTrain = (prototype: PrototypeView) =>
@@ -80,7 +80,7 @@
       onCreated={async (prototype) => {
         closeForm();
         await add(prototype);
-        void formations.searchPrototypes('');
+        void formations.loadPrototypes();
       }}
       onCancel={closeForm}
     />
@@ -118,16 +118,16 @@
           {/each}
         </div>
       {:else}
-        {#each groups as group (group.railway_company_id)}
-          <section aria-labelledby={`company-${group.railway_company_id}`}>
+        {#each groups as group (group.companyId)}
+          <section aria-labelledby={`company-${group.companyId}`}>
             <h3
-              id={`company-${group.railway_company_id}`}
+              id={`company-${group.companyId}`}
               class="border-b border-border py-2 text-lg font-semibold"
             >
-              {group.company_name}
+              {group.companyName}
             </h3>
             <ul>
-              {#each group.prototypes as prototype (prototype.id)}
+              {#each group.items as prototype (prototype.id)}
                 {@const count = countInTrain(prototype)}
                 <li class="border-b border-border">
                   <button
@@ -138,7 +138,7 @@
                     <VehicleShape {prototype} class="text-muted-foreground" />
                     <span class="min-w-0 flex-1 wrap-anywhere">
                       <span class="block text-base font-medium text-foreground">
-                        {prototype.series_code}
+                        {prototype.seriesCode}
                       </span>
                       <span class="line-clamp-1 text-muted-foreground">
                         {prototypeDetails(prototype)}

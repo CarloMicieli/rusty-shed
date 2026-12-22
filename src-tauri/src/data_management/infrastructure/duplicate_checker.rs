@@ -1,10 +1,10 @@
 use super::publication_records::local_publication_ids;
 use crate::data_management::domain::{
     BudgetRecord, CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord,
-    DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord, MaintenanceCardRecord,
-    ManufacturerRecord, OwnedRollingStockRecord, PrototypeRecord, RailwayCompanyRecord,
-    RailwayModelRecord, SceneryInventoryRecord, SceneryProductRecord, SellerRecord,
-    TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord, LiveryRecord,
+    MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord, PrototypeRecord,
+    RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord, SceneryProductRecord,
+    SellerRecord, TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use crate::data_management::domain::{DataContainerDto, DataManagementError};
 use sqlx::SqlitePool;
@@ -541,66 +541,59 @@ impl DuplicateChecker {
         })
     }
 
-    /// Check for duplicate prototypes by `railway_company_id + series_code + specification_type`.
+    /// Check for duplicate prototypes by id, or by company, class, sub-series and category.
     pub async fn check_prototypes(
         &self,
         prototypes: &[PrototypeRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if prototypes.is_empty() {
-            return Ok(DuplicateCheckResult::default());
+        let keys = prototypes.iter().map(|prototype| {
+            let key = [
+                prototype.railway_company_id.as_str(),
+                prototype.series_code.as_str(),
+                prototype.variant_code.as_deref().unwrap_or_default(),
+                prototype.specification_type.as_str(),
+            ]
+            .join("|");
+            (prototype.id.as_str(), key)
+        });
+        let query = "SELECT id, railway_company_id || '|' || series_code || '|' || \
+                     COALESCE(variant_code, '') || '|' || specification_type FROM prototypes";
+        self.check_by_id_or_key(query, keys).await
+    }
+
+    /// Check for duplicate liveries by id, or by company and code.
+    pub async fn check_liveries(
+        &self,
+        liveries: &[LiveryRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let keys = liveries.iter().map(|livery| {
+            let key = format!("{}|{}", livery.railway_company_id, livery.code);
+            (livery.id.as_str(), key)
+        });
+        let query = "SELECT id, railway_company_id || '|' || code FROM liveries";
+        self.check_by_id_or_key(query, keys).await
+    }
+
+    /// The query returns the ids and keys of all the records here.
+    async fn check_by_id_or_key<'a>(
+        &self,
+        query: &'static str,
+        records: impl ExactSizeIterator<Item = (&'a str, String)>,
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        if records.len() == 0 {
+            return Ok(result);
         }
-
-        let composite_keys: Vec<String> = prototypes
-            .iter()
-            .map(|p| {
-                format!(
-                    "{}|{}|{}",
-                    p.railway_company_id, p.series_code, p.specification_type
-                )
-            })
-            .collect();
-
-        let query = format!(
-            "SELECT (railway_company_id || '|' || series_code || '|' || specification_type) \
-             FROM prototypes \
-             WHERE (railway_company_id || '|' || series_code || '|' || specification_type) IN ({})",
-            composite_keys
-                .iter()
-                .map(|_| "?")
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for key in &composite_keys {
-            query_builder = query_builder.bind(key);
-        }
-
-        let existing_keys: HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
-        for prototype in prototypes {
-            let key = format!(
-                "{}|{}|{}",
-                prototype.railway_company_id, prototype.series_code, prototype.specification_type
-            );
-            if existing_keys.contains(&key) {
-                duplicate_ids.push(prototype.id.clone());
+        let existing: Vec<(String, String)> = sqlx::query_as(query).fetch_all(&self.pool).await?;
+        let (ids, keys): (HashSet<String>, HashSet<String>) = existing.into_iter().unzip();
+        for (id, key) in records {
+            if ids.contains(id) || keys.contains(&key) {
+                result.duplicate_ids.push(id.to_string());
             } else {
-                new_ids.push(prototype.id.clone());
+                result.new_ids.push(id.to_string());
             }
         }
-
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+        Ok(result)
     }
 
     /// Check for duplicate decoders by primary key (URN id).
@@ -981,7 +974,7 @@ mod tests {
     async fn test_check_prototypes_uses_composite_key() {
         let pool = test_pool().await;
         sqlx::query(
-            "CREATE TABLE prototypes (id TEXT PRIMARY KEY, railway_company_id TEXT NOT NULL, series_code TEXT NOT NULL, specification_type TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)",
+            "CREATE TABLE prototypes (id TEXT PRIMARY KEY, railway_company_id TEXT NOT NULL, series_code TEXT NOT NULL, variant_code TEXT, specification_type TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)",
         )
         .execute(&pool)
         .await
@@ -1009,12 +1002,20 @@ mod tests {
                 specification_type: "LOCOMOTIVE".to_string(),
                 ..Default::default()
             },
+            PrototypeRecord {
+                id: "p3".to_string(),
+                railway_company_id: "rc1".to_string(),
+                series_code: "BR 01".to_string(),
+                variant_code: Some("10".to_string()),
+                specification_type: "LOCOMOTIVE".to_string(),
+                ..Default::default()
+            },
         ];
 
         let result = checker.check_prototypes(&prototypes).await.expect("check");
 
         assert_eq!(result.duplicate_count(), 1);
-        assert_eq!(result.new_count(), 1);
+        assert_eq!(result.new_count(), 2);
         assert!(result.duplicate_ids.contains(&"p1".to_string()));
         assert!(result.new_ids.contains(&"p2".to_string()));
     }

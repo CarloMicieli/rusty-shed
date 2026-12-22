@@ -1,6 +1,6 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::{
-    AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RollingStockParams,
+    AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RollingStock,
 };
 use crate::catalog::domain::scale::Scale;
 
@@ -48,5 +48,5 @@ pub struct RailwayModelParams {
     pub availability_status: Option<AvailabilityStatus>,
 
     /// Rolling stock instances (specific vehicles) that correspond to this model.
-    pub rolling_stocks: Vec<RollingStockParams>,
+    pub rolling_stocks: Vec<RollingStock>,
 }

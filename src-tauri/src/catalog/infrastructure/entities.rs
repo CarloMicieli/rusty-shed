@@ -1,9 +1,11 @@
+use crate::catalog::domain::livery::LiveryId;
 use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerStatus};
+use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::{RailwayCompanyId, RailwayStatus};
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, BodyShellType, Category, ChassisType, Control, DccInterface, DeliveryDate,
-    ElectricMultipleUnitType, Epoch, FreightCarType, LocomotiveType, PassengerCarType, PowerMethod,
-    ProductCode, RailcarType, RailwayModelId, RollingStockCategory, RollingStockId, ServiceLevel,
+    Epoch, PowerMethod, ProductCode, RailwayModelId, RollingStockCategory, RollingStockId,
+    ServiceLevel,
 };
 use crate::catalog::domain::scale::Scale;
 use chrono::{NaiveDate, NaiveDateTime};
@@ -136,108 +138,50 @@ pub struct RailwayModelRow {
     pub version: i64,
 }
 
-/// Row mapping for the `rolling_stocks` table.
+/// A rolling stock together with its prototype and the texts of the view `rolling_stock_details`.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RollingStockRow {
-    /// Primary identifier for the rolling stock row.
     pub id: RollingStockId,
-
-    /// Foreign key to the associated railway model.
     pub railway_model_id: RailwayModelId,
 
-    /// Category of the rolling stock (e.g., locomotive, passenger, freight).
+    // ── Prototype ──────────────────────────────────────────────────────────
+    pub prototype_id: PrototypeId,
     pub category: RollingStockCategory,
-
-    /// Foreign key to the owning railway company.
     pub railway_company_id: RailwayCompanyId,
-
-    /// Name of the railway company (denormalized for query convenience).
     pub railway_company_name: String,
-
-    /// Optional ISO 3166-1 alpha-2 country code of the railway company.
+    /// ISO 3166-1 alpha-2 code.
     pub railway_company_country_code: Option<String>,
+    pub series_code: String,
+    pub prototype_type: Option<String>,
+    pub prototype_service_level: Option<ServiceLevel>,
 
-    /// Optional prototype this rolling stock is linked to (FK to `prototypes.id`).
-    pub prototype_id: Option<String>,
+    // ── What differs from the prototype ────────────────────────────────────
+    pub type_override: Option<String>,
+    pub service_level_override: Option<ServiceLevel>,
+    pub own_friendly_name: Option<String>,
 
-    /// Livery description, if available (paint scheme / decoration).
+    // ── Texts to show, in the language of the query ────────────────────────
+    pub series: Option<String>,
+    pub friendly_name: Option<String>,
     pub livery: Option<String>,
 
-    /// Length in inches as stored in the DB.
-    pub length_inches: Option<f64>,
-
-    /// Length in millimeters as stored in the DB.
-    pub length_millimeters: Option<f64>,
-
-    /// Technical minimum radius in millimeters.
-    pub technical_minimum_radius_mm: Option<f64>,
-
-    /// Coupling socket type or description.
-    pub technical_coupling_socket: Option<String>,
-
-    /// Whether close-couplers are used / details about them.
-    pub technical_coupling_close_couplers: Option<String>,
-
-    /// Digital shunting coupling support details.
-    pub technical_coupling_digital_shunting: Option<String>,
-
-    /// Whether a flywheel is fitted (stored as text flag/description).
-    pub technical_flywheel_fitted: Option<String>,
-
-    /// Body shell type, when available.
-    pub technical_body_shell: Option<BodyShellType>,
-
-    /// Chassis type, when available.
-    pub technical_chassis: Option<ChassisType>,
-
-    /// Interior lighting details.
-    pub technical_interior_lights: Option<String>,
-
-    /// Exterior lighting details.
-    pub technical_lights: Option<String>,
-
-    /// Whether sprung buffers are present.
-    pub technical_sprung_buffers: Option<String>,
-
-    /// Canonical series code for the rolling stock.
-    pub series_code: String,
-
-    /// Friendly display name for UI, optional.
-    pub friendly_name: Option<String>,
-
-    /// Road number or identifier, optional.
+    // ── The model ──────────────────────────────────────────────────────────
+    pub livery_id: Option<LiveryId>,
     pub road_number: Option<String>,
-
-    /// Series string (e.g., batch or family), optional.
-    pub series: Option<String>,
-
-    /// Depot location code or name, optional.
     pub depot: Option<String>,
-
-    /// Specific electric multiple unit type, when applicable.
-    pub electric_multiple_unit_type: Option<ElectricMultipleUnitType>,
-
-    /// Freight car type, when applicable.
-    pub freight_car_type: Option<FreightCarType>,
-
-    /// Locomotive type, when applicable.
-    pub locomotive_type: Option<LocomotiveType>,
-
-    /// Passenger car type, when applicable.
-    pub passenger_car_type: Option<PassengerCarType>,
-
-    /// Railcar type, when applicable.
-    pub railcar_type: Option<RailcarType>,
-
-    /// Service level (e.g., standard, premium), optional.
-    pub service_level: Option<ServiceLevel>,
-
-    /// DCC interface type, when applicable.
+    pub length_inches: Option<f64>,
+    pub length_millimeters: Option<f64>,
+    pub technical_minimum_radius_mm: Option<f64>,
+    pub technical_coupling_socket: Option<String>,
+    pub technical_coupling_close_couplers: Option<String>,
+    pub technical_coupling_digital_shunting: Option<String>,
+    pub technical_flywheel_fitted: Option<String>,
+    pub technical_body_shell: Option<BodyShellType>,
+    pub technical_chassis: Option<ChassisType>,
+    pub technical_interior_lights: Option<String>,
+    pub technical_lights: Option<String>,
+    pub technical_sprung_buffers: Option<String>,
     pub dcc_interface: Option<DccInterface>,
-
-    /// Control method (e.g., analogue, digital), optional.
     pub control: Option<Control>,
-
-    /// Flag indicating whether this record is a dummy/placeholder.
     pub is_dummy: bool,
 }

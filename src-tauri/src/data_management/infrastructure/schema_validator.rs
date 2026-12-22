@@ -1,10 +1,13 @@
-use crate::data_management::domain::ValidationError;
+use crate::data_management::domain::{MANIFEST_VERSION, ValidationError};
 use serde_json::Value;
 use std::collections::HashSet;
 
 /// Error type for schema validation operations.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SchemaValidationError {
+    /// The archive was made with another version of the format
+    #[error("Unsupported manifest version: {0}")]
+    UnsupportedVersion(String),
     /// Schema validation failed with details
     #[error("Schema validation failed: {0}")]
     Invalid(String),
@@ -35,6 +38,13 @@ impl SchemaValidator {
     /// Returns `SchemaValidationError::Invalid` with the first failing constraint's path and
     /// kind, so callers can log actionable diagnostic information.
     pub fn validate(&self, manifest: &Value) -> Result<(), SchemaValidationError> {
+        if let Some(version) = manifest.get("version").and_then(Value::as_str)
+            && version != MANIFEST_VERSION
+        {
+            return Err(SchemaValidationError::UnsupportedVersion(
+                version.to_string(),
+            ));
+        }
         match jsonschema::validate(&self.schema, manifest) {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -104,12 +114,10 @@ impl SchemaValidator {
         let owned_rolling_stock_ids = Self::extract_ids(data, "ownedRollingStocks");
         let seller_ids = Self::extract_ids(data, "sellers");
 
-        Self::validate_railway_model_references(
-            data,
-            &manufacturer_ids,
-            &railway_company_ids,
-            &mut errors,
-        );
+        Self::validate_railway_model_references(data, &manufacturer_ids, &mut errors);
+        for field in ["prototypes", "liveries"] {
+            Self::validate_company_references(data, field, &railway_company_ids, &mut errors);
+        }
         Self::validate_collection_item_references(
             data,
             &railway_model_ids,
@@ -141,12 +149,13 @@ impl SchemaValidator {
     fn validate_railway_model_references(
         data: &Value,
         manufacturer_ids: &HashSet<String>,
-        railway_company_ids: &HashSet<String>,
         errors: &mut Vec<ValidationError>,
     ) {
         let Some(models) = data.get("railwayModels").and_then(|v| v.as_array()) else {
             return;
         };
+        let prototype_ids = Self::extract_ids(data, "prototypes");
+        let livery_ids = Self::extract_ids(data, "liveries");
 
         for (model_idx, model) in models.iter().enumerate() {
             if let Some(manufacturer_id) = model.get("manufacturerId").and_then(|v| v.as_str())
@@ -167,21 +176,40 @@ impl SchemaValidator {
             };
 
             for (rs_idx, rs) in rolling_stocks.iter().enumerate() {
-                if let Some(rc_id) = rs.get("railwayCompanyId").and_then(|v| v.as_str())
-                    && !railway_company_ids.contains(rc_id)
-                {
-                    errors.push(ValidationError::new(
-                        format!(
-                            "data.railwayModels[{}].rollingStocks[{}].railwayCompanyId",
-                            model_idx, rs_idx
-                        ),
-                        "referential_integrity",
-                        format!(
-                            "Railway company '{}' not found in railwayCompanies list",
-                            rc_id
-                        ),
-                    ));
+                for (key, known) in [("prototypeId", &prototype_ids), ("liveryId", &livery_ids)] {
+                    if let Some(id) = rs.get(key).and_then(|v| v.as_str())
+                        && !known.contains(id)
+                    {
+                        errors.push(ValidationError::new(
+                            format!(
+                                "data.railwayModels[{model_idx}].rollingStocks[{rs_idx}].{key}"
+                            ),
+                            "referential_integrity",
+                            format!("'{id}' not found in the package"),
+                        ));
+                    }
                 }
+            }
+        }
+    }
+
+    /// The railway companies of the prototypes and of the liveries.
+    fn validate_company_references(
+        data: &Value,
+        field: &str,
+        railway_company_ids: &HashSet<String>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let records = data.get(field).and_then(|v| v.as_array());
+        for (idx, record) in records.into_iter().flatten().enumerate() {
+            if let Some(id) = record.get("railwayCompanyId").and_then(|v| v.as_str())
+                && !railway_company_ids.contains(id)
+            {
+                errors.push(ValidationError::new(
+                    format!("data.{field}[{idx}].railwayCompanyId"),
+                    "referential_integrity",
+                    format!("Railway company '{id}' not found in railwayCompanies list"),
+                ));
             }
         }
     }
@@ -429,7 +457,7 @@ mod tests {
     fn test_valid_minimal_manifest() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {}
         });
         assert!(validator.validate(&manifest).is_ok());
@@ -448,7 +476,7 @@ mod tests {
     fn test_invalid_missing_data() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "1.0"
+            "version": "2.0"
         });
         assert!(validator.validate(&manifest).is_err());
     }
@@ -457,7 +485,7 @@ mod tests {
     fn test_invalid_version_value() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "2.0",
+            "version": "3.0",
             "data": {}
         });
         assert!(validator.validate(&manifest).is_err());
@@ -467,7 +495,7 @@ mod tests {
     fn test_valid_manifest_with_manufacturers() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "manufacturers": [
                     {
@@ -484,7 +512,7 @@ mod tests {
     fn test_valid_manifest_with_railway_companies() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "railwayCompanies": [
                     {
@@ -514,7 +542,7 @@ mod tests {
     fn test_validate_detailed_passes_for_valid() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {}
         });
         let result = validator.validate_detailed(&manifest);
@@ -522,10 +550,20 @@ mod tests {
     }
 
     #[test]
+    fn test_archives_in_the_old_format_are_refused() {
+        let validator = SchemaValidator::new().expect("Schema should load");
+        let result = validator.validate(&json!({ "version": "1.0", "data": {} }));
+        assert!(matches!(
+            result,
+            Err(SchemaValidationError::UnsupportedVersion(version)) if version == "1.0"
+        ));
+    }
+
+    #[test]
     fn test_default_validator() {
         let validator = SchemaValidator::default();
         let manifest = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {}
         });
         assert!(validator.validate(&manifest).is_ok());
@@ -540,8 +578,10 @@ mod tests {
                 "railwayModels": [{
                     "id": "trn:railway-model:acme:100",
                     "manufacturerId": "trn:manufacturer:acme",
-                    "rollingStocks": [{ "railwayCompanyId": "trn:railway-company:fs" }]
+                    "rollingStocks": [{ "prototypeId": "trn:prototype:1", "liveryId": "trn:livery:1" }]
                 }],
+                "prototypes": [{ "id": "trn:prototype:1", "railwayCompanyId": "trn:railway-company:fs" }],
+                "liveries": [{ "id": "trn:livery:1", "railwayCompanyId": "trn:railway-company:fs" }],
                 "sellers": [{ "id": "trn:seller:shop" }],
                 "collectionItems": [{
                     "id": "trn:collection-item:1",
@@ -585,8 +625,10 @@ mod tests {
                 "railwayModels": [{
                     "id": "trn:railway-model:missing:1",
                     "manufacturerId": "trn:manufacturer:missing",
-                    "rollingStocks": [{ "railwayCompanyId": "trn:railway-company:missing" }]
+                    "rollingStocks": [{ "prototypeId": "trn:prototype:missing", "liveryId": "trn:livery:missing" }]
                 }],
+                "prototypes": [{ "id": "trn:prototype:1", "railwayCompanyId": "trn:railway-company:missing" }],
+                "liveries": [{ "id": "trn:livery:1", "railwayCompanyId": "trn:railway-company:missing" }],
                 "collectionItems": [{
                     "id": "trn:collection-item:missing",
                     "railwayModelId": "trn:railway-model:unknown",
@@ -618,17 +660,20 @@ mod tests {
         let errors = SchemaValidator::validate_referential_integrity(&manifest)
             .expect_err("expected referential integrity errors");
 
-        assert_eq!(errors.len(), 8);
+        assert_eq!(errors.len(), 11);
         assert!(
             errors
                 .iter()
                 .any(|e| e.path == "data.railwayModels[0].manufacturerId")
         );
-        assert!(
-            errors
-                .iter()
-                .any(|e| e.path == "data.railwayModels[0].rollingStocks[0].railwayCompanyId")
-        );
+        for path in [
+            "data.railwayModels[0].rollingStocks[0].prototypeId",
+            "data.railwayModels[0].rollingStocks[0].liveryId",
+            "data.prototypes[0].railwayCompanyId",
+            "data.liveries[0].railwayCompanyId",
+        ] {
+            assert!(errors.iter().any(|e| e.path == path), "{path}");
+        }
         assert!(
             errors
                 .iter()
@@ -713,7 +758,7 @@ mod tests {
 
     #[test]
     fn test_validate_referential_integrity_skips_when_no_data_section() {
-        let manifest = json!({ "version": "1.0" });
+        let manifest = json!({ "version": "2.0" });
         let result = SchemaValidator::validate_referential_integrity(&manifest);
         assert!(result.is_ok());
     }

@@ -23,7 +23,14 @@ function errorDetail(error: unknown): string | null {
   return null;
 }
 
+/** Whether the archive comes from a version of the app that wrote another format */
+function isUnsupportedVersion(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('ValidationError' in error)) return false;
+  return JSON.stringify(error.ValidationError).includes('"version"');
+}
+
 function extractErrorMessage(error: unknown): string {
+  if (isUnsupportedVersion(error)) return m.import_error_unsupported_version();
   const detail = errorDetail(error);
   const summary = errorSummary(error);
   return detail ? `${summary} (${detail})` : summary;

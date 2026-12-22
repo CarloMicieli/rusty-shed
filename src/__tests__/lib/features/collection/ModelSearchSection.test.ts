@@ -7,7 +7,7 @@ vi.mock('$lib/bindings', () => ({
   commands: {
     getManufacturers: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
     getRailwayCompanies: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
-    getPrototypes: vi.fn().mockResolvedValue({ status: 'ok', data: [] })
+    getPrototypes: vi.fn().mockResolvedValue([])
   }
 }));
 
@@ -39,6 +39,7 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => {
 });
 
 import ModelSearchSection from './ModelSearchSectionHarness.svelte';
+import { emptyRollingStock } from '$lib/features/collection/utils/catalogueMapper';
 import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
 
 describe('ModelSearchSection', () => {
@@ -79,7 +80,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: false,
@@ -101,7 +101,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,
@@ -122,7 +121,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,
@@ -145,7 +143,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,
@@ -168,15 +165,7 @@ describe('ModelSearchSection', () => {
     const formWithStock = {
       ...mockForm,
       rollingStocks: [
-        {
-          uid: 'uuid-1',
-          railwayCompanyId: 'trn:railway-company:db',
-          seriesCode: '218',
-          category: 'DIESEL_LOCOMOTIVE',
-          roadNumber: '218 101',
-          subcategory: null,
-          details: null
-        }
+        { ...emptyRollingStock(), uid: 'uuid-1', prototypeId: 'trn:prototype:db-uuid-1' }
       ]
     };
 
@@ -184,7 +173,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: formWithStock,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,
@@ -204,24 +192,8 @@ describe('ModelSearchSection', () => {
     const formWithStocks = {
       ...mockForm,
       rollingStocks: [
-        {
-          uid: 'uuid-1',
-          railwayCompanyId: 'trn:railway-company:db',
-          seriesCode: '218',
-          category: 'DIESEL_LOCOMOTIVE',
-          roadNumber: '',
-          subcategory: null,
-          details: null
-        },
-        {
-          uid: 'uuid-2',
-          railwayCompanyId: 'trn:railway-company:db',
-          seriesCode: '103',
-          category: 'ELECTRIC_LOCOMOTIVE',
-          roadNumber: '',
-          subcategory: null,
-          details: null
-        }
+        { ...emptyRollingStock(), uid: 'uuid-1', prototypeId: 'trn:prototype:db-uuid-1' },
+        { ...emptyRollingStock(), uid: 'uuid-2', prototypeId: 'trn:prototype:db-uuid-2' }
       ]
     };
 
@@ -229,7 +201,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: formWithStocks,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: false,
@@ -249,7 +220,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: false,
@@ -271,7 +241,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,
@@ -295,7 +264,6 @@ describe('ModelSearchSection', () => {
       props: {
         form: mockForm,
         manufacturers: [],
-        railwayCompanies: [],
         sellers: [],
         showPurchaseSection: false,
         isRollingStockExpanded: true,

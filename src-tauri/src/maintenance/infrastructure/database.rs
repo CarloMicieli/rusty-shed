@@ -72,7 +72,8 @@ pub async fn find_maintenance_card_with_display_by_id(
         rs.category         AS rolling_stock_category
     FROM maintenance_cards mc
     LEFT JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
-    LEFT JOIN rolling_stocks rs        ON ors.rolling_stock_id = rs.id
+    LEFT JOIN rolling_stock_details rs ON ors.rolling_stock_id = rs.rolling_stock_id
+                                      AND rs.language_code = 'en'
     LEFT JOIN railway_models rm        ON rs.railway_model_id = rm.id
     LEFT JOIN manufacturers mfr        ON rm.manufacturer_id = mfr.id
     WHERE mc.id = ?"#;
@@ -102,7 +103,8 @@ pub async fn find_maintenance_card_views_by_collection_item_id(
         rs.category         AS rolling_stock_category
     FROM maintenance_cards mc
     INNER JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
-    LEFT JOIN rolling_stocks rs         ON ors.rolling_stock_id = rs.id
+    LEFT JOIN rolling_stock_details rs ON ors.rolling_stock_id = rs.rolling_stock_id
+                                      AND rs.language_code = 'en'
     LEFT JOIN railway_models rm         ON rs.railway_model_id = rm.id
     LEFT JOIN manufacturers mfr         ON rm.manufacturer_id = mfr.id
     WHERE ors.collection_item_id = ?
@@ -357,7 +359,8 @@ pub async fn find_due_maintenance_card_views(
         rs.category         AS rolling_stock_category
     FROM maintenance_cards mc
     LEFT JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
-    LEFT JOIN rolling_stocks rs        ON ors.rolling_stock_id = rs.id
+    LEFT JOIN rolling_stock_details rs ON ors.rolling_stock_id = rs.rolling_stock_id
+                                      AND rs.language_code = 'en'
     LEFT JOIN railway_models rm        ON rs.railway_model_id = rm.id
     LEFT JOIN manufacturers mfr        ON rm.manufacturer_id = mfr.id
     WHERE mc.next_maintenance_date <= date('now')
@@ -394,7 +397,8 @@ pub async fn find_all_maintenance_card_views(
         rs.category         AS rolling_stock_category
     FROM maintenance_cards mc
     LEFT JOIN owned_rolling_stocks ors ON mc.owned_rolling_stock_id = ors.id
-    LEFT JOIN rolling_stocks rs        ON ors.rolling_stock_id = rs.id
+    LEFT JOIN rolling_stock_details rs ON ors.rolling_stock_id = rs.rolling_stock_id
+                                      AND rs.language_code = 'en'
     LEFT JOIN railway_models rm        ON rs.railway_model_id = rm.id
     LEFT JOIN manufacturers mfr        ON rm.manufacturer_id = mfr.id
     ORDER BY mc.next_maintenance_date IS NULL, mc.next_maintenance_date, mc.id"#;

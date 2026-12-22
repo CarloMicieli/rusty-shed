@@ -13,7 +13,7 @@ const { commandMocks } = vi.hoisted(() => ({
     assignRollingStockToElement: vi.fn(),
     setTractionOverride: vi.fn(),
     getPrototypes: vi.fn(),
-    createCustomPrototype: vi.fn(),
+    createPrototype: vi.fn(),
     getFormationCategories: vi.fn(),
     createFormationCategory: vi.fn()
   }
@@ -26,7 +26,7 @@ vi.mock('$lib/bindings', () => ({
 import {
   addFormationElement,
   assignRollingStockToElement,
-  createCustomPrototype,
+  createPrototype,
   createFormationCategory,
   createTrainFormation,
   deleteTrainFormation,
@@ -69,7 +69,7 @@ describe('formations.service', () => {
     commandMocks.assignRollingStockToElement.mockResolvedValueOnce({ id: 'el-2' });
     commandMocks.setTractionOverride.mockResolvedValueOnce({ id: 'el-3' });
     commandMocks.getPrototypes.mockResolvedValueOnce([{ key: 'group' }]);
-    commandMocks.createCustomPrototype.mockResolvedValueOnce({ id: 'p-1' });
+    commandMocks.createPrototype.mockResolvedValueOnce({ id: 'p-1' });
     commandMocks.getFormationCategories.mockResolvedValueOnce([{ id: 'cat-1' }]);
     commandMocks.createFormationCategory.mockResolvedValueOnce({ id: 'cat-2' });
 
@@ -90,8 +90,8 @@ describe('formations.service', () => {
       ok: true,
       data: { id: 'el-3' }
     });
-    expect(await getPrototypes('steam')).toEqual({ ok: true, data: [{ key: 'group' }] });
-    expect(await createCustomPrototype({} as never)).toEqual({ ok: true, data: { id: 'p-1' } });
+    expect(await getPrototypes()).toEqual({ ok: true, data: [{ key: 'group' }] });
+    expect(await createPrototype({} as never)).toEqual({ ok: true, data: { id: 'p-1' } });
     expect(await getFormationCategories()).toEqual({ ok: true, data: [{ id: 'cat-1' }] });
     expect(await createFormationCategory({} as never)).toEqual({ ok: true, data: { id: 'cat-2' } });
   });
@@ -151,16 +151,16 @@ describe('formations.service', () => {
 
   it('handles non-object thrown values and unknown object shapes', async () => {
     commandMocks.getPrototypes.mockRejectedValueOnce('string failure');
-    commandMocks.createCustomPrototype.mockRejectedValueOnce(new Error('boom'));
+    commandMocks.createPrototype.mockRejectedValueOnce(new Error('boom'));
     commandMocks.getFormationCategories.mockRejectedValueOnce({
       Unexpected: { message: 'ignored shape' }
     });
 
-    expect(await getPrototypes(null)).toEqual({
+    expect(await getPrototypes()).toEqual({
       ok: false,
       error: { kind: 'unknown', message: 'string failure' }
     });
-    expect(await createCustomPrototype({} as never)).toEqual({
+    expect(await createPrototype({} as never)).toEqual({
       ok: false,
       error: { kind: 'unknown', message: 'Unknown error' }
     });

@@ -5,6 +5,7 @@
   import { FormInput, FormSelect } from '$lib/components/drawer';
   import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { getErrorMessage } from '$lib/services';
   import { toaster } from '$lib/toaster';
   import { getRailwayCompanies } from '../services/formations.service';
@@ -39,7 +40,7 @@
         companyId: '',
         seriesCode,
         friendlyName: '',
-        kind: (kind ?? 'PASSENGER_CAR') as string
+        kind: (kind ?? 'PASSENGER_CAR') as VehicleKind
       })),
     validate: (values) => {
       const length = values.seriesCode.trim().length;
@@ -71,14 +72,13 @@
     if (!form.isValid) return;
     isSubmitting = true;
     try {
-      const prototype = await formations.createCustomPrototype({
-        railway_company_id: form.values.companyId,
-        series_code: form.values.seriesCode.trim(),
-        friendly_name: form.values.friendlyName.trim() || null,
-        specification_type: form.values.kind,
-        is_motorized: isMotorized,
-        default_is_dummy: false,
-        notes: null
+      const prototype = await formations.createPrototype({
+        railwayCompanyId: form.values.companyId,
+        category: form.values.kind,
+        seriesCode: form.values.seriesCode.trim(),
+        isMotorized,
+        defaultIsDummy: false,
+        texts: { friendlyName: { [getLocale()]: form.values.friendlyName.trim() || null } }
       });
       if (prototype) await onCreated(prototype);
     } finally {

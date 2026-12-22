@@ -5,7 +5,8 @@ import {
   controlSchema,
   dccInterfaceSchema,
   couplingSocketSchema,
-  bodyShellChassisTypeSchema
+  bodyShellChassisTypeSchema,
+  serviceLevelSchema
 } from './railway-model';
 
 // ---------------------------------------------------------------------------
@@ -13,20 +14,17 @@ import {
 // ---------------------------------------------------------------------------
 
 export const rollingStockCreateSchema = z.object({
-  prototypeId: z.string().default(''),
-  railwayCompanyId: z.string().min(1, m.error_required()),
-  category: z.string().min(1, m.error_required()),
-  seriesCode: z.string().min(1, m.error_required()),
-  series: z.string().default(''),
+  prototypeId: z.string().min(1, m.prototypes_validation_required()),
+  liveryId: z.string().nullable().default(null),
+  type: z.string().default(''),
+  serviceLevel: z.union([serviceLevelSchema, z.literal('')]).default(''),
   friendlyName: z.string().default(''),
   roadNumber: z.string().default(''),
-  livery: z.string().default(''),
   depot: z.string().default(''),
   control: z.union([controlSchema, z.literal('')]).default(''),
   dccInterface: z.union([dccInterfaceSchema, z.literal('')]).default(''),
   couplingSocket: z.union([couplingSocketSchema, z.literal('')]).default(''),
   closeCouplers: featureFlagSchema.default('NOT_APPLICABLE'),
-  subType: z.string().default(''),
   flywheelFitted: featureFlagSchema.default('NOT_APPLICABLE'),
   sprungBuffers: featureFlagSchema.default('NOT_APPLICABLE'),
   bodyShell: z.union([bodyShellChassisTypeSchema, z.literal('')]).default(''),

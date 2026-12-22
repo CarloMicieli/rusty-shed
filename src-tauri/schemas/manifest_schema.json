@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rusty-shed.app/schemas/manifest/v1.json",
+  "$id": "https://rusty-shed.app/schemas/manifest/v2.json",
   "title": "Rusty Shed Import Manifest",
   "description": "Schema for the manifest.json file within Rusty Shed import packages. Schema validation guarantees structural correctness; the importer must perform a secondary referential-integrity pass to ensure referenced IDs exist in the provided arrays.",
   "type": "object",
@@ -12,7 +12,7 @@
     },
     "version": {
       "type": "string",
-      "enum": ["1.0"],
+      "enum": ["2.0"],
       "description": "Schema version"
     },
     "exportedAt": {
@@ -100,6 +100,11 @@
         "prototypes": {
           "type": "array",
           "items": { "$ref": "#/$defs/Prototype" },
+          "default": []
+        },
+        "liveries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Livery" },
           "default": []
         },
         "formationCategories": {
@@ -449,111 +454,74 @@
     },
     "RollingStock": {
       "type": "object",
-      "required": ["railwayCompanyId", "seriesCode"],
+      "required": ["prototypeId"],
       "properties": {
         "id": {
           "$ref": "#/$defs/RollingStockId",
           "description": "Stable rolling stock identifier (globally unique TRN)"
         },
-        "railwayCompanyId": {
-          "$ref": "#/$defs/RailwayCompanyId",
-          "description": "References railwayCompanies[].id"
-        },
-        "seriesCode": {
+        "prototypeId": {
           "type": "string",
           "minLength": 1,
-          "description": "Series identifier, e.g., 'BR 01'"
+          "description": "References prototypes[].id"
         },
-        "roadNumber": {
+        "liveryId": {
           "type": "string",
-          "description": "Vehicle number, e.g., '01 118'"
+          "minLength": 1,
+          "description": "References liveries[].id"
         },
-        "livery": {
-          "type": "string",
-          "description": "Paint scheme or decorative finish carried by this vehicle"
-        },
-        "friendlyName": {
-          "type": "string",
-          "description": "User-facing label or nickname for this rolling stock entry"
-        },
-        "series": {
-          "type": "string",
-          "description": "Human-readable class or series designation"
-        },
-        "depot": {
-          "type": "string",
-          "description": "Assigned home depot or operating base"
-        },
-        "electricMultipleUnitType": {
-          "type": "string",
-          "enum": [
-            "DRIVING_CAR",
-            "HIGH_SPEED_TRAIN",
-            "MOTOR_CAR",
-            "POWER_CAR",
-            "TRAILER_CAR",
-            "TRAIN_SET"
-          ],
-          "description": "Subtype used when the rolling stock is an electric multiple unit"
-        },
-        "freightCarType": {
+        "typeOverride": {
           "type": "string",
           "enum": [
             "AUTO_TRANSPORT_CARS",
+            "BAGGAGE_CAR",
             "BRAKE_WAGON",
+            "BUFFET_CAR",
             "CLOSED_CARGO_VEHICLE",
+            "COMBINE_CAR",
+            "COMPARTMENT_COACH",
             "CONTAINER_CARS",
             "COVERED_FREIGHT_CARS",
             "DEEP_WELL_FLAT_CARS",
+            "DIESEL_LOCOMOTIVE",
+            "DINING_CAR",
+            "DOME_CAR",
+            "DOUBLE_DECKER",
+            "DRIVING_CAR",
+            "DRIVING_TRAILER",
             "DUMP_CARS",
+            "ELECTRIC_LOCOMOTIVE",
             "FLAT_WAGON",
             "GONDOLA",
             "HEAVY_GOODS_WAGONS",
+            "HIGH_SPEED_TRAIN",
             "HINGED_COVER_WAGONS",
             "HOPPER_WAGON",
+            "LOUNGE",
+            "MOTOR_CAR",
+            "OBSERVATION",
+            "OPEN_COACH",
+            "POWER_CAR",
+            "RAILWAY_POST_OFFICE",
             "REFRIGERATOR_CARS",
             "SILO_CONTAINER_CARS",
+            "SLEEPERETTE",
+            "SLEEPING_CAR",
             "SLIDE_TARPAULIN_WAGON",
             "SLIDING_WALL_BOXCARS",
             "SPECIAL_TRANSPORT",
             "STAKE_WAGONS",
+            "STEAM_LOCOMOTIVE",
             "SWING_ROOF_WAGON",
             "TANK_CARS",
-            "TELESCOPE_HOOD_WAGONS"
+            "TELESCOPE_HOOD_WAGONS",
+            "TRAILER_BAGGAGE_CAR",
+            "TRAILER_CAR",
+            "TRAIN_SET"
           ],
-          "description": "Subtype used when the rolling stock is a freight car"
+          "description": "Subtype of this vehicle, only when it differs from the prototype"
         },
-        "locomotiveType": {
-          "type": "string",
-          "enum": ["STEAM_LOCOMOTIVE", "DIESEL_LOCOMOTIVE", "ELECTRIC_LOCOMOTIVE"],
-          "description": "Traction type of the locomotive"
-        },
-        "passengerCarType": {
-          "type": "string",
-          "enum": [
-            "BAGGAGE_CAR",
-            "BUFFET_CAR",
-            "COMBINE_CAR",
-            "COMPARTMENT_COACH",
-            "DINING_CAR",
-            "DOUBLE_DECKER",
-            "DOME_CAR",
-            "DRIVING_TRAILER",
-            "LOUNGE",
-            "OBSERVATION",
-            "OPEN_COACH",
-            "RAILWAY_POST_OFFICE",
-            "SLEEPING_CAR",
-            "SLEEPERETTE"
-          ],
-          "description": "Subtype used when the rolling stock is a passenger car"
-        },
-        "railcarType": {
-          "type": "string",
-          "enum": ["POWER_CAR", "TRAILER_CAR", "TRAILER_BAGGAGE_CAR"],
-          "description": "Subtype used when the rolling stock is a railcar"
-        },
-        "serviceLevel": {
+        "serviceLevelOverride": {
           "type": "string",
           "enum": [
             "FIRST",
@@ -563,7 +531,19 @@
             "SECOND_THIRD",
             "FIRST_SECOND_THIRD"
           ],
-          "description": "Passenger class configuration carried by the vehicle"
+          "description": "Passenger class of this vehicle, only when it differs from the prototype"
+        },
+        "friendlyName": {
+          "type": "string",
+          "description": "Nickname of this very vehicle, only when it differs from the prototype"
+        },
+        "roadNumber": {
+          "type": "string",
+          "description": "Vehicle number, e.g., '01 118'"
+        },
+        "depot": {
+          "type": "string",
+          "description": "Assigned home depot or operating base"
         },
         "isDummy": {
           "type": "boolean",
@@ -1363,9 +1343,22 @@
           "minLength": 1,
           "description": "Human-readable class or series designation"
         },
-        "friendlyName": {
+        "variantCode": {
           "type": "string",
-          "description": "Optional human-readable nickname for the prototype"
+          "minLength": 1,
+          "description": "Sub-series, the same in every language"
+        },
+        "seriesLabel": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Name of the sub-series"
+        },
+        "friendlyName": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Nickname"
+        },
+        "notes": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Notes"
         },
         "specificationType": {
           "type": "string",
@@ -1380,30 +1373,83 @@
         },
         "locomotiveType": {
           "type": "string",
+          "enum": ["STEAM_LOCOMOTIVE", "DIESEL_LOCOMOTIVE", "ELECTRIC_LOCOMOTIVE"],
           "description": "Locomotive sub-type (present when specificationType is LOCOMOTIVE)"
-        },
-        "locomotiveSeries": {
-          "type": "string",
-          "description": "Optional locomotive series designation"
         },
         "serviceLevel": {
           "type": "string",
+          "enum": [
+            "FIRST",
+            "SECOND",
+            "THIRD",
+            "FIRST_SECOND",
+            "SECOND_THIRD",
+            "FIRST_SECOND_THIRD"
+          ],
           "description": "Passenger service class designation (present when specificationType is PASSENGER_CAR)"
         },
         "passengerCarType": {
           "type": "string",
+          "enum": [
+            "BAGGAGE_CAR",
+            "BUFFET_CAR",
+            "COMBINE_CAR",
+            "COMPARTMENT_COACH",
+            "DINING_CAR",
+            "DOUBLE_DECKER",
+            "DOME_CAR",
+            "DRIVING_TRAILER",
+            "LOUNGE",
+            "OBSERVATION",
+            "OPEN_COACH",
+            "RAILWAY_POST_OFFICE",
+            "SLEEPING_CAR",
+            "SLEEPERETTE"
+          ],
           "description": "Passenger car sub-type (present when specificationType is PASSENGER_CAR)"
         },
         "freightCarType": {
           "type": "string",
+          "enum": [
+            "AUTO_TRANSPORT_CARS",
+            "BRAKE_WAGON",
+            "CLOSED_CARGO_VEHICLE",
+            "CONTAINER_CARS",
+            "COVERED_FREIGHT_CARS",
+            "DEEP_WELL_FLAT_CARS",
+            "DUMP_CARS",
+            "FLAT_WAGON",
+            "GONDOLA",
+            "HEAVY_GOODS_WAGONS",
+            "HINGED_COVER_WAGONS",
+            "HOPPER_WAGON",
+            "REFRIGERATOR_CARS",
+            "SILO_CONTAINER_CARS",
+            "SLIDE_TARPAULIN_WAGON",
+            "SLIDING_WALL_BOXCARS",
+            "SPECIAL_TRANSPORT",
+            "STAKE_WAGONS",
+            "SWING_ROOF_WAGON",
+            "TANK_CARS",
+            "TELESCOPE_HOOD_WAGONS"
+          ],
           "description": "Freight car sub-type (present when specificationType is FREIGHT_CAR)"
         },
         "railcarType": {
           "type": "string",
+          "enum": ["POWER_CAR", "TRAILER_CAR", "TRAILER_BAGGAGE_CAR"],
           "description": "Railcar sub-type (present when specificationType is RAILCAR)"
         },
         "electricMultipleUnitType": {
           "type": "string",
+          "enum": [
+            "DRIVING_CAR",
+            "HIGH_SPEED_TRAIN",
+            "MOTOR_CAR",
+            "POWER_CAR",
+            "TRAILER_CAR",
+            "TRAIN_SET"
+          ],
           "description": "EMU sub-type (present when specificationType is ELECTRIC_MULTIPLE_UNIT)"
         },
         "elementsCount": {
@@ -1418,9 +1464,43 @@
           "type": "boolean",
           "description": "Whether the prototype includes built-in traction power"
         },
+        "defaultIsDummy": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether models of the prototype are usually without a motor"
+        },
         "isCustom": {
           "type": "boolean",
           "description": "Whether the prototype is user-defined rather than catalog-provided"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Livery": {
+      "type": "object",
+      "required": ["id", "railwayCompanyId", "code", "name", "isCustom"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for the livery"
+        },
+        "railwayCompanyId": {
+          "$ref": "#/$defs/RailwayCompanyId",
+          "description": "References railwayCompanies[].id"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What tells the liveries of a company apart, the same in every language"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Name of the livery"
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Whether the livery is user-defined rather than catalog-provided"
         }
       },
       "additionalProperties": false

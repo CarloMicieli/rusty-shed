@@ -23,6 +23,22 @@ export const commands = {
 	mergeManufacturers: (args: MergeManufacturerArgs, options?: InvokeOptions) => __TAURI_INVOKE<ManufacturerMergeResult>("merge_manufacturers", { args }, options),
 	/** Tauri command to retrieve a railway model by its identifier. */
 	getRailwayModelById: (railwayModelId: RailwayModelId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelView_Serialize | null>("get_railway_model_by_id", { railwayModelId, lang }, options),
+	/** Tauri command to list every prototype. */
+	getPrototypes: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeView_Serialize[]>("get_prototypes", { lang }, options),
+	/** Tauri command to add a prototype. */
+	createPrototype: (args: PrototypeArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeView_Serialize>("create_prototype", { args, lang }, options),
+	/** Tauri command to change a prototype. */
+	updatePrototype: (id: PrototypeId, args: PrototypeArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeView_Serialize>("update_prototype", { id, args, lang }, options),
+	/** Tauri command to delete a prototype. */
+	deletePrototype: (id: PrototypeId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_prototype", { id }, options),
+	/** Tauri command to list every livery. */
+	getLiveries: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<LiveryView_Serialize[]>("get_liveries", { lang }, options),
+	/** Tauri command to add a livery to a railway company. */
+	createLivery: (railwayCompanyId: RailwayCompanyId, names: LocalizedText_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<LiveryView_Serialize>("create_livery", { railwayCompanyId, names, lang }, options),
+	/** Tauri command to change the names of a livery. */
+	updateLivery: (id: LiveryId, names: LocalizedText_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<LiveryView_Serialize>("update_livery", { id, names, lang }, options),
+	/** Tauri command to delete a livery. */
+	deleteLivery: (id: LiveryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_livery", { id }, options),
 	/** Tauri command to retrieve all railway companies. */
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
 	/** Tauri command to retrieve a railway company by its identifier. */
@@ -39,14 +55,8 @@ export const commands = {
 	updateRailwayModelClassification: (args: UpdateRailwayModelClassificationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_classification", { args }, options),
 	/** Tauri command to update the delivery date of a railway model. */
 	updateRailwayModelDeliveryDate: (args: UpdateRailwayModelDeliveryDateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_delivery_date", { args }, options),
-	/** Tauri command to update the railway company of a rolling stock unit. */
-	updateRollingStockRailwayCompany: (args: UpdateRollingStockRailwayCompanyArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_railway_company", { args }, options),
-	/** Tauri command to update the category of a rolling stock unit. */
-	updateRollingStockCategory: (args: UpdateRollingStockCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_category", { args }, options),
-	/** Tauri command to update the subcategory of a rolling stock unit. */
-	updateRollingStockSubcategory: (args: UpdateRollingStockSubcategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_subcategory", { args }, options),
-	/** Tauri command to update the service level of a rolling stock unit. */
-	updateRollingStockServiceLevel: (args: UpdateRollingStockServiceLevelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_service_level", { args }, options),
+	/** Tauri command to change the prototype and the livery of a rolling stock. */
+	updateRollingStockPrototype: (args: UpdateRollingStockPrototypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_prototype", { args }, options),
 	/** Tauri command to update DCC/length fields of a rolling stock unit. */
 	updateRollingStockDcc: (args: UpdateRollingStockDccArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_dcc", { args }, options),
 	/** Tauri command to update the full technical specifications of a rolling stock unit. */
@@ -139,12 +149,13 @@ export const commands = {
 	 *
 	 * Parameters:
 	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `lang`: the language of liveries and series.
 	 *
 	 * Returns:
 	 * - `Ok(CollectionView)` when retrieval succeeds.
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
-	getCollection: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionView_Serialize>("get_collection", undefined, options),
+	getCollection: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<CollectionView_Serialize>("get_collection", { lang }, options),
 	/**
 	 * Tauri command to retrieve the current depot view: which is the list
 	 * of rolling stocks part of the collection.
@@ -156,12 +167,13 @@ export const commands = {
 	 *
 	 * Parameters:
 	 * * `state`: Tauri-managed application state which provides a database pool.
+	 * * `lang`: the language of liveries and series.
 	 *
 	 * Returns:
 	 * - `Ok(DepotView)` when retrieval succeeds.
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
-	getDepot: (options?: InvokeOptions) => __TAURI_INVOKE<DepotView_Serialize>("get_depot", undefined, options),
+	getDepot: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DepotView_Serialize>("get_depot", { lang }, options),
 	/** Tauri command to retrieve the dashboard summary. */
 	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria }, options),
 	/** Tauri command to retrieve all wishlists. */
@@ -821,23 +833,19 @@ export const commands = {
 	/** Delete a train formation by ID. */
 	deleteTrainFormation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_train_formation", { id }, options),
 	/** Get a single train formation with full element detail. */
-	getTrainFormation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("get_train_formation", { id }, options),
+	getTrainFormation: (id: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("get_train_formation", { id, lang }, options),
 	/** List all train formations as summaries. */
 	getTrainFormations: (options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationSummary_Serialize[]>("get_train_formations", undefined, options),
 	/** Add a prototype element to a train formation. */
-	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("add_formation_element", { formationId, args }, options),
+	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("add_formation_element", { formationId, args, lang }, options),
 	/** Remove an element from a train formation. */
 	removeFormationElement: (elementId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_formation_element", { elementId }, options),
 	/** Reorder the elements within a train formation. */
-	reorderFormationElements: (formationId: string, args: ReorderFormationElementsArgs, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("reorder_formation_elements", { formationId, args }, options),
+	reorderFormationElements: (formationId: string, args: ReorderFormationElementsArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("reorder_formation_elements", { formationId, args, lang }, options),
 	/** Assign or unassign an owned rolling stock to a formation element. */
-	assignRollingStockToElement: (elementId: string, args: AssignRollingStockToElementArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("assign_rolling_stock_to_element", { elementId, args }, options),
+	assignRollingStockToElement: (elementId: string, args: AssignRollingStockToElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("assign_rolling_stock_to_element", { elementId, args, lang }, options),
 	/** Override the traction status of a formation element. */
-	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args }, options),
-	/** Search prototypes grouped by railway company. */
-	getPrototypes: (query: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeGroupView_Serialize[]>("get_prototypes", { query }, options),
-	/** Create a new custom prototype. */
-	createCustomPrototype: (args: CreateCustomPrototypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PrototypeView_Serialize>("create_custom_prototype", { args }, options),
+	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args, lang }, options),
 	/** List all formation categories. */
 	getFormationCategories: (options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView[]>("get_formation_categories", undefined, options),
 	/** Create a new custom formation category. */
@@ -1210,38 +1218,9 @@ export type AddRollingStockToModelArgs = AddRollingStockToModelArgs_Serialize | 
  *  Follows ADR-8: Args suffix, derives Debug/Clone/Validate/Type/Deserialize.
  */
 export type AddRollingStockToModelArgs_Deserialize = {
-	/**  The parent railway model identifier (TRN string). */
-	railwayModelId: string,
-	/**  The railway company that operated this rolling stock (TRN string). */
-	railwayCompanyId: string,
-	/**
-	 *  Rolling stock category. One of: LOCOMOTIVE, ELECTRIC_MULTIPLE_UNIT,
-	 *  FREIGHT_CAR, PASSENGER_CAR, RAILCAR.
-	 */
-	category: string,
-	/**  Series code identifying this variant (required, non-empty). */
-	seriesCode: string,
-	/**  Optional road/fleet number. */
-	roadNumber?: string | null,
-	/**  Optional livery description. */
-	livery?: string | null,
-	/**  Optional depot name. */
-	depot?: string | null,
-	/**  Optional control type (Control enum serialized as string, e.g. "DCC_READY"). */
-	control?: string | null,
-	/**  Optional DCC decoder interface connector (e.g. "NEXT_18", "MTC_21"). */
-	dccInterface?: string | null,
-	/**  Optional coupling socket standard (e.g. "NEM_362", "NEM_360"). */
-	couplingSocket?: string | null,
-	/**  Optional short-coupler flag. Only meaningful when `coupling_socket` is provided. */
-	closeCouplers?: boolean | null,
-	/**  Optional category-specific sub-type string (e.g. "ELECTRIC_LOCOMOTIVE", "OPEN_COACH"). */
-	subType?: string | null,
-	/**  Optional display/friendly name for the rolling stock. */
-	friendlyName?: string | null,
-	/**  Optional prototype this rolling stock is linked to (TRN string). */
-	prototypeId?: string | null,
-	isDummy?: boolean | null,
+	/**  The parent railway model. */
+	railwayModelId: RailwayModelId,
+	rollingStock: RollingStockInput_Deserialize,
 };
 
 /**
@@ -1250,38 +1229,9 @@ export type AddRollingStockToModelArgs_Deserialize = {
  *  Follows ADR-8: Args suffix, derives Debug/Clone/Validate/Type/Deserialize.
  */
 export type AddRollingStockToModelArgs_Serialize = {
-	/**  The parent railway model identifier (TRN string). */
-	railwayModelId: string,
-	/**  The railway company that operated this rolling stock (TRN string). */
-	railwayCompanyId: string,
-	/**
-	 *  Rolling stock category. One of: LOCOMOTIVE, ELECTRIC_MULTIPLE_UNIT,
-	 *  FREIGHT_CAR, PASSENGER_CAR, RAILCAR.
-	 */
-	category: string,
-	/**  Series code identifying this variant (required, non-empty). */
-	seriesCode: string,
-	/**  Optional road/fleet number. */
-	roadNumber: string | null,
-	/**  Optional livery description. */
-	livery: string | null,
-	/**  Optional depot name. */
-	depot: string | null,
-	/**  Optional control type (Control enum serialized as string, e.g. "DCC_READY"). */
-	control: string | null,
-	/**  Optional DCC decoder interface connector (e.g. "NEXT_18", "MTC_21"). */
-	dccInterface: string | null,
-	/**  Optional coupling socket standard (e.g. "NEM_362", "NEM_360"). */
-	couplingSocket: string | null,
-	/**  Optional short-coupler flag. Only meaningful when `coupling_socket` is provided. */
-	closeCouplers: boolean | null,
-	/**  Optional category-specific sub-type string (e.g. "ELECTRIC_LOCOMOTIVE", "OPEN_COACH"). */
-	subType: string | null,
-	/**  Optional display/friendly name for the rolling stock. */
-	friendlyName: string | null,
-	/**  Optional prototype this rolling stock is linked to (TRN string). */
-	prototypeId: string | null,
-	isDummy: boolean | null,
+	/**  The parent railway model. */
+	railwayModelId: RailwayModelId,
+	rollingStock: RollingStockInput_Serialize,
 };
 
 /**  Arguments structure for adding an item to a wishlist. */
@@ -1718,6 +1668,10 @@ export type CatalogueRollingStockView_Deserialize = {
 	category?: RollingStockCategory | null,
 	subcategory?: string | null,
 	details: RollingStockDetails_Deserialize,
+	/**  The known prototype it matches, or `null` when saving the model would create one. */
+	prototype?: PrototypeView_Deserialize | null,
+	/**  The known livery it matches, or `null` when saving the model would create one. */
+	livery?: LiveryView_Deserialize | null,
 };
 
 /**  A rolling stock of a [`CatalogueModelView`]. */
@@ -1729,6 +1683,10 @@ export type CatalogueRollingStockView_Serialize = {
 	category: RollingStockCategory | null,
 	subcategory: string | null,
 	details: RollingStockDetails_Serialize,
+	/**  The known prototype it matches, or `null` when saving the model would create one. */
+	prototype: PrototypeView_Serialize | null,
+	/**  The known livery it matches, or `null` when saving the model would create one. */
+	livery: LiveryView_Serialize | null,
 };
 
 /**  The enumeration of the railway model categories. */
@@ -2439,29 +2397,6 @@ export type CouplerTypeId = string;
 /**  It represents the coupling configuration for a rolling stock. */
 export type Coupling = Coupling_Serialize | Coupling_Deserialize;
 
-/**  Coupling details for a rolling stock item. */
-export type CouplingArgs = CouplingArgs_Serialize | CouplingArgs_Deserialize;
-
-/**  Coupling details for a rolling stock item. */
-export type CouplingArgs_Deserialize = {
-	/**  Type of coupling used (NONE / NEM_355 / NEM_356 / NEM_357 / NEM_359 / NEM_360 / NEM_362 / NEM_365). */
-	socket: string,
-	/**  Type of coupling head used (YES / NO / NOT_APPLICABLE). */
-	closeCouplers?: string | null,
-	/**  Presence of digital shunting couplers (YES / NO / NOT_APPLICABLE). */
-	digitalShunting?: string | null,
-};
-
-/**  Coupling details for a rolling stock item. */
-export type CouplingArgs_Serialize = {
-	/**  Type of coupling used (NONE / NEM_355 / NEM_356 / NEM_357 / NEM_359 / NEM_360 / NEM_362 / NEM_365). */
-	socket: string,
-	/**  Type of coupling head used (YES / NO / NOT_APPLICABLE). */
-	closeCouplers: string | null,
-	/**  Presence of digital shunting couplers (YES / NO / NOT_APPLICABLE). */
-	digitalShunting: string | null,
-};
-
 export type CouplingSocket = "NONE" |
 /**  Receptacle for Replaceable Coupling Heads in Scales TT and N */
 "NEM_355" |
@@ -2496,57 +2431,6 @@ export type Coupling_Serialize = {
 	close_couplers: FeatureFlag | null,
 	/**  the rolling stock has a digital shunting couplers mechanism */
 	digital_shunting: FeatureFlag | null,
-};
-
-/**  Arguments for `create_custom_prototype`. */
-export type CreateCustomPrototypeArgs = CreateCustomPrototypeArgs_Serialize | CreateCustomPrototypeArgs_Deserialize;
-
-/**  Arguments for `create_custom_prototype`. */
-export type CreateCustomPrototypeArgs_Deserialize = {
-	railway_company_id: string,
-	series_code: string,
-	friendly_name?: string | null,
-	is_motorized: boolean,
-	default_is_dummy: boolean,
-	notes?: string | null,
-	/**
-	 *  Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-	 *  `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-	 */
-	specification_type: string,
-	locomotive_type?: string | null,
-	locomotive_series?: string | null,
-	service_level?: string | null,
-	passenger_car_type?: string | null,
-	freight_car_type?: string | null,
-	railcar_type?: string | null,
-	electric_multiple_unit_type?: string | null,
-	elements_count?: number | null,
-	is_permanently_coupled?: boolean | null,
-};
-
-/**  Arguments for `create_custom_prototype`. */
-export type CreateCustomPrototypeArgs_Serialize = {
-	railway_company_id: string,
-	series_code: string,
-	friendly_name: string | null,
-	is_motorized: boolean,
-	default_is_dummy: boolean,
-	notes: string | null,
-	/**
-	 *  Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-	 *  `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-	 */
-	specification_type: string,
-	locomotive_type: string | null,
-	locomotive_series: string | null,
-	service_level: string | null,
-	passenger_car_type: string | null,
-	freight_car_type: string | null,
-	railcar_type: string | null,
-	electric_multiple_unit_type: string | null,
-	elements_count: number | null,
-	is_permanently_coupled: boolean | null,
 };
 
 /**  Arguments for `create_formation_category`. */
@@ -2611,7 +2495,7 @@ export type CreateRailwayModelArgs_Deserialize = {
 	/**  Optional availability status (ANNOUNCED / AVAILABLE / CANCELLED / DISCONTINUED). */
 	availabilityStatus?: string | null,
 	/**  Rolling stock items associated with the railway model (at least one required). */
-	rollingStocks: CreateRollingStockArgs_Deserialize[],
+	rollingStocks: RollingStockInput_Deserialize[],
 };
 
 /**  Arguments for creating a new railway model (transport from IPC to application). */
@@ -2637,17 +2521,8 @@ export type CreateRailwayModelArgs_Serialize = {
 	/**  Optional availability status (ANNOUNCED / AVAILABLE / CANCELLED / DISCONTINUED). */
 	availabilityStatus: string | null,
 	/**  Rolling stock items associated with the railway model (at least one required). */
-	rollingStocks: CreateRollingStockArgs_Serialize[],
+	rollingStocks: RollingStockInput_Serialize[],
 };
-
-/**  Input for creating a rolling stock (tagged union by category). */
-export type CreateRollingStockArgs = CreateRollingStockArgs_Serialize | CreateRollingStockArgs_Deserialize;
-
-/**  Input for creating a rolling stock (tagged union by category). */
-export type CreateRollingStockArgs_Deserialize = { category: "locomotive"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string; series?: string | null; depot?: string | null; livery?: string | null; locomotive_type: string; is_dummy?: boolean | null; control?: string | null; dcc_interface?: string | null; length_over_buffers?: LengthOverBuffersArgs_Deserialize | null; technical_specifications?: TechnicalSpecificationsArgs_Deserialize | null } | { category: "passengerCar"; railway_company_id: string; friendly_name: string; series_code: string; road_number?: string | null; series?: string | null; livery?: string | null; passenger_car_type: string; service_level?: string | null; length_over_buffers?: LengthOverBuffersArgs_Deserialize | null; technical_specifications?: TechnicalSpecificationsArgs_Deserialize | null } | { category: "freightCar"; railway_company_id: string; friendly_name: string; series_code: string; road_number?: string | null; series?: string | null; livery?: string | null; freight_car_type?: string | null; length_over_buffers?: LengthOverBuffersArgs_Deserialize | null; technical_specifications?: TechnicalSpecificationsArgs_Deserialize | null } | { category: "railcar"; railway_company_id: string; friendly_name: string; series_code: string; road_number?: string | null; series?: string | null; depot?: string | null; livery?: string | null; railcar_type?: string | null; is_dummy?: boolean | null; control?: string | null; dcc_interface?: string | null; length_over_buffers?: LengthOverBuffersArgs_Deserialize | null; technical_specifications?: TechnicalSpecificationsArgs_Deserialize | null } | { category: "electricMultipleUnit"; railway_company_id: string; friendly_name: string; series_code: string; road_number?: string | null; series?: string | null; depot?: string | null; livery?: string | null; electric_multiple_unit_type: string; is_dummy?: boolean | null; control?: string | null; dcc_interface?: string | null; length_over_buffers?: LengthOverBuffersArgs_Deserialize | null; technical_specifications?: TechnicalSpecificationsArgs_Deserialize | null };
-
-/**  Input for creating a rolling stock (tagged union by category). */
-export type CreateRollingStockArgs_Serialize = { category: "locomotive"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string; series: string | null; depot: string | null; livery: string | null; locomotive_type: string; is_dummy: boolean | null; control: string | null; dcc_interface: string | null; length_over_buffers: LengthOverBuffersArgs_Serialize | null; technical_specifications: TechnicalSpecificationsArgs_Serialize | null } | { category: "passengerCar"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string | null; series: string | null; livery: string | null; passenger_car_type: string; service_level: string | null; length_over_buffers: LengthOverBuffersArgs_Serialize | null; technical_specifications: TechnicalSpecificationsArgs_Serialize | null } | { category: "freightCar"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string | null; series: string | null; livery: string | null; freight_car_type: string | null; length_over_buffers: LengthOverBuffersArgs_Serialize | null; technical_specifications: TechnicalSpecificationsArgs_Serialize | null } | { category: "railcar"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string | null; series: string | null; depot: string | null; livery: string | null; railcar_type: string | null; is_dummy: boolean | null; control: string | null; dcc_interface: string | null; length_over_buffers: LengthOverBuffersArgs_Serialize | null; technical_specifications: TechnicalSpecificationsArgs_Serialize | null } | { category: "electricMultipleUnit"; railway_company_id: string; friendly_name: string; series_code: string; road_number: string | null; series: string | null; depot: string | null; livery: string | null; electric_multiple_unit_type: string; is_dummy: boolean | null; control: string | null; dcc_interface: string | null; length_over_buffers: LengthOverBuffersArgs_Serialize | null; technical_specifications: TechnicalSpecificationsArgs_Serialize | null };
 
 export type CreateSellerPayload = CreateSellerPayload_Serialize | CreateSellerPayload_Deserialize;
 
@@ -3915,7 +3790,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -4113,25 +3988,6 @@ export type Length =
  */
 export type LengthOverBuffers = LengthOverBuffers_Serialize | LengthOverBuffers_Deserialize;
 
-/**  Length measurements over buffers for a rolling stock item. */
-export type LengthOverBuffersArgs = LengthOverBuffersArgs_Serialize | LengthOverBuffersArgs_Deserialize;
-
-/**  Length measurements over buffers for a rolling stock item. */
-export type LengthOverBuffersArgs_Deserialize = {
-	/**  Length in millimeters (must be non-negative when provided). */
-	millimeters?: number | null,
-	/**  Length in inches (must be non-negative when provided). */
-	inches?: number | null,
-};
-
-/**  Length measurements over buffers for a rolling stock item. */
-export type LengthOverBuffersArgs_Serialize = {
-	/**  Length in millimeters (must be non-negative when provided). */
-	millimeters: number | null,
-	/**  Length in inches (must be non-negative when provided). */
-	inches: number | null,
-};
-
 /**
  *  The rail vehicle measurement method expressed as the length over buffers
  *
@@ -4162,6 +4018,73 @@ export type LengthOverBuffers_Serialize = {
 	inches: string | null,
 	/**  the overall length in millimeters */
 	millimeters: string | null,
+};
+
+/**
+ *  Strongly-typed identifier for a livery in the catalog domain.
+ *
+ *  `LiveryId` wraps a string value and provides a distinct type instead of
+ *  using plain strings everywhere. This improves type safety and makes intent
+ *  explicit in function signatures and data structures.
+ *
+ *  The identifier follows the TRN format: `trn:livery:{railway}-{colours}`.
+ *  All identifiers are automatically slugified and validated.
+ */
+export type LiveryId = string;
+
+/**  The livery of a new rolling stock. */
+export type LiverySelection = { kind: "existing"; id: LiveryId } |
+/**  Known by name only: the livery with that name is linked, or else created. */
+{ kind: "described"; name: string; language: Language };
+
+/**  A livery as shown in the pickers and in the management page. */
+export type LiveryView = LiveryView_Serialize | LiveryView_Deserialize;
+
+/**  A livery as shown in the pickers and in the management page. */
+export type LiveryView_Deserialize = {
+	id: LiveryId,
+	railwayCompanyId: RailwayCompanyId,
+	railwayCompanyName: string,
+	/**  The name in the language asked for, or else in another one. */
+	name: string,
+	isCustom: boolean,
+	/**  The name in every language, to edit it. */
+	names: LocalizedText_Deserialize,
+	/**  Number of rolling stocks with this livery. */
+	usageCount: number,
+};
+
+/**  A livery as shown in the pickers and in the management page. */
+export type LiveryView_Serialize = {
+	id: LiveryId,
+	railwayCompanyId: RailwayCompanyId,
+	railwayCompanyName: string,
+	/**  The name in the language asked for, or else in another one. */
+	name: string,
+	isCustom: boolean,
+	/**  The name in every language, to edit it. */
+	names: LocalizedText_Serialize,
+	/**  Number of rolling stocks with this livery. */
+	usageCount: number,
+};
+
+/**  A short text that may be available in every language of the application. */
+export type LocalizedText = LocalizedText_Serialize | LocalizedText_Deserialize;
+
+/**  A short text that may be available in every language of the application. */
+export type LocalizedText_Deserialize = {
+	en?: string | null,
+	it?: string | null,
+	de?: string | null,
+	fr?: string | null,
+};
+
+/**  A short text that may be available in every language of the application. */
+export type LocalizedText_Serialize = {
+	en: string | null,
+	it: string | null,
+	de: string | null,
+	fr: string | null,
 };
 
 /**
@@ -4648,6 +4571,23 @@ export type NewTrackInventoryArgs_Serialize = {
 	description: string | null,
 };
 
+/**  The values of a rolling stock that differ from those of its prototype. */
+export type OwnValues = OwnValues_Serialize | OwnValues_Deserialize;
+
+/**  The values of a rolling stock that differ from those of its prototype. */
+export type OwnValues_Deserialize = {
+	rollingStockType?: RollingStockType | null,
+	serviceLevel?: ServiceLevel | null,
+	friendlyName?: string | null,
+};
+
+/**  The values of a rolling stock that differ from those of its prototype. */
+export type OwnValues_Serialize = {
+	rollingStockType: RollingStockType | null,
+	serviceLevel: ServiceLevel | null,
+	friendlyName: string | null,
+};
+
 /**
  *  Strongly-typed identifier for an `OwnedRollingStock`.
  *
@@ -4976,97 +4916,171 @@ export type ProductCode = string;
  */
 export type ProductImageOwner = { type: "track"; id: TrackId } | { type: "scenery"; id: SceneryId } | { type: "publication"; id: PublicationId };
 
-/**  Prototypes grouped by railway company (for the search drawer). */
-export type PrototypeGroupView = PrototypeGroupView_Serialize | PrototypeGroupView_Deserialize;
+/**  The data of a prototype, to create or to replace one. */
+export type PrototypeArgs = PrototypeArgs_Serialize | PrototypeArgs_Deserialize;
 
-/**  Prototypes grouped by railway company (for the search drawer). */
-export type PrototypeGroupView_Deserialize = {
-	railway_company_id: string,
-	company_name: string,
-	prototypes: PrototypeView_Deserialize[],
+/**  The data of a prototype, to create or to replace one. */
+export type PrototypeArgs_Deserialize = {
+	railwayCompanyId: RailwayCompanyId,
+	category: RollingStockCategory,
+	/**  The class, such as `E.646`. */
+	seriesCode: string,
+	/**  The code of the sub-series; when missing, it comes from its name. */
+	variantCode?: string | null,
+	/**  The type within the category, such as `ELECTRIC_LOCOMOTIVE`. */
+	rollingStockType?: string | null,
+	serviceLevel?: ServiceLevel | null,
+	/**  Number of vehicles of a multiple unit. */
+	elementsCount?: number | null,
+	isPermanentlyCoupled?: boolean | null,
+	isMotorized: boolean,
+	defaultIsDummy: boolean,
+	texts: PrototypeTexts_Deserialize,
 };
 
-/**  Prototypes grouped by railway company (for the search drawer). */
-export type PrototypeGroupView_Serialize = {
-	railway_company_id: string,
-	company_name: string,
-	prototypes: PrototypeView_Serialize[],
+/**  The data of a prototype, to create or to replace one. */
+export type PrototypeArgs_Serialize = {
+	railwayCompanyId: RailwayCompanyId,
+	category: RollingStockCategory,
+	/**  The class, such as `E.646`. */
+	seriesCode: string,
+	/**  The code of the sub-series; when missing, it comes from its name. */
+	variantCode: string | null,
+	/**  The type within the category, such as `ELECTRIC_LOCOMOTIVE`. */
+	rollingStockType: string | null,
+	serviceLevel: ServiceLevel | null,
+	/**  Number of vehicles of a multiple unit. */
+	elementsCount: number | null,
+	isPermanentlyCoupled: boolean | null,
+	isMotorized: boolean,
+	defaultIsDummy: boolean,
+	texts: PrototypeTexts_Serialize,
+};
+
+/**  What is known of a prototype that was not picked from the existing ones. */
+export type PrototypeDescription = PrototypeDescription_Serialize | PrototypeDescription_Deserialize;
+
+/**  What is known of a prototype that was not picked from the existing ones. */
+export type PrototypeDescription_Deserialize = {
+	railwayCompanyId: RailwayCompanyId,
+	category: RollingStockCategory,
+	seriesCode: string,
+	/**  The sub-series, such as "1a serie". */
+	series?: string | null,
+	language: Language,
+};
+
+/**  What is known of a prototype that was not picked from the existing ones. */
+export type PrototypeDescription_Serialize = {
+	railwayCompanyId: RailwayCompanyId,
+	category: RollingStockCategory,
+	seriesCode: string,
+	/**  The sub-series, such as "1a serie". */
+	series: string | null,
+	language: Language,
 };
 
 /**
- *  Prototype in search results and formation element views.
+ *  Strongly-typed identifier for a prototype in the catalog domain.
  *
- *  Uses a flat layout with a `specification_type` discriminator and nullable
- *  per-specification fields so that TypeScript consumers can switch on
- *  `specification_type` at runtime without requiring discriminated-union
- *  deserialization.
+ *  `PrototypeId` wraps a string value and provides a distinct type instead of
+ *  using plain strings everywhere. This improves type safety and makes intent
+ *  explicit in function signatures and data structures.
+ *
+ *  The identifier follows the TRN format: `trn:prototype:{railway}-{series-slug}`.
+ *  All identifiers are automatically slugified and validated.
  */
+export type PrototypeId = string;
+
+/**  The prototype of a new rolling stock. */
+export type PrototypeSelection = PrototypeSelection_Serialize | PrototypeSelection_Deserialize;
+
+/**  The prototype of a new rolling stock. */
+export type PrototypeSelection_Deserialize = { kind: "existing"; id: PrototypeId } |
+/**  Known by its description only: the matching prototype is linked, or else created. */
+{
+	kind: "described",
+} & PrototypeDescription_Deserialize;
+
+/**  The prototype of a new rolling stock. */
+export type PrototypeSelection_Serialize = { kind: "existing"; id: PrototypeId } |
+/**  Known by its description only: the matching prototype is linked, or else created. */
+{
+	kind: "described",
+} & PrototypeDescription_Serialize;
+
+/**  The texts of a prototype that depend on the language. */
+export type PrototypeTexts = PrototypeTexts_Serialize | PrototypeTexts_Deserialize;
+
+/**  The texts of a prototype that depend on the language. */
+export type PrototypeTexts_Deserialize = {
+	/**  The name of the sub-series, e.g. "First series". */
+	seriesLabel?: LocalizedText_Deserialize,
+	/**  The nickname of the class, e.g. "Caimano". */
+	friendlyName?: LocalizedText_Deserialize,
+	notes?: LocalizedText_Deserialize,
+};
+
+/**  The texts of a prototype that depend on the language. */
+export type PrototypeTexts_Serialize = {
+	/**  The name of the sub-series, e.g. "First series". */
+	seriesLabel: LocalizedText_Serialize,
+	/**  The nickname of the class, e.g. "Caimano". */
+	friendlyName: LocalizedText_Serialize,
+	notes: LocalizedText_Serialize,
+};
+
+/**  A prototype as shown in the pickers and in the management page. */
 export type PrototypeView = PrototypeView_Serialize | PrototypeView_Deserialize;
 
-/**
- *  Prototype in search results and formation element views.
- *
- *  Uses a flat layout with a `specification_type` discriminator and nullable
- *  per-specification fields so that TypeScript consumers can switch on
- *  `specification_type` at runtime without requiring discriminated-union
- *  deserialization.
- */
+/**  A prototype as shown in the pickers and in the management page. */
 export type PrototypeView_Deserialize = {
-	id: string,
-	railway_company_id: string,
-	company_name: string,
-	series_code: string,
-	friendly_name?: string | null,
-	is_motorized: boolean,
-	default_is_dummy: boolean,
-	is_custom: boolean,
-	/**
-	 *  Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-	 *  `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-	 */
-	specification_type: string,
-	locomotive_type?: string | null,
-	locomotive_series?: string | null,
-	service_level?: string | null,
-	passenger_car_type?: string | null,
-	freight_car_type?: string | null,
-	railcar_type?: string | null,
-	electric_multiple_unit_type?: string | null,
-	elements_count?: number | null,
-	is_permanently_coupled?: boolean | null,
+	id: PrototypeId,
+	railwayCompanyId: RailwayCompanyId,
+	railwayCompanyName: string,
+	category: RollingStockCategory,
+	seriesCode: string,
+	variantCode?: string | null,
+	/**  The name of the sub-series in the language asked for, or else its code. */
+	seriesLabel?: string | null,
+	/**  The nickname in the language asked for. */
+	friendlyName?: string | null,
+	rollingStockType?: RollingStockType | null,
+	serviceLevel?: ServiceLevel | null,
+	elementsCount?: number | null,
+	isPermanentlyCoupled?: boolean | null,
+	isMotorized: boolean,
+	defaultIsDummy: boolean,
+	isCustom: boolean,
+	/**  The texts in every language, to edit them. */
+	texts: PrototypeTexts_Deserialize,
+	/**  Number of rolling stocks and formation elements that refer to it. */
+	usageCount: number,
 };
 
-/**
- *  Prototype in search results and formation element views.
- *
- *  Uses a flat layout with a `specification_type` discriminator and nullable
- *  per-specification fields so that TypeScript consumers can switch on
- *  `specification_type` at runtime without requiring discriminated-union
- *  deserialization.
- */
+/**  A prototype as shown in the pickers and in the management page. */
 export type PrototypeView_Serialize = {
-	id: string,
-	railway_company_id: string,
-	company_name: string,
-	series_code: string,
-	friendly_name: string | null,
-	is_motorized: boolean,
-	default_is_dummy: boolean,
-	is_custom: boolean,
-	/**
-	 *  Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-	 *  `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-	 */
-	specification_type: string,
-	locomotive_type: string | null,
-	locomotive_series: string | null,
-	service_level: string | null,
-	passenger_car_type: string | null,
-	freight_car_type: string | null,
-	railcar_type: string | null,
-	electric_multiple_unit_type: string | null,
-	elements_count: number | null,
-	is_permanently_coupled: boolean | null,
+	id: PrototypeId,
+	railwayCompanyId: RailwayCompanyId,
+	railwayCompanyName: string,
+	category: RollingStockCategory,
+	seriesCode: string,
+	variantCode: string | null,
+	/**  The name of the sub-series in the language asked for, or else its code. */
+	seriesLabel: string | null,
+	/**  The nickname in the language asked for. */
+	friendlyName: string | null,
+	rollingStockType: RollingStockType | null,
+	serviceLevel: ServiceLevel | null,
+	elementsCount: number | null,
+	isPermanentlyCoupled: boolean | null,
+	isMotorized: boolean,
+	defaultIsDummy: boolean,
+	isCustom: boolean,
+	/**  The texts in every language, to edit them. */
+	texts: PrototypeTexts_Serialize,
+	/**  Number of rolling stocks and formation elements that refer to it. */
+	usageCount: number,
 };
 
 /**  A book or a magazine issue, whether or not the user has it. */
@@ -5793,6 +5807,7 @@ export type RecordCounts = {
 	sceneryInventories: number,
 	publications: number,
 	prototypes: number,
+	liveries: number,
 	formationCategories: number,
 	trainFormations: number,
 	wishlists: number,
@@ -5904,22 +5919,10 @@ export type RollingStockCategory =
  */
 "RAILCAR";
 
-/**
- *  Characteristics of a rolling stock beyond the ones needed to identify it.
- *
- *  They are all optional. The ones that make no sense for the category of the
- *  rolling stock, such as the service level of a locomotive, are ignored when
- *  it is saved.
- */
+/**  The characteristics of a rolling stock, as the online catalogue describes them. */
 export type RollingStockDetails = RollingStockDetails_Serialize | RollingStockDetails_Deserialize;
 
-/**
- *  Characteristics of a rolling stock beyond the ones needed to identify it.
- *
- *  They are all optional. The ones that make no sense for the category of the
- *  rolling stock, such as the service level of a locomotive, are ignored when
- *  it is saved.
- */
+/**  The characteristics of a rolling stock, as the online catalogue describes them. */
 export type RollingStockDetails_Deserialize = {
 	friendlyName?: string | null,
 	livery?: string | null,
@@ -5933,13 +5936,7 @@ export type RollingStockDetails_Deserialize = {
 	technicalSpecifications?: TechnicalSpecifications_Deserialize | null,
 };
 
-/**
- *  Characteristics of a rolling stock beyond the ones needed to identify it.
- *
- *  They are all optional. The ones that make no sense for the category of the
- *  rolling stock, such as the service level of a locomotive, are ignored when
- *  it is saved.
- */
+/**  The characteristics of a rolling stock, as the online catalogue describes them. */
 export type RollingStockDetails_Serialize = {
 	friendlyName: string | null,
 	livery: string | null,
@@ -5999,6 +5996,47 @@ export type RollingStockDisplayInfo_Serialize = {
 /**  A unique identifier for a rolling stock represented as a TRN string. */
 export type RollingStockId = string;
 
+/**  The data of a new rolling stock, the same wherever it is created from. */
+export type RollingStockInput = RollingStockInput_Serialize | RollingStockInput_Deserialize;
+
+/**  The data of a new rolling stock, the same wherever it is created from. */
+export type RollingStockInput_Deserialize = {
+	prototype: PrototypeSelection_Deserialize,
+	livery?: LiverySelection | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType?: string | null,
+	/**  The service level, when it differs from the prototype. */
+	serviceLevel?: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName?: string | null,
+	roadNumber?: string | null,
+	depot?: string | null,
+	isDummy?: boolean,
+	control?: Control | null,
+	dccInterface?: DccInterface | null,
+	lengthOverBuffers?: LengthOverBuffers_Deserialize | null,
+	technicalSpecifications?: TechnicalSpecifications_Deserialize | null,
+};
+
+/**  The data of a new rolling stock, the same wherever it is created from. */
+export type RollingStockInput_Serialize = {
+	prototype: PrototypeSelection_Serialize,
+	livery: LiverySelection | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType: string | null,
+	/**  The service level, when it differs from the prototype. */
+	serviceLevel: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName: string | null,
+	roadNumber: string | null,
+	depot: string | null,
+	isDummy: boolean,
+	control: Control | null,
+	dccInterface: DccInterface | null,
+	lengthOverBuffers: LengthOverBuffers_Serialize | null,
+	technicalSpecifications: TechnicalSpecifications_Serialize | null,
+};
+
 /**  Lightweight railway/company info for `RollingStockView` UI shapes. */
 export type RollingStockRailway = RollingStockRailway_Serialize | RollingStockRailway_Deserialize;
 
@@ -6022,292 +6060,73 @@ export type RollingStockRailway_Serialize = {
 	countryCode: string | null,
 };
 
-/**  A UI-focused view of a rolling stock item used by the frontend. */
+/**  The type of a rolling stock within its category, such as `ELECTRIC_LOCOMOTIVE`. */
+export type RollingStockType = LocomotiveType | PassengerCarType | FreightCarType | RailcarType | ElectricMultipleUnitType;
+
+/**  A UI-focused view of a rolling stock, together with its prototype and livery. */
 export type RollingStockView = RollingStockView_Serialize | RollingStockView_Deserialize;
 
-/**  A UI-focused view of a rolling stock item used by the frontend. */
-export type RollingStockView_Deserialize = ({ electricMultipleUnit: {
-	/**  Identifier for this rolling stock instance. */
+/**  A UI-focused view of a rolling stock, together with its prototype and livery. */
+export type RollingStockView_Deserialize = {
 	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
+	category: RollingStockCategory,
+	/**  The company of the prototype (id + display). */
 	railway: RollingStockRailway_Deserialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id?: string | null,
-	/**  Optional livery name or color scheme. */
-	livery?: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer?: LengthOverBuffers_Deserialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications?: TechnicalSpecifications_Deserialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name?: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number?: string | null,
-	/**  Optional series identifier. */
+	prototypeId: PrototypeId,
+	/**  The class of the prototype, e.g. `E.646`. */
+	seriesCode: string,
+	/**  The sub-series of the prototype, e.g. "First series". */
 	series?: string | null,
-	/**  Optional depot/location assignment. */
+	liveryId?: LiveryId | null,
+	/**  The name of the livery. */
+	livery?: string | null,
+	/**  The type, its own or that of the prototype. */
+	rollingStockType?: RollingStockType | null,
+	/**  The service level, its own or that of the prototype. */
+	serviceLevel?: ServiceLevel | null,
+	/**  The nickname, its own or that of the prototype. */
+	friendlyName?: string | null,
+	/**  The values above that do not come from the prototype. */
+	ownValues: OwnValues_Deserialize,
+	roadNumber?: string | null,
 	depot?: string | null,
-	/**  Specific EMU subtype. */
-	electric_multiple_unit_type: ElectricMultipleUnitType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface?: DccInterface | null,
-	/**  Optional control type information. */
+	lengthOverBuffer?: LengthOverBuffers_Deserialize | null,
+	technicalSpecifications?: TechnicalSpecifications_Deserialize | null,
+	dccInterface?: DccInterface | null,
 	control?: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { freightCar?: never; locomotive?: never; passengerCar?: never; railcar?: never } | ({ locomotive: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Deserialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id?: string | null,
-	/**  Optional livery name or color scheme. */
-	livery?: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer?: LengthOverBuffers_Deserialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications?: TechnicalSpecifications_Deserialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name?: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number?: string | null,
-	/**  Optional series identifier. */
-	series?: string | null,
-	/**  Optional depot/location assignment. */
-	depot?: string | null,
-	/**  Specific locomotive subtype. */
-	locomotive_type: LocomotiveType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface?: DccInterface | null,
-	/**  Optional control type information. */
-	control?: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { electricMultipleUnit?: never; freightCar?: never; passengerCar?: never; railcar?: never } | ({ freightCar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Deserialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id?: string | null,
-	/**  Optional livery name or color scheme. */
-	livery?: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer?: LengthOverBuffers_Deserialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications?: TechnicalSpecifications_Deserialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name?: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number?: string | null,
-	/**  Optional freight car type classification. */
-	freight_car_type?: FreightCarType | null,
-} }) & { electricMultipleUnit?: never; locomotive?: never; passengerCar?: never; railcar?: never } | ({ passengerCar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Deserialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id?: string | null,
-	/**  Optional livery name or color scheme. */
-	livery?: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer?: LengthOverBuffers_Deserialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications?: TechnicalSpecifications_Deserialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name?: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number?: string | null,
-	/**  Optional series identifier. */
-	series?: string | null,
-	/**  Optional passenger car type classification. */
-	passenger_car_type?: PassengerCarType | null,
-	/**  Optional service level (e.g., first class, standard). */
-	service_level?: ServiceLevel | null,
-} }) & { electricMultipleUnit?: never; freightCar?: never; locomotive?: never; railcar?: never } | ({ railcar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Deserialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id?: string | null,
-	/**  Optional livery name or color scheme. */
-	livery?: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer?: LengthOverBuffers_Deserialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications?: TechnicalSpecifications_Deserialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name?: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number?: string | null,
-	/**  Optional series identifier. */
-	series?: string | null,
-	/**  Optional depot/location assignment. */
-	depot?: string | null,
-	/**  Specific railcar subtype. */
-	railcar_type: RailcarType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface?: DccInterface | null,
-	/**  Optional control type information. */
-	control?: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { electricMultipleUnit?: never; freightCar?: never; locomotive?: never; passengerCar?: never };
+	isDummy: boolean,
+};
 
-/**  A UI-focused view of a rolling stock item used by the frontend. */
-export type RollingStockView_Serialize = ({ electricMultipleUnit: {
-	/**  Identifier for this rolling stock instance. */
+/**  A UI-focused view of a rolling stock, together with its prototype and livery. */
+export type RollingStockView_Serialize = {
 	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
+	category: RollingStockCategory,
+	/**  The company of the prototype (id + display). */
 	railway: RollingStockRailway_Serialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id: string | null,
-	/**  Optional livery name or color scheme. */
-	livery: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer: LengthOverBuffers_Serialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications: TechnicalSpecifications_Serialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number: string | null,
-	/**  Optional series identifier. */
+	prototypeId: PrototypeId,
+	/**  The class of the prototype, e.g. `E.646`. */
+	seriesCode: string,
+	/**  The sub-series of the prototype, e.g. "First series". */
 	series: string | null,
-	/**  Optional depot/location assignment. */
+	liveryId: LiveryId | null,
+	/**  The name of the livery. */
+	livery: string | null,
+	/**  The type, its own or that of the prototype. */
+	rollingStockType: RollingStockType | null,
+	/**  The service level, its own or that of the prototype. */
+	serviceLevel: ServiceLevel | null,
+	/**  The nickname, its own or that of the prototype. */
+	friendlyName: string | null,
+	/**  The values above that do not come from the prototype. */
+	ownValues: OwnValues_Serialize,
+	roadNumber: string | null,
 	depot: string | null,
-	/**  Specific EMU subtype. */
-	electric_multiple_unit_type: ElectricMultipleUnitType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface: DccInterface | null,
-	/**  Optional control type information. */
+	lengthOverBuffer: LengthOverBuffers_Serialize | null,
+	technicalSpecifications: TechnicalSpecifications_Serialize | null,
+	dccInterface: DccInterface | null,
 	control: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { freightCar?: never; locomotive?: never; passengerCar?: never; railcar?: never } | ({ locomotive: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Serialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id: string | null,
-	/**  Optional livery name or color scheme. */
-	livery: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer: LengthOverBuffers_Serialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications: TechnicalSpecifications_Serialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number: string | null,
-	/**  Optional series identifier. */
-	series: string | null,
-	/**  Optional depot/location assignment. */
-	depot: string | null,
-	/**  Specific locomotive subtype. */
-	locomotive_type: LocomotiveType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface: DccInterface | null,
-	/**  Optional control type information. */
-	control: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { electricMultipleUnit?: never; freightCar?: never; passengerCar?: never; railcar?: never } | ({ freightCar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Serialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id: string | null,
-	/**  Optional livery name or color scheme. */
-	livery: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer: LengthOverBuffers_Serialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications: TechnicalSpecifications_Serialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number: string | null,
-	/**  Optional freight car type classification. */
-	freight_car_type: FreightCarType | null,
-} }) & { electricMultipleUnit?: never; locomotive?: never; passengerCar?: never; railcar?: never } | ({ passengerCar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Serialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id: string | null,
-	/**  Optional livery name or color scheme. */
-	livery: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer: LengthOverBuffers_Serialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications: TechnicalSpecifications_Serialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number: string | null,
-	/**  Optional series identifier. */
-	series: string | null,
-	/**  Optional passenger car type classification. */
-	passenger_car_type: PassengerCarType | null,
-	/**  Optional service level (e.g., first class, standard). */
-	service_level: ServiceLevel | null,
-} }) & { electricMultipleUnit?: never; freightCar?: never; locomotive?: never; railcar?: never } | ({ railcar: {
-	/**  Identifier for this rolling stock instance. */
-	id: RollingStockId,
-	/**  Railway/company information for this rolling stock (id + display). */
-	railway: RollingStockRailway_Serialize,
-	/**  Optional prototype this rolling stock is linked to. */
-	prototype_id: string | null,
-	/**  Optional livery name or color scheme. */
-	livery: string | null,
-	/**  Optional length over buffers measurement. */
-	length_over_buffer: LengthOverBuffers_Serialize | null,
-	/**  Optional technical specifications summary. */
-	technical_specifications: TechnicalSpecifications_Serialize | null,
-	/**  Optional friendly/display name for the vehicle. */
-	friendly_name: string | null,
-	/**  Series or product code used for this rolling stock instance. */
-	series_code: string,
-	/**  Optional road number assigned to this vehicle. */
-	road_number: string | null,
-	/**  Optional series identifier. */
-	series: string | null,
-	/**  Optional depot/location assignment. */
-	depot: string | null,
-	/**  Specific railcar subtype. */
-	railcar_type: RailcarType,
-	/**  Optional DCC interface configuration. */
-	dcc_interface: DccInterface | null,
-	/**  Optional control type information. */
-	control: Control | null,
-	/**  Marker indicating a placeholder/dummy instance. */
-	is_dummy: boolean,
-} }) & { electricMultipleUnit?: never; freightCar?: never; locomotive?: never; passengerCar?: never };
+	isDummy: boolean,
+};
 
 /**
  *  Model railway scales supported by the application.
@@ -6898,7 +6717,7 @@ export type SimplifiedRailwayModelArgs_Deserialize = {
 	scale: string,
 	epoch: string,
 	powerMethod: string,
-	rollingStocks: SimplifiedRollingStockArgs_Deserialize[],
+	rollingStocks: RollingStockInput_Deserialize[],
 	/**  Additional details, when known. */
 	details?: string | null,
 	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
@@ -6919,34 +6738,12 @@ export type SimplifiedRailwayModelArgs_Serialize = {
 	scale: string,
 	epoch: string,
 	powerMethod: string,
-	rollingStocks: SimplifiedRollingStockArgs_Serialize[],
+	rollingStocks: RollingStockInput_Serialize[],
 	/**  Additional details, when known. */
 	details: string | null,
 	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
 	deliveryDate: string | null,
 	availabilityStatus: AvailabilityStatus | null,
-};
-
-export type SimplifiedRollingStockArgs = SimplifiedRollingStockArgs_Serialize | SimplifiedRollingStockArgs_Deserialize;
-
-export type SimplifiedRollingStockArgs_Deserialize = {
-	railwayCompanyId: string,
-	seriesCode: string,
-	roadNumber?: string | null,
-	subcategory?: string | null,
-	category: string,
-	/**  Characteristics beyond the simplified ones, when they are known. */
-	details?: RollingStockDetails_Deserialize | null,
-};
-
-export type SimplifiedRollingStockArgs_Serialize = {
-	railwayCompanyId: string,
-	seriesCode: string,
-	roadNumber: string | null,
-	subcategory: string | null,
-	category: string,
-	/**  Characteristics beyond the simplified ones, when they are known. */
-	details: RollingStockDetails_Serialize | null,
 };
 
 /**
@@ -7070,49 +6867,6 @@ export type SyncStatusResponse_Serialize = {
 
 /**  The technical specification data for a rolling stock model */
 export type TechnicalSpecifications = TechnicalSpecifications_Serialize | TechnicalSpecifications_Deserialize;
-
-/**  Optional technical specifications for a rolling stock item. */
-export type TechnicalSpecificationsArgs = TechnicalSpecificationsArgs_Serialize | TechnicalSpecificationsArgs_Deserialize;
-
-/**  Optional technical specifications for a rolling stock item. */
-export type TechnicalSpecificationsArgs_Deserialize = {
-	/**  Minimum radius the rolling stock can navigate (must be non-negative when provided). */
-	minimumRadius?: number | null,
-	/**  Coupling details. */
-	coupling?: CouplingArgs_Deserialize | null,
-	/**  Flywheel details (YES / NO / NOT_APPLICABLE). */
-	flywheelFitted?: string | null,
-	/**  Body shell details (PLASTIC / METAL_DIE_CAST). */
-	bodyShell?: string | null,
-	/**  Chassis details (PLASTIC / METAL_DIE_CAST). */
-	chassis?: string | null,
-	/**  Presence of interior lighting (YES / NO / NOT_APPLICABLE). */
-	interiorLights?: string | null,
-	/**  Presence of headlights or other lights (YES / NO / NOT_APPLICABLE). */
-	lights?: string | null,
-	/**  Presence of sprung buffers (YES / NO / NOT_APPLICABLE). */
-	sprungBuffers?: string | null,
-};
-
-/**  Optional technical specifications for a rolling stock item. */
-export type TechnicalSpecificationsArgs_Serialize = {
-	/**  Minimum radius the rolling stock can navigate (must be non-negative when provided). */
-	minimumRadius: number | null,
-	/**  Coupling details. */
-	coupling: CouplingArgs_Serialize | null,
-	/**  Flywheel details (YES / NO / NOT_APPLICABLE). */
-	flywheelFitted: string | null,
-	/**  Body shell details (PLASTIC / METAL_DIE_CAST). */
-	bodyShell: string | null,
-	/**  Chassis details (PLASTIC / METAL_DIE_CAST). */
-	chassis: string | null,
-	/**  Presence of interior lighting (YES / NO / NOT_APPLICABLE). */
-	interiorLights: string | null,
-	/**  Presence of headlights or other lights (YES / NO / NOT_APPLICABLE). */
-	lights: string | null,
-	/**  Presence of sprung buffers (YES / NO / NOT_APPLICABLE). */
-	sprungBuffers: string | null,
-};
 
 /**  The technical specification data for a rolling stock model */
 export type TechnicalSpecifications_Deserialize = {
@@ -7597,16 +7351,6 @@ export type UpdateRailwayModelTextArgs = {
 	lang: Language,
 };
 
-/**  Arguments for changing the category (variant) of a rolling stock unit. */
-export type UpdateRollingStockCategoryArgs = {
-	/**  The parent railway model. */
-	railwayModelId: RailwayModelId,
-	/**  The rolling stock unit to update. */
-	rollingStockId: RollingStockId,
-	/**  The new rolling stock category. */
-	category: RollingStockCategory,
-};
-
 /**
  *  Arguments for updating the control type, DCC interface, and length of a single rolling stock
  *  unit. Only these three fields are updated; all other technical specifications remain unchanged.
@@ -7652,80 +7396,85 @@ export type UpdateRollingStockDccArgs_Serialize = {
 };
 
 /**
- *  Arguments for updating a rolling stock's identification fields (series_code, road_number,
- *  livery, depot) via an in-place inline edit.
+ *  Arguments for updating a rolling stock's identification fields (road_number, depot) via an
+ *  in-place inline edit.
  */
 export type UpdateRollingStockIdentificationArgs = UpdateRollingStockIdentificationArgs_Serialize | UpdateRollingStockIdentificationArgs_Deserialize;
 
 /**
- *  Arguments for updating a rolling stock's identification fields (series_code, road_number,
- *  livery, depot) via an in-place inline edit.
+ *  Arguments for updating a rolling stock's identification fields (road_number, depot) via an
+ *  in-place inline edit.
  */
 export type UpdateRollingStockIdentificationArgs_Deserialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  New series code (required, non-empty). */
-	seriesCode: string,
 	/**  Optional road number; empty string or absent means clear. */
 	roadNumber?: string | null,
-	/**  Optional livery; empty string or absent means clear. */
-	livery?: string | null,
 	/**  Optional depot; empty string or absent means clear. */
 	depot?: string | null,
 };
 
 /**
- *  Arguments for updating a rolling stock's identification fields (series_code, road_number,
- *  livery, depot) via an in-place inline edit.
+ *  Arguments for updating a rolling stock's identification fields (road_number, depot) via an
+ *  in-place inline edit.
  */
 export type UpdateRollingStockIdentificationArgs_Serialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  New series code (required, non-empty). */
-	seriesCode: string,
 	/**  Optional road number; empty string or absent means clear. */
 	roadNumber: string | null,
-	/**  Optional livery; empty string or absent means clear. */
-	livery: string | null,
 	/**  Optional depot; empty string or absent means clear. */
 	depot: string | null,
 };
 
-/**  Arguments for updating the railway company of a rolling stock unit via a badge picker. */
-export type UpdateRollingStockRailwayCompanyArgs = {
+/**
+ *  Arguments for changing which vehicle a rolling stock reproduces: the prototype, the livery,
+ *  and what differs from the prototype. They replace the current values.
+ */
+export type UpdateRollingStockPrototypeArgs = UpdateRollingStockPrototypeArgs_Serialize | UpdateRollingStockPrototypeArgs_Deserialize;
+
+/**
+ *  Arguments for changing which vehicle a rolling stock reproduces: the prototype, the livery,
+ *  and what differs from the prototype. They replace the current values.
+ */
+export type UpdateRollingStockPrototypeArgs_Deserialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  The new railway company id (must exist in the database). */
-	railwayCompanyId: RailwayCompanyId,
-};
-
-/**  Arguments for changing the service level of a rolling stock unit. */
-export type UpdateRollingStockServiceLevelArgs = UpdateRollingStockServiceLevelArgs_Serialize | UpdateRollingStockServiceLevelArgs_Deserialize;
-
-/**  Arguments for changing the service level of a rolling stock unit. */
-export type UpdateRollingStockServiceLevelArgs_Deserialize = {
-	/**  The parent railway model. */
-	railwayModelId: RailwayModelId,
-	/**  The rolling stock unit to update. */
-	rollingStockId: RollingStockId,
-	/**  The new service level; `None` clears the field. */
+	prototypeId: PrototypeId,
+	/**  A livery of the company of the prototype. */
+	liveryId?: LiveryId | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType?: string | null,
+	/**  The service level, when it differs from the prototype. */
 	serviceLevel?: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName?: string | null,
 };
 
-/**  Arguments for changing the service level of a rolling stock unit. */
-export type UpdateRollingStockServiceLevelArgs_Serialize = {
+/**
+ *  Arguments for changing which vehicle a rolling stock reproduces: the prototype, the livery,
+ *  and what differs from the prototype. They replace the current values.
+ */
+export type UpdateRollingStockPrototypeArgs_Serialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  The new service level; `None` clears the field. */
+	prototypeId: PrototypeId,
+	/**  A livery of the company of the prototype. */
+	liveryId: LiveryId | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType: string | null,
+	/**  The service level, when it differs from the prototype. */
 	serviceLevel: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName: string | null,
 };
 
 /**
@@ -7743,13 +7492,8 @@ export type UpdateRollingStockSpecificationsArgs_Deserialize = {
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  Required — must be non-empty. */
-	seriesCode: string,
 	roadNumber?: string | null,
-	livery?: string | null,
 	depot?: string | null,
-	series?: string | null,
-	friendlyName?: string | null,
 	flywheelFitted?: boolean | null,
 	bodyShell?: string | null,
 	chassis?: string | null,
@@ -7776,13 +7520,8 @@ export type UpdateRollingStockSpecificationsArgs_Serialize = {
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	/**  Required — must be non-empty. */
-	seriesCode: string,
 	roadNumber: string | null,
-	livery: string | null,
 	depot: string | null,
-	series: string | null,
-	friendlyName: string | null,
 	flywheelFitted: boolean | null,
 	bodyShell: string | null,
 	chassis: string | null,
@@ -7798,16 +7537,6 @@ export type UpdateRollingStockSpecificationsArgs_Serialize = {
 	isDummy: boolean | null,
 	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
 	minimumRadius: number | null,
-};
-
-/**  Arguments for changing the subcategory (type field) of a rolling stock unit. */
-export type UpdateRollingStockSubcategoryArgs = {
-	/**  The parent railway model. */
-	railwayModelId: RailwayModelId,
-	/**  The rolling stock unit to update. */
-	rollingStockId: RollingStockId,
-	/**  The new subcategory string (e.g. "ELECTRIC_LOCOMOTIVE", "GONDOLA"). */
-	subcategory: string,
 };
 
 export type UpdateSellerPayload = UpdateSellerPayload_Serialize | UpdateSellerPayload_Deserialize;

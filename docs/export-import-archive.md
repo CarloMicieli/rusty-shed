@@ -57,18 +57,18 @@ The normative manifest definition is the JSON Schema file:
 The schema uses JSON Schema Draft 2020-12 and identifies the current format as:
 
 ```json
-"$id": "https://rusty-shed.app/schemas/manifest/v1.json"
+"$id": "https://rusty-shed.app/schemas/manifest/v2.json"
 ```
 
 ### Top-level fields
 
-| Field        | Required | Description                                                      |
-| ------------ | -------- | ---------------------------------------------------------------- |
-| `version`    | Yes      | Manifest format version. The current supported value is `"1.0"`. |
-| `data`       | Yes      | Object containing the exported entity arrays.                    |
-| `$schema`    | No       | Reference to the manifest JSON Schema.                           |
-| `exportedAt` | No       | ISO 8601 date-time when the archive was created.                 |
-| `source`     | No       | Name and version of the application that created the archive.    |
+| Field        | Required | Description                                                   |
+| ------------ | -------- | ------------------------------------------------------------- |
+| `version`    | Yes      | Manifest format version. The supported value is `"2.0"`.      |
+| `data`       | Yes      | Object containing the exported entity arrays.                 |
+| `$schema`    | No       | Reference to the manifest JSON Schema.                        |
+| `exportedAt` | No       | ISO 8601 date-time when the archive was created.              |
+| `source`     | No       | Name and version of the application that created the archive. |
 
 Objects generally reject unknown properties through `additionalProperties: false`. Optional fields must be omitted rather than set to `null`.
 
@@ -76,8 +76,8 @@ Example:
 
 ```json
 {
-  "$schema": "https://rusty-shed.app/schemas/manifest/v1.json",
-  "version": "1.0",
+  "$schema": "https://rusty-shed.app/schemas/manifest/v2.json",
+  "version": "2.0",
   "exportedAt": "2026-11-30T20:38:26.516+01:00",
   "source": "Rusty Shed",
   "data": {
@@ -106,7 +106,9 @@ The relevant entity groups are:
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
 - `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
 - `magazineSeries` and `publications`: magazines, and the books and magazine issues with their cover. A publication the user owns or wants also has a `status` (`OWNED` or `WANTED`), notes and, when owned, the date it was acquired.
-- `prototypes`, `formationCategories`, and `trainFormations`: formation catalogue and composition.
+- `prototypes`: the real vehicles, one for each class and sub-series of a railway company, with their type, service level and localized series, nickname and notes. A rolling stock refers to its prototype with `prototypeId`, and states a type, a service level or a nickname only when they differ from the prototype.
+- `liveries`: the liveries of each railway company, with a localized name. A rolling stock refers to its livery with `liveryId`.
+- `formationCategories` and `trainFormations`: formation categories and composition.
 - `wishlists` and nested `items`: wishlist names and desired models.
 - `decoders`: decoder hardware catalogue records.
 - `digitalRollingStocks`: DCC roster entries linked to owned rolling stock.
@@ -173,6 +175,14 @@ Records that are already present are skipped. Manufacturers and railway companie
 A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status of a publication that is already present is never changed, and its cover is imported only when it has none.
 
 Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.
+
+### Prototypes and liveries
+
+The prototypes and liveries used by the exported models are always included in the archive. A prototype that is already present, by id or by company, class, sub-series and category, and a livery that is already present, by id or by company and code, is skipped and never changed. Changes made to the ones that come with the application, such as a corrected translation, are therefore not carried into an installation that already has them.
+
+### Older archives
+
+Archives with version `1.0` repeated the company, the class and the livery in every rolling stock. They cannot be imported: the import stops with a message that says so.
 
 ### Texts
 

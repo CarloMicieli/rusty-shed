@@ -40,6 +40,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   app_accessories: () => 'Accessories',
   app_train_formations: () => 'Train Formations',
   app_publications: () => 'Publications',
+  app_prototypes: () => 'Prototypes',
   app_settings: () => 'Settings',
   app_debug: () => 'Debug',
   app_version_prefix: () => 'v.',

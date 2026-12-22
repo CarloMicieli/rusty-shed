@@ -525,21 +525,21 @@ mod tests {
         .expect("railway models should insert");
 
         sqlx::query(
-            r#"
-            INSERT INTO rolling_stocks (
-                id,
-                railway_model_id,
-                railway_company_id,
-                category,
-                locomotive_type,
-                series_code
-            )
-            VALUES
-                ('trn:rolling-stock:source:one', 'trn:railway-model:source:one', ?1, 'LOCOMOTIVE', 'ELECTRIC', 'E.001'),
-                ('trn:rolling-stock:source:two', 'trn:railway-model:source:two', ?1, 'LOCOMOTIVE', 'ELECTRIC', 'E.002')
-            "#,
+            "INSERT INTO prototypes (id, railway_company_id, series_code, specification_type)
+             VALUES ('trn:prototype:source', ?1, 'E.001', 'LOCOMOTIVE')",
         )
         .bind(railway_company_id)
+        .execute(&mut *conn)
+        .await
+        .expect("prototype should insert");
+        sqlx::query(
+            r#"
+            INSERT INTO rolling_stocks (id, railway_model_id, prototype_id)
+            VALUES
+                ('trn:rolling-stock:source:one', 'trn:railway-model:source:one', 'trn:prototype:source'),
+                ('trn:rolling-stock:source:two', 'trn:railway-model:source:two', 'trn:prototype:source')
+            "#,
+        )
         .execute(&mut *conn)
         .await
         .expect("rolling stocks should insert");

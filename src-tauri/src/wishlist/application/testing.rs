@@ -135,8 +135,8 @@ pub struct CollectionRepoRef<'a> {
 
 #[async_trait::async_trait]
 impl<'a> CollectionRepository for CollectionRepoRef<'a> {
-    async fn find_view(&mut self) -> Result<CollectionView, DomainError> {
-        self.inner.find_view().await
+    async fn find_view(&mut self, lang: Language) -> Result<CollectionView, DomainError> {
+        self.inner.find_view(lang).await
     }
 
     async fn find_by_id(&mut self, id: &CollectionId) -> Result<Option<Collection>, DomainError> {
@@ -149,8 +149,9 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
 
     async fn find_depot_view(
         &mut self,
+        lang: Language,
     ) -> Result<crate::collecting::domain::DepotView, DomainError> {
-        self.inner.find_depot_view().await
+        self.inner.find_depot_view(lang).await
     }
 
     async fn update_item(&mut self, input: &UpdateCollectionItemInput) -> Result<(), DomainError> {

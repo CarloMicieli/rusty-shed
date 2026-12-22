@@ -1,21 +1,20 @@
+use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
+use crate::catalog::domain::livery::LiveryUowExt;
+use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::PrototypeUowExt;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
-    AvailabilityStatus, Category, DeliveryDate, ElectricMultipleUnitType, Epoch, FreightCarType,
-    LocomotiveType, PassengerCarType, PowerMethod, ProductCode, RailcarType, RollingStockCategory,
-};
-use crate::catalog::domain::railway_model::{
-    LengthOverBuffers, RailwayModel, RailwayModelEvent, RailwayModelId, RailwayModelParams,
-    RailwayModelUowExt, RollingStock, RollingStockDetails, RollingStockParams,
+    AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode,
+    PrototypeSelection, RailwayModel, RailwayModelEvent, RailwayModelId, RailwayModelParams,
+    RailwayModelUowExt, RollingStockInput,
 };
 use crate::catalog::domain::scale::Scale;
-use crate::catalog::domain::{manufacturer::ManufacturerId, railway_company::RailwayCompanyId};
 use crate::core::domain::{Language, domain_error::DomainError};
 use chrono::Utc;
-use serde::Deserialize;
 use serde_json::json;
 
 /// Input for saving (create-or-merge) a simplified railway model.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct SaveRailwayModelInput {
     pub manufacturer_id: String,
     pub product_code: String,
@@ -24,159 +23,10 @@ pub struct SaveRailwayModelInput {
     pub scale: String,
     pub epoch: String,
     pub power_method: String,
-    pub rolling_stocks: Vec<SimplifiedRollingStockInput>,
+    pub rolling_stocks: Vec<RollingStockInput>,
     pub details: Option<String>,
     pub delivery_date: Option<DeliveryDate>,
     pub availability_status: Option<AvailabilityStatus>,
-}
-
-/// Simplified rolling stock input used by the simplified commands.
-#[derive(Debug, Clone, Deserialize)]
-pub struct SimplifiedRollingStockInput {
-    pub railway_company_id: String,
-    pub series_code: String,
-    pub road_number: Option<String>,
-    pub subcategory: Option<String>,
-    pub category: String,
-    /// Characteristics beyond the simplified ones, when they are known.
-    pub details: Option<RollingStockDetails>,
-}
-
-/// Maps a `SimplifiedRollingStockInput` and its resolved `RailwayCompanyId` into
-/// the appropriate `RollingStockParams` variant, returning a `DomainError` for
-/// any invalid field values.
-fn map_simple_rolling_stock(
-    rs: SimplifiedRollingStockInput,
-    company_id: RailwayCompanyId,
-) -> Result<RollingStockParams, DomainError> {
-    let details = rs.details.unwrap_or_default();
-    let length_over_buffers = validate_length(details.length_over_buffers)?;
-    let friendly_name = details.friendly_name.unwrap_or_default();
-
-    match rs.category.parse::<RollingStockCategory>() {
-        Ok(RollingStockCategory::Locomotive) => {
-            let loco_type = rs.subcategory.ok_or_else(|| {
-                DomainError::validation("subcategory required for locomotive".to_string())
-            })?;
-            let loco_type = loco_type
-                .parse::<LocomotiveType>()
-                .map_err(|e| DomainError::validation(e.to_string()))?;
-
-            Ok(RollingStockParams::LocomotiveParams {
-                railway_company_id: company_id,
-                livery: details.livery,
-                length_over_buffers,
-                technical_specifications: details.technical_specifications,
-                friendly_name,
-                series_code: Some(rs.series_code),
-                road_number: rs.road_number.unwrap_or_default(),
-                series: details.series,
-                depot: details.depot,
-                locomotive_type: loco_type,
-                dcc_interface: details.dcc_interface,
-                control: details.control,
-                is_dummy: details.is_dummy,
-            })
-        }
-        Ok(RollingStockCategory::PassengerCar) => {
-            let passenger_car_type = rs
-                .subcategory
-                .as_deref()
-                .and_then(|s| s.parse::<PassengerCarType>().ok());
-            Ok(RollingStockParams::PassengerCarParams {
-                railway_company_id: company_id,
-                livery: details.livery,
-                length_over_buffers,
-                technical_specifications: details.technical_specifications,
-                friendly_name,
-                series_code: Some(rs.series_code),
-                road_number: rs.road_number,
-                series: details.series,
-                passenger_car_type,
-                service_level: details.service_level,
-            })
-        }
-        Ok(RollingStockCategory::FreightCar) => {
-            let freight_car_type = rs
-                .subcategory
-                .as_deref()
-                .and_then(|s| s.parse::<FreightCarType>().ok());
-            Ok(RollingStockParams::FreightCarParams {
-                railway_company_id: company_id,
-                livery: details.livery,
-                length_over_buffers,
-                technical_specifications: details.technical_specifications,
-                friendly_name,
-                series_code: Some(rs.series_code),
-                road_number: rs.road_number,
-                series: details.series,
-                freight_car_type,
-            })
-        }
-        Ok(RollingStockCategory::ElectricMultipleUnit) => {
-            let electric_multiple_unit_type = rs
-                .subcategory
-                .as_deref()
-                .and_then(|s| s.parse::<ElectricMultipleUnitType>().ok())
-                .unwrap_or_default();
-            Ok(RollingStockParams::ElectricMultipleUnitParams {
-                railway_company_id: company_id,
-                livery: details.livery,
-                length_over_buffers,
-                technical_specifications: details.technical_specifications,
-                friendly_name,
-                series_code: Some(rs.series_code),
-                road_number: rs.road_number,
-                series: details.series,
-                depot: details.depot,
-                electric_multiple_unit_type,
-                dcc_interface: details.dcc_interface,
-                control: details.control,
-                is_dummy: details.is_dummy,
-            })
-        }
-        Ok(RollingStockCategory::Railcar) => {
-            let railcar_type = rs
-                .subcategory
-                .as_deref()
-                .and_then(|s| s.parse::<RailcarType>().ok())
-                .unwrap_or_default();
-            Ok(RollingStockParams::RailcarParams {
-                railway_company_id: company_id,
-                livery: details.livery,
-                length_over_buffers,
-                technical_specifications: details.technical_specifications,
-                friendly_name,
-                series_code: Some(rs.series_code),
-                road_number: rs.road_number,
-                series: details.series,
-                depot: details.depot,
-                railcar_type,
-                dcc_interface: details.dcc_interface,
-                control: details.control,
-                is_dummy: details.is_dummy,
-            })
-        }
-        Err(_) => Err(DomainError::validation(
-            "invalid rolling stock category".to_string(),
-        )),
-    }
-}
-
-/// Checks a length received from outside the domain, where its invariants may not hold.
-fn validate_length(
-    length: Option<LengthOverBuffers>,
-) -> Result<Option<LengthOverBuffers>, DomainError> {
-    length
-        .filter(|length| length.inches.is_some() || length.millimeters.is_some())
-        .map(|length| {
-            LengthOverBuffers::new(
-                length.inches.map(|value| value.quantity()),
-                length.millimeters.map(|value| value.quantity()),
-            )
-        })
-        .transpose()
-        .map_err(|e| DomainError::validation(e.to_string()))
 }
 
 /// Use case that saves or merges a simplified railway model into the catalog.
@@ -193,10 +43,8 @@ impl SaveRailwayModel {
         input: SaveRailwayModelInput,
     ) -> Result<RailwayModelId, DomainError>
     where
-        U: RailwayModelUowExt + Send,
+        U: RailwayModelUowExt + PrototypeUowExt + LiveryUowExt + Send,
     {
-        let mut repo = unit_of_work.railway_model_repository();
-
         // Basic validation / parsing
         let manufacturer_id = ManufacturerId::try_from(&input.manufacturer_id)
             .map_err(|e| DomainError::validation(e.to_string()))?;
@@ -223,7 +71,8 @@ impl SaveRailwayModel {
             .map_err(|e| DomainError::validation(e.to_string()))?;
 
         // Try to find an existing aggregate
-        let existing = repo
+        let existing = unit_of_work
+            .railway_model_repository()
             .find_by_id(&railway_model_id, Language::English)
             .await?;
 
@@ -292,52 +141,40 @@ impl SaveRailwayModel {
             }
 
             // Append rolling stocks (but skip duplicates)
-            for rs in input.rolling_stocks.into_iter() {
-                let company_id = RailwayCompanyId::try_from(&rs.railway_company_id)
-                    .map_err(|e| DomainError::validation(e.to_string()))?;
-
-                // Check if a rolling stock with the same series_code, road_number, and railway_id already exists
-                let already_exists = aggregate.rolling_stocks.iter().any(|existing_rs| {
-                    // Get series_code from existing rolling stock
-                    let existing_series_code = match existing_rs {
-                        RollingStock::ElectricMultipleUnit { series_code, .. } => {
-                            series_code.as_str()
-                        }
-                        RollingStock::Locomotive { series_code, .. } => series_code.as_str(),
-                        RollingStock::FreightCar { series_code, .. } => series_code.as_str(),
-                        RollingStock::PassengerCar { series_code, .. } => series_code.as_str(),
-                        RollingStock::Railcar { series_code, .. } => series_code.as_str(),
-                    };
-
-                    existing_series_code == rs.series_code
-                        && existing_rs.road_number() == rs.road_number.as_deref()
-                        && existing_rs.railway_id() == &company_id
-                });
-
-                if already_exists {
-                    // Skip this rolling stock as it's already in the catalog
+            for rolling_stock in input.rolling_stocks {
+                // Looked up first, not to create the prototype of a duplicate
+                if let PrototypeSelection::Described(description) = &rolling_stock.prototype
+                    && aggregate.rolling_stocks.iter().any(|existing| {
+                        description.describes(existing)
+                            && existing.road_number == rolling_stock.road_number
+                    })
+                {
                     continue;
                 }
 
-                let params = map_simple_rolling_stock(rs, company_id)?;
-                aggregate.add_rolling_stock(params);
+                let rolling_stock = resolve_rolling_stock(unit_of_work, rolling_stock).await?;
+                let already_exists = aggregate.rolling_stocks.iter().any(|existing| {
+                    existing.prototype.id == rolling_stock.prototype.id
+                        && existing.road_number == rolling_stock.road_number
+                });
+                if !already_exists {
+                    aggregate.add_rolling_stock(rolling_stock);
+                }
             }
 
             // Persist
-            repo.save(&mut aggregate).await?;
+            unit_of_work
+                .railway_model_repository()
+                .save(&mut aggregate)
+                .await?;
 
             Ok(railway_model_id)
         } else {
             // Create new aggregate (reuse AddRailwayModel style)
-            let rolling_stocks = input
-                .rolling_stocks
-                .into_iter()
-                .map(|rs| {
-                    let company_id = RailwayCompanyId::try_from(&rs.railway_company_id)
-                        .map_err(|e| DomainError::validation(e.to_string()))?;
-                    map_simple_rolling_stock(rs, company_id)
-                })
-                .collect::<Result<Vec<RollingStockParams>, DomainError>>()?;
+            let mut rolling_stocks = Vec::with_capacity(input.rolling_stocks.len());
+            for rolling_stock in input.rolling_stocks {
+                rolling_stocks.push(resolve_rolling_stock(unit_of_work, rolling_stock).await?);
+            }
 
             let railway_model_params = RailwayModelParams {
                 manufacturer_id: manufacturer_id.clone(),
@@ -387,7 +224,11 @@ impl SaveRailwayModel {
 
             aggregate.push_event(created_event);
 
-            repo.save(&mut aggregate).await.map(|_| railway_model_id)
+            unit_of_work
+                .railway_model_repository()
+                .save(&mut aggregate)
+                .await
+                .map(|_| railway_model_id)
         }
     }
 }
@@ -396,14 +237,13 @@ impl SaveRailwayModel {
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::manufacturer::ManufacturerId;
+    use crate::catalog::domain::livery::MockLiveryRepository;
+    use crate::catalog::domain::prototype::{MockPrototypeRepository, Prototype};
     use crate::catalog::domain::railway_company::RailwayCompanyId;
     use crate::catalog::domain::railway_model::{
-        Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
-        RailwayModelEvent, RollingStock, RollingStockId, RollingStockParams,
+        MockRailwayModelRepository, PrototypeDescription, RollingStock, RollingStockCategory,
     };
-    use crate::catalog::domain::scale::Scale;
-    // chrono::NaiveDate not used in these tests
+    use crate::core::domain::identifiers::Identifier;
 
     fn base_input() -> SaveRailwayModelInput {
         SaveRailwayModelInput {
@@ -421,271 +261,143 @@ mod tests {
         }
     }
 
-    fn existing_model_with(
-        rolling_stocks: Vec<RollingStock>,
-        description: &str,
-        epoch: &str,
-    ) -> RailwayModel {
-        let manufacturer = ManufacturerId::try_from("trn:manufacturer:acme").unwrap();
-        let product = ProductCode::try_from("P100").unwrap();
-        let existing_id =
-            crate::catalog::domain::railway_model::RailwayModelId::new(&manufacturer, "P100")
-                .unwrap();
+    fn e656() -> Prototype {
+        Prototype::for_test("fs-e656", RollingStockCategory::Locomotive, "E.656")
+    }
 
+    fn rolling_stock(series_code: &str, road_number: &str) -> RollingStockInput {
+        RollingStockInput {
+            prototype: PrototypeSelection::Described(PrototypeDescription {
+                railway_company_id: RailwayCompanyId::new_from_parts(&["fs"]),
+                category: RollingStockCategory::Locomotive,
+                series_code: series_code.to_string(),
+                series: None,
+                language: Language::Italian,
+            }),
+            livery: None,
+            rolling_stock_type: None,
+            service_level: None,
+            friendly_name: None,
+            road_number: Some(road_number.to_string()),
+            depot: None,
+            is_dummy: false,
+            control: None,
+            dcc_interface: None,
+            length_over_buffers: None,
+            technical_specifications: None,
+        }
+    }
+
+    /// The model of [`base_input`], with one E.656.
+    fn existing_model() -> RailwayModel {
+        let manufacturer_id = ManufacturerId::new_from_parts(&["acme"]);
+        let mut locomotive = RollingStock::new(&e656());
+        locomotive.road_number = Some("E.656.001".to_string());
         RailwayModel {
-            id: existing_id,
-            manufacturer_id: manufacturer,
-            product_code: product,
+            id: RailwayModelId::new(&manufacturer_id, "P100").expect("valid id"),
+            manufacturer_id,
+            product_code: ProductCode::try_from("P100").expect("valid code"),
             description: LocalizedField {
                 lang: Language::English,
-                value: description.to_string(),
+                value: "Old".to_string(),
             },
             details: None,
             power_method: PowerMethod::DC,
             scale: Scale::H0,
-            epoch: epoch.into(),
+            epoch: "III".into(),
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
-            rolling_stocks,
+            rolling_stocks: vec![locomotive],
             pending_events: Vec::new(),
         }
     }
 
+    /// Finds the given model first, and then expects one that satisfies the condition.
+    fn uow(
+        existing: Option<RailwayModel>,
+        expected: impl Fn(&RailwayModel) -> bool + Send + 'static,
+    ) -> FakeUow {
+        let mut find = MockRailwayModelRepository::new();
+        find.expect_find_by_id()
+            .times(1)
+            .returning(move |_, _| Ok(existing.clone()));
+        let mut save = MockRailwayModelRepository::new();
+        save.expect_save()
+            .withf(move |model| expected(model))
+            .times(1)
+            .returning(|_| Ok(()));
+        let mut prototypes = MockPrototypeRepository::new();
+        prototypes
+            .expect_find_by_company()
+            .returning(|_| Ok(vec![e656()]));
+        FakeUow::default()
+            .and_railway_models(find)
+            .and_railway_models(save)
+            .and_prototypes(prototypes)
+            .and_liveries(MockLiveryRepository::new())
+    }
+
     #[tokio::test]
     async fn it_creates_new_railway_model_when_missing() {
-        let mut mock = MockRailwayModelRepository::new();
-        mock.expect_find_by_id().times(1).returning(|_, _| Ok(None));
-        mock.expect_save().times(1).returning(|_| Ok(()));
-
-        let mut uow = FakeUow::with_railway_models_repo(mock);
-
-        let input = base_input();
+        let mut input = base_input();
+        input.rolling_stocks = vec![rolling_stock("E 656", "1")];
+        let mut uow = uow(None, |model| {
+            matches!(
+                model.pending_events.as_slice(),
+                [RailwayModelEvent::RailwayModelCreated { params, .. }]
+                    if params.rolling_stocks.len() == 1
+                        && params.rolling_stocks[0].prototype.id == e656().id
+            )
+        });
 
         let id = SaveRailwayModel::execute(&mut uow, input)
             .await
             .expect("should create railway model");
 
-        // Basic sanity: id contains manufacturer namespace
         assert!(id.to_string().contains("acme"));
     }
 
     #[tokio::test]
     async fn it_updates_existing_railway_model_and_appends_rolling_stock() {
-        let mut mock = MockRailwayModelRepository::new();
+        let mut input = base_input();
+        input.rolling_stocks = vec![rolling_stock("E.656", "E.656.002")];
+        let mut uow = uow(Some(existing_model()), |model| {
+            model.description.value == "A test model" && model.rolling_stocks.len() == 2
+        });
 
-        // build an existing minimal aggregate
-        let existing = existing_model_with(vec![], "Old desc", "III");
-        let existing_id = existing.id.clone();
-
-        mock.expect_find_by_id()
-            .times(1)
-            .returning(move |_, _| Ok(Some(existing.clone())));
-        mock.expect_save().times(1).returning(|_| Ok(()));
-
-        let mut uow = FakeUow::with_railway_models_repo(mock);
-
-        let input = SaveRailwayModelInput {
-            manufacturer_id: "trn:manufacturer:acme".to_string(),
-            product_code: "P100".to_string(),
-            description: "New desc".to_string(),
-            category: "Locomotives".to_string(),
-            scale: "H0".to_string(),
-            epoch: "IV".to_string(),
-            power_method: "DC".to_string(),
-            rolling_stocks: vec![SimplifiedRollingStockInput {
-                railway_company_id: "trn:railway-company:rc1".to_string(),
-                series_code: "S1".to_string(),
-                road_number: Some("100".to_string()),
-                subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
-                category: "Locomotive".to_string(),
-                details: None,
-            }],
-            details: None,
-            delivery_date: None,
-            availability_status: None,
-        };
-
-        let id = SaveRailwayModel::execute(&mut uow, input)
+        SaveRailwayModel::execute(&mut uow, input)
             .await
             .expect("should update railway model");
-
-        assert_eq!(id, existing_id);
-    }
-
-    #[test]
-    fn map_simple_rolling_stock_requires_locomotive_subcategory() {
-        let company_id =
-            RailwayCompanyId::try_from("trn:railway-company:rc1").expect("company id should parse");
-        let input = SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "E464".to_string(),
-            road_number: Some("001".to_string()),
-            subcategory: None,
-            category: "Locomotive".to_string(),
-            details: None,
-        };
-
-        let result = map_simple_rolling_stock(input, company_id);
-        assert!(matches!(result, Err(DomainError::Validation { .. })));
-    }
-
-    #[test]
-    fn map_simple_rolling_stock_maps_passenger_car_without_subcategory() {
-        let company_id =
-            RailwayCompanyId::try_from("trn:railway-company:rc1").expect("company id should parse");
-        let input = SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "UIC-Z".to_string(),
-            road_number: Some("50 83".to_string()),
-            subcategory: None,
-            category: "PASSENGER_CAR".to_string(),
-            details: None,
-        };
-
-        let mapped = map_simple_rolling_stock(input, company_id).expect("mapping should succeed");
-        match mapped {
-            RollingStockParams::PassengerCarParams {
-                passenger_car_type, ..
-            } => assert!(passenger_car_type.is_none()),
-            _ => panic!("expected passenger car params"),
-        }
-    }
-
-    #[test]
-    fn map_simple_rolling_stock_maps_emu_and_railcar_defaults() {
-        let company_id =
-            RailwayCompanyId::try_from("trn:railway-company:rc1").expect("company id should parse");
-
-        let emu = SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "ETR".to_string(),
-            road_number: None,
-            subcategory: Some("NOT_A_REAL_EMU_TYPE".to_string()),
-            category: "ELECTRIC_MULTIPLE_UNIT".to_string(),
-            details: None,
-        };
-        let railcar = SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "ALn".to_string(),
-            road_number: None,
-            subcategory: Some("NOT_A_REAL_RAILCAR_TYPE".to_string()),
-            category: "RAILCAR".to_string(),
-            details: None,
-        };
-
-        let emu_mapped =
-            map_simple_rolling_stock(emu, company_id.clone()).expect("emu mapping should succeed");
-        let railcar_mapped =
-            map_simple_rolling_stock(railcar, company_id).expect("railcar mapping should succeed");
-
-        assert!(matches!(
-            emu_mapped,
-            RollingStockParams::ElectricMultipleUnitParams { .. }
-        ));
-        assert!(matches!(
-            railcar_mapped,
-            RollingStockParams::RailcarParams { .. }
-        ));
-    }
-
-    #[test]
-    fn map_simple_rolling_stock_rejects_invalid_category() {
-        let company_id =
-            RailwayCompanyId::try_from("trn:railway-company:rc1").expect("company id should parse");
-        let input = SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "X".to_string(),
-            road_number: None,
-            subcategory: None,
-            category: "UnknownCategory".to_string(),
-            details: None,
-        };
-
-        let result = map_simple_rolling_stock(input, company_id);
-        assert!(matches!(result, Err(DomainError::Validation { .. })));
     }
 
     #[tokio::test]
     async fn it_skips_duplicate_rolling_stock_when_merging_existing_model() {
-        let mut mock = MockRailwayModelRepository::new();
-
-        let duplicate = RollingStock::Locomotive {
-            id: RollingStockId::default(),
-            railway_id: RailwayCompanyId::try_from("trn:railway-company:rc1").unwrap(),
-            livery: None,
-            length_over_buffer: None,
-            technical_specifications: None,
-            friendly_name: None,
-            series_code: "S1".to_string(),
-            road_number: Some("100".to_string()),
-            series: None,
-            depot: None,
-            locomotive_type: crate::catalog::domain::railway_model::LocomotiveType::SteamLocomotive,
-            dcc_interface: None,
-            control: None,
-            is_dummy: false,
-        };
-
-        let existing = existing_model_with(vec![duplicate], "A test model", "IV");
-        let existing_id = existing.id.clone();
-
-        mock.expect_find_by_id()
-            .times(1)
-            .returning(move |_, _| Ok(Some(existing.clone())));
-        mock.expect_save().times(1).returning(|aggregate| {
-            assert_eq!(aggregate.pending_events.len(), 1);
-            assert!(matches!(
-                aggregate.pending_events.first(),
-                Some(RailwayModelEvent::RailwayModelUpdated { .. })
-            ));
-            assert!(
-                aggregate
-                    .pending_events
-                    .iter()
-                    .all(|event| !matches!(event, RailwayModelEvent::RollingStockAdded { .. }))
-            );
-            Ok(())
+        let mut input = base_input();
+        input.rolling_stocks = vec![rolling_stock("e656", "E.656.001")];
+        let mut uow = uow(Some(existing_model()), |model| {
+            model.rolling_stocks.len() == 1
         });
 
-        let mut uow = FakeUow::with_railway_models_repo(mock);
-        let mut input = base_input();
-        input.rolling_stocks = vec![SimplifiedRollingStockInput {
-            railway_company_id: "trn:railway-company:rc1".to_string(),
-            series_code: "S1".to_string(),
-            road_number: Some("100".to_string()),
-            subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
-            category: "Locomotive".to_string(),
-            details: None,
-        }];
-
-        let id = SaveRailwayModel::execute(&mut uow, input)
+        SaveRailwayModel::execute(&mut uow, input)
             .await
-            .expect("merge should succeed");
-
-        assert_eq!(id, existing_id);
+            .expect("should update railway model");
     }
 
     #[tokio::test]
-    async fn it_rejects_invalid_nested_railway_company_before_save() {
-        let mut mock = MockRailwayModelRepository::new();
-        let existing = existing_model_with(vec![], "Old desc", "III");
-
-        mock.expect_find_by_id()
-            .times(1)
-            .returning(move |_, _| Ok(Some(existing.clone())));
-        mock.expect_save().times(0);
-
-        let mut uow = FakeUow::with_railway_models_repo(mock);
+    async fn it_rejects_an_invalid_railway_company() {
         let mut input = base_input();
-        input.rolling_stocks = vec![SimplifiedRollingStockInput {
-            railway_company_id: "invalid-company-id".to_string(),
-            series_code: "S1".to_string(),
-            road_number: Some("100".to_string()),
-            subcategory: Some("STEAM_LOCOMOTIVE".to_string()),
-            category: "Locomotive".to_string(),
-            details: None,
-        }];
+        let mut invalid = rolling_stock("E.656", "1");
+        if let PrototypeSelection::Described(description) = &mut invalid.prototype {
+            description.railway_company_id =
+                RailwayCompanyId::from_string_unchecked("invalid".to_string());
+        }
+        input.rolling_stocks = vec![invalid];
+        let mut uow = FakeUow::with_railway_models_repo({
+            let mut find = MockRailwayModelRepository::new();
+            find.expect_find_by_id().returning(|_, _| Ok(None));
+            find
+        });
 
         let result = SaveRailwayModel::execute(&mut uow, input).await;
 

@@ -5,9 +5,7 @@ const commandMocks = vi.hoisted(() => ({
   updateRollingStockIdentification: vi.fn(),
   updateRollingStockDcc: vi.fn(),
   updateRollingStockSpecifications: vi.fn(),
-  updateRollingStockCategory: vi.fn(),
-  updateRollingStockSubcategory: vi.fn(),
-  updateRollingStockServiceLevel: vi.fn(),
+  updateRollingStockPrototype: vi.fn(),
   deleteRollingStock: vi.fn()
 }));
 
@@ -62,6 +60,29 @@ function makeRollingStock(): RollingStock {
   };
 }
 
+function makeView(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'unit-1',
+    category: 'LOCOMOTIVE',
+    railway: { railwayCompanyId: 'trn:railway-company:fs', display: 'FS', countryCode: 'IT' },
+    prototypeId: 'trn:prototype:fs-e656',
+    seriesCode: 'E.656',
+    series: null,
+    liveryId: null,
+    livery: null,
+    rollingStockType: 'ELECTRIC_LOCOMOTIVE',
+    serviceLevel: null,
+    friendlyName: 'Caimano',
+    ownValues: { rollingStockType: null, serviceLevel: null, friendlyName: null },
+    roadNumber: '001',
+    depot: 'Milano',
+    dccInterface: 'NEM_652',
+    control: 'DCC_READY',
+    isDummy: false,
+    ...overrides
+  };
+}
+
 describe('useRollingStockEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -70,34 +91,14 @@ describe('useRollingStockEditor', () => {
   it('loads and caches a matching locomotive form, including technical specifications', async () => {
     commandMocks.getRailwayModelById.mockResolvedValue({
       rollingStock: [
-        {
-          locomotive: {
-            id: 'unit-1',
-            series_code: 'E656',
-            series: 'E656',
-            road_number: '001',
-            friendly_name: 'Caimano',
-            livery: 'Green',
-            depot: 'Milano',
-            is_dummy: false,
-            dcc_interface: 'NEM652',
-            control: 'DCC',
-            locomotive_type: 'ELECTRIC',
-            technical_specifications: {
-              flywheel_fitted: 'YES',
-              sprung_buffers: 'NO',
-              body_shell: 'Die cast',
-              chassis: 'Metal',
-              interior_lights: 'NONE',
-              lights: 'Directional',
-              coupling: {
-                socket: 'NEM652',
-                close_couplers: 'YES',
-                digital_shunting: 'NO'
-              }
-            }
+        makeView({
+          technicalSpecifications: {
+            flywheel_fitted: 'YES',
+            sprung_buffers: 'NO',
+            body_shell: 'METAL_DIE_CAST',
+            coupling: { socket: 'NEM_652', close_couplers: 'YES', digital_shunting: 'NO' }
           }
-        }
+        })
       ]
     });
 
@@ -110,7 +111,7 @@ describe('useRollingStockEditor', () => {
     expect(commandMocks.getRailwayModelById).toHaveBeenCalledTimes(1);
     expect(editor.formState.get('unit-1')).toMatchObject({
       category: 'LOCOMOTIVE',
-      subcategory: 'ELECTRIC',
+      subcategory: 'ELECTRIC_LOCOMOTIVE',
       flywheelFitted: true,
       sprungBuffers: false,
       closeCouplers: true,
@@ -122,25 +123,13 @@ describe('useRollingStockEditor', () => {
   it('maps passenger car specific fields including service level', async () => {
     commandMocks.getRailwayModelById.mockResolvedValue({
       rollingStock: [
-        {
-          passengerCar: {
-            id: 'unit-passenger',
-            series_code: 'UIC-X',
-            series: null,
-            road_number: null,
-            friendly_name: null,
-            livery: null,
-            technical_specifications: {
-              coupling: {
-                socket: 'NEM',
-                close_couplers: null,
-                digital_shunting: null
-              }
-            },
-            passenger_car_type: 'COACH',
-            service_level: 'FIRST_CLASS'
-          }
-        }
+        makeView({
+          id: 'unit-passenger',
+          category: 'PASSENGER_CAR',
+          rollingStockType: 'OPEN_COACH',
+          serviceLevel: 'FIRST',
+          technicalSpecifications: { coupling: { socket: 'NEM_362', close_couplers: null } }
+        })
       ]
     });
 
@@ -149,8 +138,8 @@ describe('useRollingStockEditor', () => {
 
     expect(editor.formState.get('unit-passenger')).toMatchObject({
       category: 'PASSENGER_CAR',
-      subcategory: 'COACH',
-      serviceLevel: 'FIRST_CLASS',
+      subcategory: 'OPEN_COACH',
+      serviceLevel: 'FIRST',
       closeCouplers: null,
       digitalShunting: null
     });
@@ -164,14 +153,14 @@ describe('useRollingStockEditor', () => {
 
     await editor.loadSpec('missing-1');
     expect(editor.formState.get('missing-1')).toMatchObject({
-      seriesCode: '',
+      prototypeId: '',
       roadNumber: '',
       category: null
     });
 
     await editor.reloadSpec('missing-1');
     expect(editor.formState.get('missing-1')).toMatchObject({
-      seriesCode: '',
+      prototypeId: '',
       roadNumber: '',
       category: null
     });
@@ -184,7 +173,7 @@ describe('useRollingStockEditor', () => {
     await editor.loadSpec('unit-1');
 
     expect(editor.specLoaded.has('unit-1')).toBe(true);
-    expect(editor.formState.get('unit-1')).toMatchObject({ seriesCode: '', category: null });
+    expect(editor.formState.get('unit-1')).toMatchObject({ prototypeId: '', category: null });
   });
 
   it('updates identification fields and refreshes the model', async () => {
@@ -197,14 +186,11 @@ describe('useRollingStockEditor', () => {
     expect(commandMocks.updateRollingStockIdentification).toHaveBeenCalledWith({
       railwayModelId: 'model-1',
       rollingStockId: 'unit-1',
-      seriesCode: 'E656',
       roadNumber: '002',
-      livery: 'Green',
       depot: 'Milano'
     });
     expect(editor.formState.get('unit-1')).toMatchObject({
       roadNumber: '002',
-      livery: 'Green',
       depot: 'Milano'
     });
     expect(onModelUpdated).toHaveBeenCalledTimes(1);
@@ -258,24 +244,7 @@ describe('useRollingStockEditor', () => {
 
   it('saves arbitrary specification field and refreshes model', async () => {
     commandMocks.getRailwayModelById.mockResolvedValueOnce({
-      rollingStock: [
-        {
-          locomotive: {
-            id: 'unit-1',
-            series_code: 'E656',
-            series: 'E656',
-            road_number: '001',
-            friendly_name: null,
-            livery: null,
-            depot: null,
-            is_dummy: false,
-            dcc_interface: null,
-            control: null,
-            locomotive_type: 'ELECTRIC',
-            technical_specifications: { minimum_radius: '420.5' }
-          }
-        }
-      ]
+      rollingStock: [makeView({ technicalSpecifications: { minimum_radius: '420.5' } })]
     });
     commandMocks.updateRollingStockSpecifications.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn();
@@ -302,48 +271,40 @@ describe('useRollingStockEditor', () => {
     expect(commandMocks.updateRollingStockSpecifications).not.toHaveBeenCalled();
   });
 
-  it('resets subcategory and service level when a category changes', async () => {
-    vi.useFakeTimers();
-    commandMocks.updateRollingStockCategory.mockResolvedValue(undefined);
-    const editor = useRollingStockEditor(makeModel, vi.fn());
-    await editor.loadSpec('unit-1');
-
-    await editor.saveCategory('unit-1', 'FREIGHT_CAR');
-
-    expect(editor.formState.get('unit-1')).toMatchObject({
-      category: 'FREIGHT_CAR',
-      subcategory: null,
-      serviceLevel: null,
-      subcategoryFlashed: true
-    });
-    vi.advanceTimersByTime(800);
-    expect(editor.formState.get('unit-1')?.subcategoryFlashed).toBe(false);
-  });
-
-  it('updates subcategory and service level independently', async () => {
-    commandMocks.updateRollingStockSubcategory.mockResolvedValue(undefined);
-    commandMocks.updateRollingStockServiceLevel.mockResolvedValue(undefined);
+  it('keeps the other values of the vehicle when one differs from the prototype', async () => {
+    const own = { rollingStockType: null, serviceLevel: null, friendlyName: 'Pirata' };
+    commandMocks.getRailwayModelById
+      .mockResolvedValueOnce({ rollingStock: [makeView({ liveryId: 'green', ownValues: own })] })
+      .mockResolvedValueOnce({ rollingStock: [makeView({ liveryId: 'red', ownValues: own })] });
+    commandMocks.updateRollingStockPrototype.mockResolvedValue(null);
     const onModelUpdated = vi.fn();
     const editor = useRollingStockEditor(makeModel, onModelUpdated);
     await editor.loadSpec('unit-1');
 
-    await editor.saveSubcategory('unit-1', 'PASSENGER');
-    await editor.saveServiceLevel('unit-1', null);
+    await editor.savePrototypeChanges('unit-1', { liveryId: 'red' });
 
-    expect(editor.formState.get('unit-1')).toMatchObject({
-      subcategory: 'PASSENGER',
-      serviceLevel: null
-    });
-    expect(commandMocks.updateRollingStockSubcategory).toHaveBeenCalledWith({
+    expect(commandMocks.updateRollingStockPrototype).toHaveBeenCalledWith({
       railwayModelId: 'model-1',
       rollingStockId: 'unit-1',
-      subcategory: 'PASSENGER'
+      prototypeId: 'trn:prototype:fs-e656',
+      liveryId: 'red',
+      rollingStockType: null,
+      serviceLevel: null,
+      friendlyName: 'Pirata'
     });
-    expect(commandMocks.updateRollingStockServiceLevel).toHaveBeenCalledWith({
-      railwayModelId: 'model-1',
-      rollingStockId: 'unit-1',
-      serviceLevel: null
-    });
+    // What is shown comes from the backend, which knows what the prototype has
+    expect(editor.formState.get('unit-1')?.liveryId).toBe('red');
+    expect(onModelUpdated).toHaveBeenCalledOnce();
+  });
+
+  it('does not change the prototype of a vehicle that could not be loaded', async () => {
+    commandMocks.getRailwayModelById.mockResolvedValue(null);
+    const editor = useRollingStockEditor(makeModel, vi.fn());
+    await editor.loadSpec('unit-1');
+
+    await editor.savePrototypeChanges('unit-1', { rollingStockType: 'STEAM_LOCOMOTIVE' });
+
+    expect(commandMocks.updateRollingStockPrototype).not.toHaveBeenCalled();
   });
 
   it('deletes a unit and refreshes the model', async () => {

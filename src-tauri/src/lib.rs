@@ -28,7 +28,9 @@ use crate::budget::interface::command_handlers as budget_command_handlers;
 use crate::catalog::domain::catalogue::CatalogueLookupError;
 use crate::catalog::interface::catalogue as catalogue_command_handlers;
 use crate::catalog::interface::command_handlers as catalog_command_handlers;
+use crate::catalog::interface::liveries as liveries_command_handlers;
 use crate::catalog::interface::manufacturers as manufacturers_command_handlers;
+use crate::catalog::interface::prototypes as prototypes_command_handlers;
 use crate::catalog::interface::railway_companies as railway_companies_command_handlers;
 use crate::cloud_backup::commands as cloud_backup_command_handlers;
 use crate::cloud_backup::infrastructure::start_connectivity_monitor;
@@ -173,6 +175,14 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             manufacturers_command_handlers::delete_manufacturer,
             manufacturers_command_handlers::merge_manufacturers,
             catalog_command_handlers::get_railway_model_by_id,
+            prototypes_command_handlers::get_prototypes,
+            prototypes_command_handlers::create_prototype,
+            prototypes_command_handlers::update_prototype,
+            prototypes_command_handlers::delete_prototype,
+            liveries_command_handlers::get_liveries,
+            liveries_command_handlers::create_livery,
+            liveries_command_handlers::update_livery,
+            liveries_command_handlers::delete_livery,
             railway_companies_command_handlers::get_railway_companies,
             railway_companies_command_handlers::get_railway_company_by_id,
             catalogue_command_handlers::lookup_catalogue_model,
@@ -181,10 +191,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::update_rolling_stock_identification,
             catalog_command_handlers::update_railway_model_classification,
             catalog_command_handlers::update_railway_model_delivery_date,
-            catalog_command_handlers::update_rolling_stock_railway_company,
-            catalog_command_handlers::update_rolling_stock_category,
-            catalog_command_handlers::update_rolling_stock_subcategory,
-            catalog_command_handlers::update_rolling_stock_service_level,
+            catalog_command_handlers::update_rolling_stock_prototype,
             catalog_command_handlers::update_rolling_stock_dcc,
             catalog_command_handlers::update_rolling_stock_specifications,
             catalog_command_handlers::get_railway_model_translations,
@@ -326,8 +333,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             trains_command_handlers::reorder_formation_elements,
             trains_command_handlers::assign_rolling_stock_to_element,
             trains_command_handlers::set_traction_override,
-            trains_command_handlers::get_prototypes,
-            trains_command_handlers::create_custom_prototype,
             trains_command_handlers::get_formation_categories,
             trains_command_handlers::create_formation_category
         ])

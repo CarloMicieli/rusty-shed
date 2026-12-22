@@ -1,6 +1,6 @@
 {
-  "$schema": "https://rusty-shed.app/schemas/manifest/v1.json",
-  "version": "1.0",
+  "$schema": "https://rusty-shed.app/schemas/manifest/v2.json",
+  "version": "2.0",
   "exportedAt": "2026-02-05T10:00:00Z",
   "source": "Test Fixture Generator v1.0",
   "data": {
@@ -62,13 +62,10 @@
         "rollingStocks": [
           {
             "id": "trn:rolling-stock:rs-rm001-001",
-            "railwayCompanyId": "trn:railway-company:deutsche-bahn",
-            "seriesCode": "ICE 3",
+            "prototypeId": "trn:prototype:deutsche-bahn-ice-3",
+            "liveryId": "trn:livery:deutsche-bahn-ice",
             "roadNumber": "403 573-0",
-            "series": "BR 403",
             "depot": "DB Fernverkehr",
-            "electricMultipleUnitType": "TRAIN_SET",
-            "serviceLevel": "FIRST_SECOND",
             "lengthInches": 11.46,
             "lengthMillimeters": 291,
             "technicalMinimumRadiusMm": 360,
@@ -105,10 +102,8 @@
         "rollingStocks": [
           {
             "id": "trn:rolling-stock:rs-rm002-001",
-            "railwayCompanyId": "trn:railway-company:obb",
-            "seriesCode": "1116",
+            "prototypeId": "trn:prototype:obb-1116",
             "roadNumber": "1116 141-5",
-            "locomotiveType": "ELECTRIC_LOCOMOTIVE",
             "lengthInches": 8.39,
             "lengthMillimeters": 213,
             "technicalMinimumRadiusMm": 358,
@@ -116,6 +111,39 @@
             "isDummy": false
           }
         ]
+      }
+    ],
+    "prototypes": [
+      {
+        "id": "trn:prototype:deutsche-bahn-ice-3",
+        "railwayCompanyId": "trn:railway-company:deutsche-bahn",
+        "seriesCode": "ICE 3",
+        "variantCode": "403",
+        "seriesLabel": { "de": "BR 403" },
+        "specificationType": "ELECTRIC_MULTIPLE_UNIT",
+        "electricMultipleUnitType": "TRAIN_SET",
+        "serviceLevel": "FIRST_SECOND",
+        "isMotorized": true,
+        "isCustom": false
+      },
+      {
+        "id": "trn:prototype:obb-1116",
+        "railwayCompanyId": "trn:railway-company:obb",
+        "seriesCode": "1116",
+        "friendlyName": { "de": "Taurus" },
+        "specificationType": "LOCOMOTIVE",
+        "locomotiveType": "ELECTRIC_LOCOMOTIVE",
+        "isMotorized": true,
+        "isCustom": false
+      }
+    ],
+    "liveries": [
+      {
+        "id": "trn:livery:deutsche-bahn-ice",
+        "railwayCompanyId": "trn:railway-company:deutsche-bahn",
+        "code": "ICE",
+        "name": { "en": "ICE white with red stripe", "de": "ICE-Weiß mit rotem Streifen" },
+        "isCustom": false
       }
     ],
     "collectionItems": [

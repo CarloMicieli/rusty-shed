@@ -1,9 +1,11 @@
+import type { OwnValues, RollingStockCategory, ServiceLevel } from '$lib/bindings';
+
 /** Form slice used by the rolling-stock tab spec grid (mirrors editor state). */
 export interface RollingStockUnitSpecsFormState {
-  seriesCode: string;
+  railwayCompanyId: string;
+  prototypeId: string;
+  liveryId: string | null;
   roadNumber: string;
-  friendlyName: string;
-  livery: string;
   depot: string;
   control: string;
   dccInterface: string;
@@ -18,10 +20,12 @@ export interface RollingStockUnitSpecsFormState {
   lights: string;
   /** Millimetres; shown only, the editor has no field for it */
   minimumRadius: string;
-  category: string | null;
+  category: RollingStockCategory | null;
+  /** The type and the class of the vehicle, whether they are its own or of the prototype */
   subcategory: string | null;
-  serviceLevel: string | null;
-  subcategoryFlashed: boolean;
+  serviceLevel: ServiceLevel | null;
+  /** What differs from the prototype */
+  ownValues: OwnValues;
 }
 
 /** What the collector fitted to their own vehicle, as opposed to what it left the factory with. */

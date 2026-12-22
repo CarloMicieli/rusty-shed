@@ -3,7 +3,12 @@
  * These types represent the UI form state before transformation to backend command args.
  */
 
-import type { AvailabilityStatus, RollingStockDetails_Serialize } from '$lib/bindings';
+import type {
+  AvailabilityStatus,
+  RollingStockCategory,
+  RollingStockDetails_Serialize,
+  ServiceLevel
+} from '$lib/bindings';
 
 /**
  * What the catalogue says about a model beyond the fields of the form.
@@ -41,6 +46,13 @@ export interface AddModelFormState {
   purchase: PurchaseFormState;
 }
 
+/** A real vehicle that is only known by its description */
+export interface NewPrototype {
+  railwayCompanyId: string;
+  seriesCode: string;
+  series: string | null;
+}
+
 /**
  * Form state for a single rolling stock entry.
  * Supports add/remove operations in the UI.
@@ -49,24 +61,31 @@ export interface RollingStockFormEntry {
   /** Client-side unique ID for list keying */
   uid: string;
 
-  /** Railway company operating this rolling stock */
-  railwayCompanyId: string | null;
+  /** The real vehicle; null while it is not chosen or not in the library */
+  prototypeId: string | null;
 
-  /** Series/class code (e.g., "Re 4/4", "TEE") */
-  seriesCode: string;
+  /** What the catalogue says of a vehicle that is not in the library: saving adds it */
+  newPrototype: NewPrototype | null;
 
-  /** Rolling stock category (locomotive, passenger_car, etc.) */
-  category: string | null;
+  /** Kind of a new prototype (locomotive, passenger car, etc.) */
+  category: RollingStockCategory | null;
+
+  liveryId: string | null;
+
+  /** Name of a livery that is not in the library: saving adds it */
+  newLivery: string | null;
+
+  /** The type, when it differs from the prototype; that of the prototype itself when it is new */
+  type: string;
+
+  /** The class, when it differs from the prototype; that of the prototype itself when it is new */
+  serviceLevel: ServiceLevel | '';
+
+  /** Nickname of this vehicle, when it differs from the prototype */
+  friendlyName: string;
 
   /** Road/running number (optional) */
   roadNumber: string;
-
-  /**
-   * Subcategory for the rolling stock (e.g., STEAM_LOCOMOTIVE, BAGGAGE_CAR, TANK_CARS).
-   * Available options depend on the selected category.
-   * Maps to SimplifiedRollingStockArgs.subcategory in backend.
-   */
-  subcategory: string | null;
 
   /** Characteristics set by a catalogue lookup, shown but not edited in the form */
   details: RollingStockDetails_Serialize | null;

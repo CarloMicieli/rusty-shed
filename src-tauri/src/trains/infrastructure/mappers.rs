@@ -1,13 +1,13 @@
+use crate::catalog::domain::prototype::PrototypeView;
 use crate::trains::infrastructure::entities::{
-    FormationCategoryRow, FormationElementDetailRow, PrototypeRow, TrainFormationRow,
-    TrainFormationSummaryRow,
+    FormationCategoryRow, FormationElementDetailRow, TrainFormationRow, TrainFormationSummaryRow,
 };
 
 // Re-export all view types so existing `use crate::trains::infrastructure::mappers::*`
 // call-sites continue to compile without modification.
 pub use crate::trains::domain::views::{
-    AssignedVehicleView, FormationCategoryView, FormationElementView, PrototypeGroupView,
-    PrototypeView, TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    AssignedVehicleView, FormationCategoryView, FormationElementView, TrainFormationDetail,
+    TrainFormationSummary, TrainFormationView,
 };
 
 /// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
@@ -16,30 +16,6 @@ pub fn category_row_to_view(row: FormationCategoryRow) -> FormationCategoryView 
         id: row.id,
         name: row.name,
         is_custom: row.is_custom != 0,
-    }
-}
-
-/// Map a [`PrototypeRow`] to a [`PrototypeView`], given the company name.
-pub fn prototype_row_to_view(row: PrototypeRow, company_name: String) -> PrototypeView {
-    PrototypeView {
-        id: row.id,
-        railway_company_id: row.railway_company_id,
-        company_name,
-        series_code: row.series_code,
-        friendly_name: row.friendly_name,
-        is_motorized: row.is_motorized != 0,
-        default_is_dummy: row.default_is_dummy != 0,
-        is_custom: row.is_custom != 0,
-        specification_type: row.specification_type,
-        locomotive_type: row.locomotive_type,
-        locomotive_series: row.locomotive_series,
-        service_level: row.service_level,
-        passenger_car_type: row.passenger_car_type,
-        freight_car_type: row.freight_car_type,
-        railcar_type: row.railcar_type,
-        electric_multiple_unit_type: row.electric_multiple_unit_type,
-        elements_count: row.elements_count,
-        is_permanently_coupled: row.is_permanently_coupled.map(|v| v != 0),
     }
 }
 
@@ -55,11 +31,16 @@ pub fn is_traction_slot(
     (is_motorized && !default_is_dummy && traction_override != -1) || traction_override == 1
 }
 
-/// Map a [`FormationElementDetailRow`] to a [`FormationElementView`].
-pub fn element_detail_row_to_view(row: FormationElementDetailRow) -> FormationElementView {
-    let is_motorized = row.proto_is_motorized != 0;
-    let default_is_dummy = row.proto_default_is_dummy != 0;
-    let traction_slot = is_traction_slot(is_motorized, default_is_dummy, row.traction_override);
+/// Map a [`FormationElementDetailRow`] and its prototype to a [`FormationElementView`].
+pub fn element_detail_row_to_view(
+    row: FormationElementDetailRow,
+    prototype: PrototypeView,
+) -> FormationElementView {
+    let traction_slot = is_traction_slot(
+        prototype.is_motorized,
+        prototype.default_is_dummy,
+        row.traction_override,
+    );
 
     let assigned_vehicle = row
         .assigned_collection_item_id
@@ -81,26 +62,7 @@ pub fn element_detail_row_to_view(row: FormationElementDetailRow) -> FormationEl
     FormationElementView {
         id: row.id,
         position_order: row.position_order,
-        prototype: PrototypeView {
-            id: row.prototype_id,
-            railway_company_id: row.proto_railway_company_id,
-            company_name: row.proto_company_name,
-            series_code: row.proto_series_code,
-            friendly_name: row.proto_friendly_name,
-            is_motorized,
-            default_is_dummy,
-            is_custom: row.proto_is_custom != 0,
-            specification_type: row.proto_specification_type,
-            locomotive_type: row.proto_locomotive_type,
-            locomotive_series: row.proto_locomotive_series,
-            service_level: row.proto_service_level,
-            passenger_car_type: row.proto_passenger_car_type,
-            freight_car_type: row.proto_freight_car_type,
-            railcar_type: row.proto_railcar_type,
-            electric_multiple_unit_type: row.proto_electric_multiple_unit_type,
-            elements_count: row.proto_elements_count,
-            is_permanently_coupled: row.proto_is_permanently_coupled.map(|v| v != 0),
-        },
+        prototype,
         owned_rolling_stock_id: row.owned_rolling_stock_id,
         snapshot_series_code: row.snapshot_series_code,
         snapshot_company_name: row.snapshot_company_name,

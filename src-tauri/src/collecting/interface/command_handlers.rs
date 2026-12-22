@@ -88,12 +88,15 @@ pub async fn get_collection_item_details(
     get_collection_item_details_inner(&state, railway_model_id, seller_id, lang).await
 }
 
-pub async fn get_collection_inner(state: &AppState) -> Result<CollectionView, CommandError> {
+pub async fn get_collection_inner(
+    state: &AppState,
+    lang: Language,
+) -> Result<CollectionView, CommandError> {
     info!("Fetching collection");
 
     let mut unit_of_work = state.unit_of_work().await?;
 
-    let collection = GetCollection::execute(&mut unit_of_work).await?;
+    let collection = GetCollection::execute(&mut unit_of_work, lang).await?;
     unit_of_work.commit().await?;
 
     Ok(collection)
@@ -108,6 +111,7 @@ pub async fn get_collection_inner(state: &AppState) -> Result<CollectionView, Co
 ///
 /// Parameters:
 /// * `state`: Tauri-managed application state which provides a database pool.
+/// * `lang`: the language of liveries and series.
 ///
 /// Returns:
 /// - `Ok(CollectionView)` when retrieval succeeds.
@@ -116,16 +120,17 @@ pub async fn get_collection_inner(state: &AppState) -> Result<CollectionView, Co
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_collection(
     state: tauri::State<'_, AppState>,
+    lang: Language,
 ) -> Result<CollectionView, CommandError> {
-    get_collection_inner(&state).await
+    get_collection_inner(&state, lang).await
 }
 
-pub async fn get_depot_inner(state: &AppState) -> Result<DepotView, CommandError> {
+pub async fn get_depot_inner(state: &AppState, lang: Language) -> Result<DepotView, CommandError> {
     info!("Fetching depot view");
 
     let mut unit_of_work = state.unit_of_work().await?;
 
-    let depot_view = GetDepot::execute(&mut unit_of_work).await?;
+    let depot_view = GetDepot::execute(&mut unit_of_work, lang).await?;
     unit_of_work.commit().await?;
 
     Ok(depot_view)
@@ -141,14 +146,18 @@ pub async fn get_depot_inner(state: &AppState) -> Result<DepotView, CommandError
 ///
 /// Parameters:
 /// * `state`: Tauri-managed application state which provides a database pool.
+/// * `lang`: the language of liveries and series.
 ///
 /// Returns:
 /// - `Ok(DepotView)` when retrieval succeeds.
 /// - `Err(CommandError)` when the use-case returns an error.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_depot(state: tauri::State<'_, AppState>) -> Result<DepotView, CommandError> {
-    get_depot_inner(&state).await
+pub async fn get_depot(
+    state: tauri::State<'_, AppState>,
+    lang: Language,
+) -> Result<DepotView, CommandError> {
+    get_depot_inner(&state, lang).await
 }
 
 fn parse_remove_collection_item_input(
@@ -693,7 +702,8 @@ pub async fn record_acquisition(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::interface::{SimplifiedRailwayModelArgs, SimplifiedRollingStockArgs};
+    use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
+    use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use chrono::NaiveDate;
     use sqlx::{Row, SqlitePool};
 
@@ -1008,38 +1018,42 @@ mod tests {
                 "availabilityStatus": "DISCONTINUED",
                 "rollingStocks": [
                     {
-                        "railwayCompanyId": "trn:railway-company:fs",
-                        "seriesCode": "ALe 601",
+                        "prototype": {
+                            "kind": "described",
+                            "railwayCompanyId": "trn:railway-company:fs",
+                            "category": "ELECTRIC_MULTIPLE_UNIT",
+                            "seriesCode": "ALe 601",
+                            "language": "en"
+                        },
+                        "livery": { "kind": "described", "name": "TEE", "language": "en" },
+                        "rollingStockType": "TRAILER_CAR",
                         "roadNumber": "ALe 601 001",
-                        "category": "ELECTRIC_MULTIPLE_UNIT",
-                        "subcategory": "TRAILER_CAR",
-                        "details": {
-                            "livery": "TEE",
-                            "depot": "Roma",
-                            "isDummy": true,
-                            "lengthOverBuffers": { "inches": null, "millimeters": 315 },
-                            "control": "DCC_READY",
-                            "dccInterface": "PLUX_22",
-                            "technicalSpecifications": {
-                                "minimum_radius": 360,
-                                "coupling": {
-                                    "socket": null,
-                                    "close_couplers": "YES",
-                                    "digital_shunting": "NO"
-                                },
-                                "chassis": "METAL_DIE_CAST",
-                                "interior_lights": "YES"
-                            }
+                        "depot": "Roma",
+                        "isDummy": true,
+                        "lengthOverBuffers": { "inches": null, "millimeters": 315 },
+                        "control": "DCC_READY",
+                        "dccInterface": "PLUX_22",
+                        "technicalSpecifications": {
+                            "minimum_radius": 360,
+                            "coupling": {
+                                "socket": null,
+                                "close_couplers": "YES",
+                                "digital_shunting": "NO"
+                            },
+                            "chassis": "METAL_DIE_CAST",
+                            "interior_lights": "YES"
                         }
                     },
                     {
-                        "railwayCompanyId": "trn:railway-company:fs",
-                        "seriesCode": "UIC-X",
-                        "category": "PASSENGER_CAR",
-                        "details": {
-                            "serviceLevel": "FIRST_SECOND",
-                            "technicalSpecifications": { "sprung_buffers": "NO" }
-                        }
+                        "prototype": {
+                            "kind": "described",
+                            "railwayCompanyId": "trn:railway-company:fs",
+                            "category": "PASSENGER_CAR",
+                            "seriesCode": "UIC-X",
+                            "language": "en"
+                        },
+                        "serviceLevel": "FIRST_SECOND",
+                        "technicalSpecifications": { "sprung_buffers": "NO" }
                     }
                 ]
             },
@@ -1083,8 +1097,11 @@ mod tests {
         );
 
         let unit = sqlx::query(
-            "SELECT rs.* FROM rolling_stocks rs JOIN railway_models m ON m.id = rs.railway_model_id
-             WHERE m.product_code = 'CAT-1' AND rs.series_code = 'ALe 601'",
+            "SELECT rs.*, d.livery, d.service_level FROM rolling_stocks rs
+             JOIN railway_models m ON m.id = rs.railway_model_id
+             JOIN rolling_stock_details d
+               ON d.rolling_stock_id = rs.id AND d.language_code = 'en'
+             WHERE m.product_code = 'CAT-1' AND d.series_code = 'ALe 601'",
         )
         .fetch_one(&pool)
         .await
@@ -1109,8 +1126,11 @@ mod tests {
         assert!(unit.get::<bool, _>("is_dummy"));
 
         let car = sqlx::query(
-            "SELECT rs.* FROM rolling_stocks rs JOIN railway_models m ON m.id = rs.railway_model_id
-             WHERE m.product_code = 'CAT-1' AND rs.series_code = 'UIC-X'",
+            "SELECT rs.*, d.livery, d.service_level FROM rolling_stocks rs
+             JOIN railway_models m ON m.id = rs.railway_model_id
+             JOIN rolling_stock_details d
+               ON d.rolling_stock_id = rs.id AND d.language_code = 'en'
+             WHERE m.product_code = 'CAT-1' AND d.series_code = 'UIC-X'",
         )
         .fetch_one(&pool)
         .await
@@ -1166,13 +1186,10 @@ mod tests {
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
                 power_method: "DC".to_string(),
-                rolling_stocks: vec![SimplifiedRollingStockArgs {
-                    railway_company_id: "trn:railway-company:fs".to_string(),
-                    series_code: "E.999".to_string(),
+                rolling_stocks: vec![RollingStockInput {
                     road_number: Some("E.999.001".to_string()),
-                    subcategory: Some("ELECTRIC_LOCOMOTIVE".to_string()),
-                    category: "LOCOMOTIVE".to_string(),
-                    details: None,
+                    rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
+                    ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.999")
                 }],
                 details: None,
                 delivery_date: None,
@@ -1226,13 +1243,10 @@ mod tests {
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
                 power_method: "DC".to_string(),
-                rolling_stocks: vec![SimplifiedRollingStockArgs {
-                    railway_company_id: "trn:railway-company:fs".to_string(),
-                    series_code: "E.998".to_string(),
+                rolling_stocks: vec![RollingStockInput {
                     road_number: Some("E.998.001".to_string()),
-                    subcategory: Some("ELECTRIC_LOCOMOTIVE".to_string()),
-                    category: "LOCOMOTIVE".to_string(),
-                    details: None,
+                    rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
+                    ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.998")
                 }],
                 details: None,
                 delivery_date: None,

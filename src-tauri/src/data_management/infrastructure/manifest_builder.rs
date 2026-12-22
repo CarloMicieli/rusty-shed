@@ -1,9 +1,10 @@
 use serde_json::{Map, Value, json};
 use sqlx::{Row, SqlitePool};
+use std::collections::HashMap;
 use std::path::Path;
 
 use super::publication_records::export_publications;
-use crate::data_management::domain::{ExportEntitySelection, ExportError};
+use crate::data_management::domain::{ExportEntitySelection, ExportError, MANIFEST_VERSION};
 
 // ─── DB-to-schema value converters ──────────────────────────────────────────
 
@@ -354,16 +355,14 @@ async fn export_railway_models_if_needed(
             .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
 
         let rs_rows = sqlx::query(
-            "SELECT id, railway_company_id, series_code, series, road_number, \
-                friendly_name, depot, livery, electric_multiple_unit_type, \
-                freight_car_type, locomotive_type, passenger_car_type, railcar_type, \
-                service_level, length_inches, length_millimeters, \
+            "SELECT id, prototype_id, livery_id, type_override, service_level_override, \
+                road_number, friendly_name, depot, length_inches, length_millimeters, \
                 technical_minimum_radius_mm, technical_coupling_socket, \
                 technical_coupling_close_couplers, technical_coupling_digital_shunting, \
                 technical_flywheel_fitted, technical_body_shell, technical_chassis, \
                 technical_interior_lights, technical_lights, technical_sprung_buffers, \
                 dcc_interface, control, is_dummy \
-             FROM rolling_stocks WHERE railway_model_id = ? ORDER BY series_code",
+             FROM rolling_stocks WHERE railway_model_id = ? ORDER BY rowid",
         )
         .bind(&model_id)
         .fetch_all(pool)
@@ -375,19 +374,13 @@ async fn export_railway_models_if_needed(
             .map(|rs| {
                 strip_null_fields(json!({
                     "id": rs.try_get::<String, _>("id").ok(),
-                    "railwayCompanyId": rs.try_get::<String, _>("railway_company_id").ok(),
-                    "seriesCode": rs.try_get::<String, _>("series_code").ok(),
-                    "series": rs.try_get::<Option<String>, _>("series").ok().flatten(),
+                    "prototypeId": rs.try_get::<String, _>("prototype_id").ok(),
+                    "liveryId": rs.try_get::<Option<String>, _>("livery_id").ok().flatten(),
+                    "typeOverride": rs.try_get::<Option<String>, _>("type_override").ok().flatten(),
+                    "serviceLevelOverride": rs.try_get::<Option<String>, _>("service_level_override").ok().flatten(),
                     "roadNumber": rs.try_get::<Option<String>, _>("road_number").ok().flatten(),
                     "depot": rs.try_get::<Option<String>, _>("depot").ok().flatten(),
-                    "livery": rs.try_get::<Option<String>, _>("livery").ok().flatten(),
                     "friendlyName": rs.try_get::<Option<String>, _>("friendly_name").ok().flatten(),
-                    "electricMultipleUnitType": rs.try_get::<Option<String>, _>("electric_multiple_unit_type").ok().flatten(),
-                    "freightCarType": rs.try_get::<Option<String>, _>("freight_car_type").ok().flatten(),
-                    "locomotiveType": rs.try_get::<Option<String>, _>("locomotive_type").ok().flatten(),
-                    "passengerCarType": rs.try_get::<Option<String>, _>("passenger_car_type").ok().flatten(),
-                    "railcarType": rs.try_get::<Option<String>, _>("railcar_type").ok().flatten(),
-                    "serviceLevel": rs.try_get::<Option<String>, _>("service_level").ok().flatten(),
                     "isDummy": rs.try_get::<i64, _>("is_dummy").ok().map(|v| v != 0),
                     "lengthInches": rs.try_get::<Option<f64>, _>("length_inches").ok().flatten(),
                     "lengthMillimeters": rs.try_get::<Option<f64>, _>("length_millimeters").ok().flatten(),
@@ -1000,6 +993,132 @@ async fn export_publications_if_needed(
     Ok(())
 }
 
+/// Adds the prototypes and liveries that are custom, or that the exported records refer to.
+async fn export_prototypes_and_liveries_if_needed(
+    data: &mut Value,
+    pool: &SqlitePool,
+    include_railway_models: bool,
+    include_train_formations: bool,
+) -> Result<(), ExportError> {
+    if !include_railway_models && !include_train_formations {
+        return Ok(());
+    }
+
+    let prototype_rows = sqlx::query(
+        "SELECT p.* FROM prototypes p \
+         WHERE p.is_custom = 1 \
+            OR (?1 AND p.id IN (SELECT prototype_id FROM rolling_stocks)) \
+            OR (?2 AND p.id IN (SELECT prototype_id FROM formation_elements)) \
+         ORDER BY p.id",
+    )
+    .bind(include_railway_models)
+    .bind(include_train_formations)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    let text_rows = sqlx::query(
+        "SELECT prototype_id, language_code, series_label, friendly_name, notes \
+         FROM prototype_translations",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    let mut labels = TextsById::default();
+    let mut nicknames = TextsById::default();
+    let mut notes = TextsById::default();
+    for row in &text_rows {
+        let text = |column: &str| row.try_get::<Option<String>, _>(column).ok().flatten();
+        if let (Some(id), Some(language)) = (text("prototype_id"), text("language_code")) {
+            labels.add(&id, &language, text("series_label"));
+            nicknames.add(&id, &language, text("friendly_name"));
+            notes.add(&id, &language, text("notes"));
+        }
+    }
+
+    let prototypes: Vec<Value> = prototype_rows
+        .iter()
+        .map(|row| {
+            let id: String = row
+                .try_get("id")
+                .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+            let text = |column: &str| row.try_get::<Option<String>, _>(column).ok().flatten();
+            let flag = |column: &str| row.try_get::<Option<bool>, _>(column).ok().flatten();
+            Ok(strip_null_fields(json!({
+                "railwayCompanyId": text("railway_company_id"),
+                "seriesCode": text("series_code"),
+                "variantCode": text("variant_code"),
+                "seriesLabel": labels.take(&id),
+                "friendlyName": nicknames.take(&id),
+                "notes": notes.take(&id),
+                "specificationType": text("specification_type"),
+                "locomotiveType": text("locomotive_type"),
+                "serviceLevel": text("service_level"),
+                "passengerCarType": text("passenger_car_type"),
+                "freightCarType": text("freight_car_type"),
+                "railcarType": text("railcar_type"),
+                "electricMultipleUnitType": text("electric_multiple_unit_type"),
+                "elementsCount": row.try_get::<Option<i64>, _>("elements_count").ok().flatten(),
+                "isPermanentlyCoupled": flag("is_permanently_coupled"),
+                "isMotorized": flag("is_motorized").unwrap_or_default(),
+                "defaultIsDummy": flag("default_is_dummy").unwrap_or_default(),
+                "isCustom": flag("is_custom").unwrap_or_default(),
+                "id": id,
+            })))
+        })
+        .collect::<Result<_, ExportError>>()?;
+    data["prototypes"] = json!(prototypes);
+
+    let livery_rows: Vec<(String, String, String, bool)> = sqlx::query_as(
+        "SELECT l.id, l.railway_company_id, l.code, l.is_custom FROM liveries l \
+         WHERE l.is_custom = 1 OR (?1 AND l.id IN (SELECT livery_id FROM rolling_stocks)) \
+         ORDER BY l.id",
+    )
+    .bind(include_railway_models)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    let texts: Vec<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT livery_id, language_code, name FROM livery_translations")
+            .fetch_all(pool)
+            .await
+            .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+    let mut names = TextsById::default();
+    for (id, language, name) in texts {
+        names.add(&id, &language, name);
+    }
+    let liveries: Vec<Value> = livery_rows
+        .into_iter()
+        .map(|(id, railway_company_id, code, is_custom)| {
+            json!({
+                "railwayCompanyId": railway_company_id,
+                "code": code,
+                "name": names.take(&id).unwrap_or_else(|| json!({})),
+                "isCustom": is_custom,
+                "id": id,
+            })
+        })
+        .collect();
+    data["liveries"] = json!(liveries);
+    Ok(())
+}
+
+/// The texts of many records, by record and then by language.
+#[derive(Default)]
+struct TextsById(HashMap<String, Map<String, Value>>);
+
+impl TextsById {
+    fn add(&mut self, id: &str, language: &str, text: Option<String>) {
+        if let Some(text) = text.filter(|text| !text.trim().is_empty()) {
+            let texts = self.0.entry(id.to_string()).or_default();
+            texts.insert(language.to_string(), json!(text));
+        }
+    }
+
+    fn take(&mut self, id: &str) -> Option<Value> {
+        self.0.remove(id).map(Value::Object)
+    }
+}
+
 async fn export_train_formations_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
@@ -1026,52 +1145,6 @@ async fn export_train_formations_if_needed(
         })
         .collect();
     data["formationCategories"] = json!(formation_categories);
-
-    let proto_rows = sqlx::query(
-        "SELECT DISTINCT p.id, p.railway_company_id, p.series_code, p.friendly_name, \
-                p.specification_type, \
-                p.locomotive_type, p.locomotive_series, \
-                p.service_level, p.passenger_car_type, \
-                p.freight_car_type, p.railcar_type, \
-                p.electric_multiple_unit_type, p.elements_count, p.is_permanently_coupled, \
-                p.is_motorized, p.is_custom \
-         FROM prototypes p \
-         WHERE p.is_custom = 1 \
-            OR p.id IN ( \
-                SELECT DISTINCT fe.prototype_id \
-                FROM formation_elements fe \
-                JOIN train_formations tf ON tf.id = fe.formation_id \
-            ) \
-         ORDER BY p.id",
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-
-    let prototypes: Vec<Value> = proto_rows
-        .iter()
-        .map(|row| {
-            strip_null_fields(json!({
-                "id": row.try_get::<String, _>("id").ok(),
-                "railwayCompanyId": row.try_get::<String, _>("railway_company_id").ok(),
-                "seriesCode": row.try_get::<String, _>("series_code").ok(),
-                "friendlyName": row.try_get::<Option<String>, _>("friendly_name").ok().flatten(),
-                "specificationType": row.try_get::<String, _>("specification_type").ok(),
-                "locomotiveType": row.try_get::<Option<String>, _>("locomotive_type").ok().flatten(),
-                "locomotiveSeries": row.try_get::<Option<String>, _>("locomotive_series").ok().flatten(),
-                "serviceLevel": row.try_get::<Option<String>, _>("service_level").ok().flatten(),
-                "passengerCarType": row.try_get::<Option<String>, _>("passenger_car_type").ok().flatten(),
-                "freightCarType": row.try_get::<Option<String>, _>("freight_car_type").ok().flatten(),
-                "railcarType": row.try_get::<Option<String>, _>("railcar_type").ok().flatten(),
-                "electricMultipleUnitType": row.try_get::<Option<String>, _>("electric_multiple_unit_type").ok().flatten(),
-                "elementsCount": row.try_get::<Option<i64>, _>("elements_count").ok().flatten(),
-                "isPermanentlyCoupled": row.try_get::<Option<i64>, _>("is_permanently_coupled").ok().flatten().map(|v| v != 0),
-                "isMotorized": row.try_get::<i64, _>("is_motorized").ok().map(|v| v != 0).unwrap_or(false),
-                "isCustom": row.try_get::<i64, _>("is_custom").ok().map(|v| v != 0).unwrap_or(false),
-            }))
-        })
-        .collect();
-    data["prototypes"] = json!(prototypes);
 
     if data["railwayCompanies"].is_null() || data["railwayCompanies"] == json!(null) {
         let rc_rows = sqlx::query(
@@ -1426,6 +1499,14 @@ pub async fn build_manifest(
 
     export_train_formations_if_needed(&mut data, pool, selection.include_train_formations).await?;
 
+    export_prototypes_and_liveries_if_needed(
+        &mut data,
+        pool,
+        inclusions.include_railway_models,
+        selection.include_train_formations,
+    )
+    .await?;
+
     export_wishlists_if_needed(&mut data, pool, inclusions.include_wishlists).await?;
 
     export_dcc_roster_if_needed(&mut data, pool, inclusions.include_dcc_roster).await?;
@@ -1434,8 +1515,8 @@ pub async fn build_manifest(
 
     // Build final manifest — "data" key matches ManifestDto.data in the import feature
     let manifest = json!({
-        "$schema": "https://rusty-shed.app/schemas/manifest/v1.json",
-        "version": "1.0",
+        "$schema": "https://rusty-shed.app/schemas/manifest/v2.json",
+        "version": MANIFEST_VERSION,
         "exportedAt": chrono::Utc::now().to_rfc3339(),
         "source": "rusty-shed",
         "data": data
@@ -1965,16 +2046,21 @@ mod tests {
             .expect("railway company insert should succeed");
 
         sqlx::query(
+            "INSERT INTO prototypes (id, railway_company_id, series_code, specification_type) \
+             VALUES ('prototype-1', 'railway-company-1', 'RS-1', 'LOCOMOTIVE')",
+        )
+        .execute(&pool)
+        .await
+        .expect("prototype insert should succeed");
+
+        sqlx::query(
             "INSERT INTO rolling_stocks \
-             (id, railway_model_id, category, railway_company_id, series_code, service_level, length_inches, length_millimeters, technical_minimum_radius_mm, technical_coupling_socket, control, is_dummy) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, railway_model_id, prototype_id, length_inches, length_millimeters, technical_minimum_radius_mm, technical_coupling_socket, control, is_dummy) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind("rolling-stock-1")
         .bind("railway-model-1")
-        .bind("LOCOMOTIVE")
-        .bind("railway-company-1")
-        .bind("RS-1")
-        .bind("FIRST_SECOND")
+        .bind("prototype-1")
         .bind(Option::<String>::None)
         .bind(Option::<i64>::None)
         .bind(Option::<i64>::None)
@@ -2103,7 +2189,7 @@ mod tests {
             .await
             .expect("manifest build should succeed for an empty database");
 
-        assert_eq!(manifest["version"], "1.0");
+        assert_eq!(manifest["version"], "2.0");
         assert_eq!(manifest["source"], "rusty-shed");
         assert!(manifest["exportedAt"].is_string());
 

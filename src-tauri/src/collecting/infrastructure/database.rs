@@ -4,6 +4,7 @@ use crate::collecting::infrastructure::entities::{
 };
 
 use crate::collecting::domain::{CollectionId, CollectionItemId};
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
 /// Fetch a single collection row by id.
@@ -134,6 +135,44 @@ pub async fn get_collection_items_including_removed(
     Ok(rows)
 }
 
+/// Selects the owned rolling stocks together with the catalogue data, in the language `?1`.
+///
+/// Callers add the condition on `owned_rolling_stocks ors` and `collection_items ci`.
+const SELECT_OWNED_ROLLING_STOCKS: &str = r#"
+    SELECT
+        ors.id,
+        ors.collection_item_id,
+        ors.rolling_stock_id,
+        ors.notes,
+        ors.dcc_address,
+        ors.installed_decoder_id,
+        d.id AS decoder_id,
+        d.manufacturer_id AS decoder_manufacturer_id,
+        d.product_code AS decoder_product_code,
+        d.decoder_type AS decoder_type,
+        d.protocol AS decoder_protocol,
+        d.decoder_interface AS decoder_interface,
+        rsd.series_code AS series,
+        rsd.series_label AS series_name,
+        rsd.road_number,
+        rsd.livery,
+        rs.control,
+        rsd.railway_company_name,
+        rsd.railway_company_country_code AS country_code,
+        rsd.category,
+        rsd.rolling_stock_type AS subcategory,
+        rsd.depot,
+        rs.dcc_interface AS rs_dcc_interface,
+        rs.length_millimeters,
+        rs.length_inches,
+        ors.current_coupler_id
+    FROM owned_rolling_stocks AS ors
+    JOIN collection_items AS ci ON ci.id = ors.collection_item_id
+    LEFT JOIN rolling_stocks AS rs ON rs.id = ors.rolling_stock_id
+    LEFT JOIN rolling_stock_details AS rsd
+        ON rsd.rolling_stock_id = ors.rolling_stock_id AND rsd.language_code = ?1
+    LEFT JOIN decoders AS d ON d.id = ors.installed_decoder_id"#;
+
 /// Fetch a single owned rolling stock row by id.
 ///
 /// The function accepts the raw owned rolling stock id string and returns the
@@ -141,49 +180,14 @@ pub async fn get_collection_items_including_removed(
 pub async fn get_owned_rolling_stock(
     executor: &mut sqlx::SqliteConnection,
     owned_rolling_stock_id: String,
+    lang: Language,
 ) -> Result<Option<OwnedRollingStockRow>, DomainError> {
-    let sql = r#"
-        SELECT
-            ors.id,
-            ors.collection_item_id,
-            ors.rolling_stock_id,
-            ors.notes,
-            ors.dcc_address,
-            ors.installed_decoder_id,
-            d.id AS decoder_id,
-            d.manufacturer_id AS decoder_manufacturer_id,
-            d.product_code AS decoder_product_code,
-            d.decoder_type AS decoder_type,
-            d.protocol AS decoder_protocol,
-            d.decoder_interface AS decoder_interface,
-            rs.series_code AS series,
-            rs.series AS series_name,
-            rs.road_number,
-            rs.livery,
-            rs.control,
-            rc.name AS railway_company_name,
-            rc.country_code,
-            rs.category,
-            COALESCE(rs.locomotive_type, rs.freight_car_type, rs.passenger_car_type, rs.electric_multiple_unit_type, rs.railcar_type) AS subcategory,
-            rs.depot,
-            rs.dcc_interface AS rs_dcc_interface,
-            rs.length_millimeters,
-            rs.length_inches,
-            ors.current_coupler_id
-       FROM owned_rolling_stocks AS ors
-       LEFT JOIN rolling_stocks AS rs ON rs.id = ors.rolling_stock_id
-       LEFT JOIN railway_companies AS rc ON rc.id = rs.railway_company_id
-       LEFT JOIN decoders AS d ON d.id = ors.installed_decoder_id
-       WHERE ors.id = ?1
-   "#;
-
-    let row = sqlx::query_as::<_, OwnedRollingStockRow>(sql)
+    let sql = format!("{SELECT_OWNED_ROLLING_STOCKS} WHERE ors.id = ?2");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(lang.to_string())
         .bind(owned_rolling_stock_id)
         .fetch_optional(executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-    Ok(row)
+        .await?)
 }
 
 /// Fetch all owned rolling stocks that belong to a collection.
@@ -193,98 +197,30 @@ pub async fn get_owned_rolling_stock(
 pub async fn get_owned_rolling_stocks(
     executor: &mut sqlx::SqliteConnection,
     collection_id: &CollectionId,
+    lang: Language,
 ) -> Result<Vec<OwnedRollingStockRow>, DomainError> {
-    // Select owned rolling stocks and LEFT JOIN decoders to include decoder master data
-    let sql = r#"SELECT
-             ors.id,
-             ors.collection_item_id,
-             ors.rolling_stock_id,
-             ors.notes,
-             ors.dcc_address,
-             ors.installed_decoder_id,
-             d.id AS decoder_id,
-             d.manufacturer_id AS decoder_manufacturer_id,
-             d.product_code AS decoder_product_code,
-             d.decoder_type AS decoder_type,
-             d.protocol AS decoder_protocol,
-             d.decoder_interface AS decoder_interface,
-             rs.series_code AS series,
-             rs.series AS series_name,
-             rs.road_number,
-             rs.livery,
-             rs.control,
-             rc.name AS railway_company_name,
-             rc.country_code,
-             rs.category,
-             COALESCE(rs.locomotive_type, rs.freight_car_type, rs.passenger_car_type, rs.electric_multiple_unit_type, rs.railcar_type) AS subcategory,
-             rs.depot,
-             rs.dcc_interface AS rs_dcc_interface,
-             rs.length_millimeters,
-             rs.length_inches,
-             ors.current_coupler_id
-   FROM owned_rolling_stocks AS ors
-   JOIN collection_items AS ci ON ci.id = ors.collection_item_id
-   LEFT JOIN rolling_stocks AS rs ON rs.id = ors.rolling_stock_id
-   LEFT JOIN railway_companies AS rc ON rc.id = rs.railway_company_id
-   LEFT JOIN decoders d ON d.id = ors.installed_decoder_id
-   WHERE ci.collection_id = ?1
-     AND ci.removed_date IS NULL"#;
-
-    let rows = sqlx::query_as::<_, OwnedRollingStockRow>(sql)
+    let sql = format!(
+        "{SELECT_OWNED_ROLLING_STOCKS} WHERE ci.collection_id = ?2 AND ci.removed_date IS NULL"
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(lang.to_string())
         .bind(collection_id.to_string())
         .fetch_all(executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-    Ok(rows)
+        .await?)
 }
 
 /// Fetch all owned rolling stocks belonging to a collection, including sold items.
 pub async fn get_owned_rolling_stocks_including_removed(
     executor: &mut sqlx::SqliteConnection,
     collection_id: &CollectionId,
+    lang: Language,
 ) -> Result<Vec<OwnedRollingStockRow>, DomainError> {
-    let sql = r#"SELECT
-             ors.id,
-             ors.collection_item_id,
-             ors.rolling_stock_id,
-             ors.notes,
-             ors.dcc_address,
-             ors.installed_decoder_id,
-             d.id AS decoder_id,
-             d.manufacturer_id AS decoder_manufacturer_id,
-             d.product_code AS decoder_product_code,
-             d.decoder_type AS decoder_type,
-             d.protocol AS decoder_protocol,
-             d.decoder_interface AS decoder_interface,
-             rs.series_code AS series,
-             rs.series AS series_name,
-             rs.road_number,
-             rs.livery,
-             rs.control,
-             rc.name AS railway_company_name,
-             rc.country_code,
-             rs.category,
-             COALESCE(rs.locomotive_type, rs.freight_car_type, rs.passenger_car_type, rs.electric_multiple_unit_type, rs.railcar_type) AS subcategory,
-             rs.depot,
-             rs.dcc_interface AS rs_dcc_interface,
-             rs.length_millimeters,
-             rs.length_inches,
-             ors.current_coupler_id
-   FROM owned_rolling_stocks AS ors
-   JOIN collection_items AS ci ON ci.id = ors.collection_item_id
-   LEFT JOIN rolling_stocks AS rs ON rs.id = ors.rolling_stock_id
-   LEFT JOIN railway_companies AS rc ON rc.id = rs.railway_company_id
-   LEFT JOIN decoders d ON d.id = ors.installed_decoder_id
-   WHERE ci.collection_id = ?1"#;
-
-    let rows = sqlx::query_as::<_, OwnedRollingStockRow>(sql)
+    let sql = format!("{SELECT_OWNED_ROLLING_STOCKS} WHERE ci.collection_id = ?2");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(lang.to_string())
         .bind(collection_id.to_string())
         .fetch_all(executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-    Ok(rows)
+        .await?)
 }
 
 /// Fetch all purchase infos associated to a collection (via collection_items).
@@ -386,6 +322,7 @@ mod tests {
     use crate::collecting::domain::{
         BoxCondition, CollectionId, ModelCondition, PurchaseCondition,
     };
+    use crate::core::domain::Language;
     use anyhow::Result;
     use pretty_assertions::assert_eq;
     use sqlx::Sqlite;
@@ -472,7 +409,9 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn get_owned_rolling_stocks(mut conn: PoolConnection<Sqlite>) -> Result<()> {
-        let result = super::get_owned_rolling_stocks(&mut conn, &CollectionId::default()).await?;
+        let result =
+            super::get_owned_rolling_stocks(&mut conn, &CollectionId::default(), Language::Italian)
+                .await?;
 
         assert_eq!(result.len(), 1);
 

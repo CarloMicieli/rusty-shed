@@ -8,6 +8,7 @@
  * - CRUD operations (when backend supports them)
  */
 
+import { getLocale } from '$lib/paraglide/runtime.js';
 import { setContext, getContext } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { toaster } from '$lib/toaster';
@@ -115,7 +116,7 @@ export class CollectionService {
     this.#isLoading = true;
 
     try {
-      const result = await safeInvoke<CollectionView>('get_collection');
+      const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
 
       if (!result.ok) {
         console.error('Failed to fetch collection:', result.error);

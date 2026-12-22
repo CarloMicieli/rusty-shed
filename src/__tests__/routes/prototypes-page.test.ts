@@ -1,0 +1,164 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const commands = vi.hoisted(() => ({
+  getPrototypes: vi.fn(),
+  getLiveries: vi.fn(),
+  getRailwayCompanies: vi.fn(),
+  createPrototype: vi.fn(),
+  updatePrototype: vi.fn(),
+  deletePrototype: vi.fn(),
+  updateLivery: vi.fn()
+}));
+const toaster = vi.hoisted(() => ({ error: vi.fn() }));
+
+vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/toaster', () => ({ toaster }));
+
+import { prototypeLibrary } from '$lib/features/prototypes';
+import * as m from '$lib/paraglide/messages.js';
+import PrototypesPage from '../../routes/prototypes/+page.svelte';
+import { coach, e646, e656, makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
+
+const used = { ...e656, usageCount: 12 };
+const custom = makePrototype({ id: 'custom', seriesCode: 'E.428', isCustom: true });
+const livery = makeLivery();
+
+async function open() {
+  const user = userEvent.setup();
+  render(PrototypesPage);
+  await screen.findByRole('table');
+  return user;
+}
+
+const row = (name: RegExp) => screen.getByRole('row', { name });
+
+describe('routes/prototypes/+page.svelte', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    prototypeLibrary.prototypes = null;
+    prototypeLibrary.liveries = null;
+    prototypeLibrary.error = null;
+    commands.getPrototypes.mockResolvedValue([e646, used, coach, custom]);
+    commands.getLiveries.mockResolvedValue([livery]);
+    commands.getRailwayCompanies.mockResolvedValue([
+      { id: 'trn:railway-company:fs', name: 'FS', countryCode: 'IT' }
+    ]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('lists the prototypes with how often they are used', async () => {
+    await open();
+
+    expect(row(/E\.646 · First series/)).toHaveTextContent('Not used');
+    expect(row(/E\.656/)).toHaveTextContent('12 vehicles');
+  });
+
+  it('filters by text and category, and says when nothing is left', async () => {
+    const user = await open();
+
+    await user.click(screen.getByRole('button', { name: 'Passenger car' }));
+    expect(screen.queryByText('E.656')).toBeNull();
+    expect(screen.getByText('Bm 235')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox'), 'caimano');
+    expect(screen.queryByRole('table')).toBeNull();
+    await user.click(screen.getByRole('button', { name: m.collection_clear_filters() }));
+    expect(screen.getByText('E.656')).toBeInTheDocument();
+  });
+
+  it('edits the names in every language, not the company of a prototype in use', async () => {
+    commands.updatePrototype.mockResolvedValue(used);
+    const user = await open();
+
+    await user.click(screen.getByText('E.656'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Railway company/)).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Nickname: German'), 'Kaiman');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(commands.updatePrototype).toHaveBeenCalledExactlyOnceWith(
+      used.id,
+      expect.objectContaining({
+        seriesCode: 'E.656',
+        rollingStockType: 'ELECTRIC_LOCOMOTIVE',
+        texts: expect.objectContaining({
+          friendlyName: { en: null, it: null, de: 'Kaiman', fr: null }
+        })
+      }),
+      'en'
+    );
+    expect(commands.getPrototypes).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the form open when the class is taken', async () => {
+    commands.updatePrototype.mockRejectedValue({ Conflict: { message: 'taken' } });
+    const user = await open();
+
+    await user.click(screen.getByText('E.656'));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(m.prototypes_error_duplicate())).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Class/)).toHaveValue('E.656');
+  });
+
+  it('explains what a new prototype still needs', async () => {
+    const user = await open();
+
+    await user.click(screen.getByRole('button', { name: m.prototypes_add() }));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText(m.prototypes_validation_class())).toBeInTheDocument();
+    expect(screen.getByText(m.add_model_validation_rs_category())).toBeInTheDocument();
+    expect(commands.createPrototype).not.toHaveBeenCalled();
+  });
+
+  it('deletes only what the user added and nothing uses', async () => {
+    commands.deletePrototype.mockResolvedValue(null);
+    const user = await open();
+
+    await user.click(within(row(/E\.656/)).getByRole('button', { name: /Actions/ }));
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(within(row(/E\.428/)).getByRole('button', { name: /Actions/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(commands.deletePrototype).toHaveBeenCalledWith('custom'));
+  });
+
+  it('renames a livery in one language and keeps the others', async () => {
+    commands.updateLivery.mockResolvedValue(livery);
+    const user = await open();
+
+    await user.click(screen.getByRole('tab', { name: m.prototypes_tab_liveries() }));
+    await user.click(await screen.findByText('Brown / isabella'));
+    await user.type(await screen.findByLabelText('Names: French'), 'Brun / isabelle');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(commands.updateLivery).toHaveBeenCalledWith(
+        livery.id,
+        { en: 'Brown / isabella', it: 'Castano / isabella', de: null, fr: 'Brun / isabelle' },
+        'en'
+      )
+    );
+  });
+
+  it('offers to try again when loading fails', async () => {
+    commands.getPrototypes.mockRejectedValueOnce(new Error('boom'));
+    render(PrototypesPage);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(m.prototypes_error_load());
+    await userEvent.click(screen.getByRole('button', { name: m.maintenance_error_retry() }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+});

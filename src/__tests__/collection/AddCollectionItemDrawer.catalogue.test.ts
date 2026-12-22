@@ -6,12 +6,14 @@ import type { Writable } from 'svelte/store';
 import type { Page } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages.js';
 import { catalogueDetails, catalogueModel } from './catalogue-fixture';
+import { makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
 
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
   getRailwayCompanies: vi.fn(),
   getSellers: vi.fn(),
   getPrototypes: vi.fn(),
+  getLiveries: vi.fn(),
   lookupCatalogueModel: vi.fn()
 }));
 const collectionState = vi.hoisted(() => ({ addRailwayModel: vi.fn() }));
@@ -72,6 +74,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     commands.getRailwayCompanies.mockResolvedValue([{ id: 'trn:railway-company:fs', name: 'FS' }]);
     commands.getSellers.mockResolvedValue([]);
     commands.getPrototypes.mockResolvedValue([]);
+    commands.getLiveries.mockResolvedValue([]);
     commands.lookupCatalogueModel.mockResolvedValue(catalogueModel);
     collectionState.addRailwayModel.mockResolvedValue(true);
   });
@@ -98,7 +101,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
       productCode: '1680'
     });
     expect(descriptionInput().value).toBe(catalogueModel.description);
-    expect(await screen.findByDisplayValue('ALe 601')).toBeInTheDocument();
+    expect(await screen.findByText('ALe 601')).toBeInTheDocument();
     expect(screen.getByText('315 mm')).toBeInTheDocument();
     expect(collectionState.addRailwayModel).not.toHaveBeenCalled();
 
@@ -113,7 +116,58 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
       deliveryDate: '2019/05',
       availabilityStatus: 'DISCONTINUED'
     });
-    expect(railwayModel.rollingStocks[0].details).toEqual(catalogueDetails);
+    expect(railwayModel.rollingStocks[0]).toEqual({
+      prototype: {
+        kind: 'described',
+        railwayCompanyId: 'trn:railway-company:fs',
+        category: 'ELECTRIC_MULTIPLE_UNIT',
+        seriesCode: 'ALe 601',
+        series: null,
+        language: 'en'
+      },
+      livery: { kind: 'described', name: 'TEE', language: 'en' },
+      rollingStockType: 'POWER_CAR',
+      serviceLevel: null,
+      friendlyName: null,
+      roadNumber: null,
+      depot: catalogueDetails.depot,
+      isDummy: catalogueDetails.isDummy,
+      control: catalogueDetails.control,
+      dccInterface: catalogueDetails.dccInterface,
+      lengthOverBuffers: catalogueDetails.lengthOverBuffers,
+      technicalSpecifications: catalogueDetails.technicalSpecifications
+    });
+  });
+
+  it('links what is already in the library', async () => {
+    const prototype = makePrototype({
+      id: 'trn:prototype:fs-ale601',
+      railwayCompanyId: 'trn:railway-company:fs',
+      category: 'ELECTRIC_MULTIPLE_UNIT',
+      seriesCode: 'ALe 601',
+      rollingStockType: 'POWER_CAR'
+    });
+    const livery = makeLivery({ id: 'trn:livery:fs-tee', name: 'TEE' });
+    commands.getPrototypes.mockResolvedValue([prototype]);
+    commands.getLiveries.mockResolvedValue([livery]);
+    commands.lookupCatalogueModel.mockResolvedValue({
+      ...catalogueModel,
+      rollingStocks: [{ ...catalogueModel.rollingStocks[0], prototype, livery }]
+    });
+    const { user, onSuccess } = await openWithModelCode();
+    await user.click(lookupButton());
+    await screen.findByText(m.catalogue_lookup_success());
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(
+      collectionState.addRailwayModel.mock.calls[0][0].railwayModel.rollingStocks[0]
+    ).toMatchObject({
+      prototype: { kind: 'existing', id: prototype.id },
+      livery: { kind: 'existing', id: livery.id },
+      // As the prototype
+      rollingStockType: null
+    });
   });
 
   it.each([
@@ -131,7 +185,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(descriptionInput().value).toBe(catalogueModel.description);
-    expect(screen.getByDisplayValue('ALe 601')).toBeInTheDocument();
+    expect(screen.getByText('ALe 601')).toBeInTheDocument();
     expect(onSuccess).not.toHaveBeenCalled();
   });
 

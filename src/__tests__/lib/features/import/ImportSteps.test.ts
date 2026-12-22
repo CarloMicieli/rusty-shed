@@ -19,6 +19,7 @@ const none: RecordCounts = {
   publications: 0,
   sceneryInventories: 0,
   prototypes: 0,
+  liveries: 0,
   formationCategories: 0,
   trainFormations: 0,
   wishlists: 0,

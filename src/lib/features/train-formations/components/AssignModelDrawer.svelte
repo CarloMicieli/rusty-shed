@@ -37,7 +37,7 @@
     [
       {
         id: 'same-series',
-        title: m.formations_same_series({ series: element.prototype.series_code }),
+        title: m.formations_same_series({ series: element.prototype.seriesCode }),
         vehicles: candidates.sameSeries.filter((vehicle) => matchesQuery(vehicle, query))
       },
       {
@@ -75,7 +75,7 @@
     <DrawerHeader
       id="assign-model-title"
       title={m.formations_assign_model()}
-      subtitle={`${element.prototype.series_code} · ${element.prototype.company_name}`}
+      subtitle={`${element.prototype.seriesCode} · ${element.prototype.railwayCompanyName}`}
       icon={Link2}
       onClose={requestClose}
     />

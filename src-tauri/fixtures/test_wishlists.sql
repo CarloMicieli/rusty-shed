@@ -18,12 +18,22 @@ VALUES ('trn:railway-model:acme:60100', 'trn:manufacturer:acme', '60100',
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:acme:60100', 'en', 'Locomotiva elettrica E.444.005 Tartaruga');
 
-INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id,
-                            livery, length_millimeters, technical_lights, series_code, friendly_name, road_number,
-                            locomotive_type, dcc_interface, control, is_dummy)
-VALUES ('rs-001', 'trn:railway-model:acme:60100', 'LOCOMOTIVE', 'trn:railway-company:fs',
-        'Grigio nebbia / Blu orientale', 195.0, 'White/Red directional', 'E.444', 'Tartaruga', 'E.444.005',
-        'Electric', 'MTC21', 'Analog', 0);
+INSERT INTO prototypes (id, railway_company_id, series_code, specification_type, locomotive_type, is_motorized)
+VALUES ('trn:prototype:fs-e444', 'trn:railway-company:fs', 'E.444', 'LOCOMOTIVE', 'ELECTRIC_LOCOMOTIVE', 1);
+
+INSERT INTO prototype_translations (prototype_id, language_code, friendly_name)
+VALUES ('trn:prototype:fs-e444', 'it', 'Tartaruga');
+
+INSERT INTO liveries (id, railway_company_id, code)
+VALUES ('trn:livery:fs-grigio-nebbia-blu-orientale', 'trn:railway-company:fs', 'GRIGIO_NEBBIA_BLU_ORIENTALE');
+INSERT INTO livery_translations (livery_id, language_code, name)
+VALUES ('trn:livery:fs-grigio-nebbia-blu-orientale', 'it', 'Grigio nebbia / Blu orientale');
+
+INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, livery_id, length_millimeters,
+                            technical_lights, road_number, dcc_interface, control, is_dummy)
+VALUES ('rs-001', 'trn:railway-model:acme:60100', 'trn:prototype:fs-e444',
+        'trn:livery:fs-grigio-nebbia-blu-orientale', 195.0, 'White/Red directional', 'E.444.005',
+        'MTC_21', 'DCC_READY', 0);
 
 
 INSERT INTO wishlists(id, name, notes, is_default, created_at, updated_at)

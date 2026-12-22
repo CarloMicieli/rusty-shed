@@ -1,4 +1,7 @@
+use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
+use crate::catalog::domain::livery::LiveryUowExt;
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::PrototypeUowExt;
 use crate::catalog::domain::railway_model::Category;
 use crate::catalog::domain::railway_model::DeliveryDate;
 use crate::catalog::domain::railway_model::Epoch;
@@ -8,11 +11,7 @@ use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{AvailabilityStatus, RailwayModelUowExt};
 use crate::catalog::domain::railway_model::{
-    RailwayModel, RailwayModelEvent, RailwayModelParams, RollingStockParams,
-};
-// Re-export Input types from domain for backward compatibility
-pub use crate::catalog::domain::railway_model::{
-    CouplingInput, CreateRollingStockInput, LengthOverBuffersInput, TechnicalSpecificationsInput,
+    RailwayModel, RailwayModelEvent, RailwayModelParams, RollingStockInput,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, domain_error::DomainError};
@@ -35,16 +34,15 @@ impl AddRailwayModel {
     /// * `Err(DomainError)` with an error message on failure.
     ///
     /// # Type Parameters
-    /// * `U` - The type of the unit of work, which must implement `RailwayModelUowExt` and be `Send`.
+    /// * `U` - The type of the unit of work, which gives access to the repositories and is `Send`.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: CreateRailwayModelInput,
     ) -> Result<RailwayModelId, DomainError>
     where
-        U: RailwayModelUowExt + Send,
+        U: RailwayModelUowExt + PrototypeUowExt + LiveryUowExt + Send,
     {
-        let mut repository = unit_of_work.railway_model_repository();
         input.validate().map_err(DomainError::from)?;
 
         let manufacturer_id = ManufacturerId::try_from(&input.manufacturer_id).map_err(|e| {
@@ -77,11 +75,10 @@ impl AddRailwayModel {
                 DomainError::validation_general(format!("invalid availability_status: {e}"))
             })?;
 
-        let rolling_stocks = input
-            .rolling_stocks
-            .into_iter()
-            .map(RollingStockParams::try_from)
-            .collect::<Result<Vec<RollingStockParams>, DomainError>>()?;
+        let mut rolling_stocks = Vec::with_capacity(input.rolling_stocks.len());
+        for rolling_stock in input.rolling_stocks {
+            rolling_stocks.push(resolve_rolling_stock(unit_of_work, rolling_stock).await?);
+        }
 
         let railway_model_params = RailwayModelParams {
             manufacturer_id,
@@ -148,7 +145,8 @@ impl AddRailwayModel {
 
         aggregate.push_event(created_event);
 
-        repository
+        unit_of_work
+            .railway_model_repository()
             .save(&mut aggregate)
             .await
             .map(|_| railway_model_id)
@@ -195,7 +193,7 @@ pub struct CreateRailwayModelInput {
     ))]
     pub availability_status: Option<String>,
     /// Rolling stocks associated with the railway model.
-    pub rolling_stocks: Vec<CreateRollingStockInput>,
+    pub rolling_stocks: Vec<RollingStockInput>,
 }
 
 fn validate_opt_delivery_date(value: &Option<String>, _: &()) -> garde::Result {
@@ -211,9 +209,7 @@ fn validate_opt_delivery_date(value: &Option<String>, _: &()) -> garde::Result {
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::railway_model::{
-        MockRailwayModelRepository, RailwayModelEvent, RollingStockParams,
-    };
+    use crate::catalog::domain::railway_model::MockRailwayModelRepository;
     use pretty_assertions::assert_eq;
 
     fn valid_input() -> CreateRailwayModelInput {
@@ -286,86 +282,5 @@ mod tests {
             id.to_string().contains("acme"),
             "returned id should reference the manufacturer"
         );
-    }
-
-    #[tokio::test]
-    async fn it_rejects_invalid_nested_rolling_stock_data() {
-        let mock = MockRailwayModelRepository::new();
-        let mut unit_of_work = FakeUow::with_railway_models_repo(mock);
-
-        let mut input = valid_input();
-        input.rolling_stocks = vec![CreateRollingStockInput::Locomotive {
-            railway_company_id: "not-a-trn".to_string(),
-            friendly_name: "Test loco".to_string(),
-            series_code: "E444".to_string(),
-            road_number: "001".to_string(),
-            series: None,
-            depot: None,
-            livery: None,
-            locomotive_type: "ELECTRIC_LOCOMOTIVE".to_string(),
-            is_dummy: Some(false),
-            control: None,
-            dcc_interface: None,
-            length_over_buffers: None,
-            technical_specifications: None,
-        }];
-
-        let result = AddRailwayModel::execute(&mut unit_of_work, input).await;
-
-        match result {
-            Err(DomainError::ValidationError { fields: errors, .. }) => {
-                assert!(errors.contains_key("railway_company_id"), "{errors:?}");
-            }
-            other => panic!("expected nested validation error, got {other:?}"),
-        }
-    }
-
-    #[tokio::test]
-    async fn it_persists_converted_rolling_stock_in_created_aggregate() {
-        let mut mock = MockRailwayModelRepository::new();
-        mock.expect_save().times(1).returning(|aggregate| {
-            assert_eq!(aggregate.pending_events.len(), 1);
-            assert!(matches!(
-                aggregate.pending_events.first(),
-                Some(RailwayModelEvent::RailwayModelCreated { params, .. })
-                    if matches!(
-                        params.rolling_stocks.first(),
-                        Some(RollingStockParams::LocomotiveParams {
-                            railway_company_id,
-                            series_code,
-                            road_number,
-                            ..
-                        }) if railway_company_id.as_ref() == "trn:railway-company:fs"
-                            && series_code.as_deref() == Some("E444")
-                            && road_number == "001"
-                    )
-            ));
-            Ok(())
-        });
-
-        let mut unit_of_work = FakeUow::with_railway_models_repo(mock);
-
-        let mut input = valid_input();
-        input.rolling_stocks = vec![CreateRollingStockInput::Locomotive {
-            railway_company_id: "trn:railway-company:fs".to_string(),
-            friendly_name: "Test loco".to_string(),
-            series_code: "E444".to_string(),
-            road_number: "001".to_string(),
-            series: Some("E.444".to_string()),
-            depot: Some("Roma Smistamento".to_string()),
-            livery: Some("XMPR".to_string()),
-            locomotive_type: "ELECTRIC_LOCOMOTIVE".to_string(),
-            is_dummy: Some(false),
-            control: None,
-            dcc_interface: None,
-            length_over_buffers: None,
-            technical_specifications: None,
-        }];
-
-        let id = AddRailwayModel::execute(&mut unit_of_work, input)
-            .await
-            .expect("should create railway model");
-
-        assert!(id.to_string().contains("acme"));
     }
 }

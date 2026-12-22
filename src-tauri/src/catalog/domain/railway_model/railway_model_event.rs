@@ -3,7 +3,7 @@ use chrono::NaiveDateTime;
 use uuid::Uuid;
 
 use crate::catalog::domain::railway_model::{
-    RailwayModelId, RailwayModelParams, RollingStockId, RollingStockParams,
+    RailwayModelId, RailwayModelParams, RollingStock, RollingStockId,
 };
 use crate::core::domain::Language;
 
@@ -27,8 +27,7 @@ pub enum RailwayModelEvent {
         event_id: Uuid,
         railway_model_id: RailwayModelId,
         timestamp: NaiveDateTime,
-        rolling_stock_id: RollingStockId,
-        rolling_stock_params: RollingStockParams,
+        rolling_stock: RollingStock,
     },
     RollingStockRemoved {
         event_id: Uuid,
@@ -40,10 +39,9 @@ pub enum RailwayModelEvent {
     RollingStockUpdated {
         event_id: Uuid,
         railway_model_id: RailwayModelId,
-        rolling_stock_id: RollingStockId,
         timestamp: NaiveDateTime,
-        /// Minimal patch describing changed fields (same convention as RailwayModelUpdated.changed).
-        changed: serde_json::Value,
+        /// The rolling stock as it is after the change.
+        rolling_stock: RollingStock,
     },
     /// Emitted when a translation is created or updated for a specific language.
     TranslationUpserted {

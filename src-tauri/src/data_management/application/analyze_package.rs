@@ -1,5 +1,7 @@
 use crate::data_management::application::ports::PackageManipulationPort;
-use crate::data_management::domain::{ArchiveFormat, ManifestDto, RecordCounts, ValidationError};
+use crate::data_management::domain::{
+    ArchiveFormat, DataManagementError, ManifestDto, RecordCounts, ValidationError,
+};
 use serde_json::Value;
 use std::path::Path;
 
@@ -66,13 +68,18 @@ impl ValidatePackageUseCase {
         })?;
 
         // Validate against schema
-        port.validate_manifest(&manifest_value).await.map_err(|e| {
-            ValidationError::new(
-                "manifest",
-                "schema_validation_error",
-                format!("Manifest does not conform to schema: {}", e),
-            )
-        })?;
+        port.validate_manifest(&manifest_value)
+            .await
+            .map_err(|e| match e {
+                DataManagementError::UnsupportedVersion(_) => {
+                    ValidationError::new("version", "unsupported_version", e.to_string())
+                }
+                e => ValidationError::new(
+                    "manifest",
+                    "schema_validation_error",
+                    format!("Manifest does not conform to schema: {}", e),
+                ),
+            })?;
 
         // Deserialize manifest to domain type
         let manifest: ManifestDto = serde_json::from_value(manifest_value).map_err(|e| {
@@ -129,7 +136,7 @@ mod tests {
     fn test_count_records() {
         let manifest = ManifestDto {
             schema: None,
-            version: "1.0".to_string(),
+            version: "2.0".to_string(),
             exported_at: None,
             source: None,
             data: crate::data_management::domain::DataContainerDto {

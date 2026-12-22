@@ -40,7 +40,9 @@ export const catalogueModel: CatalogueModelView_Serialize = {
       roadNumber: null,
       category: 'ELECTRIC_MULTIPLE_UNIT',
       subcategory: 'POWER_CAR',
-      details: catalogueDetails
+      details: catalogueDetails,
+      prototype: null,
+      livery: null
     }
   ]
 };

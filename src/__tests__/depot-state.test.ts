@@ -30,7 +30,7 @@ describe('DepotState', () => {
     expect(state.hasLoaded).toBe(false);
 
     const loaded = await loadedState();
-    expect(safeInvokeMock).toHaveBeenCalledWith('get_depot');
+    expect(safeInvokeMock).toHaveBeenCalledWith('get_depot', { lang: 'en' });
     expect(loaded.hasLoaded).toBe(true);
     expect(loaded.isEmpty).toBe(true);
   });

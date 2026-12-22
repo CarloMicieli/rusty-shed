@@ -80,7 +80,7 @@ class CollectionStore {
     if (this.loading) return;
     this.loading = true;
     try {
-      const collection = await commands.getCollection();
+      const collection = await commands.getCollection('en');
       this.collection = collection;
       this.items = collection.items;
     } finally {
