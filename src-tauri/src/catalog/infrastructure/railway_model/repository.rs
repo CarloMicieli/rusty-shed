@@ -465,6 +465,9 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 .await?;
         }
 
+        // Here rather than in the callers, so that none of them can forget it.
+        rebuild_search_index(railway_model_id.as_ref(), self.executor).await?;
+
         Ok(railway_model_id)
     }
 
@@ -575,8 +578,8 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
         for ev in events.into_iter() {
             match ev {
                 RailwayModelEvent::RailwayModelCreated { params, .. } => {
+                    // This also adds the model to the search index.
                     self.create(&params).await?;
-                    search_changed = true;
                 }
                 RailwayModelEvent::RailwayModelUpdated {
                     railway_model_id,

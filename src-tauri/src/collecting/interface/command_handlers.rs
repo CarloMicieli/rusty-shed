@@ -703,7 +703,9 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
-    use crate::core::domain::LocalizedText;
+    use crate::core::domain::{Language, LocalizedText};
+    use crate::search::interface::command_args::GlobalSearchArgs;
+    use crate::search::interface::command_handlers::global_search_inner;
     use chrono::NaiveDate;
     use sqlx::{Row, SqlitePool};
 
@@ -1603,5 +1605,33 @@ mod tests {
             .expect("record acquisition should succeed");
 
         assert_eq!(result.len(), 1);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_model_added_by_an_acquisition_is_found_by_the_search(pool: SqlitePool) {
+        let state = app_state(pool);
+        let mut args = valid_record_acquisition_args();
+        args.items[0].product_code = "NEW-196".to_string();
+        args.items[0].description = "Distinctive Krokodil".to_string();
+
+        let ids = record_acquisition_inner(&state, args)
+            .await
+            .expect("record acquisition should succeed");
+
+        let results = global_search_inner(
+            &state,
+            GlobalSearchArgs {
+                query: "krokodil".to_string(),
+                lang: Language::Italian,
+            },
+        )
+        .await
+        .expect("search should succeed");
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].item_id, ids[0].to_string());
     }
 }
