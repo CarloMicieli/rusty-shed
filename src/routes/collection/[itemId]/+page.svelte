@@ -14,7 +14,9 @@
   import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
   import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
-  import { Button } from '$lib/components/ui/button';
+  import { modelTitle } from '$lib/components/model-details/components/rolling-stock-summary';
+  import { Button, buttonVariants } from '$lib/components/ui/button';
+  import * as Popover from '$lib/components/ui/popover';
   import type {
     RailwayModelView,
     RailwayModelImageResponse,
@@ -50,6 +52,16 @@
       ? collectionItem.rollingStocks.map((vehicle) => vehicle.id)
       : []
   );
+  const serviceableVehicles = $derived(
+    collectionItem?.rollingStocks.filter((vehicle) => serviceableIds.includes(vehicle.id)) ?? []
+  );
+  let vehiclePickerOpen = $state(false);
+
+  function logServiceFor(ownedRollingStockId: string) {
+    vehiclePickerOpen = false;
+    openLogMaintenanceDrawer(ownedRollingStockId);
+  }
+
   const dueCards = $derived(
     dashboard.dueMaintenance.filter((card) => serviceableIds.includes(card.ownedRollingStockId))
   );
@@ -148,7 +160,7 @@
 <svelte:head>
   <title>
     {collectionItem
-      ? `${collectionItem.railwayModel.description} — ${m.app_collection()}`
+      ? `${modelTitle({ ...collectionItem.railwayModel, product_code: collectionItem.railwayModel.productCode })} — ${m.app_collection()}`
       : m.app_collection()}
   </title>
 </svelte:head>
@@ -178,10 +190,35 @@
     <div class="mb-4 flex items-center justify-between gap-4">
       <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
       {#if serviceableIds.length > 0 && dueCards.length === 0}
-        <Button variant="outline" onclick={() => openLogMaintenanceDrawer(serviceableIds[0])}>
-          <Wrench aria-hidden="true" />
-          {m.collection_panel_log_service()}
-        </Button>
+        {#if serviceableVehicles.length === 1}
+          <Button variant="outline" onclick={() => logServiceFor(serviceableIds[0])}>
+            <Wrench aria-hidden="true" />
+            {m.collection_panel_log_service()}
+          </Button>
+        {:else}
+          <!-- Services are logged per vehicle, so a set asks which one first -->
+          <Popover.Root bind:open={vehiclePickerOpen}>
+            <Popover.Trigger class={buttonVariants({ variant: 'outline' })}>
+              <Wrench aria-hidden="true" />
+              {m.collection_panel_log_service()}
+            </Popover.Trigger>
+            <Popover.Content align="end" class="w-64 p-1">
+              {#each serviceableVehicles as vehicle (vehicle.id)}
+                <Button
+                  variant="ghost"
+                  class="w-full justify-start"
+                  onclick={() => logServiceFor(vehicle.id)}
+                >
+                  <span class="truncate">
+                    {[vehicle.railwayCompanyName, vehicle.series, vehicle.roadNumber]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </span>
+                </Button>
+              {/each}
+            </Popover.Content>
+          </Popover.Root>
+        {/if}
       {/if}
     </div>
 

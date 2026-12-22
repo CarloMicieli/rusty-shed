@@ -3,6 +3,7 @@
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import { getFlag } from '$lib/utils/flags';
   import * as m from '$lib/paraglide/messages';
+  import { seriesLabel } from './rolling-stock-summary';
 
   interface Props {
     unit: RollingStock;
@@ -11,9 +12,11 @@
   }
 
   const { unit, editable, onSaveRoadNumber }: Props = $props();
+
+  const series = $derived(seriesLabel(unit));
 </script>
 
-<div class="flex min-w-0 items-center gap-2">
+<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
   <span class="text-lg leading-none" title={unit.country_code ?? ''}>
     {getFlag(unit.country_code)}
   </span>
@@ -33,6 +36,13 @@
   {:else}
     <span class="font-mono text-sm font-bold whitespace-nowrap text-foreground normal-case">
       {unit.road_number ?? '—'}
+    </span>
+  {/if}
+  {#if series}
+    <span
+      class="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-[color:var(--primary-text,var(--primary))]"
+    >
+      {series}
     </span>
   {/if}
 </div>

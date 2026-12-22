@@ -5,11 +5,13 @@ vi.mock('$lib/bindings', () => ({
   commands: {}
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('$lib/paraglide/runtime.js', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
   getLocale: () => 'en'
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('$lib/paraglide/messages.js', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
   constants_rolling_stock_categories_locomotive: () => 'Locomotive',
   constants_rolling_stock_categories_freight_car: () => 'Freight Car',
   constants_rolling_stock_categories_passenger_car: () => 'Passenger Car',
@@ -161,17 +163,33 @@ describe('RollingStockListItemHeader', () => {
     });
   });
 
-  describe('Layout', () => {
-    it('renders a 3-column grid', () => {
-      const { container } = render(RollingStockListItemHeader, { props: defaultProps });
-      const grid = container.querySelector('.grid-cols-3');
-      expect(grid).toBeInTheDocument();
+  describe('Series', () => {
+    it('shows the series code and the series of a locomotive together', () => {
+      render(RollingStockListItemHeader, {
+        props: {
+          ...defaultProps,
+          unit: { ...mockUnit, series_code: 'E.645', series_name: 'II serie' }
+        }
+      });
+      expect(screen.getByText('E.645 · II serie')).toBeInTheDocument();
     });
 
-    it('centers items vertically', () => {
-      const { container } = render(RollingStockListItemHeader, { props: defaultProps });
-      const grid = container.querySelector('.grid');
-      expect(grid?.className).toContain('items-center');
+    it('leaves the series of a car to its details', () => {
+      render(RollingStockListItemHeader, {
+        props: {
+          ...defaultProps,
+          unit: { ...mockUnit, category: 'PASSENGER_CAR', series_code: 'Bz 45.000' }
+        }
+      });
+      expect(screen.queryByText(/Bz 45.000/)).not.toBeInTheDocument();
     });
+  });
+
+  it('lists the summary facts it is given', () => {
+    render(RollingStockListItemHeader, {
+      props: { ...defaultProps, summary: ['2nd class', '210 mm'] }
+    });
+    expect(screen.getByText('2nd class')).toBeInTheDocument();
+    expect(screen.getByText('210 mm')).toBeInTheDocument();
   });
 });

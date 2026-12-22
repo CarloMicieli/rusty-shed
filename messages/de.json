@@ -1022,7 +1022,7 @@
   "specs_drawer_unsaved_confirm": "Verwerfen",
   "specs_drawer_save_success": "Technische Daten gespeichert",
   "specs_drawer_save_error": "Technische Daten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
-  "details_placeholder": "Wartungsnotizen, DCC-Adressen oder andere Details hinzufügen...",
+  "details_placeholder": "Notizen zu diesem Modell hinzufügen...",
   "details_save_failed": "Details konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "collection_item_back": "Zurück zur Sammlung",
   "collection_item_not_found": "Artikel nicht gefunden",
@@ -1688,5 +1688,15 @@
   "settings_catalogue_subtitle": "Wo Rusty Shed die Modelle sucht, die Sie hinzufügen.",
   "settings_catalogue_url_label": "Katalogadresse",
   "settings_catalogue_restore": "Standard wiederherstellen",
-  "settings_catalogue_url_invalid": "Geben Sie eine Webadresse ein, die mit https:// oder http:// beginnt, ohne Parameter"
+  "settings_catalogue_url_invalid": "Geben Sie eine Webadresse ein, die mit https:// oder http:// beginnt, ohne Parameter",
+  "railway_model_set_badge": "Set",
+  "railway_model_about": "Über dieses Modell",
+  "railway_model_add_description": "Beschreibung hinzufügen",
+  "railway_model_view_image": "Bild vergrößern",
+  "rolling_stock_unit_count": "{count} Fahrzeuge",
+  "rolling_stock_total_length": "{length} mm insgesamt",
+  "rolling_stock_expand_all": "Alle ausklappen",
+  "rolling_stock_collapse_all": "Alle einklappen",
+  "vehicle_show_empty_fields": "Leere Felder anzeigen ({count})",
+  "vehicle_hide_empty_fields": "Leere Felder ausblenden"
 }

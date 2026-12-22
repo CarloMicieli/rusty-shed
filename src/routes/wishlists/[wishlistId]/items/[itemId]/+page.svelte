@@ -42,8 +42,8 @@
     return backView ? { view: backView } : undefined;
   });
 
-  // Wide windows have room for the panel beside the model; on phones it goes inside the card,
-  // after the name and main facts
+  // Wide windows have room for the panel beside the model; on phones it goes
+  // after the name and main facts, before the rolling stock
   const isWide = new MediaQuery('min-width: 1024px');
 
   const displayModel = $derived(model ? toRailwayModel(model, null, imageResponse) : null);
@@ -131,7 +131,7 @@
   </title>
 </svelte:head>
 
-{#snippet panel(className?: string)}
+{#snippet panel()}
   {#if wishlistItem}
     <WishlistItemSidebar
       item={wishlistItem}
@@ -140,13 +140,8 @@
       defaultCurrency={settingsState.settings.currency as Currency}
       onUpdate={handleSidebarUpdated}
       onPurchase={() => (purchaseDialogOpen = true)}
-      class={className}
     />
   {/if}
-{/snippet}
-
-{#snippet panelInCard()}
-  {@render panel('rounded-none border-0 border-b p-0 pb-2')}
 {/snippet}
 
 {#if loading}
@@ -187,7 +182,7 @@
             isWishlist={true}
             showStatus={false}
             onModelUpdated={handleModelUpdated}
-            beforeDetails={isWide.current ? undefined : panelInCard}
+            beforeDetails={isWide.current ? undefined : panel}
           />
         </div>
       {/if}

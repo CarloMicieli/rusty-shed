@@ -1,20 +1,35 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import type { RollingStock } from '$lib/types/railway-model';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
-  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
-  import FeatureFlagSwitch from '$lib/components/FeatureFlagSwitch.svelte';
+  import { Button } from '$lib/components/ui/button';
   import * as m from '$lib/paraglide/messages';
-  import { getServiceLevelOptions } from './constants';
+  import {
+    DCC_INTERFACE_OPTIONS,
+    getControlOptions,
+    getCouplingSocketOptions,
+    getServiceLevelOptions,
+    type LabelledOption
+  } from './constants';
+  import { isCarCategory } from './rolling-stock-summary';
   import type {
     InstalledParts,
     RollingStockUnitSpecsFormState
   } from './rolling-stock-unit-specs-form-state';
 
-  interface Option {
-    id: string;
+  interface Field {
     label: string;
+    /** What is shown; null when nothing is recorded */
+    value: string | null;
+    /** Missing for what is changed elsewhere, such as in the specifications drawer */
+    edit?:
+      | { kind: 'text'; value: string; onSave: (value: string) => Promise<void> }
+      | {
+          kind: 'pick';
+          value: string;
+          options: LabelledOption[];
+          onSelect: (id: string) => Promise<void>;
+        };
   }
 
   interface Props {
@@ -23,9 +38,6 @@
     editable: boolean;
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
-    controlOptions: Option[];
-    dccInterfaceOptions: Option[];
-    couplingSocketOptions: Option[];
     onSaveIdentification: (
       field: 'series' | 'roadNumber' | 'livery' | 'depot',
       value: string
@@ -45,9 +57,6 @@
     editable,
     formState,
     specLoaded,
-    controlOptions,
-    dccInterfaceOptions,
-    couplingSocketOptions,
     onSaveIdentification,
     onSaveSpec,
     onSaveBoolSpec,
@@ -55,18 +64,58 @@
     onSaveServiceLevel
   }: Props = $props();
 
+  let showEmpty = $state(false);
+
+  // Until the specs arrive, what is already known is shown as plain text
+  const canEdit = $derived(editable && specLoaded);
+
   const category = $derived(formState?.category ?? unit.category);
-  // Cars have no motor, so control, interface, flywheel and depot never apply to them
-  const isCar = $derived(category === 'PASSENGER_CAR' || category === 'FREIGHT_CAR');
+  const isCar = $derived(isCarCategory(category));
 
-  const control = $derived(formState?.control || unit.control_type || '');
-  const dccInterface = $derived(formState?.dccInterface || unit.dcc_interface || '');
-  const couplingSocket = $derived(formState?.couplingSocket || unit.coupling_type || '');
-  const closeCouplers = $derived(formState?.closeCouplers ?? unit.close_couplers);
-  const digitalShunting = $derived(formState?.digitalShunting ?? unit.digital_shunting);
+  function text(
+    label: string,
+    value: string | null,
+    onSave: (value: string) => Promise<void>
+  ): Field {
+    return { label, value: value || null, edit: { kind: 'text', value: value ?? '', onSave } };
+  }
 
-  const optionLabel = (options: Option[], id: string) =>
-    options.find((option) => option.id === id)?.label ?? id;
+  function pick(
+    label: string,
+    id: string | null | undefined,
+    options: LabelledOption[],
+    onSelect: (id: string) => Promise<void>
+  ): Field {
+    return {
+      label,
+      value: id ? (options.find((option) => option.id === id)?.label ?? id) : null,
+      edit: {
+        kind: 'pick',
+        value: id ?? '',
+        options: options.map((option) =>
+          option.id === '' ? { id: '', label: m.collection_item_not_recorded() } : option
+        ),
+        onSelect
+      }
+    };
+  }
+
+  function pickYesNo(
+    label: string,
+    value: boolean | null,
+    onSelect: (value: boolean | null) => Promise<void>
+  ): Field {
+    return pick(
+      label,
+      value === null ? '' : value ? 'YES' : 'NO',
+      [
+        { id: '', label: '' },
+        { id: 'YES', label: m.boolean_yes() },
+        { id: 'NO', label: m.boolean_no() }
+      ],
+      (id) => onSelect(id === '' ? null : id === 'YES')
+    );
+  }
 
   function materialLabel(value: string | undefined): string | null {
     if (value === 'PLASTIC') return m.model_detail_chassis_plastic();
@@ -80,8 +129,87 @@
     return null;
   }
 
-  /** Read here, changed in the specifications drawer */
-  const factorySpecs = $derived([
+  const length = $derived<Field>({
+    label: m.rolling_stock_field_length(),
+    value: unit.length_mm !== null ? `${unit.length_mm} mm` : null,
+    edit: {
+      kind: 'text',
+      value: unit.length_mm !== null ? String(unit.length_mm) : '',
+      onSave: onSaveLength
+    }
+  });
+
+  /** What the collector fitted, and the nickname: only worth a line when there is one */
+  const extras = $derived<Field[]>(
+    [
+      { label: m.rolling_stock_field_friendly_name(), value: unit.friendly_name || null },
+      {
+        label: m.digital_roster_table_address(),
+        value: installed.dccAddress !== null ? String(installed.dccAddress) : null
+      },
+      { label: m.digital_roster_decoder_label(), value: installed.decoder },
+      { label: m.vehicle_fitted_coupler(), value: installed.coupler }
+    ].filter((field) => field.value !== null)
+  );
+
+  const facts = $derived<Field[]>([
+    text(m.series_code(), unit.series_code, (v) => onSaveIdentification('series', v)),
+    ...(category === 'FREIGHT_CAR'
+      ? []
+      : [text(m.rolling_stock_field_series(), unit.series_name, (v) => onSaveSpec('series', v))]),
+    text(m.livery(), unit.livery, (v) => onSaveIdentification('livery', v)),
+    length,
+    ...(category === 'PASSENGER_CAR'
+      ? [
+          pick(
+            m.rolling_stock_field_service_level(),
+            formState?.serviceLevel ?? unit.service_level,
+            getServiceLevelOptions(),
+            onSaveServiceLevel
+          )
+        ]
+      : []),
+    ...(isCar
+      ? []
+      : [
+          text(m.depot(), unit.depot, (v) => onSaveIdentification('depot', v)),
+          pick(
+            m.control_type(),
+            formState?.control || unit.control_type,
+            getControlOptions(),
+            (id) => onSaveSpec('control', id)
+          )
+        ]),
+    ...extras
+  ]);
+
+  const technical = $derived<Field[]>([
+    ...(isCar
+      ? []
+      : [
+          pick(
+            m.dcc_interface(),
+            formState?.dccInterface || unit.dcc_interface,
+            DCC_INTERFACE_OPTIONS,
+            (id) => onSaveSpec('dccInterface', id)
+          )
+        ]),
+    pick(
+      m.specs_drawer_field_coupling_socket(),
+      formState?.couplingSocket || unit.coupling_type,
+      getCouplingSocketOptions(),
+      (id) => onSaveSpec('couplingSocket', id)
+    ),
+    pickYesNo(
+      m.rolling_stock_field_close_couplers(),
+      formState?.closeCouplers ?? unit.close_couplers,
+      (value) => onSaveBoolSpec('closeCouplers', value)
+    ),
+    pickYesNo(
+      m.rolling_stock_field_digital_shunting(),
+      formState?.digitalShunting ?? unit.digital_shunting,
+      (value) => onSaveBoolSpec('digitalShunting', value)
+    ),
     { label: m.specs_drawer_field_body_material(), value: materialLabel(formState?.bodyShell) },
     { label: m.specs_drawer_field_chassis_material(), value: materialLabel(formState?.chassis) },
     ...(isCar
@@ -96,221 +224,65 @@
     }
   ]);
 
-  const fittedParts = $derived([
-    { label: m.digital_roster_decoder_label(), value: installed.decoder },
-    { label: m.vehicle_fitted_coupler(), value: installed.coupler }
-  ]);
-
-  const technicalSummary = $derived.by(() => {
-    if (editable && !specLoaded) return m.app_loading();
-    const recorded = [
-      ...(isCar ? [] : [dccInterface || null]),
-      couplingSocket || null,
-      closeCouplers,
-      digitalShunting,
-      ...factorySpecs.map((spec) => spec.value)
-    ];
-    const count = recorded.filter((value) => value !== null).length;
-    if (count === 0) return m.collection_item_not_recorded();
-    return m.vehicle_specs_recorded({
-      recorded: count,
-      total: recorded.length
-    });
-  });
-
-  const flag = (value: boolean | null) =>
-    value === true ? 'YES' : value === false ? 'NO' : 'NOT_APPLICABLE';
-  const fromFlag = (value: string) => (value === 'YES' ? true : value === 'NO' ? false : null);
+  const emptyCount = $derived(
+    [...facts, ...technical].filter((field) => field.value === null).length
+  );
+  const visible = (fields: Field[]) =>
+    canEdit && showEmpty ? fields : fields.filter((field) => field.value !== null);
+  const visibleTechnical = $derived(visible(technical));
 </script>
 
-{#snippet fact(label: string, content: Snippet)}
-  <div class="min-w-0">
-    <dt class="text-xs text-muted-foreground">{label}</dt>
-    <dd class="text-sm break-words text-foreground">{@render content()}</dd>
-  </div>
-{/snippet}
-
-{#snippet loading()}
-  <span class="text-muted-foreground italic">{m.app_loading()}</span>
-{/snippet}
-
-{#snippet series()}
-  {#if editable}
-    <InPlaceEdit
-      value={unit.series_code}
-      placeholder={m.rolling_stock_field_series_code()}
-      onSave={(v) => onSaveIdentification('series', v)}
-    />
-  {:else}
-    {unit.series_code}{unit.series_name ? ` — ${unit.series_name}` : ''}
-  {/if}
-{/snippet}
-
-{#snippet livery()}
-  {#if editable}
-    <InPlaceEdit
-      value={unit.livery ?? ''}
-      placeholder={m.livery()}
-      onSave={(v) => onSaveIdentification('livery', v)}
-    />
-  {:else}
-    {unit.livery ?? '—'}
-  {/if}
-{/snippet}
-
-{#snippet length()}
-  {#if editable && specLoaded}
-    <InPlaceEdit
-      value={unit.length_mm != null ? String(unit.length_mm) : ''}
-      displayValue={`${unit.length_mm} mm`}
-      placeholder={m.placeholder_mm()}
-      onSave={onSaveLength}
-    />
-  {:else if editable}
-    {@render loading()}
-  {:else}
-    {unit.length_mm != null ? `${unit.length_mm} mm` : '—'}
-  {/if}
-{/snippet}
-
-{#snippet serviceLevel()}
-  <BadgePicker
-    value={formState?.serviceLevel ?? ''}
-    options={getServiceLevelOptions()}
-    onSelect={onSaveServiceLevel}
-  />
-{/snippet}
-
-{#snippet depot()}
-  {#if editable}
-    <InPlaceEdit
-      value={unit.depot ?? ''}
-      placeholder={m.depot()}
-      onSave={(v) => onSaveIdentification('depot', v)}
-    />
-  {:else}
-    {unit.depot ?? '—'}
-  {/if}
-{/snippet}
-
-{#snippet controlType()}
-  {#if editable && specLoaded}
-    <div class="-mx-1.5">
-      <BadgePicker
-        value={control}
-        options={controlOptions}
-        onSelect={(id) => onSaveSpec('control', id)}
-      />
-    </div>
-  {:else if editable}
-    {@render loading()}
-  {:else}
-    {optionLabel(controlOptions, control) || '—'}
-  {/if}
-{/snippet}
-
-{#snippet address()}
-  <span class="font-mono">{installed.dccAddress}</span>
-{/snippet}
-
-{#snippet interfaceType()}
-  {#if editable && specLoaded}
-    <div class="-mx-1.5">
-      <BadgePicker
-        value={dccInterface}
-        options={dccInterfaceOptions}
-        onSelect={(id) => onSaveSpec('dccInterface', id)}
-      />
-    </div>
-  {:else if editable}
-    {@render loading()}
-  {:else}
-    {optionLabel(dccInterfaceOptions, dccInterface) || '—'}
-  {/if}
-{/snippet}
-
-{#snippet socket()}
-  {#if editable && specLoaded}
-    <div class="-mx-1.5">
-      <BadgePicker
-        value={couplingSocket}
-        options={couplingSocketOptions}
-        onSelect={(id) => onSaveSpec('couplingSocket', id)}
-      />
-    </div>
-  {:else if editable}
-    {@render loading()}
-  {:else}
-    {optionLabel(couplingSocketOptions, couplingSocket) || '—'}
-  {/if}
-{/snippet}
-
-{#snippet closeCoupling()}
-  <FeatureFlagSwitch
-    label={m.rolling_stock_field_close_couplers()}
-    value={flag(closeCouplers)}
-    compact={true}
-    disabled={!editable || !specLoaded}
-    onUpdate={(v) => onSaveBoolSpec('closeCouplers', fromFlag(v))}
-  />
-{/snippet}
-
-{#snippet shunting()}
-  <FeatureFlagSwitch
-    label={m.rolling_stock_field_digital_shunting()}
-    value={flag(digitalShunting)}
-    compact={true}
-    disabled={!editable || !specLoaded}
-    onUpdate={(v) => onSaveBoolSpec('digitalShunting', fromFlag(v))}
-  />
-{/snippet}
-
-<div class="@container">
-  <dl class="grid grid-cols-2 gap-x-4 gap-y-3 pb-3 @md:grid-cols-3">
-    {@render fact(m.series_code(), series)}
-    {@render fact(m.livery(), livery)}
-    {@render fact(m.rolling_stock_field_length(), length)}
-    {#if !isCar}
-      {@render fact(m.depot(), depot)}
-      {@render fact(m.control_type(), controlType)}
-    {:else if editable && specLoaded && category === 'PASSENGER_CAR'}
-      {@render fact(m.rolling_stock_field_service_level(), serviceLevel)}
-    {/if}
-    {#if installed.dccAddress !== null}
-      {@render fact(m.digital_roster_table_address(), address)}
-    {/if}
-    {#each fittedParts as { label, value } (label)}
-      {#if value}
-        <div class="min-w-0">
-          <dt class="text-xs text-muted-foreground">{label}</dt>
-          <dd class="text-sm break-words text-foreground">{value}</dd>
-        </div>
-      {/if}
+{#snippet list(fields: Field[])}
+  <dl class="grid grid-cols-2 gap-x-4 gap-y-3 @md:grid-cols-3 @2xl:grid-cols-4">
+    {#each fields as { label, value, edit } (label)}
+      <div class="min-w-0">
+        <dt class="text-xs text-muted-foreground">{label}</dt>
+        <dd class="text-sm break-words text-foreground">
+          {#if canEdit && edit?.kind === 'text'}
+            <InPlaceEdit
+              value={edit.value}
+              displayValue={value ?? undefined}
+              placeholder={m.collection_item_not_recorded()}
+              onSave={edit.onSave}
+            />
+          {:else if canEdit && edit?.kind === 'pick'}
+            <div class="-mx-1.5">
+              <BadgePicker value={edit.value} options={edit.options} onSelect={edit.onSelect} />
+            </div>
+          {:else if value !== null}
+            {value}
+          {:else}
+            <span class="text-muted-foreground italic">{m.collection_item_not_recorded()}</span>
+          {/if}
+        </dd>
+      </div>
     {/each}
   </dl>
+{/snippet}
 
-  <DisclosureSection
-    title={m.vehicle_technical_details()}
-    summary={technicalSummary}
-    class="border-t border-border"
-  >
-    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 @md:grid-cols-3">
-      {#if !isCar}
-        {@render fact(m.dcc_interface(), interfaceType)}
-      {/if}
-      {@render fact(m.specs_drawer_field_coupling_socket(), socket)}
-      {@render fact(m.rolling_stock_field_close_couplers(), closeCoupling)}
-      {@render fact(m.rolling_stock_field_digital_shunting(), shunting)}
-      {#each factorySpecs as { label, value } (label)}
-        <div class="min-w-0">
-          <dt class="text-xs text-muted-foreground">{label}</dt>
-          {#if value}
-            <dd class="text-sm break-words text-foreground">{value}</dd>
-          {:else}
-            <dd class="text-sm text-muted-foreground italic">{m.collection_item_not_recorded()}</dd>
-          {/if}
-        </div>
-      {/each}
-    </dl>
-  </DisclosureSection>
+<div class="@container space-y-3 pb-3">
+  {@render list(visible(facts))}
+
+  {#if visibleTechnical.length > 0}
+    <div class="space-y-3 border-t border-border pt-3">
+      <h4 class="font-sans text-sm font-medium tracking-normal text-foreground normal-case">
+        {m.vehicle_technical_details()}
+      </h4>
+      {@render list(visibleTechnical)}
+    </div>
+  {/if}
+
+  {#if canEdit && (emptyCount > 0 || showEmpty)}
+    <Button
+      variant="ghost"
+      size="sm"
+      class="-ml-3 text-muted-foreground"
+      aria-expanded={showEmpty}
+      onclick={() => (showEmpty = !showEmpty)}
+    >
+      {showEmpty
+        ? m.vehicle_hide_empty_fields()
+        : m.vehicle_show_empty_fields({ count: emptyCount })}
+    </Button>
+  {/if}
 </div>

@@ -2,7 +2,6 @@
   import type { RollingStock } from '$lib/types/railway-model';
   import type { RailwayModelId } from '$lib/bindings';
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-  import * as m from '$lib/paraglide/messages';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
   import type {
@@ -17,9 +16,6 @@
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
     railwayModelId: RailwayModelId;
-    controlOptions: { id: string; label: string }[];
-    dccInterfaceOptions: { id: string; label: string }[];
-    couplingSocketOptions: { id: string; label: string }[];
     onSaveIdentification: (
       field: 'series' | 'roadNumber' | 'livery' | 'depot',
       value: string
@@ -45,9 +41,6 @@
     formState,
     specLoaded,
     railwayModelId,
-    controlOptions,
-    dccInterfaceOptions,
-    couplingSocketOptions,
     onSaveIdentification,
     onSaveSpec,
     onSaveBoolSpec,
@@ -63,9 +56,7 @@
   let specsDrawerOpen = $state(false);
 </script>
 
-<div class="overflow-hidden rounded-sm border border-border bg-card">
-  <h3 class="sr-only">{m.rolling_stock_list()}</h3>
-
+<div class="overflow-hidden rounded-lg border border-border bg-card">
   <div class="border-b border-border bg-card px-3 py-2">
     <RollingStockListItemHeader
       {unit}
@@ -90,9 +81,6 @@
       {editable}
       {formState}
       {specLoaded}
-      {controlOptions}
-      {dccInterfaceOptions}
-      {couplingSocketOptions}
       {onSaveIdentification}
       {onSaveSpec}
       {onSaveBoolSpec}

@@ -336,13 +336,26 @@
     </div>
   </dl>
 
-  <CollectionItemConditions {item} {onItemUpdated} />
-
   {#if item.addedDate}
     <dl class="border-t border-border text-sm text-foreground">
       {@render row(m.collection_item_added_date(), regionalManager.formatDate(item.addedDate))}
     </dl>
   {/if}
+
+  {#if !isSold && !isPreordered}
+    <div class="border-t border-border py-3">
+      <Button variant="outline" class="w-full" onclick={() => (showSellDialog = true)}>
+        {m.collection_item_sell_action()}
+      </Button>
+    </div>
+  {/if}
+
+  <div class="border-t border-border pt-3">
+    <h3 class="pb-1 font-sans text-sm font-semibold tracking-normal text-foreground normal-case">
+      {m.collection_item_section_condition()}
+    </h3>
+    <CollectionItemConditions {item} {onItemUpdated} />
+  </div>
 
   <div class="border-t border-border py-2">
     <span class="text-sm text-muted-foreground">{m.collection_item_notes()}</span>
@@ -353,14 +366,6 @@
       onSave={saveNotes}
     />
   </div>
-
-  {#if !isSold && !isPreordered}
-    <div class="border-t border-border py-3">
-      <Button variant="outline" class="w-full" onclick={() => (showSellDialog = true)}>
-        {m.collection_item_sell_action()}
-      </Button>
-    </div>
-  {/if}
 </section>
 
 <SellCollectionItemDialog

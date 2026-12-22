@@ -301,8 +301,11 @@ describe('toRailwayModel', () => {
       expect(rs.length_mm).toBe(200);
       expect(rs.control_type).toBe('DCC_FITTED');
       expect(rs.dcc_interface).toBe('NEM_651');
-      expect(rs.category).toBe('ELECTRIC_LOCOMOTIVE');
-      expect(rs.subcategory).toBeNull();
+      expect(rs.category).toBe('LOCOMOTIVE');
+      expect(rs.subcategory).toBe('ELECTRIC_LOCOMOTIVE');
+      expect(rs.series_name).toBe('Series 1');
+      expect(rs.friendly_name).toBe('BR 185');
+      expect(rs.service_level).toBeNull();
     });
 
     it('maps an EMU rolling stock view with subcategory', () => {
@@ -333,7 +336,9 @@ describe('toRailwayModel', () => {
       const rs = result.rolling_stock[0];
       expect(rs.id).toBe('pass-1');
       expect(rs.railway_company).toBe('DB');
-      expect(rs.category).toBe('OPEN_COACH');
+      expect(rs.category).toBe('PASSENGER_CAR');
+      expect(rs.subcategory).toBe('OPEN_COACH');
+      expect(rs.service_level).toBe('SECOND');
       expect(rs.depot).toBeNull();
       expect(rs.control_type).toBeNull();
       expect(rs.dcc_interface).toBeNull();
@@ -345,7 +350,8 @@ describe('toRailwayModel', () => {
 
       const rs = result.rolling_stock[0];
       expect(rs.id).toBe('frt-1');
-      expect(rs.category).toBe('GONDOLA');
+      expect(rs.category).toBe('FREIGHT_CAR');
+      expect(rs.subcategory).toBe('GONDOLA');
       expect(rs.length_mm).toBe(95);
       expect(rs.depot).toBeNull();
       expect(rs.series_name).toBeNull(); // freightCar has no series field
@@ -410,6 +416,8 @@ describe('toRailwayModel', () => {
       // Catalog data: railway_company, series_code, livery from matching locomotive view
       expect(rs.railway_company).toBe('DB');
       expect(rs.series_code).toBe('BR185');
+      expect(rs.series_name).toBe('Series 1');
+      expect(rs.category).toBe('LOCOMOTIVE');
       expect(rs.livery).toBe('Red');
     });
 

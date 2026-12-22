@@ -130,7 +130,7 @@
 <!-- Trigger -->
 <div
   bind:this={triggerEl}
-  class="group inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-primary/15"
+  class="group relative inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-primary/15"
   role="button"
   tabindex="0"
   aria-haspopup="listbox"
@@ -138,10 +138,12 @@
   onclick={open}
   onkeydown={handleTriggerKeydown}
 >
-  <span class="text-sm text-foreground">{displayValue}</span>
+  <span class={['text-sm', selectedValue ? 'text-foreground' : 'text-muted-foreground italic']}
+    >{displayValue}</span
+  >
   <Pencil
     size={10}
-    class="text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+    class="absolute top-1/2 -right-1.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
   />
 </div>
 

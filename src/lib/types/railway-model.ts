@@ -37,6 +37,9 @@ export interface RollingStock {
   rolling_stock_type: string | null;
   category: string | null;
   subcategory: string | null;
+  /** Passenger cars only */
+  service_level?: string | null;
+  friendly_name?: string | null;
   road_number: string | null;
   depot: string | null;
   livery: string | null;

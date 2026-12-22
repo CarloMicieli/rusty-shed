@@ -21,6 +21,8 @@
     onEditSpecs: () => void;
     onDelete?: (unitId: string) => Promise<void> | void;
     deletePending?: boolean;
+    /** Facts worth seeing while the rest of the unit is folded away */
+    summary?: string[];
     extraActions?: Snippet;
   }
 
@@ -35,6 +37,7 @@
     onEditSpecs,
     onDelete,
     deletePending = false,
+    summary = [],
     extraActions
   }: Props = $props();
 
@@ -54,25 +57,28 @@
 </script>
 
 <div class="@container">
-  <div
-    class="grid grid-cols-3 items-center gap-x-3 gap-y-1 @max-2xl:grid-cols-[minmax(0,1fr)_auto]"
-  >
-    <div class="flex min-w-0 items-center">
+  <div class="flex items-center justify-between gap-3">
+    <div class="min-w-0 space-y-0.5">
       <RollingStockIdentityCluster {unit} {editable} {onSaveRoadNumber} />
+      <div class="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+        <div class={editable && specLoaded ? '-ml-1.5' : ''}>
+          <RollingStockClassificationCluster
+            {unit}
+            {editable}
+            {specLoaded}
+            {formState}
+            {onSaveCategory}
+            {onSaveSubcategory}
+          />
+        </div>
+        {#each summary as fact (fact)}
+          <span aria-hidden="true">•</span>
+          <span>{fact}</span>
+        {/each}
+      </div>
     </div>
 
-    <div class="flex justify-center @max-2xl:order-last @max-2xl:col-span-2 @max-2xl:justify-start">
-      <RollingStockClassificationCluster
-        {unit}
-        {editable}
-        {specLoaded}
-        {formState}
-        {onSaveCategory}
-        {onSaveSubcategory}
-      />
-    </div>
-
-    <div class="flex items-center justify-end gap-1">
+    <div class="flex shrink-0 items-center justify-end gap-1">
       {#if editable}
         <Button
           variant="ghost"
