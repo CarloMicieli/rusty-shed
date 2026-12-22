@@ -1044,7 +1044,7 @@
   "specs_drawer_unsaved_confirm": "Discard",
   "specs_drawer_save_success": "Specifications saved",
   "specs_drawer_save_error": "Failed to save specifications. Please try again.",
-  "details_placeholder": "Add maintenance notes, DCC addresses, or other details...",
+  "details_placeholder": "Add notes about this model...",
   "details_save_failed": "Failed to save details. Please try again.",
   "collection_item_back": "Back to Collection",
   "collection_item_not_found": "Item not found",
@@ -1772,5 +1772,15 @@
   "import_record_inventory_purchases": "Inventory purchases",
   "import_record_maintenance_events": "Maintenance events",
   "import_record_formation_elements": "Train formation vehicles",
-  "import_record_wishlist_items": "Wishlist items"
+  "import_record_wishlist_items": "Wishlist items",
+  "railway_model_set_badge": "Set",
+  "railway_model_about": "About this model",
+  "railway_model_add_description": "Add a description",
+  "railway_model_view_image": "View larger image",
+  "rolling_stock_unit_count": "{count} units",
+  "rolling_stock_total_length": "{length} mm in total",
+  "rolling_stock_expand_all": "Expand all",
+  "rolling_stock_collapse_all": "Collapse all",
+  "vehicle_show_empty_fields": "Show empty fields ({count})",
+  "vehicle_hide_empty_fields": "Hide empty fields"
 }

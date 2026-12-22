@@ -6,7 +6,8 @@
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import * as m from '$lib/paraglide/messages';
-  import { untrack } from 'svelte';
+  import { getServiceLevelOptions } from './constants';
+  import { sharedLivery } from './rolling-stock-summary';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
   import type {
@@ -16,14 +17,13 @@
 
   interface Props {
     units: RollingStock[];
+    /** Ids of the units showing their details */
+    expanded?: string[];
     installedParts: (unit: RollingStock) => InstalledParts;
     editable: boolean;
     railwayModelId: RailwayModelId;
     rollingStockFormState: Map<string, RollingStockUnitSpecsFormState>;
     rollingStockSpecLoaded: Set<string>;
-    controlOptions: { id: string; label: string }[];
-    dccInterfaceOptions: { id: string; label: string }[];
-    couplingSocketOptions: { id: string; label: string }[];
     onSaveIdentification: (
       unitId: string,
       field: 'series' | 'roadNumber' | 'livery' | 'depot',
@@ -44,16 +44,14 @@
     onSpecsSaved?: (unitId: string) => Promise<void> | void;
   }
 
-  const {
+  let {
     units,
+    expanded = $bindable([]),
     installedParts,
     editable,
     railwayModelId,
     rollingStockFormState,
     rollingStockSpecLoaded,
-    controlOptions,
-    dccInterfaceOptions,
-    couplingSocketOptions,
     onSaveIdentification,
     onSaveSpec,
     onSaveBoolSpec,
@@ -66,23 +64,35 @@
     onSpecsSaved
   }: Props = $props();
 
-  let accordionValue = $state<string | undefined>(untrack(() => units[0]?.id));
   let specsDrawerOpenFor = $state<string | null>(null);
+
+  // The section header already names a livery that all units have in common
+  const liveryDiffers = $derived(sharedLivery(units) === null);
+
+  function summaryOf(unit: RollingStock): string[] {
+    const serviceLevel = unit.service_level
+      ? getServiceLevelOptions().find((option) => option.id === unit.service_level)?.label
+      : null;
+    return [
+      serviceLevel,
+      unit.length_mm !== null ? `${unit.length_mm} mm` : null,
+      liveryDiffers ? unit.livery : null
+    ].filter((fact) => fact !== null && fact !== undefined);
+  }
 </script>
 
-<Accordion.Root type="single" bind:value={accordionValue} class="space-y-2">
-  <h3 class="sr-only">{m.rolling_stock_list()}</h3>
+<Accordion.Root type="multiple" bind:value={expanded} class="space-y-2">
   {#each units as unit (unit.id)}
     {@const formState = rollingStockFormState.get(unit.id)}
     {@const specLoaded = rollingStockSpecLoaded.has(unit.id)}
     <AccordionPrimitive.Item
       value={unit.id}
-      class="overflow-hidden rounded-sm border border-border bg-card"
+      class="overflow-hidden rounded-lg border border-border bg-card"
     >
       <AccordionPrimitive.Header
-        class="border-b border-border bg-card px-3 py-2 data-[state=closed]:rounded-b-sm data-[state=closed]:border-b-transparent"
+        class="border-b border-border bg-card px-3 py-2 data-[state=closed]:rounded-b-lg data-[state=closed]:border-b-transparent"
       >
-        {@const isOpen = accordionValue === unit.id}
+        {@const isOpen = expanded.includes(unit.id)}
         <RollingStockListItemHeader
           {unit}
           {editable}
@@ -96,6 +106,7 @@
           }}
           {onDelete}
           deletePending={deletePendingId === unit.id}
+          summary={isOpen ? [] : summaryOf(unit)}
         >
           {#snippet extraActions()}
             <AccordionPrimitive.Trigger
@@ -117,9 +128,6 @@
           {editable}
           {formState}
           {specLoaded}
-          {controlOptions}
-          {dccInterfaceOptions}
-          {couplingSocketOptions}
           onSaveIdentification={(field, value) => onSaveIdentification(unit.id, field, value)}
           onSaveSpec={(field, value) => onSaveSpec(unit.id, field, value)}
           onSaveBoolSpec={(field, value) => onSaveBoolSpec(unit.id, field, value)}

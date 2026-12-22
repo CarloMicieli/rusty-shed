@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RollingStockUnitSpecsGrid from '../components/RollingStockUnitSpecsGrid.svelte';
 import type { RollingStock } from '$lib/types/railway-model';
@@ -11,10 +11,10 @@ const unit: RollingStock = {
   railway_company: 'FS',
   country_code: 'IT',
   series_code: 'E.444',
-  series_name: null,
+  series_name: 'II serie',
   rolling_stock_type: 'Locomotive',
-  category: 'ELECTRIC_LOCOMOTIVE',
-  subcategory: null,
+  category: 'LOCOMOTIVE',
+  subcategory: 'ELECTRIC_LOCOMOTIVE',
   road_number: 'E.444.005',
   depot: null,
   livery: null,
@@ -57,9 +57,6 @@ const props = {
   editable: true,
   formState,
   specLoaded: true,
-  controlOptions: [{ id: 'DCC_FITTED', label: 'DCC Fitted' }],
-  dccInterfaceOptions: [{ id: 'MTC_21', label: 'MTC 21' }],
-  couplingSocketOptions: [{ id: 'NEM_362', label: 'NEM 362' }],
   onSaveIdentification: save,
   onSaveSpec: save,
   onSaveBoolSpec: save,
@@ -73,31 +70,61 @@ describe('RollingStockUnitSpecsGrid', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps the technical details closed behind a count of what is recorded', () => {
+  it('leaves out what is not recorded and says how much that is', () => {
     render(RollingStockUnitSpecsGrid, { props });
 
-    const details = screen.getByText('Technical details').closest('details');
-    expect(details?.open).toBe(false);
-    // Interface, socket, close couplers, chassis, flywheel and radius
-    expect(screen.getByText('6 of 11 recorded')).toBeInTheDocument();
-    expect(screen.getByText('DCC Address').closest('details')).toBeNull();
-    expect(screen.getByText('44')).toBeInTheDocument();
-  });
-
-  it('lists every spec it counts and marks the empty ones', () => {
-    render(RollingStockUnitSpecsGrid, { props });
-
-    const details = screen.getByText('Technical details').closest('details');
-    expect(details?.querySelectorAll('dt')).toHaveLength(11);
     expect(screen.getByText('360 mm')).toBeInTheDocument();
     expect(screen.getByText('Metal die-cast')).toBeInTheDocument();
-    expect(screen.getByText('Body Material').nextElementSibling).toHaveTextContent('Not recorded');
+    expect(screen.queryByText('Body Material')).toBeNull();
+    expect(screen.queryByText('Not recorded')).toBeNull();
+    // Livery, depot, digital shunting, body, lighting, interior lights and buffers
+    expect(screen.getByRole('button', { name: 'Show empty fields (7)' })).toBeInTheDocument();
   });
 
-  it('shows fitted parts with the main facts, only when there are any', () => {
+  it('reveals the empty fields on request, ready to be filled in', async () => {
+    render(RollingStockUnitSpecsGrid, { props });
+    await fireEvent.click(screen.getByRole('button', { name: 'Show empty fields (7)' }));
+
+    expect(screen.getAllByText('Not recorded')).toHaveLength(7);
+    const livery = screen.getByText('Livery').nextElementSibling as HTMLElement;
+    await fireEvent.click(livery.querySelector('button')!);
+    const input = livery.querySelector('input')!;
+    await fireEvent.input(input, { target: { value: 'isabella' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(save).toHaveBeenCalledWith('livery', 'isabella');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide empty fields' }));
+    expect(screen.queryByText('Body Material')).toBeNull();
+  });
+
+  it('edits the series apart from the series code', async () => {
+    const onSaveSpec = vi.fn().mockResolvedValue(undefined);
+    render(RollingStockUnitSpecsGrid, { props: { ...props, onSaveSpec } });
+
+    const series = screen.getByText('Series').nextElementSibling as HTMLElement;
+    expect(series).toHaveTextContent('II serie');
+    await fireEvent.click(series.querySelector('button')!);
+    const input = series.querySelector('input')!;
+    await fireEvent.input(input, { target: { value: 'III serie' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSaveSpec).toHaveBeenCalledWith('series', 'III serie');
+  });
+
+  it('shows what is known as plain text until the specs are loaded', () => {
+    render(RollingStockUnitSpecsGrid, {
+      props: { ...props, formState: undefined, specLoaded: false }
+    });
+
+    expect(screen.getByText('E.444')).toBeInTheDocument();
+    expect(screen.getByText('MTC 21')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows fitted parts only when there are any', () => {
     render(RollingStockUnitSpecsGrid, { props });
 
-    expect(screen.getByText('ESU 58419').closest('details')).toBeNull();
+    expect(screen.getByText('44')).toBeInTheDocument();
+    expect(screen.getByText('ESU 58419')).toBeInTheDocument();
     expect(screen.queryByText('Fitted coupler')).toBeNull();
   });
 

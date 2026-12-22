@@ -1223,7 +1223,7 @@
   "depot_freight_cars_title": "Carri merci",
   "depot_passenger_cars_title": "Carrozze passeggeri",
   "depot_railcars_and_emu_title": "Automotrici ed elettrotreni",
-  "details_placeholder": "Aggiungi note di manutenzione, indirizzi DCC o altri dettagli...",
+  "details_placeholder": "Aggiungi note su questo modello...",
   "details_save_failed": "Salvataggio dettagli non riuscito. Riprova.",
   "drag_drop_image_here": "Trascina e rilascia un'immagine qui",
   "error_image_dimensions_invalid": "Dimensioni immagine non valide. Devono essere comprese tra {minDim}x{minDim} e {maxDim}x{maxDim} pixel.",
@@ -1772,5 +1772,15 @@
   "import_record_inventory_purchases": "Acquisti dell'inventario",
   "import_record_maintenance_events": "Interventi di manutenzione",
   "import_record_formation_elements": "Rotabili delle composizioni",
-  "import_record_wishlist_items": "Articoli della lista desideri"
+  "import_record_wishlist_items": "Articoli della lista desideri",
+  "railway_model_set_badge": "Set",
+  "railway_model_about": "Informazioni sul modello",
+  "railway_model_add_description": "Aggiungi una descrizione",
+  "railway_model_view_image": "Ingrandisci immagine",
+  "rolling_stock_unit_count": "{count} unità",
+  "rolling_stock_total_length": "{length} mm in totale",
+  "rolling_stock_expand_all": "Espandi tutto",
+  "rolling_stock_collapse_all": "Comprimi tutto",
+  "vehicle_show_empty_fields": "Mostra campi vuoti ({count})",
+  "vehicle_hide_empty_fields": "Nascondi campi vuoti"
 }

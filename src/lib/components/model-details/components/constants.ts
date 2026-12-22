@@ -148,3 +148,17 @@ export const DCC_INTERFACE_OPTIONS: LabelledOption[] = [
   { id: 'NEXT_18_S', label: 'Next18-S' },
   { id: 'MTC_21', label: 'MTC 21' }
 ];
+
+export function getCouplingSocketOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'NONE', label: m.model_detail_coupler_none() },
+    { id: 'NEM_355', label: 'NEM 355' },
+    { id: 'NEM_356', label: 'NEM 356' },
+    { id: 'NEM_357', label: 'NEM 357' },
+    { id: 'NEM_359', label: 'NEM 359' },
+    { id: 'NEM_360', label: 'NEM 360' },
+    { id: 'NEM_362', label: 'NEM 362' },
+    { id: 'NEM_365', label: 'NEM 365' }
+  ];
+}

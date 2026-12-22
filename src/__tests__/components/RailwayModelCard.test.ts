@@ -190,7 +190,26 @@ vi.mock('$lib/paraglide/messages', () => ({
   category_value_electric_multiple_units: () => 'Electric Multiple Units',
   category_value_railcars: () => 'Railcars',
   action_close: () => 'Close',
-  placeholder_mm: () => 'mm'
+  placeholder_mm: () => 'mm',
+  railway_model_set_badge: () => 'Set',
+  railway_model_about: () => 'About this model',
+  railway_model_add_description: () => 'Add a description',
+  railway_model_view_image: () => 'View larger image',
+  rolling_stock_unit_count: ({ count }: { count: number }) => `${count} units`,
+  rolling_stock_total_length: ({ length }: { length: number }) => `${length} mm in total`,
+  rolling_stock_expand_all: () => 'Expand all',
+  rolling_stock_collapse_all: () => 'Collapse all',
+  rolling_stock_field_series: () => 'Series',
+  rolling_stock_field_service_level: () => 'Service Level',
+  rolling_stock_field_friendly_name: () => 'Friendly Name',
+  vehicle_show_empty_fields: ({ count }: { count: number }) => `Show empty fields (${count})`,
+  vehicle_hide_empty_fields: () => 'Hide empty fields',
+  constants_service_levels_first: () => '1st class',
+  constants_service_levels_second: () => '2nd class',
+  constants_service_levels_third: () => '3rd class',
+  constants_service_levels_first_second: () => '1st/2nd class',
+  constants_service_levels_second_third: () => '2nd/3rd class',
+  constants_service_levels_first_second_third: () => '1st/2nd/3rd class'
 }));
 
 describe('RailwayModelCard', () => {
@@ -226,8 +245,8 @@ describe('RailwayModelCard', () => {
           series_code: 'E.656',
           series_name: 'I Serie',
           rolling_stock_type: 'Locomotive',
-          category: 'Electric Locomotive',
-          subcategory: 'Bo-Bo-Bo',
+          category: 'LOCOMOTIVE',
+          subcategory: 'ELECTRIC_LOCOMOTIVE',
           road_number: '656 001',
           depot: 'Milano Centrale',
           livery: 'Verde FS',
@@ -477,176 +496,105 @@ describe('RailwayModelCard', () => {
     // The component's try-catch block is verified to catch errors properly.
   });
 
-  // Tests for User Story 3: Rolling Stock Details
-  describe('User Story 3: Rolling Stock Details', () => {
-    it('single-unit model displays rolling stock details directly (no tabs)', () => {
-      const { container } = render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
-
-      // Verify tabs ARE displayed (always shown in the component)
-      expect(container.querySelector('[role="tablist"]')).toBeTruthy();
-
-      // Verify road number appears directly in the content
-      expect(container.textContent).toContain('656 001');
-    });
-
-    it('multi-unit model displays rolling stock in expandable list format', () => {
-      const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      // Find rolling stock section in tabs
-      const tabsBox = container.querySelector('[data-testid="tabs-box"]');
-      expect(tabsBox).toBeTruthy();
-
-      // Count the rolling stock containers (multi-unit renders each unit as a mini-card)
-      const unitContainers = Array.from(
-        tabsBox?.querySelectorAll('div.rounded-sm.border.border-border') || []
-      ).filter((div) => {
-        const html = (div as HTMLElement).innerHTML;
-        return html.includes('Railjet') || html.includes('Control Car');
+  describe('Identity', () => {
+    it('uses maker and product code as the title when there is no description', () => {
+      render(RailwayModelCard, {
+        props: { model: { ...mockModelSingleUnit, description: '' }, editable: true }
       });
-      expect(unitContainers.length).toBeGreaterThanOrEqual(1);
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Rivarossi HR2906$/);
+      expect(screen.getByRole('button', { name: 'Add a description' })).toBeInTheDocument();
     });
 
-    it('rolling stock row shows series code and series name together', () => {
-      const { container } = render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
+    it('marks a model with several units as a set', () => {
+      const { unmount } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
+      expect(screen.getByText('Set')).toBeInTheDocument();
+      unmount();
 
-      // Verify series code and name appear together (rendered as "E.656 — I Serie" by RollingStockSingleUnit)
-      expect(container.textContent).toContain('E.656');
-      expect(container.textContent).toContain('I Serie');
+      render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
+      expect(screen.queryByText('Set')).toBeNull();
     });
 
-    it('expanded row displays all specifications (category, subcategory, road_number, depot, livery, control_type, dcc_interface, coupling_type)', () => {
+    it('comes before the rolling stock, which comes before the notes', () => {
       const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      // Verify all specification field labels are rendered
-      expect(container.textContent).toContain('Depot');
-      expect(container.textContent).toContain('Livery');
-      expect(container.textContent).toContain('Control Type');
-      expect(container.textContent).toContain('DCC Interface');
-      expect(container.textContent).toContain('Coupling Socket');
-    });
-
-    it('missing optional rolling stock fields are hidden (no empty placeholders)', () => {
-      const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      // Multi-unit units 2 and 3 have null depot, control_type, dcc_interface
-      // These should either be hidden or show the field without rendering empty values
-      // Get the rolling stock section
-      const tabsBox = container.querySelector('[data-testid="tabs-box"]');
-
-      // Count how many times we see empty field renderings
-      // The component should handle null fields gracefully
-      // Verify that at least the present fields are shown
-      expect(tabsBox?.textContent).toContain('Railjet Red/Grey'); // livery is present
+      const ids = [...container.querySelectorAll('[data-testid]')].map((el) =>
+        el.getAttribute('data-testid')
+      );
+      expect(ids).toEqual(['specs', 'rolling-stock', 'about']);
+      expect(container.querySelector('[role="tablist"]')).toBeNull();
     });
   });
 
-  // Tests for User Story 4 will be added in Phase 6
-  describe('User Story 4: Tabbed Navigation', () => {
-    it('multi-unit model displays tabs (Railway Model Details, Rolling Stock List) inside a boxed container', () => {
-      const { container, getByTestId } = render(RailwayModelCard, {
-        props: { model: _mockModelMultiUnit }
+  describe('Rolling stock', () => {
+    it('shows the details of a single unit directly', () => {
+      render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
+
+      expect(screen.getByText('656 001')).toBeVisible();
+      expect(screen.getByText('E.656 · I Serie')).toBeVisible();
+      expect(screen.getByText('Milano Centrale')).toBeVisible();
+      expect(screen.getByText('NEM 362')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull();
+    });
+
+    it('starts a set folded, with what the units share in the header', () => {
+      const model = {
+        ..._mockModelMultiUnit,
+        rolling_stock: _mockModelMultiUnit.rolling_stock.map((unit) => ({
+          ...unit,
+          length_mm: 300
+        }))
+      };
+      render(RailwayModelCard, { props: { model } });
+
+      expect(screen.getByText('3 units · 900 mm in total · Railjet Red/Grey')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Show details' })).toHaveLength(3);
+    });
+
+    it('names the livery of each unit when they differ', () => {
+      const [first, second] = _mockModelMultiUnit.rolling_stock;
+      const model = {
+        ..._mockModelMultiUnit,
+        rolling_stock: [first, { ...second, livery: 'Castano' }]
+      };
+      render(RailwayModelCard, { props: { model } });
+
+      expect(screen.getByText('2 units')).toBeInTheDocument();
+      // The folded details mention it too, but only the row is visible
+      for (const livery of ['Railjet Red/Grey', 'Castano']) {
+        const shown = screen.getAllByText(livery).filter((el) => !el.closest('[hidden]'));
+        expect(shown).toHaveLength(1);
+      }
+    });
+
+    it('expands and collapses all units at once', async () => {
+      render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+      expect(screen.getAllByRole('button', { name: 'Hide details' })).toHaveLength(3);
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+      expect(screen.getAllByRole('button', { name: 'Show details' })).toHaveLength(3);
+    });
+
+    it('leaves out fields without a value', () => {
+      render(RailwayModelCard, {
+        props: {
+          model: {
+            ...mockModelSingleUnit,
+            rolling_stock: [{ ...mockModelSingleUnit.rolling_stock[0], depot: null }]
+          }
+        }
       });
-
-      // Tabs text
-      expect(container.textContent).toContain('Railway Model Details');
-      expect(container.textContent).toContain('Rolling Stock List');
-
-      // Box wrapper exists and contains the tabs
-      const box = getByTestId('tabs-box');
-      expect(box).toBeTruthy();
-      expect(box.querySelector('[role="tablist"]')).toBeTruthy();
+      expect(screen.queryByText('Depot')).toBeNull();
+      expect(screen.getByText('Livery')).toBeInTheDocument();
     });
+  });
 
-    it('compact specs row is present above the tabs for multi-unit models', () => {
-      const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      const html = container.innerHTML || '';
-      const idxSpecs = html.indexOf('data-testid="specs"');
-      const idxDetailsTab = (container.textContent || '').indexOf('Railway Model Details');
-
-      expect(idxSpecs).toBeGreaterThan(-1);
-      expect(idxDetailsTab).toBeGreaterThan(-1);
-      expect(idxSpecs).toBeLessThan(html.indexOf('Railway Model Details'));
-    });
-
-    it('shows placeholder when details are empty (multi-unit)', () => {
-      const noDetailsModel = { ..._mockModelMultiUnit, description: null } as RailwayModel;
-      const { container } = render(RailwayModelCard, { props: { model: noDetailsModel } });
-
-      // Placeholder text should be visible in the Details tab content for multi-unit models
-      expect(container.textContent).toContain(
-        'Add maintenance notes, DCC addresses, or other details...'
-      );
-    });
-
-    it('does NOT show placeholder when description exists', () => {
-      const { container } = render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
-      expect(container.textContent).toContain(
-        'Add maintenance notes, DCC addresses, or other details...'
-      );
-    });
-
-    it('single-unit model does NOT display tabs', () => {
-      const { container } = render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
-
-      // Verify tabs ARE displayed even for single-unit models
-      expect(container.querySelector('[role="tablist"]')).toBeTruthy();
-
-      // Verify the rolling stock content is shown directly in the tab (not expandable)
-      expect(container.textContent).toContain('656 001');
-    });
-
-    it('tab switching changes displayed content', async () => {
-      const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      // Initially, details tab should be active
-      expect(container.textContent).toContain('ÖBB Railjet 3-car set');
-
-      // Find the Rolling Stock List tab and click it
-      const tabsList = container.querySelector('[role="tablist"]');
-      const tabs = tabsList?.querySelectorAll('[role="tab"]');
-      const rollingStockTab = Array.from(tabs || []).find((tab) =>
-        (tab as HTMLElement).textContent?.includes('Rolling Stock List')
-      ) as HTMLElement | undefined;
-
-      expect(rollingStockTab).toBeTruthy();
-      await fireEvent.click(rollingStockTab!);
-
-      // Rolling stock content should now be visible
-      await waitFor(() => {
-        expect(container.textContent).toContain('Railjet');
-      });
-
-      // Click back to details tab
-      const detailsTab = Array.from(tabs || []).find((tab) =>
-        (tab as HTMLElement).textContent?.includes('Railway Model Details')
-      ) as HTMLElement | undefined;
-
-      await fireEvent.click(detailsTab!);
-
-      // Details content should be visible again
-      await waitFor(() => {
-        expect(container.textContent).toContain('ÖBB Railjet 3-car set');
-      });
-    });
-
-    it('default tab is Railway Model Details for multi-unit models', () => {
-      const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      // Find the details tab
-      const tabsList = container.querySelector('[role="tablist"]');
-      const tabs = Array.from(tabsList?.querySelectorAll('[role="tab"]') || []);
-      const detailsTab = tabs.find((tab) =>
-        (tab as HTMLElement).textContent?.includes('Railway Model Details')
-      ) as HTMLElement | undefined;
-
-      // Check if it has the active state indicator
-      expect(detailsTab).toBeTruthy();
-      expect(detailsTab?.getAttribute('data-state')).toBe('active');
-
-      // Also verify that details content is visible
-      expect(container.textContent).toContain('ÖBB Railjet 3-car set');
-    });
+  it('opens the full image from the thumbnail', async () => {
+    render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
+    await fireEvent.click(await screen.findByRole('button', { name: 'View larger image' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Roco 74141');
   });
 
   describe('Image deletion', () => {

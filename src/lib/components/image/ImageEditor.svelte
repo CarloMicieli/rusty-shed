@@ -21,6 +21,8 @@
     editable?: boolean;
     /** Whether it is a portrait picture, such as the cover of a book */
     isCover?: boolean;
+    /** A thumbnail that opens the full image, for headers */
+    compact?: boolean;
     /** Rejects when the image could not be stored */
     onSave: (fileName: string, fileData: number[]) => Promise<void>;
     /** Rejects when the image could not be deleted */
@@ -38,6 +40,7 @@
     label = alt,
     editable = false,
     isCover = false,
+    compact = false,
     onSave,
     onDelete,
     onChanged,
@@ -114,6 +117,7 @@
   {alt}
   {label}
   {editable}
+  {compact}
   {version}
   onBrowseImage={editable ? handleBrowse : undefined}
   onImageDropped={editable ? handleDropped : undefined}

@@ -2,6 +2,7 @@ import type {
   RailwayModelView,
   CollectionItemView,
   RailwayModelImageResponse,
+  RollingStockCategory,
   RollingStockView,
   OwnedRollingStockView,
   LengthOverBuffers,
@@ -84,6 +85,8 @@ function transformRollingStock(rollingStockViews: RollingStockView[]): RollingSt
       rolling_stock_type: common.rolling_stock_type,
       category: extractCategory(view),
       subcategory: extractSubcategory(view),
+      service_level: extractServiceLevel(view),
+      friendly_name: extractFriendlyName(view),
       road_number: common.road_number,
       depot: common.depot,
       livery: common.livery,
@@ -136,6 +139,8 @@ function transformOwnedRollingStock(
       rolling_stock_type: common?.rolling_stock_type ?? null,
       category: view ? extractCategory(view) : null,
       subcategory: view ? extractSubcategory(view) : null,
+      service_level: view ? extractServiceLevel(view) : null,
+      friendly_name: view ? extractFriendlyName(view) : null,
       road_number: owned.roadNumber ?? null,
       depot: common?.depot ?? null,
       livery: common?.livery ?? null,
@@ -347,44 +352,39 @@ function extractRollingStockData(view: RollingStockView): {
   };
 }
 
-/**
- * Extract category from RollingStockView.
- *
- * Maps the rolling stock type to a category string.
- * For locomotives, returns the specific locomotive type.
- *
- * @param view - The rolling stock view discriminated union
- * @returns Category string or null if not available
- */
-function extractCategory(view: RollingStockView): string | null {
-  if ('locomotive' in view && view.locomotive) {
-    return view.locomotive.locomotive_type;
-  } else if ('electricMultipleUnit' in view && view.electricMultipleUnit) {
-    return 'ELECTRIC_MULTIPLE_UNIT';
-  } else if ('railcar' in view && view.railcar) {
-    return 'RAILCAR';
-  } else if ('passengerCar' in view && view.passengerCar) {
-    return view.passengerCar.passenger_car_type ?? null;
-  } else if ('freightCar' in view && view.freightCar) {
-    return view.freightCar.freight_car_type ?? null;
-  }
+/** The kind of vehicle, whatever its more specific type is */
+function extractCategory(view: RollingStockView): RollingStockCategory | null {
+  if ('locomotive' in view && view.locomotive) return 'LOCOMOTIVE';
+  if ('electricMultipleUnit' in view && view.electricMultipleUnit) return 'ELECTRIC_MULTIPLE_UNIT';
+  if ('railcar' in view && view.railcar) return 'RAILCAR';
+  if ('passengerCar' in view && view.passengerCar) return 'PASSENGER_CAR';
+  if ('freightCar' in view && view.freightCar) return 'FREIGHT_CAR';
   return null;
 }
 
-/**
- * Extract subcategory from RollingStockView.
- *
- * Returns the specific subtype for EMUs and railcars.
- * Other rolling stock types don't have subcategories.
- *
- * @param view - The rolling stock view discriminated union
- * @returns Subcategory string or null if not available
- */
+/** The specific type within the category, such as steam or diesel for a locomotive */
 function extractSubcategory(view: RollingStockView): string | null {
-  if ('electricMultipleUnit' in view && view.electricMultipleUnit) {
+  if ('locomotive' in view && view.locomotive) return view.locomotive.locomotive_type;
+  if ('electricMultipleUnit' in view && view.electricMultipleUnit)
     return view.electricMultipleUnit.electric_multiple_unit_type;
-  } else if ('railcar' in view && view.railcar) {
-    return view.railcar.railcar_type;
-  }
+  if ('railcar' in view && view.railcar) return view.railcar.railcar_type;
+  if ('passengerCar' in view && view.passengerCar)
+    return view.passengerCar.passenger_car_type ?? null;
+  if ('freightCar' in view && view.freightCar) return view.freightCar.freight_car_type ?? null;
   return null;
+}
+
+/** The name given to a class of vehicles, such as "Caimano" */
+function extractFriendlyName(view: RollingStockView): string | null {
+  const vehicle =
+    view.locomotive ??
+    view.electricMultipleUnit ??
+    view.railcar ??
+    view.passengerCar ??
+    view.freightCar;
+  return vehicle?.friendly_name ?? null;
+}
+
+function extractServiceLevel(view: RollingStockView): string | null {
+  return view.passengerCar?.service_level ?? null;
 }

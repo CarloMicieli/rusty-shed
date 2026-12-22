@@ -5,10 +5,11 @@
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import * as m from '$lib/paraglide/messages';
   import { getLocale } from '$lib/paraglide/runtime.js';
-  import { commands, type Scale, type Category } from '$lib/bindings';
+  import { commands, type Scale, type Category, type Language } from '$lib/bindings';
   import ImageEditor from '$lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from '$lib/components/model-details/RailwayModelCardHeader.svelte';
-  import RailwayModelTabsContainer from '$lib/components/model-details/RailwayModelTabsContainer.svelte';
+  import RollingStockSection from '$lib/components/model-details/RollingStockSection.svelte';
+  import ModelDetails from '$lib/components/model-details/components/ModelDetails.svelte';
 
   interface RailwayModelCardProps {
     /** The railway model to display */
@@ -31,7 +32,7 @@
 
     /** When true, hides collection-only fields like Coupler Type. */
     isWishlist?: boolean;
-    /** Shown after the main facts, before the detail tabs */
+    /** Shown between what identifies the model and its rolling stock */
     beforeDetails?: Snippet;
 
     /** Set to false where the page already shows the status elsewhere */
@@ -67,6 +68,14 @@
     category: string;
     deliveryDate: string;
   }
+
+  interface Option {
+    id: string;
+    label: string;
+  }
+
+  const pillClass =
+    'inline-flex items-center rounded-full border border-border px-1 text-sm text-foreground';
 
   let modelOverrides = $state<ModelOverrides>({});
   let previousModelSnapshot: ModelSnapshot | null = null;
@@ -169,7 +178,7 @@
     'Vb',
     'Vc',
     'VI'
-  ].map((e) => ({ id: e, label: e }));
+  ].map((e) => ({ id: e, label: `${m.railway_model_field_era()} ${e}` }));
 
   // ─────────────────────────────────────────────────────────────────────────
   // Image handling
@@ -267,127 +276,138 @@
     }
     await onModelUpdated?.();
   }
+
+  async function saveDetails(value: string) {
+    try {
+      await commands.updateRailwayModelText({
+        railwayModelId: model.id,
+        field: 'Details',
+        value,
+        lang: getLocale()
+      });
+    } catch {
+      onError?.(m.details_save_failed());
+      throw new Error('Failed to save details');
+    }
+    await onModelUpdated?.();
+  }
+
+  const labelOf = (options: { id: string; label: string }[], id: string | null) =>
+    options.find((option) => option.id === id)?.label ?? id;
 </script>
 
-{#snippet modelFacts()}
-  <dl class="mt-3 divide-y divide-border px-1 text-sm">
-    <div class="flex items-center justify-between gap-4 py-1.5">
-      <dt class="text-muted-foreground">{m.railway_model_field_delivery_date()}</dt>
-      <dd class="pr-1 text-right text-foreground">
+{#snippet pill(
+  label: string,
+  value: string,
+  options: Option[],
+  onSelect: (id: string) => Promise<void>
+)}
+  {#if editable || value}
+    <div class={pillClass}>
+      <dt class="sr-only">{label}</dt>
+      <dd>
         {#if editable}
-          <InPlaceEdit
-            value={localDeliveryDate}
-            placeholder={m.form_new_model_delivery_date_placeholder()}
-            onSave={saveDeliveryDate}
-          />
+          <BadgePicker value={value || '—'} {options} {onSelect} />
         {:else}
-          {model.delivery_date ?? '—'}
+          <span class="px-1.5 py-0.5">{labelOf(options, value)}</span>
         {/if}
       </dd>
     </div>
-    {#if availabilityLabel}
-      <div class="flex items-center justify-between gap-4 py-2.5">
-        <dt class="text-muted-foreground">{m.form_new_model_availability_status()}</dt>
-        <dd class="text-right text-foreground">{availabilityLabel}</dd>
-      </div>
-    {/if}
-    {#if showStatus}
-      <div class="flex items-center justify-between gap-4 py-2.5">
-        <dt class="text-muted-foreground">{m.railway_model_field_status()}</dt>
-        <dd class="text-right text-foreground">
-          {model.status === 'InCollection'
-            ? m.collection_filter_status_active()
-            : m.railway_model_status_wishlist()}
-        </dd>
-      </div>
-    {/if}
-  </dl>
+  {/if}
 {/snippet}
 
-<div
-  class="railway-model-card @container space-y-4 rounded-lg border border-border bg-card p-4 {className}"
->
-  <ImageEditor
-    id={model.id}
-    imagePath={model.image_path ?? null}
-    alt="{model.manufacturer} {model.product_code}"
-    label={m.railway_model_image_alt()}
-    {editable}
-    onSave={uploadImage}
-    onDelete={deleteImage}
-    onChanged={handleImageChanged}
-    {onError}
-  />
-
-  <RailwayModelCardHeader
-    {model}
-    {editable}
-    onDescriptionSave={editable ? saveDescription : undefined}
-  />
-
-  <!-- The facts that identify a model at a glance; everything else is one step away -->
-  <dl
-    data-testid="specs"
-    class="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border py-3 @md:grid-cols-4"
-  >
-    <div class="min-w-0">
-      <dt class="text-xs text-muted-foreground">{m.railway_model_field_category()}</dt>
-      <dd class="text-sm text-foreground">
-        {#if editable}
-          <div class="-mx-1.5">
-            <BadgePicker
-              value={localCategory || '—'}
-              options={categoryOptions}
-              onSelect={saveCategory}
-            />
-          </div>
-        {:else}
-          {model.category ?? '—'}
-        {/if}
-      </dd>
-    </div>
-    <div class="min-w-0">
-      <dt class="text-xs text-muted-foreground">{m.railway_model_field_scale()}</dt>
-      <dd class="text-sm text-foreground">
-        {#if editable}
-          <div class="-mx-1.5">
-            <BadgePicker value={localScale || '—'} options={scaleOptions} onSelect={saveScale} />
-          </div>
-        {:else}
-          {model.scale ?? '—'}
-        {/if}
-      </dd>
-    </div>
-    <div class="min-w-0">
-      <dt class="text-xs text-muted-foreground">{m.railway_model_field_era()}</dt>
-      <dd class="text-sm text-foreground">
-        {#if editable}
-          <div class="-mx-1.5">
-            <BadgePicker value={localEra || '—'} options={eraOptions} onSelect={saveEra} />
-          </div>
-        {:else}
-          {model.era ?? '—'}
-        {/if}
-      </dd>
-    </div>
-    {#if model.power_method}
-      <div class="min-w-0">
-        <dt class="text-xs text-muted-foreground">{m.form_new_model_power_method()}</dt>
-        <dd class="py-0.5 text-sm text-foreground">{powerMethodLabel}</dd>
+<div class="railway-model-card @container space-y-4 {className}">
+  <section class="rounded-lg border border-border bg-card p-4">
+    <div class="flex flex-col gap-4 @lg:flex-row @lg:items-start">
+      <div class="w-full max-w-72 shrink-0 @lg:w-56 @3xl:w-64">
+        <ImageEditor
+          id={model.id}
+          imagePath={model.image_path ?? null}
+          alt="{model.manufacturer} {model.product_code}"
+          label={m.railway_model_image_alt()}
+          {editable}
+          compact
+          onSave={uploadImage}
+          onDelete={deleteImage}
+          onChanged={handleImageChanged}
+          {onError}
+        />
       </div>
-    {/if}
-  </dl>
+
+      <div class="min-w-0 flex-1 space-y-3">
+        <RailwayModelCardHeader
+          {model}
+          {editable}
+          onDescriptionSave={editable ? saveDescription : undefined}
+        />
+
+        <!-- The facts that identify a model at a glance -->
+        <dl data-testid="specs" class="flex flex-wrap gap-2">
+          {@render pill(m.railway_model_field_scale(), localScale, scaleOptions, saveScale)}
+          {@render pill(m.railway_model_field_era(), localEra, eraOptions, saveEra)}
+          {#if model.power_method}
+            <div class={pillClass}>
+              <dt class="sr-only">{m.form_new_model_power_method()}</dt>
+              <dd class="px-1.5 py-0.5">{powerMethodLabel}</dd>
+            </div>
+          {/if}
+          {@render pill(
+            m.railway_model_field_category(),
+            localCategory,
+            categoryOptions,
+            saveCategory
+          )}
+        </dl>
+      </div>
+    </div>
+  </section>
 
   {@render beforeDetails?.()}
 
-  <div data-testid="tabs-box">
-    <RailwayModelTabsContainer
-      {model}
-      {editable}
-      {onModelUpdated}
-      {onError}
-      {isWishlist}
-      {modelFacts}
-    />
-  </div>
+  <RollingStockSection {model} {editable} {onModelUpdated} {isWishlist} />
+
+  <section class="rounded-lg border border-border bg-card p-4 pb-2" data-testid="about">
+    <h2 class="mb-2 text-base font-semibold text-foreground">{m.railway_model_about()}</h2>
+    {#if editable || model.details}
+      <ModelDetails
+        details={model.details ?? ''}
+        detailsLang={model.detailsLang}
+        currentLocale={getLocale() as Language}
+        {editable}
+        onSave={saveDetails}
+      />
+    {/if}
+    <dl class="mt-3 divide-y divide-border px-1 text-sm">
+      <div class="flex items-center justify-between gap-4 py-1.5">
+        <dt class="text-muted-foreground">{m.railway_model_field_delivery_date()}</dt>
+        <dd class="pr-1 text-right text-foreground">
+          {#if editable}
+            <InPlaceEdit
+              value={localDeliveryDate}
+              placeholder={m.form_new_model_delivery_date_placeholder()}
+              onSave={saveDeliveryDate}
+            />
+          {:else}
+            {model.delivery_date ?? '—'}
+          {/if}
+        </dd>
+      </div>
+      {#if availabilityLabel}
+        <div class="flex items-center justify-between gap-4 py-2.5">
+          <dt class="text-muted-foreground">{m.form_new_model_availability_status()}</dt>
+          <dd class="text-right text-foreground">{availabilityLabel}</dd>
+        </div>
+      {/if}
+      {#if showStatus}
+        <div class="flex items-center justify-between gap-4 py-2.5">
+          <dt class="text-muted-foreground">{m.railway_model_field_status()}</dt>
+          <dd class="text-right text-foreground">
+            {model.status === 'InCollection'
+              ? m.collection_filter_status_active()
+              : m.railway_model_status_wishlist()}
+          </dd>
+        </div>
+      {/if}
+    </dl>
+  </section>
 </div>

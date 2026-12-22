@@ -172,6 +172,23 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     expect(openDrawer).toHaveBeenCalledWith('owned-2');
   });
 
+  it('asks which vehicle of a set was serviced', async () => {
+    const openDrawer = renderItem({
+      ...collectionItem,
+      rollingStocks: [
+        ...collectionItem.rollingStocks,
+        { id: 'owned-2', roadNumber: '45 708', series: 'Bz', railwayCompanyName: 'FS' }
+      ]
+    });
+
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'collection_panel_log_service' })
+    );
+    expect(openDrawer).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByRole('button', { name: 'FS Bz 45 708' }));
+    expect(openDrawer).toHaveBeenCalledWith('owned-2');
+  });
+
   it('offers no service for a sold model', async () => {
     mockDashboard.dueMaintenance = [dueCard];
     renderItem({ ...collectionItem, removedDate: '2026-11-20' });

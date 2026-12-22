@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { Button } from '$lib/components/ui/button';
+  import * as Dialog from '$lib/components/ui/dialog';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Box from '@lucide/svelte/icons/box';
@@ -17,6 +18,8 @@
     /** Accessible name of the whole panel */
     label?: string;
     editable?: boolean;
+    /** A thumbnail that opens the full image */
+    compact?: boolean;
     /** Changing it reads the file again */
     version?: number;
     onBrowseImage?: () => void;
@@ -31,6 +34,7 @@
     alt,
     label = alt,
     editable = false,
+    compact = false,
     version = 0,
     onBrowseImage,
     onDeleteImage,
@@ -40,6 +44,7 @@
 
   let panel = $state<HTMLElement | null>(null);
   let dragState = $state(false);
+  let isEnlarged = $state(false);
   let blobUrl = $state<string | null>(null);
 
   const src = $derived(imageUrl ?? (imagePath ? blobUrl : null));
@@ -196,10 +201,10 @@
   bind:this={panel}
   class={[
     'hero-section relative overflow-hidden rounded-lg bg-muted',
-    imagePath || imageUrl ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
+    compact ? 'aspect-[3/2]' : imagePath || imageUrl ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
     dragState && 'ring-2 ring-primary'
   ]}
-  role="img"
+  role={compact ? 'group' : 'img'}
   aria-label={label}
   ondragover={editable ? handleDragOver : undefined}
   ondragleave={editable ? handleDragLeave : undefined}
@@ -215,8 +220,16 @@
     />
     <!-- Primary image: always fully visible, centered -->
     <img {src} {alt} class="absolute inset-0 z-10 h-full w-full object-contain" />
+    {#if compact}
+      <button
+        type="button"
+        class="absolute inset-0 z-10 cursor-zoom-in rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        aria-label={m.railway_model_view_image()}
+        onclick={() => (isEnlarged = true)}
+      ></button>
+    {/if}
     {#if editable}
-      <div class="absolute top-2 right-2 z-20 flex gap-2">
+      <div class={['absolute right-2 z-20 flex gap-2', compact ? 'bottom-2' : 'top-2']}>
         <Button
           variant="secondary"
           size="sm"
@@ -224,7 +237,7 @@
           aria-label={m.replace_image()}
         >
           <Upload class="h-4 w-4" />
-          <span class="ml-2">{m.replace_image()}</span>
+          {#if !compact}<span class="ml-2">{m.replace_image()}</span>{/if}
         </Button>
         {#if onDeleteImage}
           <Button
@@ -241,11 +254,13 @@
   {:else}
     <div class="flex h-full w-full items-center justify-center">
       {#if editable}
-        <div class="flex flex-col items-center gap-3 text-muted-foreground">
-          <Box class="size-8" />
-          <p class="text-sm text-muted-foreground">
-            {dragState ? m.drag_drop_image_here() : m.railway_model_no_image()}
-          </p>
+        <div class="flex flex-col items-center gap-3 px-2 text-center text-muted-foreground">
+          <Box class={compact ? 'size-6' : 'size-8'} />
+          {#if !compact || dragState}
+            <p class="text-sm text-muted-foreground">
+              {dragState ? m.drag_drop_image_here() : m.railway_model_no_image()}
+            </p>
+          {/if}
           <Button variant="secondary" size="sm" onclick={onBrowseImage}>
             <Upload class="mr-2 h-4 w-4" />
             {m.upload_image()}
@@ -260,3 +275,14 @@
     </div>
   {/if}
 </div>
+
+{#if compact && src}
+  <Dialog.Root bind:open={isEnlarged}>
+    <Dialog.Content class="sm:max-w-4xl">
+      <Dialog.Header>
+        <Dialog.Title class="pr-8">{alt}</Dialog.Title>
+      </Dialog.Header>
+      <img {src} {alt} class="max-h-[75vh] w-full object-contain" />
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
