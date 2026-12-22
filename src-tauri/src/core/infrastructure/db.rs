@@ -184,6 +184,30 @@ mod tests {
         assert!(sellers > 0, "sellers should be seeded");
     }
 
+    /// SQLite does not index foreign keys by itself, and rebuilding a table in a
+    /// migration drops its indexes without any error.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn every_foreign_key_has_an_index(pool: SqlitePool) {
+        let missing: Vec<String> = sqlx::query_scalar(
+            "SELECT t.name || '.' || fk.\"from\"
+             FROM sqlite_master t
+             JOIN pragma_foreign_key_list(t.name) fk
+             WHERE t.type = 'table'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM pragma_index_list(t.name) il
+                   JOIN pragma_index_info(il.name) ii
+                   WHERE ii.seqno = 0 AND il.partial = 0 AND ii.name = fk.\"from\"
+               )
+             ORDER BY 1",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("the schema should be readable");
+
+        assert_eq!(missing, Vec::<String>::new());
+    }
+
     /// Every value of the track tables, as text and in a fixed order
     async fn track_rows(pool: &SqlitePool) -> Vec<String> {
         sqlx::query_scalar(
@@ -202,7 +226,7 @@ mod tests {
     #[sqlx::test(migrations = false)]
     async fn scenery_migration_leaves_tracks_unchanged(pool: SqlitePool) {
         MIGRATOR
-            .run_to(15, &pool)
+            .run_to(11, &pool)
             .await
             .expect("earlier migrations should apply");
         sqlx::raw_sql(
@@ -248,7 +272,7 @@ mod tests {
         }
 
         MIGRATOR
-            .run_to(16, &pool)
+            .run_to(12, &pool)
             .await
             .expect("earlier migrations should apply");
         sqlx::raw_sql(include_str!("../../../fixtures/test_wishlists.sql"))
