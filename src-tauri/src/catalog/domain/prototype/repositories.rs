@@ -1,27 +1,42 @@
-//! Repository trait for [`Prototype`] persistence and querying.
-
-use crate::catalog::domain::prototype::prototype::Prototype;
-use crate::catalog::domain::prototype::prototype_id::PrototypeId;
+use crate::catalog::domain::prototype::{Prototype, PrototypeId, PrototypeView};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
-/// Async trait for persisting and retrieving [`Prototype`] entities.
+/// Persistence of the prototypes and of their translations.
+#[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
-pub trait PrototypeRepository {
-    /// Fetch a prototype by its unique identifier.
-    ///
-    /// Returns [`DomainError::NotFound`] when no matching record exists.
-    async fn find_by_id(&mut self, id: &PrototypeId) -> Result<Prototype, DomainError>;
+pub trait PrototypeRepository: Send + Sync {
+    /// Every prototype, by company, class and sub-series.
+    async fn find_views(&mut self, lang: Language) -> Result<Vec<PrototypeView>, DomainError>;
 
-    /// Search prototypes, optionally filtering by a query string matched
-    /// against `series_code` and `specification_type`.
-    async fn search(&mut self, query: Option<&str>) -> Result<Vec<Prototype>, DomainError>;
-
-    /// Persist a prototype (INSERT on new, UPDATE on existing).
-    async fn save(&mut self, prototype: &Prototype) -> Result<(), DomainError>;
-
-    /// Return all prototypes grouped by railway company.
-    async fn find_all_grouped(
+    async fn find_view_by_id(
         &mut self,
-    ) -> Result<Vec<(RailwayCompanyId, Vec<Prototype>)>, DomainError>;
+        id: &PrototypeId,
+        lang: Language,
+    ) -> Result<Option<PrototypeView>, DomainError>;
+
+    async fn find_by_id(&mut self, id: &PrototypeId) -> Result<Option<Prototype>, DomainError>;
+
+    async fn find_by_company(
+        &mut self,
+        id: &RailwayCompanyId,
+    ) -> Result<Vec<Prototype>, DomainError>;
+
+    /// Number of rolling stocks and formation elements that refer to a prototype.
+    async fn find_usage_count(&mut self, id: &PrototypeId) -> Result<i64, DomainError>;
+
+    /// Fails with [`DomainError::Conflict`] when the company has the class and sub-series already.
+    async fn insert(&mut self, prototype: &Prototype) -> Result<(), DomainError>;
+
+    /// Replaces a prototype, and brings what depends on it up to date: the rolling stocks that
+    /// no longer differ from it, and the search index of their models.
+    async fn update(&mut self, prototype: &Prototype) -> Result<(), DomainError>;
+
+    async fn delete(&mut self, id: &PrototypeId) -> Result<(), DomainError>;
+}
+
+/// Gives access to the [`PrototypeRepository`] of a unit of work.
+pub trait PrototypeUowExt: Send {
+    fn prototype_repository(&mut self) -> Box<dyn PrototypeRepository + '_>;
 }

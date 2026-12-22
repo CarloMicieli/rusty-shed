@@ -52,7 +52,7 @@ impl Normalizer {
                     item.get_mut("rollingStocks").and_then(|v| v.as_array_mut())
                 {
                     for rs in rolling_stocks.iter_mut() {
-                        normalize_field(rs, "serviceLevel", normalize_service_level);
+                        normalize_field(rs, "serviceLevelOverride", normalize_service_level);
                         normalize_field(rs, "control", normalize_control);
                     }
                 }
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn normalizes_manufacturer_status() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "manufacturers": [{"id": "m1", "name": "Märklin", "status": "ACTIVE"}]
             }
@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn normalizes_box_condition() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "collectionItems": [{
                     "id": "ci1", "railwayModelId": "rm1", "addedDate": "2024-01-01",
@@ -309,7 +309,7 @@ mod tests {
     #[test]
     fn normalizes_maintenance_event_type_null_to_repair() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "maintenanceCards": [{
                     "id": "mc1", "collectionItemId": "ci1",
@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn normalizes_maintenance_event_type_missing_to_repair() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "maintenanceCards": [{
                     "id": "mc1", "collectionItemId": "ci1",
@@ -345,7 +345,7 @@ mod tests {
     #[test]
     fn normalizes_maintenance_event_type_uppercase_to_canonical() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "maintenanceCards": [{
                     "id": "mc1", "collectionItemId": "ci1",
@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn leaves_canonical_maintenance_event_type_unchanged() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "maintenanceCards": [{
                     "id": "mc1", "collectionItemId": "ci1",
@@ -381,7 +381,7 @@ mod tests {
     #[test]
     fn leaves_canonical_values_unchanged() {
         let mut m = json!({
-            "version": "1.0",
+            "version": "2.0",
             "data": {
                 "manufacturers": [{"id": "m1", "name": "Märklin", "status": "ACTIVE"}]
             }

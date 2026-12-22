@@ -11,17 +11,22 @@
     RollingStockFormEntry,
     PurchaseFormState
   } from '$lib/features/collection/types/AddModelFormTypes';
-  import { catalogueExtrasFor, toFormFields } from '$lib/features/collection/utils/catalogueMapper';
+  import {
+    catalogueExtrasFor,
+    emptyRollingStock,
+    toFormFields,
+    toRollingStockInput
+  } from '$lib/features/collection/utils/catalogueMapper';
   import type {
     CatalogueModelView_Serialize,
     Manufacturer,
-    RailwayCompany,
     SellerView,
     AddRailwayModelToCollectionArgs
   } from '$lib/bindings';
   import { commands, type Seller } from '$lib/bindings';
   import { toaster } from '$lib/toaster';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+  import { prototypeLibrary } from '$lib/features/prototypes';
   import ModelSearchSection from './ModelSearchSection.svelte';
   import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
 
@@ -40,7 +45,6 @@
 
   // Reference data (loaded from backend to ensure IDs match database)
   let manufacturers = $state<Manufacturer[]>([]);
-  let railwayCompanies = $state<RailwayCompany[]>([]);
   let sellers = $state<SellerView[]>([]);
 
   // UI state
@@ -51,18 +55,6 @@
   let formEl: HTMLFormElement | undefined = $state();
   let quickAddTarget = $state<'manufacturer' | 'seller' | null>(null);
   let quickAddDirty = $state(false);
-
-  function createDefaultRollingStock(): RollingStockFormEntry {
-    return {
-      uid: crypto.randomUUID(),
-      railwayCompanyId: null,
-      seriesCode: '',
-      category: null,
-      roadNumber: '',
-      subcategory: null,
-      details: null
-    };
-  }
 
   function createDefaultPurchaseState(): PurchaseFormState {
     return {
@@ -149,14 +141,13 @@
     // Load all reference data from backend to ensure IDs match database
     isLoadingData = true;
     try {
-      const [mfgResult, rcResult, sellerResult] = await Promise.all([
+      const [mfgResult, sellerResult] = await Promise.all([
         commands.getManufacturers(),
-        commands.getRailwayCompanies(),
-        commands.getSellers()
+        commands.getSellers(),
+        prototypeLibrary.load()
       ]);
 
       manufacturers = mfgResult;
-      railwayCompanies = rcResult;
       sellers = sellerResult;
     } catch (e) {
       console.error('Error loading reference data:', e);
@@ -168,7 +159,7 @@
   function handleAddRollingStock() {
     $form.rollingStocks = [
       ...($form.rollingStocks as RollingStockFormEntry[]),
-      createDefaultRollingStock()
+      emptyRollingStock()
     ];
   }
 
@@ -212,14 +203,7 @@
         scale: formState.scale!,
         epoch: formState.epoch!,
         powerMethod: formState.powerMethod!,
-        rollingStocks: formState.rollingStocks.map((rs) => ({
-          railwayCompanyId: rs.railwayCompanyId!,
-          seriesCode: rs.seriesCode,
-          roadNumber: rs.roadNumber || null,
-          subcategory: rs.subcategory || null,
-          category: rs.category!,
-          details: rs.details
-        })),
+        rollingStocks: formState.rollingStocks.map(toRollingStockInput),
         details: catalogue?.details ?? null,
         deliveryDate: catalogue?.deliveryDate ?? null,
         availabilityStatus: catalogue?.availabilityStatus ?? null
@@ -259,10 +243,9 @@
     epoch: $errors.epoch?.[0] as string | undefined,
     rollingStocks: rsErrors?._errors?.[0] as string | undefined,
     rollingStockErrors: ($form.rollingStocks as RollingStockFormEntry[]).map((_, i) => ({
-      railwayCompanyId: rsErrors?.[i]?.railwayCompanyId?.[0] as string | undefined,
-      seriesCode: rsErrors?.[i]?.seriesCode?.[0] as string | undefined,
+      prototypeId: rsErrors?.[i]?.prototypeId?.[0] as string | undefined,
       category: rsErrors?.[i]?.category?.[0] as string | undefined,
-      subcategory: rsErrors?.[i]?.subcategory?.[0] as string | undefined
+      type: rsErrors?.[i]?.type?.[0] as string | undefined
     }))
   });
 
@@ -331,7 +314,6 @@
     <ModelSearchSection
       bind:form={$form as AddModelFormState}
       {manufacturers}
-      {railwayCompanies}
       {sellers}
       bind:showPurchaseSection
       bind:isRollingStockExpanded

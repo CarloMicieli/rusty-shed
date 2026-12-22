@@ -8,6 +8,7 @@
   import * as m from '$lib/paraglide/messages';
   import { getServiceLevelOptions } from './constants';
   import { sharedLivery } from './rolling-stock-summary';
+  import type { PrototypeChanges } from '../useRollingStockEditor.svelte';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
   import type {
@@ -26,7 +27,7 @@
     rollingStockSpecLoaded: Set<string>;
     onSaveIdentification: (
       unitId: string,
-      field: 'series' | 'roadNumber' | 'livery' | 'depot',
+      field: 'roadNumber' | 'depot',
       value: string
     ) => Promise<void>;
     onSaveSpec: (unitId: string, field: string, value: string) => Promise<void>;
@@ -36,9 +37,7 @@
       value: boolean | null
     ) => Promise<void>;
     onSaveLength: (unitId: string, value: string) => Promise<void>;
-    onSaveCategory: (unitId: string, category: string) => Promise<void>;
-    onSaveSubcategory: (unitId: string, subcategory: string) => Promise<void>;
-    onSaveServiceLevel: (unitId: string, serviceLevel: string) => Promise<void>;
+    onSavePrototypeChanges: (unitId: string, changes: PrototypeChanges) => Promise<void>;
     onDelete?: (unitId: string) => Promise<void>;
     deletePendingId?: string | null;
     onSpecsSaved?: (unitId: string) => Promise<void> | void;
@@ -56,9 +55,7 @@
     onSaveSpec,
     onSaveBoolSpec,
     onSaveLength,
-    onSaveCategory,
-    onSaveSubcategory,
-    onSaveServiceLevel,
+    onSavePrototypeChanges,
     onDelete,
     deletePendingId = null,
     onSpecsSaved
@@ -99,8 +96,7 @@
           {formState}
           {specLoaded}
           onSaveRoadNumber={(v) => onSaveIdentification(unit.id, 'roadNumber', v)}
-          onSaveCategory={(c) => onSaveCategory(unit.id, c)}
-          onSaveSubcategory={(s) => onSaveSubcategory(unit.id, s)}
+          onSaveType={(type) => onSavePrototypeChanges(unit.id, { rollingStockType: type || null })}
           onEditSpecs={() => {
             specsDrawerOpenFor = unit.id;
           }}
@@ -132,7 +128,7 @@
           onSaveSpec={(field, value) => onSaveSpec(unit.id, field, value)}
           onSaveBoolSpec={(field, value) => onSaveBoolSpec(unit.id, field, value)}
           onSaveLength={(value) => onSaveLength(unit.id, value)}
-          onSaveServiceLevel={(sl) => onSaveServiceLevel(unit.id, sl)}
+          onSavePrototypeChanges={(changes) => onSavePrototypeChanges(unit.id, changes)}
         />
       </Accordion.Content>
     </AccordionPrimitive.Item>

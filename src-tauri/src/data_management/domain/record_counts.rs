@@ -18,6 +18,7 @@ pub struct RecordCounts {
     pub scenery_inventories: u32,
     pub publications: u32,
     pub prototypes: u32,
+    pub liveries: u32,
     pub formation_categories: u32,
     pub train_formations: u32,
     pub wishlists: u32,
@@ -48,6 +49,7 @@ impl RecordCounts {
             + self.scenery_inventories
             + self.publications
             + self.prototypes
+            + self.liveries
             + self.formation_categories
             + self.train_formations
             + self.wishlists
@@ -72,6 +74,7 @@ impl RecordCounts {
         self.scenery_inventories += other.scenery_inventories;
         self.publications += other.publications;
         self.prototypes += other.prototypes;
+        self.liveries += other.liveries;
         self.formation_categories += other.formation_categories;
         self.train_formations += other.train_formations;
         self.wishlists += other.wishlists;
@@ -102,6 +105,7 @@ mod tests {
             scenery_inventories: 10,
             publications: 0,
             prototypes: 0,
+            liveries: 0,
             formation_categories: 0,
             train_formations: 0,
             wishlists: 0,

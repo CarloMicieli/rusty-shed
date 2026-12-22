@@ -363,7 +363,8 @@ pub async fn update_wishlist_item(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::interface::{SimplifiedRailwayModelArgs, SimplifiedRollingStockArgs};
+    use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
+    use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use anyhow::Result;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
@@ -658,13 +659,10 @@ mod tests {
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
                 power_method: "DC".to_string(),
-                rolling_stocks: vec![SimplifiedRollingStockArgs {
-                    railway_company_id: "trn:railway-company:fs".to_string(),
-                    series_code: "E.900".to_string(),
+                rolling_stocks: vec![RollingStockInput {
                     road_number: Some("E.900.001".to_string()),
-                    subcategory: Some("ELECTRIC_LOCOMOTIVE".to_string()),
-                    category: "LOCOMOTIVE".to_string(),
-                    details: None,
+                    rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
+                    ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.900")
                 }],
                 details: None,
                 delivery_date: None,

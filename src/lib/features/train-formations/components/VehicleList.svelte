@@ -92,7 +92,7 @@
   }}
 >
   {#each items as element, index (element.id)}
-    {@const series = element.prototype.series_code}
+    {@const series = element.prototype.seriesCode}
     {@const assigned = assignedVehicleLabel(element)}
     <li
       animate:flip={{ duration: FLIP_MS }}
@@ -130,7 +130,7 @@
           {/if}
         </p>
         <p class="line-clamp-1 text-muted-foreground">
-          {prototypeDetails(element.prototype)} · {element.prototype.company_name}
+          {prototypeDetails(element.prototype)} · {element.prototype.railwayCompanyName}
         </p>
         {#if element.assigned_vehicle}
           <a

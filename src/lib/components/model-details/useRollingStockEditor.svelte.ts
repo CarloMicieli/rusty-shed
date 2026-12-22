@@ -1,22 +1,32 @@
 import type { RailwayModel } from '$lib/types/railway-model';
-import type { RollingStockView } from '$lib/bindings';
+import type {
+  FeatureFlag,
+  RollingStockView,
+  UpdateRollingStockPrototypeArgs_Deserialize
+} from '$lib/bindings';
 import { commands } from '$lib/bindings';
 import { getLocale } from '$lib/paraglide/runtime.js';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
 
 export interface RsFormState extends RollingStockUnitSpecsFormState {
-  series: string;
   isDummy: boolean | null;
 }
 
+/** What a rolling stock has of its own on top of the prototype */
+export type PrototypeChanges = Partial<
+  Pick<
+    UpdateRollingStockPrototypeArgs_Deserialize,
+    'liveryId' | 'rollingStockType' | 'serviceLevel' | 'friendlyName'
+  >
+>;
+
 function getEmptyRsForm(): RsFormState {
   return {
-    seriesCode: '',
-    series: '',
+    railwayCompanyId: '',
+    prototypeId: '',
+    liveryId: null,
     roadNumber: '',
-    friendlyName: '',
-    livery: '',
     depot: '',
     flywheelFitted: null,
     sprungBuffers: null,
@@ -33,81 +43,42 @@ function getEmptyRsForm(): RsFormState {
     category: null,
     subcategory: null,
     serviceLevel: null,
-    subcategoryFlashed: false,
+    ownValues: { rollingStockType: null, serviceLevel: null, friendlyName: null },
     isDummy: null
   };
 }
 
-function extractRsDataFromView(view: RollingStockView): RsFormState {
-  const rs =
-    ('locomotive' in view && view.locomotive) ||
-    ('electricMultipleUnit' in view && view.electricMultipleUnit) ||
-    ('freightCar' in view && view.freightCar) ||
-    ('passengerCar' in view && view.passengerCar) ||
-    ('railcar' in view && view.railcar) ||
-    null;
+function flagToBool(flag: FeatureFlag | null | undefined): boolean | null {
+  if (flag === 'YES') return true;
+  if (flag === 'NO') return false;
+  return null;
+}
 
-  if (!rs) return getEmptyRsForm();
-
-  const ts = rs.technical_specifications;
-
-  let category: string | null = null;
-  let subcategory: string | null = null;
-  let serviceLevel: string | null = null;
-
-  if ('locomotive' in view && view.locomotive) {
-    category = 'LOCOMOTIVE';
-    subcategory = view.locomotive.locomotive_type ?? null;
-  } else if ('electricMultipleUnit' in view && view.electricMultipleUnit) {
-    category = 'ELECTRIC_MULTIPLE_UNIT';
-    subcategory = view.electricMultipleUnit.electric_multiple_unit_type ?? null;
-  } else if ('freightCar' in view && view.freightCar) {
-    category = 'FREIGHT_CAR';
-    subcategory = view.freightCar.freight_car_type ?? null;
-  } else if ('passengerCar' in view && view.passengerCar) {
-    category = 'PASSENGER_CAR';
-    subcategory = view.passengerCar.passenger_car_type ?? null;
-    serviceLevel = view.passengerCar.service_level ?? null;
-  } else if ('railcar' in view && view.railcar) {
-    category = 'RAILCAR';
-    subcategory = view.railcar.railcar_type ?? null;
-  }
-
+function toFormState(view: RollingStockView): RsFormState {
+  const specs = view.technicalSpecifications;
   return {
-    seriesCode: rs.series_code,
-    series: 'series' in rs ? (rs.series ?? '') : '',
-    roadNumber: rs.road_number ?? '',
-    friendlyName: rs.friendly_name ?? '',
-    livery: rs.livery ?? '',
-    depot: 'depot' in rs ? (rs.depot ?? '') : '',
-    flywheelFitted:
-      ts?.flywheel_fitted === 'YES' ? true : ts?.flywheel_fitted === 'NO' ? false : null,
-    sprungBuffers: ts?.sprung_buffers === 'YES' ? true : ts?.sprung_buffers === 'NO' ? false : null,
-    bodyShell: ts?.body_shell ?? '',
-    chassis: ts?.chassis ?? '',
-    interiorLights: ts?.interior_lights ?? '',
-    lights: ts?.lights ?? '',
-    minimumRadius: ts?.minimum_radius ? String(ts.minimum_radius) : '',
-    dccInterface: 'dcc_interface' in rs ? (rs.dcc_interface ?? '') : '',
-    control: 'control' in rs ? (rs.control ?? '') : '',
-    couplingSocket: ts?.coupling?.socket ?? '',
-    closeCouplers:
-      ts?.coupling?.close_couplers === 'YES'
-        ? true
-        : ts?.coupling?.close_couplers === 'NO'
-          ? false
-          : null,
-    digitalShunting:
-      ts?.coupling?.digital_shunting === 'YES'
-        ? true
-        : ts?.coupling?.digital_shunting === 'NO'
-          ? false
-          : null,
-    category,
-    subcategory,
-    serviceLevel,
-    subcategoryFlashed: false,
-    isDummy: 'is_dummy' in rs ? (rs.is_dummy as boolean) : null
+    railwayCompanyId: view.railway.railwayCompanyId,
+    prototypeId: view.prototypeId,
+    liveryId: view.liveryId ?? null,
+    roadNumber: view.roadNumber ?? '',
+    depot: view.depot ?? '',
+    flywheelFitted: flagToBool(specs?.flywheel_fitted),
+    sprungBuffers: flagToBool(specs?.sprung_buffers),
+    bodyShell: specs?.body_shell ?? '',
+    chassis: specs?.chassis ?? '',
+    interiorLights: specs?.interior_lights ?? '',
+    lights: specs?.lights ?? '',
+    minimumRadius: specs?.minimum_radius ? String(specs.minimum_radius) : '',
+    dccInterface: view.dccInterface ?? '',
+    control: view.control ?? '',
+    couplingSocket: specs?.coupling?.socket ?? '',
+    closeCouplers: flagToBool(specs?.coupling?.close_couplers),
+    digitalShunting: flagToBool(specs?.coupling?.digital_shunting),
+    category: view.category,
+    subcategory: view.rollingStockType ?? null,
+    serviceLevel: view.serviceLevel ?? null,
+    ownValues: view.ownValues,
+    isDummy: view.isDummy
   };
 }
 
@@ -131,64 +102,61 @@ export function useRollingStockEditor(
 
   async function loadSpec(unitId: string) {
     if (specLoaded.has(unitId)) return;
+    await fetchSpec(unitId);
+  }
 
-    const model = getModel();
+  async function fetchSpec(unitId: string) {
+    let form = getEmptyRsForm();
     try {
-      const result = await commands.getRailwayModelById(model.id, getLocale());
-      if (!result) {
-        formState.set(unitId, getEmptyRsForm());
-        specLoaded.add(unitId);
-        return;
-      }
-
-      const rsView = result.rollingStock.find((r) => {
-        if ('locomotive' in r && r.locomotive) return r.locomotive.id === unitId;
-        if ('electricMultipleUnit' in r && r.electricMultipleUnit)
-          return r.electricMultipleUnit.id === unitId;
-        if ('freightCar' in r && r.freightCar) return r.freightCar.id === unitId;
-        if ('passengerCar' in r && r.passengerCar) return r.passengerCar.id === unitId;
-        if ('railcar' in r && r.railcar) return r.railcar.id === unitId;
-        return false;
-      });
-
-      formState.set(unitId, rsView ? extractRsDataFromView(rsView) : getEmptyRsForm());
-      specLoaded.add(unitId);
-    } catch {
-      formState.set(unitId, getEmptyRsForm());
-      specLoaded.add(unitId);
+      const model = await commands.getRailwayModelById(getModel().id, getLocale());
+      const view = model?.rollingStock.find(({ id }) => id === unitId);
+      if (view) form = toFormState(view);
+    } catch (error) {
+      console.error('[RollingStockEditor] Failed to load the specifications:', error);
     }
+    formState.set(unitId, form);
+    specLoaded.add(unitId);
   }
 
   async function saveIdentification(
     unitId: string,
-    field: 'series' | 'roadNumber' | 'livery' | 'depot',
+    field: 'roadNumber' | 'depot',
     value: string,
     unit: RailwayModel['rolling_stock'][0]
   ) {
-    const model = getModel();
-    const currentForm = formState.get(unitId) ?? getEmptyRsForm();
-    const seriesCode = field === 'series' ? value : currentForm.seriesCode || unit.series_code;
+    const form = formState.get(unitId) ?? getEmptyRsForm();
     const roadNumber =
-      field === 'roadNumber' ? value || null : currentForm.roadNumber || unit.road_number || null;
-    const livery = field === 'livery' ? value || null : currentForm.livery || unit.livery || null;
-    const depot = field === 'depot' ? value || null : currentForm.depot || unit.depot || null;
+      field === 'roadNumber' ? value || null : form.roadNumber || unit.road_number || null;
+    const depot = field === 'depot' ? value || null : form.depot || unit.depot || null;
 
     await commands.updateRollingStockIdentification({
-      railwayModelId: model.id,
+      railwayModelId: getModel().id,
       rollingStockId: unitId,
-      seriesCode,
       roadNumber,
-      livery,
       depot
     });
 
-    const form = formState.get(unitId) ?? getEmptyRsForm();
-    if (!formState.has(unitId)) formState.set(unitId, form);
-    form.seriesCode = seriesCode;
-    form.roadNumber = roadNumber ?? '';
-    form.livery = livery ?? '';
-    form.depot = depot ?? '';
+    formState.set(unitId, { ...form, roadNumber: roadNumber ?? '', depot: depot ?? '' });
 
+    await onModelUpdated();
+  }
+
+  /** Changes the livery, or what differs from the prototype; null means as the prototype */
+  async function savePrototypeChanges(unitId: string, changes: PrototypeChanges) {
+    const form = formState.get(unitId);
+    if (!form?.prototypeId) return;
+
+    await commands.updateRollingStockPrototype({
+      railwayModelId: getModel().id,
+      rollingStockId: unitId,
+      prototypeId: form.prototypeId,
+      liveryId: form.liveryId,
+      ...form.ownValues,
+      ...changes
+    });
+
+    // The backend keeps only what does differ
+    await fetchSpec(unitId);
     await onModelUpdated();
   }
 
@@ -228,11 +196,7 @@ export function useRollingStockEditor(
     await commands.updateRollingStockSpecifications({
       railwayModelId: model.id,
       rollingStockId: unitId,
-      seriesCode: form.seriesCode,
-      series: form.series || null,
       roadNumber: form.roadNumber || null,
-      friendlyName: form.friendlyName || null,
-      livery: form.livery || null,
       depot: form.depot || null,
       flywheelFitted: form.flywheelFitted,
       sprungBuffers: form.sprungBuffers,
@@ -266,11 +230,7 @@ export function useRollingStockEditor(
     await commands.updateRollingStockSpecifications({
       railwayModelId: model.id,
       rollingStockId: unitId,
-      seriesCode: form.seriesCode,
-      series: form.series || null,
       roadNumber: form.roadNumber || null,
-      friendlyName: form.friendlyName || null,
-      livery: form.livery || null,
       depot: form.depot || null,
       flywheelFitted: form.flywheelFitted,
       sprungBuffers: form.sprungBuffers,
@@ -294,58 +254,6 @@ export function useRollingStockEditor(
     await onModelUpdated();
   }
 
-  async function saveCategory(unitId: string, newCategory: string) {
-    const model = getModel();
-    await commands.updateRollingStockCategory({
-      railwayModelId: model.id,
-      rollingStockId: unitId,
-      category: newCategory as Parameters<typeof commands.updateRollingStockCategory>[0]['category']
-    });
-
-    const form = formState.get(unitId) ?? getEmptyRsForm();
-    if (!formState.has(unitId)) formState.set(unitId, form);
-    form.category = newCategory;
-    form.subcategory = null;
-    form.serviceLevel = null;
-    form.subcategoryFlashed = true;
-    setTimeout(() => {
-      const f = formState.get(unitId);
-      if (f) f.subcategoryFlashed = false;
-    }, 800);
-
-    await onModelUpdated();
-  }
-
-  async function saveSubcategory(unitId: string, subcategory: string) {
-    const model = getModel();
-    await commands.updateRollingStockSubcategory({
-      railwayModelId: model.id,
-      rollingStockId: unitId,
-      subcategory
-    });
-
-    const form = formState.get(unitId);
-    if (form) form.subcategory = subcategory;
-
-    await onModelUpdated();
-  }
-
-  async function saveServiceLevel(unitId: string, serviceLevel: string | null) {
-    const model = getModel();
-    await commands.updateRollingStockServiceLevel({
-      railwayModelId: model.id,
-      rollingStockId: unitId,
-      serviceLevel: (serviceLevel || null) as Parameters<
-        typeof commands.updateRollingStockServiceLevel
-      >[0]['serviceLevel']
-    });
-
-    const form = formState.get(unitId);
-    if (form) form.serviceLevel = serviceLevel || null;
-
-    await onModelUpdated();
-  }
-
   async function deleteUnit(unitId: string) {
     const model = getModel();
     await commands.deleteRollingStock({
@@ -365,9 +273,7 @@ export function useRollingStockEditor(
     saveSpec,
     saveLength,
     saveBoolSpec,
-    saveCategory,
-    saveSubcategory,
-    saveServiceLevel,
+    savePrototypeChanges,
     deleteUnit
   };
 }

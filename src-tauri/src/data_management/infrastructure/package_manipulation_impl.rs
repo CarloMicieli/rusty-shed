@@ -1,5 +1,6 @@
 use crate::data_management::application::ports::PackageManipulationPort;
 use crate::data_management::domain::DataManagementError;
+use crate::data_management::infrastructure::schema_validator::SchemaValidationError;
 use crate::data_management::infrastructure::{ArchiveExtractor, Normalizer, SchemaValidator};
 use async_trait::async_trait;
 use serde_json::Value;
@@ -26,9 +27,12 @@ impl PackageManipulationPort for InfrastructurePackageManipulation {
     async fn validate_manifest(&self, manifest: &Value) -> Result<(), DataManagementError> {
         let validator =
             SchemaValidator::new().map_err(|e| DataManagementError::Unknown(e.to_string()))?;
-        validator
-            .validate(manifest)
-            .map_err(|e| DataManagementError::Unknown(e.to_string()))
+        validator.validate(manifest).map_err(|e| match e {
+            SchemaValidationError::UnsupportedVersion(version) => {
+                DataManagementError::UnsupportedVersion(version)
+            }
+            e => DataManagementError::Unknown(e.to_string()),
+        })
     }
 
     async fn collect_media_files(

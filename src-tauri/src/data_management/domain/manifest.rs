@@ -4,6 +4,9 @@ use crate::publications::domain::{Ownership, PublicationPeriod, PublicationStatu
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+/// The version of the archives that this version of the app writes and reads.
+pub const MANIFEST_VERSION: &str = "2.0";
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ManifestDto {
@@ -48,6 +51,8 @@ pub struct DataContainerDto {
     pub publications: Vec<PublicationRecord>,
     #[serde(default)]
     pub prototypes: Vec<PrototypeRecord>,
+    #[serde(default)]
+    pub liveries: Vec<LiveryRecord>,
     #[serde(rename = "formationCategories", default)]
     pub formation_categories: Vec<FormationCategoryRecord>,
     #[serde(rename = "trainFormations", default)]
@@ -81,6 +86,7 @@ impl DataContainerDto {
             scenery_inventories: self.scenery_inventories.len() as u32,
             publications: self.publications.len() as u32,
             prototypes: self.prototypes.len() as u32,
+            liveries: self.liveries.len() as u32,
             formation_categories: self.formation_categories.len() as u32,
             train_formations: self.train_formations.len() as u32,
             wishlists: self.wishlists.len() as u32,
@@ -222,35 +228,27 @@ impl LocalizedTextRecord {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct RollingStockRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    pub railway_company_id: String,
-    pub series_code: String,
+    pub prototype_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub road_number: Option<String>,
+    pub livery_id: Option<String>,
+    /// The type, only when it differs from the prototype
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub livery: Option<String>,
+    pub type_override: Option<String>,
+    /// The service level, only when it differs from the prototype
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_level_override: Option<String>,
+    /// The nickname of this very vehicle
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub friendly_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub series: Option<String>,
+    pub road_number: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depot: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub electric_multiple_unit_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub freight_car_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub locomotive_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub passenger_car_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub railcar_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_level: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_dummy: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -615,22 +613,41 @@ pub struct MagazineIssueRecord {
     pub period: PublicationPeriod,
 }
 
-/// A rolling stock prototype from the train formations catalog.
+/// The livery of a railway company.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveryRecord {
+    pub id: String,
+    pub railway_company_id: String,
+    /// What tells the liveries of a company apart, whatever the language
+    pub code: String,
+    pub name: LocalizedTextRecord,
+    pub is_custom: bool,
+}
+
+/// A real vehicle, or class of vehicles, that the rolling stocks are models of.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PrototypeRecord {
     pub id: String,
     pub railway_company_id: String,
     pub series_code: String,
+    /// The sub-series, whatever the language
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub friendly_name: Option<String>,
+    pub variant_code: Option<String>,
+    /// The name of the sub-series
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_label: Option<LocalizedTextRecord>,
+    /// The nickname
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friendly_name: Option<LocalizedTextRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<LocalizedTextRecord>,
     /// Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
     /// `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
     pub specification_type: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locomotive_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub locomotive_series: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_level: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -646,6 +663,8 @@ pub struct PrototypeRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_permanently_coupled: Option<bool>,
     pub is_motorized: bool,
+    #[serde(default)]
+    pub default_is_dummy: bool,
     pub is_custom: bool,
 }
 

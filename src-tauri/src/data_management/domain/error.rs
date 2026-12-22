@@ -8,6 +8,9 @@ pub enum DataManagementError {
     ArchiveError(String),
     #[error("Schema violation: {0}")]
     SchemaViolation(String),
+    /// The archive was made with another version of the format
+    #[error("Archives in the format {0} are not supported, only {MANIFEST_VERSION} is", MANIFEST_VERSION = super::manifest::MANIFEST_VERSION)]
+    UnsupportedVersion(String),
     #[error("IO error: {0}")]
     IoError(String),
     #[error("Not found: {0}")]

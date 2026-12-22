@@ -1,5 +1,9 @@
+use crate::catalog::domain::livery::{LiveryRepository, LiveryUowExt, MockLiveryRepository};
 use crate::catalog::domain::manufacturer::{
     ManufacturerRepository, ManufacturerUowExt, MockManufacturerRepository,
+};
+use crate::catalog::domain::prototype::{
+    MockPrototypeRepository, PrototypeRepository, PrototypeUowExt,
 };
 use crate::catalog::domain::railway_company::{
     MockRailwayCompanyRepository, RailwayCompanyRepository, RailwayCompanyUowExt,
@@ -8,13 +12,18 @@ use crate::catalog::domain::railway_model::{
     CouplerRepository, CouplerUowExt, MockCouplerRepository, MockRailwayModelRepository,
     RailwayModelRepository, RailwayModelUowExt,
 };
+use std::collections::VecDeque;
 
+/// A unit of work with a mock for each repository, to be asked for only once.
 #[derive(Default)]
 pub struct FakeUow {
     manufacturers_repo: Option<MockManufacturerRepository>,
     railway_companies_repo: Option<MockRailwayCompanyRepository>,
-    railway_models_repo: Option<MockRailwayModelRepository>,
+    /// One for each time the use case asks for it.
+    railway_models_repo: VecDeque<MockRailwayModelRepository>,
     coupler_repo: Option<MockCouplerRepository>,
+    prototype_repo: Option<MockPrototypeRepository>,
+    livery_repo: Option<MockLiveryRepository>,
 }
 
 impl FakeUow {
@@ -35,10 +44,7 @@ impl FakeUow {
     }
 
     pub fn with_railway_models_repo(railway_models_repo: MockRailwayModelRepository) -> Self {
-        Self {
-            railway_models_repo: Some(railway_models_repo),
-            ..Default::default()
-        }
+        Self::default().and_railway_models(railway_models_repo)
     }
 
     pub fn with_coupler_repo(coupler_repo: MockCouplerRepository) -> Self {
@@ -48,16 +54,19 @@ impl FakeUow {
         }
     }
 
-    pub fn with_company_and_model_repos(
-        railway_companies_repo: MockRailwayCompanyRepository,
-        railway_models_repo: MockRailwayModelRepository,
-    ) -> Self {
-        Self {
-            manufacturers_repo: None,
-            railway_companies_repo: Some(railway_companies_repo),
-            railway_models_repo: Some(railway_models_repo),
-            coupler_repo: None,
-        }
+    pub fn and_railway_models(mut self, repository: MockRailwayModelRepository) -> Self {
+        self.railway_models_repo.push_back(repository);
+        self
+    }
+
+    pub fn and_prototypes(mut self, repository: MockPrototypeRepository) -> Self {
+        self.prototype_repo = Some(repository);
+        self
+    }
+
+    pub fn and_liveries(mut self, repository: MockLiveryRepository) -> Self {
+        self.livery_repo = Some(repository);
+        self
     }
 }
 
@@ -85,7 +94,7 @@ impl RailwayModelUowExt for FakeUow {
     fn railway_model_repository(&mut self) -> Box<dyn RailwayModelRepository + '_> {
         Box::new(
             self.railway_models_repo
-                .take()
+                .pop_front()
                 .expect("railway model repository already taken"),
         )
     }
@@ -97,6 +106,26 @@ impl CouplerUowExt for FakeUow {
             self.coupler_repo
                 .take()
                 .expect("coupler repository already taken"),
+        )
+    }
+}
+
+impl PrototypeUowExt for FakeUow {
+    fn prototype_repository(&mut self) -> Box<dyn PrototypeRepository + '_> {
+        Box::new(
+            self.prototype_repo
+                .take()
+                .expect("prototype repository already taken"),
+        )
+    }
+}
+
+impl LiveryUowExt for FakeUow {
+    fn livery_repository(&mut self) -> Box<dyn LiveryRepository + '_> {
+        Box::new(
+            self.livery_repo
+                .take()
+                .expect("livery repository already taken"),
         )
     }
 }

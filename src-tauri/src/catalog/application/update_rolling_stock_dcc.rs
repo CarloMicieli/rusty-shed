@@ -49,14 +49,14 @@ impl UpdateRollingStockDcc {
                 identifier: input.railway_model_id.to_string(),
             })?;
 
-        model.update_rolling_stock_dcc(
-            &input.rolling_stock_id,
-            RollingStockDccPatch {
+        model.update_rolling_stock(&input.rolling_stock_id, |rolling_stock| {
+            rolling_stock.apply_dcc(RollingStockDccPatch {
                 control: input.control,
                 dcc_interface: input.dcc_interface,
                 length_over_buffers: input.length_over_buffers,
-            },
-        )?;
+            });
+            Ok(())
+        })?;
 
         repo.save(&mut model).await
     }
@@ -67,11 +67,11 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_company::RailwayCompanyId;
+    use crate::catalog::domain::prototype::Prototype;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
-        Category, LocomotiveType, MockRailwayModelRepository, PowerMethod, ProductCode,
-        RailwayModel, RollingStock, RollingStockId,
+        Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel, RollingStock,
+        RollingStockCategory, RollingStockId,
     };
     use crate::catalog::domain::scale::Scale;
     use crate::core::domain::Language;
@@ -79,23 +79,12 @@ mod tests {
     fn make_model_with_locomotive(model_id: RailwayModelId, rs_id: RollingStockId) -> RailwayModel {
         let manufacturer = ManufacturerId::try_from("trn:manufacturer:acme").unwrap();
         let product = ProductCode::try_from("P200").unwrap();
-        let railway = RailwayCompanyId::try_from("trn:railway-company:db").unwrap();
-        let loco = RollingStock::Locomotive {
-            id: rs_id,
-            railway_id: railway,
-            livery: None,
-            length_over_buffer: None,
-            technical_specifications: None,
-            friendly_name: None,
-            series_code: "BR50".to_string(),
-            road_number: Some("50 001".to_string()),
-            series: None,
-            depot: None,
-            locomotive_type: LocomotiveType::SteamLocomotive,
-            dcc_interface: None,
-            control: None,
-            is_dummy: false,
-        };
+        let mut loco = RollingStock::new(&Prototype::for_test(
+            "fs-e656",
+            RollingStockCategory::Locomotive,
+            "E.656",
+        ));
+        loco.id = rs_id;
         RailwayModel {
             id: model_id,
             manufacturer_id: manufacturer,

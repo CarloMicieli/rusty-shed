@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { slide } from 'svelte/transition';
   import Wrench from '@lucide/svelte/icons/wrench';
   import {
@@ -164,7 +165,7 @@
   async function loadRollingStocks() {
     isLoadingRs = true;
     try {
-      const result = await safeInvoke<CollectionView>('get_collection');
+      const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
       if (!result.ok) {
         throw new Error(JSON.stringify(result.error));
       }

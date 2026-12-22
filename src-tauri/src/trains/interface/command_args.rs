@@ -1,26 +1,6 @@
 use crate::core::domain::calendar::Year;
 use garde::Validate;
 
-/// Valid `specification_type` discriminator values.
-const VALID_SPECIFICATION_TYPES: &[&str] = &[
-    "LOCOMOTIVE",
-    "PASSENGER_CAR",
-    "FREIGHT_CAR",
-    "RAILCAR",
-    "ELECTRIC_MULTIPLE_UNIT",
-];
-
-fn validate_specification_type(value: &str, _ctx: &()) -> garde::Result {
-    if VALID_SPECIFICATION_TYPES.contains(&value) {
-        Ok(())
-    } else {
-        Err(garde::Error::new(format!(
-            "specification_type '{value}' is not valid; expected one of: {}",
-            VALID_SPECIFICATION_TYPES.join(", ")
-        )))
-    }
-}
-
 /// Arguments for `create_train_formation`.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
 pub struct CreateTrainFormationArgs {
@@ -99,61 +79,6 @@ pub struct SetTractionOverrideArgs {
     /// 0 = use prototype default, 1 = force count, -1 = force exclude.
     #[garde(range(min = -1, max = 1))]
     pub traction_override: i32,
-}
-
-/// Arguments for `create_custom_prototype`.
-#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
-pub struct CreateCustomPrototypeArgs {
-    #[garde(skip)]
-    pub railway_company_id: String,
-
-    #[garde(length(min = 1, max = 50))]
-    pub series_code: String,
-
-    #[garde(skip)]
-    pub friendly_name: Option<String>,
-
-    #[garde(skip)]
-    pub is_motorized: bool,
-
-    #[garde(skip)]
-    pub default_is_dummy: bool,
-
-    #[garde(skip)]
-    pub notes: Option<String>,
-
-    /// Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-    /// `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-    #[garde(custom(validate_specification_type))]
-    pub specification_type: String,
-
-    // Locomotive-specific
-    #[garde(skip)]
-    pub locomotive_type: Option<String>,
-    #[garde(skip)]
-    pub locomotive_series: Option<String>,
-
-    // PassengerCar-specific
-    #[garde(skip)]
-    pub service_level: Option<String>,
-    #[garde(skip)]
-    pub passenger_car_type: Option<String>,
-
-    // FreightCar-specific
-    #[garde(skip)]
-    pub freight_car_type: Option<String>,
-
-    // Railcar-specific
-    #[garde(skip)]
-    pub railcar_type: Option<String>,
-
-    // ElectricMultipleUnit-specific
-    #[garde(skip)]
-    pub electric_multiple_unit_type: Option<String>,
-    #[garde(skip)]
-    pub elements_count: Option<i64>,
-    #[garde(skip)]
-    pub is_permanently_coupled: Option<bool>,
 }
 
 /// Arguments for `create_formation_category`.

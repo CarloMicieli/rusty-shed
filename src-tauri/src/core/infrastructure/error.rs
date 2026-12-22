@@ -163,7 +163,9 @@ impl From<anyhow::Error> for CommandError {
 /// Automatic conversion from data management domain errors.
 impl From<DataManagementError> for CommandError {
     fn from(err: DataManagementError) -> Self {
+        let text = err.to_string();
         match err {
+            DataManagementError::UnsupportedVersion(_) => CommandError::business_rule(text),
             DataManagementError::DatabaseError(msg) => CommandError::database(msg),
             DataManagementError::NotFound(msg) => CommandError::not_found(msg),
             DataManagementError::SchemaViolation(msg) => CommandError::business_rule(msg),

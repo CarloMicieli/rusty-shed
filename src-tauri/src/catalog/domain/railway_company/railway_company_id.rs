@@ -30,6 +30,15 @@ pub struct RailwayCompanyId(String);
 
 impl_identifier_traits!(RailwayCompanyId);
 
+impl RailwayCompanyId {
+    /// The part after the prefix, e.g. `fs`.
+    pub fn slug(&self) -> &str {
+        self.0
+            .strip_prefix(Self::PREFIX)
+            .map_or(self.0.as_str(), |rest| rest.trim_start_matches(':'))
+    }
+}
+
 impl AsRef<str> for RailwayCompanyId {
     fn as_ref(&self) -> &str {
         &self.0

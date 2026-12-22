@@ -16,8 +16,7 @@
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
     onSaveRoadNumber: (value: string) => Promise<void>;
-    onSaveCategory: (category: string) => Promise<void>;
-    onSaveSubcategory: (subcategory: string) => Promise<void>;
+    onSaveType: (type: string) => Promise<void>;
     onEditSpecs: () => void;
     onDelete?: (unitId: string) => Promise<void> | void;
     deletePending?: boolean;
@@ -32,8 +31,7 @@
     formState,
     specLoaded,
     onSaveRoadNumber,
-    onSaveCategory,
-    onSaveSubcategory,
+    onSaveType,
     onEditSpecs,
     onDelete,
     deletePending = false,
@@ -61,16 +59,13 @@
     <div class="min-w-0 space-y-0.5">
       <RollingStockIdentityCluster {unit} {editable} {onSaveRoadNumber} />
       <div class="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-        <div class={editable && specLoaded ? '-ml-1.5' : ''}>
-          <RollingStockClassificationCluster
-            {unit}
-            {editable}
-            {specLoaded}
-            {formState}
-            {onSaveCategory}
-            {onSaveSubcategory}
-          />
-        </div>
+        <RollingStockClassificationCluster
+          {unit}
+          {editable}
+          {specLoaded}
+          {formState}
+          {onSaveType}
+        />
         {#each summary as fact (fact)}
           <span aria-hidden="true">•</span>
           <span>{fact}</span>

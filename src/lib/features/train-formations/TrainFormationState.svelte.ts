@@ -13,7 +13,6 @@ import type {
   TrainFormationDetail,
   FormationElementView,
   FormationCategoryView,
-  PrototypeGroupView,
   PrototypeView,
   CreateTrainFormationArgs,
   UpdateTrainFormationArgs,
@@ -21,7 +20,7 @@ import type {
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
   SetTractionOverrideArgs,
-  CreateCustomPrototypeArgs
+  PrototypeArgs
 } from '$lib/bindings';
 import { getErrorMessage } from '$lib/services';
 import * as svc from './services/formations.service.js';
@@ -36,7 +35,7 @@ export class TrainFormationState {
   /** The formation on screen, which a slower answer about another one must not replace */
   #activeId: string | null = null;
   #categories = $state<FormationCategoryView[]>([]);
-  #prototypeGroups = $state<PrototypeGroupView[]>([]);
+  #prototypes = $state.raw<PrototypeView[]>([]);
   #isPrototypesLoading = $state(false);
 
   // ── Derived ──────────────────────────────────────────────────────────────
@@ -53,8 +52,8 @@ export class TrainFormationState {
     return this.#categories;
   }
 
-  get prototypeGroups(): PrototypeGroupView[] {
-    return this.#prototypeGroups;
+  get prototypes(): PrototypeView[] {
+    return this.#prototypes;
   }
 
   get hasLoaded(): boolean {
@@ -211,21 +210,21 @@ export class TrainFormationState {
     return null;
   }
 
-  // ── Prototype search ──────────────────────────────────────────────────────
+  // ── Prototypes ────────────────────────────────────────────────────────────
 
-  async searchPrototypes(query: string): Promise<void> {
+  async loadPrototypes(): Promise<void> {
     this.#isPrototypesLoading = true;
-    const result = await svc.getPrototypes(query || null);
+    const result = await svc.getPrototypes();
     this.#isPrototypesLoading = false;
     if (result.ok) {
-      this.#prototypeGroups = result.data;
+      this.#prototypes = result.data;
     } else {
       toaster.error(getErrorMessage(result.error));
     }
   }
 
-  async createCustomPrototype(args: CreateCustomPrototypeArgs): Promise<PrototypeView | null> {
-    const result = await svc.createCustomPrototype(args);
+  async createPrototype(args: PrototypeArgs): Promise<PrototypeView | null> {
+    const result = await svc.createPrototype(args);
     if (result.ok) {
       return result.data;
     }

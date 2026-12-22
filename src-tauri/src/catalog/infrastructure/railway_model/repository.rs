@@ -4,16 +4,10 @@ use crate::catalog::domain::railway_model::railway_model_translation::{
 };
 use crate::catalog::domain::railway_model::{
     RailwayModel, RailwayModelId, RailwayModelParams, RailwayModelRepository, RailwayModelUowExt,
-    RollingStock, RollingStockCategory, RollingStockId, RollingStockParams,
-};
-use crate::catalog::domain::railway_model::{
-    RailwayModelView, RollingStockRailway, RollingStockView,
+    RailwayModelView, RollingStock, RollingStockId, RollingStockView,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::infrastructure::entities::{RailwayModelRow, RollingStockRow};
-use crate::catalog::infrastructure::mappers::{
-    reconstruct_length_over_buffers, reconstruct_technical_specifications,
-};
 use crate::core::domain::{Language, domain_error::DomainError};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::search::infrastructure::rebuild_search_index;
@@ -21,7 +15,6 @@ use chrono::TimeZone;
 use rust_decimal::prelude::ToPrimitive;
 use sqlx::SqliteConnection;
 use sqlx::{QueryBuilder, Row};
-use uuid::Uuid;
 
 /// An SQLite-specific implementation of the `RailwayModelRepository`.
 ///
@@ -30,19 +23,6 @@ use uuid::Uuid;
 pub struct SqliteRailwayModelRepository<'conn> {
     /// A mutable reference to the database connection/executor.
     executor: &'conn mut SqliteConnection,
-}
-
-enum PatchRoute {
-    RailwayCompany,
-    FullSpecifications,
-    DccAndLength,
-    SingleField {
-        column: &'static str,
-        key: &'static str,
-    },
-    Category,
-    Identification,
-    Ignore,
 }
 
 impl<'conn> SqliteRailwayModelRepository<'conn> {
@@ -108,453 +88,61 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         Ok(row)
     }
 
-    /// Fetch rolling stocks for a given railway model id.
+    /// Fetch the rolling stocks of a railway model, with the texts in the given language.
     async fn select_rolling_stocks_by_id(
         &mut self,
         railway_model_id: &RailwayModelId,
+        lang: Language,
     ) -> Result<Vec<RollingStockRow>, DomainError> {
         let sql = r#"
-            SELECT 
-                rs.id, 
-                rs.railway_model_id, 
-                rs.category, 
-                rs.railway_company_id,
-                rc.name as railway_company_name, 
-                rc.country_code as railway_company_country_code,
+            SELECT
+                rs.id,
+                rs.railway_model_id,
                 rs.prototype_id,
-                rs.livery, 
-                rs.length_inches, 
-                rs.length_millimeters, 
-                rs.technical_minimum_radius_mm, 
-                rs.technical_coupling_socket, 
-                rs.technical_coupling_close_couplers, 
-                rs.technical_coupling_digital_shunting, 
-                rs.technical_flywheel_fitted, 
-                rs.technical_body_shell, 
-                rs.technical_chassis, 
-                rs.technical_interior_lights, 
-                rs.technical_lights, 
-                rs.technical_sprung_buffers, 
-                rs.series_code, 
-                rs.friendly_name, 
-                rs.road_number, 
-                rs.series, 
-                rs.depot, 
-                rs.electric_multiple_unit_type, 
-                rs.freight_car_type, 
-                rs.locomotive_type, 
-                rs.passenger_car_type, 
-                rs.railcar_type, 
-                rs.service_level, 
-                rs.dcc_interface, 
-                rs.control, 
-                rs.is_dummy 
+                d.category,
+                d.railway_company_id,
+                d.railway_company_name,
+                d.railway_company_country_code,
+                d.series_code,
+                COALESCE(p.locomotive_type, p.passenger_car_type, p.freight_car_type,
+                         p.railcar_type, p.electric_multiple_unit_type) AS prototype_type,
+                p.service_level AS prototype_service_level,
+                rs.type_override,
+                rs.service_level_override,
+                rs.friendly_name AS own_friendly_name,
+                d.series_label AS series,
+                d.friendly_name,
+                d.livery,
+                rs.livery_id,
+                rs.road_number,
+                rs.depot,
+                rs.length_inches,
+                rs.length_millimeters,
+                rs.technical_minimum_radius_mm,
+                rs.technical_coupling_socket,
+                rs.technical_coupling_close_couplers,
+                rs.technical_coupling_digital_shunting,
+                rs.technical_flywheel_fitted,
+                rs.technical_body_shell,
+                rs.technical_chassis,
+                rs.technical_interior_lights,
+                rs.technical_lights,
+                rs.technical_sprung_buffers,
+                rs.dcc_interface,
+                rs.control,
+                rs.is_dummy
             FROM rolling_stocks AS rs
-            JOIN railway_companies AS rc ON rs.railway_company_id = rc.id
+            JOIN prototypes AS p ON p.id = rs.prototype_id
+            JOIN rolling_stock_details AS d
+                ON d.rolling_stock_id = rs.id AND d.language_code = ?2
             WHERE rs.railway_model_id = ?1
             ORDER BY rs.id"#;
 
-        let rows = sqlx::query_as::<_, RollingStockRow>(sql)
+        Ok(sqlx::query_as::<_, RollingStockRow>(sql)
             .bind(railway_model_id)
+            .bind(lang.to_string())
             .fetch_all(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-
-        Ok(rows)
-    }
-
-    /// Apply a minimal patch update to a rolling stock row from a `changed` JSON object.
-    ///
-    /// Detects the patch type from the keys present in `changed`:
-    /// - Only `railway_company_id` → railway company patch (1 column)
-    /// - `series_code` but no `flywheel_fitted` → identification patch (4 columns)
-    /// - `series_code` with `flywheel_fitted` → full specifications patch (14 columns)
-    async fn update_single_optional_text_field(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        column: &str,
-        value: Option<&str>,
-    ) -> Result<(), DomainError> {
-        let query = match column {
-            "locomotive_type" => "UPDATE rolling_stocks SET locomotive_type = ?1 WHERE id = ?2",
-            "freight_car_type" => "UPDATE rolling_stocks SET freight_car_type = ?1 WHERE id = ?2",
-            "passenger_car_type" => {
-                "UPDATE rolling_stocks SET passenger_car_type = ?1 WHERE id = ?2"
-            }
-            "electric_multiple_unit_type" => {
-                "UPDATE rolling_stocks SET electric_multiple_unit_type = ?1 WHERE id = ?2"
-            }
-            "railcar_type" => "UPDATE rolling_stocks SET railcar_type = ?1 WHERE id = ?2",
-            "service_level" => "UPDATE rolling_stocks SET service_level = ?1 WHERE id = ?2",
-            _ => {
-                return Err(DomainError::validation(format!(
-                    "unsupported rolling-stock column update: {column}"
-                )));
-            }
-        };
-
-        let result = sqlx::query(query)
-            .bind(value)
-            .bind(rolling_stock_id)
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-
-        Ok(())
-    }
-
-    fn detect_patch_route(map: &serde_json::Map<String, serde_json::Value>) -> PatchRoute {
-        if map.contains_key("railway_company_id") {
-            PatchRoute::RailwayCompany
-        } else if map.contains_key("series_code") && map.contains_key("flywheel_fitted") {
-            PatchRoute::FullSpecifications
-        } else if map.contains_key("dcc_interface") || map.contains_key("dcc_length_mm") {
-            PatchRoute::DccAndLength
-        } else if map.contains_key("locomotive_type") {
-            PatchRoute::SingleField {
-                column: "locomotive_type",
-                key: "locomotive_type",
-            }
-        } else if map.contains_key("freight_car_type") {
-            PatchRoute::SingleField {
-                column: "freight_car_type",
-                key: "freight_car_type",
-            }
-        } else if map.contains_key("passenger_car_type") {
-            PatchRoute::SingleField {
-                column: "passenger_car_type",
-                key: "passenger_car_type",
-            }
-        } else if map.contains_key("electric_multiple_unit_type") {
-            PatchRoute::SingleField {
-                column: "electric_multiple_unit_type",
-                key: "electric_multiple_unit_type",
-            }
-        } else if map.contains_key("railcar_type") {
-            PatchRoute::SingleField {
-                column: "railcar_type",
-                key: "railcar_type",
-            }
-        } else if map.contains_key("service_level") {
-            PatchRoute::SingleField {
-                column: "service_level",
-                key: "service_level",
-            }
-        } else if map.contains_key("rolling_stock_category") {
-            PatchRoute::Category
-        } else if map.contains_key("series_code") {
-            PatchRoute::Identification
-        } else {
-            PatchRoute::Ignore
-        }
-    }
-
-    async fn apply_railway_company_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        map: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), DomainError> {
-        let company_id = map
-            .get("railway_company_id")
-            .and_then(|v| v.as_str())
-            .filter(|value| !value.trim().is_empty())
-            .ok_or_else(|| {
-                DomainError::validation("railway_company_id must be a non-empty string".to_string())
-            })?;
-        let result = sqlx::query("UPDATE rolling_stocks SET railway_company_id = ?1 WHERE id = ?2")
-            .bind(company_id)
-            .bind(rolling_stock_id)
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-        Ok(())
-    }
-
-    async fn apply_full_specifications_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        map: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), DomainError> {
-        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
-        let mut has_update = false;
-        let columns = [
-            ("series_code", "series_code"),
-            ("road_number", "road_number"),
-            ("livery", "livery"),
-            ("depot", "depot"),
-            ("series", "series"),
-            ("friendly_name", "friendly_name"),
-            ("flywheel_fitted", "technical_flywheel_fitted"),
-            ("body_shell", "technical_body_shell"),
-            ("chassis", "technical_chassis"),
-            ("interior_lights", "technical_interior_lights"),
-            ("lights", "technical_lights"),
-            ("sprung_buffers", "technical_sprung_buffers"),
-            ("dcc_interface", "dcc_interface"),
-            ("control", "control"),
-            ("coupling_socket", "technical_coupling_socket"),
-            ("close_couplers", "technical_coupling_close_couplers"),
-            ("digital_shunting", "technical_coupling_digital_shunting"),
-        ];
-
-        for (key, column) in columns {
-            if let Some(value) = map.get(key) {
-                if has_update {
-                    query.push(", ");
-                }
-                let text = value.as_str();
-                query.push(column).push(" = ").push_bind(text);
-                has_update = true;
-            }
-        }
-
-        if let Some(value) = map.get("is_dummy") {
-            if has_update {
-                query.push(", ");
-            }
-            let is_dummy = value.as_bool();
-            query.push("is_dummy = ").push_bind(is_dummy);
-            has_update = true;
-        }
-
-        if let Some(value) = map.get("minimum_radius") {
-            if has_update {
-                query.push(", ");
-            }
-            query
-                .push("technical_minimum_radius_mm = ")
-                .push_bind(parse_patch_millimeters("minimum_radius", value)?);
-            has_update = true;
-        }
-
-        if !has_update {
-            return Ok(());
-        }
-
-        query.push(" WHERE id = ").push_bind(rolling_stock_id);
-        let result = query
-            .build()
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-
-        Ok(())
-    }
-
-    async fn apply_dcc_and_length_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        map: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), DomainError> {
-        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
-        let mut has_update = false;
-
-        if let Some(value) = map.get("dcc_control") {
-            if has_update {
-                query.push(", ");
-            }
-            let control = value.as_str();
-            query.push("control = ").push_bind(control);
-            has_update = true;
-        }
-
-        if let Some(value) = map.get("dcc_interface") {
-            if has_update {
-                query.push(", ");
-            }
-            let dcc_interface = value.as_str();
-            query.push("dcc_interface = ").push_bind(dcc_interface);
-            has_update = true;
-        }
-
-        if let Some(value) = map.get("dcc_length_mm") {
-            let length_mm = parse_patch_millimeters("dcc_length_mm", value)?;
-
-            if has_update {
-                query.push(", ");
-            }
-            let length_inches = length_mm.map(|length| (length / 25.4 * 10000.0).round() / 10000.0);
-            query
-                .push("length_millimeters = ")
-                .push_bind(length_mm)
-                .push(", length_inches = ")
-                .push_bind(length_inches);
-            has_update = true;
-        }
-
-        if !has_update {
-            return Ok(());
-        }
-
-        query.push(" WHERE id = ").push_bind(rolling_stock_id);
-        let result = query
-            .build()
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-
-        Ok(())
-    }
-
-    async fn apply_category_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        map: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), DomainError> {
-        let category = map
-            .get("rolling_stock_category")
-            .and_then(|v| v.as_str())
-            .filter(|value| !value.trim().is_empty())
-            .ok_or_else(|| {
-                DomainError::validation(
-                    "rolling_stock_category must be a non-empty string".to_string(),
-                )
-            })?;
-
-        let result = sqlx::query("UPDATE rolling_stocks SET category = ?1 WHERE id = ?2")
-            .bind(category)
-            .bind(rolling_stock_id)
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-
-        Ok(())
-    }
-
-    async fn apply_identification_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        map: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), DomainError> {
-        let mut query = QueryBuilder::<sqlx::Sqlite>::new("UPDATE rolling_stocks SET ");
-        let mut has_update = false;
-
-        for (key, column) in [
-            ("series_code", "series_code"),
-            ("road_number", "road_number"),
-            ("livery", "livery"),
-            ("depot", "depot"),
-        ] {
-            if let Some(value) = map.get(key) {
-                if has_update {
-                    query.push(", ");
-                }
-                if key == "series_code" {
-                    let series_code = value.as_str().ok_or_else(|| {
-                        DomainError::validation("series_code must be a string".to_string())
-                    })?;
-                    if series_code.trim().is_empty() {
-                        return Err(DomainError::validation(
-                            "series_code must not be empty".to_string(),
-                        ));
-                    }
-                    query.push(column).push(" = ").push_bind(series_code);
-                } else {
-                    let text = value.as_str();
-                    query.push(column).push(" = ").push_bind(text);
-                }
-                has_update = true;
-            }
-        }
-
-        if !has_update {
-            return Ok(());
-        }
-
-        query.push(" WHERE id = ").push_bind(rolling_stock_id);
-        let result = query
-            .build()
-            .execute(&mut *self.executor)
-            .await
-            .map_err(DomainError::from)?;
-
-        if result.rows_affected() == 0 {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            });
-        }
-
-        Ok(())
-    }
-
-    async fn update_rolling_stock_from_patch(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        changed: &serde_json::Value,
-    ) -> Result<(), DomainError> {
-        let map = match changed {
-            serde_json::Value::Object(m) => m,
-            _ => return Ok(()),
-        };
-
-        match Self::detect_patch_route(map) {
-            PatchRoute::RailwayCompany => {
-                self.apply_railway_company_patch(rolling_stock_id, map)
-                    .await?;
-            }
-            PatchRoute::FullSpecifications => {
-                self.apply_full_specifications_patch(rolling_stock_id, map)
-                    .await?;
-            }
-            PatchRoute::DccAndLength => {
-                self.apply_dcc_and_length_patch(rolling_stock_id, map)
-                    .await?;
-            }
-            PatchRoute::SingleField { column, key } => {
-                let value = map.get(key).and_then(|v| v.as_str());
-                self.update_single_optional_text_field(rolling_stock_id, column, value)
-                    .await?;
-            }
-            PatchRoute::Category => {
-                self.apply_category_patch(rolling_stock_id, map).await?;
-            }
-            PatchRoute::Identification => {
-                self.apply_identification_patch(rolling_stock_id, map)
-                    .await?;
-            }
-            PatchRoute::Ignore => {}
-        }
-
-        Ok(())
+            .await?)
     }
 
     /// Inserts a new railway model into the database.
@@ -606,351 +194,92 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         Ok(id)
     }
 
-    /// Inserts a new rolling stock into the database.
-    async fn insert_rolling_stock(
+    /// Inserts a rolling stock, or replaces the one with the same identifier.
+    async fn save_rolling_stock(
         &mut self,
-        id: &RollingStockId,
         railway_model_id: &RailwayModelId,
-        rolling_stock: &RollingStockParams,
+        rolling_stock: &RollingStock,
     ) -> Result<(), DomainError> {
-        let length_inches = rolling_stock
-            .length_over_buffers()
+        let length = rolling_stock.length_over_buffers.as_ref();
+        let length_inches = length
             .and_then(|length| length.inches())
             .and_then(|length| length.quantity().to_f64());
-        let length_millimeters = rolling_stock
-            .length_over_buffers()
+        let length_millimeters = length
             .and_then(|length| length.millimeters())
             .and_then(|length| length.quantity().to_f64());
-        let technical_minimum_radius_mm = rolling_stock
-            .technical_specifications()
-            .and_then(|specifications| specifications.minimum_radius)
-            .map(|radius| radius.value().quantity())
-            .and_then(|radius| radius.to_f64());
+        let specifications = rolling_stock
+            .technical_specifications
+            .clone()
+            .unwrap_or_default();
+        let minimum_radius = specifications
+            .minimum_radius
+            .and_then(|radius| radius.value().quantity().to_f64());
+        let coupling = specifications.coupling.unwrap_or_default();
 
-        let (
-            technical_coupling,
-            technical_flywheel_fitted,
-            technical_body_shell,
-            technical_chassis,
-            technical_interior_lights,
-            technical_lights,
-            technical_sprung_buffers,
-        ) = if let Some(tech_specs) = rolling_stock.technical_specifications() {
-            (
-                tech_specs.coupling,
-                tech_specs.flywheel_fitted,
-                tech_specs.body_shell,
-                tech_specs.chassis,
-                tech_specs.interior_lights,
-                tech_specs.lights,
-                tech_specs.sprung_buffers,
+        sqlx::query(
+            r#"
+            INSERT INTO rolling_stocks (
+                id, railway_model_id, prototype_id, livery_id, type_override,
+                service_level_override, road_number, friendly_name, depot, length_inches,
+                length_millimeters, technical_minimum_radius_mm, technical_coupling_socket,
+                technical_coupling_close_couplers, technical_coupling_digital_shunting,
+                technical_flywheel_fitted, technical_body_shell, technical_chassis,
+                technical_interior_lights, technical_lights, technical_sprung_buffers,
+                dcc_interface, control, is_dummy
+            ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+                ?19, ?20, ?21, ?22, ?23, ?24
             )
-        } else {
-            (None, None, None, None, None, None, None)
-        };
-
-        let (
-            technical_coupling_socket,
-            technical_coupling_close_couplers,
-            technical_coupling_digital_shunting,
-        ) = if let Some(coupling) = technical_coupling {
-            (
-                coupling.socket(),
-                coupling.close_couplers(),
-                coupling.digital_shunting(),
-            )
-        } else {
-            (None, None, None)
-        };
-
-        match rolling_stock {
-            RollingStockParams::ElectricMultipleUnitParams {
-                railway_company_id,
-                livery,
-                length_over_buffers: _,
-                technical_specifications: _,
-                friendly_name,
-                series_code,
-                road_number,
-                series,
-                depot,
-                electric_multiple_unit_type,
-                dcc_interface,
-                control,
-                is_dummy,
-            } => {
-                let insert_cmd = r#"                
-                    INSERT INTO rolling_stocks (
-                        id, railway_model_id, category, railway_company_id, livery,
-                        length_inches, length_millimeters, technical_minimum_radius_mm, 
-                        technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting,
-                        technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights,
-                        technical_lights, technical_sprung_buffers, series_code, friendly_name,
-                        road_number, series, depot, electric_multiple_unit_type, dcc_interface, control, is_dummy
-                    ) VALUES (
-                        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26
-                    );"#;
-
-                sqlx::query(insert_cmd)
-                    .bind(id)
-                    .bind(railway_model_id)
-                    .bind(RollingStockCategory::ElectricMultipleUnit)
-                    .bind(railway_company_id)
-                    .bind(livery)
-                    .bind(length_inches)
-                    .bind(length_millimeters)
-                    .bind(technical_minimum_radius_mm)
-                    .bind(technical_coupling_socket)
-                    .bind(technical_coupling_close_couplers)
-                    .bind(technical_coupling_digital_shunting)
-                    .bind(technical_flywheel_fitted)
-                    .bind(technical_body_shell)
-                    .bind(technical_chassis)
-                    .bind(technical_interior_lights)
-                    .bind(technical_lights)
-                    .bind(technical_sprung_buffers)
-                    .bind(series_code)
-                    .bind(friendly_name)
-                    .bind(road_number)
-                    .bind(series)
-                    .bind(depot)
-                    .bind(electric_multiple_unit_type)
-                    .bind(dcc_interface)
-                    .bind(control)
-                    .bind(is_dummy)
-                    .execute(&mut *self.executor)
-                    .await
-                    .map_err(DomainError::from)?;
-            }
-            RollingStockParams::LocomotiveParams {
-                railway_company_id,
-                livery,
-                length_over_buffers: _,
-                technical_specifications: _,
-                friendly_name,
-                series_code,
-                road_number,
-                series,
-                depot,
-                locomotive_type,
-                dcc_interface,
-                control,
-                is_dummy,
-            } => {
-                let insert_cmd = r#"
-                    INSERT INTO rolling_stocks (
-                        id, railway_model_id, category, railway_company_id, livery,
-                        length_inches, length_millimeters, technical_minimum_radius_mm, 
-                        technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting,
-                        technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights,
-                        technical_lights, technical_sprung_buffers, series_code, friendly_name,
-                        road_number, series, depot, locomotive_type, dcc_interface, control, is_dummy
-                    ) VALUES (
-                        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26
-                    );"#;
-                sqlx::query(insert_cmd)
-                    .bind(id)
-                    .bind(railway_model_id)
-                    .bind(RollingStockCategory::Locomotive)
-                    .bind(railway_company_id)
-                    .bind(livery)
-                    .bind(length_inches)
-                    .bind(length_millimeters)
-                    .bind(technical_minimum_radius_mm)
-                    .bind(technical_coupling_socket)
-                    .bind(technical_coupling_close_couplers)
-                    .bind(technical_coupling_digital_shunting)
-                    .bind(technical_flywheel_fitted)
-                    .bind(technical_body_shell)
-                    .bind(technical_chassis)
-                    .bind(technical_interior_lights)
-                    .bind(technical_lights)
-                    .bind(technical_sprung_buffers)
-                    .bind(series_code)
-                    .bind(friendly_name)
-                    .bind(road_number)
-                    .bind(series)
-                    .bind(depot)
-                    .bind(locomotive_type)
-                    .bind(dcc_interface)
-                    .bind(control)
-                    .bind(is_dummy)
-                    .execute(&mut *self.executor)
-                    .await
-                    .map_err(DomainError::from)?;
-            }
-            RollingStockParams::PassengerCarParams {
-                railway_company_id,
-                livery,
-                length_over_buffers: _,
-                technical_specifications: _,
-                friendly_name,
-                series_code,
-                road_number,
-                series,
-                passenger_car_type,
-                service_level,
-            } => {
-                let insert_cmd = r#"
-                    INSERT INTO rolling_stocks (
-                        id, railway_model_id, category, railway_company_id, livery,
-                        length_inches, length_millimeters, technical_minimum_radius_mm, 
-                        technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting,
-                        technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights,
-                        technical_lights, technical_sprung_buffers, series_code, friendly_name,
-                        road_number, series, passenger_car_type, service_level
-                    ) VALUES (
-                        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23
-                    );"#;
-                sqlx::query(insert_cmd)
-                    .bind(id)
-                    .bind(railway_model_id)
-                    .bind(RollingStockCategory::PassengerCar)
-                    .bind(railway_company_id)
-                    .bind(livery)
-                    .bind(length_inches)
-                    .bind(length_millimeters)
-                    .bind(technical_minimum_radius_mm)
-                    .bind(technical_coupling_socket)
-                    .bind(technical_coupling_close_couplers)
-                    .bind(technical_coupling_digital_shunting)
-                    .bind(technical_flywheel_fitted)
-                    .bind(technical_body_shell)
-                    .bind(technical_chassis)
-                    .bind(technical_interior_lights)
-                    .bind(technical_lights)
-                    .bind(technical_sprung_buffers)
-                    .bind(series_code)
-                    .bind(friendly_name)
-                    .bind(road_number)
-                    .bind(series)
-                    .bind(passenger_car_type)
-                    .bind(service_level)
-                    .execute(&mut *self.executor)
-                    .await
-                    .map_err(DomainError::from)?;
-            }
-            RollingStockParams::FreightCarParams {
-                railway_company_id,
-                livery,
-                length_over_buffers: _,
-                technical_specifications: _,
-                friendly_name,
-                series_code,
-                series,
-                road_number,
-                freight_car_type,
-            } => {
-                let insert_cmd = r#"
-                    INSERT INTO rolling_stocks (
-                        id, railway_model_id, category, railway_company_id, livery,
-                        length_inches, length_millimeters, technical_minimum_radius_mm,
-                        technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting,
-                        technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights,
-                        technical_lights, technical_sprung_buffers, series_code, series, friendly_name,
-                        road_number, freight_car_type
-                    ) VALUES (
-                        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22
-                    );"#;
-                sqlx::query(insert_cmd)
-                    .bind(id)
-                    .bind(railway_model_id)
-                    .bind(RollingStockCategory::FreightCar)
-                    .bind(railway_company_id)
-                    .bind(livery)
-                    .bind(length_inches)
-                    .bind(length_millimeters)
-                    .bind(technical_minimum_radius_mm)
-                    .bind(technical_coupling_socket)
-                    .bind(technical_coupling_close_couplers)
-                    .bind(technical_coupling_digital_shunting)
-                    .bind(technical_flywheel_fitted)
-                    .bind(technical_body_shell)
-                    .bind(technical_chassis)
-                    .bind(technical_interior_lights)
-                    .bind(technical_lights)
-                    .bind(technical_sprung_buffers)
-                    .bind(series_code)
-                    .bind(series)
-                    .bind(friendly_name)
-                    .bind(road_number)
-                    .bind(freight_car_type)
-                    .execute(&mut *self.executor)
-                    .await
-                    .map_err(DomainError::from)?;
-            }
-            RollingStockParams::RailcarParams {
-                railway_company_id,
-                livery,
-                length_over_buffers: _,
-                technical_specifications: _,
-                friendly_name,
-                series_code,
-                road_number,
-                series,
-                depot,
-                railcar_type,
-                dcc_interface,
-                control,
-                is_dummy,
-            } => {
-                let insert_cmd = r#"
-                INSERT INTO rolling_stocks (
-                    id, railway_model_id, category, railway_company_id, livery,
-                    length_inches, length_millimeters, technical_minimum_radius_mm, 
-                    technical_coupling_socket, technical_coupling_close_couplers, technical_coupling_digital_shunting,
-                    technical_flywheel_fitted, technical_body_shell, technical_chassis, technical_interior_lights,
-                    technical_lights, technical_sprung_buffers, series_code, friendly_name,
-                    road_number, series, depot, railcar_type, dcc_interface, control, is_dummy
-                ) VALUES (
-                    ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26
-                );"#;
-                sqlx::query(insert_cmd)
-                    .bind(id)
-                    .bind(railway_model_id)
-                    .bind(RollingStockCategory::Railcar)
-                    .bind(railway_company_id)
-                    .bind(livery)
-                    .bind(length_inches)
-                    .bind(length_millimeters)
-                    .bind(technical_minimum_radius_mm)
-                    .bind(technical_coupling_socket)
-                    .bind(technical_coupling_close_couplers)
-                    .bind(technical_coupling_digital_shunting)
-                    .bind(technical_flywheel_fitted)
-                    .bind(technical_body_shell)
-                    .bind(technical_chassis)
-                    .bind(technical_interior_lights)
-                    .bind(technical_lights)
-                    .bind(technical_sprung_buffers)
-                    .bind(series_code)
-                    .bind(friendly_name)
-                    .bind(road_number)
-                    .bind(series)
-                    .bind(depot)
-                    .bind(railcar_type)
-                    .bind(dcc_interface)
-                    .bind(control)
-                    .bind(is_dummy)
-                    .execute(&mut *self.executor)
-                    .await
-                    .map_err(DomainError::from)?;
-            }
-        }
-        Ok(())
-    }
-
-    async fn apply_railway_model_created(
-        &mut self,
-        params: &RailwayModelParams,
-    ) -> Result<(), DomainError> {
-        let railway_model_id = self.insert_railway_model(params).await?;
-        for rolling_stock in &params.rolling_stocks {
-            let rs_id = RollingStockId::from_uuid(&Uuid::new_v4());
-            self.insert_rolling_stock(&rs_id, &railway_model_id, rolling_stock)
-                .await?;
-        }
-
+            ON CONFLICT (id) DO UPDATE SET
+                prototype_id = excluded.prototype_id,
+                livery_id = excluded.livery_id,
+                type_override = excluded.type_override,
+                service_level_override = excluded.service_level_override,
+                road_number = excluded.road_number,
+                friendly_name = excluded.friendly_name,
+                depot = excluded.depot,
+                length_inches = excluded.length_inches,
+                length_millimeters = excluded.length_millimeters,
+                technical_minimum_radius_mm = excluded.technical_minimum_radius_mm,
+                technical_coupling_socket = excluded.technical_coupling_socket,
+                technical_coupling_close_couplers = excluded.technical_coupling_close_couplers,
+                technical_coupling_digital_shunting = excluded.technical_coupling_digital_shunting,
+                technical_flywheel_fitted = excluded.technical_flywheel_fitted,
+                technical_body_shell = excluded.technical_body_shell,
+                technical_chassis = excluded.technical_chassis,
+                technical_interior_lights = excluded.technical_interior_lights,
+                technical_lights = excluded.technical_lights,
+                technical_sprung_buffers = excluded.technical_sprung_buffers,
+                dcc_interface = excluded.dcc_interface,
+                control = excluded.control,
+                is_dummy = excluded.is_dummy"#,
+        )
+        .bind(&rolling_stock.id)
+        .bind(railway_model_id)
+        .bind(&rolling_stock.prototype.id)
+        .bind(&rolling_stock.livery_id)
+        .bind(rolling_stock.type_override.map(|value| value.to_string()))
+        .bind(rolling_stock.service_level_override)
+        .bind(&rolling_stock.road_number)
+        .bind(&rolling_stock.friendly_name)
+        .bind(&rolling_stock.depot)
+        .bind(length_inches)
+        .bind(length_millimeters)
+        .bind(minimum_radius)
+        .bind(coupling.socket)
+        .bind(coupling.close_couplers)
+        .bind(coupling.digital_shunting)
+        .bind(specifications.flywheel_fitted)
+        .bind(specifications.body_shell)
+        .bind(specifications.chassis)
+        .bind(specifications.interior_lights)
+        .bind(specifications.lights)
+        .bind(specifications.sprung_buffers)
+        .bind(rolling_stock.dcc_interface)
+        .bind(rolling_stock.control)
+        .bind(rolling_stock.is_dummy)
+        .execute(&mut *self.executor)
+        .await?;
         Ok(())
     }
 
@@ -1100,16 +429,6 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
         Ok(())
     }
 
-    async fn apply_rolling_stock_added(
-        &mut self,
-        railway_model_id: &RailwayModelId,
-        rolling_stock_id: &RollingStockId,
-        rolling_stock_params: &RollingStockParams,
-    ) -> Result<(), DomainError> {
-        self.insert_rolling_stock(rolling_stock_id, railway_model_id, rolling_stock_params)
-            .await
-    }
-
     async fn apply_rolling_stock_removed(
         &mut self,
         rolling_stock_id: &RollingStockId,
@@ -1130,106 +449,6 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
 
         Ok(())
     }
-
-    async fn apply_rolling_stock_updated(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        changed: &serde_json::Value,
-    ) -> Result<(), DomainError> {
-        self.update_rolling_stock_from_patch(rolling_stock_id, changed)
-            .await
-    }
-
-    fn map_rolling_stock_row_to_view(cr: RollingStockRow) -> RollingStockView {
-        let railway = RollingStockRailway {
-            railway_company_id: cr.railway_company_id.clone(),
-            display: cr.railway_company_name.clone(),
-            country_code: cr.railway_company_country_code.clone(),
-        };
-
-        let length_over_buffer = reconstruct_length_over_buffers(&cr);
-        let technical_specifications = reconstruct_technical_specifications(&cr);
-
-        match cr.category {
-            RollingStockCategory::Locomotive => RollingStockView::Locomotive {
-                id: cr.id,
-                railway,
-                prototype_id: cr.prototype_id,
-                livery: cr.livery,
-                length_over_buffer,
-                technical_specifications,
-                friendly_name: cr.friendly_name,
-                series_code: cr.series_code,
-                road_number: cr.road_number,
-                series: cr.series,
-                depot: cr.depot,
-                locomotive_type: cr.locomotive_type.unwrap_or_default(),
-                dcc_interface: cr.dcc_interface,
-                control: cr.control,
-                is_dummy: cr.is_dummy,
-            },
-            RollingStockCategory::FreightCar => RollingStockView::FreightCar {
-                id: cr.id,
-                railway,
-                prototype_id: cr.prototype_id,
-                livery: cr.livery,
-                length_over_buffer,
-                technical_specifications,
-                friendly_name: cr.friendly_name,
-                series_code: cr.series_code,
-                road_number: cr.road_number,
-                freight_car_type: cr.freight_car_type,
-            },
-            RollingStockCategory::PassengerCar => RollingStockView::PassengerCar {
-                id: cr.id,
-                railway,
-                prototype_id: cr.prototype_id,
-                livery: cr.livery,
-                length_over_buffer,
-                technical_specifications,
-                friendly_name: cr.friendly_name,
-                series_code: cr.series_code,
-                road_number: cr.road_number,
-                series: cr.series,
-                passenger_car_type: cr.passenger_car_type,
-                service_level: cr.service_level,
-            },
-            RollingStockCategory::ElectricMultipleUnit => RollingStockView::ElectricMultipleUnit {
-                id: cr.id,
-                railway,
-                prototype_id: cr.prototype_id,
-                livery: cr.livery,
-                length_over_buffer,
-                technical_specifications,
-                friendly_name: cr.friendly_name,
-                series_code: cr.series_code,
-                road_number: cr.road_number,
-                series: cr.series,
-                depot: cr.depot,
-                electric_multiple_unit_type: cr.electric_multiple_unit_type.unwrap_or_default(),
-                dcc_interface: cr.dcc_interface,
-                control: cr.control,
-                is_dummy: cr.is_dummy,
-            },
-            RollingStockCategory::Railcar => RollingStockView::Railcar {
-                id: cr.id,
-                railway,
-                prototype_id: cr.prototype_id,
-                livery: cr.livery,
-                length_over_buffer,
-                technical_specifications,
-                friendly_name: cr.friendly_name,
-                series_code: cr.series_code,
-                road_number: cr.road_number,
-                series: cr.series,
-                depot: cr.depot,
-                railcar_type: cr.railcar_type.unwrap_or_default(),
-                dcc_interface: cr.dcc_interface,
-                control: cr.control,
-                is_dummy: cr.is_dummy,
-            },
-        }
-    }
 }
 
 #[async_trait::async_trait]
@@ -1237,9 +456,8 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
     async fn create(&mut self, params: &RailwayModelParams) -> Result<RailwayModelId, DomainError> {
         let railway_model_id = self.insert_railway_model(params).await?;
 
-        for rs in params.rolling_stocks.iter() {
-            let rs_id = RollingStockId::from_uuid(&Uuid::new_v4());
-            self.insert_rolling_stock(&rs_id, &railway_model_id, rs)
+        for rolling_stock in &params.rolling_stocks {
+            self.save_rolling_stock(&railway_model_id, rolling_stock)
                 .await?;
         }
 
@@ -1257,7 +475,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
             let mut rm = RailwayModel::try_from(row)?;
 
             // fetch rolling stocks
-            let child_rows = self.select_rolling_stocks_by_id(id).await?;
+            let child_rows = self.select_rolling_stocks_by_id(id, lang).await?;
 
             let mut rolling_stocks = Vec::with_capacity(child_rows.len());
             for cr in child_rows {
@@ -1292,11 +510,11 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
 
         if let Some(row) = row_opt {
             // fetch rolling stocks
-            let child_rows = self.select_rolling_stocks_by_id(id).await?;
+            let child_rows = self.select_rolling_stocks_by_id(id, lang).await?;
             let rolling_stock_views = child_rows
                 .into_iter()
-                .map(Self::map_rolling_stock_row_to_view)
-                .collect::<Vec<_>>();
+                .map(RollingStockView::try_from)
+                .collect::<Result<Vec<_>, _>>()?;
 
             let manufacturer = crate::catalog::domain::railway_model::RailwayModelManufacturer {
                 manufacturer_id: row.manufacturer_id,
@@ -1351,7 +569,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
         for ev in events.into_iter() {
             match ev {
                 RailwayModelEvent::RailwayModelCreated { params, .. } => {
-                    self.apply_railway_model_created(&params).await?;
+                    self.create(&params).await?;
                     search_changed = true;
                 }
                 RailwayModelEvent::RailwayModelUpdated {
@@ -1376,31 +594,22 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 }
                 RailwayModelEvent::RollingStockAdded {
                     railway_model_id,
-                    rolling_stock_id,
-                    rolling_stock_params,
+                    rolling_stock,
+                    ..
+                }
+                | RailwayModelEvent::RollingStockUpdated {
+                    railway_model_id,
+                    rolling_stock,
                     ..
                 } => {
-                    self.apply_rolling_stock_added(
-                        &railway_model_id,
-                        &rolling_stock_id,
-                        &rolling_stock_params,
-                    )
-                    .await?;
+                    self.save_rolling_stock(&railway_model_id, &rolling_stock)
+                        .await?;
                     search_changed = true;
                 }
                 RailwayModelEvent::RollingStockRemoved {
                     rolling_stock_id, ..
                 } => {
                     self.apply_rolling_stock_removed(&rolling_stock_id).await?;
-                    search_changed = true;
-                }
-                RailwayModelEvent::RollingStockUpdated {
-                    rolling_stock_id,
-                    changed,
-                    ..
-                } => {
-                    self.apply_rolling_stock_updated(&rolling_stock_id, &changed)
-                        .await?;
                     search_changed = true;
                 }
             }
@@ -1501,56 +710,24 @@ impl RailwayModelUowExt for SqliteUnitOfWork {
     }
 }
 
-/// Read an optional millimeters value from a rolling stock patch; `null` clears the column.
-fn parse_patch_millimeters(
-    field: &str,
-    value: &serde_json::Value,
-) -> Result<Option<f64>, DomainError> {
-    let parsed = match value {
-        serde_json::Value::Null => return Ok(None),
-        serde_json::Value::Number(number) => number.as_f64(),
-        serde_json::Value::String(text) => text.parse::<f64>().ok(),
-        _ => None,
-    };
-    let parsed = parsed
-        .ok_or_else(|| DomainError::validation(format!("{field} must be a finite number")))?;
-    if !parsed.is_finite() || parsed < 0.0 {
-        return Err(DomainError::validation(format!(
-            "{field} must be non-negative and finite"
-        )));
-    }
-    Ok(Some(parsed))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::livery::LiveryRepository;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_company::RailwayCompanyId;
-    use crate::catalog::domain::railway_model::AvailabilityStatus;
-    use crate::catalog::domain::railway_model::Control;
-    use crate::catalog::domain::railway_model::DccInterface;
-    use crate::catalog::domain::railway_model::LengthOverBuffers;
-    use crate::catalog::domain::railway_model::LocalizedField;
-    use crate::catalog::domain::railway_model::Radius;
-    use crate::catalog::domain::railway_model::RailwayModel;
-    use crate::catalog::domain::railway_model::RailwayModelEvent;
-    use crate::catalog::domain::railway_model::RollingStockId;
-    use crate::catalog::domain::railway_model::RollingStockParams;
-    use crate::catalog::domain::railway_model::TechnicalSpecifications;
+    use crate::catalog::domain::prototype::{PrototypeId, PrototypeRepository};
     use crate::catalog::domain::railway_model::{
-        Category, DeliveryDate, Epoch, PowerMethod, ProductCode, ServiceLevel,
+        AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, FeatureFlag,
+        LengthOverBuffers, LocalizedField, LocomotiveType, PowerMethod, ProductCode, Radius,
+        RollingStockDccPatch, RollingStockOverrides, RollingStockSpecPatch, RollingStockType,
+        ServiceLevel,
     };
-    use crate::catalog::domain::railway_model::{
-        ElectricMultipleUnitType, FreightCarType, LocomotiveType, PassengerCarType, RailcarType,
-    };
-    use crate::catalog::domain::scale::Scale;
-    use crate::core::domain::Language;
+    use crate::catalog::infrastructure::livery::SqliteLiveryRepository;
+    use crate::catalog::infrastructure::prototype::SqlitePrototypeRepository;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
     use rust_decimal_macros::dec;
     use serde_json::json;
-    use sqlx::Row;
     use uuid::Uuid;
 
     const TEST_RAILWAY_MODEL_ID: &str = "trn:railway-model:acme:1234";
@@ -1559,12 +736,6 @@ mod tests {
                 FROM railway_models
                 WHERE id = ?1
             "#;
-    const ROLLING_STOCK_QUERY: &str = r#"
-                SELECT *
-                FROM rolling_stocks
-                WHERE railway_model_id = ?1
-            "#;
-
     fn make_test_aggregate(id: &str) -> RailwayModel {
         let manufacturer_id =
             ManufacturerId::try_from("trn:manufacturer:acme").expect("manufacturer id");
@@ -1589,22 +760,70 @@ mod tests {
         }
     }
 
-    fn make_locomotive_params(is_dummy: bool) -> RollingStockParams {
-        RollingStockParams::LocomotiveParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: "RN100".to_string(),
-            series: Some("S1".to_string()),
-            depot: Some("Depot".to_string()),
-            locomotive_type: LocomotiveType::DieselLocomotive,
-            dcc_interface: Some(DccInterface::Nem652),
-            control: Some(Control::DccReady),
-            is_dummy,
-        }
+    async fn load(conn: &mut SqliteConnection, lang: Language) -> RailwayModel {
+        let id = RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("valid id");
+        SqliteRailwayModelRepository::new(conn)
+            .find_by_id(&id, lang)
+            .await
+            .expect("query should succeed")
+            .expect("model should exist")
+    }
+
+    async fn load_view(conn: &mut SqliteConnection, lang: Language) -> RollingStockView {
+        let id = RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("valid id");
+        SqliteRailwayModelRepository::new(conn)
+            .find_view_by_id(&id, lang)
+            .await
+            .expect("query should succeed")
+            .expect("model should exist")
+            .rolling_stock
+            .remove(0)
+    }
+
+    /// Adds a rolling stock with the given prototype to the test model.
+    async fn add_rolling_stock(conn: &mut SqliteConnection, prototype_id: &str) -> RollingStock {
+        let prototype_id = PrototypeId::try_from(prototype_id).expect("valid id");
+        let prototype = SqlitePrototypeRepository::new(conn)
+            .find_by_id(&prototype_id)
+            .await
+            .expect("query should succeed")
+            .expect("prototype should exist");
+        let livery = SqliteLiveryRepository::new(conn)
+            .find_by_company(&prototype.railway_company_id)
+            .await
+            .expect("query should succeed")
+            .remove(0);
+
+        let mut rolling_stock = RollingStock::new(&prototype);
+        rolling_stock
+            .set_livery(Some(&livery))
+            .expect("same company");
+        rolling_stock.road_number = Some("RN100".to_string());
+        rolling_stock.depot = Some("Depot".to_string());
+
+        let mut model = load(conn, Language::English).await;
+        model.add_rolling_stock(rolling_stock.clone());
+        SqliteRailwayModelRepository::new(conn)
+            .save(&mut model)
+            .await
+            .expect("should add the rolling stock");
+        rolling_stock
+    }
+
+    /// Changes the only rolling stock of the test model.
+    async fn update_rolling_stock(
+        conn: &mut SqliteConnection,
+        change: impl FnOnce(&mut RollingStock) -> Result<(), DomainError>,
+    ) {
+        let mut model = load(conn, Language::English).await;
+        let id = model.rolling_stocks[0].id.clone();
+        model
+            .update_rolling_stock(&id, change)
+            .expect("valid change");
+        SqliteRailwayModelRepository::new(conn)
+            .save(&mut model)
+            .await
+            .expect("should save the rolling stock");
     }
 
     #[sqlx::test(
@@ -1817,54 +1036,6 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_adds_rolling_stock_from_event(pool: sqlx::SqlitePool) {
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-
-        let mut aggregate = make_test_aggregate("trn:railway-model:acme:60100");
-        let rolling_stock_id = RollingStockId::from_uuid(&Uuid::new_v4());
-        let params = RollingStockParams::LocomotiveParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("railway company id"),
-            livery: Some("Test Livery".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Test Locomotive".to_string(),
-            series_code: Some("TST".to_string()),
-            road_number: "001".to_string(),
-            series: None,
-            depot: None,
-            locomotive_type: LocomotiveType::ElectricLocomotive,
-            dcc_interface: None,
-            control: None,
-            is_dummy: false,
-        };
-
-        aggregate.push_event(RailwayModelEvent::RollingStockAdded {
-            event_id: Uuid::new_v4(),
-            railway_model_id: aggregate.id.clone(),
-            timestamp: Utc::now().naive_utc(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            rolling_stock_params: params,
-        });
-
-        repo.save(&mut aggregate)
-            .await
-            .expect("save should process rolling stock added event");
-
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(1) FROM rolling_stocks WHERE id = ?1")
-            .bind(rolling_stock_id.to_string())
-            .fetch_one(&mut *conn)
-            .await
-            .expect("rolling stock count should be queryable");
-
-        assert_eq!(count, 1);
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
     async fn it_should_insert_railway_models(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
@@ -1928,417 +1099,6 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn it_should_insert_locomotive_rolling_stocks(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let params = RollingStockParams::LocomotiveParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: "RN100".to_string(),
-            series: Some("S1".to_string()),
-            depot: Some("Depot".to_string()),
-            locomotive_type: LocomotiveType::ElectricLocomotive,
-            dcc_interface: Some(DccInterface::Nem651),
-            control: Some(Control::DccReady),
-            is_dummy: false,
-        };
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        let result = repo
-            .insert_rolling_stock(&RollingStockId::default(), &railway_model_id, &params)
-            .await;
-
-        assert!(result.is_ok(), "should insert rolling stock without errors");
-
-        let row = sqlx::query(ROLLING_STOCK_QUERY)
-            .bind(&railway_model_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch one rolling stock row");
-
-        let company: String = row.get("railway_company_id");
-        let livery: Option<String> = row.get("livery");
-        let series_code: Option<String> = row.get("series_code");
-        let series: Option<String> = row.get("series");
-        let depot: Option<String> = row.get("depot");
-        let friendly_name: String = row.get("friendly_name");
-        let road_number: Option<String> = row.get("road_number");
-        let locomotive_type: Option<String> = row.get("locomotive_type");
-        let is_dummy: i64 = row.get("is_dummy");
-        let dcc_interface: Option<String> = row.get("dcc_interface");
-        let control: Option<String> = row.get("control");
-
-        assert_eq!(company, "trn:railway-company:fs");
-        assert_eq!(series_code, Some("SC".to_string()));
-        assert_eq!(series, Some("S1".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-        assert_eq!(depot, Some("Depot".to_string()));
-        assert_eq!(road_number, Some("RN100".to_string()));
-        assert_eq!(locomotive_type, Some("ELECTRIC_LOCOMOTIVE".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(is_dummy, 0);
-        assert_eq!(dcc_interface, Some("NEM_651".to_string()));
-        assert_eq!(control, Some("DCC_READY".to_string()));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_insert_freight_car_rolling_stocks(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let params = RollingStockParams::FreightCarParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: Some(
-                LengthOverBuffers::new(Some(dec!(0.65)), Some(dec!(16.51)))
-                    .expect("length should be valid"),
-            ),
-            technical_specifications: Some(TechnicalSpecifications {
-                minimum_radius: Some(
-                    Radius::from_millimeters(dec!(360.0)).expect("radius should be valid"),
-                ),
-                coupling: None,
-                flywheel_fitted: None,
-                body_shell: None,
-                chassis: None,
-                interior_lights: None,
-                lights: None,
-                sprung_buffers: None,
-            }),
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: Some("RN100".to_string()),
-            series: Some("S1".to_string()),
-            freight_car_type: Some(FreightCarType::AutoTransportCars),
-        };
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        let result = repo
-            .insert_rolling_stock(&RollingStockId::default(), &railway_model_id, &params)
-            .await;
-
-        assert!(result.is_ok(), "should insert rolling stock without errors");
-
-        let row = sqlx::query(ROLLING_STOCK_QUERY)
-            .bind(&railway_model_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch one rolling stock row");
-
-        let company: String = row.get("railway_company_id");
-        let livery: Option<String> = row.get("livery");
-        let series_code: Option<String> = row.get("series_code");
-        let series: Option<String> = row.get("series");
-        let friendly_name: String = row.get("friendly_name");
-        let road_number: Option<String> = row.get("road_number");
-        let freight_car_type: Option<String> = row.get("freight_car_type");
-        let is_dummy: i64 = row.get("is_dummy");
-        let category: String = row.get("category");
-        let length_inches: Option<f64> = row.get("length_inches");
-        let length_millimeters: Option<f64> = row.get("length_millimeters");
-        let technical_minimum_radius_mm: Option<f64> = row.get("technical_minimum_radius_mm");
-
-        assert_eq!(company, "trn:railway-company:fs");
-        assert_eq!(series_code, Some("SC".to_string()));
-        assert_eq!(series, Some("S1".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-        assert_eq!(road_number, Some("RN100".to_string()));
-        assert_eq!(freight_car_type, Some("AUTO_TRANSPORT_CARS".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(is_dummy, 0);
-        assert_eq!(category, "FREIGHT_CAR");
-        assert_eq!(length_inches, Some(0.65));
-        assert_eq!(length_millimeters, Some(16.51));
-        assert_eq!(technical_minimum_radius_mm, Some(360.0));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_insert_passenger_car_rolling_stocks(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let params = RollingStockParams::PassengerCarParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: Some("RN100".to_string()),
-            series: Some("S1".to_string()),
-            passenger_car_type: Some(PassengerCarType::OpenCoach),
-            service_level: Some(ServiceLevel::First),
-        };
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        let result = repo
-            .insert_rolling_stock(&RollingStockId::default(), &railway_model_id, &params)
-            .await;
-
-        assert!(result.is_ok(), "should insert rolling stock without errors");
-
-        let row = sqlx::query(ROLLING_STOCK_QUERY)
-            .bind(&railway_model_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch one rolling stock row");
-
-        let company: String = row.get("railway_company_id");
-        let livery: Option<String> = row.get("livery");
-        let series_code: Option<String> = row.get("series_code");
-        let series: Option<String> = row.get("series");
-        let friendly_name: String = row.get("friendly_name");
-        let road_number: Option<String> = row.get("road_number");
-        let passenger_car_type: Option<String> = row.get("passenger_car_type");
-        let service_level: Option<String> = row.get("service_level");
-        let is_dummy: i64 = row.get("is_dummy");
-
-        assert_eq!(company, "trn:railway-company:fs");
-        assert_eq!(series_code, Some("SC".to_string()));
-        assert_eq!(series, Some("S1".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-        assert_eq!(road_number, Some("RN100".to_string()));
-        assert_eq!(passenger_car_type, Some("OPEN_COACH".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(service_level, Some("FIRST".to_string()));
-        assert_eq!(is_dummy, 0);
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_insert_railcar_rolling_stocks(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let params = RollingStockParams::RailcarParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: Some("RN100".to_string()),
-            series: Some("S1".to_string()),
-            depot: Some("Depot".to_string()),
-            railcar_type: RailcarType::PowerCar,
-            dcc_interface: Some(DccInterface::Nem651),
-            control: Some(Control::DccReady),
-            is_dummy: false,
-        };
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        let result = repo
-            .insert_rolling_stock(&RollingStockId::default(), &railway_model_id, &params)
-            .await;
-
-        assert!(result.is_ok(), "should insert rolling stock without errors");
-
-        let row = sqlx::query(ROLLING_STOCK_QUERY)
-            .bind(&railway_model_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch one rolling stock row");
-
-        let company: String = row.get("railway_company_id");
-        let livery: Option<String> = row.get("livery");
-        let series_code: Option<String> = row.get("series_code");
-        let series: Option<String> = row.get("series");
-        let depot: Option<String> = row.get("depot");
-        let friendly_name: String = row.get("friendly_name");
-        let road_number: Option<String> = row.get("road_number");
-        let railcar_type: Option<String> = row.get("railcar_type");
-        let is_dummy: i64 = row.get("is_dummy");
-        let dcc_interface: Option<String> = row.get("dcc_interface");
-        let control: Option<String> = row.get("control");
-
-        assert_eq!(company, "trn:railway-company:fs");
-        assert_eq!(series_code, Some("SC".to_string()));
-        assert_eq!(series, Some("S1".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-        assert_eq!(depot, Some("Depot".to_string()));
-        assert_eq!(road_number, Some("RN100".to_string()));
-        assert_eq!(railcar_type, Some("POWER_CAR".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(is_dummy, 0);
-        assert_eq!(dcc_interface, Some("NEM_651".to_string()));
-        assert_eq!(control, Some("DCC_READY".to_string()));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_insert_emu_rolling_stocks(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let params = RollingStockParams::ElectricMultipleUnitParams {
-            railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs").unwrap(),
-            livery: Some("Blue".to_string()),
-            length_over_buffers: None,
-            technical_specifications: None,
-            friendly_name: "Blue Loco".to_string(),
-            series_code: Some("SC".to_string()),
-            road_number: Some("RN100".to_string()),
-            series: Some("S1".to_string()),
-            depot: Some("Depot".to_string()),
-            electric_multiple_unit_type: ElectricMultipleUnitType::DrivingCar,
-            dcc_interface: Some(DccInterface::Nem651),
-            control: Some(Control::DccReady),
-            is_dummy: true,
-        };
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        let result = repo
-            .insert_rolling_stock(&RollingStockId::default(), &railway_model_id, &params)
-            .await;
-
-        assert!(result.is_ok(), "should insert rolling stock without errors");
-
-        let row = sqlx::query(ROLLING_STOCK_QUERY)
-            .bind(&railway_model_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch one rolling stock row");
-
-        let company: String = row.get("railway_company_id");
-        let livery: Option<String> = row.get("livery");
-        let series_code: Option<String> = row.get("series_code");
-        let series: Option<String> = row.get("series");
-        let depot: Option<String> = row.get("depot");
-        let friendly_name: String = row.get("friendly_name");
-        let road_number: Option<String> = row.get("road_number");
-        let electric_multiple_unit_type: Option<String> = row.get("electric_multiple_unit_type");
-        let is_dummy: i64 = row.get("is_dummy");
-        let dcc_interface: Option<String> = row.get("dcc_interface");
-        let control: Option<String> = row.get("control");
-
-        assert_eq!(company, "trn:railway-company:fs");
-        assert_eq!(series_code, Some("SC".to_string()));
-        assert_eq!(series, Some("S1".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-        assert_eq!(depot, Some("Depot".to_string()));
-        assert_eq!(road_number, Some("RN100".to_string()));
-        assert_eq!(electric_multiple_unit_type, Some("DRIVING_CAR".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(is_dummy, 1);
-        assert_eq!(dcc_interface, Some("NEM_651".to_string()));
-        assert_eq!(control, Some("DCC_READY".to_string()));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_update_is_dummy_through_spec_patch(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-
-        let rs_id = RollingStockId::default();
-        let params = make_locomotive_params(false);
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        repo.insert_rolling_stock(&rs_id, &railway_model_id, &params)
-            .await
-            .expect("should insert rolling stock");
-
-        // Apply a patch that changes is_dummy to true
-        let patch = serde_json::json!({
-            "series_code": "SC-NEW",
-            "flywheel_fitted": "NOT_APPLICABLE",
-            "is_dummy": true
-        });
-
-        repo.update_rolling_stock_from_patch(&rs_id, &patch)
-            .await
-            .expect("should apply patch");
-
-        let row = sqlx::query("SELECT is_dummy FROM rolling_stocks WHERE id = ?1")
-            .bind(&rs_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch updated row");
-
-        let is_dummy: i64 = row.get("is_dummy");
-        assert_eq!(is_dummy, 1, "is_dummy should be persisted as 1 (true)");
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn it_should_set_keep_and_clear_minimum_radius_through_spec_patch(
-        pool: sqlx::SqlitePool,
-    ) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let rs_id = RollingStockId::default();
-        SqliteRailwayModelRepository::new(&mut conn)
-            .insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
-            .await
-            .expect("should insert rolling stock");
-
-        let radius = Radius::from_millimeters(dec!(420.5)).expect("radius should be valid");
-        let steps = [
-            (
-                serde_json::json!({
-                    "series_code": "SC",
-                    "flywheel_fitted": "YES",
-                    "minimum_radius": radius.value().quantity(),
-                }),
-                Some(420.5),
-            ),
-            (
-                serde_json::json!({ "series_code": "SC", "flywheel_fitted": "NO" }),
-                Some(420.5),
-            ),
-            (
-                serde_json::json!({ "series_code": "SC", "flywheel_fitted": "NO", "minimum_radius": null }),
-                None,
-            ),
-        ];
-
-        for (patch, expected) in steps {
-            SqliteRailwayModelRepository::new(&mut conn)
-                .update_rolling_stock_from_patch(&rs_id, &patch)
-                .await
-                .expect("should apply patch");
-
-            let stored: Option<f64> = sqlx::query_scalar(
-                "SELECT technical_minimum_radius_mm FROM rolling_stocks WHERE id = ?1",
-            )
-            .bind(&rs_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch updated row");
-            assert_eq!(stored, expected, "after patch {patch}");
-        }
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
     async fn find_view_by_id_maps_existing_model_and_rolling_stock(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
@@ -2358,191 +1118,15 @@ mod tests {
         assert!(!view.rolling_stock.is_empty());
 
         let first = &view.rolling_stock[0];
-        match first {
-            RollingStockView::Locomotive {
-                railway,
-                series_code,
-                locomotive_type,
-                ..
-            } => {
-                assert_eq!(railway.display, "FS");
-                assert!(!series_code.is_empty());
-                assert_eq!(*locomotive_type, LocomotiveType::ElectricLocomotive);
-            }
-            other => panic!("expected locomotive view in fixture, got: {other:?}"),
-        }
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn update_rolling_stock_from_patch_identification_branch(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let rs_id = RollingStockId::default();
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        repo.insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
-            .await
-            .expect("should insert rolling stock");
-
-        let patch = serde_json::json!({
-            "series_code": "SC-IDENT",
-            "road_number": "RN200"
-        });
-
-        repo.update_rolling_stock_from_patch(&rs_id, &patch)
-            .await
-            .expect("should apply identification patch");
-
-        let row = sqlx::query(
-            "SELECT series_code, road_number, livery, depot, friendly_name FROM rolling_stocks WHERE id = ?1",
-        )
-        .bind(&rs_id)
-        .fetch_one(&mut *conn)
-        .await
-        .expect("should fetch updated row");
-
-        let series_code: Option<String> = row.get("series_code");
-        let road_number: Option<String> = row.get("road_number");
-        let livery: Option<String> = row.get("livery");
-        let depot: Option<String> = row.get("depot");
-        let friendly_name: String = row.get("friendly_name");
-
-        assert_eq!(series_code, Some("SC-IDENT".to_string()));
-        assert_eq!(road_number, Some("RN200".to_string()));
-        assert_eq!(livery, Some("Blue".to_string()));
-        assert_eq!(depot, Some("Depot".to_string()));
-        assert_eq!(friendly_name, "Blue Loco");
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn update_rolling_stock_from_patch_dcc_and_length_branch(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let rs_id = RollingStockId::default();
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        repo.insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
-            .await
-            .expect("should insert rolling stock");
-
-        let patch = serde_json::json!({
-            "dcc_control": "DCC_SOUND",
-            "dcc_interface": "PLUX22",
-            "dcc_length_mm": "254.0"
-        });
-
-        repo.update_rolling_stock_from_patch(&rs_id, &patch)
-            .await
-            .expect("should apply dcc patch");
-
-        let row = sqlx::query(
-            "SELECT control, dcc_interface, length_millimeters, length_inches FROM rolling_stocks WHERE id = ?1",
-        )
-        .bind(&rs_id)
-        .fetch_one(&mut *conn)
-        .await
-        .expect("should fetch updated row");
-
-        let control: Option<String> = row.get("control");
-        let dcc_interface: Option<String> = row.get("dcc_interface");
-        let length_mm: Option<f64> = row.get("length_millimeters");
-        let length_inches: Option<f64> = row.get("length_inches");
-
-        assert_eq!(control, Some("DCC_SOUND".to_string()));
-        assert_eq!(dcc_interface, Some("PLUX22".to_string()));
-        let parsed_mm = length_mm.expect("length_millimeters should be present");
-        let parsed_inches = length_inches.expect("length_inches should be present");
-
-        assert!((parsed_mm - 254.0).abs() < f64::EPSILON);
-        assert!((parsed_inches - 10.0).abs() < f64::EPSILON);
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn update_rolling_stock_from_patch_single_field_routes(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let rs_id = RollingStockId::default();
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        repo.insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
-            .await
-            .expect("should insert rolling stock");
-
-        repo.update_rolling_stock_from_patch(
-            &rs_id,
-            &serde_json::json!({ "service_level": "PREMIUM" }),
-        )
-        .await
-        .expect("should update service level");
-        repo.update_rolling_stock_from_patch(
-            &rs_id,
-            &serde_json::json!({ "locomotive_type": "ELECTRIC_LOCOMOTIVE" }),
-        )
-        .await
-        .expect("should update locomotive type");
-        repo.update_rolling_stock_from_patch(
-            &rs_id,
-            &serde_json::json!({ "rolling_stock_category": "FREIGHT_CAR" }),
-        )
-        .await
-        .expect("should update rolling stock category");
-
-        let row = sqlx::query(
-            "SELECT service_level, locomotive_type, category FROM rolling_stocks WHERE id = ?1",
-        )
-        .bind(&rs_id)
-        .fetch_one(&mut *conn)
-        .await
-        .expect("should fetch updated row");
-
-        let service_level: Option<String> = row.get("service_level");
-        let locomotive_type: Option<String> = row.get("locomotive_type");
-        let category: String = row.get("category");
-
-        assert_eq!(service_level, Some("PREMIUM".to_string()));
-        assert_eq!(locomotive_type, Some("ELECTRIC_LOCOMOTIVE".to_string()));
-        assert_eq!(category, "FREIGHT_CAR");
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_model.sql")
-    )]
-    async fn update_rolling_stock_from_patch_ignores_non_object(pool: sqlx::SqlitePool) {
-        let railway_model_id =
-            RailwayModelId::try_from(TEST_RAILWAY_MODEL_ID).expect("should parse railway model id");
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let rs_id = RollingStockId::default();
-
-        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
-        repo.insert_rolling_stock(&rs_id, &railway_model_id, &make_locomotive_params(false))
-            .await
-            .expect("should insert rolling stock");
-
-        repo.update_rolling_stock_from_patch(&rs_id, &serde_json::json!("not-an-object"))
-            .await
-            .expect("non-object patch should be ignored");
-
-        let row = sqlx::query("SELECT series_code FROM rolling_stocks WHERE id = ?1")
-            .bind(&rs_id)
-            .fetch_one(&mut *conn)
-            .await
-            .expect("should fetch unchanged row");
-
-        let series_code: Option<String> = row.get("series_code");
-        assert_eq!(series_code, Some("SC".to_string()));
+        assert_eq!(first.railway.display, "FS");
+        assert_eq!(first.series_code, "E.444");
+        assert_eq!(first.friendly_name.as_deref(), Some("Tartaruga"));
+        assert_eq!(
+            first.rolling_stock_type,
+            Some(RollingStockType::Locomotive(
+                LocomotiveType::ElectricLocomotive
+            ))
+        );
     }
 
     #[sqlx::test(
@@ -2619,5 +1203,138 @@ mod tests {
             None,
             "unexpected language rows must not leak into supported entries"
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_new_rolling_stock_is_read_back_as_it_was(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let added = add_rolling_stock(&mut conn, "trn:prototype:fs-e444").await;
+
+        let model = load(&mut conn, Language::Italian).await;
+        assert_eq!(model.rolling_stocks, vec![added]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn texts_come_in_the_language_asked_for(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        add_rolling_stock(&mut conn, "trn:prototype:fs-uic-x-1970").await;
+
+        let italian = load_view(&mut conn, Language::Italian).await;
+        assert_eq!(
+            italian.livery.as_deref(),
+            Some("Grigio nebbia / Blu orientale")
+        );
+        assert_eq!(italian.series.as_deref(), Some("Tipo 1970"));
+
+        let german = load_view(&mut conn, Language::German).await;
+        assert_eq!(
+            german.livery.as_deref(),
+            Some("Fog grey / Oriental blue"),
+            "falls back to English"
+        );
+        assert_eq!(
+            german.series.as_deref(),
+            Some("Tipo 1970"),
+            "falls back to the only language"
+        );
+        assert_eq!(german.livery_id, italian.livery_id);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn what_differs_from_the_prototype_is_saved(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        add_rolling_stock(&mut conn, "trn:prototype:fs-uic-x-1970").await;
+        let view = load_view(&mut conn, Language::English).await;
+        assert_eq!(view.service_level, Some(ServiceLevel::Second));
+
+        let overrides = |service_level| RollingStockOverrides {
+            service_level: Some(service_level),
+            friendly_name: Some("Camilla".to_string()),
+            ..Default::default()
+        };
+        update_rolling_stock(&mut conn, |rolling_stock| {
+            rolling_stock.set_overrides(overrides(ServiceLevel::First))
+        })
+        .await;
+        let view = load_view(&mut conn, Language::English).await;
+        assert_eq!(view.service_level, Some(ServiceLevel::First));
+        assert_eq!(view.friendly_name.as_deref(), Some("Camilla"));
+        assert_eq!(view.own_values.service_level, Some(ServiceLevel::First));
+
+        update_rolling_stock(&mut conn, |rolling_stock| {
+            rolling_stock.set_overrides(overrides(ServiceLevel::Second))
+        })
+        .await;
+        let view = load_view(&mut conn, Language::English).await;
+        assert_eq!(view.service_level, Some(ServiceLevel::Second));
+        assert_eq!(view.own_values.service_level, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn specifications_and_dcc_are_saved(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        add_rolling_stock(&mut conn, "trn:prototype:fs-e444").await;
+        let radius = Radius::from_millimeters(dec!(420.5)).expect("valid radius");
+        let patch = RollingStockSpecPatch {
+            road_number: Some("RN200".to_string()),
+            flywheel_fitted: Some(FeatureFlag::Yes),
+            is_dummy: Some(true),
+            minimum_radius: Some(radius),
+            ..Default::default()
+        };
+
+        update_rolling_stock(&mut conn, |rolling_stock| {
+            rolling_stock.apply_specifications(patch.clone());
+            Ok(())
+        })
+        .await;
+        let view = load_view(&mut conn, Language::English).await;
+        let specifications = view.technical_specifications.expect("specifications");
+        assert_eq!(view.road_number.as_deref(), Some("RN200"));
+        assert_eq!(view.depot, None);
+        assert!(view.is_dummy);
+        assert_eq!(specifications.minimum_radius, Some(radius));
+        assert_eq!(specifications.flywheel_fitted, Some(FeatureFlag::Yes));
+
+        update_rolling_stock(&mut conn, |rolling_stock| {
+            rolling_stock.apply_specifications(RollingStockSpecPatch {
+                minimum_radius: None,
+                is_dummy: None,
+                ..patch
+            });
+            rolling_stock.apply_dcc(RollingStockDccPatch {
+                control: Some(Control::DccSound),
+                dcc_interface: Some(DccInterface::Plux22),
+                length_over_buffers: LengthOverBuffers::new(Some(dec!(10)), Some(dec!(254))).ok(),
+            });
+            Ok(())
+        })
+        .await;
+        let view = load_view(&mut conn, Language::English).await;
+        let specifications = view.technical_specifications.expect("specifications");
+        assert_eq!(specifications.minimum_radius, None);
+        assert!(view.is_dummy, "kept when not given");
+        assert_eq!(view.control, Some(Control::DccSound));
+        assert_eq!(view.dcc_interface, Some(DccInterface::Plux22));
+        let stored: (f64, f64) = sqlx::query_as(
+            "SELECT length_millimeters, length_inches FROM rolling_stocks WHERE id = ?1",
+        )
+        .bind(&view.id)
+        .fetch_one(&mut *conn)
+        .await
+        .expect("should read the length");
+        assert_eq!(stored, (254.0, 10.0));
     }
 }

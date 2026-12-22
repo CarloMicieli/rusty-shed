@@ -25,13 +25,13 @@
 
   const kind = $derived(vehicleKind(prototype));
   const body = $derived(
-    prototype.locomotive_type === 'STEAM_LOCOMOTIVE'
+    prototype.rollingStockType === 'STEAM_LOCOMOTIVE'
       ? SHAPES.steam
       : SHAPES[kind === 'ELECTRIC_MULTIPLE_UNIT' ? 'RAILCAR' : kind]
   );
   const hasPantograph = $derived(
-    prototype.locomotive_type === 'ELECTRIC_LOCOMOTIVE' ||
-      (kind === 'ELECTRIC_MULTIPLE_UNIT' && prototype.is_motorized)
+    prototype.rollingStockType === 'ELECTRIC_LOCOMOTIVE' ||
+      (kind === 'ELECTRIC_MULTIPLE_UNIT' && prototype.isMotorized)
   );
 </script>
 

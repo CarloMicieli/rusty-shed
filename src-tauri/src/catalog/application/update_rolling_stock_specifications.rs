@@ -23,7 +23,6 @@ impl UpdateRollingStockSpecifications {
     /// # Errors
     /// - [`DomainError::NotFound`] when no railway model with the given id exists.
     /// - [`DomainError::NotFound`] when no rolling stock with `rolling_stock_id` exists.
-    /// - [`DomainError::Validation`] when `spec.series_code` is empty.
     /// - [`DomainError::Infrastructure`] on database failure.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
@@ -44,7 +43,10 @@ impl UpdateRollingStockSpecifications {
                 identifier: input.railway_model_id.to_string(),
             })?;
 
-        model.update_rolling_stock_specifications(&input.rolling_stock_id, input.spec)?;
+        model.update_rolling_stock(&input.rolling_stock_id, |rolling_stock| {
+            rolling_stock.apply_specifications(input.spec);
+            Ok(())
+        })?;
 
         repo.save(&mut model).await
     }
@@ -55,8 +57,8 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_company::RailwayCompanyId;
-    use crate::catalog::domain::railway_model::LocomotiveType;
+    use crate::catalog::domain::prototype::Prototype;
+    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
@@ -67,23 +69,12 @@ mod tests {
     fn make_model_with_locomotive(model_id: RailwayModelId, rs_id: RollingStockId) -> RailwayModel {
         let manufacturer = ManufacturerId::try_from("trn:manufacturer:acme").unwrap();
         let product = ProductCode::try_from("P100").unwrap();
-        let railway = RailwayCompanyId::try_from("trn:railway-company:fs").unwrap();
-        let loco = RollingStock::Locomotive {
-            id: rs_id,
-            railway_id: railway,
-            livery: None,
-            length_over_buffer: None,
-            technical_specifications: None,
-            friendly_name: None,
-            series_code: "SC-1".to_string(),
-            road_number: Some("100".to_string()),
-            series: None,
-            depot: None,
-            locomotive_type: LocomotiveType::ElectricLocomotive,
-            dcc_interface: None,
-            control: None,
-            is_dummy: false,
-        };
+        let mut loco = RollingStock::new(&Prototype::for_test(
+            "fs-e656",
+            RollingStockCategory::Locomotive,
+            "E.656",
+        ));
+        loco.id = rs_id;
         RailwayModel {
             id: model_id,
             manufacturer_id: manufacturer,
@@ -128,12 +119,8 @@ mod tests {
                 railway_model_id: model_id,
                 rolling_stock_id: rs_id,
                 spec: RollingStockSpecPatch {
-                    series_code: "SC-UPDATED".to_string(),
                     road_number: Some("999".to_string()),
-                    livery: None,
                     depot: None,
-                    series: None,
-                    friendly_name: None,
                     flywheel_fitted: None,
                     body_shell: None,
                     chassis: None,
@@ -152,60 +139,5 @@ mod tests {
         )
         .await
         .expect("should succeed");
-    }
-
-    #[tokio::test]
-    async fn empty_series_code_returns_validation_error() {
-        let model_id = RailwayModelId::new(
-            &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
-            "P100",
-        )
-        .unwrap();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let model = make_model_with_locomotive(model_id.clone(), rs_id.clone());
-
-        let mut mock = MockRailwayModelRepository::new();
-        mock.expect_find_by_id()
-            .times(1)
-            .returning(move |_, _| Ok(Some(model.clone())));
-        mock.expect_save().times(0);
-
-        let mut uow = FakeUow::with_railway_models_repo(mock);
-
-        let err = UpdateRollingStockSpecifications::execute(
-            &mut uow,
-            UpdateRollingStockSpecificationsInput {
-                railway_model_id: model_id,
-                rolling_stock_id: rs_id,
-                spec: RollingStockSpecPatch {
-                    series_code: "".to_string(),
-                    road_number: None,
-                    livery: None,
-                    depot: None,
-                    series: None,
-                    friendly_name: None,
-                    flywheel_fitted: None,
-                    body_shell: None,
-                    chassis: None,
-                    interior_lights: None,
-                    lights: None,
-                    sprung_buffers: None,
-                    dcc_interface: None,
-                    control: None,
-                    coupling_socket: None,
-                    close_couplers: None,
-                    digital_shunting: None,
-                    is_dummy: None,
-                    minimum_radius: None,
-                },
-            },
-        )
-        .await
-        .expect_err("empty series_code should fail");
-
-        assert!(
-            matches!(err, DomainError::Validation { .. }),
-            "expected Validation error, got {err:?}"
-        );
     }
 }

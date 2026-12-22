@@ -45,8 +45,11 @@ pub async fn analyze_import_package_inner(
     let (_detected_format, manifest, record_counts) =
         ValidatePackageUseCase::execute(&pkg_port, &path)
             .await
-            .map_err(|e| {
-                CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
+            .map_err(|e| match e.code.as_ref() {
+                "unsupported_version" => CommandError::validation_field("version", e.message),
+                _ => {
+                    CommandError::unknown(format!("Validation failed [{}]: {}", e.code, e.message))
+                }
             })?;
 
     // Create and store session — cache the parsed manifest to avoid re-extracting later
@@ -410,7 +413,7 @@ mod tests {
         let state = app_state(pool);
         let manifest = ManifestDto {
             schema: None,
-            version: "1.0".to_string(),
+            version: "2.0".to_string(),
             exported_at: None,
             source: None,
             data: DataContainerDto::default(),
@@ -456,7 +459,7 @@ mod tests {
         let session_id = session.id.clone();
         session.validated_manifest = Some(ManifestDto {
             schema: None,
-            version: "1.0".to_string(),
+            version: "2.0".to_string(),
             exported_at: None,
             source: None,
             data: DataContainerDto::default(),

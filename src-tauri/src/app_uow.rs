@@ -13,7 +13,9 @@
 /// Tests inject a custom `AppUowFactory` via `AppState::new_with_factory`, providing
 /// whatever `AppUnitOfWork` implementation they need.
 use crate::budget::domain::{BudgetRepository, BudgetUowExt};
+use crate::catalog::domain::livery::{LiveryRepository, LiveryUowExt};
 use crate::catalog::domain::manufacturer::{ManufacturerRepository, ManufacturerUowExt};
+use crate::catalog::domain::prototype::{PrototypeRepository, PrototypeUowExt};
 use crate::catalog::domain::railway_company::{RailwayCompanyRepository, RailwayCompanyUowExt};
 use crate::catalog::domain::railway_model::coupler_repository::{CouplerRepository, CouplerUowExt};
 use crate::catalog::domain::railway_model::{RailwayModelRepository, RailwayModelUowExt};
@@ -50,8 +52,10 @@ pub trait AppUnitOfWork:
     + ExportUowExt
     + DccInventoryUowExt
     + GlobalSearchUowExt
+    + LiveryUowExt
     + MaintenanceUowExt
     + ManufacturerUowExt
+    + PrototypeUowExt
     + PublicationsUowExt
     + RailwayCompanyUowExt
     + RailwayModelUowExt
@@ -102,8 +106,10 @@ forward_uow_ext! {
     ExportUowExt :: export_repo -> ExportRepository,
     DccInventoryUowExt :: digital_rolling_stocks_repository -> DigitalRollingStockRepository,
     GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
+    LiveryUowExt :: livery_repository -> LiveryRepository,
     MaintenanceUowExt :: maintenance_repository -> MaintenanceRepository + Send,
     ManufacturerUowExt :: manufacturers_repo -> ManufacturerRepository,
+    PrototypeUowExt :: prototype_repository -> PrototypeRepository,
     PublicationsUowExt :: publications_repo -> PublicationRepository,
     RailwayCompanyUowExt :: railway_companies_repo -> RailwayCompanyRepository,
     RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
@@ -173,8 +179,10 @@ pub mod testing {
         export: Option<RepoFactory<dyn ExportRepository>>,
         dcc_inventory: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
         global_search: Option<RepoFactory<dyn GlobalSearchRepository>>,
+        livery: Option<RepoFactory<dyn LiveryRepository>>,
         maintenance: Option<RepoFactory<dyn MaintenanceRepository + Send>>,
         manufacturer: Option<RepoFactory<dyn ManufacturerRepository>>,
+        prototype: Option<RepoFactory<dyn PrototypeRepository>>,
         publications: Option<RepoFactory<dyn PublicationRepository>>,
         railway_company: Option<RepoFactory<dyn RailwayCompanyRepository>>,
         railway_model: Option<RepoFactory<dyn RailwayModelRepository>>,
@@ -345,6 +353,16 @@ pub mod testing {
     impl ManufacturerUowExt for MockAppUow {
         fn manufacturers_repo(&mut self) -> Box<dyn ManufacturerRepository + '_> {
             get_or_panic!(self.manufacturer, "MockAppUow::manufacturers_repo")
+        }
+    }
+    impl LiveryUowExt for MockAppUow {
+        fn livery_repository(&mut self) -> Box<dyn LiveryRepository + '_> {
+            get_or_panic!(self.livery, "MockAppUow::livery_repository")
+        }
+    }
+    impl PrototypeUowExt for MockAppUow {
+        fn prototype_repository(&mut self) -> Box<dyn PrototypeRepository + '_> {
+            get_or_panic!(self.prototype, "MockAppUow::prototype_repository")
         }
     }
     impl RailwayCompanyUowExt for MockAppUow {

@@ -8,6 +8,7 @@ import Cpu from '@lucide/svelte/icons/cpu';
 import Blocks from '@lucide/svelte/icons/blocks';
 import LibraryBig from '@lucide/svelte/icons/library-big';
 import Combine from '@lucide/svelte/icons/combine';
+import TramFront from '@lucide/svelte/icons/tram-front';
 import * as m from '$lib/paraglide/messages.js';
 import type { NavigationGroup, NavigationItem } from './types';
 
@@ -105,6 +106,13 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         label: () => m.app_publications(),
         icon: LibraryBig,
         href: '/publications',
+        isPrimary: false
+      },
+      {
+        id: 'prototypes',
+        label: () => m.app_prototypes(),
+        icon: TramFront,
+        href: '/prototypes',
         isPrimary: false
       }
     ]

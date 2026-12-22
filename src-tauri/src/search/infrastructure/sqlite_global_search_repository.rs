@@ -27,8 +27,9 @@ impl<'conn> SqliteGlobalSearchRepository<'conn> {
 /// Rebuild the FTS5 search index for a single railway model.
 ///
 /// Runs within the **same transaction** as the caller — no new transaction is started.
-/// Deletes all existing FTS5 rows for `model_id`, then re-inserts one row per
-/// language translation joined with the manufacturer and rolling stock data.
+/// There is one row for each language of the application, whatever the languages the model is
+/// described in: the names of prototypes and liveries are translated anyway. A missing
+/// description falls back to English, and then to any other language.
 ///
 /// # Arguments
 /// * `model_id` - The string ID of the railway model to rebuild (e.g. a ULID/UUID string).
@@ -44,7 +45,7 @@ pub async fn rebuild_search_index(
         .await
         .map_err(DomainError::from)?;
 
-    // Step 2: Re-insert one row per language translation.
+    // Step 2: Re-insert one row per language.
     sqlx::query(
         r#"
         INSERT INTO railway_model_search_idx (
@@ -55,34 +56,39 @@ pub async fn rebuild_search_index(
             manufacturer_name,
             rolling_stocks_text
         )
+        WITH lang (code) AS (VALUES ('en'), ('it'), ('de'), ('fr'))
         SELECT
-            rmt.railway_model_id,
-            rmt.language_code,
-            COALESCE(rmt.description, ''),
-            COALESCE(rmt.details, ''),
+            rm.id,
+            lang.code,
+            COALESCE(t_req.description, t_any.description, ''),
+            COALESCE(t_req.details, t_any.details, ''),
             COALESCE(m.name, ''),
             COALESCE(
                 (
-                    SELECT group_concat(trim(search_text), ' ')
+                    SELECT group_concat(search_text, ' ')
                     FROM (
-                        SELECT trim(
-                            COALESCE(rs.road_number, '') || ' ' ||
-                            COALESCE(rs.series_code, '') || ' ' ||
-                            COALESCE(rs.livery, '') || ' ' ||
-                            COALESCE(rs.depot, '')
-                        ) AS search_text
-                        FROM rolling_stocks rs
-                        WHERE rs.railway_model_id = ?1
-                        ORDER BY rs.id
+                        SELECT concat_ws(' ', d.road_number, d.series_code, d.series_label,
+                                         d.friendly_name, d.livery, d.depot) AS search_text
+                        FROM rolling_stock_details d
+                        WHERE d.railway_model_id = ?1 AND d.language_code = lang.code
+                        ORDER BY d.rolling_stock_id
                     )
-                    WHERE search_text <> ''
                 ),
                 ''
             )
-        FROM railway_model_translations rmt
-        JOIN railway_models rm ON rm.id  = rmt.railway_model_id
-        JOIN manufacturers m   ON m.id   = rm.manufacturer_id
-        WHERE rmt.railway_model_id = ?1
+        FROM railway_models rm
+        JOIN manufacturers m ON m.id = rm.manufacturer_id
+        CROSS JOIN lang
+        LEFT JOIN railway_model_translations t_req
+            ON t_req.railway_model_id = rm.id AND t_req.language_code = lang.code
+        LEFT JOIN railway_model_translations t_any
+            ON t_any.railway_model_id = rm.id AND t_any.language_code = (
+                SELECT language_code FROM railway_model_translations
+                WHERE railway_model_id = rm.id
+                ORDER BY language_code <> 'en', language_code
+                LIMIT 1
+            )
+        WHERE rm.id = ?1
         "#,
     )
     .bind(model_id)
@@ -137,12 +143,7 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
                 bm25(railway_model_search_idx) AS rank
             FROM railway_model_search_idx si
             WHERE railway_model_search_idx MATCH ?1
-              AND (si.language_code IN (?2, 'en')
-                   OR NOT EXISTS (
-                       SELECT 1 FROM railway_model_translations t
-                       WHERE t.railway_model_id = si.railway_model_id
-                         AND t.language_code IN (?2, 'en')
-                   ))
+              AND si.language_code IN (?2, 'en')
             "#,
         )
         .bind(query)
@@ -361,9 +362,16 @@ mod tests {
         .unwrap();
 
         sqlx::query(
-            "INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id, \
-             road_number, series_code) \
-             VALUES (?1, ?2, 'LOCOMOTIVE', 'trn:railway-company:trenitalia', ?3, 'E636')",
+            "INSERT OR IGNORE INTO prototypes (id, railway_company_id, series_code, specification_type) \
+             VALUES ('trn:prototype:trenitalia-e636', 'trn:railway-company:trenitalia', 'E636', 'LOCOMOTIVE')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+
+        sqlx::query(
+            "INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number) \
+             VALUES (?1, ?2, 'trn:prototype:trenitalia-e636', ?3)",
         )
         .bind(rs_id)
         .bind(model_id)
@@ -662,6 +670,45 @@ mod tests {
                 .iter()
                 .all(|result| result.item_id != "removed-wishlist-item")
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_match_livery_and_nickname_in_the_selected_language(pool: SqlitePool) {
+        let model_id = "trn:railway-model:trenibrand:livery-001";
+        seed_test_data(&pool, model_id, "trn:manufacturer:trenibrand").await;
+        seed_rolling_stock(&pool, "rs-livery", model_id, "E636.005").await;
+        seed_collection(&pool, "col-item-livery", model_id).await;
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO liveries (id, railway_company_id, code) \
+             VALUES ('livery', 'trn:railway-company:trenitalia', 'CASTANO'); \
+             INSERT INTO livery_translations (livery_id, language_code, name) VALUES \
+               ('livery', 'en', 'Brown'), ('livery', 'it', 'Castano'), ('livery', 'de', 'Braun'); \
+             UPDATE rolling_stocks SET livery_id = 'livery'; \
+             INSERT INTO prototype_translations (prototype_id, language_code, friendly_name) \
+             VALUES ('trn:prototype:trenitalia-e636', 'de', 'Lastesel');",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        rebuild_search_index(model_id, &mut conn).await.unwrap();
+        drop(conn);
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
+        for (text, language, found) in [
+            ("Castano", Language::Italian, 1),
+            ("Braun", Language::German, 1),
+            ("Lastesel", Language::German, 1),
+            ("Brown", Language::French, 1),
+            ("Braun", Language::Italian, 0),
+        ] {
+            let mut repo = uow.global_search_repo();
+            let results = repo
+                .search(&format!("\"{text}\"*"), language)
+                .await
+                .unwrap();
+            assert_eq!(results.len(), found, "{text} in {language}");
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]

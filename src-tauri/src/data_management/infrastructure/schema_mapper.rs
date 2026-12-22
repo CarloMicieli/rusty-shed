@@ -171,17 +171,6 @@ pub(crate) fn schema_maintenance_type_to_db(
     }
 }
 
-/// Map railway model DB category (plural) to rolling stock DB category (singular).
-pub(crate) fn model_category_to_rolling_stock_category(db_category: &str) -> &'static str {
-    match db_category {
-        "FREIGHT_CARS" => "FREIGHT_CAR",
-        "PASSENGER_CARS" => "PASSENGER_CAR",
-        "ELECTRIC_MULTIPLE_UNITS" => "ELECTRIC_MULTIPLE_UNIT",
-        "RAILCARS" => "RAILCAR",
-        _ => "LOCOMOTIVE", // LOCOMOTIVES, TRAIN_SETS, STARTER_SETS
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,34 +219,6 @@ mod tests {
             "DISTRIBUTOR"
         );
         assert!(schema_seller_type_to_db("unknown").is_err());
-    }
-
-    #[test]
-    fn test_model_category_to_rolling_stock_category() {
-        assert_eq!(
-            model_category_to_rolling_stock_category("LOCOMOTIVES"),
-            "LOCOMOTIVE"
-        );
-        assert_eq!(
-            model_category_to_rolling_stock_category("FREIGHT_CARS"),
-            "FREIGHT_CAR"
-        );
-        assert_eq!(
-            model_category_to_rolling_stock_category("PASSENGER_CARS"),
-            "PASSENGER_CAR"
-        );
-        assert_eq!(
-            model_category_to_rolling_stock_category("ELECTRIC_MULTIPLE_UNITS"),
-            "ELECTRIC_MULTIPLE_UNIT"
-        );
-        assert_eq!(
-            model_category_to_rolling_stock_category("RAILCARS"),
-            "RAILCAR"
-        );
-        assert_eq!(
-            model_category_to_rolling_stock_category("TRAIN_SETS"),
-            "LOCOMOTIVE"
-        );
     }
 
     #[test]

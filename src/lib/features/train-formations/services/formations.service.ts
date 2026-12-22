@@ -14,7 +14,6 @@ import type {
   TrainFormationDetail,
   TrainFormationView,
   FormationElementView,
-  PrototypeGroupView,
   PrototypeView,
   FormationCategoryView,
   CreateTrainFormationArgs,
@@ -23,9 +22,10 @@ import type {
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
   SetTractionOverrideArgs,
-  CreateCustomPrototypeArgs,
+  PrototypeArgs,
   CreateFormationCategoryArgs
 } from '$lib/bindings';
+import { getLocale } from '$lib/paraglide/runtime.js';
 import type { NormalizedError, SafeResult } from '$lib/services';
 
 function fromCommandError(err: CommandError): NormalizedError {
@@ -66,7 +66,7 @@ export async function getTrainFormations(): Promise<SafeResult<TrainFormationSum
 }
 
 export async function getTrainFormation(id: string): Promise<SafeResult<TrainFormationDetail>> {
-  return safeCmd(() => commands.getTrainFormation(id));
+  return safeCmd(() => commands.getTrainFormation(id, getLocale()));
 }
 
 export async function createTrainFormation(
@@ -92,7 +92,7 @@ export async function addFormationElement(
   formationId: string,
   args: AddFormationElementArgs
 ): Promise<SafeResult<FormationElementView>> {
-  return safeCmd(() => commands.addFormationElement(formationId, args));
+  return safeCmd(() => commands.addFormationElement(formationId, args, getLocale()));
 }
 
 export async function removeFormationElement(elementId: string): Promise<SafeResult<null>> {
@@ -103,35 +103,31 @@ export async function reorderFormationElements(
   formationId: string,
   args: ReorderFormationElementsArgs
 ): Promise<SafeResult<TrainFormationDetail>> {
-  return safeCmd(() => commands.reorderFormationElements(formationId, args));
+  return safeCmd(() => commands.reorderFormationElements(formationId, args, getLocale()));
 }
 
 export async function assignRollingStockToElement(
   elementId: string,
   args: AssignRollingStockToElementArgs
 ): Promise<SafeResult<FormationElementView>> {
-  return safeCmd(() => commands.assignRollingStockToElement(elementId, args));
+  return safeCmd(() => commands.assignRollingStockToElement(elementId, args, getLocale()));
 }
 
 export async function setTractionOverride(
   elementId: string,
   args: SetTractionOverrideArgs
 ): Promise<SafeResult<FormationElementView>> {
-  return safeCmd(() => commands.setTractionOverride(elementId, args));
+  return safeCmd(() => commands.setTractionOverride(elementId, args, getLocale()));
 }
 
 // ── Prototype commands ────────────────────────────────────────────────────────
 
-export async function getPrototypes(
-  query: string | null
-): Promise<SafeResult<PrototypeGroupView[]>> {
-  return safeCmd(() => commands.getPrototypes(query));
+export async function getPrototypes(): Promise<SafeResult<PrototypeView[]>> {
+  return safeCmd(() => commands.getPrototypes(getLocale()));
 }
 
-export async function createCustomPrototype(
-  args: CreateCustomPrototypeArgs
-): Promise<SafeResult<PrototypeView>> {
-  return safeCmd(() => commands.createCustomPrototype(args));
+export async function createPrototype(args: PrototypeArgs): Promise<SafeResult<PrototypeView>> {
+  return safeCmd(() => commands.createPrototype(args, getLocale()));
 }
 
 // ── Formation category commands ───────────────────────────────────────────────
@@ -150,7 +146,7 @@ export async function createFormationCategory(
 
 /** Every vehicle the user has at home, which are the ones that can be assigned */
 export async function getOwnedVehicles(): Promise<SafeResult<DepotView>> {
-  return safeCmd(() => commands.getDepot());
+  return safeCmd(() => commands.getDepot(getLocale()));
 }
 
 export async function getRailwayCompanies(): Promise<SafeResult<RailwayCompany[]>> {

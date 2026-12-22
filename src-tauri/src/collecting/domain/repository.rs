@@ -7,6 +7,7 @@ use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::UpdateCollectionItemInput;
 use crate::collecting::domain::collection_view::CollectionView;
 use crate::collecting::domain::depot_view::DepotView;
+use crate::core::domain::Language;
 use crate::core::domain::MonetaryAmount;
 use crate::core::domain::domain_error::DomainError;
 use chrono::NaiveDate;
@@ -24,7 +25,7 @@ pub trait CollectionRepository: Send + Sync {
     /// created and returned. Therefore, on success this function will return a
     /// `Collection` value. Database errors (I/O, query failures, etc.) are not
     /// swallowed and will be returned as `Err`.
-    async fn find_view(&mut self) -> Result<CollectionView, DomainError>;
+    async fn find_view(&mut self, lang: Language) -> Result<CollectionView, DomainError>;
 
     /// Retrieves a collection aggregate by its identifier.
     ///
@@ -44,7 +45,7 @@ pub trait CollectionRepository: Send + Sync {
     /// suitable for the UI depot listing.
     ///
     /// Returns a `DepotView` on success or a `DomainError` on failure.
-    async fn find_depot_view(&mut self) -> Result<DepotView, DomainError>;
+    async fn find_depot_view(&mut self, lang: Language) -> Result<DepotView, DomainError>;
 
     /// Applies a mutable field update to a single collection item.
     ///

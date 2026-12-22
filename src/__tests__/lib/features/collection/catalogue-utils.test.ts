@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogueDetails, catalogueModel } from '../../../collection/catalogue-fixture';
+import { e656 } from '../prototypes/fixtures';
 import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
 import { catalogueExtrasFor, toFormFields } from '$lib/features/collection/utils/catalogueMapper';
 import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
@@ -18,6 +19,40 @@ describe('toFormFields', () => {
 
     expect(fields.rollingStocks[0]).toMatchObject({ category: null, roadNumber: '' });
     expect(rollingStockEntrySchema.safeParse(fields.rollingStocks[0]).success).toBe(false);
+  });
+
+  it('leaves the prototype for the user to choose when the class is unknown', () => {
+    const [entry] = toFormFields({
+      ...catalogueModel,
+      rollingStocks: [{ ...catalogueModel.rollingStocks[0], seriesCode: '' }]
+    }).rollingStocks;
+
+    expect(entry).toMatchObject({ prototypeId: null, newPrototype: null });
+    expect(rollingStockEntrySchema.safeParse(entry).success).toBe(false);
+  });
+
+  it('keeps only what differs from a known prototype', () => {
+    const vehicle = (friendlyName: string) =>
+      toFormFields({
+        ...catalogueModel,
+        rollingStocks: [
+          {
+            ...catalogueModel.rollingStocks[0],
+            subcategory: 'ELECTRIC_LOCOMOTIVE',
+            details: { ...catalogueDetails, friendlyName },
+            prototype: e656 as never
+          }
+        ]
+      }).rollingStocks[0];
+
+    expect(vehicle('Caimano')).toMatchObject({
+      prototypeId: e656.id,
+      newPrototype: null,
+      category: 'LOCOMOTIVE',
+      type: '',
+      friendlyName: ''
+    });
+    expect(vehicle('Camilla').friendlyName).toBe('Camilla');
   });
 });
 
@@ -60,13 +95,13 @@ describe('summarizeDetails', () => {
 
 describe('add collection validation', () => {
   it('requires the type of a locomotive', () => {
-    const entry = { ...formOf().rollingStocks[0], category: 'LOCOMOTIVE', subcategory: null };
+    const entry = { ...formOf().rollingStocks[0], category: 'LOCOMOTIVE', type: '' };
     const result = rollingStockEntrySchema.safeParse(entry);
 
-    expect(result.error?.issues[0].path).toEqual(['subcategory']);
-    expect(
-      rollingStockEntrySchema.safeParse({ ...entry, subcategory: 'STEAM_LOCOMOTIVE' }).success
-    ).toBe(true);
+    expect(result.error?.issues[0].path).toEqual(['type']);
+    expect(rollingStockEntrySchema.safeParse({ ...entry, type: 'STEAM_LOCOMOTIVE' }).success).toBe(
+      true
+    );
   });
 
   it('limits the length of the description', () => {

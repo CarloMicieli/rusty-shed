@@ -2,6 +2,7 @@
   import type { RollingStock } from '$lib/types/railway-model';
   import type { RailwayModelId } from '$lib/bindings';
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
+  import type { PrototypeChanges } from '../useRollingStockEditor.svelte';
   import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
   import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
   import type {
@@ -16,19 +17,14 @@
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
     railwayModelId: RailwayModelId;
-    onSaveIdentification: (
-      field: 'series' | 'roadNumber' | 'livery' | 'depot',
-      value: string
-    ) => Promise<void>;
+    onSaveIdentification: (field: 'roadNumber' | 'depot', value: string) => Promise<void>;
     onSaveSpec: (field: string, value: string) => Promise<void>;
     onSaveBoolSpec: (
       field: 'closeCouplers' | 'digitalShunting',
       value: boolean | null
     ) => Promise<void>;
     onSaveLength: (value: string) => Promise<void>;
-    onSaveCategory: (category: string) => Promise<void>;
-    onSaveSubcategory: (subcategory: string) => Promise<void>;
-    onSaveServiceLevel: (serviceLevel: string) => Promise<void>;
+    onSavePrototypeChanges: (changes: PrototypeChanges) => Promise<void>;
     onDelete?: (unitId: string) => Promise<void>;
     deletePending?: boolean;
     onSpecsSaved?: () => Promise<void> | void;
@@ -45,9 +41,7 @@
     onSaveSpec,
     onSaveBoolSpec,
     onSaveLength,
-    onSaveCategory,
-    onSaveSubcategory,
-    onSaveServiceLevel,
+    onSavePrototypeChanges,
     onDelete,
     deletePending = false,
     onSpecsSaved
@@ -64,8 +58,7 @@
       {formState}
       {specLoaded}
       onSaveRoadNumber={(v) => onSaveIdentification('roadNumber', v)}
-      {onSaveCategory}
-      {onSaveSubcategory}
+      onSaveType={(type) => onSavePrototypeChanges({ rollingStockType: type || null })}
       onEditSpecs={() => {
         specsDrawerOpen = true;
       }}
@@ -85,7 +78,7 @@
       {onSaveSpec}
       {onSaveBoolSpec}
       {onSaveLength}
-      {onSaveServiceLevel}
+      {onSavePrototypeChanges}
     />
   </div>
 </div>

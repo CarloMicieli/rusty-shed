@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
 
+  import { emptyRollingStock } from '$lib/features/collection/utils/catalogueMapper';
+
   interface Props {
     form: AddModelFormState;
     isLoading: boolean;
@@ -33,13 +35,10 @@
     form.epoch = 'IV';
     form.rollingStocks = [
       {
+        ...emptyRollingStock(),
         uid: 'rs-1',
-        railwayCompanyId: 'rc-1',
-        seriesCode: 'E.656',
-        category: 'LOCOMOTIVE',
-        roadNumber: '656 001',
-        subcategory: 'ELECTRIC_LOCOMOTIVE',
-        details: null
+        prototypeId: 'trn:prototype:fs-e656',
+        roadNumber: '656 001'
       }
     ];
     form.purchase.sellerId = form.purchase.sellerId ?? 'seller-1';

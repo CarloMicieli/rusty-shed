@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { safeInvoke } from '$lib/shared/services/TauriAdapter';
   import type { OwnedRollingStockView, CollectionView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
@@ -23,7 +24,7 @@
     error = null;
 
     try {
-      const result = await safeInvoke<CollectionView>('get_collection');
+      const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
       if (!result.ok) {
         throw new Error(result.error.message);
       }

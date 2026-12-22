@@ -66,8 +66,7 @@ const defaultProps = {
   formState: undefined,
   specLoaded: false,
   onSaveRoadNumber: vi.fn().mockResolvedValue(undefined),
-  onSaveCategory: vi.fn().mockResolvedValue(undefined),
-  onSaveSubcategory: vi.fn().mockResolvedValue(undefined),
+  onSaveType: vi.fn().mockResolvedValue(undefined),
   onEditSpecs: vi.fn(),
   onDelete: vi.fn().mockResolvedValue(undefined)
 };

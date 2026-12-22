@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::trains::domain::{TrainFormationDetail, TrainsUowExt};
 
@@ -8,8 +9,9 @@ impl GetTrainFormationUseCase {
     pub async fn execute<U: TrainsUowExt + Send>(
         uow: &mut U,
         id: String,
+        lang: Language,
     ) -> Result<TrainFormationDetail, DomainError> {
-        uow.trains_repo().get_formation_detail(&id).await
+        uow.trains_repo().get_formation_detail(&id, lang).await
     }
 }
 
@@ -17,9 +19,11 @@ impl GetTrainFormationUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
+    use crate::catalog::domain::prototype::{Prototype, PrototypeView};
+    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::core::domain::domain_error::DomainError;
     use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::{FormationElementView, PrototypeView, TrainFormationDetail};
+    use crate::trains::domain::views::{FormationElementView, TrainFormationDetail};
 
     fn make_detail() -> TrainFormationDetail {
         TrainFormationDetail {
@@ -33,26 +37,12 @@ mod tests {
             elements: vec![FormationElementView {
                 id: "el-1".into(),
                 position_order: 0,
-                prototype: PrototypeView {
-                    id: "pt-1".into(),
-                    railway_company_id: "co-1".into(),
-                    company_name: "SBB".into(),
-                    series_code: "Re 460".into(),
-                    friendly_name: None,
-                    is_motorized: true,
-                    default_is_dummy: false,
-                    is_custom: false,
-                    specification_type: "LOCOMOTIVE".into(),
-                    locomotive_type: Some("ELECTRIC_LOCOMOTIVE".into()),
-                    locomotive_series: None,
-                    service_level: None,
-                    passenger_car_type: None,
-                    freight_car_type: None,
-                    railcar_type: None,
-                    electric_multiple_unit_type: None,
-                    elements_count: None,
-                    is_permanently_coupled: None,
-                },
+                prototype: PrototypeView::new(
+                    Prototype::for_test("e444", RollingStockCategory::Locomotive, "E.444"),
+                    "FS".into(),
+                    0,
+                    Language::English,
+                ),
                 owned_rolling_stock_id: None,
                 snapshot_series_code: None,
                 snapshot_company_name: None,
@@ -70,10 +60,11 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_formation_detail()
             .times(1)
-            .return_once(|_| Ok(make_detail()));
+            .return_once(|_, _| Ok(make_detail()));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result = GetTrainFormationUseCase::execute(&mut uow, "f-1".into()).await;
+        let result =
+            GetTrainFormationUseCase::execute(&mut uow, "f-1".into(), Language::English).await;
 
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(result.unwrap().elements.len(), 1);
@@ -82,16 +73,20 @@ mod tests {
     #[tokio::test]
     async fn not_found_propagates() {
         let mut repo = MockTrainsRepository::new();
-        repo.expect_get_formation_detail().times(1).returning(|id| {
-            Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "TrainFormation".into(),
-                identifier: id.into(),
-            })
-        });
+        repo.expect_get_formation_detail()
+            .times(1)
+            .returning(|id, _| {
+                Err(DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
+                    resource: "TrainFormation".into(),
+                    identifier: id.into(),
+                })
+            });
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result = GetTrainFormationUseCase::execute(&mut uow, "f-missing".into()).await;
+        let result =
+            GetTrainFormationUseCase::execute(&mut uow, "f-missing".into(), Language::English)
+                .await;
 
         assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }

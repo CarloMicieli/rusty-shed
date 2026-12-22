@@ -5,10 +5,11 @@ use crate::catalog::domain::railway_company::PeriodOfActivity;
 use crate::catalog::domain::railway_company::RailwayCompany;
 use crate::catalog::domain::railway_model::RailwayModel;
 use crate::catalog::domain::railway_model::RollingStock;
-use crate::catalog::domain::railway_model::RollingStockCategory;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
-    Coupling, CouplingSocket, FeatureFlag, LengthOverBuffers, Radius, TechnicalSpecifications,
+    Coupling, CouplingSocket, FeatureFlag, LengthOverBuffers, OwnValues, Radius,
+    RollingStockPrototype, RollingStockRailway, RollingStockType, RollingStockView,
+    TechnicalSpecifications,
 };
 use crate::core::domain::{Language, domain_error::DomainError, metadata::Metadata};
 use chrono::{DateTime, Utc};
@@ -104,88 +105,86 @@ impl TryFrom<RailwayModelRow> for RailwayModel {
     }
 }
 
+/// Reads a type stored for the category of the row.
+fn parse_type(
+    row: &RollingStockRow,
+    value: &Option<String>,
+) -> Result<Option<RollingStockType>, DomainError> {
+    value
+        .as_deref()
+        .map(|value| RollingStockType::parse(row.category, value))
+        .transpose()
+        .map_err(|error| DomainError::infrastructure(format!("{}: {error}", row.id)))
+}
+
 impl TryFrom<RollingStockRow> for RollingStock {
     type Error = DomainError;
 
     fn try_from(row: RollingStockRow) -> Result<Self, Self::Error> {
-        let category = row.category;
-        let length_over_buffer = reconstruct_length_over_buffers(&row);
-        let technical_specifications = reconstruct_technical_specifications(&row);
+        Ok(Self {
+            type_override: parse_type(&row, &row.type_override)?,
+            length_over_buffers: reconstruct_length_over_buffers(&row),
+            technical_specifications: reconstruct_technical_specifications(&row),
+            prototype: RollingStockPrototype {
+                rolling_stock_type: parse_type(&row, &row.prototype_type)?,
+                id: row.prototype_id,
+                railway_company_id: row.railway_company_id,
+                category: row.category,
+                series_code: row.series_code,
+                service_level: row.prototype_service_level,
+            },
+            id: row.id,
+            livery_id: row.livery_id,
+            service_level_override: row.service_level_override,
+            friendly_name: row.own_friendly_name,
+            road_number: row.road_number,
+            depot: row.depot,
+            dcc_interface: row.dcc_interface,
+            control: row.control,
+            is_dummy: row.is_dummy,
+        })
+    }
+}
 
-        match category {
-            RollingStockCategory::Locomotive => Ok(RollingStock::Locomotive {
-                id: row.id,
-                friendly_name: row.friendly_name,
-                series: row.series,
-                series_code: row.series_code,
-                road_number: row.road_number,
-                railway_id: row.railway_company_id,
-                locomotive_type: row.locomotive_type.unwrap_or_default(),
-                depot: row.depot,
-                livery: row.livery,
-                is_dummy: row.is_dummy,
-                length_over_buffer,
-                technical_specifications,
-                dcc_interface: row.dcc_interface,
-                control: row.control,
-            }),
-            RollingStockCategory::FreightCar => Ok(RollingStock::FreightCar {
-                id: row.id,
-                friendly_name: row.friendly_name,
-                series_code: row.series_code,
-                road_number: row.road_number,
-                railway_id: row.railway_company_id,
-                freight_car_type: row.freight_car_type,
-                livery: row.livery,
-                length_over_buffer,
-                technical_specifications,
-            }),
-            RollingStockCategory::PassengerCar => Ok(RollingStock::PassengerCar {
-                id: row.id,
-                friendly_name: row.friendly_name,
-                series_code: row.series_code,
-                series: row.series,
-                road_number: row.road_number,
-                railway_id: row.railway_company_id,
-                passenger_car_type: row.passenger_car_type,
-                service_level: row.service_level,
-                livery: row.livery,
-                length_over_buffer,
-                technical_specifications,
-            }),
-            RollingStockCategory::ElectricMultipleUnit => Ok(RollingStock::ElectricMultipleUnit {
-                id: row.id,
-                friendly_name: row.friendly_name,
-                series: row.series,
-                series_code: row.series_code,
-                road_number: row.road_number,
-                railway_id: row.railway_company_id,
-                electric_multiple_unit_type: row.electric_multiple_unit_type.unwrap_or_default(),
-                depot: row.depot,
-                livery: row.livery,
-                is_dummy: row.is_dummy,
-                length_over_buffer,
-                technical_specifications,
-                dcc_interface: row.dcc_interface,
-                control: row.control,
-            }),
-            RollingStockCategory::Railcar => Ok(RollingStock::Railcar {
-                id: row.id,
-                friendly_name: row.friendly_name,
-                series: row.series,
-                series_code: row.series_code,
-                road_number: row.road_number,
-                railway_id: row.railway_company_id,
-                railcar_type: row.railcar_type.unwrap_or_default(),
-                depot: row.depot,
-                livery: row.livery,
-                is_dummy: row.is_dummy,
-                length_over_buffer,
-                technical_specifications,
-                dcc_interface: row.dcc_interface,
-                control: row.control,
-            }),
-        }
+impl TryFrom<RollingStockRow> for RollingStockView {
+    type Error = DomainError;
+
+    fn try_from(row: RollingStockRow) -> Result<Self, Self::Error> {
+        let railway = RollingStockRailway {
+            railway_company_id: row.railway_company_id.clone(),
+            display: row.railway_company_name.clone(),
+            country_code: row.railway_company_country_code.clone(),
+        };
+        let series = row.series.clone();
+        let livery = row.livery.clone();
+        let friendly_name = row.friendly_name.clone();
+        let rolling_stock = RollingStock::try_from(row)?;
+
+        Ok(Self {
+            category: rolling_stock.category(),
+            rolling_stock_type: rolling_stock.rolling_stock_type(),
+            service_level: rolling_stock.service_level(),
+            own_values: OwnValues {
+                rolling_stock_type: rolling_stock.type_override,
+                service_level: rolling_stock.service_level_override,
+                friendly_name: rolling_stock.friendly_name,
+            },
+            id: rolling_stock.id,
+            railway,
+            prototype_id: rolling_stock.prototype.id,
+            series_code: rolling_stock.prototype.series_code,
+            series,
+            livery_id: rolling_stock.livery_id,
+            livery,
+            friendly_name,
+            road_number: rolling_stock.road_number,
+            depot: rolling_stock.depot,
+            length_over_buffer: rolling_stock.length_over_buffers,
+            technical_specifications: rolling_stock.technical_specifications,
+            dcc_interface: rolling_stock.dcc_interface,
+            control: rolling_stock.control,
+            is_dummy: rolling_stock.is_dummy,
+        })
     }
 }
 
@@ -256,7 +255,10 @@ pub fn reconstruct_length_over_buffers(row: &RollingStockRow) -> Option<LengthOv
 
     match (inches, millimeters) {
         (None, None) => None,
-        _ => LengthOverBuffers::new(inches, millimeters).ok(),
+        // Lengths that do not match each other: the one in millimeters is what is measured
+        _ => LengthOverBuffers::new(inches, millimeters)
+            .or_else(|_| LengthOverBuffers::new(None, millimeters))
+            .ok(),
     }
 }
 
@@ -445,15 +447,13 @@ mod tests {
 
     mod railway_model_mapper_tests {
         use super::*;
+        use crate::catalog::domain::livery::LiveryId;
         use crate::catalog::domain::manufacturer::ManufacturerId;
+        use crate::catalog::domain::prototype::PrototypeId;
         use crate::catalog::domain::railway_company::RailwayCompanyId;
         use crate::catalog::domain::railway_model::{
-            AvailabilityStatus, Control, DccInterface, DeliveryDate, ProductCode, RailwayModelId,
-            RollingStockId, ServiceLevel,
-        };
-        use crate::catalog::domain::railway_model::{Category, PowerMethod};
-        use crate::catalog::domain::railway_model::{
-            ElectricMultipleUnitType, FreightCarType, LocomotiveType, PassengerCarType, RailcarType,
+            AvailabilityStatus, Category, DeliveryDate, PassengerCarType, PowerMethod, ProductCode,
+            RailwayModelId, RollingStockCategory, RollingStockId, ServiceLevel,
         };
         use crate::catalog::domain::scale::Scale;
         use chrono::DateTime;
@@ -511,174 +511,36 @@ mod tests {
             assert_eq!(domain.rolling_stocks.len(), 0);
         }
 
-        #[test]
-        fn it_should_convert_locomotive_rolling_stock_row_to_domain() {
-            let id = RollingStockId::default();
-            let railway_model_id = RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
-                .expect("invalid railway model id");
-            let railway_company_id = RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("invalid railway model id");
-            let row = RollingStockRow {
-                id: id.clone(),
-                railway_model_id: railway_model_id.clone(),
-                category: RollingStockCategory::Locomotive,
-                railway_company_id: railway_company_id.clone(),
-                railway_company_name: "Ferrovie dello Stato".to_string(),
-                railway_company_country_code: None,
-                prototype_id: None,
-                livery: Some("Livery".to_string()),
-                length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_socket: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                friendly_name: Some("Class X".to_string()),
-                series_code: "123".to_string(),
-                road_number: Some("123".to_string()),
-                series: Some("Series 1".to_string()),
-                depot: Some("Depot".to_string()),
-                electric_multiple_unit_type: None,
-                freight_car_type: None,
-                locomotive_type: Some(LocomotiveType::DieselLocomotive),
-                passenger_car_type: None,
-                railcar_type: None,
-                service_level: None,
-                dcc_interface: Some(DccInterface::Nem652),
-                control: Some(Control::DccReady),
-                is_dummy: false,
-            };
-
-            let domain = RollingStock::try_from(row).expect("mapping should succeed");
-            match domain {
-                RollingStock::Locomotive {
-                    id,
-                    railway_id,
-                    livery,
-                    length_over_buffer,
-                    technical_specifications,
-                    friendly_name,
-                    series_code,
-                    road_number,
-                    series,
-                    depot,
-                    locomotive_type,
-                    dcc_interface,
-                    control,
-                    is_dummy,
-                } => {
-                    assert_eq!(id, id);
-                    assert_eq!(railway_id, railway_company_id);
-                    assert_eq!(livery.as_deref(), Some("Livery"));
-                    assert_eq!(friendly_name.as_deref(), Some("Class X"));
-                    assert_eq!(series_code, "123");
-                    assert_eq!(road_number.as_deref(), Some("123"));
-                    assert_eq!(series.as_deref(), Some("Series 1"));
-                    assert_eq!(depot.as_deref(), Some("Depot"));
-                    assert_eq!(locomotive_type, LocomotiveType::DieselLocomotive);
-                    assert_eq!(dcc_interface, Some(DccInterface::Nem652));
-                    assert_eq!(control, Some(Control::DccReady));
-                    assert_eq!(is_dummy, false);
-                    assert_eq!(technical_specifications, None);
-                    assert_eq!(length_over_buffer, None);
-                }
-                _ => panic!("expected locomotive variant"),
-            };
-        }
-
-        #[test]
-        fn it_should_convert_freight_car_rolling_stock_row_to_domain() {
-            let id = RollingStockId::default();
-            let railway_model_id = RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
-                .expect("invalid railway model id");
-            let railway_company_id = RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("invalid railway model id");
-            let row = RollingStockRow {
-                id: id.clone(),
-                railway_model_id: railway_model_id.clone(),
-                category: RollingStockCategory::FreightCar,
-                railway_company_id: railway_company_id.clone(),
-                railway_company_name: "Ferrovie dello Stato".to_string(),
-                railway_company_country_code: None,
-                prototype_id: None,
-                livery: Some("livery".to_string()),
-                length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_socket: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                friendly_name: Some("Freight Type".to_string()),
-                series_code: "Eaos".to_string(),
-                road_number: None,
-                series: None,
-                depot: None,
-                electric_multiple_unit_type: None,
-                freight_car_type: Some(FreightCarType::AutoTransportCars),
-                locomotive_type: None,
-                passenger_car_type: None,
-                railcar_type: None,
-                service_level: None,
-                dcc_interface: None,
-                control: None,
-                is_dummy: true,
-            };
-
-            let domain = RollingStock::try_from(row).expect("mapping should succeed");
-            match domain {
-                RollingStock::FreightCar {
-                    id,
-                    friendly_name,
-                    series_code,
-                    road_number,
-                    freight_car_type,
-                    livery,
-                    ..
-                } => {
-                    assert_eq!(id, id);
-                    assert_eq!(friendly_name.as_deref(), Some("Freight Type"));
-                    assert_eq!(series_code, "Eaos");
-                    assert_eq!(road_number, None);
-                    assert_eq!(freight_car_type, Some(FreightCarType::AutoTransportCars));
-                    assert_eq!(livery, Some("livery".to_string()));
-                }
-                _ => panic!("expected freight car variant"),
-            }
-        }
-
-        #[test]
-        fn it_should_convert_passenger_car_rolling_stock_row_to_domain() {
-            let id = RollingStockId::default();
-            let railway_model_id = RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
-                .expect("invalid railway model id");
-            let railway_company_id = RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("invalid railway model id");
-            let row = RollingStockRow {
-                id: id.clone(),
-                railway_model_id: railway_model_id.clone(),
+        fn coach_row() -> RollingStockRow {
+            RollingStockRow {
+                id: RollingStockId::default(),
+                railway_model_id: RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
+                    .expect("valid id"),
+                prototype_id: PrototypeId::try_from("trn:prototype:fs-uic-x").expect("valid id"),
                 category: RollingStockCategory::PassengerCar,
-                railway_company_id: railway_company_id.clone(),
-                railway_company_name: "Ferrovie dello Stato".to_string(),
-                railway_company_country_code: None,
-                prototype_id: None,
-                livery: Some("Livery".to_string()),
+                railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs")
+                    .expect("valid id"),
+                railway_company_name: "FS".to_string(),
+                railway_company_country_code: Some("IT".to_string()),
+                series_code: "UIC-X".to_string(),
+                prototype_type: Some("OPEN_COACH".to_string()),
+                prototype_service_level: Some(ServiceLevel::Second),
+                type_override: None,
+                service_level_override: Some(ServiceLevel::First),
+                own_friendly_name: None,
+                series: Some("Tipo 1964".to_string()),
+                friendly_name: Some("Nickname of the class".to_string()),
+                livery: Some("Grigio ardesia".to_string()),
+                livery_id: Some(
+                    LiveryId::try_from("trn:livery:fs-grigio-ardesia").expect("valid id"),
+                ),
+                road_number: Some("51 83 21-70 001-1".to_string()),
+                depot: None,
                 length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
+                length_millimeters: Some(303.0),
+                technical_minimum_radius_mm: Some(360.0),
+                technical_coupling_socket: Some("NEM_362".to_string()),
                 technical_coupling_close_couplers: None,
-                technical_coupling_socket: None,
                 technical_coupling_digital_shunting: None,
                 technical_flywheel_fitted: None,
                 technical_body_shell: None,
@@ -686,199 +548,61 @@ mod tests {
                 technical_interior_lights: None,
                 technical_lights: None,
                 technical_sprung_buffers: None,
-                friendly_name: Some("Coach Type".to_string()),
-                series_code: "C1".to_string(),
-                road_number: Some("C1".to_string()),
-                series: None,
-                depot: None,
-                electric_multiple_unit_type: None,
-                freight_car_type: None,
-                locomotive_type: None,
-                passenger_car_type: Some(PassengerCarType::BaggageCar),
-                railcar_type: None,
-                service_level: Some(ServiceLevel::First),
                 dcc_interface: None,
                 control: None,
-                is_dummy: true,
-            };
-
-            let domain = RollingStock::try_from(row).expect("mapping should succeed");
-            match domain {
-                RollingStock::PassengerCar {
-                    id,
-                    friendly_name,
-                    series_code,
-                    road_number,
-                    passenger_car_type,
-                    livery,
-                    service_level,
-                    ..
-                } => {
-                    assert_eq!(id, id);
-                    assert_eq!(friendly_name.as_deref(), Some("Coach Type"));
-                    assert_eq!(series_code, "C1");
-                    assert_eq!(road_number.as_deref(), Some("C1"));
-                    assert_eq!(passenger_car_type, Some(PassengerCarType::BaggageCar));
-                    assert_eq!(livery.as_deref(), Some("Livery"));
-                    assert_eq!(service_level, Some(ServiceLevel::First));
-                }
-                _ => panic!("expected passenger car variant"),
+                is_dummy: false,
             }
         }
 
         #[test]
-        fn it_should_convert_emu_rolling_stock_row_to_domain() {
-            let id = RollingStockId::default();
-            let railway_model_id = RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
-                .expect("invalid railway model id");
-            let railway_company_id = RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("invalid railway model id");
-            let row = RollingStockRow {
-                id: id.clone(),
-                railway_model_id: railway_model_id.clone(),
-                category: RollingStockCategory::ElectricMultipleUnit,
-                railway_company_id: railway_company_id.clone(),
-                railway_company_name: "Ferrovie dello Stato".to_string(),
-                railway_company_country_code: None,
-                prototype_id: None,
-                livery: Some("Livery".to_string()),
-                length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_socket: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                friendly_name: Some("EMU Type".to_string()),
-                series_code: "EMU1".to_string(),
-                road_number: Some("EMU1".to_string()),
-                series: Some("Series".to_string()),
-                depot: Some("Depot".to_string()),
-                electric_multiple_unit_type: Some(ElectricMultipleUnitType::DrivingCar),
-                freight_car_type: None,
-                locomotive_type: None,
-                passenger_car_type: None,
-                railcar_type: None,
-                service_level: None,
-                dcc_interface: Some(DccInterface::Nem652),
-                control: Some(Control::DccReady),
-                is_dummy: false,
-            };
+        fn it_should_convert_rolling_stock_row_to_domain() {
+            let rolling_stock = RollingStock::try_from(coach_row()).expect("valid row");
 
-            let domain = RollingStock::try_from(row).expect("mapping should succeed");
-            match domain {
-                RollingStock::ElectricMultipleUnit {
-                    id,
-                    friendly_name,
-                    series_code,
-                    series,
-                    road_number,
-                    depot,
-                    electric_multiple_unit_type,
-                    livery,
-                    control,
-                    dcc_interface,
-                    is_dummy,
-                    ..
-                } => {
-                    assert_eq!(id, id);
-                    assert_eq!(friendly_name.as_deref(), Some("EMU Type"));
-                    assert_eq!(series_code, "EMU1");
-                    assert_eq!(series.as_deref(), Some("Series"));
-                    assert_eq!(depot.as_deref(), Some("Depot"));
-                    assert_eq!(road_number.as_deref(), Some("EMU1"));
-                    assert_eq!(
-                        electric_multiple_unit_type,
-                        ElectricMultipleUnitType::DrivingCar
-                    );
-                    assert_eq!(livery.as_deref(), Some("Livery"));
-                    assert_eq!(control, Some(Control::DccReady));
-                    assert_eq!(dcc_interface, Some(DccInterface::Nem652));
-                    assert_eq!(is_dummy, false);
-                }
-                _ => panic!("expected electric multiple unit variant"),
-            }
+            assert_eq!(rolling_stock.prototype.series_code, "UIC-X");
+            assert_eq!(
+                rolling_stock.rolling_stock_type(),
+                Some(RollingStockType::PassengerCar(PassengerCarType::OpenCoach))
+            );
+            assert_eq!(rolling_stock.type_override, None);
+            assert_eq!(rolling_stock.service_level(), Some(ServiceLevel::First));
+            assert_eq!(
+                rolling_stock.friendly_name, None,
+                "the nickname of the class is not the one of the vehicle"
+            );
+            assert!(rolling_stock.length_over_buffers.is_some());
+            let specifications = rolling_stock
+                .technical_specifications
+                .expect("specifications");
+            assert_eq!(
+                specifications.coupling.and_then(|coupling| coupling.socket),
+                Some(CouplingSocket::Nem362)
+            );
         }
 
         #[test]
-        fn it_should_convert_railcar_rolling_stock_row_to_domain() {
-            let id = RollingStockId::default();
-            let railway_model_id = RailwayModelId::try_from("trn:railway-model:mn-1:ACME-100")
-                .expect("invalid railway model id");
-            let railway_company_id = RailwayCompanyId::try_from("trn:railway-company:fs")
-                .expect("invalid railway model id");
-            let row = RollingStockRow {
-                id: id.clone(),
-                railway_model_id: railway_model_id.clone(),
-                category: RollingStockCategory::Railcar,
-                railway_company_id: railway_company_id.clone(),
-                railway_company_name: "Ferrovie dello Stato".to_string(),
-                railway_company_country_code: None,
-                prototype_id: None,
-                livery: Some("Livery".to_string()),
-                length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_socket: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                friendly_name: Some("Railcar Type".to_string()),
-                series_code: "RC-01".to_string(),
-                road_number: Some("RC-01".to_string()),
-                series: Some("Series".to_string()),
-                depot: Some("Depot".to_string()),
-                electric_multiple_unit_type: None,
-                freight_car_type: None,
-                locomotive_type: None,
-                passenger_car_type: None,
-                railcar_type: Some(RailcarType::TrailerCar),
-                service_level: None,
-                dcc_interface: Some(DccInterface::Nem652),
-                control: Some(Control::DccReady),
-                is_dummy: false,
-            };
+        fn it_should_convert_rolling_stock_row_to_view() {
+            let view = RollingStockView::try_from(coach_row()).expect("valid row");
 
-            let domain = RollingStock::try_from(row).expect("mapping should succeed");
-            match domain {
-                RollingStock::Railcar {
-                    id,
-                    friendly_name,
-                    series_code,
-                    series,
-                    depot,
-                    road_number,
-                    railcar_type,
-                    livery,
-                    control,
-                    dcc_interface,
-                    is_dummy,
-                    ..
-                } => {
-                    assert_eq!(id, id);
-                    assert_eq!(friendly_name.as_deref(), Some("Railcar Type"));
-                    assert_eq!(series_code, "RC-01");
-                    assert_eq!(road_number.as_deref(), Some("RC-01"));
-                    assert_eq!(railcar_type, RailcarType::TrailerCar);
-                    assert_eq!(series.as_deref(), Some("Series"));
-                    assert_eq!(depot.as_deref(), Some("Depot"));
-                    assert_eq!(livery.as_deref(), Some("Livery"));
-                    assert_eq!(control, Some(Control::DccReady));
-                    assert_eq!(dcc_interface, Some(DccInterface::Nem652));
-                    assert_eq!(is_dummy, false);
+            assert_eq!(view.category, RollingStockCategory::PassengerCar);
+            assert_eq!(view.railway.display, "FS");
+            assert_eq!(view.series.as_deref(), Some("Tipo 1964"));
+            assert_eq!(view.livery.as_deref(), Some("Grigio ardesia"));
+            assert_eq!(view.friendly_name.as_deref(), Some("Nickname of the class"));
+            assert_eq!(view.service_level, Some(ServiceLevel::First));
+            assert_eq!(
+                view.own_values,
+                OwnValues {
+                    service_level: Some(ServiceLevel::First),
+                    ..Default::default()
                 }
-                _ => panic!("expected railcar variant"),
-            }
+            );
+        }
+
+        #[test]
+        fn a_type_of_another_category_is_an_error() {
+            let mut row = coach_row();
+            row.type_override = Some("STEAM_LOCOMOTIVE".to_string());
+            assert!(RollingStock::try_from(row).is_err());
         }
     }
 }

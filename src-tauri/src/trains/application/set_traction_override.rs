@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::trains::domain::{FormationElementView, TrainsUowExt};
 
@@ -9,9 +10,10 @@ impl SetTractionOverrideUseCase {
         uow: &mut U,
         element_id: String,
         traction_override: i32,
+        lang: Language,
     ) -> Result<FormationElementView, DomainError> {
         uow.trains_repo()
-            .set_element_traction_override(&element_id, traction_override)
+            .set_element_traction_override(&element_id, traction_override, lang)
             .await
     }
 }
@@ -20,34 +22,22 @@ impl SetTractionOverrideUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
+    use crate::catalog::domain::prototype::{Prototype, PrototypeView};
+    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::core::domain::domain_error::DomainError;
     use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::{FormationElementView, PrototypeView};
+    use crate::trains::domain::views::FormationElementView;
 
     fn make_element_view(id: &str, traction_override: i32) -> FormationElementView {
         FormationElementView {
             id: id.into(),
             position_order: 0,
-            prototype: PrototypeView {
-                id: "pt-1".into(),
-                railway_company_id: "co-1".into(),
-                company_name: "Test Co".into(),
-                series_code: "Re 4/4".into(),
-                friendly_name: None,
-                is_motorized: true,
-                default_is_dummy: false,
-                is_custom: false,
-                specification_type: "LOCOMOTIVE".into(),
-                locomotive_type: Some("ELECTRIC_LOCOMOTIVE".into()),
-                locomotive_series: None,
-                service_level: None,
-                passenger_car_type: None,
-                freight_car_type: None,
-                railcar_type: None,
-                electric_multiple_unit_type: None,
-                elements_count: None,
-                is_permanently_coupled: None,
-            },
+            prototype: PrototypeView::new(
+                Prototype::for_test("e444", RollingStockCategory::Locomotive, "E.444"),
+                "FS".into(),
+                0,
+                Language::English,
+            ),
             owned_rolling_stock_id: None,
             snapshot_series_code: None,
             snapshot_company_name: None,
@@ -63,10 +53,12 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
-            .returning(|_, value| Ok(make_element_view("el-1", value)));
+            .returning(|_, value, _| Ok(make_element_view("el-1", value)));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result = SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), -1).await;
+        let result =
+            SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), -1, Language::English)
+                .await;
 
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(result.unwrap().traction_override, -1);
@@ -77,10 +69,12 @@ mod tests {
         let mut repo = MockTrainsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
-            .returning(|_, _| Err(DomainError::infrastructure("write failed")));
+            .returning(|_, _, _| Err(DomainError::infrastructure("write failed")));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result = SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), 1).await;
+        let result =
+            SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), 1, Language::English)
+                .await;
 
         assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
     }

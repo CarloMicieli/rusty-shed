@@ -1,6 +1,5 @@
 import type {
   FormationElementView,
-  PrototypeGroupView,
   PrototypeView,
   TrainFormationDetail,
   TrainFormationSummary
@@ -29,7 +28,7 @@ const DEPOT_GROUP_BY_KIND: Record<VehicleKind, DepotGroupId> = {
 };
 
 export function vehicleKind(prototype: PrototypeView): VehicleKind {
-  return VEHICLE_KINDS.find((kind) => kind === prototype.specification_type) ?? 'PASSENGER_CAR';
+  return VEHICLE_KINDS.find((kind) => kind === prototype.category) ?? 'PASSENGER_CAR';
 }
 
 export function kindLabel(kind: VehicleKind): string {
@@ -47,9 +46,11 @@ export function kindLabel(kind: VehicleKind): string {
   }
 }
 
-/** What the prototype is, below its series: "Littorina · Railcar" */
+/** What the prototype is, below its class: "Littorina · Railcar" */
 export function prototypeDetails(prototype: PrototypeView): string {
-  return [prototype.friendly_name, kindLabel(vehicleKind(prototype))].filter(Boolean).join(' · ');
+  return [prototype.seriesLabel, prototype.friendlyName, kindLabel(vehicleKind(prototype))]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** The model the user runs in this place of the train */
@@ -57,7 +58,7 @@ export function assignedVehicleLabel(element: FormationElementView): string | nu
   const vehicle = element.assigned_vehicle;
   if (!vehicle) return null;
   const name = vehicleName(vehicle.series_code, vehicle.road_number);
-  return [name, vehicle.livery].filter(Boolean).join(' · ') || element.prototype.series_code;
+  return [name, vehicle.livery].filter(Boolean).join(' · ') || element.prototype.seriesCode;
 }
 
 /** "1971–1979", with an open end when only one of the years is known */
@@ -70,24 +71,6 @@ export function yearRange(formation: TrainFormationDetail): string | null {
 
 export function formationMatches(formation: TrainFormationSummary, query: string): boolean {
   return includesText([formation.name, formation.category?.name, formation.epoch], query);
-}
-
-/** The prototypes of a kind that match the search, leaving out companies with none */
-export function filterPrototypes(
-  groups: PrototypeGroupView[],
-  query: string,
-  kind: VehicleKind | null
-): PrototypeGroupView[] {
-  return groups
-    .map((group) => ({
-      ...group,
-      prototypes: group.prototypes.filter(
-        (prototype) =>
-          (kind === null || prototype.specification_type === kind) &&
-          includesText([prototype.series_code, prototype.friendly_name, group.company_name], query)
-      )
-    }))
-    .filter((group) => group.prototypes.length > 0);
 }
 
 /**
@@ -104,7 +87,7 @@ export function assignableVehicles(
   const candidates = vehicles
     .filter((vehicle) => vehicle.group === group && !taken.has(vehicle.id))
     .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-  const isSameSeries = (vehicle: DepotVehicle) => isOfSeries(vehicle.title, prototype.series_code);
+  const isSameSeries = (vehicle: DepotVehicle) => isOfSeries(vehicle.title, prototype.seriesCode);
   return {
     sameSeries: candidates.filter(isSameSeries),
     others: candidates.filter((vehicle) => !isSameSeries(vehicle))

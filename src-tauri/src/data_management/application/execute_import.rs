@@ -97,7 +97,7 @@ mod tests {
         );
         let manifest = ManifestDto {
             schema: None,
-            version: "1.0".to_string(),
+            version: "2.0".to_string(),
             exported_at: None,
             source: None,
             data: DataContainerDto::default(),

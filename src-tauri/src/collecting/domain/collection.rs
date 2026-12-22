@@ -64,7 +64,7 @@ impl Collection {
             .iter()
             .map(|rs| OwnedRollingStockIds {
                 owned_rolling_stock_id: OwnedRollingStockId::default(),
-                rolling_stock_id: rs.id_as_ref().clone(),
+                rolling_stock_id: rs.id.clone(),
                 installed_decoder_id: None,
             })
             .collect();

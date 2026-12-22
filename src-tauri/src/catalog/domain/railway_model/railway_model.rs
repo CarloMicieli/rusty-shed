@@ -1,16 +1,11 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::RailwayModelEvent;
-use crate::catalog::domain::railway_model::RollingStockCategory;
+use crate::catalog::domain::railway_model::RollingStockId;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
-use crate::catalog::domain::railway_model::rolling_stock::{
-    RollingStockDccPatch, RollingStockSpecPatch,
-};
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RailwayModelId,
     RollingStock,
 };
-use crate::catalog::domain::railway_model::{RollingStockId, RollingStockParams};
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, domain_error::DomainError};
 use serde_json::json;
@@ -171,243 +166,31 @@ impl RailwayModel {
         self.push_event(ev);
     }
 
-    /// Update the railway company of a rolling stock and emit a RollingStockUpdated event.
+    /// Change a rolling stock and emit a `RollingStockUpdated` event.
     ///
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_railway_company(
+    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists,
+    /// or else the error of `change`, in which case the rolling stock stays as it was.
+    pub fn update_rolling_stock(
         &mut self,
         rolling_stock_id: &RollingStockId,
-        company_id: RailwayCompanyId,
+        change: impl FnOnce(&mut RollingStock) -> Result<(), DomainError>,
     ) -> Result<(), DomainError> {
-        let rs = self
+        let current = self
             .rolling_stocks
             .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
+            .find(|rolling_stock| rolling_stock.id == *rolling_stock_id)
+            .ok_or_else(|| DomainError::not_found("RollingStock", rolling_stock_id.to_string()))?;
 
-        let changed = rs.apply_railway_company(company_id);
+        let mut rolling_stock = current.clone();
+        change(&mut rolling_stock)?;
+        *current = rolling_stock.clone();
 
-        let ev = RailwayModelEvent::RollingStockUpdated {
+        self.push_event(RailwayModelEvent::RollingStockUpdated {
             event_id: Uuid::new_v4(),
             railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
             timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Change the category (variant) of a rolling stock and emit a RollingStockUpdated event.
-    ///
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_category(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        new_category: RollingStockCategory,
-    ) -> Result<(), DomainError> {
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_category(new_category);
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Change the subcategory (type field) of a rolling stock and emit a RollingStockUpdated event.
-    ///
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    /// Returns `Err(DomainError::Validation)` when `subcategory` is invalid for the current category.
-    pub fn update_rolling_stock_subcategory(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        subcategory: String,
-    ) -> Result<(), DomainError> {
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_subcategory(subcategory)?;
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Change the service level of a rolling stock and emit a RollingStockUpdated event.
-    ///
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_service_level(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        service_level: Option<crate::catalog::domain::railway_model::ServiceLevel>,
-    ) -> Result<(), DomainError> {
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_service_level(service_level);
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Update the identification fields (series_code, road_number, livery, depot) of a rolling
-    /// stock and emit a RollingStockUpdated event.
-    ///
-    /// Returns `Err(DomainError::Validation)` when `series_code` is empty.
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_identification(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        series_code: String,
-        road_number: Option<String>,
-        livery: Option<String>,
-        depot: Option<String>,
-    ) -> Result<(), DomainError> {
-        let trimmed_series = series_code.trim().to_string();
-        if trimmed_series.is_empty() {
-            return Err(DomainError::validation(
-                "series_code must not be empty".to_string(),
-            ));
-        }
-
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_identification_patch(trimmed_series, road_number, livery, depot);
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Update the full technical specifications of a rolling stock and emit a RollingStockUpdated event.
-    ///
-    /// Returns `Err(DomainError::Validation)` when `spec.series_code` is empty.
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_specifications(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        spec: RollingStockSpecPatch,
-    ) -> Result<(), DomainError> {
-        if spec.series_code.trim().is_empty() {
-            return Err(DomainError::validation(
-                "series_code must not be empty".to_string(),
-            ));
-        }
-
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_specifications(spec);
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
-        Ok(())
-    }
-
-    /// Update only the control type, DCC interface, and length of a single rolling stock unit.
-    ///
-    /// Unlike [`update_rolling_stock_specifications`], this method only touches these three
-    /// fields and leaves all other technical specification fields unchanged.
-    ///
-    /// Returns `Err(DomainError::NotFound)` when no rolling stock with `rolling_stock_id` exists.
-    pub fn update_rolling_stock_dcc(
-        &mut self,
-        rolling_stock_id: &RollingStockId,
-        patch: RollingStockDccPatch,
-    ) -> Result<(), DomainError> {
-        let rs = self
-            .rolling_stocks
-            .iter_mut()
-            .find(|rs| rs.id_as_ref() == rolling_stock_id)
-            .ok_or_else(|| DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "RollingStock".to_string(),
-                identifier: rolling_stock_id.to_string(),
-            })?;
-
-        let changed = rs.apply_dcc(patch);
-
-        let ev = RailwayModelEvent::RollingStockUpdated {
-            event_id: Uuid::new_v4(),
-            railway_model_id: self.id.clone(),
-            rolling_stock_id: rolling_stock_id.clone(),
-            timestamp: chrono::Utc::now().naive_utc(),
-            changed,
-        };
-        self.push_event(ev);
+            rolling_stock,
+        });
         Ok(())
     }
 
@@ -452,23 +235,20 @@ impl RailwayModel {
         self.push_event(ev);
     }
 
-    /// Emit RollingStockAdded event for a new rolling stock. Returns the generated id.
-    pub fn add_rolling_stock(&mut self, params: RollingStockParams) -> RollingStockId {
-        let rs_id = RollingStockId::from_uuid(&Uuid::new_v4());
-        let ev = RailwayModelEvent::RollingStockAdded {
-            event_id: uuid::Uuid::new_v4(),
+    /// Add a rolling stock and emit a `RollingStockAdded` event.
+    pub fn add_rolling_stock(&mut self, rolling_stock: RollingStock) {
+        self.rolling_stocks.push(rolling_stock.clone());
+        self.push_event(RailwayModelEvent::RollingStockAdded {
+            event_id: Uuid::new_v4(),
             railway_model_id: self.id.clone(),
             timestamp: chrono::Utc::now().naive_utc(),
-            rolling_stock_id: rs_id.clone(),
-            rolling_stock_params: params,
-        };
-        self.push_event(ev);
-        rs_id
+            rolling_stock,
+        });
     }
 
     /// Emit RollingStockRemoved event and remove from in-memory collection if present.
     pub fn remove_rolling_stock(&mut self, id: &RollingStockId) {
-        self.rolling_stocks.retain(|rs| rs.id_as_ref() != id);
+        self.rolling_stocks.retain(|rs| rs.id != *id);
         let ev = RailwayModelEvent::RollingStockRemoved {
             event_id: uuid::Uuid::new_v4(),
             railway_model_id: self.id.clone(),
@@ -482,11 +262,8 @@ impl RailwayModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::category::LocomotiveType;
-    use crate::catalog::domain::railway_model::rolling_stock::RollingStockSpecPatch;
-    use crate::catalog::domain::railway_model::{
-        Category, Epoch, PowerMethod, ProductCode, RollingStock,
-    };
+    use crate::catalog::domain::prototype::Prototype;
+    use crate::catalog::domain::railway_model::RollingStockCategory;
     use pretty_assertions::assert_eq;
 
     fn make_test_model() -> RailwayModel {
@@ -518,24 +295,12 @@ mod tests {
         }
     }
 
-    fn make_test_locomotive(id: RollingStockId) -> RollingStock {
-        let railway = RailwayCompanyId::try_from("trn:railway-company:fs").unwrap();
-        RollingStock::Locomotive {
-            id,
-            railway_id: railway,
-            livery: None,
-            length_over_buffer: None,
-            technical_specifications: None,
-            friendly_name: None,
-            series_code: "SC-1".to_string(),
-            road_number: Some("100".to_string()),
-            series: None,
-            depot: None,
-            locomotive_type: LocomotiveType::ElectricLocomotive,
-            dcc_interface: None,
-            control: None,
-            is_dummy: false,
-        }
+    fn make_test_locomotive() -> RollingStock {
+        RollingStock::new(&Prototype::for_test(
+            "fs-e656",
+            RollingStockCategory::Locomotive,
+            "E.656",
+        ))
     }
 
     // --- T005: US1 tests (update_description, update_details) ---
@@ -582,49 +347,61 @@ mod tests {
         }
     }
 
-    // --- T013: US2 tests (update_rolling_stock_identification) ---
-
     #[test]
-    fn update_rolling_stock_identification_emits_event() {
+    fn update_rolling_stock_emits_event_with_the_new_values() {
         let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
+        let locomotive = make_test_locomotive();
+        let id = locomotive.id.clone();
+        model.rolling_stocks.push(locomotive);
 
-        let result = model.update_rolling_stock_identification(
-            &rs_id,
-            "SC-NEW".to_string(),
-            Some("456".to_string()),
-            None,
-            None,
-        );
-        assert!(result.is_ok());
-        let events = model.pull_events();
-        assert_eq!(events.len(), 1);
-        match &events[0] {
-            RailwayModelEvent::RollingStockUpdated {
-                changed,
-                rolling_stock_id,
-                ..
-            } => {
-                assert_eq!(*rolling_stock_id, rs_id);
-                assert_eq!(changed["series_code"], "SC-NEW");
-                assert_eq!(changed["road_number"], "456");
+        model
+            .update_rolling_stock(&id, |rolling_stock| {
+                rolling_stock.set_identification(Some("456".to_string()), None);
+                Ok(())
+            })
+            .expect("rolling stock exists");
+
+        assert_eq!(model.rolling_stocks[0].road_number.as_deref(), Some("456"));
+        match model.pull_events().as_slice() {
+            [RailwayModelEvent::RollingStockUpdated { rolling_stock, .. }] => {
+                assert_eq!(*rolling_stock, model.rolling_stocks[0]);
             }
-            _ => panic!("expected RollingStockUpdated"),
+            events => panic!("expected RollingStockUpdated, got {events:?}"),
         }
     }
 
     #[test]
-    fn update_rolling_stock_identification_empty_series_code_returns_error() {
+    fn a_failed_update_leaves_the_rolling_stock_as_it_was() {
         let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
+        let locomotive = make_test_locomotive();
+        model.rolling_stocks.push(locomotive.clone());
 
-        let result =
-            model.update_rolling_stock_identification(&rs_id, "".to_string(), None, None, None);
-        assert!(result.is_err());
+        let result = model.update_rolling_stock(&locomotive.id, |rolling_stock| {
+            rolling_stock.road_number = Some("456".to_string());
+            Err(DomainError::validation("no"))
+        });
+
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        assert_eq!(model.rolling_stocks, vec![locomotive]);
+        assert!(model.pull_events().is_empty());
+    }
+
+    #[test]
+    fn update_of_a_missing_rolling_stock_returns_not_found() {
+        let missing = make_test_locomotive().id;
+        let result = make_test_model().update_rolling_stock(&missing, |_| Ok(()));
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+    }
+
+    #[test]
+    fn add_rolling_stock_emits_event() {
+        let mut model = make_test_model();
+        model.add_rolling_stock(make_test_locomotive());
+        assert_eq!(model.rolling_stocks.len(), 1);
+        assert!(matches!(
+            model.pull_events().as_slice(),
+            [RailwayModelEvent::RollingStockAdded { .. }]
+        ));
     }
 
     // --- T022: US3 tests (update_scale, update_epoch) ---
@@ -655,151 +432,5 @@ mod tests {
             }
             _ => panic!("expected RailwayModelUpdated"),
         }
-    }
-
-    // --- T022: US3 tests (update_rolling_stock_railway_company) ---
-
-    #[test]
-    fn update_rolling_stock_railway_company_emits_event() {
-        let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
-
-        let new_company = RailwayCompanyId::try_from("trn:railway-company:sncf").unwrap();
-        let result = model.update_rolling_stock_railway_company(&rs_id, new_company);
-        assert!(result.is_ok());
-        let events = model.pull_events();
-        assert_eq!(events.len(), 1);
-        match &events[0] {
-            RailwayModelEvent::RollingStockUpdated {
-                changed,
-                rolling_stock_id,
-                ..
-            } => {
-                assert_eq!(*rolling_stock_id, rs_id);
-                assert_eq!(changed["railway_company_id"], "trn:railway-company:sncf");
-            }
-            _ => panic!("expected RollingStockUpdated"),
-        }
-    }
-
-    #[test]
-    fn update_rolling_stock_railway_company_not_found_returns_error() {
-        let mut model = make_test_model();
-        let missing_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let company = RailwayCompanyId::try_from("trn:railway-company:db").unwrap();
-        let result = model.update_rolling_stock_railway_company(&missing_id, company);
-        assert!(matches!(result, Err(DomainError::NotFound { .. })));
-    }
-
-    // --- T034: US4 tests (update_rolling_stock_specifications) ---
-
-    #[test]
-    fn update_rolling_stock_specifications_emits_event() {
-        let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
-
-        let spec = RollingStockSpecPatch {
-            series_code: "SC-FULL".to_string(),
-            road_number: Some("999".to_string()),
-            livery: None,
-            depot: None,
-            series: None,
-            friendly_name: None,
-            flywheel_fitted: None,
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: None,
-        };
-
-        let result = model.update_rolling_stock_specifications(&rs_id, spec);
-        assert!(result.is_ok());
-        let events = model.pull_events();
-        assert_eq!(events.len(), 1);
-        match &events[0] {
-            RailwayModelEvent::RollingStockUpdated { changed, .. } => {
-                assert_eq!(changed["series_code"], "SC-FULL");
-                assert_eq!(changed["road_number"], "999");
-            }
-            _ => panic!("expected RollingStockUpdated"),
-        }
-    }
-
-    #[test]
-    fn update_rolling_stock_specifications_empty_series_code_returns_error() {
-        let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
-
-        let spec = RollingStockSpecPatch {
-            series_code: "".to_string(),
-            road_number: None,
-            livery: None,
-            depot: None,
-            series: None,
-            friendly_name: None,
-            flywheel_fitted: None,
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: None,
-        };
-
-        let result = model.update_rolling_stock_specifications(&rs_id, spec);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn update_rolling_stock_specifications_all_optional_none_is_valid() {
-        let mut model = make_test_model();
-        let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
-        let loco = make_test_locomotive(rs_id.clone());
-        model.rolling_stocks.push(loco);
-
-        let spec = RollingStockSpecPatch {
-            series_code: "SC-VALID".to_string(),
-            road_number: None,
-            livery: None,
-            depot: None,
-            series: None,
-            friendly_name: None,
-            flywheel_fitted: None,
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: None,
-        };
-
-        let result = model.update_rolling_stock_specifications(&rs_id, spec);
-        assert!(result.is_ok());
     }
 }

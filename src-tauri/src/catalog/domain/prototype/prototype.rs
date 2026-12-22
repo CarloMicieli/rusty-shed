@@ -1,47 +1,152 @@
-//! `Prototype` domain aggregate — a real-world rolling stock class or series.
-
-use crate::catalog::domain::prototype::prototype_id::PrototypeId;
-use crate::catalog::domain::prototype::specification::Specification;
+use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
+use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockType, ServiceLevel};
+use crate::core::domain::LocalizedText;
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::identifiers::Identifier;
 use serde::{Deserialize, Serialize};
 
-/// A real-world rolling stock class or series that serves as the master
-/// catalog entry for train formation elements.
+/// A real vehicle: a class of a railway company, like the E.656, or a sub-series of it.
 ///
-/// `Prototype` captures the physical and operational characteristics of a
-/// particular rolling-stock class (e.g. the FS E.656 locomotive group or the
-/// UIC-Z1 Gran Comfort coaches). Formation builder slots reference a
-/// `Prototype` to describe the vehicle that the slot represents.
-///
-/// The optional `friendly_name` carries a well-known nickname for the class
-/// (e.g. `"Caimano"` for the E.646 or `"Tartaruga"` for the E.444), separate
-/// from the official `series_code`.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+/// Rolling stocks and formation elements refer to it instead of repeating its data. The type
+/// and the service level are the usual ones, and a rolling stock may differ from them.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prototype {
-    /// Unique TRN identifier.  Format: `trn:prototype:<railway>-<series-slug>`.
     pub id: PrototypeId,
-
-    /// The railway company that operated this prototype.
     pub railway_company_id: RailwayCompanyId,
-
-    /// Official series or class designation (e.g. `"E.656"`, `"nB"`, `"E.404"`).
+    pub category: RollingStockCategory,
+    /// The class, e.g. `E.646`. It is the same in every language.
     pub series_code: String,
-
-    /// Well-known popular nickname for the class (e.g. `"Caimano"`, `"Tartaruga"`).
-    pub friendly_name: Option<String>,
-
-    /// Whether this is a display-only model with no working motor.
-    pub default_is_dummy: bool,
-
-    /// Whether a traction motor is built in.
+    /// The sub-series, in a language neutral form, e.g. `1` or `PROTO`.
+    pub variant_code: Option<String>,
+    pub rolling_stock_type: Option<RollingStockType>,
+    pub service_level: Option<ServiceLevel>,
+    /// Number of vehicles of a multiple unit.
+    pub elements_count: Option<i64>,
+    pub is_permanently_coupled: Option<bool>,
     pub is_motorized: bool,
-
-    /// `true` for user-created custom prototypes.
+    pub default_is_dummy: bool,
+    /// `false` for the prototypes the application comes with.
     pub is_custom: bool,
+    pub texts: PrototypeTexts,
+}
 
-    /// Type-specific technical attributes.
-    pub specification: Specification,
+/// The texts of a prototype that depend on the language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PrototypeTexts {
+    /// The name of the sub-series, e.g. "First series".
+    pub series_label: LocalizedText,
+    /// The nickname of the class, e.g. "Caimano".
+    pub friendly_name: LocalizedText,
+    pub notes: LocalizedText,
+}
 
-    /// Optional free-form notes.
-    pub notes: Option<String>,
+impl Prototype {
+    /// Builds the identifier out of company, class and sub-series.
+    pub fn id_for(
+        railway_company_id: &RailwayCompanyId,
+        series_code: &str,
+        variant_code: Option<&str>,
+    ) -> PrototypeId {
+        let company = railway_company_id.slug();
+        let name = match variant_code {
+            Some(variant) => format!("{company} {series_code} {variant}"),
+            None => format!("{company} {series_code}"),
+        };
+        PrototypeId::new_from_parts(&[name.as_str()])
+    }
+
+    /// Checks the invariants, after cleaning up the texts.
+    pub fn validated(mut self) -> Result<Self, DomainError> {
+        self.series_code = self.series_code.trim().to_string();
+        if self.series_code.is_empty() {
+            return Err(DomainError::validation("series_code must not be empty"));
+        }
+        self.variant_code = self
+            .variant_code
+            .map(|code| code.trim().to_string())
+            .filter(|code| !code.is_empty());
+        if let Some(value) = self.rolling_stock_type
+            && value.category() != self.category
+        {
+            return Err(DomainError::validation(format!(
+                "'{value}' is not a type of {}",
+                self.category
+            )));
+        }
+        if self.elements_count.is_some_and(|count| count < 1) {
+            return Err(DomainError::validation("elements_count must be positive"));
+        }
+        self.texts = PrototypeTexts {
+            series_label: self.texts.series_label.trimmed(),
+            friendly_name: self.texts.friendly_name.trimmed(),
+            notes: self.texts.notes.trimmed(),
+        };
+        Ok(self)
+    }
+}
+
+/// A prototype to use in tests.
+#[cfg(test)]
+impl Prototype {
+    pub fn for_test(id: &str, category: RollingStockCategory, series_code: &str) -> Self {
+        Self {
+            id: PrototypeId::new_from_parts(&[id]),
+            railway_company_id: RailwayCompanyId::new_from_parts(&["fs"]),
+            category,
+            series_code: series_code.to_string(),
+            variant_code: None,
+            rolling_stock_type: None,
+            service_level: None,
+            elements_count: None,
+            is_permanently_coupled: None,
+            is_motorized: false,
+            default_is_dummy: false,
+            is_custom: false,
+            texts: PrototypeTexts::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::domain::railway_model::LocomotiveType;
+
+    #[test]
+    fn identifier_comes_from_company_class_and_sub_series() {
+        let fs = RailwayCompanyId::new_from_parts(&["fs"]);
+        assert_eq!(
+            Prototype::id_for(&fs, "E.646", Some("1")).as_ref(),
+            "trn:prototype:fs-e646-1"
+        );
+        assert_eq!(
+            Prototype::id_for(&fs, "Tipo 1959", None).as_ref(),
+            "trn:prototype:fs-tipo-1959"
+        );
+    }
+
+    #[test]
+    fn a_type_of_another_category_is_refused() {
+        let mut prototype = Prototype::for_test("x", RollingStockCategory::Railcar, "ALn 668");
+        prototype.rolling_stock_type = Some(RollingStockType::Locomotive(
+            LocomotiveType::DieselLocomotive,
+        ));
+        assert!(prototype.validated().is_err());
+    }
+
+    #[test]
+    fn a_blank_class_is_refused_and_a_blank_sub_series_is_dropped() {
+        assert!(
+            Prototype::for_test("x", RollingStockCategory::Railcar, "  ")
+                .validated()
+                .is_err()
+        );
+        let mut prototype = Prototype::for_test("x", RollingStockCategory::Railcar, " ALn 668 ");
+        prototype.variant_code = Some(" ".to_string());
+        let prototype = prototype.validated().expect("valid");
+        assert_eq!(prototype.series_code, "ALn 668");
+        assert_eq!(prototype.variant_code, None);
+    }
 }

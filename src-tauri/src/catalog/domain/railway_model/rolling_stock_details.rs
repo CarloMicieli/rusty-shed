@@ -3,11 +3,7 @@ use crate::catalog::domain::railway_model::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Characteristics of a rolling stock beyond the ones needed to identify it.
-///
-/// They are all optional. The ones that make no sense for the category of the
-/// rolling stock, such as the service level of a locomotive, are ignored when
-/// it is saved.
+/// The characteristics of a rolling stock, as the online catalogue describes them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RollingStockDetails {

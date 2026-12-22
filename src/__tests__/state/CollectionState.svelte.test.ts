@@ -502,7 +502,7 @@ describe('CollectionState', () => {
 
       expect(result).toBe(true);
       expect(mockToaster.success).toHaveBeenCalledWith('Model added', { duration: 3000 });
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
 
     it('returns false when Tauri command fails', async () => {
@@ -661,7 +661,7 @@ describe('CollectionState', () => {
 
       expect(result).toBe(true);
       expect(mockInvoke).toHaveBeenCalledWith('receive_preorder', expect.anything());
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
 
     it('returns false when Tauri command fails', async () => {
@@ -726,7 +726,7 @@ describe('CollectionState', () => {
         })
       );
       expect(mockToaster.success).toHaveBeenCalledWith('Item removed from collection');
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', {});
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
   });
 

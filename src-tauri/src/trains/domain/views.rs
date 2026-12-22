@@ -1,3 +1,5 @@
+use crate::catalog::domain::prototype::PrototypeView;
+
 /// Post-write response for `create_train_formation` and `update_train_formation`.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 pub struct TrainFormationView {
@@ -74,49 +76,6 @@ pub struct AssignedVehicleView {
     pub series_code: Option<String>,
     pub road_number: Option<String>,
     pub livery: Option<String>,
-}
-
-/// Prototype in search results and formation element views.
-///
-/// Uses a flat layout with a `specification_type` discriminator and nullable
-/// per-specification fields so that TypeScript consumers can switch on
-/// `specification_type` at runtime without requiring discriminated-union
-/// deserialization.
-#[derive(Debug, Clone, serde::Serialize, specta::Type)]
-pub struct PrototypeView {
-    pub id: String,
-    pub railway_company_id: String,
-    pub company_name: String,
-    pub series_code: String,
-    pub friendly_name: Option<String>,
-    pub is_motorized: bool,
-    pub default_is_dummy: bool,
-    pub is_custom: bool,
-    /// Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-    /// `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-    pub specification_type: String,
-    // Locomotive-specific (non-null when specification_type = "LOCOMOTIVE")
-    pub locomotive_type: Option<String>,
-    pub locomotive_series: Option<String>,
-    // PassengerCar-specific (non-null when specification_type = "PASSENGER_CAR")
-    pub service_level: Option<String>,
-    pub passenger_car_type: Option<String>,
-    // FreightCar-specific (non-null when specification_type = "FREIGHT_CAR")
-    pub freight_car_type: Option<String>,
-    // Railcar-specific (non-null when specification_type = "RAILCAR")
-    pub railcar_type: Option<String>,
-    // ElectricMultipleUnit-specific (non-null when specification_type = "ELECTRIC_MULTIPLE_UNIT")
-    pub electric_multiple_unit_type: Option<String>,
-    pub elements_count: Option<i64>,
-    pub is_permanently_coupled: Option<bool>,
-}
-
-/// Prototypes grouped by railway company (for the search drawer).
-#[derive(Debug, Clone, serde::Serialize, specta::Type)]
-pub struct PrototypeGroupView {
-    pub railway_company_id: String,
-    pub company_name: String,
-    pub prototypes: Vec<PrototypeView>,
 }
 
 /// A formation category (seeded or custom).

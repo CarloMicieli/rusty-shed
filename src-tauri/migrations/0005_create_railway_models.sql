@@ -37,25 +37,19 @@ CREATE TABLE railway_model_translations
     FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE CASCADE
 );
 
+-- What a model adds to its prototype. The company, the class, the category and the usual type
+-- come from the prototype: read them from the view rolling_stock_details.
 CREATE TABLE rolling_stocks
 (
     id                                  TEXT PRIMARY KEY,
     railway_model_id                    TEXT    NOT NULL,
-    category                            TEXT    NOT NULL,
-    railway_company_id                  TEXT    NOT NULL,
-    series_code                         TEXT    NOT NULL,
-    prototype_id                        TEXT,
-    series                              TEXT,
+    prototype_id                        TEXT    NOT NULL,
+    livery_id                           TEXT,
+    type_override                       TEXT, -- NULL unless it differs from the prototype
+    service_level_override              TEXT, -- NULL unless it differs from the prototype
     road_number                         TEXT,
-    friendly_name                       TEXT,
+    friendly_name                       TEXT, -- the nickname of this very vehicle, like "Pirata"
     depot                               TEXT,
-    livery                              TEXT,
-    electric_multiple_unit_type         TEXT,
-    freight_car_type                    TEXT,
-    locomotive_type                     TEXT,
-    passenger_car_type                  TEXT,
-    railcar_type                        TEXT,
-    service_level                       TEXT,
     length_inches                       REAL,
     length_millimeters                  REAL,
     technical_minimum_radius_mm         REAL,
@@ -71,14 +65,14 @@ CREATE TABLE rolling_stocks
     dcc_interface                       TEXT,
     control                             TEXT,
     is_dummy                            INTEGER NOT NULL DEFAULT 0 CHECK (is_dummy IN (0, 1)),
-    FOREIGN KEY (prototype_id) REFERENCES prototypes (id) ON DELETE SET NULL,
-    FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE RESTRICT,
-    FOREIGN KEY (railway_company_id) REFERENCES railway_companies (id) ON DELETE RESTRICT
+    FOREIGN KEY (prototype_id) REFERENCES prototypes (id) ON DELETE RESTRICT,
+    FOREIGN KEY (livery_id) REFERENCES liveries (id) ON DELETE RESTRICT,
+    FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE RESTRICT
 );
 
 CREATE INDEX idx_rolling_stocks_railway_model_id ON rolling_stocks (railway_model_id);
-CREATE INDEX idx_rolling_stocks_railway_company_id ON rolling_stocks (railway_company_id);
 CREATE INDEX idx_rolling_stocks_prototype_id ON rolling_stocks (prototype_id);
+CREATE INDEX idx_rolling_stocks_livery_id ON rolling_stocks (livery_id);
 CREATE INDEX idx_rolling_stocks_road_number ON rolling_stocks (road_number);
 
 -- Kept in sync by the application whenever a model is saved
@@ -88,6 +82,6 @@ CREATE VIRTUAL TABLE railway_model_search_idx USING fts5 (
     description,
     details,
     manufacturer_name,
-    rolling_stocks_text, -- road numbers, series codes, liveries and depots
+    rolling_stocks_text, -- road numbers, classes, nicknames, liveries and depots
     tokenize = 'unicode61'
 );

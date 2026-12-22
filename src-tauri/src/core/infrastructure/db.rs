@@ -81,6 +81,7 @@ impl Database {
         seeder::seed_sellers(pool).await?;
         seeder::seed_train_categories(pool).await?;
         seeder::seed_prototypes(pool).await?;
+        seeder::seed_liveries(pool).await?;
         seeder::seed_coupler_types(pool).await?;
         Ok(())
     }
@@ -142,8 +143,8 @@ mod tests {
     #[sqlx::test]
     async fn test_fk_constraint_behavior(pool: sqlx::SqlitePool) {
         let insert_cmd = r#"
-        INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id, series_code) 
-        VALUES ('id1', 'non_existent_model_id', 'LOCOMOTIVE', 'non_existent_company_id', 'series');"#;
+        INSERT INTO rolling_stocks (id, railway_model_id, prototype_id)
+        VALUES ('id1', 'non_existent_model_id', 'non_existent_prototype_id');"#;
 
         let result = sqlx::query(insert_cmd).execute(&pool).await;
 
@@ -309,7 +310,8 @@ mod tests {
              INSERT INTO railway_companies (id, name) VALUES ('fs', 'FS');
              INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category, availability_status)
              VALUES ('m1', 'roco', '1', 'DC', 'H0M', 'IV', 'LOCOMOTIVE', NULL), ('m2', 'roco', '2', 'dc', 'SCALE1', 'IV', 'TRAIN_SETS', 'SOON');
-             INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id, series_code) VALUES ('r1', 'm1', 'LOCOMOTIVES', 'fs', 'E 656');
+             INSERT INTO prototypes (id, railway_company_id, series_code, specification_type) VALUES ('e656', 'fs', 'E.656', 'LOCOMOTIVE');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id) VALUES ('r1', 'm1', 'e656');
              INSERT INTO collections (id, name, total_value_amount) VALUES ('c', 'C', 999);
              INSERT INTO collection_items (id, collection_id, railway_model_id, added_date, notes) VALUES ('i1', 'c', 'm1', '2026-01-01', 'Nice'), ('i2', 'c', 'm2', '2026-01-01', NULL), ('i3', 'c', 'm2', '2026-01-01', NULL);
              INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date, buyer_id, purchased_price_amount, purchased_price_currency)
@@ -333,7 +335,10 @@ mod tests {
                 "SELECT id || scale || category || COALESCE(availability_status, '-') || power_method FROM railway_models",
                 vec!["m1H0mLOCOMOTIVES-DC", "m21TRAIN_SETS-DC"],
             ),
-            ("SELECT category FROM rolling_stocks", vec!["LOCOMOTIVE"]),
+            (
+                "SELECT id || prototype_id FROM rolling_stocks",
+                vec!["r1e656"],
+            ),
             (
                 "SELECT id || purchase_type || COALESCE(buyer_id, '-') FROM purchase_infos",
                 vec!["p1PURCHASED-", "p2PREORDERshop", "p3PURCHASED-"],

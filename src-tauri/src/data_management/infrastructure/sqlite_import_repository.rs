@@ -10,9 +10,9 @@ use crate::data_management::infrastructure::DuplicateChecker;
 use crate::data_management::infrastructure::import_issues::IssueLog;
 use crate::data_management::infrastructure::local_ids::{LocalizedData, use_local_ids};
 use crate::data_management::infrastructure::schema_mapper::{
-    model_category_to_rolling_stock_category, schema_box_condition_to_db, schema_category_to_db,
-    schema_maintenance_type_to_db, schema_manufacturer_status_to_db, schema_model_condition_to_db,
-    schema_power_method_to_db, schema_purchase_condition_to_db, schema_purchase_type_to_db,
+    schema_box_condition_to_db, schema_category_to_db, schema_maintenance_type_to_db,
+    schema_manufacturer_status_to_db, schema_model_condition_to_db, schema_power_method_to_db,
+    schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
 use crate::media::domain::{ImageFormat, ModelImagePath};
@@ -42,6 +42,7 @@ struct NewIdSets {
     formation_category_ids: HashSet<String>,
     train_formation_ids: HashSet<String>,
     prototype_ids: HashSet<String>,
+    livery_ids: HashSet<String>,
     wishlist_ids: HashSet<String>,
     decoder_ids: HashSet<String>,
     digital_roster_ids: HashSet<String>,
@@ -206,6 +207,7 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
             .cloned()
             .collect(),
         prototype_ids: duplicates.prototype_dupes.new_ids.iter().cloned().collect(),
+        livery_ids: duplicates.livery_dupes.new_ids.iter().cloned().collect(),
         wishlist_ids: duplicates.wishlist_dupes.new_ids.iter().cloned().collect(),
         decoder_ids: duplicates.decoder_dupes.new_ids.iter().cloned().collect(),
         digital_roster_ids: duplicates
@@ -225,13 +227,12 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
 
 fn synthesize_rolling_stock_id(
     model_id: &str,
-    railway_company_id: &str,
-    series_code: &str,
+    prototype_id: &str,
     road_number: Option<&str>,
     index: usize,
 ) -> String {
     format!(
-        "rs::{model_id}::{railway_company_id}::{series_code}::{}::{index}",
+        "rs::{model_id}::{prototype_id}::{}::{index}",
         road_number.unwrap_or_default()
     )
 }
@@ -280,15 +281,13 @@ impl SqliteImportRepository {
     async fn insert_rolling_stocks_for_model(
         tx: &mut Transaction<'_, Sqlite>,
         model: &RailwayModelRecord,
-        rolling_stock_category: &str,
         log: &mut IssueLog,
     ) -> Result<(), DataManagementError> {
         for (index, rs) in model.rolling_stocks.iter().enumerate() {
             let rs_id = rs.id.clone().unwrap_or_else(|| {
                 synthesize_rolling_stock_id(
                     &model.id,
-                    &rs.railway_company_id,
-                    &rs.series_code,
+                    &rs.prototype_id,
                     rs.road_number.as_deref(),
                     index,
                 )
@@ -308,41 +307,38 @@ impl SqliteImportRepository {
                 continue;
             }
 
+            let series_code: Option<String> =
+                sqlx::query_scalar("SELECT series_code FROM prototypes WHERE id = ?")
+                    .bind(&rs.prototype_id)
+                    .fetch_optional(&mut **tx)
+                    .await
+                    .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
             let label = format!(
                 "{}: {} {}",
                 log.model(&model.id),
-                rs.series_code,
+                series_code.as_ref().unwrap_or(&rs.prototype_id),
                 rs.road_number.as_deref().unwrap_or_default()
             );
             let result = sqlx::query(
                 "INSERT INTO rolling_stocks \
-                 (id, railway_model_id, category, railway_company_id, series_code, \
-                  series, road_number, friendly_name, depot, livery, \
-                  electric_multiple_unit_type, freight_car_type, locomotive_type, \
-                  passenger_car_type, railcar_type, service_level, length_inches, \
+                 (id, railway_model_id, prototype_id, livery_id, type_override, \
+                  service_level_override, road_number, friendly_name, depot, length_inches, \
                   length_millimeters, technical_minimum_radius_mm, technical_coupling_socket, \
                   technical_coupling_close_couplers, technical_coupling_digital_shunting, \
                   technical_flywheel_fitted, technical_body_shell, technical_chassis, \
                   technical_interior_lights, technical_lights, technical_sprung_buffers, \
                   dcc_interface, control, is_dummy) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&rs_id)
             .bind(&model.id)
-            .bind(rolling_stock_category)
-            .bind(&rs.railway_company_id)
-            .bind(&rs.series_code)
-            .bind(&rs.series)
+            .bind(&rs.prototype_id)
+            .bind(&rs.livery_id)
+            .bind(&rs.type_override)
+            .bind(&rs.service_level_override)
             .bind(&rs.road_number)
             .bind(&rs.friendly_name)
             .bind(&rs.depot)
-            .bind(&rs.livery)
-            .bind(&rs.electric_multiple_unit_type)
-            .bind(&rs.freight_car_type)
-            .bind(&rs.locomotive_type)
-            .bind(&rs.passenger_car_type)
-            .bind(&rs.railcar_type)
-            .bind(&rs.service_level)
             .bind(rs.length_inches)
             .bind(rs.length_millimeters)
             .bind(rs.technical_minimum_radius_mm)
@@ -919,8 +915,7 @@ impl SqliteImportRepository {
                 }
             }
 
-            let rolling_stock_category = model_category_to_rolling_stock_category(category);
-            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category, log).await?;
+            Self::insert_rolling_stocks_for_model(tx, model, log).await?;
         }
 
         for model_id in &duplicates.railway_model_dupes.new_ids {
@@ -972,14 +967,7 @@ impl SqliteImportRepository {
             .iter()
             .filter(|m| confirmed_duplicate_ids.contains(&m.id))
         {
-            let label = log.model(&model.id);
-            let category = schema_category_to_db(&model.category);
-            let Some(category) = log.known(ImportRecordType::RailwayModels, &label, category)
-            else {
-                continue;
-            };
-            let rolling_stock_category = model_category_to_rolling_stock_category(category);
-            Self::insert_rolling_stocks_for_model(tx, model, rolling_stock_category, log).await?;
+            Self::insert_rolling_stocks_for_model(tx, model, log).await?;
         }
 
         Ok(())
@@ -1520,37 +1508,113 @@ impl SqliteImportRepository {
             let label = prototype.series_code.clone();
             let result = sqlx::query(
                 "INSERT INTO prototypes \
-                 (id, railway_company_id, series_code, friendly_name, \
-                  specification_type, \
-                  locomotive_type, locomotive_series, \
+                 (id, railway_company_id, series_code, variant_code, \
+                  specification_type, locomotive_type, \
                   service_level, passenger_car_type, \
                   freight_car_type, railcar_type, \
                   electric_multiple_unit_type, elements_count, is_permanently_coupled, \
-                  is_motorized, is_custom) \
+                  is_motorized, default_is_dummy, is_custom) \
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&prototype.id)
             .bind(&prototype.railway_company_id)
             .bind(&prototype.series_code)
-            .bind(&prototype.friendly_name)
+            .bind(&prototype.variant_code)
             .bind(&prototype.specification_type)
             .bind(&prototype.locomotive_type)
-            .bind(&prototype.locomotive_series)
             .bind(&prototype.service_level)
             .bind(&prototype.passenger_car_type)
             .bind(&prototype.freight_car_type)
             .bind(&prototype.railcar_type)
             .bind(&prototype.electric_multiple_unit_type)
             .bind(prototype.elements_count)
-            .bind(prototype.is_permanently_coupled.map(i64::from))
-            .bind(prototype.is_motorized as i64)
-            .bind(prototype.is_custom as i64)
+            .bind(prototype.is_permanently_coupled)
+            .bind(prototype.is_motorized)
+            .bind(prototype.default_is_dummy)
+            .bind(prototype.is_custom)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::Prototypes, &label, result)? {
                 continue;
             }
             added += 1;
+
+            for language in LocalizedTextRecord::LANGUAGES {
+                let texts = [
+                    &prototype.series_label,
+                    &prototype.friendly_name,
+                    &prototype.notes,
+                ]
+                .map(|text| text.as_ref().and_then(|text| text.get(language)));
+                if texts.iter().all(Option::is_none) {
+                    continue;
+                }
+                let [series_label, friendly_name, notes] = texts;
+                let result = sqlx::query(
+                    "INSERT INTO prototype_translations \
+                     (prototype_id, language_code, series_label, friendly_name, notes) \
+                     VALUES (?, ?, ?, ?, ?)",
+                )
+                .bind(&prototype.id)
+                .bind(language.to_string())
+                .bind(series_label)
+                .bind(friendly_name)
+                .bind(notes)
+                .execute(&mut **tx)
+                .await;
+                let label = format!("{label} ({language})");
+                log.saved(ImportRecordType::Prototypes, &label, result)?;
+            }
+        }
+
+        Ok(added)
+    }
+
+    async fn persist_liveries(
+        tx: &mut Transaction<'_, Sqlite>,
+        data: &DataContainerDto,
+        new_ids: &NewIdSets,
+        log: &mut IssueLog,
+    ) -> Result<u32, DataManagementError> {
+        let mut added = 0u32;
+
+        for livery in data
+            .liveries
+            .iter()
+            .filter(|livery| new_ids.livery_ids.contains(&livery.id))
+        {
+            let label = livery.name.any().unwrap_or(&livery.code).to_string();
+            let result = sqlx::query(
+                "INSERT INTO liveries (id, railway_company_id, code, is_custom) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(&livery.id)
+            .bind(&livery.railway_company_id)
+            .bind(&livery.code)
+            .bind(livery.is_custom)
+            .execute(&mut **tx)
+            .await;
+            if !log.saved(ImportRecordType::Liveries, &label, result)? {
+                continue;
+            }
+            added += 1;
+
+            for language in LocalizedTextRecord::LANGUAGES {
+                let Some(name) = livery.name.get(language) else {
+                    continue;
+                };
+                let result = sqlx::query(
+                    "INSERT INTO livery_translations (livery_id, language_code, name) \
+                     VALUES (?, ?, ?)",
+                )
+                .bind(&livery.id)
+                .bind(language.to_string())
+                .bind(name)
+                .execute(&mut **tx)
+                .await;
+                let label = format!("{label} ({language})");
+                log.saved(ImportRecordType::Liveries, &label, result)?;
+            }
         }
 
         Ok(added)
@@ -1797,6 +1861,23 @@ impl SqliteImportRepository {
             added,
         );
 
+        // The rolling stocks refer to them
+        let added = Self::persist_prototypes(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.prototypes,
+            ImportRecordType::Prototypes,
+            data.prototypes.len(),
+            added,
+        );
+
+        let added = Self::persist_liveries(tx, data, new_ids, &mut acc.log).await?;
+        acc.record(
+            |counts| &mut counts.liveries,
+            ImportRecordType::Liveries,
+            data.liveries.len(),
+            added,
+        );
+
         let added =
             Self::persist_railway_models(tx, data, new_ids, duplicates, &mut acc.log).await?;
         acc.record(
@@ -1926,14 +2007,6 @@ impl SqliteImportRepository {
             added,
         );
 
-        let added = Self::persist_prototypes(tx, data, new_ids, &mut acc.log).await?;
-        acc.record(
-            |counts| &mut counts.prototypes,
-            ImportRecordType::Prototypes,
-            data.prototypes.len(),
-            added,
-        );
-
         let added = Self::persist_train_formations(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.train_formations,
@@ -2055,6 +2128,7 @@ impl ImportRepository for SqliteImportRepository {
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
+            livery_dupes,
             wishlist_dupes,
             decoder_dupes,
             digital_roster_dupes,
@@ -2075,6 +2149,7 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_formation_categories(&data.formation_categories),
             checker.check_train_formations(&data.train_formations),
             checker.check_prototypes(&data.prototypes),
+            checker.check_liveries(&data.liveries),
             checker.check_wishlists(&data.wishlists),
             checker.check_decoders(&data.decoders),
             checker.check_digital_roster(&data.digital_rolling_stocks),
@@ -2101,6 +2176,7 @@ impl ImportRepository for SqliteImportRepository {
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
+            livery_dupes,
             wishlist_dupes,
             decoder_dupes,
             digital_roster_dupes,
@@ -2217,15 +2293,23 @@ mod tests {
         .execute(pool)
         .await
         .expect("railway model seed should succeed");
+
+        sqlx::query(
+            "INSERT INTO prototypes (id, railway_company_id, series_code, specification_type) \
+             VALUES ('trn:prototype:test:e464', 'trn:railway-company:test', 'E464', 'LOCOMOTIVE')",
+        )
+        .execute(pool)
+        .await
+        .expect("prototype seed should succeed");
     }
 
     #[test]
     fn synthesize_rolling_stock_id_includes_optional_road_number() {
-        let with_road = synthesize_rolling_stock_id("m1", "rc1", "s1", Some("r1"), 3);
-        let without_road = synthesize_rolling_stock_id("m1", "rc1", "s1", None, 3);
+        let with_road = synthesize_rolling_stock_id("m1", "p1", Some("r1"), 3);
+        let without_road = synthesize_rolling_stock_id("m1", "p1", None, 3);
 
-        assert_eq!(with_road, "rs::m1::rc1::s1::r1::3");
-        assert_eq!(without_road, "rs::m1::rc1::s1::::3");
+        assert_eq!(with_road, "rs::m1::p1::r1::3");
+        assert_eq!(without_road, "rs::m1::p1::::3");
     }
 
     #[test]
@@ -2240,6 +2324,7 @@ mod tests {
         duplicates.formation_category_dupes.new_ids = vec!["fc1".to_string()];
         duplicates.train_formation_dupes.new_ids = vec!["tf1".to_string()];
         duplicates.prototype_dupes.new_ids = vec!["p1".to_string()];
+        duplicates.livery_dupes.new_ids = vec!["l1".to_string()];
         duplicates.wishlist_dupes.new_ids = vec!["w1".to_string()];
         duplicates.decoder_dupes.new_ids = vec!["d1".to_string()];
         duplicates.digital_roster_dupes.new_ids = vec!["dr1".to_string()];
@@ -2255,6 +2340,7 @@ mod tests {
         assert!(sets.formation_category_ids.contains("fc1"));
         assert!(sets.train_formation_ids.contains("tf1"));
         assert!(sets.prototype_ids.contains("p1"));
+        assert!(sets.livery_ids.contains("l1"));
         assert!(sets.wishlist_ids.contains("w1"));
         assert!(sets.decoder_ids.contains("d1"));
         assert!(sets.digital_roster_ids.contains("dr1"));
@@ -2560,34 +2646,11 @@ mod tests {
             image: None,
             rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:dup:001".to_string()),
-                railway_company_id: "trn:railway-company:test".to_string(),
-                series_code: "E464".to_string(),
+                prototype_id: "trn:prototype:test:e464".to_string(),
                 road_number: Some("001".to_string()),
-                livery: None,
                 friendly_name: Some("Duplicate-path stock".to_string()),
-                series: None,
-                depot: None,
-                electric_multiple_unit_type: None,
-                freight_car_type: None,
-                locomotive_type: Some("ELECTRIC".to_string()),
-                passenger_car_type: None,
-                railcar_type: None,
-                service_level: None,
                 is_dummy: Some(false),
-                length_inches: None,
-                length_millimeters: None,
-                technical_minimum_radius_mm: None,
-                technical_coupling_socket: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                dcc_interface: None,
-                control: None,
+                ..Default::default()
             }],
         });
 
@@ -2799,34 +2862,16 @@ mod tests {
             image: None,
             rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:e2e:001".to_string()),
-                railway_company_id: "trn:railway-company:e2e".to_string(),
-                series_code: "E.652".to_string(),
+                prototype_id: "trn:prototype:e2e:001".to_string(),
+                livery_id: Some("trn:livery:e2e:001".to_string()),
                 road_number: Some("001".to_string()),
-                livery: None,
                 friendly_name: Some("Main locomotive".to_string()),
-                series: None,
-                depot: None,
-                electric_multiple_unit_type: None,
-                freight_car_type: None,
-                locomotive_type: Some("ELECTRIC".to_string()),
-                passenger_car_type: None,
-                railcar_type: None,
-                service_level: None,
                 is_dummy: Some(false),
                 length_inches: Some(10.5),
                 length_millimeters: Some(267.0),
                 technical_minimum_radius_mm: Some(420.0),
-                technical_coupling_socket: None,
-                technical_coupling_close_couplers: None,
-                technical_coupling_digital_shunting: None,
-                technical_flywheel_fitted: None,
-                technical_body_shell: None,
-                technical_chassis: None,
-                technical_interior_lights: None,
-                technical_lights: None,
-                technical_sprung_buffers: None,
-                dcc_interface: None,
                 control: Some("DCC_READY".to_string()),
+                ..Default::default()
             }],
         });
 
@@ -2947,18 +2992,25 @@ mod tests {
                 id: "trn:prototype:e2e:001".to_string(),
                 railway_company_id: "trn:railway-company:e2e".to_string(),
                 series_code: "E652".to_string(),
-                friendly_name: Some("Prototype locomotive".to_string()),
+                friendly_name: Some(LocalizedTextRecord {
+                    en: Some("Prototype locomotive".to_string()),
+                    ..Default::default()
+                }),
                 specification_type: "LOCOMOTIVE".to_string(),
-                locomotive_type: Some("ELECTRIC".to_string()),
-                locomotive_series: Some("E652".to_string()),
-                service_level: Some("INTERCITY".to_string()),
-                passenger_car_type: None,
-                freight_car_type: None,
-                railcar_type: None,
-                electric_multiple_unit_type: None,
-                elements_count: None,
-                is_permanently_coupled: None,
+                locomotive_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                 is_motorized: true,
+                is_custom: true,
+                ..Default::default()
+            });
+        data.liveries
+            .push(crate::data_management::domain::LiveryRecord {
+                id: "trn:livery:e2e:001".to_string(),
+                railway_company_id: "trn:railway-company:e2e".to_string(),
+                code: "XMPR".to_string(),
+                name: LocalizedTextRecord {
+                    it: Some("XMPR".to_string()),
+                    ..Default::default()
+                },
                 is_custom: true,
             });
 
@@ -3032,6 +3084,7 @@ mod tests {
             vec!["trn:formation-category:e2e".to_string()];
         duplicates.train_formation_dupes.new_ids = vec!["trn:formation:e2e:001".to_string()];
         duplicates.prototype_dupes.new_ids = vec!["trn:prototype:e2e:001".to_string()];
+        duplicates.livery_dupes.new_ids = vec!["trn:livery:e2e:001".to_string()];
         duplicates.wishlist_dupes.new_ids = vec!["trn:wishlist:e2e:001".to_string()];
         duplicates.decoder_dupes.new_ids = vec!["trn:decoder:e2e:001".to_string()];
         duplicates.digital_roster_dupes.new_ids =
@@ -3057,6 +3110,7 @@ mod tests {
         assert_eq!(result.added.maintenance_cards, 1);
         assert_eq!(result.added.formation_categories, 1);
         assert_eq!(result.added.prototypes, 1);
+        assert_eq!(result.added.liveries, 1);
         assert_eq!(result.added.train_formations, 1);
         assert_eq!(result.added.wishlists, 1);
         assert_eq!(result.added.decoders, 1);

@@ -6,9 +6,9 @@ trn:decoder:esu:58928,esu,58928,Sound,Dcc,NEXT_18
 trn:decoder:esu:59020,esu,59020,Plain,Dcc,NEM_652
 trn:decoder:esu:59029,esu,59029,Plain,Dcc,MTC_21
 trn:decoder:esu:59110,esu,59110,Function,Dcc,NEM_652
-trn:decoder:esu:59210,esu,59210,Function,Dcc/Mm/Sx,NEM_652
-trn:decoder:esu:59212,esu,59212,Function,Dcc/Mm/Sx,PLUX_22
-trn:decoder:esu:59219,esu,59219,Function,Dcc/Mm/Sx,MTC_21
+trn:decoder:esu:59210,esu,59210,Function,Dcc,NEM_652
+trn:decoder:esu:59212,esu,59212,Function,Dcc,PLUX_22
+trn:decoder:esu:59219,esu,59219,Function,Dcc,MTC_21
 trn:decoder:esu:59220,esu,59220,Function,Dcc,NEM_652
 trn:decoder:esu:59610,esu,59610,Plain,Dcc,NEM_652
 trn:decoder:esu:59612,esu,59612,Plain,Dcc,PLUX_22

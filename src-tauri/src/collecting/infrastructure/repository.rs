@@ -551,7 +551,7 @@ impl CollectionUowExt for SqliteUnitOfWork {
 #[async_trait::async_trait]
 impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
     /// Executes the SQLite-specific logic to fetch a collection.
-    async fn find_view(&mut self) -> Result<CollectionView, DomainError> {
+    async fn find_view(&mut self, lang: Language) -> Result<CollectionView, DomainError> {
         // For simplicity and matching the use case "get collection", we assume a single user collection for now
         // or getting the first one found. If none exists, we might need to return a default or error.
         // For this iteration, let's try to fetch the first collection.
@@ -571,6 +571,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         let owned_rolling_stock_rows = database::get_owned_rolling_stocks_including_removed(
             &mut *self.executor,
             &collection_row.id,
+            lang,
         )
         .await?;
         let owned_rolling_stocks_map: HashMap<CollectionItemId, Vec<OwnedRollingStockRow>> =
@@ -688,7 +689,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
 
     /// Finds a compact depot view suitable for the UI by assembling owned
     /// rolling stocks and related model metadata.
-    async fn find_depot_view(&mut self) -> Result<DepotView, DomainError> {
+    async fn find_depot_view(&mut self, lang: Language) -> Result<DepotView, DomainError> {
         let collection_id = CollectionId::default();
 
         let collection_row = database::get_collection(&mut *self.executor, &collection_id).await?;
@@ -705,7 +706,8 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         };
 
         let owned_rolling_stock_rows =
-            database::get_owned_rolling_stocks(&mut *self.executor, &collection_row.id).await?;
+            database::get_owned_rolling_stocks(&mut *self.executor, &collection_row.id, lang)
+                .await?;
         let owned_rolling_stocks_map: HashMap<CollectionItemId, Vec<OwnedRollingStockRow>> =
             owned_rolling_stock_rows
                 .into_iter()
@@ -840,6 +842,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         let owned_rolling_stock_rows = database::get_owned_rolling_stocks_including_removed(
             &mut *self.executor,
             &collection_row.id,
+            Language::English,
         )
         .await?;
         let owned_rolling_stocks_map: HashMap<CollectionItemId, Vec<OwnedRollingStockRow>> =
@@ -1195,11 +1198,10 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_company::RailwayCompanyId;
+    use crate::catalog::domain::prototype::Prototype;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
-        Category, LocomotiveType, PowerMethod, ProductCode, RailwayModel, RollingStock,
-        RollingStockCategory,
+        Category, PowerMethod, ProductCode, RailwayModel, RollingStock, RollingStockCategory,
     };
     use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
     use crate::catalog::domain::scale::Scale;
@@ -1220,7 +1222,7 @@ mod tests {
 
         let collection = unit_of_work
             .collections_repository()
-            .find_view()
+            .find_view(Language::Italian)
             .await
             .expect("should get collection");
 
@@ -1242,7 +1244,7 @@ mod tests {
 
         let collection = unit_of_work
             .collections_repository()
-            .find_view()
+            .find_view(Language::Italian)
             .await
             .expect("should get collection");
 
@@ -1414,6 +1416,12 @@ mod tests {
                 .expect("valid rolling stock id");
         let seller = SellerId::try_from("trn:seller:model-train-shop").ok();
 
+        let mut rolling_stock = RollingStock::new(&Prototype::for_test(
+            "e444",
+            RollingStockCategory::Locomotive,
+            "E.444",
+        ));
+        rolling_stock.id = rolling_stock_id.clone();
         let railway_model = RailwayModel {
             id: railway_model_id.clone(),
             manufacturer_id: ManufacturerId::from_string_unchecked(
@@ -1431,22 +1439,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
-            rolling_stocks: vec![RollingStock::Locomotive {
-                id: rolling_stock_id.clone(),
-                railway_id: RailwayCompanyId::from_string_unchecked("RY-ACME".to_string()),
-                livery: None,
-                length_over_buffer: None,
-                technical_specifications: None,
-                friendly_name: None,
-                series_code: "".to_string(),
-                road_number: None,
-                series: None,
-                depot: None,
-                locomotive_type: LocomotiveType::ElectricLocomotive,
-                dcc_interface: None,
-                control: None,
-                is_dummy: false,
-            }],
+            rolling_stocks: vec![rolling_stock.clone()],
             pending_events: Vec::new(),
         };
 
@@ -1490,7 +1483,7 @@ mod tests {
             .id
             .to_string();
 
-        let ors = database::get_owned_rolling_stock(&mut conn2, owned_id)
+        let ors = database::get_owned_rolling_stock(&mut conn2, owned_id, Language::Italian)
             .await
             .expect("query owned rolling stock");
         assert!(ors.is_some());
@@ -1526,6 +1519,12 @@ mod tests {
                 .expect("valid rolling stock id");
         let seller = SellerId::try_from("trn:seller:model-train-shop").ok();
 
+        let mut rolling_stock = RollingStock::new(&Prototype::for_test(
+            "e444",
+            RollingStockCategory::Locomotive,
+            "E.444",
+        ));
+        rolling_stock.id = rolling_stock_id.clone();
         let railway_model = RailwayModel {
             id: railway_model_id.clone(),
             manufacturer_id: ManufacturerId::from_string_unchecked(
@@ -1543,22 +1542,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
-            rolling_stocks: vec![RollingStock::Locomotive {
-                id: rolling_stock_id.clone(),
-                railway_id: RailwayCompanyId::from_string_unchecked("RY-ACME".to_string()),
-                livery: None,
-                length_over_buffer: None,
-                technical_specifications: None,
-                friendly_name: None,
-                series_code: "".to_string(),
-                road_number: None,
-                series: None,
-                depot: None,
-                locomotive_type: LocomotiveType::ElectricLocomotive,
-                dcc_interface: None,
-                control: None,
-                is_dummy: false,
-            }],
+            rolling_stocks: vec![rolling_stock.clone()],
             pending_events: Vec::new(),
         };
 
@@ -1588,7 +1572,7 @@ mod tests {
         // Now remove the item
         let mut uow2 = SqliteUnitOfWork::new(&conn).await.expect("uow2");
         let mut repo = uow2.collections_repository();
-        let view = repo.find_view().await.expect("find view");
+        let view = repo.find_view(Language::Italian).await.expect("find view");
 
         // Build domain collection from view (reuse logic similar to use-case)
         let mut collection2 = Collection {
@@ -1675,7 +1659,7 @@ mod tests {
 
         let depot = unit_of_work
             .collections_repository()
-            .find_depot_view()
+            .find_depot_view(Language::Italian)
             .await
             .expect("should get depot view");
 
@@ -1701,7 +1685,7 @@ mod tests {
             .await
             .expect("should create unit of work")
             .collections_repository()
-            .find_depot_view()
+            .find_depot_view(Language::Italian)
             .await
             .expect("should get depot view")
     }
@@ -2272,7 +2256,7 @@ mod tests {
         // Trigger collection creation by calling find_view (auto-creates default)
         let _ = uow
             .collections_repository()
-            .find_view()
+            .find_view(Language::Italian)
             .await
             .expect("find_view");
 

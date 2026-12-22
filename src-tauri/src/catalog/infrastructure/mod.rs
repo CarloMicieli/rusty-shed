@@ -1,7 +1,10 @@
 pub mod catalogue;
 pub mod coupler;
 pub mod entities;
+mod livery;
 pub mod manufacturer;
 pub mod mappers;
+pub mod prototype;
 pub mod railway_company;
 mod railway_model;
+mod reindex;

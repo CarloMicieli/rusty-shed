@@ -186,11 +186,11 @@ pub async fn find_all_digital_rolling_stocks_view(
             d.protocol AS decoder_protocol,
             d.decoder_interface,
             m.name AS manufacturer_name,
-            rs.category,
+            rsd.category,
             rs.road_number,
-            rs.series_code,
+            rsd.series_code,
             t.description,
-            rc.name AS railway_company_name,
+            rsd.railway_company_name,
             rm.scale,
             rm.power_method,
             ci.id AS collection_item_id,
@@ -199,7 +199,8 @@ pub async fn find_all_digital_rolling_stocks_view(
         JOIN decoders d ON ors.installed_decoder_id = d.id
         LEFT JOIN manufacturers m ON d.manufacturer_id = m.id
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
-        LEFT JOIN railway_companies rc ON rs.railway_company_id = rc.id
+        LEFT JOIN rolling_stock_details rsd
+               ON rsd.rolling_stock_id = ors.rolling_stock_id AND rsd.language_code = 'en'
         JOIN collection_items ci ON ors.collection_item_id = ci.id
         LEFT JOIN railway_models rm ON ci.railway_model_id = rm.id
         LEFT JOIN railway_model_translations t
@@ -305,10 +306,10 @@ pub async fn find_installable_rolling_stocks(
         r#"
         SELECT
             ors.id AS owned_rolling_stock_id,
-            rs.category,
+            rsd.category,
             rs.road_number,
-            rs.series_code,
-            rc.name AS railway_company_name,
+            rsd.series_code,
+            rsd.railway_company_name,
             CASE
                 WHEN ors.dcc_address IS NOT NULL AND d.decoder_type != 'FUNCTION' THEN 1
                 ELSE 0
@@ -320,7 +321,8 @@ pub async fn find_installable_rolling_stocks(
             ci.railway_model_id
         FROM owned_rolling_stocks ors
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
-        LEFT JOIN railway_companies rc ON rs.railway_company_id = rc.id
+        LEFT JOIN rolling_stock_details rsd
+               ON rsd.rolling_stock_id = ors.rolling_stock_id AND rsd.language_code = 'en'
         LEFT JOIN decoders d ON ors.installed_decoder_id = d.id
         JOIN collection_items ci ON ors.collection_item_id = ci.id
         LEFT JOIN railway_model_translations t

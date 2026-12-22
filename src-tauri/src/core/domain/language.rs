@@ -18,6 +18,11 @@ pub enum Language {
     French,
 }
 
+impl Language {
+    /// Every language the application is translated into.
+    pub const ALL: [Self; 4] = [Self::English, Self::Italian, Self::German, Self::French];
+}
+
 impl fmt::Display for Language {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

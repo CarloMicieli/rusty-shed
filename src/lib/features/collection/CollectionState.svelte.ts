@@ -1,3 +1,4 @@
+import { getLocale } from '$lib/paraglide/runtime.js';
 import { setContext, getContext } from 'svelte';
 import { toaster } from '$lib/toaster';
 import * as m from '$lib/paraglide/messages.js';
@@ -61,6 +62,8 @@ function toastError(id: string, message?: string) {
  */
 export class CollectionState {
   #collection = $state<CollectionView | null>(null);
+  /** The language of the liveries and series in the collection; null when it is out of date */
+  #language: string | null = null;
   #filters = $state<FilterState>({
     query: '',
     scale: null,
@@ -246,15 +249,22 @@ export class CollectionState {
   }
 
   fetchCollection = async (_query?: string) => {
-    if (this.#collection !== null) return; // cache hit — avoid redundant IPC on back-navigation
+    // Cache hit — avoid redundant IPC on back-navigation
+    if (this.#collection !== null && this.#language === getLocale()) return;
     await this.forceRefresh();
+  };
+
+  /** Makes the next fetch load the collection again */
+  invalidate = () => {
+    this.#language = null;
   };
 
   forceRefresh = async () => {
     this.#isLoading = true;
+    const lang = getLocale();
 
     try {
-      const result = await safeInvoke<CollectionView>('get_collection');
+      const result = await safeInvoke<CollectionView>('get_collection', { lang });
 
       if (!result.ok) {
         console.error('Failed to fetch collection:', result.error);
@@ -263,6 +273,7 @@ export class CollectionState {
       }
 
       this.#collection = result.data;
+      this.#language = lang;
     } finally {
       this.#isLoading = false;
     }

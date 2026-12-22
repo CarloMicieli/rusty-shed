@@ -2,6 +2,8 @@
   import type { RailwayModel } from '$lib/types/railway-model';
   import type { RollingStockId } from '$lib/bindings';
   import { commands } from '$lib/bindings';
+  import { onMount } from 'svelte';
+  import { prototypeLibrary } from '$lib/features/prototypes';
   import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
   import * as m from '$lib/paraglide/messages';
   import RollingStockSingleUnit from './components/RollingStockSingleUnit.svelte';
@@ -38,6 +40,11 @@
         }
       }
     }
+  });
+
+  onMount(() => {
+    // The liveries to choose from
+    if (editable) void prototypeLibrary.load();
   });
 
   let localRollingStockOverride = $state<NonNullable<RailwayModel['rolling_stock']> | null>(null);
@@ -181,9 +188,7 @@
         onSaveSpec={(field, value) => rs.saveSpec(unit.id, field, value)}
         onSaveBoolSpec={(field, value) => rs.saveBoolSpec(unit.id, field, value)}
         onSaveLength={(value) => rs.saveLength(unit.id, value)}
-        onSaveCategory={(category) => rs.saveCategory(unit.id, category)}
-        onSaveSubcategory={(subcategory) => rs.saveSubcategory(unit.id, subcategory)}
-        onSaveServiceLevel={(sl) => rs.saveServiceLevel(unit.id, sl)}
+        onSavePrototypeChanges={(changes) => rs.savePrototypeChanges(unit.id, changes)}
         onDelete={deleteRollingStock}
         deletePending={deletingUnitId === unit.id}
         onSpecsSaved={async () => {
@@ -208,9 +213,7 @@
         onSaveSpec={(unitId, field, value) => rs.saveSpec(unitId, field, value)}
         onSaveBoolSpec={(unitId, field, value) => rs.saveBoolSpec(unitId, field, value)}
         onSaveLength={(unitId, value) => rs.saveLength(unitId, value)}
-        onSaveCategory={(unitId, category) => rs.saveCategory(unitId, category)}
-        onSaveSubcategory={(unitId, subcategory) => rs.saveSubcategory(unitId, subcategory)}
-        onSaveServiceLevel={(unitId, sl) => rs.saveServiceLevel(unitId, sl)}
+        onSavePrototypeChanges={(unitId, changes) => rs.savePrototypeChanges(unitId, changes)}
         onDelete={deleteRollingStock}
         deletePendingId={deletingUnitId}
         onSpecsSaved={async (unitId) => {

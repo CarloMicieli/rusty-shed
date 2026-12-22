@@ -68,9 +68,7 @@ mod tests {
         let mut model: RailwayModel = Faker.fake();
         model.id = railway_model_id.clone();
         let mut rolling_stock: RollingStock = Faker.fake();
-        if let RollingStock::Locomotive { id, .. } = &mut rolling_stock {
-            *id = rolling_stock_id.clone();
-        }
+        rolling_stock.id = rolling_stock_id.clone();
         model.rolling_stocks = vec![rolling_stock];
 
         let mut repo = MockRailwayModelRepository::new();

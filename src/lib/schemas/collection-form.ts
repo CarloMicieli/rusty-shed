@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import * as m from '$lib/paraglide/messages.js';
-import type { CatalogueExtras } from '$lib/features/collection/types/AddModelFormTypes';
-import type { RollingStockDetails_Serialize } from '$lib/bindings';
+import type {
+  CatalogueExtras,
+  NewPrototype
+} from '$lib/features/collection/types/AddModelFormTypes';
+import type { RollingStockCategory, RollingStockDetails_Serialize } from '$lib/bindings';
 import {
   currencySchema,
   purchaseConditionSchema,
   modelConditionSchema,
   boxConditionSchema
 } from './common';
+import { serviceLevelSchema } from './railway-model';
 
 // ---------------------------------------------------------------------------
 // Helper: nullable field that is required on submit.
@@ -26,16 +30,29 @@ const nullableRequired = (message: string) =>
 export const rollingStockEntrySchema = z
   .object({
     uid: z.string(),
-    railwayCompanyId: nullableRequired(m.add_model_validation_rs_company()),
-    seriesCode: z.string().min(1, m.add_model_validation_rs_series()),
-    category: nullableRequired(m.add_model_validation_rs_category()),
+    prototypeId: z.string().nullable().default(null),
+    newPrototype: z.custom<NewPrototype>().nullable().default(null),
+    category: z.custom<RollingStockCategory>().nullable().default(null),
+    liveryId: z.string().nullable().default(null),
+    newLivery: z.string().nullable().default(null),
+    type: z.string().default(''),
+    serviceLevel: z.union([serviceLevelSchema, z.literal('')]).default(''),
+    friendlyName: z.string().default(''),
     roadNumber: z.string().default(''),
-    subcategory: z.string().nullable().default(null),
     // Passed through as received: the backend checks it when saving
     details: z.custom<RollingStockDetails_Serialize>().nullable().default(null)
   })
-  .refine((entry) => entry.category !== 'LOCOMOTIVE' || !!entry.subcategory, {
-    path: ['subcategory'],
+  .refine((entry) => !!entry.prototypeId || !!entry.newPrototype, {
+    path: ['prototypeId'],
+    message: m.prototypes_validation_required()
+  })
+  // A prototype of the library has them already
+  .refine((entry) => !!entry.prototypeId || !entry.newPrototype || !!entry.category, {
+    path: ['category'],
+    message: m.add_model_validation_rs_category()
+  })
+  .refine((entry) => !!entry.prototypeId || entry.category !== 'LOCOMOTIVE' || !!entry.type, {
+    path: ['type'],
     message: m.add_model_validation_rs_locomotive_type()
   });
 

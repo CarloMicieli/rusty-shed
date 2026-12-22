@@ -120,17 +120,45 @@ mod roundtrip {
         .expect("seed translation it");
 
         sqlx::query(
+            "INSERT INTO prototypes \
+             (id, railway_company_id, series_code, specification_type, \
+              locomotive_type, is_motorized, is_custom) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind("proto-test-001")
+        .bind("trn:railway-company:test-railway")
+        .bind("BR 101")
+        .bind("LOCOMOTIVE")
+        .bind("ELECTRIC_LOCOMOTIVE")
+        .bind(1_i64)
+        .bind(1_i64)
+        .execute(pool)
+        .await
+        .expect("seed prototype");
+
+        sqlx::raw_sql(
+            "INSERT INTO prototype_translations (prototype_id, language_code, series_label, friendly_name) \
+             VALUES ('proto-test-001', 'de', '1. Serie', 'Zugpferd'); \
+             INSERT INTO liveries (id, railway_company_id, code, is_custom) \
+             VALUES ('livery-test-001', 'trn:railway-company:test-railway', 'VERKEHRSROT', 0); \
+             INSERT INTO livery_translations (livery_id, language_code, name) \
+             VALUES ('livery-test-001', 'de', 'Verkehrsrot'), ('livery-test-001', 'en', 'Traffic red');",
+        )
+        .execute(pool)
+        .await
+        .expect("seed livery and texts");
+
+        sqlx::query(
             "INSERT INTO rolling_stocks \
-               (id, railway_model_id, category, railway_company_id, series_code, \
-                service_level, length_inches, length_millimeters, technical_minimum_radius_mm, \
+               (id, railway_model_id, prototype_id, livery_id, \
+                service_level_override, length_inches, length_millimeters, technical_minimum_radius_mm, \
                 technical_coupling_socket, control, is_dummy) \
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind("trn:rolling-stock:rs-test-001")
         .bind("trn:railway-model:test-manufacturer:test-001")
-        .bind("LOCOMOTIVE")
-        .bind("trn:railway-company:test-railway")
-        .bind("BR 101")
+        .bind("proto-test-001")
+        .bind("livery-test-001")
         .bind("FIRST_SECOND")
         .bind("8.39")
         .bind("213")
@@ -225,23 +253,6 @@ mod roundtrip {
             .execute(pool)
             .await
             .expect("seed formation category");
-
-        sqlx::query(
-            "INSERT INTO prototypes \
-             (id, railway_company_id, series_code, specification_type, \
-              locomotive_type, is_motorized, is_custom) \
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind("proto-test-001")
-        .bind("trn:railway-company:test-railway")
-        .bind("BR 101")
-        .bind("LOCOMOTIVE")
-        .bind("ELECTRIC_LOCOMOTIVE")
-        .bind(1_i64)
-        .bind(1_i64)
-        .execute(pool)
-        .await
-        .expect("seed prototype");
 
         sqlx::query(
             "INSERT INTO train_formations \
@@ -507,13 +518,27 @@ mod roundtrip {
         let rs_count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM rolling_stocks \
              WHERE id = 'trn:rolling-stock:rs-test-001' AND railway_model_id = 'trn:railway-model:test-manufacturer:test-001' \
-             AND service_level = 'FIRST_SECOND' AND CAST(length_millimeters AS REAL) = 213 \
+             AND service_level_override = 'FIRST_SECOND' \
+             AND prototype_id = 'proto-test-001' AND livery_id = 'livery-test-001' AND CAST(length_millimeters AS REAL) = 213 \
                AND technical_coupling_socket = 'NEM_362' AND control = 'DCC_READY'",
         )
         .fetch_one(&import_pool)
         .await
         .unwrap();
         assert_eq!(rs_count, 1, "rolling stock extended fields must roundtrip");
+
+        let texts: (String, String, String) = sqlx::query_as(
+            "SELECT series_label, friendly_name, livery FROM rolling_stock_details \
+             WHERE rolling_stock_id = 'trn:rolling-stock:rs-test-001' AND language_code = 'de'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            texts,
+            ("1. Serie".into(), "Zugpferd".into(), "Verkehrsrot".into()),
+            "prototype and livery texts must roundtrip"
+        );
 
         let ors_count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM owned_rolling_stocks \
@@ -655,7 +680,10 @@ mod roundtrip {
         let linked: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM railway_models m \
              JOIN rolling_stocks r ON r.railway_model_id = m.id \
-             WHERE m.manufacturer_id = 'local-maker' AND r.railway_company_id = 'local-company'",
+             JOIN prototypes p ON p.id = r.prototype_id \
+             JOIN liveries l ON l.id = r.livery_id \
+             WHERE m.manufacturer_id = 'local-maker' AND p.railway_company_id = 'local-company' \
+               AND l.railway_company_id = 'local-company'",
         )
         .fetch_one(&local)
         .await
@@ -679,14 +707,13 @@ mod roundtrip {
             "INSERT INTO railway_models \
              (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
              VALUES ('local:model', 'local-maker', 'TEST-001', 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
-            "INSERT INTO rolling_stocks \
-             (id, railway_model_id, category, railway_company_id, series_code) \
-             VALUES ('local-stock', 'local:model', 'LOCOMOTIVE', 'local-company', 'BR 101')",
             "INSERT INTO prototypes \
              (id, railway_company_id, series_code, specification_type, locomotive_type, \
               is_motorized, is_custom) \
              VALUES ('local-prototype', 'local-company', 'BR 101', 'LOCOMOTIVE', \
                      'ELECTRIC_LOCOMOTIVE', 1, 1)",
+            "INSERT INTO rolling_stocks (id, railway_model_id, prototype_id) \
+             VALUES ('local-stock', 'local:model', 'local-prototype')",
         ] {
             sqlx::query(statement)
                 .execute(&local)
@@ -1683,6 +1710,7 @@ mod roundtrip {
             include_track_inventory: true,
             include_scenery_inventory: true,
             include_publications: true,
+            include_dcc_roster: true,
             ..test_selection()
         };
         let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
@@ -1695,6 +1723,10 @@ mod roundtrip {
             .await
             .unwrap();
         assert_eq!(i64::from(result.added.track_products), products);
+        assert_eq!(
+            count(&import_pool, "decoders").await,
+            count(&pool, "decoders").await
+        );
 
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
@@ -1716,7 +1748,7 @@ mod roundtrip {
             .map(|(index, series)| {
                 serde_json::json!({
                     "id": format!("trn:rolling-stock:{id}-{index}"),
-                    "railwayCompanyId": "trn:railway-company:fs", "seriesCode": series
+                    "prototypeId": format!("trn:prototype:{series}")
                 })
             })
             .collect();
@@ -1741,9 +1773,22 @@ mod roundtrip {
     }
 
     fn archive_data(content: serde_json::Value) -> DataContainerDto {
+        let prototypes = [
+            ("E 656", "LOCOMOTIVE"),
+            ("UIC-Y", "PASSENGER_CAR"),
+            ("DUI 1909", "FREIGHT_CAR"),
+        ]
+        .map(|(series, category)| {
+            serde_json::json!({
+                "id": format!("trn:prototype:{series}"),
+                "railwayCompanyId": "trn:railway-company:fs", "seriesCode": series,
+                "specificationType": category, "isMotorized": false, "isCustom": true
+            })
+        });
         let mut data = serde_json::json!({
             "manufacturers": [{ "id": "trn:manufacturer:acme", "name": "ACME" }],
-            "railwayCompanies": [{ "id": "trn:railway-company:fs", "name": "FS" }]
+            "railwayCompanies": [{ "id": "trn:railway-company:fs", "name": "FS" }],
+            "prototypes": prototypes
         });
         for (key, value) in content.as_object().expect("an object") {
             data[key] = value.clone();
@@ -1756,7 +1801,7 @@ mod roundtrip {
         let repo = SqliteImportRepository::new(pool.clone());
         let manifest = crate::data_management::domain::ManifestDto {
             schema: None,
-            version: "1.0".to_string(),
+            version: "2.0".to_string(),
             exported_at: None,
             source: None,
             data,

@@ -43,22 +43,27 @@ VALUES ( 'trn:railway-model:acme:60100',
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:acme:60100', 'en', 'Locomotiva elettrica E.444.005 Tartaruga');
 
-INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id,
-                            livery, length_millimeters, technical_lights, series_code, road_number,
-                            locomotive_type, dcc_interface, control, is_dummy)
-VALUES ('trn:rolling-stock:70300b1c-b1df-475f-a7be-291e435b1cf8',
-        'trn:railway-model:acme:60100',
-        'LOCOMOTIVE',
-        'trn:railway-company:fs',
-        'Grigio nebbia / Blu orientale',
-        195.0,
-        'White/Red directional',
-        'E.444',
-        'E.444.005',
-        'ELECTRIC_LOCOMOTIVE',
-        'MTC_21',
-        'DCC_READY',
-        0);
+INSERT INTO prototypes (id, railway_company_id, series_code, specification_type, locomotive_type, is_motorized)
+VALUES ('trn:prototype:fs-e444', 'trn:railway-company:fs', 'E.444', 'LOCOMOTIVE', 'ELECTRIC_LOCOMOTIVE', 1);
+
+INSERT INTO prototypes (id, railway_company_id, series_code, specification_type, passenger_car_type, service_level)
+VALUES ('trn:prototype:fs-uic-z1', 'trn:railway-company:fs', 'UIC-Z1', 'PASSENGER_CAR', 'OPEN_COACH', 'FIRST');
+
+INSERT INTO liveries (id, railway_company_id, code)
+VALUES ('trn:livery:fs-grigio-nebbia-blu-orientale', 'trn:railway-company:fs', 'GRIGIO_NEBBIA_BLU_ORIENTALE');
+INSERT INTO livery_translations (livery_id, language_code, name)
+VALUES ('trn:livery:fs-grigio-nebbia-blu-orientale', 'it', 'Grigio nebbia / Blu orientale');
+
+INSERT INTO liveries (id, railway_company_id, code)
+VALUES ('trn:livery:fs-xmpr', 'trn:railway-company:fs', 'XMPR');
+INSERT INTO livery_translations (livery_id, language_code, name)
+VALUES ('trn:livery:fs-xmpr', 'it', 'XMPR');
+
+INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, livery_id, length_millimeters,
+                            technical_lights, road_number, dcc_interface, control, is_dummy)
+VALUES ('trn:rolling-stock:70300b1c-b1df-475f-a7be-291e435b1cf8', 'trn:railway-model:acme:60100', 'trn:prototype:fs-e444',
+        'trn:livery:fs-grigio-nebbia-blu-orientale', 195.0, 'White/Red directional', 'E.444.005',
+        'MTC_21', 'DCC_READY', 0);
 
 -- 2. Insert an FS UIC-Z1 Passenger Coach
 INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category,
@@ -76,18 +81,9 @@ VALUES ('trn:railway-model:rivarossi:hr4315',
 INSERT INTO railway_model_translations (railway_model_id, language_code, description)
 VALUES ('trn:railway-model:rivarossi:hr4315', 'en', 'Carrozza passeggeri UIC-Z1 1a classe');
 
-INSERT INTO rolling_stocks (id, railway_model_id, category, railway_company_id, series_code,
-                            livery, length_millimeters, passenger_car_type, service_level, is_dummy)
-VALUES ('trn:rolling-stock:a709c07f-3458-40f8-8659-0d70250c0b70',
-        'trn:railway-model:rivarossi:hr4315',
-        'PASSENGER_CAR',
-        'trn:railway-company:fs',
-        'UIC-Z1',
-        'XMPR',
-        303.0,
-        'OPEN_COACH',
-        '1',
-        0);
+INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, livery_id, length_millimeters, is_dummy)
+VALUES ('trn:rolling-stock:a709c07f-3458-40f8-8659-0d70250c0b70', 'trn:railway-model:rivarossi:hr4315', 'trn:prototype:fs-uic-z1',
+        'trn:livery:fs-xmpr', 303.0, 0);
 
 
 INSERT INTO collections(id, name, locomotives_count, passenger_cars_count, freight_cars_count, train_sets_count, railcars_count, electric_multiple_units_count, total_value_amount, total_value_currency)

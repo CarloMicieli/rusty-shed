@@ -1,11 +1,12 @@
 import type {
   FormationCategoryView,
   FormationElementView,
-  PrototypeGroupView,
-  PrototypeView,
   TrainFormationDetail,
   TrainFormationSummary
 } from '$lib/bindings';
+import { makePrototype } from '../prototypes/fixtures';
+
+export { makePrototype };
 
 export function makeCategory(
   overrides: Partial<FormationCategoryView> = {}
@@ -14,30 +15,6 @@ export function makeCategory(
     id: 'trn:formation-category:eurocity',
     name: 'EuroCity',
     is_custom: false,
-    ...overrides
-  };
-}
-
-export function makePrototype(overrides: Partial<PrototypeView> = {}): PrototypeView {
-  return {
-    id: 'trn:prototype:sbb-re44-ii',
-    railway_company_id: 'trn:railway-company:sbb-cff-ffs',
-    company_name: 'SBB',
-    series_code: 'Re 4/4 II',
-    friendly_name: null,
-    is_motorized: true,
-    default_is_dummy: false,
-    is_custom: false,
-    specification_type: 'LOCOMOTIVE',
-    locomotive_type: null,
-    locomotive_series: null,
-    service_level: null,
-    passenger_car_type: null,
-    freight_car_type: null,
-    railcar_type: null,
-    electric_multiple_unit_type: null,
-    elements_count: null,
-    is_permanently_coupled: null,
     ...overrides
   };
 }
@@ -55,7 +32,7 @@ export function makeElement(overrides: Partial<FormationElementView> = {}): Form
     stock_not_found: false,
     assigned_vehicle: null,
     traction_override: 0,
-    is_traction_slot: prototype.is_motorized && !prototype.default_is_dummy,
+    is_traction_slot: prototype.isMotorized && !prototype.defaultIsDummy,
     ...overrides
   };
 }
@@ -85,17 +62,6 @@ export function makeSummary(overrides: Partial<TrainFormationSummary> = {}): Tra
     has_traction: true,
     owned_count: 2,
     planned_count: 1,
-    ...overrides
-  };
-}
-
-export function makePrototypeGroup(
-  overrides: Partial<PrototypeGroupView> = {}
-): PrototypeGroupView {
-  return {
-    railway_company_id: 'trn:railway-company:sbb-cff-ffs',
-    company_name: 'SBB',
-    prototypes: [makePrototype()],
     ...overrides
   };
 }

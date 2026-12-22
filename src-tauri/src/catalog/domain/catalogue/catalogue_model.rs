@@ -36,6 +36,7 @@ pub struct CatalogueCompany {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogueRollingStock {
     pub railway_company_id: RailwayCompanyId,
+    /// The class, such as `E.656`; empty when the catalogue does not tell.
     pub series_code: String,
     pub road_number: Option<String>,
     /// `None` when the catalogue does not tell, as for some train sets.

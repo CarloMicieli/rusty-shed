@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::trains::domain::formation::formation_element::FormationElement;
 use crate::trains::domain::{FormationElementView, TrainsUowExt};
@@ -12,6 +13,7 @@ impl AddFormationElementUseCase {
         formation_id: String,
         prototype_id: String,
         owned_rolling_stock_id: Option<String>,
+        lang: Language,
     ) -> Result<FormationElementView, DomainError> {
         let element_id = Uuid::new_v4().to_string();
 
@@ -29,7 +31,7 @@ impl AddFormationElementUseCase {
         };
 
         repo.add_formation_element(&formation_id, element).await?;
-        repo.get_formation_element_view(&element_id).await
+        repo.get_formation_element_view(&element_id, lang).await
     }
 }
 
@@ -37,10 +39,12 @@ impl AddFormationElementUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
+    use crate::catalog::domain::prototype::{Prototype, PrototypeView};
+    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::core::domain::metadata::Metadata;
     use crate::trains::domain::formation::train_formation::TrainFormation;
     use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::{FormationElementView, PrototypeView};
+    use crate::trains::domain::views::FormationElementView;
 
     fn empty_formation(id: &str) -> TrainFormation {
         TrainFormation {
@@ -61,26 +65,12 @@ mod tests {
         FormationElementView {
             id: id.into(),
             position_order: 0,
-            prototype: PrototypeView {
-                id: "pt-1".into(),
-                railway_company_id: "co-1".into(),
-                company_name: "Test Co".into(),
-                series_code: "Re 4/4".into(),
-                friendly_name: None,
-                is_motorized: true,
-                default_is_dummy: false,
-                is_custom: false,
-                specification_type: "LOCOMOTIVE".into(),
-                locomotive_type: Some("ELECTRIC_LOCOMOTIVE".into()),
-                locomotive_series: None,
-                service_level: None,
-                passenger_car_type: None,
-                freight_car_type: None,
-                railcar_type: None,
-                electric_multiple_unit_type: None,
-                elements_count: None,
-                is_permanently_coupled: None,
-            },
+            prototype: PrototypeView::new(
+                Prototype::for_test("e444", RollingStockCategory::Locomotive, "E.444"),
+                "FS".into(),
+                0,
+                Language::English,
+            ),
             owned_rolling_stock_id: None,
             snapshot_series_code: None,
             snapshot_company_name: None,
@@ -105,11 +95,17 @@ mod tests {
             .returning(|_, _| Ok(()));
         repo.expect_get_formation_element_view()
             .times(1)
-            .return_once(|_| Ok(element_view));
+            .return_once(|_, _| Ok(element_view));
 
         let mut uow = MockAppUow::new().with_trains_repo(repo);
-        let result =
-            AddFormationElementUseCase::execute(&mut uow, "f-1".into(), "pt-1".into(), None).await;
+        let result = AddFormationElementUseCase::execute(
+            &mut uow,
+            "f-1".into(),
+            "pt-1".into(),
+            None,
+            Language::English,
+        )
+        .await;
         assert!(result.is_ok(), "{result:?}");
     }
 }

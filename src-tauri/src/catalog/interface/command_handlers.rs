@@ -1,11 +1,10 @@
 use crate::catalog::application::{
-    AddRailwayModel, AddRollingStockToModel, DeleteRollingStock, GetCouplerTypes,
-    GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
+    AddRailwayModel, AddRollingStockToModel, AddRollingStockToModelInput, DeleteRollingStock,
+    GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
     SearchRailwayModels, SetRollingStockCoupler, UpdateRailwayModelClassification,
-    UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRollingStockCategory,
-    UpdateRollingStockDcc, UpdateRollingStockIdentification, UpdateRollingStockRailwayCompany,
-    UpdateRollingStockServiceLevel, UpdateRollingStockSpecifications,
-    UpdateRollingStockSubcategory, UpsertRailwayModelTranslation, parse_add_rolling_stock_args,
+    UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRollingStockDcc,
+    UpdateRollingStockIdentification, UpdateRollingStockPrototype,
+    UpdateRollingStockSpecifications, UpsertRailwayModelTranslation,
 };
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::RailwayModelView;
@@ -15,10 +14,9 @@ use crate::catalog::interface::{
     AddRollingStockResult, AddRollingStockToModelArgs, CreateRailwayModelArgs,
     DeleteRollingStockArgs, SearchRailwayModelsArgs, SetRollingStockCouplerArgs,
     UpdateRailwayModelClassificationArgs, UpdateRailwayModelDeliveryDateArgs,
-    UpdateRailwayModelTextArgs, UpdateRollingStockCategoryArgs, UpdateRollingStockDccArgs,
-    UpdateRollingStockIdentificationArgs, UpdateRollingStockRailwayCompanyArgs,
-    UpdateRollingStockServiceLevelArgs, UpdateRollingStockSpecificationsArgs,
-    UpdateRollingStockSubcategoryArgs, UpsertRailwayModelTranslationArgs,
+    UpdateRailwayModelTextArgs, UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
+    UpdateRollingStockPrototypeArgs, UpdateRollingStockSpecificationsArgs,
+    UpsertRailwayModelTranslationArgs,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::core::domain::Language;
@@ -63,7 +61,7 @@ pub async fn create_railway_model_inner(
     info!("Creating railway model: {:?}", args);
     args.validate().map_err(CommandError::from)?;
     let mut uow = state.unit_of_work().await?;
-    let railway_model_input = args.try_into()?;
+    let railway_model_input = args.into();
     let railway_model_id = AddRailwayModel::execute(&mut uow, railway_model_input).await?;
     uow.commit().await?;
     Ok(railway_model_id)
@@ -183,56 +181,30 @@ pub async fn update_railway_model_delivery_date(
     update_railway_model_delivery_date_inner(&state, args).await
 }
 
-/// Update the railway company of a single rolling stock unit.
-pub async fn update_rolling_stock_railway_company_inner(
+/// Change the prototype and the livery of a rolling stock, and what differs from the prototype.
+pub async fn update_rolling_stock_prototype_inner(
     state: &AppState,
-    args: UpdateRollingStockRailwayCompanyArgs,
+    args: UpdateRollingStockPrototypeArgs,
 ) -> Result<(), CommandError> {
     info!(
-        "Updating railway company for rolling stock {} / {}",
+        "Updating rolling stock prototype for {} / {}",
         args.railway_model_id, args.rolling_stock_id
     );
     args.validate().map_err(CommandError::from)?;
     let mut uow = state.unit_of_work().await?;
-    UpdateRollingStockRailwayCompany::execute(&mut uow, args.into()).await?;
+    UpdateRollingStockPrototype::execute(&mut uow, args.into()).await?;
     uow.commit().await?;
     Ok(())
 }
 
-/// Tauri command to update the railway company of a rolling stock unit.
+/// Tauri command to change the prototype and the livery of a rolling stock.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn update_rolling_stock_railway_company(
+pub async fn update_rolling_stock_prototype(
     state: tauri::State<'_, AppState>,
-    args: UpdateRollingStockRailwayCompanyArgs,
+    args: UpdateRollingStockPrototypeArgs,
 ) -> Result<(), CommandError> {
-    update_rolling_stock_railway_company_inner(&state, args).await
-}
-
-/// Change the category (variant) of a single rolling stock unit.
-pub async fn update_rolling_stock_category_inner(
-    state: &AppState,
-    args: UpdateRollingStockCategoryArgs,
-) -> Result<(), CommandError> {
-    info!(
-        "Updating category for rolling stock {} / {}",
-        args.railway_model_id, args.rolling_stock_id
-    );
-    args.validate().map_err(CommandError::from)?;
-    let mut uow = state.unit_of_work().await?;
-    UpdateRollingStockCategory::execute(&mut uow, args.into()).await?;
-    uow.commit().await?;
-    Ok(())
-}
-
-/// Tauri command to update the category of a rolling stock unit.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn update_rolling_stock_category(
-    state: tauri::State<'_, AppState>,
-    args: UpdateRollingStockCategoryArgs,
-) -> Result<(), CommandError> {
-    update_rolling_stock_category_inner(&state, args).await
+    update_rolling_stock_prototype_inner(&state, args).await
 }
 
 /// Update the control type, DCC interface, and length of a single rolling stock unit.
@@ -366,28 +338,9 @@ pub async fn add_rolling_stock_to_model_inner(
     state: &AppState,
     args: AddRollingStockToModelArgs,
 ) -> Result<AddRollingStockResult, CommandError> {
-    info!(
-        "Adding rolling stock to model {} (category: {})",
-        args.railway_model_id, args.category
-    );
+    info!("Adding rolling stock to model {}", args.railway_model_id);
     args.validate().map_err(CommandError::from)?;
-    let input = parse_add_rolling_stock_args(
-        args.railway_model_id,
-        args.railway_company_id,
-        args.category,
-        args.series_code,
-        args.road_number,
-        args.livery,
-        args.depot,
-        args.control,
-        args.dcc_interface,
-        args.coupling_socket,
-        args.close_couplers,
-        args.sub_type,
-        args.friendly_name,
-        args.prototype_id,
-        args.is_dummy,
-    )?;
+    let input = AddRollingStockToModelInput::from(args);
     let railway_model_id = input.railway_model_id.clone();
     let mut uow = state.unit_of_work().await?;
     let rs_id = AddRollingStockToModel::execute(&mut uow, input).await?;
@@ -442,58 +395,6 @@ pub async fn delete_rolling_stock(
     args: DeleteRollingStockArgs,
 ) -> Result<(), CommandError> {
     delete_rolling_stock_inner(&state, args).await
-}
-
-/// Update the subcategory (type field) of a single rolling stock unit.
-pub async fn update_rolling_stock_subcategory_inner(
-    state: &AppState,
-    args: UpdateRollingStockSubcategoryArgs,
-) -> Result<(), CommandError> {
-    info!(
-        "Updating subcategory for rolling stock {} / {}",
-        args.railway_model_id, args.rolling_stock_id
-    );
-    args.validate().map_err(CommandError::from)?;
-    let mut uow = state.unit_of_work().await?;
-    UpdateRollingStockSubcategory::execute(&mut uow, args.into()).await?;
-    uow.commit().await?;
-    Ok(())
-}
-
-/// Tauri command to update the subcategory of a rolling stock unit.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn update_rolling_stock_subcategory(
-    state: tauri::State<'_, AppState>,
-    args: UpdateRollingStockSubcategoryArgs,
-) -> Result<(), CommandError> {
-    update_rolling_stock_subcategory_inner(&state, args).await
-}
-
-/// Update the service level of a single rolling stock unit.
-pub async fn update_rolling_stock_service_level_inner(
-    state: &AppState,
-    args: UpdateRollingStockServiceLevelArgs,
-) -> Result<(), CommandError> {
-    info!(
-        "Updating service level for rolling stock {} / {}",
-        args.railway_model_id, args.rolling_stock_id
-    );
-    args.validate().map_err(CommandError::from)?;
-    let mut uow = state.unit_of_work().await?;
-    UpdateRollingStockServiceLevel::execute(&mut uow, args.into()).await?;
-    uow.commit().await?;
-    Ok(())
-}
-
-/// Tauri command to update the service level of a rolling stock unit.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn update_rolling_stock_service_level(
-    state: tauri::State<'_, AppState>,
-    args: UpdateRollingStockServiceLevelArgs,
-) -> Result<(), CommandError> {
-    update_rolling_stock_service_level_inner(&state, args).await
 }
 
 /// Return the coupler type catalogue, optionally filtered to a specific coupling socket.
@@ -660,33 +561,6 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn add_rolling_stock_to_model_invalid_railway_model_id_returns_validation_error(
-        pool: SqlitePool,
-    ) {
-        let state = app_state(pool);
-        let args = AddRollingStockToModelArgs {
-            railway_model_id: "not-a-railway-model-id".to_string(),
-            railway_company_id: "trn:railway-company:fs".to_string(),
-            category: "LOCOMOTIVE".to_string(),
-            series_code: "E444".to_string(),
-            road_number: None,
-            livery: None,
-            depot: None,
-            control: None,
-            dcc_interface: None,
-            coupling_socket: None,
-            close_couplers: None,
-            sub_type: None,
-            friendly_name: None,
-            prototype_id: None,
-            is_dummy: None,
-        };
-
-        let result = add_rolling_stock_to_model_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
     async fn update_railway_model_text_missing_model_returns_not_found(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRailwayModelTextArgs {
@@ -708,9 +582,7 @@ mod tests {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
                 .expect("valid railway model id"),
             rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            series_code: "E444".to_string(),
             road_number: Some("001".to_string()),
-            livery: Some("XMPR".to_string()),
             depot: Some("Roma".to_string()),
         };
 
@@ -730,40 +602,6 @@ mod tests {
         };
 
         let result = update_railway_model_classification_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::NotFound { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_railway_company_missing_model_returns_not_found(
-        pool: SqlitePool,
-    ) {
-        let state = app_state(pool);
-        let args = UpdateRollingStockRailwayCompanyArgs {
-            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
-                .expect("valid railway model id"),
-            rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            railway_company_id:
-                crate::catalog::domain::railway_company::RailwayCompanyId::try_from(
-                    "trn:railway-company:fs",
-                )
-                .expect("valid railway company id"),
-        };
-
-        let result = update_rolling_stock_railway_company_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::NotFound { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_category_missing_model_returns_not_found(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = UpdateRollingStockCategoryArgs {
-            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
-                .expect("valid railway model id"),
-            rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            category: crate::catalog::domain::railway_model::RollingStockCategory::Locomotive,
-        };
-
-        let result = update_rolling_stock_category_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::NotFound { .. })));
     }
 
@@ -807,34 +645,6 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_subcategory_missing_model_returns_not_found(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = UpdateRollingStockSubcategoryArgs {
-            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
-                .expect("valid railway model id"),
-            rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            subcategory: "ELECTRIC_LOCOMOTIVE".to_string(),
-        };
-
-        let result = update_rolling_stock_subcategory_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::NotFound { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_service_level_missing_model_returns_not_found(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = UpdateRollingStockServiceLevelArgs {
-            railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
-                .expect("valid railway model id"),
-            rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            service_level: None,
-        };
-
-        let result = update_rolling_stock_service_level_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::NotFound { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
     async fn get_coupler_types_inner_invalid_socket_returns_validation_error(pool: SqlitePool) {
         let state = app_state(pool);
         let result = get_coupler_types_inner(&state, Some("not-a-socket".to_string())).await;
@@ -872,12 +682,8 @@ mod tests {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100")
                 .expect("valid railway model id"),
             rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            series_code: "E444".to_string(),
             road_number: None,
-            livery: None,
             depot: None,
-            series: None,
-            friendly_name: None,
             flywheel_fitted: None,
             body_shell: Some("NotARealBodyShell".to_string()),
             chassis: None,

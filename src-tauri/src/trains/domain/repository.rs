@@ -1,37 +1,12 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::trains::domain::formation::formation_element::FormationElement;
 use crate::trains::domain::formation::train_formation::TrainFormation;
 use crate::trains::domain::views::{
-    FormationCategoryView, FormationElementView, PrototypeGroupView, PrototypeView,
-    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
+    TrainFormationView,
 };
 use async_trait::async_trait;
-
-/// Owned input for creating a new prototype; replaces the lifetime-bound
-/// `SavePrototypeParams<'a>` when crossing the application/infrastructure
-/// boundary.
-#[derive(Debug, Clone)]
-pub struct CreatePrototypeInput {
-    pub id: String,
-    pub railway_company_id: String,
-    pub series_code: String,
-    pub friendly_name: Option<String>,
-    pub is_motorized: bool,
-    pub default_is_dummy: bool,
-    pub notes: Option<String>,
-    /// Specification discriminator: `LOCOMOTIVE` | `PASSENGER_CAR` | `FREIGHT_CAR` |
-    /// `RAILCAR` | `ELECTRIC_MULTIPLE_UNIT`
-    pub specification_type: String,
-    pub locomotive_type: Option<String>,
-    pub locomotive_series: Option<String>,
-    pub service_level: Option<String>,
-    pub passenger_car_type: Option<String>,
-    pub freight_car_type: Option<String>,
-    pub railcar_type: Option<String>,
-    pub electric_multiple_unit_type: Option<String>,
-    pub elements_count: Option<i64>,
-    pub is_permanently_coupled: Option<bool>,
-}
 
 /// Abstract repository for all train-formation persistence operations.
 ///
@@ -56,8 +31,11 @@ pub trait TrainsRepository: Send + Sync {
     async fn get_formation_view(&mut self, id: &str) -> Result<TrainFormationView, DomainError>;
 
     /// Return the full detail view (with elements) for a formation.
-    async fn get_formation_detail(&mut self, id: &str)
-    -> Result<TrainFormationDetail, DomainError>;
+    async fn get_formation_detail(
+        &mut self,
+        id: &str,
+        lang: Language,
+    ) -> Result<TrainFormationDetail, DomainError>;
 
     /// Return summary cards for all formations.
     async fn get_all_formation_summaries(
@@ -90,6 +68,7 @@ pub trait TrainsRepository: Send + Sync {
     async fn get_formation_element_view(
         &mut self,
         element_id: &str,
+        lang: Language,
     ) -> Result<FormationElementView, DomainError>;
 
     /// Assign or unassign an owned rolling-stock model to an element.
@@ -99,6 +78,7 @@ pub trait TrainsRepository: Send + Sync {
         &mut self,
         element_id: &str,
         owned_rolling_stock_id: Option<String>,
+        lang: Language,
     ) -> Result<FormationElementView, DomainError>;
 
     /// Override the traction status of an element.
@@ -108,19 +88,8 @@ pub trait TrainsRepository: Send + Sync {
         &mut self,
         element_id: &str,
         traction_override: i32,
+        lang: Language,
     ) -> Result<FormationElementView, DomainError>;
-
-    /// Search prototypes by an optional free-text query, grouped by company.
-    async fn find_prototypes_by_query(
-        &mut self,
-        query: Option<String>,
-    ) -> Result<Vec<PrototypeGroupView>, DomainError>;
-
-    /// Persist a new custom prototype and return its view.
-    async fn create_prototype(
-        &mut self,
-        input: CreatePrototypeInput,
-    ) -> Result<PrototypeView, DomainError>;
 
     /// Return all formation categories.
     async fn get_all_categories(&mut self) -> Result<Vec<FormationCategoryView>, DomainError>;

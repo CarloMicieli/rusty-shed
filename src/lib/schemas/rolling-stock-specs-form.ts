@@ -1,20 +1,21 @@
 import { z } from 'zod';
+import * as m from '$lib/paraglide/messages.js';
 import {
   featureFlagSchema,
   controlSchema,
   dccInterfaceSchema,
   couplingSocketSchema,
-  bodyShellChassisTypeSchema
+  bodyShellChassisTypeSchema,
+  serviceLevelSchema
 } from './railway-model';
 
 export const rollingStockSpecsSchema = z.object({
-  category: z.string().default(''),
-  railwayCompanyId: z.string().default(''),
-  seriesCode: z.string().min(1, 'Required'),
-  series: z.string().default(''),
-  roadNumber: z.string().default(''),
+  prototypeId: z.string().min(1, m.prototypes_validation_required()),
+  liveryId: z.string().nullable().default(null),
+  type: z.string().default(''),
+  serviceLevel: z.union([serviceLevelSchema, z.literal('')]).default(''),
   friendlyName: z.string().default(''),
-  livery: z.string().default(''),
+  roadNumber: z.string().default(''),
   depot: z.string().default(''),
   flywheelFitted: featureFlagSchema.default('NOT_APPLICABLE'),
   sprungBuffers: featureFlagSchema.default('NOT_APPLICABLE'),

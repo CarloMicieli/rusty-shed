@@ -1,10 +1,11 @@
+use crate::catalog::domain::livery::LiveryId;
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
-    AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, ElectricMultipleUnitType,
-    Epoch, FreightCarType, LengthOverBuffers, LocomotiveType, PassengerCarType, PowerMethod,
-    ProductCode, RailcarType, RailwayModelId, RollingStockId, ServiceLevel,
-    TechnicalSpecifications,
+    AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, LengthOverBuffers,
+    PowerMethod, ProductCode, RailwayModelId, RollingStockCategory, RollingStockId,
+    RollingStockType, ServiceLevel, TechnicalSpecifications,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, metadata::Metadata};
@@ -94,216 +95,51 @@ pub struct RollingStockRailway {
     pub country_code: Option<String>,
 }
 
-/// A UI-focused view of a rolling stock item used by the frontend.
+/// A UI-focused view of a rolling stock, together with its prototype and livery.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum RollingStockView {
-    ElectricMultipleUnit {
-        /// Identifier for this rolling stock instance.
-        id: RollingStockId,
+pub struct RollingStockView {
+    pub id: RollingStockId,
+    pub category: RollingStockCategory,
 
-        /// Railway/company information for this rolling stock (id + display).
-        railway: RollingStockRailway,
+    /// The company of the prototype (id + display).
+    pub railway: RollingStockRailway,
+    pub prototype_id: PrototypeId,
 
-        /// Optional prototype this rolling stock is linked to.
-        prototype_id: Option<String>,
+    /// The class of the prototype, e.g. `E.646`.
+    pub series_code: String,
+    /// The sub-series of the prototype, e.g. "First series".
+    pub series: Option<String>,
 
-        /// Optional livery name or color scheme.
-        livery: Option<String>,
+    pub livery_id: Option<LiveryId>,
+    /// The name of the livery.
+    pub livery: Option<String>,
 
-        /// Optional length over buffers measurement.
-        length_over_buffer: Option<LengthOverBuffers>,
+    /// The type, its own or that of the prototype.
+    pub rolling_stock_type: Option<RollingStockType>,
+    /// The service level, its own or that of the prototype.
+    pub service_level: Option<ServiceLevel>,
+    /// The nickname, its own or that of the prototype.
+    pub friendly_name: Option<String>,
+    /// The values above that do not come from the prototype.
+    pub own_values: OwnValues,
 
-        /// Optional technical specifications summary.
-        technical_specifications: Option<TechnicalSpecifications>,
+    pub road_number: Option<String>,
+    pub depot: Option<String>,
+    pub length_over_buffer: Option<LengthOverBuffers>,
+    pub technical_specifications: Option<TechnicalSpecifications>,
+    pub dcc_interface: Option<DccInterface>,
+    pub control: Option<Control>,
+    pub is_dummy: bool,
+}
 
-        /// Optional friendly/display name for the vehicle.
-        friendly_name: Option<String>,
-
-        /// Series or product code used for this rolling stock instance.
-        series_code: String,
-
-        /// Optional road number assigned to this vehicle.
-        road_number: Option<String>,
-
-        /// Optional series identifier.
-        series: Option<String>,
-
-        /// Optional depot/location assignment.
-        depot: Option<String>,
-
-        /// Specific EMU subtype.
-        electric_multiple_unit_type: ElectricMultipleUnitType,
-
-        /// Optional DCC interface configuration.
-        dcc_interface: Option<DccInterface>,
-
-        /// Optional control type information.
-        control: Option<Control>,
-
-        /// Marker indicating a placeholder/dummy instance.
-        is_dummy: bool,
-    },
-    Locomotive {
-        /// Identifier for this rolling stock instance.
-        id: RollingStockId,
-
-        /// Railway/company information for this rolling stock (id + display).
-        railway: RollingStockRailway,
-
-        /// Optional prototype this rolling stock is linked to.
-        prototype_id: Option<String>,
-
-        /// Optional livery name or color scheme.
-        livery: Option<String>,
-
-        /// Optional length over buffers measurement.
-        length_over_buffer: Option<LengthOverBuffers>,
-
-        /// Optional technical specifications summary.
-        technical_specifications: Option<TechnicalSpecifications>,
-
-        /// Optional friendly/display name for the vehicle.
-        friendly_name: Option<String>,
-
-        /// Series or product code used for this rolling stock instance.
-        series_code: String,
-
-        /// Optional road number assigned to this vehicle.
-        road_number: Option<String>,
-
-        /// Optional series identifier.
-        series: Option<String>,
-
-        /// Optional depot/location assignment.
-        depot: Option<String>,
-
-        /// Specific locomotive subtype.
-        locomotive_type: LocomotiveType,
-
-        /// Optional DCC interface configuration.
-        dcc_interface: Option<DccInterface>,
-
-        /// Optional control type information.
-        control: Option<Control>,
-
-        /// Marker indicating a placeholder/dummy instance.
-        is_dummy: bool,
-    },
-    FreightCar {
-        /// Identifier for this rolling stock instance.
-        id: RollingStockId,
-
-        /// Railway/company information for this rolling stock (id + display).
-        railway: RollingStockRailway,
-
-        /// Optional prototype this rolling stock is linked to.
-        prototype_id: Option<String>,
-
-        /// Optional livery name or color scheme.
-        livery: Option<String>,
-
-        /// Optional length over buffers measurement.
-        length_over_buffer: Option<LengthOverBuffers>,
-
-        /// Optional technical specifications summary.
-        technical_specifications: Option<TechnicalSpecifications>,
-
-        /// Optional friendly/display name for the vehicle.
-        friendly_name: Option<String>,
-
-        /// Series or product code used for this rolling stock instance.
-        series_code: String,
-
-        /// Optional road number assigned to this vehicle.
-        road_number: Option<String>,
-
-        /// Optional freight car type classification.
-        freight_car_type: Option<FreightCarType>,
-    },
-    PassengerCar {
-        /// Identifier for this rolling stock instance.
-        id: RollingStockId,
-
-        /// Railway/company information for this rolling stock (id + display).
-        railway: RollingStockRailway,
-
-        /// Optional prototype this rolling stock is linked to.
-        prototype_id: Option<String>,
-
-        /// Optional livery name or color scheme.
-        livery: Option<String>,
-
-        /// Optional length over buffers measurement.
-        length_over_buffer: Option<LengthOverBuffers>,
-
-        /// Optional technical specifications summary.
-        technical_specifications: Option<TechnicalSpecifications>,
-
-        /// Optional friendly/display name for the vehicle.
-        friendly_name: Option<String>,
-
-        /// Series or product code used for this rolling stock instance.
-        series_code: String,
-
-        /// Optional road number assigned to this vehicle.
-        road_number: Option<String>,
-
-        /// Optional series identifier.
-        series: Option<String>,
-
-        /// Optional passenger car type classification.
-        passenger_car_type: Option<PassengerCarType>,
-
-        /// Optional service level (e.g., first class, standard).
-        service_level: Option<ServiceLevel>,
-    },
-    Railcar {
-        /// Identifier for this rolling stock instance.
-        id: RollingStockId,
-
-        /// Railway/company information for this rolling stock (id + display).
-        railway: RollingStockRailway,
-
-        /// Optional prototype this rolling stock is linked to.
-        prototype_id: Option<String>,
-
-        /// Optional livery name or color scheme.
-        livery: Option<String>,
-
-        /// Optional length over buffers measurement.
-        length_over_buffer: Option<LengthOverBuffers>,
-
-        /// Optional technical specifications summary.
-        technical_specifications: Option<TechnicalSpecifications>,
-
-        /// Optional friendly/display name for the vehicle.
-        friendly_name: Option<String>,
-
-        /// Series or product code used for this rolling stock instance.
-        series_code: String,
-
-        /// Optional road number assigned to this vehicle.
-        road_number: Option<String>,
-
-        /// Optional series identifier.
-        series: Option<String>,
-
-        /// Optional depot/location assignment.
-        depot: Option<String>,
-
-        /// Specific railcar subtype.
-        railcar_type: RailcarType,
-
-        /// Optional DCC interface configuration.
-        dcc_interface: Option<DccInterface>,
-
-        /// Optional control type information.
-        control: Option<Control>,
-
-        /// Marker indicating a placeholder/dummy instance.
-        is_dummy: bool,
-    },
+/// The values of a rolling stock that differ from those of its prototype.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnValues {
+    pub rolling_stock_type: Option<RollingStockType>,
+    pub service_level: Option<ServiceLevel>,
+    pub friendly_name: Option<String>,
 }
 
 #[cfg(test)]

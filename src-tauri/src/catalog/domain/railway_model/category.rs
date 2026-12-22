@@ -402,6 +402,62 @@ pub enum RailcarType {
     TrailerBaggageCar,
 }
 
+impl RollingStockCategory {
+    /// Whether vehicles of this category carry passengers, in one or more classes.
+    pub fn has_service_level(&self) -> bool {
+        !matches!(self, Self::Locomotive | Self::FreightCar)
+    }
+}
+
+/// The type of a rolling stock within its category, such as `ELECTRIC_LOCOMOTIVE`.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(untagged)]
+pub enum RollingStockType {
+    Locomotive(LocomotiveType),
+    PassengerCar(PassengerCarType),
+    FreightCar(FreightCarType),
+    Railcar(RailcarType),
+    ElectricMultipleUnit(ElectricMultipleUnitType),
+}
+
+impl RollingStockType {
+    /// Reads the type of a category: the same text may be a type of more than one.
+    pub fn parse(category: RollingStockCategory, value: &str) -> Result<Self, String> {
+        let parsed = match category {
+            RollingStockCategory::Locomotive => value.parse().map(Self::Locomotive),
+            RollingStockCategory::PassengerCar => value.parse().map(Self::PassengerCar),
+            RollingStockCategory::FreightCar => value.parse().map(Self::FreightCar),
+            RollingStockCategory::Railcar => value.parse().map(Self::Railcar),
+            RollingStockCategory::ElectricMultipleUnit => {
+                value.parse().map(Self::ElectricMultipleUnit)
+            }
+        };
+        parsed.map_err(|_| format!("'{value}' is not a type of {category}"))
+    }
+
+    pub fn category(&self) -> RollingStockCategory {
+        match self {
+            Self::Locomotive(_) => RollingStockCategory::Locomotive,
+            Self::PassengerCar(_) => RollingStockCategory::PassengerCar,
+            Self::FreightCar(_) => RollingStockCategory::FreightCar,
+            Self::Railcar(_) => RollingStockCategory::Railcar,
+            Self::ElectricMultipleUnit(_) => RollingStockCategory::ElectricMultipleUnit,
+        }
+    }
+}
+
+impl std::fmt::Display for RollingStockType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Locomotive(value) => value.fmt(f),
+            Self::PassengerCar(value) => value.fmt(f),
+            Self::FreightCar(value) => value.fmt(f),
+            Self::Railcar(value) => value.fmt(f),
+            Self::ElectricMultipleUnit(value) => value.fmt(f),
+        }
+    }
+}
+
 /// Garde validator for `Category` (required string).
 #[allow(dead_code)]
 pub fn validate_category(value: &str, _ctx: &()) -> garde::Result {
@@ -770,5 +826,26 @@ mod tests {
             let result = "UNKNOWN_RAILCAR_TYPE".parse::<RailcarType>();
             assert_eq!(Err(ParseError::VariantNotFound), result);
         }
+    }
+
+    #[test]
+    fn rolling_stock_type_depends_on_the_category() {
+        let railcar = RollingStockType::parse(RollingStockCategory::Railcar, "TRAILER_CAR");
+        let emu =
+            RollingStockType::parse(RollingStockCategory::ElectricMultipleUnit, "TRAILER_CAR");
+
+        assert_eq!(
+            railcar,
+            Ok(RollingStockType::Railcar(RailcarType::TrailerCar))
+        );
+        assert_ne!(railcar, emu);
+        assert_eq!(
+            emu.map(|value| (value.category(), value.to_string())),
+            Ok((
+                RollingStockCategory::ElectricMultipleUnit,
+                "TRAILER_CAR".to_string()
+            ))
+        );
+        assert!(RollingStockType::parse(RollingStockCategory::FreightCar, "TRAILER_CAR").is_err());
     }
 }

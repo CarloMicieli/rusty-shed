@@ -1,4 +1,5 @@
 use crate::collecting::domain::{CollectionUowExt, CollectionView};
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
 /// Query to get the entire collection.
@@ -10,6 +11,7 @@ impl GetCollection {
     ///
     /// # Arguments
     /// * `unit_of_work` - The unit of work managing the database transaction.
+    /// * `lang` - The language of liveries and series.
     ///
     /// # Returns
     /// - `Ok(Collection)` containing the entire collection on success.
@@ -18,13 +20,16 @@ impl GetCollection {
     /// # Type Parameters
     /// - `U`: Unit of work type implementing `CollectionUowExt` and `Send`.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U>(unit_of_work: &mut U) -> Result<CollectionView, DomainError>
+    pub async fn execute<U>(
+        unit_of_work: &mut U,
+        lang: Language,
+    ) -> Result<CollectionView, DomainError>
     where
         U: CollectionUowExt + Send,
     {
         let mut repo = unit_of_work.collections_repository();
 
-        let items = repo.find_view().await?;
+        let items = repo.find_view(lang).await?;
 
         Ok(items)
     }
@@ -40,7 +45,7 @@ mod tests {
     #[tokio::test]
     async fn it_should_return_collection_view() {
         let mut mock = MockCollectionRepository::new();
-        mock.expect_find_view().times(1).returning(move || {
+        mock.expect_find_view().times(1).returning(move |_| {
             let view = CollectionView {
                 id: CollectionId::default(),
                 name: "My Collection".to_string(),
@@ -53,7 +58,7 @@ mod tests {
 
         let mut unit_of_work = FakeUow::new(mock, MockRailwayModelRepository::new());
 
-        let result = GetCollection::execute(&mut unit_of_work)
+        let result = GetCollection::execute(&mut unit_of_work, Language::English)
             .await
             .expect("Failed to retrieve collection item");
 

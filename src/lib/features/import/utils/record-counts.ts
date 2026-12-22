@@ -26,6 +26,7 @@ const LABELS: Record<keyof RecordCounts, () => string> = {
   trainFormations: () => m.app_train_formations(),
   formationCategories: () => m.import_record_formation_categories(),
   prototypes: () => m.import_record_prototypes(),
+  liveries: () => m.import_record_liveries(),
   budget: () => m.import_record_budget(),
   extraBudgets: () => m.import_record_extra_budgets()
 };

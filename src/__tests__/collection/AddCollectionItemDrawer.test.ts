@@ -13,11 +13,8 @@ type FormState = {
   epoch: string | null;
   rollingStocks: Array<{
     uid: string;
-    railwayCompanyId: string | null;
-    seriesCode: string;
-    category: string | null;
+    prototypeId: string | null;
     roadNumber: string;
-    subcategory: string | null;
   }>;
   purchase: {
     sellerId: string | null;
@@ -39,7 +36,8 @@ type FormState = {
 
 const mockCommands = vi.hoisted(() => ({
   getManufacturers: vi.fn().mockResolvedValue([{ id: 'mfg-1', name: 'Roco' }]),
-  getRailwayCompanies: vi.fn().mockResolvedValue([{ id: 'rc-1', name: 'FS' }]),
+  getPrototypes: vi.fn().mockResolvedValue([]),
+  getLiveries: vi.fn().mockResolvedValue([]),
   getSellers: vi.fn().mockResolvedValue([{ id: 'seller-1', name: 'Model Shop' }])
 }));
 
@@ -189,14 +187,14 @@ describe('AddCollectionItemDrawer', () => {
     });
 
     expect(commands.getManufacturers).not.toHaveBeenCalled();
-    expect(commands.getRailwayCompanies).not.toHaveBeenCalled();
+    expect(commands.getPrototypes).not.toHaveBeenCalled();
     expect(commands.getSellers).not.toHaveBeenCalled();
 
     await rerender({ open: true, onClose, onSuccess });
 
     await waitFor(() => {
       expect(commands.getManufacturers).toHaveBeenCalledOnce();
-      expect(commands.getRailwayCompanies).toHaveBeenCalledOnce();
+      expect(commands.getPrototypes).toHaveBeenCalledOnce();
       expect(commands.getSellers).toHaveBeenCalledOnce();
       expect(screen.getByTestId('loading-state')).toHaveTextContent('ready');
     });
@@ -258,14 +256,11 @@ describe('AddCollectionItemDrawer', () => {
           epoch: 'IV',
           powerMethod: 'DC',
           rollingStocks: [
-            {
-              railwayCompanyId: 'rc-1',
-              seriesCode: 'E.656',
-              roadNumber: '656 001',
-              subcategory: 'ELECTRIC_LOCOMOTIVE',
-              category: 'LOCOMOTIVE',
-              details: null
-            }
+            expect.objectContaining({
+              prototype: { kind: 'existing', id: 'trn:prototype:fs-e656' },
+              livery: null,
+              roadNumber: '656 001'
+            })
           ]
         }),
         priceAmount: 25999,

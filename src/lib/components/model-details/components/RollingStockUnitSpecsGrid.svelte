@@ -1,8 +1,11 @@
 <script lang="ts">
+  import type { RollingStockCategory, ServiceLevel } from '$lib/bindings';
   import type { RollingStock } from '$lib/types/railway-model';
   import BadgePicker from '$lib/components/BadgePicker.svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import { Button } from '$lib/components/ui/button';
+  import { prototypeLibrary } from '$lib/features/prototypes';
+  import { filterLiveries, hasServiceLevel } from '$lib/features/prototypes/utils/prototypes';
   import * as m from '$lib/paraglide/messages';
   import {
     DCC_INTERFACE_OPTIONS,
@@ -11,6 +14,7 @@
     getServiceLevelOptions,
     type LabelledOption
   } from './constants';
+  import type { PrototypeChanges } from '../useRollingStockEditor.svelte';
   import { isCarCategory } from './rolling-stock-summary';
   import type {
     InstalledParts,
@@ -38,17 +42,14 @@
     editable: boolean;
     formState: RollingStockUnitSpecsFormState | undefined;
     specLoaded: boolean;
-    onSaveIdentification: (
-      field: 'series' | 'roadNumber' | 'livery' | 'depot',
-      value: string
-    ) => Promise<void>;
+    onSaveIdentification: (field: 'roadNumber' | 'depot', value: string) => Promise<void>;
     onSaveSpec: (field: string, value: string) => Promise<void>;
     onSaveBoolSpec: (
       field: 'closeCouplers' | 'digitalShunting',
       value: boolean | null
     ) => Promise<void>;
     onSaveLength: (value: string) => Promise<void>;
-    onSaveServiceLevel: (serviceLevel: string) => Promise<void>;
+    onSavePrototypeChanges: (changes: PrototypeChanges) => Promise<void>;
   }
 
   const {
@@ -61,7 +62,7 @@
     onSaveSpec,
     onSaveBoolSpec,
     onSaveLength,
-    onSaveServiceLevel
+    onSavePrototypeChanges
   }: Props = $props();
 
   let showEmpty = $state(false);
@@ -69,7 +70,7 @@
   // Until the specs arrive, what is already known is shown as plain text
   const canEdit = $derived(editable && specLoaded);
 
-  const category = $derived(formState?.category ?? unit.category);
+  const category = $derived((formState?.category ?? unit.category) as RollingStockCategory | null);
   const isCar = $derived(isCarCategory(category));
 
   function text(
@@ -84,7 +85,8 @@
     label: string,
     id: string | null | undefined,
     options: LabelledOption[],
-    onSelect: (id: string) => Promise<void>
+    onSelect: (id: string) => Promise<void>,
+    emptyLabel = m.collection_item_not_recorded()
   ): Field {
     return {
       label,
@@ -93,7 +95,7 @@
         kind: 'pick',
         value: id ?? '',
         options: options.map((option) =>
-          option.id === '' ? { id: '', label: m.collection_item_not_recorded() } : option
+          option.id === '' ? { id: '', label: emptyLabel } : option
         ),
         onSelect
       }
@@ -129,6 +131,27 @@
     return null;
   }
 
+  const livery = $derived.by<Field>(() => {
+    const field = { label: m.livery(), value: unit.livery || null };
+    // Without the list there is nothing to choose from
+    if (!formState || !prototypeLibrary.liveries) return field;
+    const liveries = filterLiveries(prototypeLibrary.liveries, {
+      companyId: formState.railwayCompanyId
+    });
+    return {
+      ...field,
+      edit: {
+        kind: 'pick',
+        value: formState.liveryId ?? '',
+        options: [
+          { id: '', label: m.collection_item_not_recorded() },
+          ...liveries.map(({ id, name }) => ({ id, label: name }))
+        ],
+        onSelect: (id) => onSavePrototypeChanges({ liveryId: id || null })
+      }
+    };
+  });
+
   const length = $derived<Field>({
     label: m.rolling_stock_field_length(),
     value: unit.length_mm !== null ? `${unit.length_mm} mm` : null,
@@ -153,19 +176,21 @@
   );
 
   const facts = $derived<Field[]>([
-    text(m.series_code(), unit.series_code, (v) => onSaveIdentification('series', v)),
-    ...(category === 'FREIGHT_CAR'
-      ? []
-      : [text(m.rolling_stock_field_series(), unit.series_name, (v) => onSaveSpec('series', v))]),
-    text(m.livery(), unit.livery, (v) => onSaveIdentification('livery', v)),
+    // They come from the prototype, which is chosen in the specifications drawer
+    { label: m.series_code(), value: unit.series_code || null },
+    ...(unit.series_name
+      ? [{ label: m.rolling_stock_field_series(), value: unit.series_name }]
+      : []),
+    livery,
     length,
-    ...(category === 'PASSENGER_CAR'
+    ...(hasServiceLevel(category)
       ? [
           pick(
             m.rolling_stock_field_service_level(),
             formState?.serviceLevel ?? unit.service_level,
             getServiceLevelOptions(),
-            onSaveServiceLevel
+            (id) => onSavePrototypeChanges({ serviceLevel: (id || null) as ServiceLevel | null }),
+            m.rolling_stock_as_prototype()
           )
         ]
       : []),
