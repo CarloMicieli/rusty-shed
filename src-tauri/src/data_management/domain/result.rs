@@ -1,4 +1,4 @@
-use crate::data_management::domain::{ImportWarning, RecordCounts};
+use crate::data_management::domain::{ImportIssue, ImportWarning, RecordCounts};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::time::Duration;
@@ -21,6 +21,8 @@ pub struct ImportResult {
     pub duration_ms: u64,
     /// Any warnings during import
     pub warnings: Vec<ImportWarning>,
+    /// Records that could not be imported as they are
+    pub issues: Vec<ImportIssue>,
 }
 
 /// Details about a failed image import.
@@ -52,6 +54,7 @@ impl ImportResult {
             images_failed: Vec::new(),
             duration_ms: 0,
             warnings: Vec::new(),
+            issues: Vec::new(),
         }
     }
 

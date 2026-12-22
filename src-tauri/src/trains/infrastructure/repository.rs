@@ -1250,7 +1250,7 @@ mod tests {
         sqlx::query(
             "INSERT INTO railway_models
              (id, manufacturer_id, product_code, power_method, scale, epoch, category, created_at, updated_at, version)
-             VALUES ('rm-test', 'mfg-test', 'RM-001', 'ELECTRIC', 'H0', 'IV', 'LOCOMOTIVE', ?, ?, 0)",
+             VALUES ('rm-test', 'mfg-test', 'RM-001', 'DC', 'H0', 'IV', 'LOCOMOTIVES', ?, ?, 0)",
         )
         .bind(&now)
         .bind(&now)

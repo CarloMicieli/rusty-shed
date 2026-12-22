@@ -361,11 +361,24 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         .bind(sale_date)
         .bind(sale_price.amount)
         .bind(sale_price.currency)
-        .bind(buyer_id)
+        .bind(&buyer_id)
         .bind(collection_item_id)
         .execute(&mut *self.executor)
-        .await
-        .with_domain_context("Error updating purchase info sale fields")?;
+        .await;
+        let result = match (result, buyer_id) {
+            (Err(sqlx::Error::Database(error)), Some(buyer_id))
+                if error.is_foreign_key_violation() =>
+            {
+                return Err(DomainError::NotFound {
+                    id: crate::core::domain::ErrorId::generate(),
+                    resource: "Seller".to_string(),
+                    identifier: buyer_id,
+                });
+            }
+            (result, _) => {
+                result.with_domain_context("Error updating purchase info sale fields")?
+            }
+        };
 
         if result.rows_affected() == 0 {
             return Err(DomainError::NotFound {
@@ -2038,6 +2051,57 @@ mod tests {
             matches!(result, Err(DomainError::NotFound { .. })),
             "expected NotFound, got: {result:?}"
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn sell_item_reports_an_unknown_buyer(conn: sqlx::SqlitePool) {
+        let id =
+            CollectionItemId::try_from("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
+                .expect("valid id");
+        let mut uow = SqliteUnitOfWork::new(&conn).await.expect("unit of work");
+
+        let result = uow
+            .collections_repository()
+            .sell_item(
+                &id,
+                NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date"),
+                MonetaryAmount::new(5000, Currency::EUR),
+                Some("trn:seller:nobody".to_string()),
+            )
+            .await;
+
+        assert!(
+            matches!(&result, Err(DomainError::NotFound { resource, .. }) if resource == "Seller"),
+            "got: {result:?}"
+        );
+    }
+
+    /// The description is shown in English, or else in a language the model has.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn items_without_english_text_use_another_language(conn: sqlx::SqlitePool) {
+        sqlx::query(
+            "UPDATE railway_model_translations SET language_code = 'it', description = 'Tartaruga'",
+        )
+        .execute(&conn)
+        .await
+        .expect("only Italian texts");
+        let mut executor = conn.acquire().await.expect("acquire connection");
+
+        let items = database::get_collection_items(
+            &mut executor,
+            &CollectionId::try_from("trn:collection:1").expect("valid id"),
+        )
+        .await
+        .expect("query items");
+
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item.description == "Tartaruga"));
     }
 
     #[sqlx::test(

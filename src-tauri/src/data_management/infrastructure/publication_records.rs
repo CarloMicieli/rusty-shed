@@ -2,9 +2,10 @@
 
 use crate::core::domain::domain_error::DomainError;
 use crate::data_management::domain::{
-    BookRecord, DataContainerDto, DataManagementError, MagazineIssueRecord, MagazineSeriesRecord,
-    PublicationRecord,
+    BookRecord, DataContainerDto, DataManagementError, ImportRecordType, MagazineIssueRecord,
+    MagazineSeriesRecord, PublicationRecord,
 };
+use crate::data_management::infrastructure::import_issues::IssueLog;
 use crate::publications::domain::{
     Book, Isbn, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
     PublicationDetails, PublicationId, PublicationRepository, PublicationView,
@@ -108,10 +109,13 @@ pub async fn local_publication_ids<'d>(
 }
 
 /// Adds the publications in `new_ids`, along with the magazines they need, and tells how many.
+///
+/// One that is not valid is reported, and does not stop the others.
 pub async fn persist_publications(
     connection: &mut SqliteConnection,
     data: &DataContainerDto,
     new_ids: &HashSet<String>,
+    log: &mut IssueLog,
 ) -> Result<u32, DataManagementError> {
     let mut repo = SqlitePublicationRepository::new(connection);
     let mut series = local_series(&mut repo, data).await?;
@@ -120,43 +124,27 @@ pub async fn persist_publications(
         if !new_ids.contains(&record.id) {
             continue;
         }
-        let details = match (&record.book, &record.issue) {
-            (Some(book), None) => Book::new(
-                &book.title,
-                book.authors.clone(),
-                &book.publisher,
-                book.isbn.clone(),
-                book.edition.clone(),
-            )
-            .map(PublicationDetails::Book),
+        let label = match (&record.book, &record.issue) {
+            (Some(book), _) => book.title.clone(),
             (None, Some(issue)) => {
-                let series = match series.get(issue.series_id.as_str()) {
-                    Some(series) => series.clone(),
-                    None => {
-                        let new = archived_series(data, &issue.series_id)?;
-                        repo.insert_series(&new).await.map_err(database_error)?;
-                        series.insert(issue.series_id.as_str(), new.clone());
-                        new
-                    }
-                };
-                MagazineIssue::new(series, &issue.number, issue.period)
-                    .map(PublicationDetails::Magazine)
+                let magazine = data
+                    .magazine_series
+                    .iter()
+                    .find(|s| s.id == issue.series_id);
+                format!("{} {}", magazine.map_or("", |s| &s.name), issue.number)
             }
-            _ => Err(DomainError::validation(
-                "It must be either a book or a magazine issue",
-            )),
-        }
-        .map_err(|e| invalid(&record.id, e))?;
-        let ownership = record
-            .ownership
-            .clone()
-            .map(|record| Ownership::from(record).validated())
-            .transpose()
-            .map_err(|e| invalid(&record.id, e))?;
-
-        let id = publication_id(record)?;
-        let publication = Publication::new(id, &record.language, record.pages, details)
-            .map_err(|e| invalid(&record.id, e))?;
+            (None, None) => record.id.clone(),
+        };
+        let publication = publication(&mut repo, data, record, &mut series).await;
+        let (publication, ownership) = match publication {
+            Err(error @ DataManagementError::DatabaseError(_)) => return Err(error),
+            publication => {
+                match log.known(ImportRecordType::Publications, label.trim(), publication) {
+                    Some(publication) => publication,
+                    None => continue,
+                }
+            }
+        };
         repo.insert(&publication).await.map_err(database_error)?;
         added += 1;
         if ownership.is_some() {
@@ -166,6 +154,52 @@ pub async fn persist_publications(
         }
     }
     Ok(added)
+}
+
+/// The publication of a record, whose magazine is added if it is not here.
+async fn publication<'d>(
+    repo: &mut SqlitePublicationRepository<'_>,
+    data: &DataContainerDto,
+    record: &'d PublicationRecord,
+    series: &mut HashMap<&'d str, MagazineSeries>,
+) -> Result<(Publication, Option<Ownership>), DataManagementError> {
+    let details = match (&record.book, &record.issue) {
+        (Some(book), None) => Book::new(
+            &book.title,
+            book.authors.clone(),
+            &book.publisher,
+            book.isbn.clone(),
+            book.edition.clone(),
+        )
+        .map(PublicationDetails::Book),
+        (None, Some(issue)) => {
+            let series = match series.get(issue.series_id.as_str()) {
+                Some(series) => series.clone(),
+                None => {
+                    let new = archived_series(data, &issue.series_id)?;
+                    repo.insert_series(&new).await.map_err(database_error)?;
+                    series.insert(issue.series_id.as_str(), new.clone());
+                    new
+                }
+            };
+            MagazineIssue::new(series, &issue.number, issue.period)
+                .map(PublicationDetails::Magazine)
+        }
+        _ => Err(DomainError::validation(
+            "It must be either a book or a magazine issue",
+        )),
+    }
+    .map_err(|e| invalid(&record.id, e))?;
+    let ownership = record
+        .ownership
+        .clone()
+        .map(|record| Ownership::from(record).validated())
+        .transpose()
+        .map_err(|e| invalid(&record.id, e))?;
+    let id = publication_id(record)?;
+    let publication = Publication::new(id, &record.language, record.pages, details)
+        .map_err(|e| invalid(&record.id, e))?;
+    Ok((publication, ownership))
 }
 
 /// The magazines of the archive that are already here, by their id in the archive.

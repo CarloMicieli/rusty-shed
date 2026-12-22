@@ -1,12 +1,13 @@
 use crate::data_management::domain::{
     DataContainerDto, DataManagementError, DuplicateCheckResult, ExportEntitySelection,
-    ExportPreview, ImageFailure, RecordCounts,
+    ExportPreview, ImageFailure, ImportIssue, ImportWarning, RecordCounts,
 };
 use async_trait::async_trait;
 use serde_json::Value;
 use std::path::Path;
 
 /// All duplicate-check results grouped for a single import run.
+#[derive(Debug, Clone, Default)]
 pub struct AllDuplicates {
     pub manufacturer_dupes: DuplicateCheckResult,
     pub railway_company_dupes: DuplicateCheckResult,
@@ -26,6 +27,10 @@ pub struct AllDuplicates {
     pub wishlist_dupes: DuplicateCheckResult,
     pub decoder_dupes: DuplicateCheckResult,
     pub digital_roster_dupes: DuplicateCheckResult,
+    pub budget_dupes: DuplicateCheckResult,
+    pub extra_budget_dupes: DuplicateCheckResult,
+    /// Models repeated in the archive, or sharing a product code
+    pub model_warnings: Vec<ImportWarning>,
 }
 
 /// Statistics returned after all records have been persisted.
@@ -34,6 +39,8 @@ pub struct PersistResult {
     pub skipped: RecordCounts,
     pub images_imported: u32,
     pub images_failed: Vec<ImageFailure>,
+    /// Records that could not be imported as they are
+    pub issues: Vec<ImportIssue>,
 }
 
 /// Port that abstracts database access for the import use cases.

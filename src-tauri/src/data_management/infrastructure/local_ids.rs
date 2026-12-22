@@ -1,12 +1,13 @@
 //! Points the records of an archive at the ids in use in this installation.
 //!
-//! Manufacturers, railway companies and formation categories are unique by name, and railway models are recognised
-//! by manufacturer and product code: a record already present may have another id here. Such
-//! a record is not inserted, so whatever refers to it must refer to the local one instead.
+//! Manufacturers, railway companies and formation categories are unique by name, and railway
+//! models are recognised by manufacturer, product code and content: a record already present
+//! may have another id here. Such a record is not inserted, so whatever refers to it must
+//! refer to the local one instead. The same goes for a model repeated within the archive.
 
-use crate::data_management::domain::{DataContainerDto, RailwayModelRecord};
+use crate::data_management::domain::{DataContainerDto, ImportWarning, RailwayModelRecord};
 use sqlx::SqliteConnection;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Local ids by the id in the archive, only for the records that have another id here.
 type RenamedIds = HashMap<String, String>;
@@ -17,6 +18,165 @@ pub struct LocalizedData {
     pub data: DataContainerDto,
     /// Local ids of the railway models that have another id in the archive
     pub renamed_model_ids: HashSet<String>,
+    /// Ids in the archive of the models that repeat one before them, no longer in `data`
+    pub repeated_model_ids: Vec<String>,
+    /// Models repeated in the archive, or sharing a product code
+    pub warnings: Vec<ImportWarning>,
+    /// Names of the manufacturers of the archive, by the id in use here
+    pub manufacturer_names: HashMap<String, String>,
+}
+
+/// The manufacturer and product code of a model.
+type ProductCode = (String, String);
+
+/// What tells the rolling stocks of a model apart: railway company, series and road number.
+type StockKey = (String, String, Option<String>);
+
+/// The models to tell the user about.
+#[derive(Default)]
+struct ModelWarnings {
+    repeated: BTreeSet<String>,
+    shared: BTreeMap<ProductCode, BTreeSet<String>>,
+}
+
+impl ModelWarnings {
+    fn repeated(&mut self, names: &HashMap<String, String>, model: &RailwayModelRecord) {
+        let code = (model.manufacturer_id.clone(), model.product_code.clone());
+        self.repeated
+            .insert(format!("{}: {}", code_label(names, &code), describe(model)));
+    }
+
+    fn shared(&mut self, code: &ProductCode, model: &RailwayModelRecord, other: String) {
+        let descriptions = self.shared.entry(code.clone()).or_default();
+        descriptions.insert(describe(model));
+        descriptions.insert(other);
+    }
+
+    fn into_warnings(self, names: &HashMap<String, String>) -> Vec<ImportWarning> {
+        let repeated = self
+            .repeated
+            .iter()
+            .map(|model| ImportWarning::repeated_model(model));
+        let shared = self.shared.iter().map(|(code, descriptions)| {
+            let descriptions = descriptions.iter().cloned().collect::<Vec<_>>().join(" / ");
+            let models = format!("{}: {descriptions}", code_label(names, code));
+            ImportWarning::shared_product_code(&models)
+        });
+        repeated.chain(shared).collect()
+    }
+}
+
+fn code_label(names: &HashMap<String, String>, (manufacturer, code): &ProductCode) -> String {
+    format!("{} {code}", names.get(manufacturer).unwrap_or(manufacturer))
+}
+
+fn describe(model: &RailwayModelRecord) -> String {
+    model.description.any().unwrap_or(&model.id).to_string()
+}
+
+fn manufacturer_names(data: &DataContainerDto, renamed: &RenamedIds) -> HashMap<String, String> {
+    data.manufacturers
+        .iter()
+        .map(|manufacturer| {
+            let id = renamed.get(&manufacturer.id).unwrap_or(&manufacturer.id);
+            (id.clone(), manufacturer.name.clone())
+        })
+        .collect()
+}
+
+fn stock_keys(model: &RailwayModelRecord) -> Vec<StockKey> {
+    model
+        .rolling_stocks
+        .iter()
+        .map(|stock| {
+            (
+                stock.railway_company_id.clone(),
+                stock.series_code.clone(),
+                stock.road_number.clone(),
+            )
+        })
+        .collect()
+}
+
+/// Whether a model is the same product as another one with its manufacturer and product code.
+///
+/// A mistyped code gives two different products the same one, and taking them for one would
+/// lose a model: the category and the rolling stocks must match too. A model without rolling
+/// stocks says nothing about them.
+fn is_same_product(model: &RailwayModelRecord, category: &str, stocks: &[StockKey]) -> bool {
+    let mut mine = stock_keys(model);
+    let mut others = stocks.to_vec();
+    mine.sort();
+    others.sort();
+    model.category == category && (mine.is_empty() || others.is_empty() || mine == others)
+}
+
+/// Points the rolling stocks of a repeated model at those of the model that stays.
+fn pair_rolling_stocks(
+    repeated: &RailwayModelRecord,
+    kept: &RailwayModelRecord,
+    renamed: &mut RenamedIds,
+) {
+    let mut available: Vec<_> = stock_keys(kept)
+        .into_iter()
+        .zip(&kept.rolling_stocks)
+        .collect();
+    for (key, stock) in stock_keys(repeated).iter().zip(&repeated.rolling_stocks) {
+        if let Some(position) = available.iter().position(|(other, _)| other == key) {
+            let (_, other) = available.remove(position);
+            if let Some(id) = &stock.id {
+                note_renamed(renamed, id, other.id.clone());
+            }
+        }
+    }
+}
+
+/// What is here for the manufacturer and product code of a model of the archive.
+enum LocalModel {
+    /// The same model, with this id
+    Present(String),
+    /// Only different products, one of them with this description
+    OtherProduct(String),
+    Missing,
+}
+
+async fn find_local_model(
+    conn: &mut SqliteConnection,
+    model: &RailwayModelRecord,
+) -> Result<LocalModel, sqlx::Error> {
+    let candidates: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT m.id, m.category, COALESCE((SELECT t.description \
+             FROM railway_model_translations t \
+             WHERE t.railway_model_id = m.id AND TRIM(COALESCE(t.description, '')) <> '' \
+             ORDER BY t.language_code LIMIT 1), m.id) \
+         FROM railway_models m \
+         WHERE m.id = ?1 OR (m.manufacturer_id = ?2 AND m.product_code = ?3) \
+         ORDER BY m.id = ?1 DESC, m.rowid",
+    )
+    .bind(&model.id)
+    .bind(&model.manufacturer_id)
+    .bind(&model.product_code)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let mut other = LocalModel::Missing;
+    for (id, category, description) in candidates {
+        if id == model.id {
+            return Ok(LocalModel::Present(id));
+        }
+        let stocks: Vec<StockKey> = sqlx::query_as(
+            "SELECT railway_company_id, series_code, road_number FROM rolling_stocks \
+             WHERE railway_model_id = ?",
+        )
+        .bind(&id)
+        .fetch_all(&mut *conn)
+        .await?;
+        if is_same_product(model, &category, &stocks) {
+            return Ok(LocalModel::Present(id));
+        }
+        other = LocalModel::OtherProduct(description);
+    }
+    Ok(other)
 }
 
 /// Rewrites the references to records that are present here under another id.
@@ -53,27 +213,52 @@ pub async fn use_local_ids(
         note_renamed(&mut companies, &company.id, local_id);
     }
 
+    let names = manufacturer_names(&data, &manufacturers);
     let mut models = RenamedIds::new();
     let mut rolling_stocks = RenamedIds::new();
-    for model in &mut data.railway_models {
+    let mut repeated_model_ids = Vec::new();
+    let mut warnings = ModelWarnings::default();
+    let mut kept: Vec<RailwayModelRecord> = Vec::with_capacity(data.railway_models.len());
+    let mut kept_by_code: HashMap<ProductCode, Vec<usize>> = HashMap::new();
+    for mut model in std::mem::take(&mut data.railway_models) {
         rename(&mut model.manufacturer_id, &manufacturers);
         for rolling_stock in &mut model.rolling_stocks {
             rename(&mut rolling_stock.railway_company_id, &companies);
         }
-        let local_id = find_local_id(
-            conn,
-            "SELECT id FROM railway_models \
-             WHERE id = ?1 OR (manufacturer_id = ?2 AND product_code = ?3) \
-             ORDER BY id = ?1 DESC LIMIT 1",
-            &[&model.id, &model.manufacturer_id, &model.product_code],
-        )
-        .await?;
-        note_renamed(&mut models, &model.id, local_id);
-        if models.contains_key(&model.id) {
-            rename(&mut model.id, &models);
-            match_rolling_stocks(conn, model, &mut rolling_stocks).await?;
+        let code = (model.manufacturer_id.clone(), model.product_code.clone());
+        let same_code = kept_by_code.entry(code.clone()).or_default();
+
+        if let Some(index) = same_code.iter().copied().find(|&index| {
+            is_same_product(&model, &kept[index].category, &stock_keys(&kept[index]))
+        }) {
+            let first = &kept[index];
+            warnings.repeated(&names, first);
+            note_renamed(&mut models, &model.id, Some(first.id.clone()));
+            pair_rolling_stocks(&model, first, &mut rolling_stocks);
+            repeated_model_ids.push(model.id);
+            continue;
         }
+
+        let archive_id = model.id.clone();
+        match find_local_model(conn, &model).await? {
+            LocalModel::Present(local_id) => {
+                note_renamed(&mut models, &archive_id, Some(local_id));
+                if rename(&mut model.id, &models) {
+                    match_rolling_stocks(conn, &mut model, &mut rolling_stocks).await?;
+                }
+            }
+            LocalModel::OtherProduct(description) => {
+                warnings.shared(&code, &model, description);
+            }
+            LocalModel::Missing => {}
+        }
+        for &index in same_code.iter() {
+            warnings.shared(&code, &model, describe(&kept[index]));
+        }
+        same_code.push(kept.len());
+        kept.push(model);
     }
+    data.railway_models = kept;
 
     let mut tracks = RenamedIds::new();
     for product in &mut data.track_products {
@@ -182,6 +367,9 @@ pub async fn use_local_ids(
     Ok(LocalizedData {
         data,
         renamed_model_ids: models.into_values().collect(),
+        repeated_model_ids,
+        warnings: warnings.into_warnings(&names),
+        manufacturer_names: names,
     })
 }
 

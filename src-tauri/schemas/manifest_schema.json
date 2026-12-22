@@ -126,6 +126,12 @@
           "type": "array",
           "items": { "$ref": "#/$defs/DigitalRollingStock" },
           "default": []
+        },
+        "budget": { "$ref": "#/$defs/Budget" },
+        "extraBudgets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ExtraBudget" },
+          "default": []
         }
       },
       "additionalProperties": false
@@ -222,7 +228,6 @@
         "id",
         "manufacturerId",
         "productCode",
-        "description",
         "scale",
         "epoch",
         "category",
@@ -304,17 +309,53 @@
       ],
       "description": "Primary category of railway model"
     },
+    "Budget": {
+      "type": "object",
+      "description": "Spending limit, without the amounts added to it",
+      "required": ["mode", "baseAmount"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["YEARLY", "MONTHLY"],
+          "description": "Whether the base amount is for a year or a month"
+        },
+        "baseAmount": { "$ref": "#/$defs/Money", "description": "Spending limit of the period" },
+        "lastResetYear": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2999,
+          "description": "Year the annual reset was last performed"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExtraBudget": {
+      "type": "object",
+      "description": "Amount added to the budget of a month",
+      "required": ["id", "year", "month", "amount"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^trn:extra-budget:[^\\s]+$",
+          "description": "Extra budget TRN in the form trn:extra-budget:{uuid}"
+        },
+        "year": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "amount": { "$ref": "#/$defs/Money", "description": "Amount added" },
+        "reason": { "type": "string", "description": "Why it was added" }
+      },
+      "additionalProperties": false
+    },
     "LocalizedText": {
       "type": "object",
-      "description": "Localized text values keyed by language code",
+      "description": "Localized text values keyed by language code, only for the languages the text was written in",
       "properties": {
         "en": { "type": "string", "minLength": 1, "description": "English text" },
         "it": { "type": "string", "minLength": 1, "description": "Italian text" },
         "de": { "type": "string", "minLength": 1, "description": "German text" },
         "fr": { "type": "string", "minLength": 1, "description": "French text" }
       },
-      "additionalProperties": false,
-      "minProperties": 1
+      "additionalProperties": false
     },
     "DeliveryDate": {
       "type": "string",
@@ -706,6 +747,14 @@
           "$ref": "#/$defs/Money",
           "description": "Deposit paid for a pre-order"
         },
+        "preorderTotal": {
+          "$ref": "#/$defs/Money",
+          "description": "Total price agreed for a pre-order"
+        },
+        "buyerId": {
+          "$ref": "#/$defs/SellerId",
+          "description": "Who bought the item. References sellers[].id"
+        },
         "expectedDelivery": {
           "type": "string",
           "format": "date",
@@ -727,14 +776,6 @@
           },
           "then": {
             "required": ["purchaseDate", "saleDate"]
-          }
-        },
-        {
-          "if": {
-            "properties": { "type": { "const": "preOrdered" } }
-          },
-          "then": {
-            "required": ["sellerId"]
           }
         }
       ],
@@ -878,7 +919,7 @@
     },
     "TrackProduct": {
       "type": "object",
-      "required": ["trackId", "manufacturerId", "productCode", "description", "withRoadbed"],
+      "required": ["trackId", "manufacturerId", "productCode", "withRoadbed"],
       "properties": {
         "trackId": {
           "$ref": "#/$defs/TrackId",
@@ -1157,7 +1198,7 @@
     },
     "SceneryProduct": {
       "type": "object",
-      "required": ["id", "manufacturerId", "productCode", "description", "scale"],
+      "required": ["id", "manufacturerId", "productCode", "scale"],
       "properties": {
         "id": {
           "$ref": "#/$defs/SceneryId",

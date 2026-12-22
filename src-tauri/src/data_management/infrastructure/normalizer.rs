@@ -197,7 +197,7 @@ fn normalize_purchase_type(s: &str) -> Option<&'static str> {
     match s.to_ascii_uppercase().as_str() {
         "PURCHASED" => Some("purchased"),
         "SOLD" => Some("sold"),
-        "PREORDERED" => Some("preOrdered"),
+        "PREORDERED" | "PREORDER" | "PRE_ORDERED" => Some("preOrdered"),
         _ => None,
     }
 }

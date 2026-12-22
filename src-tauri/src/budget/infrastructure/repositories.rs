@@ -429,6 +429,12 @@ mod tests {
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_fail_on_invalid_extra_budget_row(conn: sqlx::SqlitePool) {
         let mut setup = conn.acquire().await.expect("acquire connection");
+        // Written before the database limited the currencies
+        sqlx::query("PRAGMA ignore_check_constraints = ON")
+            .execute(&mut *setup)
+            .await
+            .expect("allow unknown values");
+
         sqlx::query(
             "INSERT INTO extra_budgets (id, year, month, amount, currency, reason, created_at, version)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",

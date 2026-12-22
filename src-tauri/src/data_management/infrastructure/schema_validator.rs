@@ -210,17 +210,19 @@ impl SchemaValidator {
                 ));
             }
 
-            if let Some(seller_id) = item
-                .get("purchase")
-                .and_then(|p| p.get("sellerId"))
-                .and_then(|v| v.as_str())
-                && !seller_ids.contains(seller_id)
-            {
-                errors.push(ValidationError::new(
-                    format!("data.collectionItems[{}].purchase.sellerId", idx),
-                    "referential_integrity",
-                    format!("Seller '{}' not found in sellers list", seller_id),
-                ));
+            for key in ["sellerId", "buyerId"] {
+                if let Some(seller_id) = item
+                    .get("purchase")
+                    .and_then(|p| p.get(key))
+                    .and_then(|v| v.as_str())
+                    && !seller_ids.contains(seller_id)
+                {
+                    errors.push(ValidationError::new(
+                        format!("data.collectionItems[{idx}].purchase.{key}"),
+                        "referential_integrity",
+                        format!("Seller '{seller_id}' not found in sellers list"),
+                    ));
+                }
             }
         }
     }

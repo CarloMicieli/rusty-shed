@@ -287,6 +287,7 @@ mod tests {
             include_publications: false,
             include_train_formations: true,
             include_wishlists: false,
+            include_budget: false,
         };
 
         let preview = access

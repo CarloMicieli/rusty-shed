@@ -25,6 +25,8 @@ pub struct ExportEntitySelection {
     pub include_train_formations: bool,
     /// Include wishlists and their items
     pub include_wishlists: bool,
+    /// Include the budget and the amounts added to it
+    pub include_budget: bool,
 }
 
 impl ExportEntitySelection {
@@ -40,6 +42,7 @@ impl ExportEntitySelection {
             || self.include_publications
             || self.include_train_formations
             || self.include_wishlists
+            || self.include_budget
     }
 
     /// Get count of entity types selected
@@ -73,6 +76,9 @@ impl ExportEntitySelection {
             count += 1;
         }
         if self.include_wishlists {
+            count += 1;
+        }
+        if self.include_budget {
             count += 1;
         }
         count
@@ -259,6 +265,7 @@ mod tests {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         };
         assert!(!selection.is_valid());
     }
@@ -277,6 +284,7 @@ mod tests {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         };
         assert!(selection.is_valid());
     }
@@ -294,6 +302,7 @@ mod tests {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         }
     }
 
@@ -405,6 +414,7 @@ mod tests {
             include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
+            include_budget: false,
         };
         assert_eq!(selection.get_entity_count(), 8);
     }

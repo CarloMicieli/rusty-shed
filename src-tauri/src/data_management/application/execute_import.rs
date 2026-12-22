@@ -45,7 +45,8 @@ impl ExecuteImportUseCase {
             images_imported: stats.images_imported,
             images_failed: stats.images_failed,
             duration_ms: start.elapsed().as_millis() as u64,
-            warnings: vec![],
+            warnings: duplicates.model_warnings,
+            issues: stats.issues,
         })
     }
 }
@@ -54,7 +55,6 @@ impl ExecuteImportUseCase {
 mod tests {
     use super::*;
     use crate::data_management::application::ports::{AllDuplicates, PersistResult};
-    use crate::data_management::domain::DuplicateCheckResult;
     use crate::data_management::domain::{ArchiveFormat, DataContainerDto, RecordCounts};
     use async_trait::async_trait;
 
@@ -66,26 +66,7 @@ mod tests {
             &self,
             _data: &DataContainerDto,
         ) -> Result<AllDuplicates, DataManagementError> {
-            Ok(AllDuplicates {
-                manufacturer_dupes: DuplicateCheckResult::default(),
-                railway_company_dupes: DuplicateCheckResult::default(),
-                railway_model_dupes: DuplicateCheckResult::default(),
-                collection_item_dupes: DuplicateCheckResult::default(),
-                owned_rolling_stock_dupes: DuplicateCheckResult::default(),
-                seller_dupes: DuplicateCheckResult::default(),
-                track_product_dupes: DuplicateCheckResult::default(),
-                track_inventory_dupes: DuplicateCheckResult::default(),
-                scenery_product_dupes: DuplicateCheckResult::default(),
-                scenery_inventory_dupes: DuplicateCheckResult::default(),
-                maintenance_card_dupes: DuplicateCheckResult::default(),
-                publication_dupes: DuplicateCheckResult::default(),
-                formation_category_dupes: DuplicateCheckResult::default(),
-                train_formation_dupes: DuplicateCheckResult::default(),
-                prototype_dupes: DuplicateCheckResult::default(),
-                wishlist_dupes: DuplicateCheckResult::default(),
-                decoder_dupes: DuplicateCheckResult::default(),
-                digital_roster_dupes: DuplicateCheckResult::default(),
-            })
+            Ok(AllDuplicates::default())
         }
 
         async fn persist(
@@ -100,6 +81,7 @@ mod tests {
                 skipped: RecordCounts::default(),
                 images_imported: 0,
                 images_failed: vec![],
+                issues: vec![],
             })
         }
     }

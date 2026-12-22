@@ -1,3 +1,4 @@
+use super::RecordCounts;
 use crate::core::domain::Language;
 use crate::publications::domain::{Ownership, PublicationPeriod, PublicationStatus};
 use serde::{Deserialize, Serialize};
@@ -57,6 +58,62 @@ pub struct DataContainerDto {
     pub decoders: Vec<DecoderRecord>,
     #[serde(rename = "digitalRollingStocks", default)]
     pub digital_rolling_stocks: Vec<DigitalRollingStockRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<BudgetRecord>,
+    #[serde(default)]
+    pub extra_budgets: Vec<ExtraBudgetRecord>,
+}
+
+impl DataContainerDto {
+    /// How many records of each type there are.
+    pub fn record_counts(&self) -> RecordCounts {
+        RecordCounts {
+            manufacturers: self.manufacturers.len() as u32,
+            railway_companies: self.railway_companies.len() as u32,
+            railway_models: self.railway_models.len() as u32,
+            collection_items: self.collection_items.len() as u32,
+            owned_rolling_stocks: self.owned_rolling_stocks.len() as u32,
+            sellers: self.sellers.len() as u32,
+            maintenance_cards: self.maintenance_cards.len() as u32,
+            track_products: self.track_products.len() as u32,
+            track_inventories: self.track_inventories.len() as u32,
+            scenery_products: self.scenery_products.len() as u32,
+            scenery_inventories: self.scenery_inventories.len() as u32,
+            publications: self.publications.len() as u32,
+            prototypes: self.prototypes.len() as u32,
+            formation_categories: self.formation_categories.len() as u32,
+            train_formations: self.train_formations.len() as u32,
+            wishlists: self.wishlists.len() as u32,
+            decoders: self.decoders.len() as u32,
+            digital_rolling_stocks: self.digital_rolling_stocks.len() as u32,
+            budget: self.budget.iter().count() as u32,
+            extra_budgets: self.extra_budgets.len() as u32,
+        }
+    }
+}
+
+/// The spending limit, without the amounts added to it.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetRecord {
+    /// `YEARLY` or `MONTHLY`
+    pub mode: String,
+    pub base_amount: MoneyRecord,
+    /// When the annual reset was last performed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_reset_year: Option<i32>,
+}
+
+/// An amount added to the budget of a month.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtraBudgetRecord {
+    pub id: String,
+    pub year: i32,
+    pub month: u32,
+    pub amount: MoneyRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
@@ -105,6 +162,8 @@ pub struct RailwayModelRecord {
     pub id: String,
     pub manufacturer_id: String,
     pub product_code: String,
+    /// Only in the languages it was written in, possibly none
+    #[serde(default)]
     pub description: LocalizedTextRecord,
     pub scale: String,
     pub epoch: String,
@@ -144,14 +203,22 @@ impl LocalizedTextRecord {
         Language::French,
     ];
 
-    /// Returns the text in the given language.
+    /// Returns the text in the given language, unless it is blank.
     pub fn get(&self, language: Language) -> Option<&str> {
-        match language {
+        let text = match language {
             Language::English => self.en.as_deref(),
             Language::Italian => self.it.as_deref(),
             Language::German => self.de.as_deref(),
             Language::French => self.fr.as_deref(),
-        }
+        };
+        text.filter(|text| !text.trim().is_empty())
+    }
+
+    /// The first text there is, for when the language does not matter.
+    pub fn any(&self) -> Option<&str> {
+        Self::LANGUAGES
+            .into_iter()
+            .find_map(|language| self.get(language))
     }
 }
 
@@ -256,6 +323,12 @@ pub struct PurchaseRecord {
     pub deposit_amount: Option<MoneyRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_delivery: Option<String>,
+    /// The total price agreed for a pre-order
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preorder_total: Option<MoneyRecord>,
+    /// Who bought the item, among the sellers
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buyer_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -350,6 +423,8 @@ pub struct TrackProductRecord {
     pub track_id: String,
     pub manufacturer_id: String,
     pub product_code: String,
+    /// Only in the languages it was written in, possibly none
+    #[serde(default)]
     pub description: LocalizedTextRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<LocalizedTextRecord>,
@@ -408,6 +483,8 @@ pub struct SceneryProductRecord {
     pub id: String,
     pub manufacturer_id: String,
     pub product_code: String,
+    /// Only in the languages it was written in, possibly none
+    #[serde(default)]
     pub description: LocalizedTextRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<LocalizedTextRecord>,

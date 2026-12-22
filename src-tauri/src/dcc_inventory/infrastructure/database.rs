@@ -203,7 +203,12 @@ pub async fn find_all_digital_rolling_stocks_view(
         JOIN collection_items ci ON ors.collection_item_id = ci.id
         LEFT JOIN railway_models rm ON ci.railway_model_id = rm.id
         LEFT JOIN railway_model_translations t
-               ON t.railway_model_id = rm.id AND t.language_code = 'en'
+               ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
         WHERE d.decoder_type != 'FUNCTION'
           AND ors.dcc_address IS NOT NULL
           AND {OWNED_ITEM}
@@ -319,7 +324,12 @@ pub async fn find_installable_rolling_stocks(
         LEFT JOIN decoders d ON ors.installed_decoder_id = d.id
         JOIN collection_items ci ON ors.collection_item_id = ci.id
         LEFT JOIN railway_model_translations t
-               ON t.railway_model_id = ci.railway_model_id AND t.language_code = 'en'
+               ON t.railway_model_id = ci.railway_model_id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = ci.railway_model_id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> 'en', language_code
+                    LIMIT 1
+                )
         WHERE {OWNED_ITEM}
         AND (rs.is_dummy = 0 OR rs.is_dummy IS NULL)
         ORDER BY rs.road_number ASC, ors.id ASC

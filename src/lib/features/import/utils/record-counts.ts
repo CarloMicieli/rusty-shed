@@ -25,7 +25,9 @@ const LABELS: Record<keyof RecordCounts, () => string> = {
   publications: () => m.import_record_publications(),
   trainFormations: () => m.app_train_formations(),
   formationCategories: () => m.import_record_formation_categories(),
-  prototypes: () => m.import_record_prototypes()
+  prototypes: () => m.import_record_prototypes(),
+  budget: () => m.import_record_budget(),
+  extraBudgets: () => m.import_record_extra_budgets()
 };
 
 const KEYS = Object.keys(LABELS) as (keyof RecordCounts)[];

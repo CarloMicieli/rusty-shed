@@ -36,10 +36,11 @@ impl CouplerRepository for SqliteCouplerRepository<'_> {
             Some(s) => {
                 let s_str = s.to_string();
                 sqlx::query_as::<_, Row>(
-                    "SELECT id, manufacturer, name, compatible_socket \
-                     FROM coupler_types \
-                     WHERE compatible_socket = ? \
-                     ORDER BY manufacturer, name",
+                    "SELECT c.id, m.name AS manufacturer, c.name, c.compatible_socket \
+                     FROM coupler_types c \
+                     JOIN manufacturers m ON m.id = c.manufacturer_id \
+                     WHERE c.compatible_socket = ? \
+                     ORDER BY m.name, c.name",
                 )
                 .bind(s_str)
                 .fetch_all(&mut *self.executor)
@@ -47,9 +48,10 @@ impl CouplerRepository for SqliteCouplerRepository<'_> {
             }
             None => {
                 sqlx::query_as::<_, Row>(
-                    "SELECT id, manufacturer, name, compatible_socket \
-                     FROM coupler_types \
-                     ORDER BY manufacturer, name",
+                    "SELECT c.id, m.name AS manufacturer, c.name, c.compatible_socket \
+                     FROM coupler_types c \
+                     JOIN manufacturers m ON m.id = c.manufacturer_id \
+                     ORDER BY m.name, c.name",
                 )
                 .fetch_all(&mut *self.executor)
                 .await
@@ -207,10 +209,10 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         sqlx::query(
-            "INSERT INTO coupler_types (id, manufacturer, name, compatible_socket) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO coupler_types (id, manufacturer_id, name, compatible_socket) VALUES (?1, ?2, ?3, ?4)",
         )
         .bind("invalid-coupler-id")
-        .bind("BROKEN")
+        .bind("trn:manufacturer:coupler-test")
         .bind("Broken")
         .bind("NEM_362")
         .execute(&mut *conn)

@@ -70,7 +70,7 @@ fn db_purchase_type_to_schema(s: &str) -> Option<&'static str> {
     match s.to_ascii_uppercase().as_str() {
         "PURCHASED" => Some("purchased"),
         "SOLD" => Some("sold"),
-        "PRE_ORDERED" | "PREORDERED" => Some("preOrdered"),
+        "PREORDER" | "PRE_ORDERED" | "PREORDERED" => Some("preOrdered"),
         _ => None,
     }
 }
@@ -171,7 +171,7 @@ fn localized_texts(rows: &[sqlx::sqlite::SqliteRow]) -> (Map<String, Value>, Map
         };
         for (column, texts) in [("description", &mut description), ("details", &mut details)] {
             if let Some(text) = row.try_get::<Option<String>, _>(column).ok().flatten()
-                && !text.is_empty()
+                && !text.trim().is_empty()
             {
                 texts.insert(language.clone(), Value::String(text));
             }
@@ -423,10 +423,7 @@ async fn export_railway_models_if_needed(
         .fetch_all(pool)
         .await
         .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-        let (mut description, details) = localized_texts(&translation_rows);
-        if !description.contains_key("en") {
-            description.insert("en".to_string(), Value::String(product_code.clone()));
-        }
+        let (description, details) = localized_texts(&translation_rows);
 
         let availability_status = enum_value(
             row.try_get::<Option<String>, _>("availability_status")
@@ -471,7 +468,8 @@ async fn export_collection_items_if_needed(
                 pi.purchase_type, pi.purchase_date, pi.seller_id, \
                 pi.purchased_price_amount, pi.purchased_price_currency, \
                 pi.sale_date, pi.sale_price_amount, pi.sale_price_currency, \
-                pi.deposit_amount, pi.deposit_currency, pi.expected_date \
+                pi.deposit_amount, pi.deposit_currency, pi.expected_date, \
+                pi.preorder_total_amount, pi.preorder_total_currency, pi.buyer_id \
          FROM collection_items ci \
          LEFT JOIN purchase_infos pi ON pi.collection_item_id = ci.id \
          ORDER BY ci.id",
@@ -501,60 +499,30 @@ async fn export_collection_items_if_needed(
                 let conditions_met = match pt {
                     "purchased" => purchase_date.is_some(),
                     "sold" => purchase_date.is_some() && sale_date.is_some(),
-                    "preOrdered" => seller_id.is_some(),
                     _ => true,
                 };
 
                 if conditions_met {
-                    let price = match (
-                        row.try_get::<Option<i64>, _>("purchased_price_amount")
-                            .ok()
-                            .flatten(),
-                        row.try_get::<Option<String>, _>("purchased_price_currency")
-                            .ok()
-                            .flatten(),
-                    ) {
-                        (Some(amount), Some(currency)) => {
-                            json!({ "amount": amount, "currency": currency })
+                    let money = |amount: &str, currency: &str| {
+                        let amount = row.try_get::<Option<i64>, _>(amount).ok().flatten();
+                        let currency = row.try_get::<Option<String>, _>(currency).ok().flatten();
+                        match (amount, currency) {
+                            (Some(amount), Some(currency)) => {
+                                json!({ "amount": amount, "currency": currency })
+                            }
+                            _ => Value::Null,
                         }
-                        _ => Value::Null,
-                    };
-
-                    let sale_price = match (
-                        row.try_get::<Option<i64>, _>("sale_price_amount")
-                            .ok()
-                            .flatten(),
-                        row.try_get::<Option<String>, _>("sale_price_currency")
-                            .ok()
-                            .flatten(),
-                    ) {
-                        (Some(amount), Some(currency)) => {
-                            json!({ "amount": amount, "currency": currency })
-                        }
-                        _ => Value::Null,
-                    };
-
-                    let deposit = match (
-                        row.try_get::<Option<i64>, _>("deposit_amount")
-                            .ok()
-                            .flatten(),
-                        row.try_get::<Option<String>, _>("deposit_currency")
-                            .ok()
-                            .flatten(),
-                    ) {
-                        (Some(amount), Some(currency)) => {
-                            json!({ "amount": amount, "currency": currency })
-                        }
-                        _ => Value::Null,
                     };
 
                     strip_null_fields(json!({
                         "type": pt,
                         "purchaseDate": purchase_date,
                         "sellerId": seller_id,
-                        "price": price,
-                        "salePrice": sale_price,
-                        "depositAmount": deposit,
+                        "buyerId": row.try_get::<Option<String>, _>("buyer_id").ok().flatten(),
+                        "price": money("purchased_price_amount", "purchased_price_currency"),
+                        "salePrice": money("sale_price_amount", "sale_price_currency"),
+                        "depositAmount": money("deposit_amount", "deposit_currency"),
+                        "preorderTotal": money("preorder_total_amount", "preorder_total_currency"),
                         "saleDate": sale_date,
                         "expectedDelivery": row.try_get::<Option<String>, _>("expected_date").ok().flatten(),
                     }))
@@ -751,10 +719,7 @@ async fn export_track_inventory_if_needed(
         .fetch_all(pool)
         .await
         .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-        let (mut description, details) = localized_texts(&translation_rows);
-        if description.is_empty() {
-            description.insert("en".to_string(), Value::String(product_code.clone()));
-        }
+        let (description, details) = localized_texts(&translation_rows);
 
         track_products.push(strip_null_fields(json!({
             "trackId": track_id,
@@ -1346,6 +1311,52 @@ async fn export_dcc_roster_if_needed(
     Ok(())
 }
 
+async fn export_budget_if_needed(
+    data: &mut Value,
+    pool: &SqlitePool,
+    should_export: bool,
+) -> Result<(), ExportError> {
+    if !should_export {
+        return Ok(());
+    }
+    let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
+
+    let budget: Option<(String, i64, String, i32)> =
+        sqlx::query_as("SELECT mode, base_amount, currency, last_reset_year FROM budget_config")
+            .fetch_optional(pool)
+            .await
+            .map_err(db_error)?;
+    if let Some((mode, amount, currency, last_reset_year)) = budget {
+        data["budget"] = json!({
+            "mode": mode,
+            "baseAmount": { "amount": amount, "currency": currency },
+            "lastResetYear": last_reset_year,
+        });
+    }
+
+    let extra_budgets: Vec<(String, i32, u32, i64, String, Option<String>)> = sqlx::query_as(
+        "SELECT id, year, month, amount, currency, reason \
+         FROM extra_budgets ORDER BY year, month, id",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+    data["extraBudgets"] = extra_budgets
+        .into_iter()
+        .map(|(id, year, month, amount, currency, reason)| {
+            strip_null_fields(json!({
+                "id": id,
+                "year": year,
+                "month": month,
+                "amount": { "amount": amount, "currency": currency },
+                "reason": reason,
+            }))
+        })
+        .collect();
+
+    Ok(())
+}
+
 // ─── Main builder ────────────────────────────────────────────────────────────
 
 /// Build export manifest from selected entities.
@@ -1418,6 +1429,8 @@ pub async fn build_manifest(
     export_wishlists_if_needed(&mut data, pool, inclusions.include_wishlists).await?;
 
     export_dcc_roster_if_needed(&mut data, pool, inclusions.include_dcc_roster).await?;
+
+    export_budget_if_needed(&mut data, pool, selection.include_budget).await?;
 
     // Build final manifest — "data" key matches ManifestDto.data in the import feature
     let manifest = json!({
@@ -1958,7 +1971,7 @@ mod tests {
         )
         .bind("rolling-stock-1")
         .bind("railway-model-1")
-        .bind("LOCOMOTIVES")
+        .bind("LOCOMOTIVE")
         .bind("railway-company-1")
         .bind("RS-1")
         .bind("FIRST_SECOND")
@@ -2055,6 +2068,7 @@ mod tests {
             include_publications: false,
             include_train_formations: false,
             include_wishlists: true,
+            include_budget: false,
         };
 
         let inclusions = resolve_export_inclusions(&selection);
@@ -2082,6 +2096,7 @@ mod tests {
             include_publications: true,
             include_train_formations: true,
             include_wishlists: true,
+            include_budget: false,
         };
 
         let manifest = build_manifest(&pool, &selection, Path::new("."))

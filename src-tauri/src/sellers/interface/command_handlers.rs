@@ -632,7 +632,7 @@ mod tests {
                 updated_at,
                 version
             )
-            VALUES (?1, ?2, 'MT-001', 'ANALOG_DC', 'H0', 'V', 'LOCOMOTIVE', ?3, ?4, 1)
+            VALUES (?1, ?2, 'MT-001', 'DC', 'H0', 'V', 'LOCOMOTIVES', ?3, ?4, 1)
             "#,
         )
         .bind(railway_model_id)
@@ -724,10 +724,21 @@ mod tests {
         )
         .await
         .expect("seller purchase info should insert");
+        let second_item_id = "trn:collection-item:merge-tests-2";
+        sqlx::query(
+            "INSERT INTO collection_items (id, collection_id, railway_model_id, added_date) \
+             VALUES (?1, ?2, ?3, '2026-01-01')",
+        )
+        .bind(second_item_id)
+        .bind(collection_id)
+        .bind(railway_model_id)
+        .execute(&pool)
+        .await
+        .expect("second item should insert");
         insert_purchase_info(
             &pool,
             "trn:purchase:merge-buyer-ref",
-            collection_item_id,
+            second_item_id,
             None,
             Some(source_id),
         )

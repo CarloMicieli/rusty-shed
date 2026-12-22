@@ -10,13 +10,15 @@ use std::fmt;
 /// the `1:` notation (e.g. `Scale::H0` -> `1:87`). The `Display` implementation
 /// produces a human-friendly string such as `H0 (1:87)`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, specta::Type)]
-#[sqlx(type_name = "TEXT", rename_all = "SCREAMING_SNAKE_CASE")]
+#[sqlx(type_name = "TEXT")]
 pub enum Scale {
     /// H0 scale (1:87)
     H0,
     /// H0 narrow/metric (1:87)
+    #[sqlx(rename = "H0m")]
     H0m,
     /// H0e (1:87)
+    #[sqlx(rename = "H0e")]
     H0e,
     /// N scale (1:160)
     N,
@@ -28,12 +30,15 @@ pub enum Scale {
     G,
     /// 1 scale (1:32)
     #[serde(rename = "1")]
+    #[sqlx(rename = "1")]
     Scale1,
     /// 0 scale (1:43.5)
     #[serde(rename = "0")]
+    #[sqlx(rename = "0")]
     Scale0,
     /// 00 (double-zero) scale (1:76.2)
     #[serde(rename = "00")]
+    #[sqlx(rename = "00")]
     Scale00,
 }
 

@@ -23,6 +23,8 @@ pub struct RecordCounts {
     pub wishlists: u32,
     pub decoders: u32,
     pub digital_rolling_stocks: u32,
+    pub budget: u32,
+    pub extra_budgets: u32,
 }
 
 impl RecordCounts {
@@ -51,6 +53,8 @@ impl RecordCounts {
             + self.wishlists
             + self.decoders
             + self.digital_rolling_stocks
+            + self.budget
+            + self.extra_budgets
     }
 
     /// Add counts from another `RecordCounts` instance.
@@ -73,6 +77,8 @@ impl RecordCounts {
         self.wishlists += other.wishlists;
         self.decoders += other.decoders;
         self.digital_rolling_stocks += other.digital_rolling_stocks;
+        self.budget += other.budget;
+        self.extra_budgets += other.extra_budgets;
     }
 }
 
@@ -101,6 +107,8 @@ mod tests {
             wishlists: 0,
             decoders: 0,
             digital_rolling_stocks: 0,
+            budget: 0,
+            extra_budgets: 0,
         };
         assert_eq!(counts.total(), 55);
     }
