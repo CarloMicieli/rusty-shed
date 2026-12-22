@@ -21,19 +21,22 @@ const SQLITE_MAGIC: &[u8] = b"SQLite format 3\x00";
 /// 3. Check online status
 /// 4. Download and decompress backup from Drive
 /// 5. Validate SQLite integrity (magic bytes)
-/// 6. Create safety backup of current DB
-/// 7. Close DB connections and atomically replace the file
-/// 8. Caller emits `cloud-backup://restore-complete` event for frontend reload
+/// 6. Close DB connections
+/// 7. Create safety backup of current DB and atomically replace the file
+/// 8. Caller restarts the app, as the closed connections cannot be reopened
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn restore_backup<P: CloudBackupStoragePort, F, Fut>(
+pub async fn restore_backup<P: CloudBackupStoragePort, F, Fut, C, CFut>(
     args: RestoreBackupArgs,
     db_path: &Path,
     storage_port: Arc<P>,
     online_check: F,
+    close_database: C,
 ) -> Result<RestoreCompleteEvent>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,
+    C: FnOnce() -> CFut,
+    CFut: Future<Output = ()>,
 {
     // Acquire operation lock to prevent concurrent restores
     let _lock = try_acquire_lock(OperationType::Restore)?;
@@ -41,7 +44,7 @@ where
     validate_confirmation(&args.confirmation)?;
     ensure_online_with(&online_check).await?;
 
-    restore_backup_core(args, db_path, storage_port).await
+    restore_backup_core(args, db_path, storage_port, close_database).await
 }
 
 fn validate_confirmation(confirmation: &str) -> Result<()> {
@@ -64,11 +67,16 @@ where
     Ok(())
 }
 
-async fn restore_backup_core<P: CloudBackupStoragePort>(
+async fn restore_backup_core<P: CloudBackupStoragePort, C, CFut>(
     args: RestoreBackupArgs,
     db_path: &Path,
     storage_port: Arc<P>,
-) -> Result<RestoreCompleteEvent> {
+    close_database: C,
+) -> Result<RestoreCompleteEvent>
+where
+    C: FnOnce() -> CFut,
+    CFut: Future<Output = ()>,
+{
     let backup_id = args.backup_id;
 
     // Download backup file
@@ -79,6 +87,11 @@ async fn restore_backup_core<P: CloudBackupStoragePort>(
 
     // Validate SQLite integrity (check magic bytes)
     validate_sqlite_integrity(&decompressed_data)?;
+
+    // Only now that the backup is known to be good: a failed download must
+    // leave the app with a working database
+    close_database().await;
+    remove_wal_files(db_path).await?;
 
     // Create safety backup before replacing
     create_safety_backup(db_path).await?;
@@ -117,6 +130,32 @@ fn validate_sqlite_integrity(data: &[u8]) -> Result<()> {
         return Err(CloudBackupError::IntegrityCheckFailed(
             "Invalid SQLite magic bytes — backup may be corrupted".to_string(),
         ));
+    }
+
+    Ok(())
+}
+
+/// Remove the WAL files of the closed database.
+///
+/// SQLite could replay a leftover WAL onto the restored file and corrupt it.
+/// Closing the last connection empties the WAL, so one with content means that
+/// something still uses the database, and its changes are not in the main file.
+async fn remove_wal_files(db_path: &Path) -> Result<()> {
+    for suffix in ["-wal", "-shm"] {
+        let mut path = db_path.as_os_str().to_owned();
+        path.push(suffix);
+
+        let Ok(metadata) = tokio::fs::metadata(&path).await else {
+            continue;
+        };
+        if suffix == "-wal" && metadata.len() > 0 {
+            return Err(CloudBackupError::RestoreError(
+                "The database is still in use. Restart the app and try again.".to_string(),
+            ));
+        }
+        tokio::fs::remove_file(&path).await.map_err(|e| {
+            CloudBackupError::RestoreError(format!("Failed to remove WAL file: {}", e))
+        })?;
     }
 
     Ok(())
@@ -276,6 +315,7 @@ mod tests {
             },
             &db_path,
             storage,
+            || async {},
         )
         .await;
 
@@ -285,6 +325,49 @@ mod tests {
 
         let replaced_data = std::fs::read(&db_path).expect("should be able to read replaced file");
         assert_eq!(&replaced_data[..SQLITE_MAGIC.len()], SQLITE_MAGIC);
+    }
+
+    #[tokio::test]
+    async fn restore_backup_core_keeps_the_database_open_when_the_backup_is_bad() {
+        let tmp = tempdir().expect("tempdir should be created");
+        let db_path = tmp.path().join("app.sqlite");
+        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
+        let closed = std::sync::atomic::AtomicBool::new(false);
+
+        let result = restore_backup_core(
+            RestoreBackupArgs {
+                backup_id: "backup-123".to_string(),
+                confirmation: "RESTORE".to_string(),
+            },
+            &db_path,
+            Arc::new(TestStoragePort {
+                backup_data: b"not gzip".to_vec(),
+            }),
+            || async { closed.store(true, std::sync::atomic::Ordering::SeqCst) },
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert!(!closed.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(
+            std::fs::read(&db_path).expect("db should be readable"),
+            b"old database bytes"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_wal_files_refuses_a_wal_with_content() {
+        let tmp = tempdir().expect("tempdir should be created");
+        let db_path = tmp.path().join("app.sqlite");
+        let wal_path = tmp.path().join("app.sqlite-wal");
+
+        std::fs::write(&wal_path, b"changes").expect("wal should be writable");
+        assert!(remove_wal_files(&db_path).await.is_err());
+        assert!(wal_path.exists());
+
+        std::fs::write(&wal_path, b"").expect("wal should be writable");
+        assert!(remove_wal_files(&db_path).await.is_ok());
+        assert!(!wal_path.exists());
     }
 
     #[test]

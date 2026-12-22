@@ -9,6 +9,8 @@ use crate::data_management::application::session_store::ImportSessionStore;
 use crate::data_management::domain::ImportState;
 use async_trait::async_trait;
 use serde_json::Value;
+use sqlx::SqlitePool;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -58,29 +60,33 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
     }
 
     async fn store_tokens(&self, tokens: &OAuthTokens) -> Result<()> {
-        // Extract email from tokens or use a default key
-        // In practice, the email is obtained from the connection data
-        let key = "primary"; // Simplified for now
-        self.storage.store_tokens(key, tokens).await
+        let account = self
+            .storage
+            .active_account()
+            .await?
+            .ok_or(CloudBackupError::NotConnected)?;
+        self.storage.store_tokens(&account, tokens).await
     }
 
     async fn retrieve_tokens(&self) -> Result<Option<OAuthTokens>> {
-        let key = "primary";
-        self.storage.retrieve_tokens(key).await
+        match self.storage.active_account().await? {
+            Some(account) => self.storage.retrieve_tokens(&account).await,
+            None => Ok(None),
+        }
     }
 
     async fn clear_tokens(&self) -> Result<()> {
-        let key = "primary";
-        self.storage.delete_tokens(key).await
+        match self.storage.active_account().await? {
+            Some(account) => self.oauth_service.revoke_token(&account).await,
+            None => Ok(()),
+        }
     }
 
     async fn has_valid_tokens(&self) -> Result<bool> {
-        let key = "primary";
-        let has = self.storage.has_tokens(key).await?;
-        if has && let Ok(Some(tokens)) = self.storage.retrieve_tokens(key).await {
-            return Ok(!tokens.is_expired());
-        }
-        Ok(false)
+        Ok(self
+            .retrieve_tokens()
+            .await?
+            .is_some_and(|tokens| !tokens.is_expired() || tokens.refresh_token_str().is_some()))
     }
 
     async fn refresh_token(&self, refresh_token: &str) -> Result<OAuthTokens> {
@@ -88,10 +94,50 @@ impl GoogleOAuthPort for OAuthServiceAdapter {
         Err(CloudBackupError::NotImplemented)
     }
 
-    fn get_stored_email(&self) -> Result<Option<String>> {
-        // This would need access to the actual stored email
-        // For now, we'll return None; the commands layer should track this
-        Ok(None)
+    async fn get_stored_email(&self) -> Result<Option<String>> {
+        self.storage.active_account().await
+    }
+}
+
+/// Database snapshot adapter backed by SQLite's `VACUUM INTO`.
+pub struct SqliteSnapshotAdapter {
+    pool: SqlitePool,
+    db_path: PathBuf,
+}
+
+impl SqliteSnapshotAdapter {
+    pub fn new(pool: SqlitePool, db_path: PathBuf) -> Self {
+        Self { pool, db_path }
+    }
+}
+
+#[async_trait]
+impl DatabaseSnapshotPort for SqliteSnapshotAdapter {
+    async fn snapshot(&self) -> Result<Vec<u8>> {
+        let failed = |error: String| {
+            CloudBackupError::UnexpectedError(format!("Failed to copy the database: {error}"))
+        };
+
+        // Next to the database, where only the user has access; removed when dropped
+        let parent = self
+            .db_path
+            .parent()
+            .ok_or_else(|| failed("no parent directory".to_string()))?;
+        let dir = tempfile::tempdir_in(parent).map_err(|e| failed(e.to_string()))?;
+        let copy = dir.path().join("snapshot.sqlite");
+        let copy_str = copy
+            .to_str()
+            .ok_or_else(|| failed("invalid path encoding".to_string()))?;
+
+        sqlx::query("VACUUM INTO ?")
+            .bind(copy_str)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| failed(e.to_string()))?;
+
+        tokio::fs::read(&copy)
+            .await
+            .map_err(|e| failed(e.to_string()))
     }
 }
 
@@ -281,5 +327,136 @@ impl ImportStatusPort for ImportStatusAdapter<'_> {
             .store
             .any(|session| matches!(session.state, ImportState::Importing))
             .await)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::infrastructure::db::Database;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct TestStorage {
+        tokens: Mutex<HashMap<String, OAuthTokens>>,
+        active: Mutex<Option<String>>,
+    }
+
+    #[async_trait]
+    impl SecureStorage for TestStorage {
+        async fn store_tokens(&self, user_id: &str, tokens: &OAuthTokens) -> Result<()> {
+            self.tokens
+                .lock()
+                .expect("storage lock")
+                .insert(user_id.to_string(), tokens.clone());
+            Ok(())
+        }
+
+        async fn retrieve_tokens(&self, user_id: &str) -> Result<Option<OAuthTokens>> {
+            Ok(self
+                .tokens
+                .lock()
+                .expect("storage lock")
+                .get(user_id)
+                .cloned())
+        }
+
+        async fn delete_tokens(&self, user_id: &str) -> Result<()> {
+            self.tokens.lock().expect("storage lock").remove(user_id);
+            Ok(())
+        }
+
+        async fn has_tokens(&self, user_id: &str) -> Result<bool> {
+            Ok(self.retrieve_tokens(user_id).await?.is_some())
+        }
+
+        async fn set_active_account(&self, user_id: &str) -> Result<()> {
+            *self.active.lock().expect("storage lock") = Some(user_id.to_string());
+            Ok(())
+        }
+
+        async fn active_account(&self) -> Result<Option<String>> {
+            Ok(self.active.lock().expect("storage lock").clone())
+        }
+
+        async fn clear_active_account(&self) -> Result<()> {
+            *self.active.lock().expect("storage lock") = None;
+            Ok(())
+        }
+    }
+
+    async fn adapter_with(refresh_token: Option<&str>, expires_in: i64) -> OAuthServiceAdapter {
+        let storage = Arc::new(TestStorage::default());
+        storage
+            .store_tokens(
+                "alice@example.com",
+                &OAuthTokens::new(
+                    "access".to_string(),
+                    refresh_token.map(str::to_string),
+                    chrono::Utc::now().timestamp() + expires_in,
+                    "Bearer".to_string(),
+                ),
+            )
+            .await
+            .expect("tokens should store");
+        storage
+            .set_active_account("alice@example.com")
+            .await
+            .expect("account should store");
+        let service = Arc::new(OAuthService::new("id".to_string(), storage.clone()));
+        OAuthServiceAdapter::new(service, storage)
+    }
+
+    #[tokio::test]
+    async fn finds_the_tokens_of_the_connected_account() {
+        let adapter = adapter_with(None, 3600).await;
+
+        assert!(adapter.has_valid_tokens().await.expect("should read"));
+        assert_eq!(
+            adapter.get_stored_email().await.expect("should read"),
+            Some("alice@example.com".to_string())
+        );
+    }
+
+    #[tokio::test]
+    async fn an_expired_token_counts_as_connected_only_if_it_can_be_refreshed() {
+        let refreshable = adapter_with(Some("refresh"), -10).await;
+        let dead = adapter_with(None, -10).await;
+
+        assert!(refreshable.has_valid_tokens().await.expect("should read"));
+        assert!(!dead.has_valid_tokens().await.expect("should read"));
+    }
+
+    #[tokio::test]
+    async fn snapshot_includes_changes_still_in_the_wal() {
+        let dir = tempfile::tempdir().expect("tempdir should be created");
+        let db_path = dir.path().join("live.sqlite");
+        let pool = Database::new_sqlite_pool(&db_path)
+            .await
+            .expect("db should open");
+        sqlx::query("CREATE TABLE seed (id INTEGER PRIMARY KEY)")
+            .execute(&pool)
+            .await
+            .expect("table should be created");
+        sqlx::query("INSERT INTO seed (id) VALUES (1), (2), (3)")
+            .execute(&pool)
+            .await
+            .expect("rows should be inserted");
+
+        let bytes = SqliteSnapshotAdapter::new(pool.clone(), db_path)
+            .snapshot()
+            .await
+            .expect("snapshot should succeed");
+
+        let copy_path = dir.path().join("copy.sqlite");
+        std::fs::write(&copy_path, bytes).expect("copy should be writable");
+        let copy = Database::new_sqlite_pool(&copy_path)
+            .await
+            .expect("copy should open");
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM seed")
+            .fetch_one(&copy)
+            .await
+            .expect("copy should be readable");
+        assert_eq!(count, 3);
     }
 }

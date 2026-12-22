@@ -51,9 +51,12 @@ vi.mock('$lib/stores/themeStore.svelte', () => ({
 vi.mock('$lib/components/SettingsForm.svelte', async () => ({
   default: (await import('../stubs/SettingsFormStub.svelte')).default
 }));
+const mockCloudBackupSection = vi.hoisted(() => vi.fn());
 vi.mock('$lib/features/cloud-backup/components/CloudBackupSection.svelte', () => ({
-  default: function CloudBackupSectionStub() {}
+  default: mockCloudBackupSection
 }));
+const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
+vi.mock('$lib/platform', () => ({ isMobilePlatform: mockIsMobilePlatform }));
 vi.mock('$lib/features/settings/components/library/LibrarySection.svelte', () => ({
   default: function LibrarySectionStub() {}
 }));
@@ -130,6 +133,22 @@ describe('routes/settings/+page.svelte', () => {
     await waitFor(() => expect(mockApplyLanguage).toHaveBeenCalledWith('de'));
     expect(settingsState.settings.currency).toBe('USD');
     expect(toaster.success).toHaveBeenCalledWith({ title: 'settings_saved_toast' });
+  });
+
+  it.each([
+    [false, 1],
+    [true, 0]
+  ])('with mobile %s, shows %i Google Drive sections', async (mobile, sections) => {
+    mockIsMobilePlatform.mockReturnValue(mobile);
+    mockCloudBackupSection.mockClear();
+    mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
+    render(SettingsPage);
+
+    const tab = screen.getByRole('tab', { name: 'settings_tab_data_management' });
+    await fireEvent.click(tab);
+    await waitFor(() => expect(tab).toHaveAttribute('data-state', 'active'));
+
+    expect(mockCloudBackupSection).toHaveBeenCalledTimes(sections);
   });
 
   it('keeps the language when saving fails', async () => {

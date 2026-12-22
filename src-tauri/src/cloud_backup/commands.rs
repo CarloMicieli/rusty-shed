@@ -2,7 +2,7 @@ use crate::cloud_backup::application;
 use crate::cloud_backup::domain::*;
 use crate::cloud_backup::infrastructure::adapters::{
     CloudBackupStorageAdapter, ConnectivityCheckAdapter, ImportStatusAdapter, OAuthServiceAdapter,
-    TauriOAuthFlowAdapter,
+    SqliteSnapshotAdapter, TauriOAuthFlowAdapter,
 };
 use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
@@ -16,14 +16,26 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
 /// Google OAuth Client ID — loaded from the `GOOGLE_CLIENT_ID` build-time
-/// environment variable. Set this in your `.env` file or CI/CD pipeline.
+/// environment variable. See "Google Drive backup" in `CONTRIBUTING.md`.
 /// Falls back to an empty string which will cause Google to reject requests.
 const GOOGLE_CLIENT_ID: &str = match option_env!("GOOGLE_CLIENT_ID") {
     Some(id) => id,
     None => "",
 };
 
+/// Google OAuth client secret, from the `GOOGLE_CLIENT_SECRET` build-time variable.
+/// Google rejects token requests from desktop clients without it.
+const GOOGLE_CLIENT_SECRET: Option<&str> = option_env!("GOOGLE_CLIENT_SECRET");
+
 const STORAGE_SERVICE: &str = "com.rusty-shed.oauth.google";
+
+/// Time for the frontend to show the outcome of a restore before the restart.
+const RESTART_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
+
+fn create_oauth_service(storage: Arc<dyn SecureStorage>) -> OAuthService {
+    OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage)
+        .with_client_secret(GOOGLE_CLIENT_SECRET.map(str::to_string))
+}
 
 /// Map a `CloudBackupError` to a typed `CommandError`.
 impl From<CloudBackupError> for CommandError {
@@ -74,15 +86,17 @@ pub async fn cloud_backup_get_connection_status_inner(
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
     let user_email = state.connected_email();
-    let oauth_service = Arc::new(OAuthService::new(
-        GOOGLE_CLIENT_ID.to_string(),
-        storage.clone(),
-    ));
+    let oauth_service = Arc::new(create_oauth_service(storage.clone()));
     let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
     let mut response = application::get_connection_status(oauth_port, user_email)
         .await
         .map_err(CommandError::from)?;
+
+    // The other commands take the account from here, also after a restart
+    if response.email.is_some() {
+        state.set_connected_email(response.email.clone());
+    }
 
     // Enrich with in-memory last_sync_at (persists for the session)
     if response.last_sync_at.is_none() {
@@ -111,10 +125,7 @@ pub async fn cloud_backup_connect_google(
     state: State<'_, AppState>,
 ) -> std::result::Result<ConnectionStatusResponse, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(
-        GOOGLE_CLIENT_ID.to_string(),
-        storage.clone(),
-    ));
+    let oauth_service = Arc::new(create_oauth_service(storage.clone()));
     let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
     let oauth_flow_port = Arc::new(TauriOAuthFlowAdapter::new());
 
@@ -139,10 +150,7 @@ pub async fn cloud_backup_disconnect_google_inner(
         .ok_or_else(|| CommandError::business_rule("NOT_CONNECTED: Not connected"))?;
 
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = Arc::new(OAuthService::new(
-        GOOGLE_CLIENT_ID.to_string(),
-        storage.clone(),
-    ));
+    let oauth_service = Arc::new(create_oauth_service(storage.clone()));
     let oauth_port = Arc::new(OAuthServiceAdapter::new(oauth_service, storage));
 
     application::disconnect_google(oauth_port)
@@ -196,7 +204,10 @@ pub async fn cloud_backup_sync_now_inner(
     let client = build_google_drive_client(access_token);
 
     let db_pool = state.db_pool();
-    let db_path = state.db_path();
+    let snapshot_port = Arc::new(SqliteSnapshotAdapter::new(
+        db_pool.clone(),
+        state.db_path().to_path_buf(),
+    ));
 
     let storage_port = Arc::new(CloudBackupStorageAdapter::new(client));
     let connectivity_port = Arc::new(ConnectivityCheckAdapter::new());
@@ -230,7 +241,7 @@ pub async fn cloud_backup_sync_now_inner(
     state.set_sync_state(None, true, 0.0, "Preparing backup…");
 
     let result = application::sync_backup(
-        db_path,
+        snapshot_port,
         storage_port,
         connectivity_port,
         import_port,
@@ -262,13 +273,9 @@ async fn load_connected_access_token(
     user_email: &str,
 ) -> std::result::Result<String, CommandError> {
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let tokens = storage
-        .retrieve_tokens(user_email)
-        .await
-        .map_err(CommandError::from)?
-        .ok_or_else(|| CommandError::from(CloudBackupError::NotConnected))?;
+    let oauth_service = create_oauth_service(storage.clone());
 
-    Ok(tokens.access_token_str().to_string())
+    resolve_access_token_with_storage(storage.as_ref(), &oauth_service, user_email).await
 }
 
 fn build_google_drive_client(access_token: String) -> Arc<dyn DriveClient + Send + Sync> {
@@ -389,15 +396,6 @@ fn resolve_restore_user_email(
     resolve_connected_user_email(connected_email)
 }
 
-async fn resolve_restore_access_token(
-    oauth_service: &OAuthService,
-    user_email: &str,
-) -> std::result::Result<String, CommandError> {
-    let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-
-    resolve_restore_access_token_with_storage(storage.as_ref(), oauth_service, user_email).await
-}
-
 #[async_trait]
 trait RestoreTokenRefresher: Send + Sync {
     async fn refresh_token(
@@ -427,15 +425,12 @@ async fn prepare_restore_drive_client(
     ensure_online_for_restore(crate::cloud_backup::infrastructure::is_online().await)?;
 
     let user_email = resolve_restore_user_email(state.connected_email())?;
-
-    let storage = create_platform_storage(STORAGE_SERVICE.to_string());
-    let oauth_service = OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage.clone());
-    let access_token = resolve_restore_access_token(&oauth_service, &user_email).await?;
+    let access_token = load_connected_access_token(&user_email).await?;
 
     Ok(build_google_drive_client(access_token))
 }
 
-async fn resolve_restore_access_token_with_storage(
+async fn resolve_access_token_with_storage(
     storage: &dyn SecureStorage,
     refresher: &(dyn RestoreTokenRefresher + Send + Sync),
     user_email: &str,
@@ -460,24 +455,32 @@ async fn resolve_restore_access_token_with_storage(
 
 /// Inner implementation for `cloud_backup_restore`
 pub async fn cloud_backup_restore_inner(
-    _app: tauri::AppHandle,
+    app: tauri::AppHandle,
     state: &AppState,
     args: RestoreBackupArgs,
     db_path: std::path::PathBuf,
 ) -> std::result::Result<(), CommandError> {
     let drive_client = prepare_restore_drive_client(state, &args).await?;
 
-    // Close the pool before replacing the database file to prevent corruption.
-    // The frontend will reload the app via the restore-complete event.
-    state.db_pool().close().await;
-
     let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
-    application::restore_backup(args, &db_path, storage_port, || async {
-        crate::cloud_backup::infrastructure::is_online().await
-    })
+    let db_pool = state.db_pool();
+    application::restore_backup(
+        args,
+        &db_path,
+        storage_port,
+        || async { crate::cloud_backup::infrastructure::is_online().await },
+        || async move { db_pool.close().await },
+    )
     .await
-    .map_err(CommandError::from)
-    .map(|_| ())
+    .map_err(CommandError::from)?;
+
+    // The closed pool cannot be reopened, so the restored data needs a new process
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(RESTART_DELAY).await;
+        app.request_restart();
+    });
+
+    Ok(())
 }
 
 /// Restore database from backup
@@ -516,6 +519,7 @@ mod tests {
     #[derive(Default)]
     struct TestStorage {
         tokens: Mutex<HashMap<String, OAuthTokens>>,
+        active: Mutex<Option<String>>,
         fail_retrieve: bool,
     }
 
@@ -525,7 +529,7 @@ mod tests {
             map.insert("alice@example.com".to_string(), tokens);
             Self {
                 tokens: Mutex::new(map),
-                fail_retrieve: false,
+                ..Self::default()
             }
         }
 
@@ -598,6 +602,23 @@ mod tests {
                 .lock()
                 .expect("storage lock")
                 .contains_key(user_id))
+        }
+
+        async fn set_active_account(
+            &self,
+            user_id: &str,
+        ) -> crate::cloud_backup::domain::Result<()> {
+            *self.active.lock().expect("storage lock") = Some(user_id.to_string());
+            Ok(())
+        }
+
+        async fn active_account(&self) -> crate::cloud_backup::domain::Result<Option<String>> {
+            Ok(self.active.lock().expect("storage lock").clone())
+        }
+
+        async fn clear_active_account(&self) -> crate::cloud_backup::domain::Result<()> {
+            *self.active.lock().expect("storage lock") = None;
+            Ok(())
         }
     }
 
@@ -789,10 +810,9 @@ mod tests {
             "Bearer".to_string(),
         ));
 
-        let result =
-            resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
-                .await
-                .expect("cached token should be returned");
+        let result = resolve_access_token_with_storage(&storage, &refresher, "alice@example.com")
+            .await
+            .expect("cached token should be returned");
 
         assert_eq!(result, "access-token");
     }
@@ -812,10 +832,9 @@ mod tests {
             "Bearer".to_string(),
         ));
 
-        let result =
-            resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
-                .await
-                .expect("expired token should refresh");
+        let result = resolve_access_token_with_storage(&storage, &refresher, "alice@example.com")
+            .await
+            .expect("expired token should refresh");
 
         assert_eq!(result, "new-access");
     }
@@ -831,8 +850,7 @@ mod tests {
         ));
 
         let result =
-            resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
-                .await;
+            resolve_access_token_with_storage(&storage, &refresher, "alice@example.com").await;
 
         assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }
@@ -848,8 +866,7 @@ mod tests {
         ));
 
         let result =
-            resolve_restore_access_token_with_storage(&storage, &refresher, "alice@example.com")
-                .await;
+            resolve_access_token_with_storage(&storage, &refresher, "alice@example.com").await;
 
         assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
     }

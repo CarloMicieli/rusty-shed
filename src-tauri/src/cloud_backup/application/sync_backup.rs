@@ -1,6 +1,6 @@
 use crate::cloud_backup::application::operation_lock::{OperationType, try_acquire_lock};
 use crate::cloud_backup::application::ports::{
-    CloudBackupStoragePort, ConnectivityCheckPort, ImportStatusPort,
+    CloudBackupStoragePort, ConnectivityCheckPort, DatabaseSnapshotPort, ImportStatusPort,
 };
 use crate::cloud_backup::domain::{
     BackupLabel, BackupListItem, BackupMetadata, CloudBackupError, Result,
@@ -11,7 +11,6 @@ use flate2::Compression;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::io::Write;
-use std::path::Path;
 use std::sync::Arc;
 const MAX_BACKUPS: usize = 5;
 
@@ -111,7 +110,7 @@ fn calculate_checksum(data: &[u8]) -> String {
 /// 7. Returns backup metadata
 ///
 /// # Arguments
-/// * `db_path` - Filesystem path to the SQLite database file
+/// * `snapshot_port` - Port for copying the live database
 /// * `storage_port` - Port for Drive storage operations
 /// * `connectivity_port` - Port for checking connectivity
 /// * `import_port` - Port for checking import status
@@ -119,13 +118,14 @@ fn calculate_checksum(data: &[u8]) -> String {
 /// * `schema_version_fn` - Function to get current schema version from database
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn sync_backup<
+    DP: DatabaseSnapshotPort,
     SP: CloudBackupStoragePort,
     CP: ConnectivityCheckPort,
     IP: ImportStatusPort,
     RF: Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64>> + Send>>,
     SF: Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<i32>> + Send>>,
 >(
-    db_path: &Path,
+    snapshot_port: Arc<DP>,
     storage_port: Arc<SP>,
     connectivity_port: Arc<CP>,
     import_port: Arc<IP>,
@@ -144,24 +144,28 @@ pub async fn sync_backup<
         return Err(CloudBackupError::OfflineError);
     }
 
-    sync_backup_core(db_path, storage_port, record_count_fn, schema_version_fn).await
+    sync_backup_core(
+        snapshot_port,
+        storage_port,
+        record_count_fn,
+        schema_version_fn,
+    )
+    .await
 }
 
 async fn sync_backup_core<
+    DP: DatabaseSnapshotPort,
     SP: CloudBackupStoragePort,
     RF: Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64>> + Send>>,
     SF: Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<i32>> + Send>>,
 >(
-    db_path: &Path,
+    snapshot_port: Arc<DP>,
     storage_port: Arc<SP>,
     record_count_fn: &RF,
     schema_version_fn: &SF,
 ) -> Result<BackupListItem> {
     // Stage 1: Compress database
-    // Read database file
-    let db_data = tokio::fs::read(db_path).await.map_err(|e| {
-        CloudBackupError::CompressionError(format!("Failed to read database: {}", e))
-    })?;
+    let db_data = snapshot_port.snapshot().await?;
 
     // Calculate SHA-256 checksum of uncompressed database
     let checksum = calculate_checksum(&db_data);

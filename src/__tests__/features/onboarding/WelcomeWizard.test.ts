@@ -62,6 +62,9 @@ vi.mock('$lib/features/cloud-backup/controllers/cloudBackup.svelte', () => ({
   getCloudBackupController: () => mocks.cloud
 }));
 
+const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
+vi.mock('$lib/platform', () => ({ isMobilePlatform: mockIsMobilePlatform }));
+
 import WelcomeWizard from '$lib/features/onboarding/WelcomeWizard.svelte';
 
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
@@ -77,6 +80,7 @@ async function goToStep(step: 2 | 3) {
 describe('WelcomeWizard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIsMobilePlatform.mockReturnValue(false);
     mocks.saveOnboardingSettings.mockResolvedValue({ ok: true, data: mocks.settings });
     mocks.safeInvoke.mockResolvedValue({ ok: true, data: undefined });
     mocks.applyLanguage.mockResolvedValue(undefined);
@@ -182,6 +186,15 @@ describe('WelcomeWizard', () => {
     expect(button(/onboarding_skip_start_fresh/)).toBeDisabled();
   });
 
+  it('does not offer Google Drive on mobile', async () => {
+    mockIsMobilePlatform.mockReturnValue(true);
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    expect(button(/onboarding_import_local/)).toBeInTheDocument();
+    expect(screen.queryByText('onboarding_import_drive')).not.toBeInTheDocument();
+  });
+
   it('asks to connect before listing the backups of Google Drive', async () => {
     render(WelcomeWizard, { onComplete: vi.fn() });
     await goToStep(3);
@@ -192,7 +205,7 @@ describe('WelcomeWizard', () => {
     expect(mocks.cloud.connectGoogle).toHaveBeenCalledOnce();
   });
 
-  it('completes the welcome and asks to reopen the app after a restore', async () => {
+  it('completes the welcome and announces the restart after a restore', async () => {
     mocks.cloud.isConnected = true;
     mocks.cloud.backups = [
       {

@@ -10,6 +10,7 @@
   import { createImportController } from '$lib/features/import/import.controller.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { isMobilePlatform } from '$lib/platform';
   import { safeInvoke } from '$lib/services';
   import { getToastMessage } from '$lib/services/errors';
   import DriveRestore from '../components/DriveRestore.svelte';
@@ -40,7 +41,7 @@
   }
 
   async function handleRestored() {
-    // The restore closed the database, which opens again only with the app
+    // The restore closed the database, which opens again when the app restarts by itself
     view = 'restored';
     try {
       await settingsState.markOnboardingCompleted();
@@ -105,12 +106,15 @@
         m.onboarding_import_local_caption(),
         () => void openArchive()
       )}
-      {@render Choice(
-        CloudDownload,
-        m.onboarding_import_drive(),
-        m.onboarding_import_drive_caption(),
-        () => (view = 'drive')
-      )}
+      <!-- Google Drive backup works only on desktop -->
+      {#if !isMobilePlatform()}
+        {@render Choice(
+          CloudDownload,
+          m.onboarding_import_drive(),
+          m.onboarding_import_drive_caption(),
+          () => (view = 'drive')
+        )}
+      {/if}
     </div>
   {:else if view === 'archive'}
     <ImportWizard controller={importController} onFinish={handleImportFinished} />

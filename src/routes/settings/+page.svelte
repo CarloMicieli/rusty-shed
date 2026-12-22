@@ -8,6 +8,7 @@
   import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
+  import { isMobilePlatform } from '$lib/platform';
   import {
     fetchSettings,
     saveSettings,
@@ -126,7 +127,10 @@
 
       <TabsContent value="data" class="max-w-4xl space-y-4">
         <ExportArchiveSection />
-        <CloudBackupSection />
+        <!-- Google Drive backup works only on desktop -->
+        {#if !isMobilePlatform()}
+          <CloudBackupSection />
+        {/if}
       </TabsContent>
     </Tabs>
   </div>

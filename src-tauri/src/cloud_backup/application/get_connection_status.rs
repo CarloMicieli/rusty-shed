@@ -10,6 +10,16 @@ pub async fn get_connection_status<P: GoogleOAuthPort>(
     oauth_port: Arc<P>,
     user_email: Option<String>,
 ) -> Result<ConnectionStatusResponse> {
+    // After a restart the account is known only to the secure storage. Without a
+    // readable storage there is no usable connection either.
+    let user_email = match user_email {
+        Some(email) => Some(email),
+        None => oauth_port.get_stored_email().await.unwrap_or_else(|error| {
+            tracing::warn!(%error, "could not read the connected account");
+            None
+        }),
+    };
+
     if let Some(email) = user_email {
         // Check if tokens exist and are valid
         let has_valid = oauth_port.has_valid_tokens().await?;
@@ -41,6 +51,7 @@ mod tests {
 
     struct MockOAuthPort {
         has_valid: bool,
+        stored_email: Option<String>,
     }
 
     #[async_trait]
@@ -86,14 +97,17 @@ mod tests {
             Err(CloudBackupError::NotImplemented)
         }
 
-        fn get_stored_email(&self) -> Result<Option<String>> {
-            Ok(None)
+        async fn get_stored_email(&self) -> Result<Option<String>> {
+            Ok(self.stored_email.clone())
         }
     }
 
     #[tokio::test]
     async fn test_not_connected_status() {
-        let port = Arc::new(MockOAuthPort { has_valid: false });
+        let port = Arc::new(MockOAuthPort {
+            has_valid: false,
+            stored_email: None,
+        });
         let status = get_connection_status(port, None).await.unwrap();
 
         assert!(!status.is_connected);
@@ -101,8 +115,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_connection_is_found_again_after_a_restart() {
+        let port = Arc::new(MockOAuthPort {
+            has_valid: true,
+            stored_email: Some("user@example.com".to_string()),
+        });
+        let status = get_connection_status(port, None).await.unwrap();
+
+        assert!(status.is_connected);
+        assert_eq!(status.email, Some("user@example.com".to_string()));
+    }
+
+    #[tokio::test]
     async fn test_connected_status() {
-        let port = Arc::new(MockOAuthPort { has_valid: true });
+        let port = Arc::new(MockOAuthPort {
+            has_valid: true,
+            stored_email: None,
+        });
         let status = get_connection_status(port, Some("user@example.com".to_string()))
             .await
             .unwrap();

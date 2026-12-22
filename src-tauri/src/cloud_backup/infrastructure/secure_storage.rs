@@ -16,7 +16,21 @@ pub trait SecureStorage: Send + Sync {
 
     /// Check if tokens exist for user
     async fn has_tokens(&self, user_id: &str) -> Result<bool>;
+
+    /// Remember which account is connected, so that it survives a restart
+    async fn set_active_account(&self, user_id: &str) -> Result<()>;
+
+    /// Return the connected account, if any
+    async fn active_account(&self) -> Result<Option<String>>;
+
+    /// Forget the connected account
+    async fn clear_active_account(&self) -> Result<()>;
 }
+
+/// Name of the keyring entry holding the connected account.
+/// Token entries are named after an email address, so the two cannot clash.
+#[cfg(not(target_os = "android"))]
+const ACTIVE_ACCOUNT_KEY: &str = "active-account";
 
 /// Keyring-based storage for desktop platforms (Windows, Linux)
 #[cfg(not(target_os = "android"))]
@@ -121,6 +135,27 @@ impl SecureStorage for KeyringStorage {
     async fn has_tokens(&self, user_id: &str) -> Result<bool> {
         Ok(self.retrieve_tokens(user_id).await?.is_some())
     }
+
+    async fn set_active_account(&self, user_id: &str) -> Result<()> {
+        self.entry_for_user(ACTIVE_ACCOUNT_KEY)?
+            .set_password(user_id)
+            .map_err(|e| CloudBackupError::StorageError(format!("Failed to store: {}", e)))
+    }
+
+    async fn active_account(&self) -> Result<Option<String>> {
+        match self.entry_for_user(ACTIVE_ACCOUNT_KEY)?.get_password() {
+            Ok(user_id) => Ok(Some(user_id)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(CloudBackupError::StorageReadError(format!(
+                "Failed to retrieve: {}",
+                e
+            ))),
+        }
+    }
+
+    async fn clear_active_account(&self) -> Result<()> {
+        Self::delete_tokens_from_entry(&self.entry_for_user(ACTIVE_ACCOUNT_KEY)?)
+    }
 }
 
 /// Stronghold-based storage for Android
@@ -160,6 +195,18 @@ impl SecureStorage for StrongholdStorage {
     }
 
     async fn has_tokens(&self, _user_id: &str) -> Result<bool> {
+        Err(CloudBackupError::NotImplemented)
+    }
+
+    async fn set_active_account(&self, _user_id: &str) -> Result<()> {
+        Err(CloudBackupError::NotImplemented)
+    }
+
+    async fn active_account(&self) -> Result<Option<String>> {
+        Err(CloudBackupError::NotImplemented)
+    }
+
+    async fn clear_active_account(&self) -> Result<()> {
         Err(CloudBackupError::NotImplemented)
     }
 }
