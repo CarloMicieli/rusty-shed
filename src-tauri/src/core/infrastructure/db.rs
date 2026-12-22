@@ -456,7 +456,8 @@ mod tests {
             .expect("the model should be indexed");
         drop(conn);
 
-        Database::run_migrations(&pool)
+        MIGRATOR
+            .run_to(19, &pool)
             .await
             .expect("the migration should apply");
 
@@ -468,6 +469,67 @@ mod tests {
 
         let mut conn = pool.acquire().await.expect("connection");
         rebuild_search_index("missing", &mut conn)
+            .await
+            .expect("the model should be indexed");
+        drop(conn);
+        let rebuilt: Vec<String> = sqlx::query_scalar(INDEX_ROWS)
+            .fetch_all(&pool)
+            .await
+            .expect("the index should be readable");
+        assert_eq!(migrated, rebuilt);
+    }
+
+    /// The migration writes the same rows as the application, in place of the outdated ones.
+    #[sqlx::test(migrations = false)]
+    async fn outdated_models_are_indexed_again(pool: SqlitePool) {
+        const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
+             || '|' || details || '|' || manufacturer_name || '|' || rolling_stocks_text \
+             FROM railway_model_search_idx ORDER BY 1";
+
+        MIGRATOR
+            .run_to(19, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('roco', 'Roco');
+             INSERT INTO railway_companies (id, name) VALUES ('fs', 'FS');
+             INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('m1', 'roco', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO railway_model_translations (railway_model_id, language_code, description, details)
+             VALUES ('m1', 'en', 'Crocodile', 'Heavy'), ('m1', 'it', 'Coccodrillo', NULL);
+             INSERT INTO prototypes (id, railway_company_id, series_code, specification_type) VALUES ('e656', 'fs', 'E.656', 'LOCOMOTIVE');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number, depot)
+             VALUES ('r1', 'm1', 'e656', 'E.656.001', 'Milano');",
+        )
+        .execute(&pool)
+        .await
+        .expect("the model should be inserted");
+        let mut conn = pool.acquire().await.expect("connection");
+        rebuild_search_index("m1", &mut conn)
+            .await
+            .expect("the model should be indexed");
+        drop(conn);
+        sqlx::raw_sql(
+            "INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number)
+             VALUES ('r2', 'm1', 'e656', 'E.656.002');",
+        )
+        .execute(&pool)
+        .await
+        .expect("the rolling stock should be inserted");
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the migration should apply");
+
+        let migrated: Vec<String> = sqlx::query_scalar(INDEX_ROWS)
+            .fetch_all(&pool)
+            .await
+            .expect("the index should be readable");
+        assert_eq!(migrated.len(), 4);
+        assert!(migrated.iter().all(|row| row.contains("E.656.002")));
+
+        let mut conn = pool.acquire().await.expect("connection");
+        rebuild_search_index("m1", &mut conn)
             .await
             .expect("the model should be indexed");
         drop(conn);
