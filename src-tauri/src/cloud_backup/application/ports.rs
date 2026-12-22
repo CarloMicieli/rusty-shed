@@ -41,14 +41,14 @@ pub trait GoogleOAuthPort: Send + Sync {
     /// Clear stored OAuth tokens (disconnect).
     async fn clear_tokens(&self) -> Result<()>;
 
-    /// Check if valid tokens exist and are not expired.
+    /// Check if tokens exist that are valid or can be refreshed.
     async fn has_valid_tokens(&self) -> Result<bool>;
 
     /// Refresh an expired OAuth token.
     async fn refresh_token(&self, refresh_token: &str) -> Result<OAuthTokens>;
 
     /// Get the user's email from stored connection data.
-    fn get_stored_email(&self) -> Result<Option<String>>;
+    async fn get_stored_email(&self) -> Result<Option<String>>;
 }
 
 /// Port that drives user-facing OAuth authorization flow.
@@ -92,6 +92,16 @@ pub trait CloudBackupStoragePort: Send + Sync {
 
     /// Rename a file in Drive — used for the stage-and-commit upload pattern.
     async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<()>;
+}
+
+/// Port for taking a consistent copy of the live database.
+#[async_trait]
+pub trait DatabaseSnapshotPort: Send + Sync {
+    /// Return the bytes of a standalone SQLite file with every committed change.
+    ///
+    /// Reading the database file directly is not enough: in WAL mode recent
+    /// commits live in a separate file.
+    async fn snapshot(&self) -> Result<Vec<u8>>;
 }
 
 /// Port for checking network connectivity.

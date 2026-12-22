@@ -85,6 +85,27 @@ pnpm tauri build
 
 If the repository includes a `src-tauri` directory, run `cargo fmt` and `cargo clippy` as part of your workflow.
 
+## Google Drive backup
+
+Google Drive backup works only on desktop, and needs an OAuth client of your own:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Configure the OAuth consent screen with the `drive.appdata` and `userinfo.email` scopes, and add your account as a test user.
+3. Create an OAuth client of type **Desktop app**.
+4. Put its credentials in `.env`, which git ignores:
+
+   ```bash
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+
+The values are read when the app is compiled, so export them in the shell that builds it:
+
+```bash
+set -a; source .env; set +a
+pnpm tauri dev
+```
+
 ## Branching & PRs
 
 - Create a topic branch from `main` named `feat/brief-description` or `fix/brief-description`.

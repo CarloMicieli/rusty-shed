@@ -1571,7 +1571,7 @@
   "import_record_digital_rolling_stocks": "Digitale Fahrzeuge",
   "onboarding_subtitle": "Ein paar Angaben, bevor es losgeht.",
   "onboarding_step_progress": "Schritt {current} von {total}",
-  "onboarding_restored_hint": "Schließen Sie Rusty Shed und öffnen Sie es erneut, um Ihre Sammlung zu sehen.",
+  "onboarding_restored_hint": "Rusty Shed wird gleich neu gestartet, um Ihre Sammlung anzuzeigen.",
   "app_nav_group_library": "Bibliothek",
   "app_publications": "Publikationen",
   "import_record_publications": "Publikationen",

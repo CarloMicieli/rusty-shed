@@ -222,7 +222,7 @@ impl FolderListTransport for ReqwestFolderListTransport<'_> {
             .bearer_auth(self.access_token)
             .query(&[
                 ("q", &query),
-                ("spaces", &"drive".to_string()),
+                ("spaces", &"appDataFolder".to_string()),
                 (
                     "fields",
                     &"files(id, name, size, modifiedTime, appProperties)".to_string(),

@@ -17,6 +17,7 @@ const OAUTH_TIMEOUT_SECS: u64 = 300; // 5 minutes
 /// OAuth service for Google authentication
 pub struct OAuthService {
     client_id: String,
+    client_secret: Option<String>,
     storage: Arc<dyn SecureStorage>,
 }
 
@@ -50,7 +51,18 @@ trait UserInfoTransport {
 impl OAuthService {
     /// Create new OAuth service
     pub fn new(client_id: String, storage: Arc<dyn SecureStorage>) -> Self {
-        Self { client_id, storage }
+        Self {
+            client_id,
+            client_secret: None,
+            storage,
+        }
+    }
+
+    /// Set the client secret, which Google requires from desktop clients even
+    /// with PKCE. It ships in the binary, so it is not confidential.
+    pub fn with_client_secret(mut self, client_secret: Option<String>) -> Self {
+        self.client_secret = client_secret.filter(|secret| !secret.is_empty());
+        self
     }
 
     /// Start OAuth flow and return authorization URL
@@ -94,6 +106,7 @@ impl OAuthService {
     ) -> Result<GoogleConnection> {
         let transport = OAuthHttpTransport {
             client_id: self.client_id.clone(),
+            client_secret: self.client_secret.clone(),
         };
 
         self.complete_oauth_flow_with_transport(auth_code, pkce_verifier, redirect_uri, &transport)
@@ -128,6 +141,7 @@ impl OAuthService {
             .await?;
 
         self.storage.store_tokens(&email, &tokens).await?;
+        self.storage.set_active_account(&email).await?;
 
         Ok(GoogleConnection::new(email))
     }
@@ -153,6 +167,7 @@ impl OAuthService {
     pub async fn refresh_token(&self, user_email: &str) -> Result<OAuthTokens> {
         let transport = ReqwestRefreshTransport {
             client_id: &self.client_id,
+            client_secret: self.client_secret.as_deref(),
         };
 
         self.refresh_token_with_transport(user_email, &transport)
@@ -175,6 +190,10 @@ impl OAuthService {
             .ok_or(CloudBackupError::TokenExpired)?;
 
         let response = transport.refresh(refresh_token).await?;
+        if is_invalid_grant(&response.body) {
+            // The refresh token was revoked or has expired: only a new sign-in helps
+            return Err(CloudBackupError::TokenExpired);
+        }
         if !(200..300).contains(&response.status) {
             return Err(CloudBackupError::TokenExchangeFailed(
                 "Token refresh failed".to_string(),
@@ -192,16 +211,21 @@ impl OAuthService {
     pub async fn revoke_token(&self, user_email: &str) -> Result<()> {
         // Best effort - don't fail if tokens don't exist
         if let Ok(Some(tokens)) = self.storage.retrieve_tokens(user_email).await {
-            // Call Google's revoke endpoint
+            // Call Google's revoke endpoint. The refresh token outlives the access
+            // token, and revoking it revokes both.
+            let token = tokens
+                .refresh_token_str()
+                .unwrap_or_else(|| tokens.access_token_str());
             let client = reqwest::Client::new();
             let _ = client
                 .post("https://oauth2.googleapis.com/revoke")
-                .form(&[("token", tokens.access_token_str())])
+                .form(&[("token", token)])
                 .send()
                 .await;
         }
 
         self.storage.delete_tokens(user_email).await?;
+        self.storage.clear_active_account().await?;
         Ok(())
     }
 
@@ -233,6 +257,23 @@ impl OAuthService {
 
 struct OAuthHttpTransport {
     client_id: String,
+    client_secret: Option<String>,
+}
+
+/// Add the client secret to a token request, when there is one.
+fn with_secret<'a>(
+    mut params: Vec<(&'static str, &'a str)>,
+    client_secret: Option<&'a str>,
+) -> Vec<(&'static str, &'a str)> {
+    if let Some(secret) = client_secret {
+        params.push(("client_secret", secret));
+    }
+    params
+}
+
+fn is_invalid_grant(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body)
+        .is_ok_and(|value| value["error"].as_str() == Some("invalid_grant"))
 }
 
 #[async_trait]
@@ -244,13 +285,16 @@ impl AuthorizationCodeTransport for OAuthHttpTransport {
         redirect_uri: &str,
     ) -> Result<AuthorizationCodeResponse> {
         let http_client = reqwest::Client::new();
-        let params = [
-            ("code", auth_code),
-            ("client_id", self.client_id.as_str()),
-            ("code_verifier", pkce_verifier.secret()),
-            ("grant_type", "authorization_code"),
-            ("redirect_uri", redirect_uri),
-        ];
+        let params = with_secret(
+            vec![
+                ("code", auth_code),
+                ("client_id", self.client_id.as_str()),
+                ("code_verifier", pkce_verifier.secret()),
+                ("grant_type", "authorization_code"),
+                ("redirect_uri", redirect_uri),
+            ],
+            self.client_secret.as_deref(),
+        );
 
         let response = http_client
             .post(GOOGLE_TOKEN_URL)
@@ -303,17 +347,21 @@ trait RefreshTokenTransport {
 
 struct ReqwestRefreshTransport<'a> {
     client_id: &'a str,
+    client_secret: Option<&'a str>,
 }
 
 #[async_trait]
 impl RefreshTokenTransport for ReqwestRefreshTransport<'_> {
     async fn refresh(&self, refresh_token: &str) -> Result<RefreshTokenResponse> {
         let http_client = reqwest::Client::new();
-        let params = [
-            ("client_id", self.client_id),
-            ("refresh_token", refresh_token),
-            ("grant_type", "refresh_token"),
-        ];
+        let params = with_secret(
+            vec![
+                ("client_id", self.client_id),
+                ("refresh_token", refresh_token),
+                ("grant_type", "refresh_token"),
+            ],
+            self.client_secret,
+        );
 
         let response = http_client
             .post(GOOGLE_TOKEN_URL)
@@ -366,12 +414,14 @@ mod tests {
 
     struct TestStorage {
         data: Mutex<HashMap<String, OAuthTokens>>,
+        active: Mutex<Option<String>>,
     }
 
     impl TestStorage {
         fn new() -> Self {
             Self {
                 data: Mutex::new(HashMap::new()),
+                active: Mutex::new(None),
             }
         }
     }
@@ -406,6 +456,20 @@ mod tests {
                 .lock()
                 .expect("storage lock")
                 .contains_key(user_id))
+        }
+
+        async fn set_active_account(&self, user_id: &str) -> Result<()> {
+            *self.active.lock().expect("storage lock") = Some(user_id.to_string());
+            Ok(())
+        }
+
+        async fn active_account(&self) -> Result<Option<String>> {
+            Ok(self.active.lock().expect("storage lock").clone())
+        }
+
+        async fn clear_active_account(&self) -> Result<()> {
+            *self.active.lock().expect("storage lock") = None;
+            Ok(())
         }
     }
 
@@ -467,6 +531,54 @@ mod tests {
 
         assert_eq!(tokens.access_token_str(), "new-access");
         assert_eq!(tokens.refresh_token_str(), Some("old-refresh"));
+    }
+
+    #[test]
+    fn test_with_secret_adds_the_secret_only_when_present() {
+        let base = vec![("client_id", "id")];
+        assert_eq!(with_secret(base.clone(), None), base);
+        assert_eq!(
+            with_secret(base, Some("shh")),
+            vec![("client_id", "id"), ("client_secret", "shh")]
+        );
+    }
+
+    #[test]
+    fn test_empty_client_secret_is_ignored() {
+        let service = OAuthService::new("id".to_string(), Arc::new(TestStorage::new()))
+            .with_client_secret(Some(String::new()));
+        assert!(service.client_secret.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_refresh_with_revoked_grant_asks_to_reconnect() {
+        let storage = Arc::new(TestStorage::new());
+        storage
+            .store_tokens(
+                "alice@example.com",
+                &OAuthTokens::new(
+                    "old-access".to_string(),
+                    Some("old-refresh".to_string()),
+                    0,
+                    "Bearer".to_string(),
+                ),
+            )
+            .await
+            .expect("seed tokens should store");
+        let service = OAuthService::new("client-id".to_string(), storage);
+        let transport = FakeRefreshTransport {
+            response: Ok(RefreshTokenResponse {
+                status: 400,
+                body: r#"{"error":"invalid_grant"}"#.to_string(),
+            }),
+        };
+
+        let error = service
+            .refresh_token_with_transport("alice@example.com", &transport)
+            .await
+            .expect_err("a revoked grant cannot be refreshed");
+
+        assert!(matches!(error, CloudBackupError::TokenExpired));
     }
 
     #[tokio::test]
@@ -622,6 +734,11 @@ mod tests {
             .expect("oauth flow should succeed");
 
         assert_eq!(connection.email, "alice@example.com");
+
+        assert_eq!(
+            storage.active_account().await.expect("account should read"),
+            Some("alice@example.com".to_string())
+        );
 
         let stored = storage
             .retrieve_tokens("alice@example.com")
