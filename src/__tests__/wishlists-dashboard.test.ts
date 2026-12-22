@@ -20,6 +20,8 @@ const mockWishlistState = vi.hoisted(() => ({
   onPurchaseSuccess: vi.fn().mockResolvedValue(undefined)
 }));
 const mockReplaceState = vi.hoisted(() => vi.fn());
+const mockGridView = vi.hoisted(() => vi.fn());
+const mockTableView = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
   getWishlistContext: () => mockWishlistState
@@ -39,10 +41,10 @@ vi.mock('$lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
 vi.mock('$lib/features/wishlists/components/WishlistItems.svelte', () => ({
-  default: function WishlistItemsStub() {}
+  default: mockGridView
 }));
 vi.mock('$lib/features/wishlists/components/WishlistTableView.svelte', () => ({
-  default: function WishlistTableViewStub() {}
+  default: mockTableView
 }));
 vi.mock('$lib/features/wishlists/AddWishlistItemDrawer.svelte', () => ({
   default: function AddWishlistItemDrawerStub() {}
@@ -105,14 +107,44 @@ describe('WishlistsDashboard', () => {
     expect(screen.getByTitle('wishlist_view_table')).toBeInTheDocument();
   });
 
-  it('switches to table view through the URL state', async () => {
+  it('switches the layout as soon as a view icon is clicked', async () => {
+    mockWishlistState.wishlists = [{ id: 'wishlist-1', name: 'Main', isDefault: true }];
+    mockWishlistState.activeWishlist = mockWishlistState.wishlists[0];
+    mockWishlistState.activeWishlistId = 'wishlist-1';
+    mockWishlistState.wishlistItems = [
+      { id: 'item-1', status: 'WANTED', priority: 'NORMAL', desiredPrice: null }
+    ];
+    render(WishlistsDashboard);
+    const gridButton = screen.getByTitle('wishlist_view_grid');
+    const tableButton = screen.getByTitle('wishlist_view_table');
+    expect(mockGridView).toHaveBeenCalledTimes(1);
+    expect(mockTableView).not.toHaveBeenCalled();
+
+    // Like the real one, the mocked `replaceState` leaves `$page.url` as it was
+    await fireEvent.click(tableButton);
+    await waitFor(() => expect(tableButton).toHaveAttribute('aria-pressed', 'true'));
+    expect(gridButton).toHaveAttribute('aria-pressed', 'false');
+    expect(mockTableView).toHaveBeenCalledTimes(1);
+    expect(mockReplaceState).toHaveBeenLastCalledWith('/wishlists?view=table', {});
+
+    await fireEvent.click(gridButton);
+    await waitFor(() => expect(gridButton).toHaveAttribute('aria-pressed', 'true'));
+    expect(tableButton).toHaveAttribute('aria-pressed', 'false');
+    expect(mockGridView).toHaveBeenCalledTimes(2);
+    expect(mockReplaceState).toHaveBeenLastCalledWith('/wishlists?view=grid', {});
+  });
+
+  it('opens in the view given by the URL', () => {
+    (page as unknown as { set: (value: unknown) => void }).set({
+      url: new URL('http://localhost/wishlists?view=table'),
+      state: {}
+    });
     mockWishlistState.wishlists = [{ id: 'wishlist-1', name: 'Main', isDefault: true }];
     mockWishlistState.activeWishlist = mockWishlistState.wishlists[0];
     mockWishlistState.activeWishlistId = 'wishlist-1';
     render(WishlistsDashboard);
 
-    await fireEvent.click(screen.getByTitle('wishlist_view_table'));
-    expect(mockReplaceState).toHaveBeenCalled();
+    expect(screen.getByTitle('wishlist_view_table')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('offers add-model drawer action when active wishlist exists', async () => {
