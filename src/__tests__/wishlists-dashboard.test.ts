@@ -133,7 +133,8 @@ describe('WishlistsDashboard', () => {
       priority: 'NORMAL',
       status,
       desiredPrice: amount === null ? null : { amount, currency: 'EUR' },
-      purchasedPrice: null
+      purchasedPrice: null,
+      trackedPrices: []
     });
 
     beforeEach(() => {

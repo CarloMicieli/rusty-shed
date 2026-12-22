@@ -311,6 +311,19 @@ mod roundtrip {
         .execute(pool)
         .await
         .expect("seed wishlist item");
+
+        for sql in [
+            // Only the tracked price refers to this seller
+            "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:tracked', 'Tracked', 'SHOP')",
+            "INSERT INTO wishlist_item_prices \
+             (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
+             VALUES ('wp-test-001', 'wi-test-001', 'trn:seller:tracked', 11000, 'EUR', '2024-03-01')",
+        ] {
+            sqlx::query(sql)
+                .execute(pool)
+                .await
+                .expect("seed tracked price");
+        }
     }
 
     /// Export the seeded pool to a new archive and return the archive path.
@@ -432,7 +445,7 @@ mod roundtrip {
             result.added.collection_items, 1,
             "one collection item added"
         );
-        assert_eq!(result.added.sellers, 1, "one seller added");
+        assert_eq!(result.added.sellers, 2, "two sellers added");
         assert_eq!(
             result.added.maintenance_cards, 1,
             "one maintenance card added"
@@ -582,6 +595,25 @@ mod roundtrip {
         .await
         .unwrap();
         assert_eq!(wishlist_item_count, 1, "wishlist item must roundtrip");
+
+        let tracked: Vec<(String, String, i64, String, String)> = sqlx::query_as(
+            "SELECT wishlist_item_id, seller_id, price_amount, price_currency, observed_on \
+             FROM wishlist_item_prices",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            tracked,
+            [(
+                "wi-test-001".to_string(),
+                "trn:seller:tracked".to_string(),
+                11000,
+                "EUR".to_string(),
+                "2024-03-01".to_string()
+            )],
+            "tracked prices must roundtrip"
+        );
     }
 
     /// Manufacturers and railway companies known here by name, under another id, are not
@@ -894,7 +926,7 @@ mod roundtrip {
         assert_eq!(first.added.manufacturers, 1);
         assert_eq!(first.added.railway_models, 1);
         assert_eq!(first.added.collection_items, 1);
-        assert_eq!(first.added.sellers, 1);
+        assert_eq!(first.added.sellers, 2);
         assert_eq!(first.added.maintenance_cards, 1);
         assert_eq!(first.added.train_formations, 1);
         assert_eq!(first.added.wishlists, 1);
@@ -947,7 +979,7 @@ mod roundtrip {
         );
         assert_eq!(second.added.sellers, 0, "no new sellers on re-import");
         assert_eq!(
-            second.skipped.sellers, 1,
+            second.skipped.sellers, 2,
             "duplicate seller must be skipped"
         );
         assert_eq!(

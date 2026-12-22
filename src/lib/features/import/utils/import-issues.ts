@@ -11,7 +11,8 @@ const PART_LABELS: Record<Exclude<ImportRecordType, keyof RecordCounts>, () => s
   inventoryPurchases: () => m.import_record_inventory_purchases(),
   maintenanceEvents: () => m.import_record_maintenance_events(),
   formationElements: () => m.import_record_formation_elements(),
-  wishlistItems: () => m.import_record_wishlist_items()
+  wishlistItems: () => m.import_record_wishlist_items(),
+  wishlistPrices: () => m.import_record_wishlist_prices()
 };
 
 const REASONS: Record<ImportIssueReason, () => string> = {

@@ -37,6 +37,17 @@ pub struct WishlistItemRow {
     pub purchased_price_currency: Option<String>,
 }
 
+/// Database row representation for the `wishlist_item_prices` table.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct TrackedPriceRow {
+    pub id: String,
+    pub wishlist_item_id: String,
+    pub seller_id: String,
+    pub price_amount: i64,
+    pub price_currency: String,
+    pub observed_on: NaiveDate,
+}
+
 /// One row per wishlist used to build wishlist previews.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct WishlistPreviewAggregateRow {

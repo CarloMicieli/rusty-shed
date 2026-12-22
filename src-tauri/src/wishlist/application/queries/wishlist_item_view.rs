@@ -1,5 +1,6 @@
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::MonetaryAmount;
+use crate::wishlist::application::TrackedPriceView;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
 use crate::wishlist::domain::wishlist_status::WishlistStatus;
@@ -28,8 +29,10 @@ pub struct WishlistItemView {
     pub removed_date: Option<NaiveDate>,
     /// Optional free-form notes attached to the item.
     pub notes: Option<String>,
-    /// Desired price the user is willing to pay for the item (monetary amount).
+    /// Estimated price of the item (monetary amount); tracked prices never change it.
     pub desired_price: Option<MonetaryAmount>,
     /// Actual purchased price if available (monetary amount).
     pub purchased_price: Option<MonetaryAmount>,
+    /// Prices asked by sellers, the most recent first.
+    pub tracked_prices: Vec<TrackedPriceView>,
 }

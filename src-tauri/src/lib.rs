@@ -225,6 +225,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::move_item_to_list,
             wishlist_command_handlers::purchase_wishlist_item,
             wishlist_command_handlers::update_wishlist_item,
+            wishlist_command_handlers::track_wishlist_price,
+            wishlist_command_handlers::remove_wishlist_price,
             maintenance_command_handlers::get_maintenance_dashboard,
             maintenance_command_handlers::get_maintenance_card,
             maintenance_command_handlers::get_maintenance_cards,

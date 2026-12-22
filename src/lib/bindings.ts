@@ -198,6 +198,10 @@ export const commands = {
 	purchaseWishlistItem: (input: PurchaseWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("purchase_wishlist_item", { input }, options),
 	/** Tauri command to update one or more editable fields on a wishlist item. */
 	updateWishlistItem: (args: UpdateWishlistItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("update_wishlist_item", { args }, options),
+	/** Tauri command to record the price a seller asks for a wishlist item. */
+	trackWishlistPrice: (args: TrackWishlistPriceArgs, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("track_wishlist_price", { args }, options),
+	/** Tauri command to delete a tracked price from a wishlist item. */
+	removeWishlistPrice: (args: RemoveWishlistPriceArgs, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("remove_wishlist_price", { args }, options),
 	/**
 	 * Command handler to retrieve maintenance cards that are due or overdue.
 	 *
@@ -3790,7 +3794,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -5839,6 +5843,16 @@ export type RemoveExtraBudgetArgs = {
 	id: string,
 };
 
+/**  Arguments for deleting a tracked price from a wishlist item. */
+export type RemoveWishlistPriceArgs = {
+	/**  TRN of the parent wishlist. */
+	wishlistId: string,
+	/**  TRN of the wishlist item. */
+	itemId: string,
+	/**  TRN of the tracked price to delete. */
+	priceId: string,
+};
+
 export type RenameMagazineSeriesArgs = {
 	id: MagazineSeriesId,
 	newName: string,
@@ -7133,6 +7147,41 @@ export type TrackPurchaseView_Serialize = {
 
 export type TrackType = "STRAIGHT" | "CURVE" | "TURNOUT" | "FLEX_TRACK";
 
+/**  Arguments for recording the price a seller asks for a wishlist item. */
+export type TrackWishlistPriceArgs = {
+	/**  TRN of the parent wishlist. */
+	wishlistId: string,
+	/**  TRN of the wishlist item. */
+	itemId: string,
+	/**  TRN of the seller that asks the price. */
+	sellerId: string,
+	/**  Price in the smallest currency unit; must be > 0. */
+	priceAmount: number,
+	/**  ISO 4217 currency code (3 characters). */
+	priceCurrency: string,
+	/**  The day the price was seen (ISO 8601 YYYY-MM-DD); must be ≤ today. */
+	observedOn: string,
+};
+
+/**
+ *  Strongly-typed identifier for a price tracked on a wishlist item.
+ *
+ *  Wraps a formatted `String` of the form `trn:tracked-price:{uuid}`.
+ */
+export type TrackedPriceId = string;
+
+/**  A price a seller asked for the model of a wishlist item. */
+export type TrackedPriceView = {
+	/**  Identifier of the entry. */
+	id: TrackedPriceId,
+	/**  The seller that asked the price. */
+	sellerId: SellerId,
+	/**  The price asked. */
+	price: MonetaryAmount,
+	/**  The day the price was seen (YYYY-MM-DD). */
+	observedOn: string,
+};
+
 /**  Full detail for the formation builder screen. */
 export type TrainFormationDetail = TrainFormationDetail_Serialize | TrainFormationDetail_Deserialize;
 
@@ -8044,10 +8093,12 @@ export type WishlistItemView_Deserialize = {
 	removed_date?: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes?: string | null,
-	/**  Desired price the user is willing to pay for the item (monetary amount). */
+	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
 	desired_price?: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
 	purchased_price?: MonetaryAmount | null,
+	/**  Prices asked by sellers, the most recent first. */
+	tracked_prices: TrackedPriceView[],
 };
 
 /**
@@ -8073,10 +8124,12 @@ export type WishlistItemView_Serialize = {
 	removed_date: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes: string | null,
-	/**  Desired price the user is willing to pay for the item (monetary amount). */
+	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
 	desired_price: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
 	purchased_price: MonetaryAmount | null,
+	/**  Prices asked by sellers, the most recent first. */
+	tracked_prices: TrackedPriceView[],
 };
 
 /**  Wishlist item contract for transport responses. */
@@ -8090,6 +8143,8 @@ export type WishlistItem_Deserialize = {
 	notes?: string | null,
 	desiredPrice?: WishlistMonetaryAmountDto | null,
 	purchasedPrice?: WishlistMonetaryAmountDto | null,
+	/**  Prices asked by sellers, the most recent first. */
+	trackedPrices: TrackedPriceView[],
 };
 
 /**  Wishlist item contract for transport responses. */
@@ -8103,6 +8158,8 @@ export type WishlistItem_Serialize = {
 	notes: string | null,
 	desiredPrice: WishlistMonetaryAmountDto | null,
 	purchasedPrice: WishlistMonetaryAmountDto | null,
+	/**  Prices asked by sellers, the most recent first. */
+	trackedPrices: TrackedPriceView[],
 };
 
 /**  Monetary amount exposed through wishlist command contracts. */

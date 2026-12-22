@@ -9,12 +9,15 @@ use crate::wishlist::application::GetWishlistByIdQuery;
 use crate::wishlist::application::GetWishlistsQuery;
 use crate::wishlist::application::MoveWishlistItemUseCase;
 use crate::wishlist::application::RemoveWishlistItemUseCase;
+use crate::wishlist::application::RemoveWishlistPriceUseCase;
 use crate::wishlist::application::RenameWishlistUseCase;
 use crate::wishlist::application::SetDefaultWishlistUseCase;
+use crate::wishlist::application::TrackWishlistPriceUseCase;
 use crate::wishlist::application::UpdateWishlistItemUseCase;
 use crate::wishlist::application::inputs::{
     AddToWishlistInput, CreateWishlistInput, DeleteWishlistInput, MoveWishlistItemInput,
-    RemoveWishlistItemInput, RenameWishlistInput, SetDefaultWishlistInput, UpdateWishlistItemInput,
+    RemoveWishlistItemInput, RemoveWishlistPriceInput, RenameWishlistInput,
+    SetDefaultWishlistInput, TrackWishlistPriceInput, UpdateWishlistItemInput,
 };
 use crate::wishlist::application::purchase_wishlist_item::PurchaseWishlistItemCommand;
 use crate::wishlist::application::queries::WishlistView;
@@ -23,7 +26,8 @@ use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_preview::WishlistPreview;
 use crate::wishlist::interface::PurchaseWishlistArgs;
 use crate::wishlist::interface::command_args::{
-    AddRailwayModelToWishListArgs, UpdateWishlistItemArgs, WishlistItem,
+    AddRailwayModelToWishListArgs, RemoveWishlistPriceArgs, TrackWishlistPriceArgs,
+    UpdateWishlistItemArgs, WishlistItem,
 };
 use crate::wishlist::interface::{
     AddToWishlistArgs, CreateWishlistArgs, MoveWishlistItemArgs, RenameWishlistArgs,
@@ -233,6 +237,34 @@ pub async fn update_wishlist_item_inner(
     Ok(item.into())
 }
 
+pub async fn track_wishlist_price_inner(
+    state: &AppState,
+    args: TrackWishlistPriceArgs,
+) -> Result<WishlistItem, CommandError> {
+    info!("Tracking wishlist price: {:?}", args);
+    args.validate().map_err(CommandError::from)?;
+    let input = TrackWishlistPriceInput::try_from(args).map_err(CommandError::from)?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    let item =
+        TrackWishlistPriceUseCase::execute(&mut unit_of_work, RuntimeIdProvider::new(), input)
+            .await?;
+    unit_of_work.commit().await?;
+    Ok(item.into())
+}
+
+pub async fn remove_wishlist_price_inner(
+    state: &AppState,
+    args: RemoveWishlistPriceArgs,
+) -> Result<WishlistItem, CommandError> {
+    info!("Removing wishlist price: {:?}", args);
+    args.validate().map_err(CommandError::from)?;
+    let input = RemoveWishlistPriceInput::try_from(args).map_err(CommandError::from)?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    let item = RemoveWishlistPriceUseCase::execute(&mut unit_of_work, input).await?;
+    unit_of_work.commit().await?;
+    Ok(item.into())
+}
+
 // ---------------------------------------------------------------------------
 // Tauri command wrappers
 // ---------------------------------------------------------------------------
@@ -354,6 +386,26 @@ pub async fn update_wishlist_item(
     args: UpdateWishlistItemArgs,
 ) -> Result<WishlistItem, CommandError> {
     update_wishlist_item_inner(&state, args).await
+}
+
+/// Tauri command to record the price a seller asks for a wishlist item.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn track_wishlist_price(
+    state: tauri::State<'_, AppState>,
+    args: TrackWishlistPriceArgs,
+) -> Result<WishlistItem, CommandError> {
+    track_wishlist_price_inner(&state, args).await
+}
+
+/// Tauri command to delete a tracked price from a wishlist item.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn remove_wishlist_price(
+    state: tauri::State<'_, AppState>,
+    args: RemoveWishlistPriceArgs,
+) -> Result<WishlistItem, CommandError> {
+    remove_wishlist_price_inner(&state, args).await
 }
 
 // ---------------------------------------------------------------------------
@@ -686,6 +738,123 @@ mod tests {
         let items = updated.items.expect("wishlist items should be present");
         assert_eq!(items.len(), 2);
 
+        Ok(())
+    }
+
+    // --- track_wishlist_price / remove_wishlist_price ---
+
+    const WISHLIST_1: &str = "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9";
+    const WISHLIST_2: &str = "trn:wishlist:c9950910-96e1-47ae-8097-cd0ebbaa83f5";
+    const ITEM: &str = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25";
+
+    fn price_args(amount: i64, day: u32) -> TrackWishlistPriceArgs {
+        TrackWishlistPriceArgs {
+            wishlist_id: WISHLIST_1.to_string(),
+            item_id: ITEM.to_string(),
+            seller_id: "trn:seller:model-train-shop".to_string(),
+            price_amount: amount,
+            price_currency: "EUR".to_string(),
+            observed_on: chrono::NaiveDate::from_ymd_opt(2025, 3, day).expect("valid date"),
+        }
+    }
+
+    async fn stored_item(state: &AppState, wishlist_id: &str) -> Result<Vec<i64>> {
+        let view = get_wishlist_by_id_inner(state, &WishlistId::try_from(wishlist_id)?)
+            .await?
+            .expect("wishlist");
+        let item = view
+            .items
+            .expect("items")
+            .into_iter()
+            .find(|i| i.id.as_ref() == ITEM)
+            .expect("item");
+        assert_eq!(item.desired_price.map(|p| p.amount), Some(17500));
+        Ok(item.tracked_prices.iter().map(|p| p.price.amount).collect())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_wishlists.sql",
+            "../../../fixtures/test_seller.sql"
+        )
+    )]
+    async fn tracked_prices_are_added_kept_and_removed(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool.clone());
+        for (amount, day) in [(22000, 5), (23500, 10), (23500, 10)] {
+            track_wishlist_price_inner(&state, price_args(amount, day)).await?;
+        }
+        let item = track_wishlist_price_inner(&state, price_args(25000, 1)).await?;
+        let amounts: Vec<i64> = item.tracked_prices.iter().map(|p| p.price.amount).collect();
+        assert_eq!(amounts, [23500, 23500, 22000, 25000]);
+        assert_eq!(stored_item(&state, WISHLIST_1).await?, amounts);
+
+        let removal = RemoveWishlistPriceArgs {
+            wishlist_id: WISHLIST_1.to_string(),
+            item_id: ITEM.to_string(),
+            price_id: item.tracked_prices[0].id.to_string(),
+        };
+        remove_wishlist_price_inner(&state, removal.clone()).await?;
+        assert_eq!(
+            stored_item(&state, WISHLIST_1).await?,
+            [23500, 22000, 25000]
+        );
+        assert!(remove_wishlist_price_inner(&state, removal).await.is_err());
+
+        // The history follows the item to another list, and goes away with it
+        move_item_to_list_inner(
+            &state,
+            MoveWishlistItemArgs {
+                item_id: ITEM.to_string(),
+                wishlist_id: WISHLIST_1.to_string(),
+                destination_wishlist_id: WISHLIST_2.to_string(),
+            },
+        )
+        .await?;
+        assert_eq!(
+            stored_item(&state, WISHLIST_2).await?,
+            [23500, 22000, 25000]
+        );
+        remove_from_wishlist_inner(&state, ITEM.to_string()).await?;
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM wishlist_item_prices")
+            .fetch_one(&pool)
+            .await?;
+        assert_eq!(left, 0);
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_wishlists.sql",
+            "../../../fixtures/test_seller.sql"
+        )
+    )]
+    async fn track_wishlist_price_rejects_invalid_args(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool);
+        let valid = price_args(100, 1);
+        for args in [
+            price_args(0, 1),
+            TrackWishlistPriceArgs {
+                price_currency: "XXX".to_string(),
+                ..valid.clone()
+            },
+            TrackWishlistPriceArgs {
+                seller_id: String::new(),
+                ..valid.clone()
+            },
+            TrackWishlistPriceArgs {
+                seller_id: "trn:seller:unknown".to_string(),
+                ..valid.clone()
+            },
+            TrackWishlistPriceArgs {
+                observed_on: chrono::NaiveDate::from_ymd_opt(2099, 1, 1).expect("valid date"),
+                ..valid
+            },
+        ] {
+            assert!(track_wishlist_price_inner(&state, args).await.is_err());
+        }
+        assert!(stored_item(&state, WISHLIST_1).await?.is_empty());
         Ok(())
     }
 }

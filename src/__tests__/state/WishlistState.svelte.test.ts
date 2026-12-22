@@ -51,7 +51,8 @@ function makeItem(id: string, railwayModelId = 'model-1'): WishlistItem {
     removedDate: null,
     notes: null,
     desiredPrice: null,
-    purchasedPrice: null
+    purchasedPrice: null,
+    trackedPrices: []
   };
 }
 
@@ -513,7 +514,8 @@ describe('WishlistState', () => {
         removedDate: null,
         notes: 'test',
         desiredPrice: null,
-        purchasedPrice: null
+        purchasedPrice: null,
+        trackedPrices: []
       });
       expect(normalized.id).toBe('i1');
       expect(normalized.railwayModelId).toBe('model-1');
@@ -531,8 +533,10 @@ describe('WishlistState', () => {
         removed_date: null,
         notes: null,
         desired_price: null,
-        purchased_price: null
+        purchased_price: null,
+        tracked_prices: [{ id: 'p1' }]
       });
+      expect(normalized.trackedPrices).toEqual([{ id: 'p1' }]);
       expect(normalized.id).toBe('i2');
       expect(normalized.railwayModelId).toBe('model-2');
       expect(normalized.addedDate).toBe('2026-02-01');

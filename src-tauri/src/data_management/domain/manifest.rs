@@ -750,6 +750,16 @@ pub struct DigitalRollingStockRecord {
     pub decoder_id: Option<String>,
 }
 
+/// A price a seller asked for the model of a wishlist item.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackedPriceRecord {
+    pub id: String,
+    pub seller_id: String,
+    pub price: MoneyRecord,
+    pub observed_on: String,
+}
+
 /// A single item in a wishlist.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -767,4 +777,6 @@ pub struct WishlistItemRecord {
     pub desired_price: Option<MoneyRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purchased_price: Option<MoneyRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracked_prices: Vec<TrackedPriceRecord>,
 }
