@@ -17,7 +17,7 @@ export interface FilterGroupsProps {
   onToggleCompany?: (company: string) => void;
   onToggleCategory?: (category: string) => void;
   onToggleEpoch?: (epoch: string) => void;
-  onSetStatus?: (status: StatusFilter) => void;
+  onToggleStatus?: (status: StatusFilter) => void;
 }
 
 export interface FilterOption {
@@ -31,17 +31,21 @@ export interface FilterOption {
 export interface FilterGroup {
   id: 'status' | 'scales' | 'companies' | 'categories' | 'epochs';
   title: string;
-  /** Exactly one option is always selected */
-  single?: boolean;
   options: FilterOption[];
 }
 
-const STATUSES: { value: StatusFilter; label: () => string }[] = [
-  { value: 'active', label: () => m.collection_filter_status_active() },
-  { value: 'preordered', label: () => m.collection_filter_status_preordered() },
-  { value: 'sold', label: () => m.collection_filter_status_sold() },
-  { value: 'all', label: () => m.collection_filter_status_all() }
-];
+const STATUSES = ['active', 'preordered', 'sold'] as const satisfies StatusFilter[];
+
+export function statusFilterLabel(status: StatusFilter): string {
+  switch (status) {
+    case 'active':
+      return m.collection_filter_status_active();
+    case 'preordered':
+      return m.collection_filter_status_preordered();
+    case 'sold':
+      return m.collection_filter_status_sold();
+  }
+}
 
 /** The filters every collection layout offers, leaving out groups with nothing to choose. */
 export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
@@ -51,13 +55,12 @@ export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
     {
       id: 'status',
       title: m.collection_filter_status(),
-      single: true,
       options: STATUSES.map((s) => ({
-        value: s.value,
-        label: s.label(),
-        count: props.statusCounts?.[s.value],
-        selected: filters.status === s.value,
-        onSelect: () => props.onSetStatus?.(s.value)
+        value: s,
+        label: statusFilterLabel(s),
+        count: props.statusCounts?.[s],
+        selected: filters.statuses.has(s),
+        onSelect: () => props.onToggleStatus?.(s)
       }))
     },
     {

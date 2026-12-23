@@ -14,7 +14,7 @@ function makeProps(hasActiveFilters = true) {
       categories: new SvelteSet<string>(),
       epochs: new SvelteSet<string>(),
       tags: new SvelteSet<string>(),
-      status: 'active' as const
+      statuses: new SvelteSet(['active' as const])
     },
     availableScales: [
       { id: 'H0', display: 'H0 (1:87)' },

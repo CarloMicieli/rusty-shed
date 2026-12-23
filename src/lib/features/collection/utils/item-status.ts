@@ -3,7 +3,7 @@ import type { CollectionItemView } from '$lib/bindings';
 import { isSoldItem } from './cardDataMapper';
 
 export function itemStatusLabel(item: CollectionItemView): string {
-  if (isSoldItem(item.purchaseInfo, item.removedDate)) return m.collection_item_status_sold();
+  if (isSoldItem(item.purchaseInfo)) return m.collection_item_status_sold();
   if (item.purchaseInfo?.kind === 'preOrdered') return m.collection_item_status_preordered();
   return m.collection_filter_status_active();
 }

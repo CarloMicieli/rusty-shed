@@ -22,17 +22,12 @@
   <Popover.Trigger
     class={cn(
       buttonVariants({ variant: 'outline', size: 'default' }),
-      !group.single && selected.length > 0 && 'border-primary'
+      selected.length > 0 && 'border-primary'
     )}
   >
-    {#if group.single}
-      <span class="text-muted-foreground">{group.title}</span>
-      {selected[0]?.label}
-    {:else}
-      {group.title}
-      {#if selected.length > 0}
-        <Badge variant="default">{selected.length}</Badge>
-      {/if}
+    {group.title}
+    {#if selected.length > 0}
+      <Badge variant="default">{selected.length}</Badge>
     {/if}
     <ChevronDown aria-hidden="true" />
   </Popover.Trigger>
@@ -44,7 +39,7 @@
           class="flex min-h-9 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring"
         >
           <input
-            type={group.single ? 'radio' : 'checkbox'}
+            type="checkbox"
             name="{uid}-{group.id}"
             class="size-4 shrink-0 accent-primary outline-none"
             checked={option.selected}

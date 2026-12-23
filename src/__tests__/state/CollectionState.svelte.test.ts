@@ -284,12 +284,12 @@ describe('CollectionState', () => {
       const state = createCollectionState();
       await state.fetchCollection();
 
-      expect(state.statusCounts).toEqual({ active: 2, preordered: 1, sold: 0, all: 3 });
+      expect(state.statusCounts).toEqual({ active: 2, preordered: 1, sold: 0 });
       expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 1, PASSENGER_CARS: 1 });
 
       // Choosing a category narrows the status counts but not the category counts
       flushSync(() => state.toggleCategory('LOCOMOTIVES'));
-      expect(state.statusCounts).toEqual({ active: 1, preordered: 1, sold: 0, all: 2 });
+      expect(state.statusCounts).toEqual({ active: 1, preordered: 1, sold: 0 });
       expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 1, PASSENGER_CARS: 1 });
       expect(state.activeFilterCount).toBe(1);
     });
@@ -541,7 +541,7 @@ describe('CollectionState', () => {
     });
   });
 
-  describe('setStatus and status filtering', () => {
+  describe('status filtering', () => {
     function makePreorderedItem(id: string) {
       return {
         ...makeItem(id),
@@ -578,72 +578,81 @@ describe('CollectionState', () => {
       };
     }
 
-    it('setStatus updates filters.status', () => {
-      const state = createCollectionState();
-      flushSync(() => state.setStatus('preordered'));
-      expect(state.filters.status).toBe('preordered');
-    });
-
-    it('status defaults to active — excludes preordered items', async () => {
-      const items = [makeItem('active-1'), makePreorderedItem('pre-1')];
-      mockInvoke.mockResolvedValueOnce(makeCollection(items));
+    async function loadState(items: unknown[]) {
+      mockInvoke.mockResolvedValueOnce(makeCollection(items as CollectionView['items']));
       const state = createCollectionState();
       await state.fetchCollection();
+      return state;
+    }
 
-      // default status is 'active'
-      expect(state.filters.status).toBe('active');
-      expect(state.filteredItems).toHaveLength(1);
-      expect(state.filteredItems[0].id).toBe('active-1');
+    const shownIds = (state: ReturnType<typeof createCollectionState>) =>
+      state.filteredItems.map((item) => item.id);
+
+    const oneOfEach = () => [
+      makeItem('active-1'),
+      makePreorderedItem('pre-1'),
+      makeSoldItem('sold-1')
+    ];
+
+    it('shows only the models in the collection by default', async () => {
+      const state = await loadState(oneOfEach());
+
+      expect([...state.filters.statuses]).toEqual(['active']);
+      expect(shownIds(state)).toEqual(['active-1']);
+      expect(state.hasActiveFilters).toBe(false);
+      expect(state.activeFilterCount).toBe(0);
     });
 
-    it('setStatus("preordered") shows only preordered items', async () => {
-      const items = [makeItem('active-1'), makePreorderedItem('pre-1')];
-      mockInvoke.mockResolvedValueOnce(makeCollection(items));
-      const state = createCollectionState();
-      await state.fetchCollection();
+    it('shows every selected status', async () => {
+      const state = await loadState(oneOfEach());
 
-      flushSync(() => state.setStatus('preordered'));
+      flushSync(() => state.toggleStatus('sold'));
+      expect(shownIds(state)).toEqual(['active-1', 'sold-1']);
 
-      expect(state.filteredItems).toHaveLength(1);
-      expect(state.filteredItems[0].id).toBe('pre-1');
+      flushSync(() => {
+        state.toggleStatus('active');
+        state.toggleStatus('preordered');
+      });
+      expect(shownIds(state)).toEqual(['pre-1', 'sold-1']);
+      expect(state.hasActiveFilters).toBe(true);
+      expect(state.activeFilterCount).toBe(2);
     });
 
-    it('setStatus("sold") shows only sold items', async () => {
-      const items = [makeItem('active-1'), makeSoldItem('sold-1')];
-      mockInvoke.mockResolvedValueOnce(makeCollection(items));
-      const state = createCollectionState();
-      await state.fetchCollection();
+    it('shows every status when none is selected', async () => {
+      const state = await loadState(oneOfEach());
 
-      flushSync(() => state.setStatus('sold'));
+      flushSync(() => state.toggleStatus('active'));
 
-      expect(state.filteredItems).toHaveLength(1);
-      expect(state.filteredItems[0].id).toBe('sold-1');
+      expect(shownIds(state)).toEqual(['active-1', 'pre-1', 'sold-1']);
+      expect(state.hasActiveFilters).toBe(true);
+      expect(state.activeFilterCount).toBe(1);
     });
 
-    it('setStatus("all") shows all items regardless of lifecycle state', async () => {
-      const items = [makeItem('active-1'), makePreorderedItem('pre-1'), makeSoldItem('sold-1')];
-      mockInvoke.mockResolvedValueOnce(makeCollection(items));
-      const state = createCollectionState();
-      await state.fetchCollection();
-
-      flushSync(() => state.setStatus('all'));
-
-      expect(state.filteredItems).toHaveLength(3);
-    });
-
-    it('clearFilters resets status to active', () => {
+    it('clearFilters goes back to the default status', () => {
       const state = createCollectionState();
       flushSync(() => {
-        state.setStatus('all');
+        state.toggleStatus('active');
+        state.toggleStatus('sold');
         state.clearFilters();
       });
-      expect(state.filters.status).toBe('active');
+      expect([...state.filters.statuses]).toEqual(['active']);
     });
 
-    it('hasActiveFilters is true when status is not active', () => {
-      const state = createCollectionState();
-      flushSync(() => state.setStatus('preordered'));
-      expect(state.hasActiveFilters).toBe(true);
+    it('leaves deleted models out of the list, counts and options', async () => {
+      const deleted = makeItem('deleted-1', { scale: 'N' });
+      const state = await loadState([
+        ...oneOfEach(),
+        { ...deleted, removedDate: '2026-01-01' },
+        { ...makePreorderedItem('deleted-2'), removedDate: '2026-01-01' }
+      ]);
+
+      flushSync(() => state.toggleStatus('active'));
+
+      expect(shownIds(state)).toEqual(['active-1', 'pre-1', 'sold-1']);
+      expect(state.statusCounts).toEqual({ active: 1, preordered: 1, sold: 1 });
+      expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 3 });
+      expect(state.availableScaleIds).toEqual(['H0']);
+      expect(state.rawItems).toHaveLength(5);
     });
   });
 

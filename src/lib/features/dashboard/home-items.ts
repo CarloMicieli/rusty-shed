@@ -1,5 +1,5 @@
 import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '$lib/bindings';
-import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
 import { maintenanceTitle } from '$lib/features/maintenance/utils/maintenance-entries';
 
 /** Preorders expected within this many days are worth a reminder */
@@ -33,10 +33,7 @@ function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-const isOwned = (item: CollectionItemView) =>
-  item.purchaseInfo?.kind !== 'preOrdered' && !isSoldItem(item.purchaseInfo, item.removedDate);
-
-export const ownedItems = (items: CollectionItemView[]) => items.filter(isOwned);
+export const ownedItems = (items: CollectionItemView[]) => items.filter(isOwnedItem);
 
 /** When the model joined the collection: its purchase date, or the day it was recorded */
 export function arrivalDate(item: CollectionItemView): string {
@@ -66,8 +63,8 @@ export function attentionItems(
 
   const services = dueCards.flatMap((card): ServiceAttention[] => {
     const item = itemByVehicle.get(card.ownedRollingStockId);
-    // A sold model keeps its card but no longer needs a service
-    if (item && !isOwned(item)) return [];
+    // A sold or deleted model keeps its card but no longer needs a service
+    if (item && !isOwnedItem(item)) return [];
     return [
       {
         kind: 'service',
