@@ -6,14 +6,16 @@ import type { WishlistItem } from '$lib/bindings';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-const { mockUpdateWishlistItem, mockToasterError } = vi.hoisted(() => ({
+const { mockUpdateWishlistItem, mockRemoveWishlistPrice, mockToasterError } = vi.hoisted(() => ({
+  mockRemoveWishlistPrice: vi.fn(),
   mockUpdateWishlistItem: vi.fn(),
   mockToasterError: vi.fn()
 }));
 
 vi.mock('$lib/bindings', () => ({
   commands: {
-    updateWishlistItem: mockUpdateWishlistItem
+    updateWishlistItem: mockUpdateWishlistItem,
+    removeWishlistPrice: mockRemoveWishlistPrice
   }
 }));
 
@@ -32,7 +34,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_item_wishlist_name: () => 'List',
   wishlist_field_priority: () => 'Priority',
   wishlist_item_status: () => 'Status',
-  wishlist_field_desired_price: () => 'Desired Price',
+  wishlist_field_desired_price: () => 'Estimated Price',
   wishlist_item_price_not_set: () => 'Not set',
   wishlist_item_purchased_price: () => 'Purchased Price',
   wishlist_item_added_date: () => 'Added',
@@ -51,7 +53,15 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_item_edit_field_label: ({ field }: { field: string }) => `Edit ${field}`,
   wishlist_item_edit_cancel_label: () => 'Cancel editing',
   wishlist_item_error: () => 'Failed to load item',
-  placeholder_amount: () => '0.00'
+  placeholder_amount: () => '0.00',
+  wishlist_price_section: () => 'Seller prices',
+  wishlist_price_empty: () => 'No seller prices yet',
+  wishlist_price_track: () => 'Track a price',
+  wishlist_price_remove: () => 'Delete price',
+  wishlist_price_remove_confirm_title: () => 'Delete this price?',
+  wishlist_price_error_remove: () => 'Could not delete the price',
+  common_cancel: () => 'Cancel',
+  common_delete: () => 'Delete'
 }));
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -68,7 +78,8 @@ const baseItem: WishlistItem = {
   removedDate: null,
   notes: null,
   desiredPrice: null,
-  purchasedPrice: null
+  purchasedPrice: null,
+  trackedPrices: []
 };
 
 function renderSidebar(item: WishlistItem = baseItem, overrides: object = {}) {
@@ -182,23 +193,23 @@ describe('WishlistItemSidebar — US2 Status inline edit', () => {
   });
 });
 
-// ── US3: Desired Price inline input (T019/T020/T021) ─────────────────────────
+// ── US3: Estimated Price inline input (T019/T020/T021) ─────────────────────────
 
-describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
+describe('WishlistItemSidebar — US3 Estimated Price inline edit', () => {
   beforeEach(() => {
     mockUpdateWishlistItem.mockResolvedValue({ status: 'ok', data: baseItem });
   });
 
   it('shows clickable "Not set" button with aria-label when no price', () => {
     renderSidebar();
-    const btn = screen.getByRole('button', { name: /Edit Desired Price/i });
+    const btn = screen.getByRole('button', { name: /Edit Estimated Price/i });
     expect(btn.textContent).toContain('Not set');
   });
 
   it('clicking price field reveals text input', async () => {
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     await waitFor(() => {
       expect(screen.getByRole('textbox')).toBeTruthy();
     });
@@ -207,7 +218,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
   it('entering valid amount and pressing Enter calls updateWishlistItem', async () => {
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     const input = await waitFor(() => screen.getByRole('textbox'));
     await user.clear(input);
     await user.type(input, '49.99');
@@ -228,7 +239,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
   it('entering non-numeric value shows inline error', async () => {
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     const input = await waitFor(() => screen.getByRole('textbox'));
     await user.clear(input);
     await user.type(input, 'abc');
@@ -243,7 +254,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
   it('entering negative value shows inline error', async () => {
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     const input = await waitFor(() => screen.getByRole('textbox'));
     await user.clear(input);
     await user.type(input, '-5');
@@ -261,7 +272,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
       ...baseItem,
       desiredPrice: { amount: Number(9900), currency: 'EUR' }
     });
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     const input = await waitFor(() => screen.getByRole('textbox'));
     await user.clear(input);
     await user.keyboard('{Enter}');
@@ -281,7 +292,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
   it('pressing Escape cancels without calling updateWishlistItem', async () => {
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     await waitFor(() => screen.getByRole('textbox'));
     await user.keyboard('{Escape}');
 
@@ -295,7 +306,7 @@ describe('WishlistItemSidebar — US3 Desired Price inline edit', () => {
     mockUpdateWishlistItem.mockResolvedValue({ status: 'error', error: 'fail' });
     const user = userEvent.setup();
     renderSidebar();
-    await user.click(screen.getByRole('button', { name: /Edit Desired Price/i }));
+    await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
     const input = await waitFor(() => screen.getByRole('textbox'));
     await user.clear(input);
     await user.type(input, '10');
@@ -398,5 +409,77 @@ describe('WishlistItemSidebar — notes', () => {
     await user.click(await screen.findByRole('option', { name: 'High' }));
     await waitFor(() => expect(mockUpdateWishlistItem).toHaveBeenCalled());
     expect(mockUpdateWishlistItem.mock.calls[0][0].notes).toBeUndefined();
+  });
+});
+
+// ── Tracked prices ───────────────────────────────────────────────────────────
+
+describe('WishlistItemSidebar — tracked prices', () => {
+  const tracked: WishlistItem = {
+    ...baseItem,
+    desiredPrice: { amount: 25000, currency: 'EUR' },
+    trackedPrices: [
+      {
+        id: 'trn:tracked-price:1',
+        sellerId: 'trn:seller:shop',
+        price: { amount: 23500, currency: 'EUR' },
+        observedOn: '2026-02-20'
+      }
+    ]
+  };
+  const sellers = [{ id: 'trn:seller:shop', name: 'Model Shop' }];
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('lists the prices with their seller and keeps the estimate', () => {
+    renderSidebar(tracked, { sellers });
+    expect(screen.getByText(/235/)).toBeInTheDocument();
+    expect(screen.getByText(/Model Shop/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Estimated Price' })).toHaveTextContent('250');
+  });
+
+  it('offers to track a price only while the model is still to buy', async () => {
+    const onTrackPrice = vi.fn();
+    renderSidebar(baseItem, { onTrackPrice });
+    expect(screen.getByText('No seller prices yet')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Track a price' }));
+    expect(onTrackPrice).toHaveBeenCalledOnce();
+
+    cleanup();
+    renderSidebar({ ...tracked, status: 'PURCHASED' }, { onTrackPrice });
+    expect(screen.queryByRole('button', { name: 'Track a price' })).not.toBeInTheDocument();
+    expect(screen.getByText(/235/)).toBeInTheDocument();
+  });
+
+  it('deletes a price only after confirmation', async () => {
+    const onUpdate = vi.fn();
+    mockRemoveWishlistPrice.mockResolvedValue(baseItem);
+    renderSidebar(tracked, { sellers, onUpdate });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Delete price/ }));
+    expect(mockRemoveWishlistPrice).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    expect(mockRemoveWishlistPrice).toHaveBeenCalledExactlyOnceWith({
+      wishlistId: TEST_WISHLIST_ID,
+      itemId: TEST_ITEM_ID,
+      priceId: 'trn:tracked-price:1'
+    });
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledOnce());
+  });
+
+  it('reports a price that could not be deleted', async () => {
+    const onUpdate = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRemoveWishlistPrice.mockRejectedValue(new Error('no'));
+    renderSidebar(tracked, { sellers, onUpdate });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Delete price/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(mockToasterError).toHaveBeenCalledWith('Could not delete the price')
+    );
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,10 @@
 use crate::core::domain::MonetaryAmount;
+use crate::wishlist::domain::tracked_price::TrackedPrice;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::infrastructure::entities::{
-    WishlistItemRow, WishlistPreviewAggregateRow, WishlistRow,
+    TrackedPriceRow, WishlistItemRow, WishlistPreviewAggregateRow, WishlistRow,
 };
 
 pub async fn find_wishlist_by_id(
@@ -55,6 +57,61 @@ pub async fn find_wishlist_items_by_id(
         .await?;
 
     Ok(rows)
+}
+
+/// The prices tracked on every item of a wishlist, the most recent first.
+pub async fn find_tracked_prices_by_wishlist_id(
+    executor: &mut sqlx::SqliteConnection,
+    wishlist_id: &WishlistId,
+) -> Result<Vec<TrackedPriceRow>, sqlx::Error> {
+    sqlx::query_as::<_, TrackedPriceRow>(
+        r#"
+        SELECT p.id, p.wishlist_item_id, p.seller_id, p.price_amount, p.price_currency, p.observed_on
+        FROM wishlist_item_prices p
+        JOIN wishlist_items i ON i.id = p.wishlist_item_id
+        WHERE i.wishlist_id = ?
+        ORDER BY p.observed_on DESC, p.rowid DESC
+        "#,
+    )
+    .bind(wishlist_id.to_string())
+    .fetch_all(executor)
+    .await
+}
+
+pub async fn insert_tracked_price(
+    executor: &mut sqlx::SqliteConnection,
+    item_id: &WishlistItemId,
+    tracked_price: &TrackedPrice,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO wishlist_item_prices
+            (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on)
+        VALUES (?, ?, ?, ?, ?, ?)
+        "#,
+    )
+    .bind(tracked_price.id.to_string())
+    .bind(item_id.to_string())
+    .bind(tracked_price.seller_id.to_string())
+    .bind(tracked_price.price.amount)
+    .bind(tracked_price.price.currency.to_code())
+    .bind(tracked_price.observed_on)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+pub async fn delete_tracked_price(
+    executor: &mut sqlx::SqliteConnection,
+    item_id: &WishlistItemId,
+    price_id: &TrackedPriceId,
+) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query("DELETE FROM wishlist_item_prices WHERE id = ? AND wishlist_item_id = ?")
+        .bind(price_id.to_string())
+        .bind(item_id.to_string())
+        .execute(executor)
+        .await?;
+    Ok(res.rows_affected())
 }
 
 pub async fn find_wishlist_previews(

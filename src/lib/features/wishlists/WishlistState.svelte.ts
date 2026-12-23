@@ -78,7 +78,8 @@ export class WishlistState {
         (o.removedDate as string | undefined) ?? (o['removed_date'] as string | undefined) ?? null,
       notes: (o.notes as string | null) ?? null,
       desiredPrice: (o.desiredPrice as unknown) ?? (o['desired_price'] as unknown) ?? null,
-      purchasedPrice: (o.purchasedPrice as unknown) ?? (o['purchased_price'] as unknown) ?? null
+      purchasedPrice: (o.purchasedPrice as unknown) ?? (o['purchased_price'] as unknown) ?? null,
+      trackedPrices: (o.trackedPrices as unknown) ?? (o['tracked_prices'] as unknown) ?? []
     } as WishlistItem;
   }
 

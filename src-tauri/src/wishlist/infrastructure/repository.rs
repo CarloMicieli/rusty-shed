@@ -3,6 +3,8 @@ use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::wishlist::domain::repository::{WishlistRepository, WishlistUowExt};
+use crate::wishlist::domain::tracked_price::TrackedPrice;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist::Wishlist;
 use crate::wishlist::domain::wishlist_event::WishlistEvent;
 use crate::wishlist::domain::wishlist_id::WishlistId;
@@ -184,6 +186,14 @@ impl<'conn> SqliteWishlistRepository<'conn> {
                 )
                 .await
             }
+            WishlistEvent::PriceTracked {
+                item_id,
+                tracked_price,
+            } => self.apply_price_tracked_event(item_id, tracked_price).await,
+            WishlistEvent::TrackedPriceRemoved { item_id, price_id } => {
+                self.apply_tracked_price_removed_event(item_id, price_id)
+                    .await
+            }
         }
     }
 
@@ -288,6 +298,33 @@ impl<'conn> SqliteWishlistRepository<'conn> {
         Ok(())
     }
 
+    async fn apply_price_tracked_event(
+        &mut self,
+        item_id: &WishlistItemId,
+        tracked_price: &TrackedPrice,
+    ) -> Result<(), DomainError> {
+        database::insert_tracked_price(&mut *self.executor, item_id, tracked_price)
+            .await
+            .with_domain_context("Error inserting tracked price")?;
+        database::touch_wishlist_updated_at_for_item(&mut *self.executor, item_id)
+            .await
+            .with_domain_context("Error updating wishlist timestamp after tracking a price")
+    }
+
+    async fn apply_tracked_price_removed_event(
+        &mut self,
+        item_id: &WishlistItemId,
+        price_id: &TrackedPriceId,
+    ) -> Result<(), DomainError> {
+        let affected = database::delete_tracked_price(&mut *self.executor, item_id, price_id)
+            .await
+            .with_domain_context("Error deleting tracked price")?;
+        Self::ensure_affected(affected, "TrackedPrice", price_id.to_string())?;
+        database::touch_wishlist_updated_at_for_item(&mut *self.executor, item_id)
+            .await
+            .with_domain_context("Error updating wishlist timestamp after deleting a price")
+    }
+
     async fn apply_default_toggle(
         &mut self,
         wishlist_id: &WishlistId,
@@ -327,12 +364,27 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             .await
             .with_domain_context("Error finding wishlist items by wishlist id")?;
 
+        let mut tracked_prices: HashMap<String, Vec<TrackedPrice>> = HashMap::new();
+        for row in database::find_tracked_prices_by_wishlist_id(&mut *self.executor, id)
+            .await
+            .with_domain_context("Error finding tracked prices by wishlist id")?
+        {
+            let item_id = row.wishlist_item_id.clone();
+            let tracked_price = TrackedPrice::try_from(row)
+                .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
+            tracked_prices
+                .entry(item_id)
+                .or_default()
+                .push(tracked_price);
+        }
+
         let mut wishlist = Wishlist::try_from(wishlist_row)
             .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
 
         for item_row in wishlist_item_rows {
-            let item = WishlistItem::try_from(item_row)
+            let mut item = WishlistItem::try_from(item_row)
                 .map_err(|e: AnyhowError| DomainError::validation(e.to_string()))?;
+            item.tracked_prices = tracked_prices.remove(item.id.as_ref()).unwrap_or_default();
             wishlist.add_item(item);
         }
 

@@ -1729,7 +1729,30 @@ impl SqliteImportRepository {
                 .bind(item.purchased_price.as_ref().map(|p| p.currency.as_str()))
                 .execute(&mut **tx)
                 .await;
-                log.saved(ImportRecordType::WishlistItems, &item_label, result)?;
+                if !log.saved(ImportRecordType::WishlistItems, &item_label, result)? {
+                    continue;
+                }
+
+                for tracked in &item.tracked_prices {
+                    let result = sqlx::query(
+                        "INSERT INTO wishlist_item_prices \
+                         (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
+                         VALUES (?, ?, ?, ?, ?, ?)",
+                    )
+                    .bind(&tracked.id)
+                    .bind(&item.id)
+                    .bind(&tracked.seller_id)
+                    .bind(tracked.price.amount as i64)
+                    .bind(&tracked.price.currency)
+                    .bind(&tracked.observed_on)
+                    .execute(&mut **tx)
+                    .await;
+                    log.saved(
+                        ImportRecordType::WishlistPrices,
+                        &format!("{item_label} ({})", tracked.observed_on),
+                        result,
+                    )?;
+                }
             }
         }
 
@@ -2739,6 +2762,7 @@ mod tests {
                         currency: "EUR".to_string(),
                     }),
                     purchased_price: None,
+                    tracked_prices: vec![],
                 }],
             });
 
@@ -3051,6 +3075,7 @@ mod tests {
                         currency: "EUR".to_string(),
                     }),
                     purchased_price: None,
+                    tracked_prices: vec![],
                 }],
             });
 

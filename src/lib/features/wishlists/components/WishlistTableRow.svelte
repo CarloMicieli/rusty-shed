@@ -11,8 +11,7 @@
   import { Button } from '$lib/components/ui/button';
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { isOpenItem } from '../utils/wishlist-items';
+  import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
     item: WishlistItem;
@@ -37,14 +36,7 @@
 
   const isOpen = $derived(isOpenItem(item));
 
-  const price = $derived(
-    item.desiredPrice
-      ? regionalManager.formatCurrencyWith(
-          Number(item.desiredPrice.amount),
-          item.desiredPrice.currency
-        )
-      : '—'
-  );
+  const price = $derived(formatItemPrice(item) ?? '—');
 
   const priorityLabel = $derived.by(() => {
     if (item.priority === 'HIGH') return m.wishlist_priority_high();

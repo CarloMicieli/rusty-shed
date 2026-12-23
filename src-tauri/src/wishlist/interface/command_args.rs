@@ -2,12 +2,16 @@ use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::interface::SimplifiedRailwayModelArgs;
 use crate::core::domain::currency::{validate_currency_code, validate_opt_currency_code};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::validation::validate_opt_not_future_date;
+use crate::core::domain::validation::{validate_not_future_date, validate_opt_not_future_date};
 use crate::core::domain::{Currency, MonetaryAmount};
+use crate::sellers::domain::seller_id::{SellerId, validate_seller_trn};
+use crate::wishlist::application::TrackedPriceView;
 use crate::wishlist::application::inputs::{
     AddToWishlistInput, CreateWishlistInput, DeleteWishlistInput, MoveWishlistItemInput,
-    RemoveWishlistItemInput, RenameWishlistInput, SetDefaultWishlistInput, UpdateWishlistItemInput,
+    RemoveWishlistItemInput, RemoveWishlistPriceInput, RenameWishlistInput,
+    SetDefaultWishlistInput, TrackWishlistPriceInput, UpdateWishlistItemInput,
 };
+use crate::wishlist::domain::tracked_price_id::{TrackedPriceId, validate_tracked_price_id};
 use crate::wishlist::domain::wishlist_id::{WishlistId, validate_wishlist_id};
 use crate::wishlist::domain::wishlist_item_id::{WishlistItemId, validate_wishlist_item_id};
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
@@ -37,6 +41,8 @@ pub struct WishlistItem {
     pub notes: Option<String>,
     pub desired_price: Option<WishlistMonetaryAmountDto>,
     pub purchased_price: Option<WishlistMonetaryAmountDto>,
+    /// Prices asked by sellers, the most recent first.
+    pub tracked_prices: Vec<TrackedPriceView>,
 }
 
 impl From<crate::wishlist::domain::wishlist_item::WishlistItem> for WishlistItem {
@@ -59,6 +65,7 @@ impl From<crate::wishlist::domain::wishlist_item::WishlistItem> for WishlistItem
                     amount: price.amount,
                     currency: price.currency,
                 }),
+            tracked_prices: value.tracked_prices.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -484,6 +491,79 @@ impl TryFrom<UpdateWishlistItemArgs> for UpdateWishlistItemInput {
                     .map(|text| text.trim().to_string())
                     .filter(|text| !text.is_empty())
             }),
+        })
+    }
+}
+
+/// Arguments for recording the price a seller asks for a wishlist item.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackWishlistPriceArgs {
+    /// TRN of the parent wishlist.
+    #[garde(custom(validate_wishlist_id))]
+    pub wishlist_id: String,
+    /// TRN of the wishlist item.
+    #[garde(custom(validate_wishlist_item_id))]
+    pub item_id: String,
+    /// TRN of the seller that asks the price.
+    #[garde(custom(validate_seller_trn))]
+    pub seller_id: String,
+    /// Price in the smallest currency unit; must be > 0.
+    #[garde(range(min = 1))]
+    pub price_amount: i64,
+    /// ISO 4217 currency code (3 characters).
+    #[garde(custom(validate_currency_code))]
+    pub price_currency: String,
+    /// The day the price was seen (ISO 8601 YYYY-MM-DD); must be ≤ today.
+    #[garde(custom(validate_not_future_date))]
+    pub observed_on: NaiveDate,
+}
+
+impl TryFrom<TrackWishlistPriceArgs> for TrackWishlistPriceInput {
+    type Error = DomainError;
+
+    fn try_from(args: TrackWishlistPriceArgs) -> Result<Self, Self::Error> {
+        let currency = Currency::from_code(&args.price_currency)
+            .map_err(|e| DomainError::validation(e.to_string()))?;
+        Ok(Self {
+            wishlist_id: WishlistId::try_from(args.wishlist_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
+            item_id: WishlistItemId::try_from(args.item_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
+            seller_id: SellerId::try_from(args.seller_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
+            price: MonetaryAmount::new(args.price_amount, currency),
+            observed_on: args.observed_on,
+        })
+    }
+}
+
+/// Arguments for deleting a tracked price from a wishlist item.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveWishlistPriceArgs {
+    /// TRN of the parent wishlist.
+    #[garde(custom(validate_wishlist_id))]
+    pub wishlist_id: String,
+    /// TRN of the wishlist item.
+    #[garde(custom(validate_wishlist_item_id))]
+    pub item_id: String,
+    /// TRN of the tracked price to delete.
+    #[garde(custom(validate_tracked_price_id))]
+    pub price_id: String,
+}
+
+impl TryFrom<RemoveWishlistPriceArgs> for RemoveWishlistPriceInput {
+    type Error = DomainError;
+
+    fn try_from(args: RemoveWishlistPriceArgs) -> Result<Self, Self::Error> {
+        Ok(Self {
+            wishlist_id: WishlistId::try_from(args.wishlist_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
+            item_id: WishlistItemId::try_from(args.item_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
+            price_id: TrackedPriceId::try_from(args.price_id.as_str())
+                .map_err(|e| DomainError::validation(e.to_string()))?,
         })
     }
 }

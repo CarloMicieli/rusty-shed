@@ -24,7 +24,8 @@ vi.mock('$lib/toaster', () => ({
 const mockCommands = vi.hoisted(() => ({
   getWishlistById: vi.fn(),
   getRailwayModelById: vi.fn(),
-  getRailwayModelImage: vi.fn()
+  getRailwayModelImage: vi.fn(),
+  getSellers: vi.fn().mockResolvedValue([])
 }));
 
 const mockWishlistContext = vi.hoisted(() => ({
@@ -49,6 +50,9 @@ vi.mock('$lib/components/RailwayModelCard.svelte', () => ({
 }));
 vi.mock('$lib/features/wishlists/components/WishlistItemSidebar.svelte', () => ({
   default: function WishlistItemSidebarStub() {}
+}));
+vi.mock('$lib/features/wishlists/components/TrackPriceDrawer.svelte', () => ({
+  default: function TrackPriceDrawerStub() {}
 }));
 vi.mock('$lib/features/wishlists/components/PurchaseDialog.svelte', () => ({
   default: function PurchaseDialogStub() {}
@@ -91,7 +95,8 @@ const mockWishlistView = {
       removed_date: null,
       notes: null,
       desired_price: null,
-      purchased_price: null
+      purchased_price: null,
+      tracked_prices: []
     }
   ]
 };

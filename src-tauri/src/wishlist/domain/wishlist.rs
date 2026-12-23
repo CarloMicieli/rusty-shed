@@ -1,6 +1,8 @@
 use crate::core::domain::MonetaryAmount;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
+use crate::wishlist::domain::tracked_price::TrackedPrice;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist_event::WishlistEvent;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item::WishlistItem;
@@ -139,6 +141,75 @@ impl Wishlist {
         Ok(())
     }
 
+    /// Record the price a seller asks for an item, and return the item with it.
+    ///
+    /// The estimated price and the prices already tracked are left as they are.
+    ///
+    /// Returns `DomainError::Validation` if the price is not positive or the date is in the future.
+    /// Returns `DomainError::NotFound` if the item does not exist in this wishlist.
+    pub fn track_price(
+        &mut self,
+        item_id: &WishlistItemId,
+        tracked_price: TrackedPrice,
+    ) -> Result<WishlistItem, DomainError> {
+        if tracked_price.price.amount <= 0 {
+            return Err(DomainError::validation(
+                "Tracked price must be greater than zero".to_string(),
+            ));
+        }
+        if tracked_price.observed_on > chrono::Local::now().date_naive() {
+            return Err(DomainError::validation(
+                "Tracked price date must not be in the future".to_string(),
+            ));
+        }
+        self.find_item(item_id)?;
+
+        let ev = WishlistEvent::PriceTracked {
+            item_id: item_id.clone(),
+            tracked_price,
+        };
+        self.apply_event(&ev);
+        self.pending_events.push(ev);
+        self.find_item(item_id).cloned()
+    }
+
+    /// Delete a tracked price from an item, and return the item without it.
+    ///
+    /// Returns `DomainError::NotFound` if the item or the tracked price does not exist.
+    pub fn remove_tracked_price(
+        &mut self,
+        item_id: &WishlistItemId,
+        price_id: &TrackedPriceId,
+    ) -> Result<WishlistItem, DomainError> {
+        let item = self.find_item(item_id)?;
+        if !item.tracked_prices.iter().any(|p| p.id == *price_id) {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "TrackedPrice".to_string(),
+                identifier: price_id.to_string(),
+            });
+        }
+
+        let ev = WishlistEvent::TrackedPriceRemoved {
+            item_id: item_id.clone(),
+            price_id: price_id.clone(),
+        };
+        self.apply_event(&ev);
+        self.pending_events.push(ev);
+        self.find_item(item_id).cloned()
+    }
+
+    fn find_item(&self, item_id: &WishlistItemId) -> Result<&WishlistItem, DomainError> {
+        self.items
+            .iter()
+            .find(|i| i.id == *item_id)
+            .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "WishlistItem".to_string(),
+                identifier: item_id.to_string(),
+            })
+    }
+
     /// Emit a `Renamed` event and apply it to the aggregate state.
     pub fn rename(&mut self, name: &str) {
         let ev = WishlistEvent::Renamed {
@@ -189,6 +260,25 @@ impl Wishlist {
             } => {
                 self.apply_item_updated(item_id, priority, status, desired_price, added_date, notes)
             }
+            WishlistEvent::PriceTracked {
+                item_id,
+                tracked_price,
+            } => self.apply_price_tracked(item_id, tracked_price),
+            WishlistEvent::TrackedPriceRemoved { item_id, price_id } => {
+                if let Some(item) = self.items.iter_mut().find(|i| i.id == *item_id) {
+                    item.tracked_prices.retain(|p| p.id != *price_id);
+                }
+            }
+        }
+    }
+
+    /// Keeps the most recent price first; on the same day, the last one entered.
+    fn apply_price_tracked(&mut self, item_id: &WishlistItemId, tracked_price: &TrackedPrice) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.id == *item_id) {
+            let position = item
+                .tracked_prices
+                .partition_point(|p| p.observed_on > tracked_price.observed_on);
+            item.tracked_prices.insert(position, tracked_price.clone());
         }
     }
 
@@ -256,6 +346,7 @@ mod tests {
             notes: None,
             desired_price: None,
             purchased_price: None,
+            tracked_prices: vec![],
         }
     }
 
@@ -353,5 +444,79 @@ mod tests {
             .update_item(&item_id, None, None, None, None, Some(None))
             .expect("clearing notes should succeed");
         assert_eq!(wishlist.items[0].notes, None);
+    }
+
+    fn tracked(id: u8, amount: i64, day: u32) -> TrackedPrice {
+        TrackedPrice {
+            id: TrackedPriceId::try_from(
+                format!("trn:tracked-price:00000000-0000-0000-0000-0000000000{id:02}").as_str(),
+            )
+            .unwrap(),
+            seller_id: crate::sellers::domain::seller_id::SellerId::try_from("trn:seller:shop")
+                .unwrap(),
+            price: MonetaryAmount::new(amount, Currency::EUR),
+            observed_on: NaiveDate::from_ymd_opt(2025, 3, day).unwrap(),
+        }
+    }
+
+    #[test]
+    fn track_price_keeps_the_history_and_the_estimate() {
+        let mut item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
+        item.desired_price = Some(MonetaryAmount::new(25000, Currency::EUR));
+        let item_id = item.id.clone();
+        let mut wishlist = make_wishlist(item);
+
+        for entry in [
+            tracked(1, 23500, 10),
+            tracked(2, 22000, 5),
+            tracked(3, 25000, 10),
+        ] {
+            wishlist.track_price(&item_id, entry).expect("tracked");
+        }
+
+        let item = &wishlist.items[0];
+        let amounts: Vec<i64> = item.tracked_prices.iter().map(|p| p.price.amount).collect();
+        assert_eq!(amounts, [25000, 23500, 22000]);
+        assert_eq!(
+            item.desired_price,
+            Some(MonetaryAmount::new(25000, Currency::EUR))
+        );
+        assert_eq!(wishlist.pending_events.len(), 3);
+    }
+
+    #[test]
+    fn track_price_rejects_invalid_entries() {
+        let item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
+        let item_id = item.id.clone();
+        let mut wishlist = make_wishlist(item);
+
+        let mut future = tracked(1, 100, 1);
+        future.observed_on = NaiveDate::from_ymd_opt(2099, 12, 31).unwrap();
+        for entry in [tracked(1, 0, 1), tracked(1, -5, 1), future] {
+            let result = wishlist.track_price(&item_id, entry);
+            assert!(matches!(result, Err(DomainError::Validation { .. })));
+        }
+
+        let result = wishlist.track_price(&WishlistItemId::default(), tracked(1, 100, 1));
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
+        assert!(wishlist.pending_events.is_empty());
+    }
+
+    #[test]
+    fn remove_tracked_price_removes_only_that_entry() {
+        let mut item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
+        item.tracked_prices = vec![tracked(1, 23500, 10), tracked(2, 22000, 5)];
+        let item_id = item.id.clone();
+        let mut wishlist = make_wishlist(item);
+
+        let first = tracked(1, 23500, 10).id;
+        let item = wishlist
+            .remove_tracked_price(&item_id, &first)
+            .expect("removed");
+        assert_eq!(item.tracked_prices, [tracked(2, 22000, 5)]);
+
+        let again = wishlist.remove_tracked_price(&item_id, &first);
+        assert!(matches!(again, Err(DomainError::NotFound { .. })));
+        assert_eq!(wishlist.pending_events.len(), 1);
     }
 }
