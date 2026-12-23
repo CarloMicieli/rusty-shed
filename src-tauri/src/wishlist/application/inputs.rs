@@ -1,5 +1,7 @@
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::MonetaryAmount;
+use crate::sellers::domain::seller_id::SellerId;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
@@ -97,4 +99,30 @@ pub struct UpdateWishlistItemInput {
     pub added_date: Option<NaiveDate>,
     /// Double-option notes: `None` = unchanged, `Some(None)` = clear, `Some(Some(v))` = set.
     pub notes: Option<Option<String>>,
+}
+
+/// Input structure for recording the price a seller asks for a wishlist item.
+#[derive(Debug, Clone)]
+pub struct TrackWishlistPriceInput {
+    /// The unique identifier of the parent wishlist.
+    pub wishlist_id: WishlistId,
+    /// The unique identifier of the wishlist item.
+    pub item_id: WishlistItemId,
+    /// The seller that asks the price.
+    pub seller_id: SellerId,
+    /// The price asked.
+    pub price: MonetaryAmount,
+    /// The day the price was seen.
+    pub observed_on: NaiveDate,
+}
+
+/// Input structure for deleting a tracked price from a wishlist item.
+#[derive(Debug, Clone)]
+pub struct RemoveWishlistPriceInput {
+    /// The unique identifier of the parent wishlist.
+    pub wishlist_id: WishlistId,
+    /// The unique identifier of the wishlist item.
+    pub item_id: WishlistItemId,
+    /// The unique identifier of the tracked price to delete.
+    pub price_id: TrackedPriceId,
 }

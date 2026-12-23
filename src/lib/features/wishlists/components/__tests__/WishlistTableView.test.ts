@@ -35,7 +35,7 @@ vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
 vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_table_col_priority: () => 'Priority',
   wishlist_table_col_model: () => 'Model',
-  wishlist_table_col_price_target: () => 'Price Target',
+  wishlist_table_col_price_target: () => 'Price',
   wishlist_table_col_status: () => 'Status',
   wishlist_table_col_actions: () => 'Actions',
   wishlist_item_status_wanted: () => 'Wanted',
@@ -66,6 +66,7 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     notes: null,
     desiredPrice: null,
     purchasedPrice: null,
+    trackedPrices: [],
     ...overrides
   } as unknown as WishlistItem;
 }
@@ -108,7 +109,7 @@ describe('WishlistTableView', () => {
 
     expect(screen.getByText('Priority')).toBeInTheDocument();
     expect(screen.getByText('Model')).toBeInTheDocument();
-    expect(screen.getByText('Price Target')).toBeInTheDocument();
+    expect(screen.getByText('Price')).toBeInTheDocument();
     expect(screen.getByText('Status')).toBeInTheDocument();
     expect(screen.getByText('Actions')).toBeInTheDocument();
   });

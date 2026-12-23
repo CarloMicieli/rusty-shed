@@ -68,16 +68,16 @@ The primary theme, optimized for desktop use and long editing sessions.
 --color-surface-800: #1e1e1f; /* Elevation */
 --color-surface-900: #1a1a1b; /* Dark iron */
 --color-surface-950: #0f0f10; /* Darkest iron */
---color-background: #1a1a1b; /* Primary background */
+--color-background: var(--background); /* Primary background */
 --color-background-alt: #242425; /* Secondary background (panels, cards) */
 ```
 
 **Tailwind Semantic (Dark):**
 
 ```css
---background: hsl(240 8% 9%); /* Charcoal sheets (#1a1a1b) */
+--background: hsl(240 10% 3.9%); /* Page: the darkest surface (#09090b) */
 --foreground: hsl(0 0% 98%); /* Off-white text (#fafafa) */
---secondary: hsl(240 6% 15%); /* Secondary surface */
+--secondary: hsl(240 5.9% 15%); /* Secondary surface */
 --muted: hsl(240 6% 15%); /* Muted interactive elements */
 --muted-foreground: hsl(240 5% 65%); /* Muted text (~#a8a8a8) */
 --surface-elevated: #242425; /* Standard card surface */
@@ -118,7 +118,11 @@ The primary theme, optimized for desktop use and long editing sessions.
 
 ```css
 --primary-sidebar: hsl(30 50% 50%); /* Copper on sidebar */
---sidebar: color-mix(in srgb, hsl(30 50% 50%) 5%, #1a1a1b 95%); /* Copper-tinted dark surface */
+--sidebar: color-mix(
+  in srgb,
+  hsl(25 14% 5%),
+  hsl(30 50% 50%) 5%
+); /* Copper-tinted blackened iron */
 ```
 
 **Usage:** Call-to-action buttons, badges, warnings, secondary highlights.
@@ -209,7 +213,8 @@ Optimized for presentations and printing; secondary theme.
 
 ```css
 --sidebar: color-mix(in srgb, hsl(44 88% 38%) 5%, #f4ebd0 95%); /* Brass-tinted warm surface */
---sidebar-primary: hsl(44 88% 38%); /* Brass on sidebar */
+--sidebar-primary: hsl(44 92% 20%); /* Deep brass for text on sidebar */
+--sidebar-muted-foreground: hsl(38 26% 27%); /* Group labels on sidebar */
 --muted: hsl(44 40% 80%); /* Muted backgrounds */
 --muted-foreground: hsl(35 20% 40%); /* Muted text */
 ```
@@ -220,7 +225,7 @@ The application resolves the user theme to a `data-theme` value on the root docu
 
 ```html
 <body data-theme="steampunk-dark">
-  <!-- Uses --color-background: #1a1a1b -->
+  <!-- Uses --background: hsl(240 10% 3.9%) -->
 </body>
 
 <body data-theme="steampunk-light">
@@ -251,10 +256,10 @@ The theme layer is defined per theme block (`[data-theme='steampunk-dark']` and 
 }
 
 [data-theme='steampunk-dark'] {
-  --color-background: #1a1a1b;
+  --color-background: var(--background);
   --color-primary-600: #cd7f32;
   --heading-color: #c49b6e;
-  --border: hsl(240 6% 15%);
+  --border: hsl(240 5.9% 20%);
   --surface-elevated: #242425;
   --surface-hover: #2b2b2d;
   --border-subtle: #2d2d2e;
@@ -846,6 +851,15 @@ input.error:focus {
 
 ### 5.4 Navigation & Sidebar
 
+#### App shell
+
+Sidebar and header are one raised, L-shaped surface. The page sits in a well below it.
+
+- Both use `--sidebar` with no border or colour change between them. In every theme it must differ from `--background`; in dark it is the lighter of the two.
+- The page area (`<main>`) uses `.shell-well`, which draws the rounded inner corner, the edge line and the shadow over the page. Do not add borders or shadows to the sidebar or header.
+- On mobile there is no sidebar, so the well has square corners and a shadow below the header only.
+- Tokens: `--shell-radius`, `--shell-edge`, `--shell-shadow-contact`, `--shell-shadow-ambient`. `--shell-radius` is in `layout.css`; the colours are in each theme file.
+
 #### Navigation Patterns by Platform
 
 The app uses one navigation vocabulary with different structures by device:
@@ -895,7 +909,7 @@ interface NavItem {
 .sidebar {
   width: var(--sidebar-width); /* 280px */
   background: color-mix(in srgb, var(--color-primary-600) 5%, var(--color-background) 95%);
-  border-right: 1px solid var(--border-subtle);
+  /* No border: the edge and shadow belong to .shell-well, see App shell below */
   display: flex;
   flex-direction: column;
   transition: width 300ms ease;

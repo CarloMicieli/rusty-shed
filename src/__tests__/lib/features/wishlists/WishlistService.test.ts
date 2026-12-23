@@ -57,6 +57,7 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     notes: null,
     desiredPrice: null,
     purchasedPrice: null,
+    trackedPrices: [],
     ...overrides
   } as unknown as WishlistItem;
 }

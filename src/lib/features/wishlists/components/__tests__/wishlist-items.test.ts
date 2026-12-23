@@ -1,14 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WishlistItem } from '$lib/bindings';
-import { groupWishlistItems, sumTargetPrices } from '../../utils/wishlist-items';
+import {
+  formatItemPrice,
+  groupWishlistItems,
+  priceRanges,
+  sumTargetPrices
+} from '../../utils/wishlist-items';
+
+vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+  regionalManager: {
+    formatCurrencyWith: (cents: number, currency: string) => `${currency} ${cents / 100}`
+  }
+}));
 
 function makeItem(
   id: string,
   priority: string,
   status: string,
-  price: { amount: number; currency: string } | null = null
+  price: { amount: number; currency: string } | null = null,
+  tracked: { amount: number; currency: string }[] = []
 ): WishlistItem {
-  return { id, priority, status, desiredPrice: price } as unknown as WishlistItem;
+  return {
+    id,
+    priority,
+    status,
+    desiredPrice: price,
+    trackedPrices: tracked.map((entry) => ({ price: entry }))
+  } as unknown as WishlistItem;
 }
 
 describe('groupWishlistItems', () => {
@@ -48,5 +66,34 @@ describe('sumTargetPrices', () => {
       ],
       unpricedCount: 1
     });
+  });
+});
+
+describe('prices of an item', () => {
+  const eur = (amount: number) => ({ amount, currency: 'EUR' });
+  const item = (tracked: { amount: number; currency: string }[], estimate = true) =>
+    makeItem('a', 'NORMAL', 'WANTED', estimate ? eur(25000) : null, tracked);
+
+  it.each([
+    ['the estimate without tracked prices', item([]), 'EUR 250'],
+    ['nothing without any price', item([], false), null],
+    ['the only tracked price', item([eur(23500)]), 'EUR 235'],
+    ['the range', item([eur(23500), eur(26000), eur(22000)]), 'EUR 220 – EUR 260'],
+    ['equal prices once', item([eur(22000), eur(22000)]), 'EUR 220'],
+    [
+      'one range per currency',
+      item([eur(22000), { amount: 20000, currency: 'GBP' }, eur(23500)]),
+      'EUR 220 – EUR 235 / GBP 200'
+    ]
+  ])('shows %s', (_, wishlistItem, text) => {
+    expect(formatItemPrice(wishlistItem)).toBe(text);
+  });
+
+  it('leaves the estimate out once a price is tracked', () => {
+    expect(priceRanges(item([eur(26000)]))).toEqual([{ min: 26000, max: 26000, currency: 'EUR' }]);
+  });
+
+  it('keeps adding up the estimates', () => {
+    expect(sumTargetPrices([item([eur(22000)])]).totals).toEqual([eur(25000)]);
   });
 });

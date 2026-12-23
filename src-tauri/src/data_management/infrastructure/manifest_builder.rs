@@ -809,7 +809,7 @@ async fn export_track_inventory_if_needed(
     add_referenced_sellers(data, pool, &referenced_seller_ids).await
 }
 
-/// Adds the sellers that exported purchases refer to, unless they are already there.
+/// Adds the sellers that exported purchases and tracked prices refer to, unless they are already there.
 async fn add_referenced_sellers(
     data: &mut Value,
     pool: &SqlitePool,
@@ -1249,6 +1249,8 @@ async fn export_wishlists_if_needed(
         .await
         .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
 
+    let mut referenced_seller_ids = std::collections::HashSet::new();
+    let mut tracked_prices = export_tracked_prices(pool, &mut referenced_seller_ids).await?;
     let mut wishlists: Vec<Value> = Vec::new();
     for wl_row in &wl_rows {
         let wl_id: String = wl_row
@@ -1295,8 +1297,9 @@ async fn export_wishlists_if_needed(
                     }
                     _ => Value::Null,
                 };
-                strip_null_fields(json!({
-                    "id": row.try_get::<String, _>("id").ok(),
+                let id = row.try_get::<String, _>("id").ok();
+                let mut item = strip_null_fields(json!({
+                    "id": id,
                     "railwayModelId": row.try_get::<String, _>("railway_model_id").ok(),
                     "priority": row.try_get::<String, _>("priority").ok(),
                     "status": row.try_get::<String, _>("status").ok(),
@@ -1305,7 +1308,11 @@ async fn export_wishlists_if_needed(
                     "notes": row.try_get::<Option<String>, _>("notes").ok().flatten(),
                     "desiredPrice": desired_price,
                     "purchasedPrice": purchased_price,
-                }))
+                }));
+                if let Some(prices) = id.and_then(|id| tracked_prices.remove(&id)) {
+                    item["trackedPrices"] = json!(prices);
+                }
+                item
             })
             .collect();
 
@@ -1319,7 +1326,34 @@ async fn export_wishlists_if_needed(
     }
     data["wishlists"] = json!(wishlists);
 
-    Ok(())
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
+}
+
+/// The prices tracked on wishlist items, by item, noting the sellers they refer to.
+async fn export_tracked_prices(
+    pool: &SqlitePool,
+    referenced_seller_ids: &mut std::collections::HashSet<String>,
+) -> Result<std::collections::HashMap<String, Vec<Value>>, ExportError> {
+    let rows: Vec<(String, String, String, i64, String, String)> = sqlx::query_as(
+        "SELECT wishlist_item_id, id, seller_id, price_amount, price_currency, observed_on \
+         FROM wishlist_item_prices ORDER BY observed_on, rowid",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+
+    let mut prices: std::collections::HashMap<String, Vec<Value>> =
+        std::collections::HashMap::new();
+    for (item_id, id, seller_id, amount, currency, observed_on) in rows {
+        prices.entry(item_id).or_default().push(json!({
+            "id": id,
+            "sellerId": seller_id,
+            "price": { "amount": amount, "currency": currency },
+            "observedOn": observed_on,
+        }));
+        referenced_seller_ids.insert(seller_id);
+    }
+    Ok(prices)
 }
 
 async fn export_dcc_roster_if_needed(

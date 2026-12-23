@@ -48,6 +48,7 @@ impl AddToWishlistUseCase {
             notes: input.notes,
             desired_price: input.desired_price,
             purchased_price: None,
+            tracked_prices: vec![],
         };
 
         repo.add_item(&input.wishlist_id, &item).await?;

@@ -12,7 +12,7 @@
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { isOpenItem } from '../utils/wishlist-items';
+  import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
     item: WishlistItem;
@@ -37,10 +37,12 @@
   const isOpen = $derived(isOpenItem(item));
 
   const price = $derived.by(() => {
-    const amount = item.status === 'PURCHASED' ? item.purchasedPrice : item.desiredPrice;
-    if (!amount) return null;
-    const text = regionalManager.formatCurrencyWith(Number(amount.amount), amount.currency);
-    return item.status === 'PURCHASED' ? m.wishlists_paid_price({ price: text }) : text;
+    if (item.status !== 'PURCHASED') return formatItemPrice(item);
+    if (!item.purchasedPrice) return null;
+    const { amount, currency } = item.purchasedPrice;
+    return m.wishlists_paid_price({
+      price: regionalManager.formatCurrencyWith(Number(amount), currency)
+    });
   });
 
   // "Wanted" is the normal case, so only the exceptions get a label

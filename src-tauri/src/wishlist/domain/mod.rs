@@ -1,4 +1,6 @@
 pub mod repository;
+pub mod tracked_price;
+pub mod tracked_price_id;
 pub mod wishlist;
 pub mod wishlist_event;
 pub mod wishlist_id;

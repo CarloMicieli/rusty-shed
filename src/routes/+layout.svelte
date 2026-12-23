@@ -315,8 +315,7 @@
   {#key localeState.activeLocale}
     <Tooltip.Provider>
       <div
-        class="flex h-screen w-full flex-col overflow-hidden font-sans text-foreground lg:flex-row"
-        style:background-color="var(--sidebar)"
+        class="flex h-screen w-full flex-col overflow-hidden bg-sidebar font-sans text-foreground lg:flex-row"
         in:fade={{ delay: 1 }}
       >
         <!-- Sidebar Left (Desktop) -->
@@ -331,19 +330,10 @@
           />
         </div>
 
-        <!-- Main Content Wrapper ("sheet" that sits on the sidebar shelf) -->
-        <div
-          class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
-          style:border-top-left-radius="var(--layout-header-radius)"
-          style:background-color="var(--background)"
-        >
+        <!-- Transparent, so that sidebar and header share one unbroken surface -->
+        <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <!-- Header -->
-          <header
-            class="sticky top-0 z-50 border-b"
-            style:background-color="var(--background)"
-            style:border-color="var(--layout-border)"
-            data-tauri-drag-region
-          >
+          <header class="sticky top-0 z-50" data-tauri-drag-region>
             <div class="flex items-center justify-between p-4" style="pointer-events: auto;">
               <!-- Mobile: Logo / Brand (Visible only when sidebar is hidden) -->
               <div class="flex items-center gap-2 lg:hidden">
@@ -358,8 +348,8 @@
             </div>
           </header>
 
-          <!-- Page Content -->
-          <main class="relative flex-1 overflow-hidden">
+          <!-- Page Content (recessed below the sidebar and header) -->
+          <main class="shell-well relative flex-1 overflow-hidden">
             <div class="h-full w-full max-w-full overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8">
               {#key $page.url.pathname}
                 <div

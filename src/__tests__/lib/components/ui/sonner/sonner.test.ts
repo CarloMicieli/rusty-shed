@@ -27,7 +27,7 @@ describe('sonner wrapper', () => {
     const root = screen.getByTestId('sonner-root');
     expect(root).toHaveAttribute('data-theme', 'dark');
     expect(root).toHaveAttribute('data-class', 'toaster group');
-    expect(root.getAttribute('data-style')).toContain('--normal-bg: var(--color-popover)');
+    expect(root.getAttribute('data-style')).toContain('--normal-bg: var(--popover)');
     expect(root.getAttribute('data-rest')).toContain('"position":"top-right"');
     expect(root.getAttribute('data-rest')).toContain('"richColors":true');
   });

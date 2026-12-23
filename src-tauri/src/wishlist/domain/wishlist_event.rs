@@ -1,4 +1,6 @@
 use crate::core::domain::MonetaryAmount;
+use crate::wishlist::domain::tracked_price::TrackedPrice;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item::WishlistItem;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
@@ -53,5 +55,15 @@ pub enum WishlistEvent {
         desired_price: Option<Option<MonetaryAmount>>,
         added_date: Option<NaiveDate>,
         notes: Option<Option<String>>,
+    },
+    /// Emitted when the price asked by a seller is recorded on a wishlist item.
+    PriceTracked {
+        item_id: WishlistItemId,
+        tracked_price: TrackedPrice,
+    },
+    /// Emitted when a tracked price is deleted from a wishlist item.
+    TrackedPriceRemoved {
+        item_id: WishlistItemId,
+        price_id: TrackedPriceId,
     },
 }

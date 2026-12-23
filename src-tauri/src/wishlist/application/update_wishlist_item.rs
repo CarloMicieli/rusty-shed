@@ -96,6 +96,7 @@ mod tests {
             notes: None,
             desired_price: None,
             purchased_price: None,
+            tracked_prices: vec![],
         }
     }
 

@@ -5,7 +5,13 @@
   import * as Popover from '$lib/components/ui/popover';
   import { Calendar } from '$lib/components/ui/calendar';
   import { commands } from '$lib/bindings';
-  import type { Currency, WishlistItem, WishlistPriority, WishlistStatus } from '$lib/bindings';
+  import type {
+    Currency,
+    SellerView,
+    WishlistItem,
+    WishlistPriority,
+    WishlistStatus
+  } from '$lib/bindings';
   import { toaster } from '$lib/toaster';
   import { CalendarDate } from '@internationalized/date';
   import { CurrencyInput } from '$lib/components';
@@ -14,15 +20,20 @@
   import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
   import { cn } from '$lib/utils.js';
   import { isOpenItem } from '../utils/wishlist-items';
+  import TrackedPrices from './TrackedPrices.svelte';
 
   interface Props {
     item: WishlistItem;
     wishlistId: string;
     wishlistName: string;
     defaultCurrency?: Currency;
+    /** Where the names of the sellers of the tracked prices come from */
+    sellers?: SellerView[];
     onUpdate?: () => void;
     /** Starts recording the purchase; offered only while the model is still to buy */
     onPurchase?: () => void;
+    /** Starts recording the price of a seller; offered only while the model is still to buy */
+    onTrackPrice?: () => void;
     class?: string;
   }
 
@@ -31,8 +42,10 @@
     wishlistId,
     wishlistName,
     defaultCurrency = 'EUR' as Currency,
+    sellers = [],
     onUpdate,
     onPurchase,
+    onTrackPrice,
     class: className
   }: Props = $props();
 
@@ -335,6 +348,14 @@
       </button>
     {/if}
   </div>
+
+  <TrackedPrices
+    {item}
+    {wishlistId}
+    {sellers}
+    onRemoved={onUpdate}
+    onTrackPrice={isOpenItem(item) ? onTrackPrice : undefined}
+  />
 
   <dl class="divide-y divide-border border-t border-border text-sm text-foreground">
     {#if item.purchasedPrice}
