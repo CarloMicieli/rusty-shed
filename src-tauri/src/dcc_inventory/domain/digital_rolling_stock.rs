@@ -29,11 +29,13 @@ impl DigitalRollingStock {
     ///
     /// Use this constructor when provisioning a brand-new record. The emitted
     /// event is consumed by the repository's `save()` to perform the INSERT.
+    /// `from_stock` tells whether the decoder was taken from the stock.
     pub fn new(
         id: DigitalRollingStockId,
         owned_rolling_stock_id: OwnedRollingStockId,
         dcc_address: DccAddress,
         decoder_id: DecoderId,
+        from_stock: bool,
     ) -> Self {
         let mut aggregate = Self {
             id,
@@ -49,6 +51,7 @@ impl DigitalRollingStock {
                 owned_rolling_stock_id,
                 dcc_address,
                 decoder_id,
+                from_stock,
             });
         aggregate
     }
@@ -82,10 +85,13 @@ impl DigitalRollingStock {
     }
 
     /// Change the decoder and emit an event.
-    pub fn change_decoder(&mut self, decoder_id: DecoderId) {
+    pub fn change_decoder(&mut self, decoder_id: DecoderId, from_stock: bool) {
         self.decoder_id = decoder_id.clone();
         self.pending_events
-            .push(DigitalRollingStockEvent::DecoderChanged { decoder_id });
+            .push(DigitalRollingStockEvent::DecoderChanged {
+                decoder_id,
+                from_stock,
+            });
     }
 
     /// Take the decoder out of the vehicle and emit an event.
@@ -123,7 +129,7 @@ mod tests {
 
         let decoder = DecoderId::try_from("trn:decoder:acme:d-100").expect("should parse");
 
-        let drs = DigitalRollingStock::new(id.clone(), owned.clone(), addr, decoder.clone());
+        let drs = DigitalRollingStock::new(id.clone(), owned.clone(), addr, decoder.clone(), true);
 
         assert_eq!(drs.id, id);
         assert_eq!(drs.owned_rolling_stock_id, owned);

@@ -88,6 +88,20 @@ describe('routes/finance/+page.svelte', () => {
     expect(screen.queryByText(/Accessories €/)).not.toBeInTheDocument();
   });
 
+  it('shows decoders on their own, and leaves out what nothing was spent on', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue(
+      makeBootstrap(null, [], [4200, 900], [1200], [1000, 900])
+    );
+    await renderPage();
+    expect(card(`Spent in ${year}`)).toHaveTextContent(
+      'Models €20.00 · Accessories €12.00 · Decoders €19.00'
+    );
+    const february = screen.getByRole('row', { name: /February/ });
+    expect(february).toHaveTextContent('Decoders €9.00');
+    expect(february).not.toHaveTextContent('Models');
+    expect(february).not.toHaveTextContent('Accessories');
+  });
+
   it('splits the spending without a budget too', async () => {
     commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(null, [], [4200], [1200]));
     await renderPage();

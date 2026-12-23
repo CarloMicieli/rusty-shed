@@ -2,13 +2,21 @@
   import { onMount } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
   import Microchip from '@lucide/svelte/icons/microchip';
+  import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+  import type { DecoderPurchaseView } from '$lib/bindings';
   import { Button, Input, PageHeader, Skeleton } from '$lib/components';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
+  import PurchaseHistory from '$lib/features/accessories/components/PurchaseHistory.svelte';
+  import type { PurchaseRow } from '$lib/features/accessories/utils/purchases';
   import DecoderDrawer from '$lib/features/digital-roster/components/DecoderDrawer.svelte';
+  import DecoderInventoryTable from '$lib/features/digital-roster/components/DecoderInventoryTable.svelte';
+  import DecoderPurchaseDrawer from '$lib/features/digital-roster/components/DecoderPurchaseDrawer.svelte';
   import DigitalRosterTable from '$lib/features/digital-roster/components/DigitalRosterTable.svelte';
   import { DigitalRosterState } from '$lib/features/digital-roster/DigitalRosterState.svelte';
   import {
+    decoderLabel,
     findAddressOwner,
     type DigitalVehicle
   } from '$lib/features/digital-roster/utils/digital-vehicles';
@@ -20,6 +28,26 @@
   /** The open drawer; without a vehicle, the user chooses one in it */
   let drawer = $state.raw<{ vehicle: DigitalVehicle | null } | null>(null);
   let toRemove = $state.raw<DigitalVehicle | null>(null);
+  let tab = $state('vehicles');
+  /** The open purchase form; without a purchase, it records a new one */
+  let purchaseDrawer = $state.raw<{ purchase: DecoderPurchaseView | null } | null>(null);
+  let purchaseToDelete = $state.raw<DecoderPurchaseView | null>(null);
+
+  const tabs = $derived([
+    { value: 'vehicles', label: m.digital_roster_tab_vehicles() },
+    { value: 'decoders', label: m.digital_roster_tab_decoders() }
+  ]);
+  const purchaseRows = $derived(
+    roster.purchases.map((purchase): PurchaseRow => ({
+      id: purchase.id,
+      title: purchaseTitle(purchase),
+      quantity: purchase.quantity,
+      date: purchase.purchaseDate,
+      sellerName: purchase.sellerName,
+      price: purchase.total,
+      unitPrice: purchase.unitPrice
+    }))
+  );
 
   const duplicates = $derived(
     new Set(
@@ -32,6 +60,39 @@
   onMount(() => {
     void roster.load();
   });
+
+  function purchaseTitle({ decoder }: DecoderPurchaseView): string {
+    return decoderLabel(decoder.manufacturer, decoder.product_code, decoder.decoder_type);
+  }
+
+  const findPurchase = (id: string) => roster.purchases.find((purchase) => purchase.id === id);
+
+  function editPurchase(id: string) {
+    const purchase = findPurchase(id);
+    if (purchase) purchaseDrawer = { purchase };
+  }
+
+  function recordPurchase() {
+    drawer = null;
+    purchaseDrawer = { purchase: null };
+  }
+
+  async function handleDeletePurchase() {
+    const purchase = purchaseToDelete;
+    purchaseToDelete = null;
+    if (!purchase) return;
+    // The backend refuses it too, but only here can the reason be told in the user's language
+    if (purchase.quantity > roster.availableUnits(purchase.decoder.id)) {
+      toaster.error({ title: m.decoder_purchase_in_use() });
+      return;
+    }
+    try {
+      await roster.deletePurchase(purchase.id);
+    } catch (err) {
+      console.error('[DigitalRoster] Failed to delete the purchase:', err);
+      toaster.error({ title: m.track_purchase_delete_failed() });
+    }
+  }
 
   async function handleRemove() {
     const vehicle = toRemove;
@@ -62,7 +123,14 @@
       description={m.digital_roster_subtitle()}
     >
       {#snippet actions()}
-        {#if !roster.isEmpty && roster.candidates.length > 0}
+        {#if tab === 'decoders'}
+          {#if roster.hasLoaded && roster.purchases.length > 0}
+            <Button variant="rusty" class="h-11 md:h-9" onclick={recordPurchase}>
+              <ShoppingCart size={18} aria-hidden="true" />
+              {m.decoder_purchase_record()}
+            </Button>
+          {/if}
+        {:else if !roster.isEmpty && roster.candidates.length > 0}
           <Button
             variant="rusty"
             class="h-11 md:h-9"
@@ -96,64 +164,138 @@
           <Skeleton class="h-16 w-full" />
         {/each}
       </div>
-    {:else if roster.isEmpty}
-      <EmptyState
-        icon={Microchip}
-        title={m.digital_roster_empty()}
-        description={m.digital_roster_empty_message()}
-        ctaLabel={roster.candidates.length > 0 ? m.digital_roster_install_decoder() : undefined}
-        onCta={() => (drawer = { vehicle: null })}
-      />
     {:else}
-      <div class="flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-center">
-        <Input
-          type="search"
-          class="h-11 w-full md:h-9 md:max-w-xl"
-          aria-label={m.digital_roster_filter_placeholder()}
-          placeholder={m.digital_roster_filter_placeholder()}
-          bind:value={roster.query}
-        />
-        {#if roster.summary}
-          <div class="space-y-1.5 md:ml-auto md:w-64">
-            <p class="text-sm text-muted-foreground">
-              {m.digital_roster_summary({
-                digital: roster.summary.digital_count,
-                total: roster.summary.total_non_dummy
-              })}
-            </p>
-            <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div
-                class="h-full rounded-full bg-primary"
-                style:width="{roster.summary.percentage}%"
-              ></div>
-            </div>
-          </div>
-        {/if}
-      </div>
-
-      {#if roster.groups.length > 0}
-        <DigitalRosterTable
-          groups={roster.groups}
-          {duplicates}
-          onSetUp={(vehicle) => (drawer = { vehicle })}
-          onRemove={(vehicle) => (toRemove = vehicle)}
-        />
-      {:else}
-        <div
-          class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
+      <Tabs bind:value={tab} class="gap-4">
+        <TabsList
+          aria-label={m.app_digital_roster()}
+          class="h-auto w-full justify-start gap-2 overflow-x-auto bg-transparent p-0.5"
         >
-          <p class="text-lg font-semibold">{m.depot_no_results()}</p>
-          <Button variant="outline" onclick={() => (roster.query = '')}>
-            {m.digital_roster_clear_filter()}
-          </Button>
-        </div>
-      {/if}
+          {#each tabs as { value, label } (value)}
+            <TabsTrigger
+              {value}
+              class="h-11 flex-none cursor-pointer border-border px-3 text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary/15 data-[state=active]:text-foreground data-[state=active]:shadow-none md:h-9"
+            >
+              {label}
+            </TabsTrigger>
+          {/each}
+        </TabsList>
+        <TabsContent value="vehicles" class="space-y-4">
+          {#if roster.isEmpty}
+            <EmptyState
+              icon={Microchip}
+              title={m.digital_roster_empty()}
+              description={m.digital_roster_empty_message()}
+              ctaLabel={roster.candidates.length > 0
+                ? m.digital_roster_install_decoder()
+                : undefined}
+              onCta={() => (drawer = { vehicle: null })}
+            />
+          {:else}
+            <div class="flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-center">
+              <Input
+                type="search"
+                class="h-11 w-full md:h-9 md:max-w-xl"
+                aria-label={m.digital_roster_filter_placeholder()}
+                placeholder={m.digital_roster_filter_placeholder()}
+                bind:value={roster.query}
+              />
+              {#if roster.summary}
+                <div class="space-y-1.5 md:ml-auto md:w-64">
+                  <p class="text-sm text-muted-foreground">
+                    {m.digital_roster_summary({
+                      digital: roster.summary.digital_count,
+                      total: roster.summary.total_non_dummy
+                    })}
+                  </p>
+                  <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                    <div
+                      class="h-full rounded-full bg-primary"
+                      style:width="{roster.summary.percentage}%"
+                    ></div>
+                  </div>
+                </div>
+              {/if}
+            </div>
+
+            {#if roster.groups.length > 0}
+              <DigitalRosterTable
+                groups={roster.groups}
+                {duplicates}
+                onSetUp={(vehicle) => (drawer = { vehicle })}
+                onRemove={(vehicle) => (toRemove = vehicle)}
+              />
+            {:else}
+              <div
+                class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
+              >
+                <p class="text-lg font-semibold">{m.depot_no_results()}</p>
+                <Button variant="outline" onclick={() => (roster.query = '')}>
+                  {m.digital_roster_clear_filter()}
+                </Button>
+              </div>
+            {/if}
+          {/if}
+        </TabsContent>
+        <TabsContent value="decoders" class="space-y-8">
+          {#if roster.purchases.length === 0}
+            <EmptyState
+              icon={Microchip}
+              title={m.decoder_stock_empty()}
+              description={m.decoder_stock_empty_message()}
+              ctaLabel={m.decoder_purchase_record()}
+              onCta={recordPurchase}
+            />
+          {:else}
+            <DecoderInventoryTable inventory={roster.inventory} />
+            <PurchaseHistory
+              purchases={purchaseRows}
+              onEdit={editPurchase}
+              onDelete={(id) => (purchaseToDelete = findPurchase(id) ?? null)}
+            />
+          {/if}
+        </TabsContent>
+      </Tabs>
     {/if}
   </div>
 </div>
 
 {#if drawer}
-  <DecoderDrawer {roster} vehicle={drawer.vehicle} onClose={() => (drawer = null)} />
+  <DecoderDrawer
+    {roster}
+    vehicle={drawer.vehicle}
+    onClose={() => (drawer = null)}
+    onRecordPurchase={recordPurchase}
+  />
+{/if}
+
+{#if purchaseDrawer}
+  <DecoderPurchaseDrawer
+    {roster}
+    purchase={purchaseDrawer.purchase}
+    onClose={() => (purchaseDrawer = null)}
+  />
+{/if}
+
+{#if purchaseToDelete}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (purchaseToDelete = null)}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{m.track_purchase_delete_confirm_title()}</AlertDialog.Title>
+        <AlertDialog.Description>
+          {m.decoder_purchase_delete_message({
+            quantity: purchaseToDelete.quantity,
+            item: purchaseTitle(purchaseToDelete)
+          })}
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+        <AlertDialog.Action onclick={() => void handleDeletePurchase()}>
+          {m.track_purchase_delete()}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
 {/if}
 
 {#if toRemove}
@@ -166,6 +308,7 @@
             vehicle: toRemove.title,
             address: String(toRemove.address)
           })}
+          {#if toRemove.fromStock}{m.digital_roster_removed_to_stock()}{/if}
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>

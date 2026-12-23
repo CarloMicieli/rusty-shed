@@ -1,19 +1,24 @@
 use crate::core::domain::{IdProvider, Language};
 use crate::core::infrastructure::error::CommandError;
+use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::dcc_inventory::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_inventory::application::change_decoder::ChangeDecoderInput;
 use crate::dcc_inventory::application::new_digital_rolling_stock::NewDigitalRollingStockInput;
 use crate::dcc_inventory::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_inventory::application::{
-    ChangeDccAddressUseCase, ChangeDecoderUseCase, CheckDuplicateAddressResult,
-    CheckDuplicateAddressUseCase, DigitalRollingStockView, DigitalSummary, GetDecodersUseCase,
+    AddDecoderPurchaseUseCase, ChangeDccAddressUseCase, ChangeDecoderUseCase,
+    CheckDuplicateAddressResult, CheckDuplicateAddressUseCase, DecoderPurchaseView,
+    DecoderStockView, DeleteDecoderPurchaseUseCase, DigitalRollingStockView, DigitalSummary,
+    GetDecoderInventoryQuery, GetDecoderPurchasesQuery, GetDecodersUseCase,
     GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase, GetInstallableRollingStocksUseCase,
     InstallableRollingStockView, NewDigitalRollingStockUseCase, RemoveDecoderUseCase,
+    UpdateDecoderPurchaseUseCase,
 };
-use crate::dcc_inventory::domain::{DccAddress, DigitalRollingStockId};
+use crate::dcc_inventory::domain::{DccAddress, DecoderPurchaseId, DigitalRollingStockId};
 use crate::dcc_inventory::interface::command_args::{
     ChangeDccAddressArgs, ChangeDecoderArgs, CheckDccAddressDuplicateArgs, Decoder as DecoderDto,
-    NewDigitalRollingStockArgs, RemoveDecoderArgs, ResponseNewDigitalRollingStock,
+    DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+    ResponseNewDigitalRollingStock,
 };
 use crate::state::AppState;
 use tracing::info;
@@ -219,11 +224,120 @@ pub async fn get_installable_rolling_stocks(
     get_installable_rolling_stocks_inner(&state, lang).await
 }
 
+pub async fn add_decoder_purchase_inner(
+    state: &AppState,
+    args: DecoderPurchaseArgs,
+) -> Result<DecoderPurchaseId, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let result = AddDecoderPurchaseUseCase::execute(
+        &mut unit_of_work,
+        RuntimeIdProvider::new(),
+        args.into(),
+    )
+    .await?;
+    unit_of_work.commit().await?;
+    Ok(result)
+}
+
+/// Record a purchase of decoders, adding its units to the stock, and return its id.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn add_decoder_purchase(
+    state: tauri::State<'_, AppState>,
+    args: DecoderPurchaseArgs,
+) -> Result<DecoderPurchaseId, CommandError> {
+    info!("add_decoder_purchase");
+    add_decoder_purchase_inner(&state, args).await
+}
+
+pub async fn update_decoder_purchase_inner(
+    state: &AppState,
+    purchase_id: DecoderPurchaseId,
+    args: DecoderPurchaseArgs,
+) -> Result<(), CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    UpdateDecoderPurchaseUseCase::execute(&mut unit_of_work, purchase_id, args.into()).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Correct a purchase of decoders.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_decoder_purchase(
+    state: tauri::State<'_, AppState>,
+    purchase_id: DecoderPurchaseId,
+    args: DecoderPurchaseArgs,
+) -> Result<(), CommandError> {
+    info!("update_decoder_purchase");
+    update_decoder_purchase_inner(&state, purchase_id, args).await
+}
+
+pub async fn delete_decoder_purchase_inner(
+    state: &AppState,
+    purchase_id: DecoderPurchaseId,
+) -> Result<(), CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    DeleteDecoderPurchaseUseCase::execute(&mut unit_of_work, &purchase_id).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Delete a purchase of decoders and take its units out of the stock.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_decoder_purchase(
+    state: tauri::State<'_, AppState>,
+    purchase_id: DecoderPurchaseId,
+) -> Result<(), CommandError> {
+    info!("delete_decoder_purchase");
+    delete_decoder_purchase_inner(&state, purchase_id).await
+}
+
+pub async fn get_decoder_inventory_inner(
+    state: &AppState,
+) -> Result<Vec<DecoderStockView>, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let result = GetDecoderInventoryQuery::execute(&mut unit_of_work).await?;
+    unit_of_work.commit().await?;
+    Ok(result)
+}
+
+/// Get the stock of the decoders that were bought.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_decoder_inventory(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<DecoderStockView>, CommandError> {
+    info!("get_decoder_inventory");
+    get_decoder_inventory_inner(&state).await
+}
+
+pub async fn get_decoder_purchases_inner(
+    state: &AppState,
+) -> Result<Vec<DecoderPurchaseView>, CommandError> {
+    let mut unit_of_work = state.unit_of_work().await?;
+    let result = GetDecoderPurchasesQuery::execute(&mut unit_of_work).await?;
+    unit_of_work.commit().await?;
+    Ok(result)
+}
+
+/// Get all the purchases of decoders, most recent first.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_decoder_purchases(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<DecoderPurchaseView>, CommandError> {
+    info!("get_decoder_purchases");
+    get_decoder_purchases_inner(&state).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::collecting::domain::OwnedRollingStockId;
+    use crate::dcc_inventory::application::testing::stock_of;
     use crate::dcc_inventory::domain::MockDigitalRollingStockRepository;
     use crate::dcc_inventory::domain::{DecoderId, DigitalRollingStock};
     use sqlx::SqlitePool;
@@ -288,7 +402,9 @@ mod tests {
             });
         repo.expect_save().times(1).returning(|_| Ok(()));
 
-        let uow = MockAppUow::new().with_dcc_inventory(repo);
+        let uow = MockAppUow::new()
+            .with_dcc_inventory(repo)
+            .with_decoder_stock(stock_of(1));
         let state = state_with_uow(uow).await;
 
         let owned_uuid = Uuid::new_v4();
@@ -376,7 +492,9 @@ mod tests {
             .withf(move |drs: &DigitalRollingStock| drs.decoder_id == expected_decoder)
             .returning(|_| Ok(()));
 
-        let uow = MockAppUow::new().with_dcc_inventory(repo);
+        let uow = MockAppUow::new()
+            .with_dcc_inventory(repo)
+            .with_decoder_stock(stock_of(1));
         let state = state_with_uow(uow).await;
 
         let args = ChangeDecoderArgs {

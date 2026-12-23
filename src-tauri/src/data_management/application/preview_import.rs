@@ -78,6 +78,7 @@ impl PreviewImportUseCase {
             train_formations: duplicates.train_formation_dupes.duplicate_count() as u32,
             wishlists: duplicates.wishlist_dupes.duplicate_count() as u32,
             decoders: duplicates.decoder_dupes.duplicate_count() as u32,
+            decoder_purchases: duplicates.decoder_purchase_dupes.duplicate_count() as u32,
             digital_rolling_stocks: duplicates.digital_roster_dupes.duplicate_count() as u32,
             budget: duplicates.budget_dupes.duplicate_count() as u32,
             extra_budgets: duplicates.extra_budget_dupes.duplicate_count() as u32,
@@ -103,6 +104,7 @@ impl PreviewImportUseCase {
             train_formations: duplicates.train_formation_dupes.new_count() as u32,
             wishlists: duplicates.wishlist_dupes.new_count() as u32,
             decoders: duplicates.decoder_dupes.new_count() as u32,
+            decoder_purchases: duplicates.decoder_purchase_dupes.new_count() as u32,
             digital_rolling_stocks: duplicates.digital_roster_dupes.new_count() as u32,
             budget: duplicates.budget_dupes.new_count() as u32,
             extra_budgets: duplicates.extra_budget_dupes.new_count() as u32,
@@ -127,6 +129,8 @@ impl PreviewImportUseCase {
         preview.duplicate_details.train_formations = duplicates.train_formation_dupes.duplicate_ids;
         preview.duplicate_details.wishlists = duplicates.wishlist_dupes.duplicate_ids;
         preview.duplicate_details.decoders = duplicates.decoder_dupes.duplicate_ids;
+        preview.duplicate_details.decoder_purchases =
+            duplicates.decoder_purchase_dupes.duplicate_ids;
         preview.duplicate_details.digital_rolling_stocks =
             duplicates.digital_roster_dupes.duplicate_ids;
 

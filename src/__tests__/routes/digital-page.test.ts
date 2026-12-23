@@ -12,7 +12,12 @@ vi.mock('$lib/toaster', () => ({ toaster }));
 vi.mock('$lib/utils/model-image', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 
 import DigitalPage from '../../routes/digital-dcc/+page.svelte';
-import { makeDigital, makeInstallable } from '../lib/features/digital-roster/fixtures';
+import {
+  makeDigital,
+  makeInstallable,
+  makePurchase,
+  makeStock
+} from '../lib/features/digital-roster/fixtures';
 
 const decoder = (code: string, decoderInterface = 'NEM_652', decoderType = 'PLAIN') => ({
   id: `trn:decoder:esu:${code}`,
@@ -75,7 +80,10 @@ describe('routes/digital-dcc/+page.svelte', () => {
         decoder('59029', 'MTC_21'),
         decoder('59110', 'NEM_652', 'FUNCTION')
       ],
-      get_manufacturers: [{ id: 'trn:manufacturer:esu', name: 'ESU' }]
+      get_manufacturers: [{ id: 'trn:manufacturer:esu', name: 'ESU' }],
+      get_sellers: [{ id: 'trn:seller:shop', name: 'Train Shop' }],
+      get_decoder_inventory: [makeStock('59020', 2, 1), makeStock('59029', 1, 0, 'MTC_21')],
+      get_decoder_purchases: [makePurchase('59020')]
     };
     safeInvokeMock.mockImplementation((command: string) =>
       Promise.resolve({ ok: true, data: answers[command] ?? null })
@@ -260,5 +268,135 @@ describe('routes/digital-dcc/+page.svelte', () => {
         ['remove_decoder', { args: { id: 'trn:owned-rolling-stock:001' } }]
       ])
     );
+  });
+
+  describe('decoders in stock', () => {
+    const openDecoders = async () => {
+      await renderPage();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Decoders' }));
+    };
+
+    it('does not offer a decoder that is out of stock', async () => {
+      answers.get_decoder_inventory = [makeStock('59020', 0, 3)];
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Install decoder: E.656 300' }));
+      expect(await screen.findByText('No decoder in stock fits this vehicle.')).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: 'Record purchase' }));
+      expect(await screen.findByRole('heading', { name: 'Record purchase' })).toBeInTheDocument();
+    });
+
+    it('offers any decoder in stock when the socket is not known', async () => {
+      answers.get_installable_rolling_stocks = [makeInstallable('300', { dcc_interface: null })];
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Install decoder: E.656 300' }));
+      await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
+      await fireEvent.click(screen.getByLabelText('Decoder'));
+      expect(await screen.findByRole('button', { name: /ESU 59029/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /ESU 59020.*2 available/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /ESU 58410/ })).not.toBeInTheDocument();
+    });
+
+    it('needs no stock for a decoder that came with the model', async () => {
+      answers.get_decoder_inventory = [];
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Set address: E.656 200' }));
+      await choose('Decoder', /ESU 58410/);
+      await typeAddress('77');
+      await save();
+      await waitFor(() => expect(changes()).toHaveLength(1));
+    });
+
+    it('lists the stock and the purchases', async () => {
+      await openDecoders();
+      const row = screen.getByRole('row', { name: /ESU 59020/ });
+      expect(
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent)
+      ).toEqual([expect.any(String), '2', '1', '3']);
+      expect(screen.getByText('€25.00 each')).toBeInTheDocument();
+      expect(screen.getAllByText('€75.00')).not.toHaveLength(0);
+    });
+
+    it('can record a purchase before any vehicle is digital', async () => {
+      answers.get_digital_rolling_stocks = [];
+      answers.get_installable_rolling_stocks = [];
+      answers.get_decoder_inventory = [];
+      answers.get_decoder_purchases = [];
+      await openDecoders();
+      expect(screen.getByText('No decoders in stock')).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: 'Record purchase' }));
+
+      await choose('Decoder *', /ESU 59020/);
+      await fireEvent.input(screen.getByLabelText('Quantity *'), { target: { value: '3' } });
+      const price = screen.getByLabelText(/^Unit Price/);
+      await fireEvent.input(price, { target: { value: '25' } });
+      await fireEvent.blur(price);
+      await save();
+      expect(screen.getByText('Please select a seller')).toBeInTheDocument();
+      expect(changes()).toEqual([]);
+
+      await choose('Seller *', /Train Shop/);
+      await save();
+      await waitFor(() => expect(changes()).toHaveLength(1));
+      expect(changes()[0]).toEqual([
+        'add_decoder_purchase',
+        {
+          args: {
+            decoderId: 'trn:decoder:esu:59020',
+            quantity: 3,
+            unitPrice: { amount: 2500, currency: 'EUR' },
+            sellerId: 'trn:seller:shop',
+            purchaseDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+          }
+        }
+      ]);
+    });
+
+    it('corrects a purchase, but keeps the units that are installed', async () => {
+      await openDecoders();
+      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      await waitFor(() => expect(screen.getByLabelText('Decoder *')).toBeEnabled());
+      const quantity = screen.getByLabelText('Quantity *');
+      await fireEvent.input(quantity, { target: { value: '0' } });
+      await save();
+      expect(screen.getByText('Quantity must be greater than 0')).toBeInTheDocument();
+
+      answers.get_decoder_inventory = [makeStock('59020', 0, 1)];
+      await fireEvent.input(quantity, { target: { value: '1' } });
+      await save();
+      await waitFor(() => expect(changes()).toHaveLength(1));
+      expect(changes()[0]).toEqual([
+        'update_decoder_purchase',
+        {
+          purchaseId: 'trn:decoder-purchase:59020',
+          args: expect.objectContaining({ quantity: 1 })
+        }
+      ]);
+    });
+
+    it('refuses to delete a purchase whose decoders are installed', async () => {
+      await openDecoders();
+      await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase/ }));
+      const dialog = await screen.findByRole('alertdialog');
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
+      expect(toaster.error).toHaveBeenCalledWith({
+        title: 'These decoders are installed: remove them from the vehicles first.'
+      });
+      expect(changes()).toEqual([]);
+    });
+
+    it('deletes a purchase that is not in use', async () => {
+      answers.get_decoder_inventory = [makeStock('59020', 3)];
+      await openDecoders();
+      await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase/ }));
+      const dialog = await screen.findByRole('alertdialog');
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
+      await waitFor(() =>
+        expect(changes()).toEqual([
+          ['delete_decoder_purchase', { purchaseId: 'trn:decoder-purchase:59020' }]
+        ])
+      );
+    });
   });
 });

@@ -483,7 +483,7 @@ mod tests {
                 .get_monthly_spending(2025, "EUR")
                 .await
                 .expect("EUR spending query should succeed");
-            assert_eq!(eur, vec![(12, Spending::new(17_500, 0))]);
+            assert_eq!(eur, vec![(12, Spending::new(17_500, 0, 0))]);
 
             let usd = repo
                 .get_monthly_spending(2025, "USD")
@@ -511,7 +511,7 @@ mod tests {
                 .get_multi_year_monthly_spending(2024, 2025, "EUR")
                 .await
                 .expect("multi year query should succeed");
-            assert_eq!(multi_year, vec![(2025, 12, Spending::new(17_500, 0))]);
+            assert_eq!(multi_year, vec![(2025, 12, Spending::new(17_500, 0, 0))]);
 
             let quarterly = repo
                 .get_quarterly_spending_by_category(2025, "EUR")

@@ -23,7 +23,9 @@ use crate::collecting::domain::{CollectionRepository, CollectionUowExt};
 use crate::core::infrastructure::error::CommandError;
 use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::data_management::domain::{ExportRepository, ExportUowExt};
-use crate::dcc_inventory::domain::{DccInventoryUowExt, DigitalRollingStockRepository};
+use crate::dcc_inventory::domain::{
+    DccInventoryUowExt, DecoderStockRepository, DigitalRollingStockRepository,
+};
 use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
 use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
 use crate::scenery_inventory::domain::{
@@ -122,7 +124,6 @@ macro_rules! forward_every_uow_ext {
             CollectionUowExt :: collections_repository -> CollectionRepository,
             DashboardUowExt :: dashboard_repository -> DashboardRepository,
             ExportUowExt :: export_repo -> ExportRepository,
-            DccInventoryUowExt :: digital_rolling_stocks_repository -> DigitalRollingStockRepository,
             GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
             LiveryUowExt :: livery_repository -> LiveryRepository,
             MaintenanceUowExt :: maintenance_repository -> MaintenanceRepository + Send,
@@ -134,6 +135,20 @@ macro_rules! forward_every_uow_ext {
             SellersUowExt :: sellers_repository -> SellersRepository,
             TrainsUowExt :: trains_repo -> TrainsRepository,
             WishlistUowExt :: wishlist_repository -> WishlistRepository,
+        }
+
+        impl DccInventoryUowExt for $target {
+            fn digital_rolling_stocks_repository(
+                &mut self,
+            ) -> Box<dyn DigitalRollingStockRepository + '_> {
+                let $this = self;
+                ($inner).digital_rolling_stocks_repository()
+            }
+
+            fn decoder_stock_repository(&mut self) -> Box<dyn DecoderStockRepository + '_> {
+                let $this = self;
+                ($inner).decoder_stock_repository()
+            }
         }
 
         impl TracksInventoryUowExt for $target {
@@ -207,6 +222,7 @@ pub mod testing {
         dashboard: Option<RepoFactory<dyn DashboardRepository>>,
         export: Option<RepoFactory<dyn ExportRepository>>,
         dcc_inventory: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
+        decoder_stock: Option<RepoFactory<dyn DecoderStockRepository>>,
         global_search: Option<RepoFactory<dyn GlobalSearchRepository>>,
         livery: Option<RepoFactory<dyn LiveryRepository>>,
         maintenance: Option<RepoFactory<dyn MaintenanceRepository + Send>>,
@@ -246,6 +262,16 @@ pub mod testing {
             self.dcc_inventory = Some(Box::new(move || {
                 opt.take().unwrap_or_else(|| {
                     panic!("MockAppUow::digital_rolling_stocks_repository already accessed")
+                })
+            }));
+            self
+        }
+
+        pub fn with_decoder_stock(mut self, r: impl DecoderStockRepository + 'static) -> Self {
+            let mut opt = Some(Box::new(r) as Box<dyn DecoderStockRepository>);
+            self.decoder_stock = Some(Box::new(move || {
+                opt.take().unwrap_or_else(|| {
+                    panic!("MockAppUow::decoder_stock_repository already accessed")
                 })
             }));
             self
@@ -367,6 +393,10 @@ pub mod testing {
                 self.dcc_inventory,
                 "MockAppUow::digital_rolling_stocks_repository"
             )
+        }
+
+        fn decoder_stock_repository(&mut self) -> Box<dyn DecoderStockRepository + '_> {
+            get_or_panic!(self.decoder_stock, "MockAppUow::decoder_stock_repository")
         }
     }
     impl GlobalSearchUowExt for MockAppUow {
