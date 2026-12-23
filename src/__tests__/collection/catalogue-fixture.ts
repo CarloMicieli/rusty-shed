@@ -26,7 +26,13 @@ export const catalogueModel: CatalogueModelView_Serialize = {
   manufacturerId: 'trn:manufacturer:acme',
   productCode: '1680',
   description: 'Set di due elettromotrici',
-  details: 'Edizione limitata',
+  descriptions: {
+    en: 'Set of two railcars',
+    it: 'Set di due elettromotrici',
+    de: null,
+    fr: null
+  },
+  details: { en: null, it: 'Edizione limitata', de: null, fr: null },
   scale: 'H0',
   epoch: 'IV',
   category: 'TRAIN_SETS',

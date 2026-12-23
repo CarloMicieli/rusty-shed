@@ -52,6 +52,12 @@ const typeAddress = (value: string) =>
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
 describe('routes/digital-dcc/+page.svelte', () => {
+  it('asks for the vehicles in the language in use', async () => {
+    await renderPage();
+    expect(safeInvokeMock).toHaveBeenCalledWith('get_digital_rolling_stocks', { lang: 'en' });
+    expect(safeInvokeMock).toHaveBeenCalledWith('get_installable_rolling_stocks', { lang: 'en' });
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     answers = {

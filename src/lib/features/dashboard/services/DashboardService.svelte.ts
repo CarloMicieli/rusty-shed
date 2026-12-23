@@ -9,6 +9,7 @@
  */
 
 import { setContext, getContext } from 'svelte';
+import { getLocale } from '$lib/paraglide/runtime.js';
 import { toaster } from '$lib/toaster';
 import { safeInvoke } from '$lib/shared/services/TauriAdapter';
 import { getErrorMessage } from '$lib/shared/domain/errors';
@@ -66,7 +67,10 @@ export class DashboardService {
     this.#isLoading = true;
     this.#error = null;
 
-    const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', { criteria });
+    const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', {
+      criteria,
+      lang: getLocale()
+    });
 
     if (result.ok) {
       this.#data = result.data;

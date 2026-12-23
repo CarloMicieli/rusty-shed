@@ -5,7 +5,17 @@
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import * as m from '$lib/paraglide/messages';
   import { getLocale } from '$lib/paraglide/runtime.js';
-  import { commands, type Scale, type Category, type Language } from '$lib/bindings';
+  import {
+    commands,
+    type Scale,
+    type Category,
+    type Language,
+    type RailwayModelTranslations
+  } from '$lib/bindings';
+  import Languages from '@lucide/svelte/icons/languages';
+  import { Button } from '$lib/components/ui/button';
+  import ModelTextsDrawer from '$lib/components/model-details/ModelTextsDrawer.svelte';
+  import { LANGUAGES, type ReferenceText } from '$lib/utils/localized-text';
   import ImageEditor from '$lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from '$lib/components/model-details/RailwayModelCardHeader.svelte';
   import RollingStockSection from '$lib/components/model-details/RollingStockSection.svelte';
@@ -259,8 +269,35 @@
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Description save
+  // Texts
   // ─────────────────────────────────────────────────────────────────────────
+
+  const locale = getLocale() as Language;
+
+  let isTextsDrawerOpen = $state(false);
+  let texts = $state.raw<RailwayModelTranslations | null>(null);
+
+  /** Only needed to show the English text next to the one being written */
+  async function loadTexts() {
+    if (locale === 'en') return;
+    const { id } = model;
+    try {
+      const loaded = await commands.getRailwayModelTranslations(id);
+      if (id === model.id) texts = loaded;
+    } catch (err) {
+      console.error('Failed to load the model texts:', err);
+    }
+  }
+
+  function referenceFor(field: 'description' | 'details'): ReferenceText | null {
+    const english = texts?.railwayModelId === model.id ? texts[field].en : null;
+    if (locale !== 'en' && english) return { lang: 'en', text: english };
+    const [text, lang] =
+      field === 'description'
+        ? [model.description, model.descriptionLang]
+        : [model.details, model.detailsLang];
+    return text && lang && lang !== locale ? { lang, text } : null;
+  }
 
   async function saveDescription(value: string) {
     try {
@@ -268,7 +305,7 @@
         railwayModelId: model.id,
         field: 'Description',
         value,
-        lang: getLocale()
+        lang: locale
       });
     } catch {
       onError?.(m.edit_save_error());
@@ -283,7 +320,7 @@
         railwayModelId: model.id,
         field: 'Details',
         value,
-        lang: getLocale()
+        lang: locale
       });
     } catch {
       onError?.(m.details_save_failed());
@@ -338,6 +375,8 @@
         <RailwayModelCardHeader
           {model}
           {editable}
+          reference={referenceFor('description')}
+          onEditStart={loadTexts}
           onDescriptionSave={editable ? saveDescription : undefined}
         />
 
@@ -367,13 +406,28 @@
   <RollingStockSection {model} {editable} {onModelUpdated} {isWishlist} />
 
   <section class="rounded-lg border border-border bg-card p-4 pb-2" data-testid="about">
-    <h2 class="mb-2 text-base font-semibold text-foreground">{m.railway_model_about()}</h2>
+    <div class="mb-2 flex items-center justify-between gap-3">
+      <h2 class="text-base font-semibold text-foreground">{m.railway_model_about()}</h2>
+      {#if editable}
+        <Button
+          variant="ghost"
+          size="sm"
+          class="text-muted-foreground"
+          onclick={() => (isTextsDrawerOpen = true)}
+        >
+          <Languages aria-hidden="true" />
+          {m.model_texts_all_languages({ count: LANGUAGES.length })}
+        </Button>
+      {/if}
+    </div>
     {#if editable || model.details}
       <ModelDetails
         details={model.details ?? ''}
         detailsLang={model.detailsLang}
-        currentLocale={getLocale() as Language}
+        currentLocale={locale}
         {editable}
+        reference={referenceFor('details')}
+        onEditStart={loadTexts}
         onSave={saveDetails}
       />
     {/if}
@@ -411,3 +465,11 @@
     </dl>
   </section>
 </div>
+
+{#if isTextsDrawerOpen}
+  <ModelTextsDrawer
+    railwayModelId={model.id}
+    onSaved={() => onModelUpdated?.()}
+    onClose={() => (isTextsDrawerOpen = false)}
+  />
+{/if}

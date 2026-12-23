@@ -3,6 +3,7 @@ import type {
   CatalogueModelView_Serialize,
   CatalogueRollingStockView_Serialize,
   Language,
+  LocalizedText_Serialize,
   PrototypeSelection_Deserialize,
   RollingStockInput_Deserialize
 } from '$lib/bindings';
@@ -13,6 +14,7 @@ import type {
 } from '$lib/features/collection/types/AddModelFormTypes';
 import { getLocale } from '$lib/paraglide/runtime.js';
 import * as m from '$lib/paraglide/messages.js';
+import { isDescriptionTooLong, LANGUAGES, localizedText } from '$lib/utils/localized-text';
 
 /** Maps a model of the catalogue to the form fields it fills in, which leave out the purchase. */
 export function toFormFields(
@@ -30,6 +32,8 @@ export function toFormFields(
     catalogue: {
       manufacturerId: model.manufacturerId,
       productCode: model.productCode,
+      description: model.description,
+      descriptions: model.descriptions,
       details: model.details,
       deliveryDate: model.deliveryDate,
       availabilityStatus: model.availabilityStatus
@@ -124,6 +128,22 @@ export function catalogueExtrasFor(form: AddModelFormState): CatalogueExtras | n
     catalogue?.productCode === form.productCode.trim()
     ? catalogue
     : null;
+}
+
+/**
+ * The description in every language that is known. What the user typed is in the language in use;
+ * a text of the catalogue left as it was stays in its own. The texts in the other languages are
+ * left out when they are too long: they would have the model refused, and the form doesn't show them.
+ */
+export function descriptionTexts(form: AddModelFormState): LocalizedText_Serialize {
+  const catalogue = catalogueExtrasFor(form);
+  const text = form.description.trim();
+  const texts = localizedText(catalogue?.descriptions);
+  for (const language of LANGUAGES) {
+    if (isDescriptionTooLong(texts[language] ?? '')) texts[language] = null;
+  }
+  if (catalogue && text === catalogue.description.trim()) return texts;
+  return { ...texts, [getLocale()]: text };
 }
 
 function isLookupError(error: unknown): error is CatalogueLookupError {

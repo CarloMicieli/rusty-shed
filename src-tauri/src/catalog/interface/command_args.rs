@@ -4,15 +4,17 @@ use serde::Deserialize;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
 
+use crate::catalog::domain::railway_model::validate_description;
+use crate::core::domain::LocalizedText;
 use crate::{
     catalog::application::{
         AddRollingStockToModelInput, CreateRailwayModelInput, DeleteRollingStockInput,
         RailwayModelTextField, SaveRailwayModelInput, SearchRailwayModelsInput,
         SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
         UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
-        UpdateRollingStockDccInput, UpdateRollingStockIdentificationInput,
-        UpdateRollingStockPrototypeInput, UpdateRollingStockSpecificationsInput,
-        UpsertRailwayModelTranslationInput,
+        UpdateRailwayModelTextsInput, UpdateRollingStockDccInput,
+        UpdateRollingStockIdentificationInput, UpdateRollingStockPrototypeInput,
+        UpdateRollingStockSpecificationsInput,
     },
     catalog::domain::livery::LiveryId,
     catalog::domain::prototype::PrototypeId,
@@ -38,11 +40,12 @@ pub struct CreateRailwayModelArgs {
     /// Product code of the railway model (1–20 characters).
     #[garde(length(min = 1, max = 20))]
     pub product_code: String,
-    /// Description of the railway model (1–500 characters).
-    #[garde(length(min = 1, max = 500))]
-    pub description: String,
+    /// Description of the railway model, in at least one language (at most 500 characters each).
+    #[garde(custom(validate_description))]
+    pub description: LocalizedText,
     /// Additional details about the railway model.
-    pub details: Option<String>,
+    #[serde(default)]
+    pub details: LocalizedText,
     /// Power method of the railway model (AC / DC / TRIX_EXPRESS).
     #[garde(custom(crate::catalog::domain::railway_model::power_method::validate_power_method))]
     pub power_method: String,
@@ -94,8 +97,8 @@ pub struct SimplifiedRailwayModelArgs {
     pub manufacturer_id: String,
     #[garde(length(min = 1, max = 20))]
     pub product_code: String,
-    #[garde(length(min = 1, max = 500))]
-    pub description: String,
+    #[garde(custom(validate_description))]
+    pub description: LocalizedText,
     #[garde(custom(crate::catalog::domain::railway_model::category::validate_category))]
     pub category: String,
     #[garde(custom(crate::catalog::domain::scale::scale::validate_scale))]
@@ -106,7 +109,8 @@ pub struct SimplifiedRailwayModelArgs {
     pub power_method: String,
     pub rolling_stocks: Vec<RollingStockInput>,
     /// Additional details, when known.
-    pub details: Option<String>,
+    #[serde(default)]
+    pub details: LocalizedText,
     /// Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known.
     #[garde(custom(validate_opt_delivery_date_text))]
     pub delivery_date: Option<String>,
@@ -437,32 +441,28 @@ impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecifi
 }
 
 // ---------------------------------------------------------------------------
-// UpsertRailwayModelTranslation args
+// UpdateRailwayModelTexts args
 // ---------------------------------------------------------------------------
 
-/// Arguments for creating or replacing a translation for one language on a railway model.
+/// Arguments for replacing the texts of a railway model in every language.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[serde(rename_all = "camelCase")]
-pub struct UpsertRailwayModelTranslationArgs {
+pub struct UpdateRailwayModelTextsArgs {
     /// The railway model to update.
     #[garde(skip)]
     pub railway_model_id: RailwayModelId,
-    /// Language code.
+    /// The description, in at least one language.
+    #[garde(custom(validate_description))]
+    pub description: LocalizedText,
+    /// The details; the languages left blank are removed.
     #[garde(skip)]
-    pub lang: Language,
-    /// Description text. Required non-empty for "en"; optional for "it".
-    #[garde(skip)]
-    pub description: Option<String>,
-    /// Details text. Optional for all languages.
-    #[garde(skip)]
-    pub details: Option<String>,
+    pub details: LocalizedText,
 }
 
-impl From<UpsertRailwayModelTranslationArgs> for UpsertRailwayModelTranslationInput {
-    fn from(args: UpsertRailwayModelTranslationArgs) -> Self {
+impl From<UpdateRailwayModelTextsArgs> for UpdateRailwayModelTextsInput {
+    fn from(args: UpdateRailwayModelTextsArgs) -> Self {
         Self {
             railway_model_id: args.railway_model_id,
-            lang: args.lang,
             description: args.description,
             details: args.details,
         }
@@ -611,8 +611,8 @@ mod garde_tests {
         CreateRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
             product_code: "60100".to_string(),
-            description: "Steam locomotive".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::English, "Steam locomotive"),
+            details: LocalizedText::default(),
             power_method: "DC".to_string(),
             scale: "H0".to_string(),
             epoch: "IV".to_string(),
@@ -663,7 +663,7 @@ mod garde_tests {
     #[test]
     fn create_railway_model_empty_description_fails() {
         let args = CreateRailwayModelArgs {
-            description: "".to_string(),
+            description: LocalizedText::default(),
             ..valid_create_railway_model()
         };
         assert!(args.validate().is_err());
@@ -754,13 +754,13 @@ mod garde_tests {
         SimplifiedRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
             product_code: "60100".to_string(),
-            description: "Steam locomotive".to_string(),
+            description: LocalizedText::in_language(Language::English, "Steam locomotive"),
             category: "LOCOMOTIVES".to_string(),
             scale: "H0".to_string(),
             epoch: "IV".to_string(),
             power_method: "DC".to_string(),
             rolling_stocks: vec![],
-            details: None,
+            details: LocalizedText::default(),
             delivery_date: None,
             availability_status: None,
         }

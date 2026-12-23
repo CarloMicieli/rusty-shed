@@ -54,6 +54,7 @@ pub async fn get_collection(
 pub async fn get_collection_items(
     executor: &mut sqlx::SqliteConnection,
     collection_id: &CollectionId,
+    lang: Language,
 ) -> Result<Vec<CollectionItemRow>, DomainError> {
     let sql = r#"SELECT
              ci.id,
@@ -78,7 +79,7 @@ pub async fn get_collection_items(
    LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?2, language_code <> 'en', language_code
                     LIMIT 1
                 )
    WHERE ci.collection_id = ?1
@@ -86,6 +87,7 @@ pub async fn get_collection_items(
 
     let rows = sqlx::query_as::<_, CollectionItemRow>(sql)
         .bind(collection_id.to_string())
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
@@ -97,6 +99,7 @@ pub async fn get_collection_items(
 pub async fn get_collection_items_including_removed(
     executor: &mut sqlx::SqliteConnection,
     collection_id: &CollectionId,
+    lang: Language,
 ) -> Result<Vec<CollectionItemRow>, DomainError> {
     let sql = r#"SELECT
              ci.id,
@@ -121,13 +124,14 @@ pub async fn get_collection_items_including_removed(
    LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?2, language_code <> 'en', language_code
                     LIMIT 1
                 )
    WHERE ci.collection_id = ?1"#;
 
     let rows = sqlx::query_as::<_, CollectionItemRow>(sql)
         .bind(collection_id.to_string())
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
@@ -359,7 +363,9 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn get_collection_items(mut conn: PoolConnection<Sqlite>) -> Result<()> {
-        let result = super::get_collection_items(&mut conn, &CollectionId::default()).await?;
+        let result =
+            super::get_collection_items(&mut conn, &CollectionId::default(), Language::English)
+                .await?;
 
         assert_eq!(result.len(), 1);
 

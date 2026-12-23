@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
 use crate::dcc_inventory::domain::{
@@ -45,6 +46,7 @@ pub trait DigitalRollingStockRepository: Send + Sync {
     /// - `Err(DomainError)` on repository errors.
     async fn find_all_digital_rolling_stocks(
         &mut self,
+        lang: Language,
     ) -> Result<Vec<DigitalRollingStockView>, DomainError>;
 
     /// Get summary statistics for the digital rolling stock inventory.
@@ -76,6 +78,7 @@ pub trait DigitalRollingStockRepository: Send + Sync {
     /// - `Err(DomainError)` on repository errors.
     async fn find_installable_rolling_stocks(
         &mut self,
+        lang: Language,
     ) -> Result<Vec<InstallableRollingStockView>, DomainError>;
 }
 

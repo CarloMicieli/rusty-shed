@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::core::domain::Language;
+use crate::core::domain::{Language, LocalizedText};
 
 /// A text value resolved to a specific language code.
 ///
@@ -16,4 +16,18 @@ pub struct LocalizedField {
     /// The text content in the resolved language.
     #[cfg_attr(test, dummy(expr = "\"Test\".to_string()"))]
     pub value: String,
+}
+
+impl LocalizedField {
+    /// The text in the default language, or else in another one; `None` when there is none.
+    pub fn from_text(text: &LocalizedText) -> Option<Self> {
+        let value = text.resolve(Language::default())?;
+        let lang = Language::ALL
+            .into_iter()
+            .find(|language| text.get(*language) == Some(value))?;
+        Some(Self {
+            lang,
+            value: value.to_string(),
+        })
+    }
 }

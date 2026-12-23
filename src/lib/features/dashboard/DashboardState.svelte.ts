@@ -1,4 +1,5 @@
 import { setContext, getContext } from 'svelte';
+import { getLocale } from '$lib/paraglide/runtime.js';
 import { toaster } from '$lib/toaster';
 import { safeInvoke, getErrorMessage } from '$lib/services';
 import type { DashboardSummary, MaintenanceCardView, QueryCriteria } from '$lib/bindings';
@@ -19,6 +20,8 @@ function toastError(message?: string) {
 export class DashboardState {
   // 1. Reactive State
   #data = $state<DashboardSummary | null>(null);
+  /** The language of the texts in the data */
+  #language: string | null = null;
   #isLoading = $state(false);
   #error = $state<string | null>(null);
   #dueMaintenance = $state.raw<MaintenanceCardView[]>([]);
@@ -27,6 +30,10 @@ export class DashboardState {
   // 2. Getters (providing read-only reactive access)
   get data() {
     return this.#data;
+  }
+  /** False as well when the data is in another language than the one in use */
+  get isCurrent() {
+    return this.#data !== null && this.#language === getLocale();
   }
   get budgetData() {
     return financeState.data;
@@ -62,11 +69,13 @@ export class DashboardState {
     this.#isLoading = true;
     this.#error = null;
 
+    const lang = getLocale();
     console.debug('Invoking get_dashboard_summary with criteria:', criteria);
-    const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', { criteria });
+    const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', { criteria, lang });
 
     if (result.ok) {
       this.#data = result.data;
+      this.#language = lang;
     } else {
       const errorMsg = getErrorMessage(result.error);
       console.error('Dashboard Store Error:', errorMsg, { raw: result.error, result });

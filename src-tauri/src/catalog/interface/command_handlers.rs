@@ -2,9 +2,9 @@ use crate::catalog::application::{
     AddRailwayModel, AddRollingStockToModel, AddRollingStockToModelInput, DeleteRollingStock,
     GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
     SearchRailwayModels, SetRollingStockCoupler, UpdateRailwayModelClassification,
-    UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRollingStockDcc,
-    UpdateRollingStockIdentification, UpdateRollingStockPrototype,
-    UpdateRollingStockSpecifications, UpsertRailwayModelTranslation,
+    UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRailwayModelTexts,
+    UpdateRollingStockDcc, UpdateRollingStockIdentification, UpdateRollingStockPrototype,
+    UpdateRollingStockSpecifications,
 };
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::RailwayModelView;
@@ -14,9 +14,9 @@ use crate::catalog::interface::{
     AddRollingStockResult, AddRollingStockToModelArgs, CreateRailwayModelArgs,
     DeleteRollingStockArgs, SearchRailwayModelsArgs, SetRollingStockCouplerArgs,
     UpdateRailwayModelClassificationArgs, UpdateRailwayModelDeliveryDateArgs,
-    UpdateRailwayModelTextArgs, UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
-    UpdateRollingStockPrototypeArgs, UpdateRollingStockSpecificationsArgs,
-    UpsertRailwayModelTranslationArgs,
+    UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs, UpdateRollingStockDccArgs,
+    UpdateRollingStockIdentificationArgs, UpdateRollingStockPrototypeArgs,
+    UpdateRollingStockSpecificationsArgs,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::core::domain::Language;
@@ -283,31 +283,31 @@ pub async fn get_railway_model_translations(
     get_railway_model_translations_inner(&state, railway_model_id).await
 }
 
-/// Create or replace a translation for one language on a railway model.
-pub async fn upsert_railway_model_translation_inner(
+/// Replace the texts of a railway model in every language.
+pub async fn update_railway_model_texts_inner(
     state: &AppState,
-    args: UpsertRailwayModelTranslationArgs,
+    args: UpdateRailwayModelTextsArgs,
 ) -> Result<(), CommandError> {
     info!(
-        "Upserting {} translation for railway model {}",
-        args.lang, args.railway_model_id
+        "Updating the texts of railway model {}",
+        args.railway_model_id
     );
     args.validate().map_err(CommandError::from)?;
     let mut uow = state.unit_of_work().await?;
-    UpsertRailwayModelTranslation::execute(&mut uow, args.into()).await?;
+    UpdateRailwayModelTexts::execute(&mut uow, args.into()).await?;
     uow.commit().await?;
 
     Ok(())
 }
 
-/// Tauri command to upsert a language translation for a railway model.
+/// Tauri command to replace the texts of a railway model in every language.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn upsert_railway_model_translation(
+pub async fn update_railway_model_texts(
     state: tauri::State<'_, AppState>,
-    args: UpsertRailwayModelTranslationArgs,
+    args: UpdateRailwayModelTextsArgs,
 ) -> Result<(), CommandError> {
-    upsert_railway_model_translation_inner(&state, args).await
+    update_railway_model_texts_inner(&state, args).await
 }
 
 /// Search railway models using FTS5 full-text search across all language translations.
@@ -476,6 +476,7 @@ pub async fn set_rolling_stock_coupler(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::LocalizedText;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -492,8 +493,8 @@ mod tests {
         let args = CreateRailwayModelArgs {
             manufacturer_id: String::new(),
             product_code: "60100".to_string(),
-            description: "Some locomotive".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::English, "Some locomotive"),
+            details: LocalizedText::default(),
             power_method: "DC".to_string(),
             scale: "H0".to_string(),
             epoch: "VI".to_string(),
@@ -517,8 +518,8 @@ mod tests {
         let args = CreateRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
             product_code: "60100".to_string(),
-            description: "Some locomotive".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::English, "Some locomotive"),
+            details: LocalizedText::default(),
             power_method: "DC".to_string(),
             scale: "INVALID_SCALE".to_string(),
             epoch: "VI".to_string(),
@@ -542,8 +543,8 @@ mod tests {
         let args = CreateRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
             product_code: "60100".to_string(),
-            description: "Some locomotive".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::English, "Some locomotive"),
+            details: LocalizedText::default(),
             power_method: "DC".to_string(),
             scale: "H0".to_string(),
             epoch: "VI".to_string(),
@@ -606,17 +607,16 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn upsert_railway_model_translation_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn update_railway_model_texts_missing_model_returns_not_found(pool: SqlitePool) {
         let state = app_state(pool);
-        let args = UpsertRailwayModelTranslationArgs {
+        let args = UpdateRailwayModelTextsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
                 .expect("valid railway model id"),
-            lang: Language::English,
-            description: Some("Translated description".to_string()),
-            details: Some("Translated details".to_string()),
+            description: LocalizedText::in_language(Language::Italian, "Descrizione"),
+            details: LocalizedText::default(),
         };
 
-        let result = upsert_railway_model_translation_inner(&state, args).await;
+        let result = update_railway_model_texts_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::NotFound { .. })));
     }
 

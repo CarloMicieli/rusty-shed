@@ -2,7 +2,7 @@
 
 Status: Accepted
 
-Date: 2026-01-24
+Date: 2026-01-24 (updated 2026-12-22: fallback for each field, English no longer required)
 
 Deciders: Project Lead
 
@@ -66,8 +66,17 @@ Negative:
 
 Neutral / Risks:
 
-- **Fallback Maintenance:** The system assumes "en" is always present. If a product is added without an English translation, the `COALESCE` logic must be robust enough to handle nulls or return the SKU as a last resort.
+- **Fallback Maintenance:** No language is guaranteed to be present, English included. Every query that reads a text must apply the fallback rules below.
 - **Trigger Maintenance:** If the database schema changes, triggers must be manually updated to keep the `product_search_idx` in sync, as SQLx cannot verify triggers at compile-time.
+
+### Rules for reading and writing
+
+- **Fallback for each field:** The description and the details are resolved separately: the active language, then English, then the first language with a text, by code. The two can therefore come from different languages, and each is returned with its own.
+- **At least one description:** A model needs a description in one language, whichever it is.
+- **A save never crosses languages:** Editing a text writes only the language being edited. A text shown as a fallback is never a draft for the active language, nor copied to it.
+- **Blank is missing:** A blank text is removed, and the fallback applies again.
+- **All languages at once:** `get_railway_model_translations` and `update_railway_model_texts` read and replace the texts in every language, as `LocalizedText`. Every other command only sends the resolved text.
+- **Existing models:** Adding a model that is already there fills in the languages it lacks, and overwrites none.
 
 ## 5. More Information
 
@@ -117,76 +126,52 @@ END;
 
 #### Domain Layer: Custom Types
 
-We define a `LocalizedString` type to ensure the business logic explicitly handles language context.
+`LocalizedField` is a text resolved for the user, with the language it is really in. `LocalizedText` holds a text in every language, to create and edit it.
 
 ```rust
-use serde::{Serialize, Deserialize};
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct LocalizedString {
-    pub lang: String,
+pub struct LocalizedField {
+    pub lang: Language,
     pub value: String,
 }
 
-pub struct RailwayModel {
-    pub id: RailwayModelId,
-    pub product_code: ProductCode,
-    pub description: LocalizedString,
-    pub details: Option<LocalizedString>,
+pub struct LocalizedText {
+    pub en: Option<String>,
+    pub it: Option<String>,
+    pub de: Option<String>,
+    pub fr: Option<String>,
 }
-
 ```
 
 #### Infrastructure Layer: Fetching with Fallback
 
-The Rust repository uses `COALESCE` to provide a fallback language (e.g., English) if the user's preferred language is missing.
+Each field picks its own row, so a language that only has a description does not hide the details of another one.
 
-```rust
-pub async fn get_model(pool: &SqlitePool, id: &str, lang: &str) -> Result<RailwayModel, sqlx::Error> {
-    let row = sqlx::query!(
-        r#"
-        SELECT
-            p.id, p.product_code,
-            COALESCE(t.language_code, f.language_code) as res_lang,
-            COALESCE(t.description, f.description) as res_desc,
-            COALESCE(t.details, f.details) as res_details,
-            ...
-        FROM railway_models p
-        LEFT JOIN product_translations t
-        ON p.id = t.railway_model_id AND t.language_code = ?
-        LEFT JOIN product_translations f
-        ON p.id = f.railway_model_id AND f.language_code = 'en'
-        WHERE p.id = ?
-        "#,
-        lang, id
-    ).fetch_one(pool).await?;
-
-    Ok(RailwayModel {
-        id: row.id,
-        product_code: row.product_code,
-        description: LocalizedString { lang: row.res_lang.unwrap(), value: row.res_desc.unwrap() },
-        details: LocalizedString { lang: row.res_lang.unwrap(), value: row.res_details.unwrap() },
-    })
-}
-
+```sql
+SELECT m.id,
+       d.description,
+       d.language_code AS description_lang,
+       x.details,
+       x.language_code AS details_lang
+FROM railway_models m
+LEFT JOIN railway_model_translations d
+  ON d.railway_model_id = m.id
+ AND d.language_code = (
+       SELECT language_code
+       FROM railway_model_translations
+       WHERE railway_model_id = m.id AND TRIM(COALESCE(description, '')) <> ''
+       ORDER BY language_code = ?1 DESC, language_code <> 'en', language_code
+       LIMIT 1)
+LEFT JOIN railway_model_translations x
+  ON x.railway_model_id = m.id
+ AND x.language_code = (/* the same, for details */)
+WHERE m.id = ?2;
 ```
 
 #### UI Layer: Svelte 5 Integration
 
-IPC commands send only the relevant `LocalizedString` to the Svelte frontend.
+The model page shows a badge next to a text that is not in the active language. Editing starts empty in that case, with the other text below for reference.
 
 ```svelte
-<script lang="ts">
-  let model = $state(null);
-
-  async function load(id, lang) {
-    // Rust returns { name: { lang: 'de', value: 'Dampflok' }, ... }
-    model = await invoke('get_model', { id, lang });
-  }
-</script>
-
-{#if model}
-  <h3>{model.description.value}</h3>
-  <p>{model.details.value}</p>
-{/if}
+<h1>{model.description}</h1>
+<LanguageFallbackBadge lang={model.descriptionLang} />
 ```

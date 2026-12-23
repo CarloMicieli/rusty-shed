@@ -101,8 +101,11 @@ pub struct RailwayModelRow {
     /// Product code assigned by manufacturer (SKU or catalogue code).
     pub product_code: ProductCode,
 
-    /// The language code that was actually resolved (may be "en" fallback).
-    pub resolved_lang: String,
+    /// The language of the description; `None` without a description.
+    pub description_lang: Option<String>,
+
+    /// The language of the details; `None` without details.
+    pub details_lang: Option<String>,
 
     /// Short textual description of the model in the resolved language.
     /// `None` if both requested and EN translations are absent.

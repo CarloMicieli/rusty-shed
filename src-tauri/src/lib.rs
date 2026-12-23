@@ -195,7 +195,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::update_rolling_stock_dcc,
             catalog_command_handlers::update_rolling_stock_specifications,
             catalog_command_handlers::get_railway_model_translations,
-            catalog_command_handlers::upsert_railway_model_translation,
+            catalog_command_handlers::update_railway_model_texts,
             catalog_command_handlers::search_railway_models,
             catalog_command_handlers::add_rolling_stock_to_model,
             catalog_command_handlers::delete_rolling_stock,

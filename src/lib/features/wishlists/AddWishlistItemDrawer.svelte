@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import * as m from '$lib/paraglide/messages.js';
   import Heart from '@lucide/svelte/icons/heart';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
@@ -162,7 +163,7 @@
         railwayModel: {
           manufacturerId: $form.manufacturerId as string,
           productCode: ($form.productCode as string).trim(),
-          description: ($form.description as string).trim(),
+          description: { [getLocale()]: ($form.description as string).trim() },
           category: ($form.category as string | null) ?? '',
           scale: $form.scale as string,
           epoch: ($form.epoch as string | null) ?? '',

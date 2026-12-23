@@ -7,9 +7,8 @@ use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{
     CollectionId, CollectionItemId, CollectionUowExt, NewCollectionItem, PurchaseInfoId,
 };
-use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::{IdProvider, MonetaryAmount};
+use crate::core::domain::{IdProvider, Language, LocalizedText, MonetaryAmount};
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 
@@ -18,6 +17,8 @@ use chrono::NaiveDate;
 pub struct RecordAcquisitionInput {
     pub seller_id: Option<SellerId>,
     pub purchase_date: NaiveDate,
+    /// The language the descriptions are written in.
+    pub lang: Language,
     pub items: Vec<AcquisitionItemInput>,
 }
 
@@ -89,8 +90,8 @@ impl RecordAcquisition {
                 let params = RailwayModelParams {
                     manufacturer_id: item.manufacturer_id.clone(),
                     product_code,
-                    description: item.description.clone(),
-                    details: None,
+                    description: LocalizedText::in_language(input.lang, item.description.trim()),
+                    details: LocalizedText::default(),
                     power_method: item.power_method,
                     scale: item.scale,
                     epoch: item.epoch.clone(),
@@ -194,6 +195,7 @@ mod tests {
         RecordAcquisitionInput {
             seller_id: None,
             purchase_date: NaiveDate::from_ymd_opt(2026, 2, 1).expect("valid date"),
+            lang: Language::Italian,
             items: vec![AcquisitionItemInput {
                 manufacturer_id: manufacturer_id(),
                 product_code: product_code.to_string(),
@@ -237,6 +239,10 @@ mod tests {
         let mut railway_create = MockRailwayModelRepository::new();
         railway_create
             .expect_create()
+            .withf(|params| {
+                params.description
+                    == LocalizedText::in_language(Language::Italian, "ACME test model")
+            })
             .once()
             .returning(move |_| Ok(model_id_for_create.clone()));
 
