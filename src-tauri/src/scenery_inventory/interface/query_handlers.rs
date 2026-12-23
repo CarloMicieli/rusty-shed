@@ -15,8 +15,8 @@ pub async fn get_scenery_inventories_inner(
     state: &AppState,
 ) -> Result<Vec<SceneryInventoryListItem>, CommandError> {
     info!("get_scenery_inventories");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetSceneryInventoriesQuery::execute(&mut unit_of_work).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetSceneryInventoriesQuery::execute(&mut session).await?)
 }
 
 /// Return all scenery inventories with their totals.
@@ -34,8 +34,8 @@ pub async fn get_scenery_inventory_inner(
     lang: Language,
 ) -> Result<SceneryInventoryView, CommandError> {
     info!("get_scenery_inventory");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetSceneryInventoryQuery::execute(&mut unit_of_work, &id, lang).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetSceneryInventoryQuery::execute(&mut session, &id, lang).await?)
 }
 
 /// Return a scenery inventory with its stock and purchases, with texts in `lang`.
@@ -54,8 +54,8 @@ pub async fn get_scenery_products_inner(
     lang: Language,
 ) -> Result<Vec<SceneryProductView>, CommandError> {
     info!("get_scenery_products");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetSceneryProductsQuery::execute(&mut unit_of_work, lang).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetSceneryProductsQuery::execute(&mut session, lang).await?)
 }
 
 /// Return all scenery products, with texts in `lang`.
@@ -73,8 +73,8 @@ pub async fn get_scenery_product_inner(
     id: SceneryId,
 ) -> Result<SceneryProduct, CommandError> {
     info!("get_scenery_product");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetSceneryProductQuery::execute(&mut unit_of_work, &id).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetSceneryProductQuery::execute(&mut session, &id).await?)
 }
 
 /// Return a scenery product with all its translations.
@@ -93,8 +93,8 @@ pub async fn search_scenery_products_inner(
     lang: Language,
 ) -> Result<Vec<SceneryId>, CommandError> {
     info!("search_scenery_products");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(SearchSceneryProductsQuery::execute(&mut unit_of_work, &query, lang).await?)
+    let mut session = state.read_session().await?;
+    Ok(SearchSceneryProductsQuery::execute(&mut session, &query, lang).await?)
 }
 
 /// Find the scenery products holding every word of `query` in the texts shown for

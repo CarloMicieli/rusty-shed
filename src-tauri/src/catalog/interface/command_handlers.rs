@@ -36,9 +36,9 @@ pub async fn get_railway_model_by_id_inner(
     lang: Language,
 ) -> Result<Option<RailwayModelView>, CommandError> {
     info!("Fetching railway model with ID: {}", railway_model_id);
-    let mut uow = state.unit_of_work().await?;
-    let railway_model = GetRailwayModelViewById::execute(&mut uow, &railway_model_id, lang).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let railway_model =
+        GetRailwayModelViewById::execute(&mut session, &railway_model_id, lang).await?;
     Ok(railway_model)
 }
 
@@ -267,9 +267,9 @@ pub async fn get_railway_model_translations_inner(
         "Fetching translations for railway model {}",
         railway_model_id
     );
-    let mut uow = state.unit_of_work().await?;
-    let translations = GetRailwayModelTranslations::execute(&mut uow, &railway_model_id).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let translations =
+        GetRailwayModelTranslations::execute(&mut session, &railway_model_id).await?;
     Ok(translations)
 }
 
@@ -317,9 +317,8 @@ pub async fn search_railway_models_inner(
 ) -> Result<Vec<RailwayModelId>, CommandError> {
     info!("Searching railway models with query: {}", args.query);
     args.validate().map_err(CommandError::from)?;
-    let mut uow = state.unit_of_work().await?;
-    let ids = SearchRailwayModels::execute(&mut uow, args.into()).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let ids = SearchRailwayModels::execute(&mut session, args.into()).await?;
     Ok(ids)
 }
 
@@ -419,15 +418,14 @@ pub async fn get_coupler_types_inner(
         .transpose()
         .map_err(|_| CommandError::validation_field("socket", "Invalid coupling socket value"))?;
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let result = GetCouplerTypes::execute(
-        &mut unit_of_work,
+        &mut session,
         GetCouplerTypesInput {
             socket: socket_filter,
         },
     )
     .await?;
-    unit_of_work.commit().await?;
     Ok(result)
 }
 

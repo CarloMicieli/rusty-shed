@@ -1,4 +1,5 @@
 use super::publication_records::{local_publication_ids, persist_publications};
+use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::data_management::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::data_management::domain::{
     CollectionItemRecord, DataContainerDto, DataManagementError, ImageFailure, ImportIssueReason,
@@ -2274,9 +2275,7 @@ impl ImportRepository for SqliteImportRepository {
         media_dir: &Path,
     ) -> Result<PersistResult, DataManagementError> {
         let new_ids = build_new_id_sets(duplicates);
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
 

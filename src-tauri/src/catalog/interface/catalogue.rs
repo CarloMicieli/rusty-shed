@@ -121,13 +121,13 @@ pub async fn lookup_catalogue_model_inner(
     };
     let model = LookupCatalogueModel::fetch(&source, input).await?;
 
-    let mut uow = state
-        .unit_of_work()
+    let mut session = state
+        .read_session()
         .await
         .map_err(|e| CatalogueLookupError::internal(e.to_string()))?;
-    LookupCatalogueModel::check_railway_companies(&mut uow, &model).await?;
+    LookupCatalogueModel::check_railway_companies(&mut session, &model).await?;
 
-    let matches = LookupCatalogueModel::match_prototypes(&mut uow, &model, language).await?;
+    let matches = LookupCatalogueModel::match_prototypes(&mut session, &model, language).await?;
 
     Ok(CatalogueModelView::new(model, matches, language))
 }

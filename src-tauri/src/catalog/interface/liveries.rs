@@ -12,9 +12,8 @@ pub async fn get_liveries_inner(
     lang: Language,
 ) -> Result<Vec<LiveryView>, CommandError> {
     info!("Fetching the liveries");
-    let mut uow = state.unit_of_work().await?;
-    let liveries = GetLiveries::execute(&mut uow, lang).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let liveries = GetLiveries::execute(&mut session, lang).await?;
     Ok(liveries)
 }
 

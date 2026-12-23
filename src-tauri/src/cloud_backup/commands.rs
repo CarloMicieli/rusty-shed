@@ -463,13 +463,13 @@ pub async fn cloud_backup_restore_inner(
     let drive_client = prepare_restore_drive_client(state, &args).await?;
 
     let storage_port = Arc::new(CloudBackupStorageAdapter::new(drive_client));
-    let db_pool = state.db_pool();
+    let close_database = state.close_database();
     application::restore_backup(
         args,
         &db_path,
         storage_port,
         || async { crate::cloud_backup::infrastructure::is_online().await },
-        || async move { db_pool.close().await },
+        || close_database,
     )
     .await
     .map_err(CommandError::from)?;

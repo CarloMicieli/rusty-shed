@@ -1,4 +1,5 @@
-use crate::app_uow::{AppUnitOfWork, AppUowFactory};
+use crate::app_uow::{AppUnitOfWork, AppUowFactory, ReadSession};
+use crate::core::infrastructure::db::Database;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::unit_of_work::SqliteUowFactory;
 use crate::data_management::application::ImportSessionStore;
@@ -39,7 +40,9 @@ pub struct AppState {
     /// Raw pool – kept for direct uses outside the Unit of Work path
     /// (migrations, backups, import/export, cloud sync).
     db_pool: SqlitePool,
-    /// Factory for creating Units of Work in command handlers.
+    /// Pool of the read sessions, whose connections refuse to write.
+    read_pool: SqlitePool,
+    /// Factory for creating Units of Work and read sessions in command handlers.
     uow_factory: Arc<dyn AppUowFactory>,
     models_dir: PathBuf,
     /// Resolved path to the SQLite database file.
@@ -64,10 +67,12 @@ impl AppState {
         db_path: PathBuf,
         log_dir: PathBuf,
     ) -> Self {
-        let uow_factory = Arc::new(SqliteUowFactory::new(db_pool.clone()));
+        let read_pool = Database::read_only_pool(&db_pool);
+        let uow_factory = Arc::new(SqliteUowFactory::new(db_pool.clone(), read_pool.clone()));
         Self {
             initialized: AtomicBool::new(false),
             db_pool,
+            read_pool,
             uow_factory,
             models_dir,
             db_path,
@@ -87,9 +92,11 @@ impl AppState {
     /// Create an `AppState` with a custom `AppUowFactory` – used in tests to
     /// inject a mock Unit of Work without a real SQLite database.
     pub fn new_with_factory(db_pool: SqlitePool, uow_factory: Arc<dyn AppUowFactory>) -> Self {
+        let read_pool = Database::read_only_pool(&db_pool);
         Self {
             initialized: AtomicBool::new(false),
             db_pool,
+            read_pool,
             uow_factory,
             models_dir: PathBuf::new(),
             db_path: PathBuf::new(),
@@ -136,9 +143,29 @@ impl AppState {
         &self.log_dir
     }
 
-    /// Create a new `AppUnitOfWork` via the injected factory.
+    /// Create a new `AppUnitOfWork` via the injected factory, for a command that writes.
     pub async fn unit_of_work(&self) -> Result<Box<dyn AppUnitOfWork>, CommandError> {
         self.uow_factory.create_uow().await
+    }
+
+    /// Open a [`ReadSession`] for one query.
+    ///
+    /// It sees everything saved before it was opened, and does not wait for writers. Do not keep
+    /// it: it goes on showing the data from when it was opened.
+    pub async fn read_session(&self) -> Result<ReadSession, CommandError> {
+        self.uow_factory.create_read_session().await
+    }
+
+    /// Close every connection to the database. The pools cannot be opened again.
+    ///
+    /// The connections that can write are the last to close, because SQLite then copies the
+    /// write-ahead log into the database file.
+    pub fn close_database(&self) -> impl Future<Output = ()> + Send + 'static {
+        let (read_pool, db_pool) = (self.read_pool.clone(), self.db_pool.clone());
+        async move {
+            read_pool.close().await;
+            db_pool.close().await;
+        }
     }
 
     /// Return the email of the currently connected Google account.
@@ -214,5 +241,23 @@ impl AppState {
     #[cfg(test)]
     pub fn for_test(pool: SqlitePool) -> Self {
         Self::new(pool, PathBuf::new(), PathBuf::new(), PathBuf::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A restore replaces the database file, so that no connection may be left on it.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn closing_the_database_closes_both_pools(pool: SqlitePool) {
+        let state = AppState::for_test(pool.clone());
+        drop(state.read_session().await.expect("session"));
+
+        state.close_database().await;
+
+        assert!(pool.is_closed());
+        assert!(state.read_session().await.is_err());
+        assert!(state.unit_of_work().await.is_err());
     }
 }

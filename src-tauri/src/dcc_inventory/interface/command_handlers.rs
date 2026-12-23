@@ -83,23 +83,20 @@ pub async fn get_digital_rolling_stocks_inner(
     state: &AppState,
     lang: Language,
 ) -> Result<Vec<DigitalRollingStockView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let list = GetDigitalRollingStocksUseCase::execute(&mut unit_of_work, lang).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let list = GetDigitalRollingStocksUseCase::execute(&mut session, lang).await?;
     Ok(list)
 }
 
 pub async fn get_digital_summary_inner(state: &AppState) -> Result<DigitalSummary, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let summary = GetDigitalSummaryUseCase::execute(&mut unit_of_work).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let summary = GetDigitalSummaryUseCase::execute(&mut session).await?;
     Ok(summary)
 }
 
 pub async fn get_decoders_inner(state: &AppState) -> Result<Vec<DecoderDto>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let decoders = GetDecodersUseCase::execute(&mut unit_of_work).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let decoders = GetDecodersUseCase::execute(&mut session).await?;
     Ok(decoders.into_iter().map(DecoderDto::from).collect())
 }
 
@@ -115,10 +112,9 @@ pub async fn check_dcc_address_duplicate_inner(
     } else {
         None
     };
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let result =
-        CheckDuplicateAddressUseCase::execute(&mut unit_of_work, dcc_address, exclude_id).await?;
-    unit_of_work.commit().await?;
+        CheckDuplicateAddressUseCase::execute(&mut session, dcc_address, exclude_id).await?;
     Ok(result)
 }
 
@@ -126,9 +122,8 @@ pub async fn get_installable_rolling_stocks_inner(
     state: &AppState,
     lang: Language,
 ) -> Result<Vec<InstallableRollingStockView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let list = GetInstallableRollingStocksUseCase::execute(&mut unit_of_work, lang).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let list = GetInstallableRollingStocksUseCase::execute(&mut session, lang).await?;
     Ok(list)
 }
 

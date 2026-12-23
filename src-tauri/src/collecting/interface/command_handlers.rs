@@ -9,6 +9,7 @@ use crate::collecting::application::{
     RemoveCollectionItemInput as DomainRemoveCollectionItemInput, SellCollectionItem,
     SellCollectionItemInput as DomainSellCollectionItemInput, UpdateCollectionItem,
 };
+use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
     BoxCondition, CollectionItemUpdate, CollectionStats, ModelCondition, PurchaseCondition,
     UpdateCollectionItemInput,
@@ -94,10 +95,9 @@ pub async fn get_collection_inner(
 ) -> Result<CollectionView, CommandError> {
     info!("Fetching collection");
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    let collection = GetCollection::execute(&mut unit_of_work, lang).await?;
-    unit_of_work.commit().await?;
+    let collection = GetCollection::execute(&mut session, lang).await?;
 
     Ok(collection)
 }
@@ -128,10 +128,9 @@ pub async fn get_collection(
 pub async fn get_depot_inner(state: &AppState, lang: Language) -> Result<DepotView, CommandError> {
     info!("Fetching depot view");
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    let depot_view = GetDepot::execute(&mut unit_of_work, lang).await?;
-    unit_of_work.commit().await?;
+    let depot_view = GetDepot::execute(&mut session, lang).await?;
 
     Ok(depot_view)
 }
@@ -539,12 +538,11 @@ pub async fn add_railway_model_to_collection(
 }
 
 pub async fn get_collection_stats_inner(state: &AppState) -> Result<CollectionStats, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let stats = unit_of_work
+    let mut session = state.read_session().await?;
+    let stats = session
         .collections_repository()
         .get_stats(&crate::collecting::domain::CollectionId::default())
         .await?;
-    unit_of_work.commit().await?;
     Ok(stats)
 }
 

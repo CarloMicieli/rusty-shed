@@ -62,9 +62,8 @@ pub async fn get_prototypes_inner(
     lang: Language,
 ) -> Result<Vec<PrototypeView>, CommandError> {
     info!("Fetching the prototypes");
-    let mut uow = state.unit_of_work().await?;
-    let prototypes = GetPrototypes::execute(&mut uow, lang).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let prototypes = GetPrototypes::execute(&mut session, lang).await?;
     Ok(prototypes)
 }
 
@@ -175,8 +174,10 @@ mod tests {
     };
     use crate::catalog::interface::{AddRollingStockToModelArgs, UpdateRollingStockPrototypeArgs};
     use crate::core::domain::LocalizedText;
+    use crate::core::infrastructure::unit_of_work::begin_write;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
+    use std::time::Duration;
 
     const COACH: &str = "trn:prototype:fs-uic-x-1970";
     const LOCOMOTIVE: &str = "trn:prototype:fs-e444";
@@ -257,6 +258,97 @@ mod tests {
             .expect("should list");
         assert_eq!(left.len(), 2);
         assert!(left.iter().all(|prototype| prototype.id != created.id));
+    }
+
+    /// The journal mode of the application, which a database file keeps.
+    async fn use_wal(pool: &SqlitePool) {
+        let mode: String = sqlx::query_scalar("PRAGMA journal_mode = WAL")
+            .fetch_one(pool)
+            .await
+            .expect("should change the journal mode");
+        assert_eq!(mode, "wal");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_command_waits_for_another_writer(pool: SqlitePool) {
+        use_wal(&pool).await;
+        let state = AppState::for_test(pool.clone());
+        let created = create_prototype_inner(&state, uic_z(), Language::Italian)
+            .await
+            .expect("should create");
+        let mut writer = begin_write(&pool).await.expect("should take the lock");
+        sqlx::query("UPDATE prototypes SET elements_count = NULL")
+            .execute(&mut *writer)
+            .await
+            .expect("should write");
+
+        let release = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            writer.commit().await.expect("should commit");
+        };
+        // Reads the prototype before it writes
+        let update = update_prototype_inner(&state, created.id, uic_z(), Language::Italian);
+        let (updated, ()) = tokio::join!(update, release);
+
+        updated.expect("should wait for the lock");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_query_neither_waits_for_a_writer_nor_misses_its_changes(pool: SqlitePool) {
+        use_wal(&pool).await;
+        let state = AppState::for_test(pool.clone());
+        let count = async || {
+            tokio::time::timeout(
+                Duration::from_secs(2),
+                get_prototypes_inner(&state, Language::Italian),
+            )
+            .await
+            .expect("should not wait")
+            .expect("should list")
+            .len()
+        };
+        let before = count().await;
+
+        let mut uow = state.unit_of_work().await.expect("unit of work");
+        CreatePrototype::execute(&mut uow, uic_z().into())
+            .await
+            .expect("should create");
+        assert_eq!(count().await, before, "not saved yet");
+        uow.commit().await.expect("should commit");
+
+        assert_eq!(count().await, before + 1);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_read_session_sees_one_state_and_cannot_write(pool: SqlitePool) {
+        use_wal(&pool).await;
+        let state = AppState::for_test(pool);
+        let mut session = state.read_session().await.expect("session");
+        let before = GetPrototypes::execute(&mut session, Language::Italian)
+            .await
+            .expect("should list");
+
+        create_prototype_inner(&state, uic_z(), Language::Italian)
+            .await
+            .expect("a session should not block a command");
+        let after = GetPrototypes::execute(&mut session, Language::Italian)
+            .await
+            .expect("should list");
+        assert_eq!(after.len(), before.len());
+
+        let mut session = state.read_session().await.expect("session");
+        let refused = session.prototype_repository().delete(&id(COACH)).await;
+        let error = format!("{:?}", refused.expect_err("should be refused"));
+        assert!(error.contains("readonly"), "{error}");
     }
 
     #[sqlx::test(

@@ -1,7 +1,7 @@
 use crate::core::infrastructure::seeder;
 use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
@@ -55,6 +55,23 @@ impl Database {
 
         let pool = SqlitePool::connect_with(options).await?;
         Ok(pool)
+    }
+
+    /// Return a second pool on the database of `pool`, for queries only.
+    ///
+    /// SQLite refuses every write on its connections. They are opened when they are needed, and
+    /// kept open: without timeouts the pool starts no background task, so it can be created
+    /// outside of an async runtime.
+    pub fn read_only_pool(pool: &SqlitePool) -> SqlitePool {
+        let options = pool
+            .connect_options()
+            .as_ref()
+            .clone()
+            .pragma("query_only", "ON");
+        SqlitePoolOptions::new()
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect_lazy_with(options)
     }
 
     /// Run the embedded SQL migrations that are compiled into the binary.

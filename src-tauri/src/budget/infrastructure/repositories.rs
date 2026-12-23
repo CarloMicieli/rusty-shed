@@ -583,14 +583,14 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_map_add_extra_budget_database_failures(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE extra_budgets")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let entry = ExtraBudgetEntry::new(
             Year::try_from(2026).expect("valid year"),
@@ -612,14 +612,14 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_map_get_extra_budget_by_id_database_failures(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE extra_budgets")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let id = ExtraBudgetId::default();
 
@@ -635,14 +635,14 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_map_remove_extra_budget_database_failures(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE extra_budgets")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let id = ExtraBudgetId::default();
 
@@ -661,14 +661,14 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn it_should_map_monthly_spending_query_failures(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE purchase_infos")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let err = {
             let mut repo = uow.budget_repo();
@@ -685,14 +685,14 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn it_should_map_multi_year_and_quarterly_query_failures(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE purchase_infos")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let (multi_year_err, quarterly_err) = {
             let mut repo = uow.budget_repo();
@@ -719,14 +719,14 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn failed_save_preserves_events_and_rolls_back_partial_changes(conn: sqlx::SqlitePool) {
-        let mut uow = SqliteUnitOfWork::new(&conn)
-            .await
-            .expect("should create unit of work");
-
         sqlx::query("DROP TABLE extra_budgets")
             .execute(&conn)
             .await
             .expect("drop should succeed");
+
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
 
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,

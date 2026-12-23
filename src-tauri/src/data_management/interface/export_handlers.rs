@@ -111,9 +111,9 @@ pub async fn execute_export_inner(
         include_budget: true,
     };
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    execute_export::export_to_archive(&mut unit_of_work, archive_path, media_dir, &selection)
+    execute_export::export_to_archive(&mut session, archive_path, media_dir, &selection)
         .await
         .map_err(|e| CommandError::unknown(e.to_string()))
 }

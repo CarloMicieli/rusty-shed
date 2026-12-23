@@ -93,9 +93,8 @@ pub async fn get_train_formation_inner(
 ) -> Result<TrainFormationDetail, CommandError> {
     info!("Getting train formation {}", id);
 
-    let mut uow = state.unit_of_work().await?;
-    let result = GetTrainFormationUseCase::execute(&mut uow, id, lang).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let result = GetTrainFormationUseCase::execute(&mut session, id, lang).await?;
     Ok(result)
 }
 
@@ -104,9 +103,8 @@ pub async fn get_train_formations_inner(
 ) -> Result<Vec<TrainFormationSummary>, CommandError> {
     info!("Listing train formations");
 
-    let mut uow = state.unit_of_work().await?;
-    let result = GetTrainFormationsUseCase::execute(&mut uow).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let result = GetTrainFormationsUseCase::execute(&mut session).await?;
     Ok(result)
 }
 
@@ -217,9 +215,8 @@ pub async fn get_formation_categories_inner(
 ) -> Result<Vec<FormationCategoryView>, CommandError> {
     info!("Getting formation categories");
 
-    let mut uow = state.unit_of_work().await?;
-    let result = GetFormationCategoriesUseCase::execute(&mut uow).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let result = GetFormationCategoriesUseCase::execute(&mut session).await?;
     Ok(result)
 }
 

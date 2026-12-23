@@ -1,5 +1,16 @@
-use crate::app_uow::{AppUnitOfWork, AppUowFactory};
+use crate::app_uow::{AppUnitOfWork, AppUowFactory, ReadSession};
 use crate::core::infrastructure::error::CommandError;
+
+/// Starts a transaction that is going to write.
+///
+/// `BEGIN IMMEDIATE` takes the write lock at once, waiting for another writer up to the busy
+/// timeout. With a plain `BEGIN`, a transaction that reads first asks for the lock only when it
+/// starts to write, and SQLite then fails at once instead of waiting (ADR 15).
+pub async fn begin_write(
+    pool: &sqlx::SqlitePool,
+) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, sqlx::Error> {
+    pool.begin_with("BEGIN IMMEDIATE").await
+}
 
 /// A specialized implementation of the Unit of Work pattern for SQLite.
 ///
@@ -24,9 +35,12 @@ impl SqliteUnitOfWork {
     ///
     /// This is the entry point for a business transaction. Once created, the
     /// Unit of Work "locks" the connection for exclusive use until it is consumed.
+    ///
+    /// It also holds the write lock of the database, so only commands that write use it.
+    /// Queries use a [`ReadSession`].
     pub async fn new(pool: &sqlx::SqlitePool) -> Result<Self, sqlx::Error> {
         Ok(Self {
-            tx: pool.clone().begin().await?,
+            tx: begin_write(pool).await?,
             pool: pool.clone(),
         })
     }
@@ -62,11 +76,13 @@ impl AppUnitOfWork for SqliteUnitOfWork {
 /// real SQLite connection pool.
 pub struct SqliteUowFactory {
     pool: sqlx::SqlitePool,
+    /// Its connections refuse to write, see `Database::read_only_pool`.
+    read_pool: sqlx::SqlitePool,
 }
 
 impl SqliteUowFactory {
-    pub fn new(pool: sqlx::SqlitePool) -> Self {
-        Self { pool }
+    pub fn new(pool: sqlx::SqlitePool, read_pool: sqlx::SqlitePool) -> Self {
+        Self { pool, read_pool }
     }
 }
 
@@ -77,6 +93,18 @@ impl AppUowFactory for SqliteUowFactory {
             .await
             .map_err(|error| CommandError::database(error.to_string()))?;
         Ok(Box::new(uow))
+    }
+
+    async fn create_read_session(&self) -> Result<ReadSession, CommandError> {
+        let tx = self
+            .read_pool
+            .begin()
+            .await
+            .map_err(|error| CommandError::database(error.to_string()))?;
+        Ok(ReadSession::new(Box::new(SqliteUnitOfWork {
+            tx,
+            pool: self.read_pool.clone(),
+        })))
     }
 }
 
