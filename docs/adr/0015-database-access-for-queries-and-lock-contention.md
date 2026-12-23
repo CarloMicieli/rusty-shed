@@ -52,6 +52,7 @@ Counted by function name on `ba89b599`, so the numbers are approximate:
 - A command waits for another writer, up to the busy timeout, instead of failing at once.
 - The unit of work stays transactional: all the changes of a command are saved, or none. `BEGIN IMMEDIATE` is compatible with this, because it only changes when the lock is taken.
 - Queries do not wait for writers, and do not make writers wait.
+- A read that starts after a write has completed always sees that write. This is a desktop application with one user, who would notice any stale data.
 - A query made of several statements can still see one consistent state.
 - The safe way is the default one, and is hard to forget in a new command.
 - The cost of migrating the existing handlers, repositories and mocks.
@@ -89,13 +90,20 @@ Queries could reach the database in two ways:
 | Protection from accidental writes | Only by the types                                                 | Also by SQLite, with `PRAGMA query_only` on a dedicated pool           |
 | Cost                              | Least code                                                        | A new type, and possibly a second pool to configure and close          |
 
+Both see the latest changes. In WAL, a read that starts after a commit sees it, also on another connection: there were no stale reads in 5,000 writes, each followed by a read on another connection, for 2a and for 2b. This depends on two rules:
+
+- A read-only session is opened for one query and closed with it. A session opened before a write keeps showing the old data, so it must never be stored or reused.
+- The frontend waits for a command to finish before it reloads. A query sent while the command is still running can return the old data, as it can today.
+
+They differ when a write is committed between two statements of the same query. With 2a the second statement sees the write and the first one did not, so a list and its total could disagree. With 2b both show the state before the write.
+
 - Good, because: queries never wait for a writer in WAL, and the intent of a handler is visible in its code.
 - Good, because: a query that tries to write can be refused, by the types or by SQLite.
 - Good, because: it completes the separation that ADR 5 describes.
 - Bad, because: it replaces the part of ADR 5 that puts queries in the unit of work, and 2a also gives up its consistent reads.
 - Bad, because: it is the largest change. About 48 handlers move, and the 18 mixed traits need their reads split out, with their mocks.
 - Bad, because: some reads are needed on both sides. `create_prototype` returns the view of what it has just written, so it must read inside its own transaction.
-- Neutral: it can be done one module at a time. Until the last query has moved, `BEGIN IMMEDIATE` would have the drawbacks of Option 1 for those left.
+- Neutral: it can be done one module at a time. `BEGIN IMMEDIATE` comes last, when no query uses the unit of work any more, so #209 stays open until then.
 
 ### Option 3: Roll back explicitly when a command fails
 
@@ -125,14 +133,18 @@ With `BEGIN IMMEDIATE`, a command still fails if the lock is held for longer tha
 
 **Not decided yet.** This ADR is open for review.
 
-Questions to settle:
+Settled during the review:
 
-1. Do queries need a consistent view across several statements (2b), or is one statement at a time enough (2a)?
-2. If Option 2 is chosen, is a temporary fix wanted while the queries are migrated?
+- `BEGIN IMMEDIATE` can be used in the unit of work.
+- A read that follows a write must see it. Every option can meet this.
+- There is no temporary fix. The chosen solution is applied completely.
+
+Still open: which option to choose and, for Option 2, whether queries read directly from the pool (2a) or in a read-only session (2b).
 
 Whichever option is chosen:
 
 - A test holds the write lock on one connection, starts a command that reads and then writes, releases the lock shortly after, and checks that the command succeeds. It uses WAL, like the application.
+- A test writes, then reads through the path used by queries, and checks that the change is there.
 - The transactions opened outside the unit of work follow the same rule: `merge_sellers` and the import.
 - If Option 2 is chosen, ADR 5 is updated to refer to this one.
 
