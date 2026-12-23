@@ -31,18 +31,31 @@ export function collectionItemToCardData(item: CollectionItemView): RailwayModel
     era: railwayModel.epoch,
     purchaseDate: extractPurchaseDate(purchaseInfo),
     price: extractPurchasePrice(purchaseInfo),
-    isSold: isSoldItem(purchaseInfo, item.removedDate),
+    isSold: isSoldItem(purchaseInfo),
     photoUrl: null,
     unitCount: rollingStocks.length > 1 ? rollingStocks.length : null,
     digitalFeatures: extractDigitalFeatures(rollingStocks)
   };
 }
 
-export function isSoldItem(
-  purchaseInfo: PurchaseInfo | null | undefined,
-  removedDate: string | null | undefined
-): boolean {
-  return purchaseInfo?.kind === 'sold' || removedDate != null;
+export function isSoldItem(purchaseInfo: PurchaseInfo | null | undefined): boolean {
+  return purchaseInfo?.kind === 'sold';
+}
+
+type ItemLifecycle = Pick<CollectionItemView, 'purchaseInfo' | 'removedDate'>;
+
+/** Deleted by the user. Selling also sets the removed date, but a sold model stays visible. */
+export function isDeletedItem(item: ItemLifecycle): boolean {
+  return item.removedDate != null && !isSoldItem(item.purchaseInfo);
+}
+
+/** On the shelf: arrived, and neither sold nor deleted */
+export function isOwnedItem(item: ItemLifecycle): boolean {
+  return (
+    item.removedDate == null &&
+    !isSoldItem(item.purchaseInfo) &&
+    item.purchaseInfo?.kind !== 'preOrdered'
+  );
 }
 
 /**

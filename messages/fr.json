@@ -1409,7 +1409,6 @@
   "collection_filter_status_active": "Dans la collection",
   "collection_filter_status_preordered": "Précommandé",
   "collection_filter_status_sold": "Vendu",
-  "collection_filter_status_all": "Tous",
   "add_model_purchase_type": "Type d'achat",
   "add_model_purchase_type_standard": "Achat standard",
   "add_model_purchase_type_preorder": "Précommande",

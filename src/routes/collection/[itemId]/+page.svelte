@@ -12,7 +12,7 @@
   import CollectionItemSidebar from '$lib/features/collection/components/CollectionItemSidebar.svelte';
   import ServiceHistory from '$lib/features/collection/components/ServiceHistory.svelte';
   import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
-  import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+  import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
   import { modelTitle } from '$lib/components/model-details/components/rolling-stock-summary';
   import { Button, buttonVariants } from '$lib/components/ui/button';
@@ -46,9 +46,7 @@
 
   /** Vehicles on the shelf: a preorder hasn't arrived and a sold one is someone else's to service */
   const serviceableIds = $derived(
-    collectionItem &&
-      collectionItem.purchaseInfo?.kind !== 'preOrdered' &&
-      !isSoldItem(collectionItem.purchaseInfo, collectionItem.removedDate)
+    collectionItem && isOwnedItem(collectionItem)
       ? collectionItem.rollingStocks.map((vehicle) => vehicle.id)
       : []
   );

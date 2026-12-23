@@ -26,7 +26,6 @@
       <tr>
         <th scope="col" class="{headClass} w-22">{m.collection_table_photo()}</th>
         <th scope="col" class={headClass}>{m.collection_table_model()}</th>
-        <th scope="col" class="{headClass} hidden @lg:table-cell">{m.depot_road_number()}</th>
         <th scope="col" class="{headClass} hidden @2xl:table-cell">
           {m.collection_table_company()}
         </th>
@@ -59,9 +58,6 @@
               </span>
             </button>
           </th>
-          <td class="{cellClass} hidden font-mono whitespace-nowrap @lg:table-cell">
-            {item.rollingStocks[0]?.roadNumber ?? '—'}
-          </td>
           <td class="{cellClass} hidden @2xl:table-cell">{itemCompanies(item) || '—'}</td>
           <td class="{cellClass} hidden @xl:table-cell">{model.epoch}</td>
           <td class="{cellClass} hidden @xl:table-cell">{model.scale}</td>

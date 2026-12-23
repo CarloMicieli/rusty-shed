@@ -48,10 +48,18 @@ describe('groupMaintenance', () => {
     expect(ids(groups.unscheduled)).toEqual(['none']);
   });
 
-  it('leaves out models that were sold', () => {
+  it('leaves out models that were sold or deleted', () => {
     const groups = groupMaintenance(
-      [makeCard('sold', '2026-01-01'), makeCard('kept', '2026-01-01')],
-      [makeItem('sold', { purchaseInfo: { kind: 'sold' } as PurchaseInfo }), makeItem('kept')],
+      [
+        makeCard('sold', '2026-01-01'),
+        makeCard('deleted', '2026-01-01'),
+        makeCard('kept', '2026-01-01')
+      ],
+      [
+        makeItem('sold', { purchaseInfo: { kind: 'sold' } as PurchaseInfo }),
+        makeItem('deleted', { removedDate: '2026-01-01' }),
+        makeItem('kept')
+      ],
       TODAY
     );
 

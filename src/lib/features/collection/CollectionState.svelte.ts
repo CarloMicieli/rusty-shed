@@ -12,8 +12,9 @@ import type {
   ReceivePreorderArgs
 } from '$lib/bindings';
 import { safeInvoke, getErrorMessage } from '$lib/services';
+import { isDeletedItem, isOwnedItem, isSoldItem } from './utils/cardDataMapper';
 
-export type StatusFilter = 'active' | 'preordered' | 'sold' | 'all';
+export type StatusFilter = 'active' | 'preordered' | 'sold';
 
 export type FilterState = {
   query: string;
@@ -24,24 +25,27 @@ export type FilterState = {
   categories: SvelteSet<string>;
   epochs: SvelteSet<string>;
   tags: SvelteSet<string>;
-  status: StatusFilter;
+  /** Empty shows every status */
+  statuses: SvelteSet<StatusFilter>;
 };
 
 export const availableScales = scales as { id: string; display: string }[];
 
 function hasStatus(item: CollectionItemView, status: StatusFilter): boolean {
-  const isPreorder = item.purchaseInfo?.kind === 'preOrdered';
   switch (status) {
     case 'active':
-      return item.removedDate === null && !isPreorder;
+      return isOwnedItem(item);
     case 'preordered':
-      return isPreorder;
+      return item.purchaseInfo?.kind === 'preOrdered';
     case 'sold':
-      return item.removedDate !== null && item.purchaseInfo?.kind === 'sold';
-    case 'all':
-      return true;
+      return isSoldItem(item.purchaseInfo);
   }
 }
+
+const defaultStatuses = () => new SvelteSet<StatusFilter>(['active']);
+
+const isDefaultStatuses = (statuses: Set<StatusFilter>) =>
+  statuses.size === 1 && statuses.has('active');
 
 function randomId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -72,9 +76,12 @@ export class CollectionState {
     categories: new SvelteSet(),
     epochs: new SvelteSet(),
     tags: new SvelteSet(),
-    status: 'active'
+    statuses: defaultStatuses()
   });
   #isLoading = $state(false);
+
+  /** The items to show: all but the deleted ones, which `rawItems` still has */
+  visibleItems = $derived.by(() => this.rawItems.filter((item) => !isDeletedItem(item)));
 
   availableTags = $derived.by(() => {
     const dynamic = new SvelteSet<string>();
@@ -86,7 +93,7 @@ export class CollectionState {
 
   /** Unique Scale values present in the current collection, sorted alphabetically */
   availableScaleIds = $derived.by((): string[] => {
-    const items = this.#collection?.items ?? [];
+    const items = this.visibleItems;
     const seen = new SvelteSet<string>();
     for (const item of items) {
       if (item.railwayModel.scale) seen.add(item.railwayModel.scale);
@@ -96,7 +103,7 @@ export class CollectionState {
 
   /** Unique railway company names present in the current collection, sorted alphabetically */
   availableCompanies = $derived.by((): string[] => {
-    const items = this.#collection?.items ?? [];
+    const items = this.visibleItems;
     const seen = new SvelteSet<string>();
     for (const item of items) {
       for (const rs of item.rollingStocks) {
@@ -108,7 +115,7 @@ export class CollectionState {
 
   /** Unique Category values present in the current collection, sorted alphabetically */
   availableCategories = $derived.by((): string[] => {
-    const items = this.#collection?.items ?? [];
+    const items = this.visibleItems;
     const seen = new SvelteSet<string>();
     for (const item of items) {
       if (item.railwayModel.category) seen.add(item.railwayModel.category);
@@ -118,7 +125,7 @@ export class CollectionState {
 
   /** Unique Epoch values present in the current collection, sorted alphabetically */
   availableEpochs = $derived.by((): string[] => {
-    const items = this.#collection?.items ?? [];
+    const items = this.visibleItems;
     const seen = new SvelteSet<string>();
     for (const item of items) {
       if (item.railwayModel.epoch) seen.add(item.railwayModel.epoch);
@@ -126,7 +133,7 @@ export class CollectionState {
     return [...seen].sort();
   });
 
-  /** Number of selected filter values, not counting the text search */
+  /** Number of selected filter values, not counting the text search and the default status */
   get activeFilterCount(): number {
     const f = this.#filters;
     return (
@@ -134,7 +141,8 @@ export class CollectionState {
       f.companies.size +
       f.categories.size +
       f.epochs.size +
-      (f.status !== 'active' ? 1 : 0)
+      // No status selected is a change from the default too
+      (isDefaultStatuses(f.statuses) ? 0 : Math.max(f.statuses.size, 1))
     );
   }
 
@@ -148,7 +156,7 @@ export class CollectionState {
       f.categories.size > 0 ||
       f.epochs.size > 0 ||
       f.tags.size > 0 ||
-      f.status !== 'active'
+      !isDefaultStatuses(f.statuses)
     );
   }
 
@@ -157,9 +165,15 @@ export class CollectionState {
    * each of its options would show.
    */
   #matches(item: CollectionItemView, ignore?: 'status' | 'categories'): boolean {
-    const { query, scales, companies, categories, epochs, status } = this.#filters;
+    const { query, scales, companies, categories, epochs, statuses } = this.#filters;
 
-    if (ignore !== 'status' && !hasStatus(item, status)) return false;
+    if (
+      ignore !== 'status' &&
+      statuses.size > 0 &&
+      ![...statuses].some((status) => hasStatus(item, status))
+    ) {
+      return false;
+    }
     if (scales.size > 0 && !scales.has(item.railwayModel.scale)) return false;
     if (
       ignore !== 'categories' &&
@@ -189,24 +203,23 @@ export class CollectionState {
     return true;
   }
 
-  filteredItems = $derived.by(() => this.rawItems.filter((item) => this.#matches(item)));
+  filteredItems = $derived.by(() => this.visibleItems.filter((item) => this.#matches(item)));
 
   /** Models each status would show, given the other filters */
   statusCounts = $derived.by((): Record<StatusFilter, number> => {
-    const items = this.rawItems.filter((item) => this.#matches(item, 'status'));
+    const items = this.visibleItems.filter((item) => this.#matches(item, 'status'));
     const count = (status: StatusFilter) => items.filter((item) => hasStatus(item, status)).length;
     return {
       active: count('active'),
       preordered: count('preordered'),
-      sold: count('sold'),
-      all: items.length
+      sold: count('sold')
     };
   });
 
   /** Models in each category, given the other filters */
   categoryCounts = $derived.by((): Record<string, number> => {
     const counts: Record<string, number> = {};
-    for (const item of this.rawItems) {
+    for (const item of this.visibleItems) {
       if (!this.#matches(item, 'categories')) continue;
       const { category } = item.railwayModel;
       counts[category] = (counts[category] ?? 0) + 1;
@@ -339,12 +352,15 @@ export class CollectionState {
       categories: new SvelteSet(),
       epochs: new SvelteSet(),
       tags: new SvelteSet(),
-      status: 'active'
+      statuses: defaultStatuses()
     };
   };
 
-  setStatus = (status: StatusFilter) => {
-    this.#filters.status = status;
+  toggleStatus = (status: StatusFilter) => {
+    const next = new SvelteSet(this.#filters.statuses);
+    if (next.has(status)) next.delete(status);
+    else next.add(status);
+    this.#filters.statuses = next;
   };
 
   /**

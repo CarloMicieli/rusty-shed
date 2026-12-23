@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Eraser from '@lucide/svelte/icons/eraser';
   import * as m from '$lib/paraglide/messages.js';
   import BottomSheet from '$lib/components/BottomSheet.svelte';
   import { Button } from '$lib/components/ui/button';
@@ -26,6 +27,7 @@
 
   {#snippet footer()}
     <Button variant="outline" class="h-12" disabled={!hasActiveFilters} onclick={onClear}>
+      <Eraser aria-hidden="true" />
       {m.controlpanel_clear_all()}
     </Button>
     <Button class="h-12 flex-1" onclick={() => (open = false)}>

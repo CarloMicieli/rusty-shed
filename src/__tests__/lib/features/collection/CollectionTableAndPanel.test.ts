@@ -70,8 +70,15 @@ describe('CollectionTableView', () => {
       props: { items, selectedId: '1', onRowClick: vi.fn(), onRowOpen }
     });
 
-    await fireEvent.dblClick(screen.getByText('E.444.005'));
+    await fireEvent.dblClick(screen.getByText('Tartaruga 1'));
     expect(onRowOpen).toHaveBeenCalledWith(items[0]);
+  });
+
+  it('has no road number column', () => {
+    render(CollectionTableView, { props: { items: [makeItem('1')], onRowClick: vi.fn() } });
+
+    expect(screen.queryByText('Road number')).not.toBeInTheDocument();
+    expect(screen.queryByText('E.444.005')).not.toBeInTheDocument();
   });
 });
 

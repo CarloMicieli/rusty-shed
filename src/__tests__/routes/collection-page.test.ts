@@ -27,10 +27,11 @@ const mockCollectionState = vi.hoisted(() => ({
     companies: new Set<string>(),
     categories: new Set<string>(),
     epochs: new Set<string>(),
-    tags: new Set<string>()
+    tags: new Set<string>(),
+    statuses: new Set<string>()
   },
   filteredItems: [] as unknown[],
-  rawItems: [] as unknown[],
+  visibleItems: [] as unknown[],
   items: [],
   summary: null,
   availableTags: [] as string[],
@@ -40,7 +41,7 @@ const mockCollectionState = vi.hoisted(() => ({
   availableEpochs: [] as string[],
   hasActiveFilters: false,
   activeFilterCount: 0,
-  statusCounts: { active: 5, preordered: 2, sold: 1, all: 8 },
+  statusCounts: { active: 5, preordered: 2, sold: 1 },
   categoryCounts: {} as Record<string, number>,
   filterCount: 0,
   fetchCollection: vi.fn().mockResolvedValue(undefined),
@@ -53,7 +54,7 @@ const mockCollectionState = vi.hoisted(() => ({
   toggleCategory: vi.fn(),
   toggleEpoch: vi.fn(),
   clearFilters: vi.fn(),
-  setStatus: vi.fn(),
+  toggleStatus: vi.fn(),
   deleteItem: vi.fn().mockResolvedValue(undefined),
   addItem: vi.fn(),
   updateItem: vi.fn()
@@ -120,10 +121,11 @@ describe('routes/collection/+page.svelte', () => {
       companies: new Set<string>(),
       categories: new Set<string>(),
       epochs: new Set<string>(),
-      tags: new Set<string>()
+      tags: new Set<string>(),
+      statuses: new Set<string>()
     };
     mockCollectionState.filteredItems = [];
-    mockCollectionState.rawItems = [];
+    mockCollectionState.visibleItems = [];
     mockCollectionState.summary = null;
     mockCollectionState.availableTags = [];
     mockCollectionState.availableScaleIds = [];
@@ -168,7 +170,7 @@ describe('routes/collection/+page.svelte', () => {
   });
 
   it('shows no-results state and clears filters', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [];
     mockCollectionState.hasActiveFilters = true;
     render(CollectionPage);
@@ -179,7 +181,7 @@ describe('routes/collection/+page.svelte', () => {
   });
 
   it('renders active filter chips and removes each clicked filter', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     mockCollectionState.hasActiveFilters = true;
     mockCollectionState.availableScaleIds = ['H0'];
@@ -188,38 +190,41 @@ describe('routes/collection/+page.svelte', () => {
     mockCollectionState.filters.categories = new Set(['LOCOMOTIVES']);
     mockCollectionState.filters.epochs = new Set(['VI']);
     mockCollectionState.filters.tags = new Set(['featured']);
+    mockCollectionState.filters.statuses = new Set(['sold']);
     render(CollectionPage);
 
     const removeButtons = screen.getAllByRole('button', { name: 'collection_remove_filter' });
-    expect(removeButtons).toHaveLength(5);
+    expect(removeButtons).toHaveLength(6);
 
     await fireEvent.click(removeButtons[0]);
-    expect(mockCollectionState.toggleScale).toHaveBeenCalledWith('H0');
+    expect(mockCollectionState.toggleStatus).toHaveBeenCalledWith('sold');
     await fireEvent.click(removeButtons[1]);
-    expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('VI');
+    expect(mockCollectionState.toggleScale).toHaveBeenCalledWith('H0');
     await fireEvent.click(removeButtons[2]);
-    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
+    expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('VI');
     await fireEvent.click(removeButtons[3]);
-    expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('Roco');
+    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
     await fireEvent.click(removeButtons[4]);
+    expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('Roco');
+    await fireEvent.click(removeButtons[5]);
     expect(mockCollectionState.toggleTag).toHaveBeenCalledWith('featured');
   });
 
-  it('changes status from the status menu', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+  it('selects several statuses from the status menu', async () => {
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     render(CollectionPage);
 
     await fireEvent.click(screen.getByRole('button', { name: /^collection_filter_status/ }));
-    await fireEvent.click(await screen.findByRole('radio', { name: /status_preordered/ }));
-    expect(mockCollectionState.setStatus).toHaveBeenCalledWith('preordered');
+    await fireEvent.click(await screen.findByRole('checkbox', { name: /status_preordered/ }));
+    expect(mockCollectionState.toggleStatus).toHaveBeenCalledWith('preordered');
 
-    await fireEvent.click(screen.getByRole('radio', { name: /status_sold/ }));
-    expect(mockCollectionState.setStatus).toHaveBeenCalledWith('sold');
+    await fireEvent.click(screen.getByRole('checkbox', { name: /status_sold/ }));
+    expect(mockCollectionState.toggleStatus).toHaveBeenCalledWith('sold');
   });
 
   it('filters by category from chips that show how many models each has', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     mockCollectionState.availableCategories = ['LOCOMOTIVES'];
     mockCollectionState.categoryCounts = { LOCOMOTIVES: 4 };
@@ -230,7 +235,7 @@ describe('routes/collection/+page.svelte', () => {
   });
 
   it('switches between grid and table view modes', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     render(CollectionPage);
 
@@ -242,7 +247,7 @@ describe('routes/collection/+page.svelte', () => {
   });
 
   it('keeps filters closed until asked, then toggles every filter group', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     mockCollectionState.availableCompanies = ['FS'];
     mockCollectionState.availableEpochs = ['IV'];
@@ -257,14 +262,14 @@ describe('routes/collection/+page.svelte', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'IV' }));
     expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('IV');
     await fireEvent.click(screen.getByRole('button', { name: /^collection_filter_status_sold/ }));
-    expect(mockCollectionState.setStatus).toHaveBeenCalledWith('sold');
+    expect(mockCollectionState.toggleStatus).toHaveBeenCalledWith('sold');
 
     await fireEvent.click(screen.getByRole('button', { name: 'collection_filters_show_results' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('searches the collection from the mobile toolbar', async () => {
-    mockCollectionState.rawItems = [{ id: 'item-1' }];
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
     render(CollectionPage);
 
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'E.444' } });

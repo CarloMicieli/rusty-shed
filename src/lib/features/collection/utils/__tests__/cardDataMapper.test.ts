@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSoldItem, extractPurchaseDate } from '../cardDataMapper';
+import { isDeletedItem, isOwnedItem, isSoldItem, extractPurchaseDate } from '../cardDataMapper';
 import type { PurchaseInfo } from '$lib/bindings';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -42,24 +42,28 @@ const preOrderedInfo: PurchaseInfo = {
 // ── isSoldItem ───────────────────────────────────────────────────────────────
 
 describe('isSoldItem', () => {
-  it('returns true when purchaseInfo kind is sold', () => {
-    expect(isSoldItem(soldInfo, null)).toBe(true);
+  it('is true only for a sale', () => {
+    expect(isSoldItem(soldInfo)).toBe(true);
+    expect(isSoldItem(purchasedInfo)).toBe(false);
+    expect(isSoldItem(preOrderedInfo)).toBe(false);
+    expect(isSoldItem(null)).toBe(false);
   });
+});
 
-  it('returns true when removedDate is set (even without sold purchaseInfo)', () => {
-    expect(isSoldItem(null, '2025-01-01')).toBe(true);
-  });
+describe('isDeletedItem and isOwnedItem', () => {
+  const removed = '2025-01-01';
 
-  it('returns true when both sold purchaseInfo and removedDate are set', () => {
-    expect(isSoldItem(soldInfo, '2025-01-01')).toBe(true);
-  });
-
-  it('returns false for purchased purchaseInfo with no removedDate', () => {
-    expect(isSoldItem(purchasedInfo, null)).toBe(false);
-  });
-
-  it('returns false when purchaseInfo is null and removedDate is null', () => {
-    expect(isSoldItem(null, null)).toBe(false);
+  it.each([
+    ['purchased', purchasedInfo, null, { deleted: false, owned: true }],
+    ['without purchase info', null, null, { deleted: false, owned: true }],
+    ['preordered', preOrderedInfo, null, { deleted: false, owned: false }],
+    ['sold', soldInfo, removed, { deleted: false, owned: false }],
+    ['purchased, then deleted', purchasedInfo, removed, { deleted: true, owned: false }],
+    ['preordered, then deleted', preOrderedInfo, removed, { deleted: true, owned: false }],
+    ['deleted without purchase info', null, removed, { deleted: true, owned: false }]
+  ])('%s', (_name, purchaseInfo, removedDate, expected) => {
+    const item = { purchaseInfo, removedDate };
+    expect({ deleted: isDeletedItem(item), owned: isOwnedItem(item) }).toEqual(expected);
   });
 });
 

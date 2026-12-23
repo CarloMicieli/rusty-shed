@@ -72,8 +72,8 @@ export function groupMaintenance(
 
   for (const card of cards) {
     const item = itemByVehicle.get(card.ownedRollingStockId) ?? null;
-    // A sold model keeps its card but no longer needs a service
-    if (item && isSoldItem(item.purchaseInfo, item.removedDate)) continue;
+    // A sold or deleted model keeps its card but no longer needs a service
+    if (item && (item.removedDate !== null || isSoldItem(item.purchaseInfo))) continue;
 
     const entry = toMaintenanceEntry(card, item);
     if (!card.nextMaintenanceDate) groups.unscheduled.push(entry);

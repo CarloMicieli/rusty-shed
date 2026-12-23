@@ -6,7 +6,7 @@
   import { categoryLabel, controlLabel } from '$lib/utils/enum-options';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { collectionItemToCardData, isSoldItem } from '../utils/cardDataMapper';
+  import { collectionItemToCardData, isOwnedItem } from '../utils/cardDataMapper';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 
   interface Props {
@@ -21,11 +21,7 @@
   const model = $derived(item.railwayModel);
   const vehicle = $derived(item.rollingStocks[0]);
   const price = $derived(collectionItemToCardData(item).price);
-  const canService = $derived(
-    vehicle !== undefined &&
-      item.purchaseInfo?.kind !== 'preOrdered' &&
-      !isSoldItem(item.purchaseInfo, item.removedDate)
-  );
+  const canService = $derived(vehicle !== undefined && isOwnedItem(item));
 
   const details = $derived(
     [

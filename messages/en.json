@@ -1431,7 +1431,6 @@
   "collection_filter_status_active": "In Collection",
   "collection_filter_status_preordered": "Preordered",
   "collection_filter_status_sold": "Sold",
-  "collection_filter_status_all": "All",
   "add_model_purchase_type": "Purchase Type",
   "add_model_purchase_type_standard": "Standard Purchase",
   "add_model_purchase_type_preorder": "Preorder",

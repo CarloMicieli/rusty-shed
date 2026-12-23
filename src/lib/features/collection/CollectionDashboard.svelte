@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Eraser from '@lucide/svelte/icons/eraser';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import X from '@lucide/svelte/icons/x';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -25,7 +26,11 @@
   import FilterChip from '$lib/components/FilterChip.svelte';
   import FilterMenu from './components/FilterMenu.svelte';
   import CollectionItemPanel from './components/CollectionItemPanel.svelte';
-  import { buildFilterGroups, type FilterGroupsProps } from './utils/filter-groups';
+  import {
+    buildFilterGroups,
+    statusFilterLabel,
+    type FilterGroupsProps
+  } from './utils/filter-groups';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
@@ -92,11 +97,11 @@
 
   const ui = useCollectionUI();
 
-  const rawItems = $derived(collectionService.rawItems);
+  const visibleItems = $derived(collectionService.visibleItems);
   const filteredItems = $derived(collectionService.filteredItems);
   const filters = $derived(collectionService.filters);
   const isLoading = $derived(collectionService.isLoading);
-  const isCollectionEmpty = $derived(rawItems.length === 0);
+  const isCollectionEmpty = $derived(visibleItems.length === 0);
 
   // Control Panel derived values — dynamic options from live collection
   const availableScaleOptions = $derived.by(() => {
@@ -133,8 +138,8 @@
     collectionService.toggleEpoch(epoch);
   }
 
-  function handleSetStatus(status: StatusFilter) {
-    collectionService.setStatus(status);
+  function handleToggleStatus(status: StatusFilter) {
+    collectionService.toggleStatus(status);
   }
 
   function handleClear() {
@@ -157,7 +162,7 @@
     onToggleCompany: handleToggleCompany,
     onToggleCategory: handleToggleCategory,
     onToggleEpoch: handleToggleEpoch,
-    onSetStatus: handleSetStatus
+    onToggleStatus: handleToggleStatus
   });
   const filterGroups = $derived(buildFilterGroups(filterProps));
   const filterMenus = $derived(filterGroups.filter((group) => group.id !== 'categories'));
@@ -166,6 +171,11 @@
   );
 
   const activeFilters = $derived([
+    ...[...filters.statuses].map((status) => ({
+      key: `status-${status}`,
+      label: statusFilterLabel(status),
+      remove: () => collectionService.toggleStatus(status)
+    })),
     ...[...filters.scales].map((scale) => ({
       key: `scale-${scale}`,
       label: availableScales.find((s) => s.id === scale)?.display ?? scale,
@@ -295,7 +305,10 @@
             <FilterMenu {group} />
           {/each}
           {#if hasActiveFilters}
-            <Button variant="ghost" onclick={handleClear}>{m.controlpanel_clear_all()}</Button>
+            <Button variant="ghost" onclick={handleClear}>
+              <Eraser aria-hidden="true" />
+              {m.controlpanel_clear_all()}
+            </Button>
           {/if}
         </div>
       </div>
@@ -338,9 +351,9 @@
       {/if}
     {/if}
 
-    {#if isLoading && rawItems.length === 0}
+    {#if isLoading && visibleItems.length === 0}
       {@render LoadingSkeleton()}
-    {:else if rawItems.length === 0}
+    {:else if visibleItems.length === 0}
       {@render CollectionEmptyState()}
     {:else if filteredItems.length === 0}
       {@render NoResults()}
