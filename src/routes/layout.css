@@ -2,54 +2,16 @@
 
 @import 'tw-animate-css';
 
+@import '../lib/themes/steampunk-dark.css';
 @import '../lib/themes/steampunk-light.css';
 
 @plugin '@tailwindcss/typography';
 
 :root {
+  /* Theme-independent tokens only: colours live in lib/themes/steampunk-{dark,light}.css */
   --radius: 0.625rem;
   --page-content-max-width: 88rem;
-
-  /* Layout structure colors — theme-switchable */
-  --layout-bg: color-mix(in srgb, #0d0d0d, hsl(30 50% 50%) 5%);
-  --layout-surface: #050505;
-  --layout-border: #1f1f1f;
-  --layout-header-radius: 32px;
-
-  /* Background & Surface (Zinc-based Dark) */
-  --background: hsl(240 10% 3.9%); /* zinc-950 */
-  --foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  --card: hsl(240 10% 7%); /* zinc-900 */
-  --card-foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  --popover: hsl(240 10% 7%); /* zinc-900 */
-  --popover-foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  /* Primary - Copper/Brass accent */
-  --primary: hsl(30 50% 50%); /* Copper tone */
-  --primary-foreground: hsl(240 10% 3.9%); /* zinc-950 */
-
-  /* Secondary */
-  --secondary: hsl(240 5.9% 15%); /* zinc-800 */
-  --secondary-foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  /* Muted */
-  --muted: hsl(240 5.9% 15%); /* zinc-800 */
-  --muted-foreground: hsl(240 5% 64.9%); /* zinc-400 */
-
-  /* Accent */
-  --accent: hsl(240 5.9% 15%); /* zinc-800 */
-  --accent-foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  /* Destructive */
-  --destructive: hsl(0 62.8% 30.6%); /* red-800 */
-  --destructive-foreground: hsl(0 0% 98%); /* zinc-50 */
-
-  /* Border & Input */
-  --border: hsl(240 5.9% 20%); /* zinc-700 */
-  --input: hsl(240 5.9% 20%); /* zinc-700 */
-  --ring: hsl(30 50% 50%); /* Matches primary */
+  --shell-radius: 1.75rem;
 
   /* Chart colors (optional, for layerchart) */
   --chart-1: hsl(30 50% 50%);
@@ -57,27 +19,6 @@
   --chart-3: hsl(20 40% 40%);
   --chart-4: hsl(35 55% 55%);
   --chart-5: hsl(30 35% 35%);
-
-  /* Sidebar (High-Contrast Darker) */
-  --sidebar: color-mix(
-    in srgb,
-    hsl(240 10% 2%),
-    hsl(30 50% 50%) 5%
-  ); /* Darker than background with copper tint */
-  --sidebar-foreground: hsl(0 0% 90%); /* Slightly dimmed */
-  --sidebar-primary: hsl(30 50% 50%); /* Copper accent */
-  --sidebar-primary-foreground: hsl(240 10% 2%);
-  --sidebar-accent: hsl(240 5.9% 12%); /* Hover state */
-  --sidebar-accent-foreground: hsl(0 0% 98%);
-  --sidebar-border: hsl(240 5.9% 15%); /* Subtle border */
-  --sidebar-ring: hsl(30 50% 50%);
-  --sidebar-name-shadow: rgba(0, 0, 0, 0.8);
-
-  /* Brass & Copper base fallbacks — overridden per theme */
-  --color-brass-600: #b8860b;
-  --color-brass-700: #8b6508;
-  --color-copper-600: #cd7f32;
-  --color-copper-700: #a86428;
 }
 
 @theme inline {
@@ -114,6 +55,7 @@
   --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -162,6 +104,41 @@
 }
 
 @layer components {
+  /*
+   * The page area sits in a well below the raised sidebar + header shell.
+   * The shadow is painted over the page, so scrolled content passes under the shell,
+   * and stays below the z-30 bottom bar and the z-40 drawer backdrops.
+   */
+  .shell-well {
+    background-color: var(--background);
+  }
+
+  .shell-well::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    border-top: 1px solid var(--shell-edge);
+    box-shadow:
+      inset 0 3px 3px -3px var(--shell-shadow-contact),
+      inset 0 18px 18px -18px var(--shell-shadow-ambient);
+  }
+
+  @media (width >= 64rem) {
+    .shell-well,
+    .shell-well::after {
+      border-top-left-radius: var(--shell-radius);
+    }
+
+    .shell-well::after {
+      border-left: 1px solid var(--shell-edge);
+      box-shadow:
+        inset 2px 2px 4px -1px var(--shell-shadow-contact),
+        inset 14px 14px 24px -14px var(--shell-shadow-ambient);
+    }
+  }
+
   .page-content-constrained {
     width: min(100%, var(--page-content-max-width));
     margin-inline: auto;

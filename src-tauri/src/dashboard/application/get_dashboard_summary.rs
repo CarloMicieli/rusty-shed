@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::dashboard::domain::{DashboardSummary, DashboardUowExt, QueryParams};
 
@@ -10,7 +11,7 @@ impl GetDashboardSummary {
     /// # Arguments
     /// * `unit_of_work` - The unit of work managing the database transaction.
     /// * `number_of_recent_items` - The number of recent items to include in the summary.
-    /// * `number_of_depot_entries` - The number of depot entries to include in
+    /// * `lang` - The language of the model descriptions.
     ///
     /// # Returns
     /// - `Ok(DashboardSummary)` dashboard summary on success.
@@ -22,6 +23,7 @@ impl GetDashboardSummary {
     pub async fn execute<U>(
         unit_of_work: &mut U,
         number_of_recent_items: u8,
+        lang: Language,
         models_dir: std::path::PathBuf,
     ) -> Result<DashboardSummary, DomainError>
     where
@@ -29,6 +31,7 @@ impl GetDashboardSummary {
     {
         let params = QueryParams {
             number_of_recent_items,
+            lang,
             models_dir,
         };
 
@@ -87,9 +90,14 @@ mod tests {
             .returning(move |_| Ok(summary.clone()));
 
         let mut uow = FakeDashboardUow::new(mock);
-        let result = GetDashboardSummary::execute(&mut uow, 5, std::path::PathBuf::from("/tmp"))
-            .await
-            .expect("should return dashboard summary");
+        let result = GetDashboardSummary::execute(
+            &mut uow,
+            5,
+            Language::English,
+            std::path::PathBuf::from("/tmp"),
+        )
+        .await
+        .expect("should return dashboard summary");
 
         assert_eq!(result.totals.collection_items, 0);
         assert!(result.recent_items.is_empty());
@@ -102,12 +110,16 @@ mod tests {
 
         let mut mock = MockDashboardRepository::new();
         mock.expect_find_summary()
-            .withf(move |p| p.number_of_recent_items == 10 && p.models_dir == models_dir_clone)
+            .withf(move |p| {
+                p.number_of_recent_items == 10
+                    && p.lang == Language::German
+                    && p.models_dir == models_dir_clone
+            })
             .times(1)
             .returning(|_| Ok(empty_summary()));
 
         let mut uow = FakeDashboardUow::new(mock);
-        GetDashboardSummary::execute(&mut uow, 10, models_dir)
+        GetDashboardSummary::execute(&mut uow, 10, Language::German, models_dir)
             .await
             .expect("should succeed");
     }
@@ -120,9 +132,14 @@ mod tests {
             .returning(|_| Err(DomainError::infrastructure("db error".to_string())));
 
         let mut uow = FakeDashboardUow::new(mock);
-        let err = GetDashboardSummary::execute(&mut uow, 5, std::path::PathBuf::from("/tmp"))
-            .await
-            .expect_err("repository error should propagate");
+        let err = GetDashboardSummary::execute(
+            &mut uow,
+            5,
+            Language::English,
+            std::path::PathBuf::from("/tmp"),
+        )
+        .await
+        .expect_err("repository error should propagate");
 
         assert!(
             matches!(err, DomainError::Infrastructure { .. }),

@@ -45,7 +45,8 @@
   const groups = $derived(groupWishlistItems(items));
   const otherTargets = $derived(wishlists.filter((w) => w.id !== activeWishlistId));
 
-  const viewMode = $derived<'grid' | 'table'>(
+  // The URL only gives the initial view: `replaceState` doesn't update `$page.url`
+  let viewMode = $state<'grid' | 'table'>(
     $page.url.searchParams.get('view') === 'table' ? 'table' : 'grid'
   );
 
@@ -132,6 +133,7 @@
 
   function setViewMode(mode: 'grid' | 'table') {
     if (viewMode === mode) return;
+    viewMode = mode;
     const url = new URL($page.url);
     url.searchParams.set('view', mode);
     replaceState(resolve(`/wishlists?${url.searchParams.toString()}`), $page.state);

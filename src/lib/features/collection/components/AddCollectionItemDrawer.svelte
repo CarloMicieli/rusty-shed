@@ -13,6 +13,7 @@
   } from '$lib/features/collection/types/AddModelFormTypes';
   import {
     catalogueExtrasFor,
+    descriptionTexts,
     emptyRollingStock,
     toFormFields,
     toRollingStockInput
@@ -198,13 +199,13 @@
       railwayModel: {
         manufacturerId: formState.manufacturerId!,
         productCode: formState.productCode,
-        description: formState.description,
+        description: descriptionTexts(formState),
         category: formState.category!,
         scale: formState.scale!,
         epoch: formState.epoch!,
         powerMethod: formState.powerMethod!,
         rollingStocks: formState.rollingStocks.map(toRollingStockInput),
-        details: catalogue?.details ?? null,
+        details: catalogue?.details,
         deliveryDate: catalogue?.deliveryDate ?? null,
         availabilityStatus: catalogue?.availabilityStatus ?? null
       },

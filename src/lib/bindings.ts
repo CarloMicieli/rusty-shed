@@ -63,8 +63,8 @@ export const commands = {
 	updateRollingStockSpecifications: (args: UpdateRollingStockSpecificationsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_specifications", { args }, options),
 	/** Tauri command to retrieve all translations for a railway model. */
 	getRailwayModelTranslations: (railwayModelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelTranslations_Serialize | null>("get_railway_model_translations", { railwayModelId }, options),
-	/** Tauri command to upsert a language translation for a railway model. */
-	upsertRailwayModelTranslation: (args: UpsertRailwayModelTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_railway_model_translation", { args }, options),
+	/** Tauri command to replace the texts of a railway model in every language. */
+	updateRailwayModelTexts: (args: UpdateRailwayModelTextsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_texts", { args }, options),
 	/** Tauri command to search railway models. */
 	searchRailwayModels: (args: SearchRailwayModelsArgs, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId[]>("search_railway_models", { args }, options),
 	/** Tauri command to add a rolling stock variant to a railway model. */
@@ -175,7 +175,7 @@ export const commands = {
 	 */
 	getDepot: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DepotView_Serialize>("get_depot", { lang }, options),
 	/** Tauri command to retrieve the dashboard summary. */
-	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria }, options),
+	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria, lang }, options),
 	/** Tauri command to retrieve all wishlists. */
 	getWishlists: (options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize[]>("get_wishlists", undefined, options),
 	/** Tauri command to get a wishlist by its ID. */
@@ -547,7 +547,7 @@ export const commands = {
 	/** A command handler to remove the decoder of a digital rolling stock. */
 	removeDecoder: (args: RemoveDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_decoder", { args }, options),
 	/** A command handler to retrieve all digital rolling stocks. */
-	getDigitalRollingStocks: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalRollingStockView_Serialize[]>("get_digital_rolling_stocks", undefined, options),
+	getDigitalRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DigitalRollingStockView_Serialize[]>("get_digital_rolling_stocks", { lang }, options),
 	/** A command handler to get the digital rolling stock summary. */
 	getDigitalSummary: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalSummary>("get_digital_summary", undefined, options),
 	/** A command handler to get all available decoders. */
@@ -555,7 +555,7 @@ export const commands = {
 	/** A command handler to check if a DCC address is a duplicate. */
 	checkDccAddressDuplicate: (args: CheckDccAddressDuplicateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CheckDuplicateAddressResult_Serialize>("check_dcc_address_duplicate", { args }, options),
 	/** A command handler to get all installable rolling stocks. */
-	getInstallableRollingStocks: (options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", undefined, options),
+	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
 	/**
 	 * Get a preview of what will be included in the export.
 	 *
@@ -1634,7 +1634,9 @@ export type CatalogueModelView_Deserialize = {
 	productCode: string,
 	/**  In the language of the application, when the catalogue has it. */
 	description: string,
-	details?: string | null,
+	/**  The description in every language the catalogue has it in. */
+	descriptions: LocalizedText_Deserialize,
+	details: LocalizedText_Deserialize,
 	scale: Scale,
 	epoch: string,
 	category: Category,
@@ -1650,7 +1652,9 @@ export type CatalogueModelView_Serialize = {
 	productCode: string,
 	/**  In the language of the application, when the catalogue has it. */
 	description: string,
-	details: string | null,
+	/**  The description in every language the catalogue has it in. */
+	descriptions: LocalizedText_Serialize,
+	details: LocalizedText_Serialize,
 	scale: Scale,
 	epoch: string,
 	category: Category,
@@ -2482,10 +2486,10 @@ export type CreateRailwayModelArgs_Deserialize = {
 	manufacturerId: string,
 	/**  Product code of the railway model (1–20 characters). */
 	productCode: string,
-	/**  Description of the railway model (1–500 characters). */
-	description: string,
+	/**  Description of the railway model, in at least one language (at most 500 characters each). */
+	description: LocalizedText_Deserialize,
 	/**  Additional details about the railway model. */
-	details?: string | null,
+	details?: LocalizedText_Deserialize,
 	/**  Power method of the railway model (AC / DC / TRIX_EXPRESS). */
 	powerMethod: string,
 	/**  Scale of the railway model (H0 / N / Z / etc.). */
@@ -2508,10 +2512,10 @@ export type CreateRailwayModelArgs_Serialize = {
 	manufacturerId: string,
 	/**  Product code of the railway model (1–20 characters). */
 	productCode: string,
-	/**  Description of the railway model (1–500 characters). */
-	description: string,
+	/**  Description of the railway model, in at least one language (at most 500 characters each). */
+	description: LocalizedText_Serialize,
 	/**  Additional details about the railway model. */
-	details: string | null,
+	details: LocalizedText_Serialize,
 	/**  Power method of the railway model (AC / DC / TRIX_EXPRESS). */
 	powerMethod: string,
 	/**  Scale of the railway model (H0 / N / Z / etc.). */
@@ -5638,45 +5642,21 @@ export type RailwayModelTextField =
 /**  The `details` field (optional; an empty string is stored as `NULL`). */
 "Details";
 
-/**  A single language entry with optional description and details. */
-export type RailwayModelTranslationEntry = RailwayModelTranslationEntry_Serialize | RailwayModelTranslationEntry_Deserialize;
-
-/**  A single language entry with optional description and details. */
-export type RailwayModelTranslationEntry_Deserialize = {
-	description?: string | null,
-	details?: string | null,
-};
-
-/**  A single language entry with optional description and details. */
-export type RailwayModelTranslationEntry_Serialize = {
-	description: string | null,
-	details: string | null,
-};
-
-/**
- *  All stored translations for a single railway model.
- *  Used by the edit form to pre-populate language-specific input fields.
- */
+/**  The texts of a railway model in every language, to edit them. */
 export type RailwayModelTranslations = RailwayModelTranslations_Serialize | RailwayModelTranslations_Deserialize;
 
-/**
- *  All stored translations for a single railway model.
- *  Used by the edit form to pre-populate language-specific input fields.
- */
+/**  The texts of a railway model in every language, to edit them. */
 export type RailwayModelTranslations_Deserialize = {
-	railway_model_id: RailwayModelId,
-	en?: RailwayModelTranslationEntry_Deserialize | null,
-	it?: RailwayModelTranslationEntry_Deserialize | null,
+	railwayModelId: RailwayModelId,
+	description: LocalizedText_Deserialize,
+	details: LocalizedText_Deserialize,
 };
 
-/**
- *  All stored translations for a single railway model.
- *  Used by the edit form to pre-populate language-specific input fields.
- */
+/**  The texts of a railway model in every language, to edit them. */
 export type RailwayModelTranslations_Serialize = {
-	railway_model_id: RailwayModelId,
-	en: RailwayModelTranslationEntry_Serialize | null,
-	it: RailwayModelTranslationEntry_Serialize | null,
+	railwayModelId: RailwayModelId,
+	description: LocalizedText_Serialize,
+	details: LocalizedText_Serialize,
 };
 
 /**  A UI-focused view of a railway model used by the frontend. */
@@ -5782,6 +5762,8 @@ export type RecordAcquisitionArgs_Deserialize = {
 	sellerId?: string | null,
 	/**  Purchase date as YYYY-MM-DD string. */
 	purchaseDate: string,
+	/**  The language the descriptions are written in. */
+	lang: Language,
 	/**  At least one item required. */
 	items: AcquisitionItemArgs[],
 };
@@ -5792,6 +5774,8 @@ export type RecordAcquisitionArgs_Serialize = {
 	sellerId: string | null,
 	/**  Purchase date as YYYY-MM-DD string. */
 	purchaseDate: string,
+	/**  The language the descriptions are written in. */
+	lang: Language,
 	/**  At least one item required. */
 	items: AcquisitionItemArgs[],
 };
@@ -6726,14 +6710,14 @@ export type SimplifiedRailwayModelArgs = SimplifiedRailwayModelArgs_Serialize | 
 export type SimplifiedRailwayModelArgs_Deserialize = {
 	manufacturerId: string,
 	productCode: string,
-	description: string,
+	description: LocalizedText_Deserialize,
 	category: string,
 	scale: string,
 	epoch: string,
 	powerMethod: string,
 	rollingStocks: RollingStockInput_Deserialize[],
 	/**  Additional details, when known. */
-	details?: string | null,
+	details?: LocalizedText_Deserialize,
 	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
 	deliveryDate?: string | null,
 	availabilityStatus?: AvailabilityStatus | null,
@@ -6747,14 +6731,14 @@ export type SimplifiedRailwayModelArgs_Deserialize = {
 export type SimplifiedRailwayModelArgs_Serialize = {
 	manufacturerId: string,
 	productCode: string,
-	description: string,
+	description: LocalizedText_Serialize,
 	category: string,
 	scale: string,
 	epoch: string,
 	powerMethod: string,
 	rollingStocks: RollingStockInput_Serialize[],
 	/**  Additional details, when known. */
-	details: string | null,
+	details: LocalizedText_Serialize,
 	/**  Delivery date (`YYYY`, `YYYY/MM` or `YYYY/Qn`), when known. */
 	deliveryDate: string | null,
 	availabilityStatus: AvailabilityStatus | null,
@@ -7400,6 +7384,29 @@ export type UpdateRailwayModelTextArgs = {
 	lang: Language,
 };
 
+/**  Arguments for replacing the texts of a railway model in every language. */
+export type UpdateRailwayModelTextsArgs = UpdateRailwayModelTextsArgs_Serialize | UpdateRailwayModelTextsArgs_Deserialize;
+
+/**  Arguments for replacing the texts of a railway model in every language. */
+export type UpdateRailwayModelTextsArgs_Deserialize = {
+	/**  The railway model to update. */
+	railwayModelId: RailwayModelId,
+	/**  The description, in at least one language. */
+	description: LocalizedText_Deserialize,
+	/**  The details; the languages left blank are removed. */
+	details: LocalizedText_Deserialize,
+};
+
+/**  Arguments for replacing the texts of a railway model in every language. */
+export type UpdateRailwayModelTextsArgs_Serialize = {
+	/**  The railway model to update. */
+	railwayModelId: RailwayModelId,
+	/**  The description, in at least one language. */
+	description: LocalizedText_Serialize,
+	/**  The details; the languages left blank are removed. */
+	details: LocalizedText_Serialize,
+};
+
 /**
  *  Arguments for updating the control type, DCC interface, and length of a single rolling stock
  *  unit. Only these three fields are updated; all other technical specifications remain unchanged.
@@ -7841,33 +7848,6 @@ export type UploadProductImageBytesArgs = {
 	owner: ProductImageOwner,
 	fileName: string,
 	fileData: number[],
-};
-
-/**  Arguments for creating or replacing a translation for one language on a railway model. */
-export type UpsertRailwayModelTranslationArgs = UpsertRailwayModelTranslationArgs_Serialize | UpsertRailwayModelTranslationArgs_Deserialize;
-
-/**  Arguments for creating or replacing a translation for one language on a railway model. */
-export type UpsertRailwayModelTranslationArgs_Deserialize = {
-	/**  The railway model to update. */
-	railwayModelId: RailwayModelId,
-	/**  Language code. */
-	lang: Language,
-	/**  Description text. Required non-empty for "en"; optional for "it". */
-	description?: string | null,
-	/**  Details text. Optional for all languages. */
-	details?: string | null,
-};
-
-/**  Arguments for creating or replacing a translation for one language on a railway model. */
-export type UpsertRailwayModelTranslationArgs_Serialize = {
-	/**  The railway model to update. */
-	railwayModelId: RailwayModelId,
-	/**  Language code. */
-	lang: Language,
-	/**  Description text. Required non-empty for "en"; optional for "it". */
-	description: string | null,
-	/**  Details text. Optional for all languages. */
-	details: string | null,
 };
 
 /**  Command argument to upsert one track product translation. */

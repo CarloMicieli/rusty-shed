@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { catalogueDetails, catalogueModel } from '../../../collection/catalogue-fixture';
 import { e656 } from '../prototypes/fixtures';
 import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
-import { catalogueExtrasFor, toFormFields } from '$lib/features/collection/utils/catalogueMapper';
+import {
+  catalogueExtrasFor,
+  descriptionTexts,
+  toFormFields
+} from '$lib/features/collection/utils/catalogueMapper';
 import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
 import * as m from '$lib/paraglide/messages.js';
 import { addCollectionSchema, rollingStockEntrySchema } from '$lib/schemas/collection-form';
@@ -66,6 +70,34 @@ describe('catalogueExtrasFor', () => {
     expect(catalogueExtrasFor(formOf({ productCode: '1681' }))).toBeNull();
     expect(catalogueExtrasFor(formOf({ manufacturerId: 'trn:manufacturer:roco' }))).toBeNull();
     expect(catalogueExtrasFor(formOf({ catalogue: null }))).toBeNull();
+  });
+});
+
+describe('descriptionTexts', () => {
+  it('keeps every text of the catalogue in its own language', () => {
+    expect(descriptionTexts(formOf())).toEqual(catalogueModel.descriptions);
+  });
+
+  it('saves an edited description in the language in use only', () => {
+    expect(descriptionTexts(formOf({ description: ' Two railcars ' }))).toEqual({
+      ...catalogueModel.descriptions,
+      en: 'Two railcars'
+    });
+  });
+
+  it('leaves out the texts in other languages that are too long to be saved', () => {
+    const form = formOf({ description: 'Short' });
+    form.catalogue!.descriptions = { ...catalogueModel.descriptions, it: 'x'.repeat(501) };
+    expect(descriptionTexts(form)).toEqual({ en: 'Short', it: null, de: null, fr: null });
+  });
+
+  it('ignores the catalogue when the form is about another model', () => {
+    expect(descriptionTexts(formOf({ productCode: '1681', description: 'Other' }))).toEqual({
+      en: 'Other',
+      it: null,
+      de: null,
+      fr: null
+    });
   });
 });
 

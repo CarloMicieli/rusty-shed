@@ -102,6 +102,7 @@ describe('toRecordAcquisitionArgs', () => {
     const args = toRecordAcquisitionArgs(makeForm(), 'EUR');
     expect(args.sellerId).toBe('seller-1');
     expect(args.purchaseDate).toBe('2026-01-15');
+    expect(args.lang).toBe('en');
   });
 
   it('converts cents integer to BigInt without multiplying again', () => {

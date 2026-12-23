@@ -22,11 +22,11 @@ mod update_manufacturer;
 mod update_railway_model_classification;
 mod update_railway_model_delivery_date;
 mod update_railway_model_text;
+mod update_railway_model_texts;
 mod update_rolling_stock_dcc;
 mod update_rolling_stock_identification;
 mod update_rolling_stock_prototype;
 mod update_rolling_stock_specifications;
-mod upsert_railway_model_translation;
 
 #[cfg(test)]
 mod testing;
@@ -60,6 +60,7 @@ pub use update_railway_model_delivery_date::UpdateRailwayModelDeliveryDate;
 pub use update_railway_model_delivery_date::UpdateRailwayModelDeliveryDateInput;
 pub use update_railway_model_text::UpdateRailwayModelText;
 pub use update_railway_model_text::{RailwayModelTextField, UpdateRailwayModelTextInput};
+pub use update_railway_model_texts::{UpdateRailwayModelTexts, UpdateRailwayModelTextsInput};
 pub use update_rolling_stock_dcc::UpdateRollingStockDcc;
 pub use update_rolling_stock_dcc::UpdateRollingStockDccInput;
 pub use update_rolling_stock_identification::UpdateRollingStockIdentification;
@@ -69,6 +70,3 @@ pub use update_rolling_stock_prototype::{
 };
 pub use update_rolling_stock_specifications::UpdateRollingStockSpecifications;
 pub use update_rolling_stock_specifications::UpdateRollingStockSpecificationsInput;
-pub use upsert_railway_model_translation::{
-    UpsertRailwayModelTranslation, UpsertRailwayModelTranslationInput,
-};

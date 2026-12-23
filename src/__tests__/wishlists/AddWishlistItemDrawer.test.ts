@@ -262,7 +262,7 @@ describe('AddWishlistItemDrawer', () => {
         railwayModel: expect.objectContaining({
           manufacturerId: 'man-1',
           productCode: 'PC-123',
-          description: 'Freight Wagon'
+          description: { en: 'Freight Wagon' }
         }),
         desiredPriceAmount: 199.99,
         desiredPriceCurrency: 'EUR'

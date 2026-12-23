@@ -13,7 +13,7 @@ use crate::catalog::domain::railway_model::{
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::infrastructure::catalogue::HttpCatalogueSource;
-use crate::core::domain::Language;
+use crate::core::domain::{Language, LocalizedText};
 use crate::settings::application::get_settings::get_settings;
 use crate::settings::infrastructure::TauriSettingsAdapter;
 use crate::state::AppState;
@@ -36,7 +36,9 @@ pub struct CatalogueModelView {
     pub product_code: String,
     /// In the language of the application, when the catalogue has it.
     pub description: String,
-    pub details: Option<String>,
+    /// The description in every language the catalogue has it in.
+    pub descriptions: LocalizedText,
+    pub details: LocalizedText,
     pub scale: Scale,
     pub epoch: String,
     pub category: Category,
@@ -69,9 +71,8 @@ impl CatalogueModelView {
             manufacturer_id: model.manufacturer_id,
             product_code: model.product_code.to_string(),
             description: model.description.in_language(language).to_string(),
-            details: model
-                .details
-                .map(|details| details.in_language(language).to_string()),
+            descriptions: model.description.into(),
+            details: model.details.map(Into::into).unwrap_or_default(),
             scale: model.scale,
             epoch: model.epoch.0,
             category: model.category,

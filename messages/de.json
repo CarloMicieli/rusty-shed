@@ -1112,7 +1112,6 @@
   "purchase_dialog_error_future_date_forbidden": "Das Kaufdatum darf nicht in der Zukunft liegen",
   "purchase_dialog_error_save_failed": "Kauf konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "purchase_dialog_success": "Kauf erfasst",
-  "railway_model_content_in_english_fallback": "(EN)",
   "translation_section_english": "Englisch",
   "translation_section_italian": "Italienisch",
   "translation_section_description": "Beschreibung",
@@ -1205,7 +1204,6 @@
   "railway_model_digital_features_label": "Digitalfunktionen",
   "railway_model_sound_equipped_title": "Mit Sound",
   "railway_model_dcc_equipped_title": "Mit DCC",
-  "railway_model_fallback_en_title": "Inhalt auf Englisch angezeigt (Ersatz)",
   "acquisition_drawer_title": "Neue Anschaffung",
   "acquisition_drawer_subtitle": "Einen Kauf erfassen",
   "acquisition_seller_label": "Verkäufer",
@@ -1783,5 +1781,11 @@
   "language_name_fr": "Französisch",
   "import_record_liveries": "Lackierungen",
   "import_error_unsupported_version": "Dieses Archiv wurde mit einer älteren Version der App erstellt und kann nicht importiert werden. Exportiere es mit der aktuellen Version neu.",
-  "prototypes_action_edit": "Bearbeiten"
+  "prototypes_action_edit": "Bearbeiten",
+  "model_texts_shown_in": "Angezeigt auf {language}",
+  "model_texts_all_languages": "Alle Sprachen ({count})",
+  "model_texts_title": "Texte in allen Sprachen",
+  "model_texts_validation_description": "Geben Sie eine Beschreibung in mindestens einer Sprache ein",
+  "model_texts_error_load": "Die Texte konnten nicht geladen werden",
+  "model_texts_error_save": "Die Texte konnten nicht gespeichert werden"
 }

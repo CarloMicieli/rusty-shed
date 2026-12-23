@@ -56,7 +56,7 @@
             <div class="border-t border-sidebar-border"></div>
           {/if}
         {:else}
-          <p id="nav-group-{group.id}" class="mb-1 px-4 text-xs text-muted-foreground">
+          <p id="nav-group-{group.id}" class="mb-1 px-4 text-xs text-sidebar-muted-foreground">
             {group.label()}
           </p>
         {/if}
@@ -97,7 +97,7 @@
       <!-- Toggle button -->
       <button
         onclick={onToggle}
-        class="flex min-h-10 w-full items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground {collapsed
+        class="flex min-h-10 w-full items-center rounded-lg p-2 text-sidebar-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground {collapsed
           ? 'justify-center'
           : 'justify-end px-4'}"
         aria-label={collapsed ? m.app_sidebar_expand() : m.app_sidebar_collapse()}
@@ -150,7 +150,9 @@
       </div>
 
       {#if !collapsed}
-        <div class="px-4 py-2 text-center text-xs tracking-widest text-muted-foreground uppercase">
+        <div
+          class="px-4 py-2 text-center text-xs tracking-widest text-sidebar-muted-foreground uppercase"
+        >
           {m.app_version_prefix()}
           {appState.version || '—'}
         </div>

@@ -12,6 +12,7 @@ vi.mock('$lib/toaster', () => ({
 
 import { createDashboardState } from '$lib/features/dashboard/DashboardState.svelte';
 import { invoke } from '@tauri-apps/api/core';
+import { overwriteGetLocale } from '$lib/paraglide/runtime.js';
 
 const mockInvoke = vi.mocked(invoke);
 const tauriMock = {
@@ -42,6 +43,25 @@ describe('DashboardState', () => {
     dashboardService = createDashboardState();
     tauriMock.reset();
     vi.clearAllMocks();
+  });
+
+  it('asks for the language in use, and is out of date once it changes', async () => {
+    tauriMock.mockCommand('get_dashboard_summary', { totals: {}, recentItems: [] });
+    expect(dashboardService.isCurrent).toBe(false);
+
+    await dashboardService.load();
+    expect(mockInvoke).toHaveBeenCalledWith('get_dashboard_summary', {
+      criteria: null,
+      lang: 'en'
+    });
+    expect(dashboardService.isCurrent).toBe(true);
+
+    overwriteGetLocale(() => 'it');
+    try {
+      expect(dashboardService.isCurrent).toBe(false);
+    } finally {
+      overwriteGetLocale(() => 'en');
+    }
   });
 
   it('should load summary', async () => {

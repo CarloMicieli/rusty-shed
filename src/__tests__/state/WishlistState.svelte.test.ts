@@ -425,7 +425,7 @@ describe('WishlistState', () => {
         railwayModel: {
           manufacturerId: 'm-1',
           productCode: 'P1',
-          description: 'Model',
+          description: { en: 'Model' },
           category: 'LOCOMOTIVE',
           scale: 'H0',
           epoch: 'IV',
@@ -453,7 +453,7 @@ describe('WishlistState', () => {
         railwayModel: {
           manufacturerId: 'm-1',
           productCode: 'P1',
-          description: 'Model',
+          description: { en: 'Model' },
           category: 'LOCOMOTIVE',
           scale: 'H0',
           epoch: 'IV',

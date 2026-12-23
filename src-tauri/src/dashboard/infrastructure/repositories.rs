@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::dashboard::domain::{
@@ -75,6 +76,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
     async fn find_recent_item(
         &mut self,
         number_of_items: u8,
+        lang: Language,
     ) -> Result<Vec<DashboardRecentItemRow>, DomainError> {
         let sql = r#"
             SELECT DISTINCT
@@ -87,7 +89,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
             LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?2, language_code <> 'en', language_code
                     LIMIT 1
                 )
             JOIN collection_items ci ON ci.railway_model_id = rm.id
@@ -98,6 +100,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
 
         let rows = sqlx::query_as::<_, DashboardRecentItemRow>(sql)
             .bind(number_of_items)
+            .bind(lang.to_string())
             .fetch_all(&mut *self.executor)
             .await?;
 
@@ -115,6 +118,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
     async fn fetch_purchase_groups(
         &mut self,
         models_dir: &Path,
+        lang: Language,
     ) -> Result<Vec<(PurchaseGroupRow, Vec<ModelCardRow>)>, DomainError> {
         // First, get the top 3 purchase groups
         let groups_sql = r#"
@@ -165,7 +169,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?3, language_code <> 'en', language_code
                     LIMIT 1
                 )
                 WHERE pi.purchase_date = ?1
@@ -181,6 +185,7 @@ impl<'conn> SqliteDashboardRepository<'conn> {
             let mut models = sqlx::query_as::<_, ModelCardRow>(models_sql)
                 .bind(&group.purchase_date)
                 .bind(&group.seller_id)
+                .bind(lang.to_string())
                 .fetch_all(&mut *self.executor)
                 .await?;
 
@@ -231,14 +236,14 @@ impl<'conn> DashboardRepository for SqliteDashboardRepository<'conn> {
         let totals = self.find_dashboard_totals().await?.try_into()?;
 
         let recent_items: Vec<DashboardRecentItem> = self
-            .find_recent_item(params.number_of_recent_items)
+            .find_recent_item(params.number_of_recent_items, params.lang)
             .await?
             .into_iter()
             .map(|row| row.try_into())
             .collect::<Result<Vec<DashboardRecentItem>, DomainError>>()?;
 
         let purchase_groups: Vec<crate::dashboard::domain::PurchaseGroup> = self
-            .fetch_purchase_groups(&params.models_dir)
+            .fetch_purchase_groups(&params.models_dir, params.lang)
             .await?
             .into_iter()
             .map(Into::into)
@@ -278,6 +283,7 @@ mod tests {
         let mut repo = SqliteDashboardRepository::new(&mut conn);
         let params = QueryParams {
             number_of_recent_items: 1,
+            lang: Language::English,
             models_dir: std::path::PathBuf::from("/tmp"),
         };
 
@@ -306,6 +312,7 @@ mod tests {
         let mut repo = SqliteDashboardRepository::new(&mut conn);
         let params = QueryParams {
             number_of_recent_items: 1,
+            lang: Language::English,
             models_dir: std::path::PathBuf::from("/tmp"),
         };
 
@@ -395,6 +402,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
@@ -439,6 +447,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
@@ -469,6 +478,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
@@ -524,6 +534,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
@@ -589,6 +600,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
@@ -614,6 +626,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: temp_dir.path().to_path_buf(),
             })
             .await
@@ -626,6 +639,42 @@ mod tests {
                 .flat_map(|group| &group.model_cards)
                 .all(|card| card.thumbnail_path.is_none())
         );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dashboard.sql")
+    )]
+    async fn descriptions_are_in_the_given_language_when_they_have_it(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
+             VALUES ('trn:railway-model:acme:60100', 'it', 'Tartaruga')",
+        )
+        .execute(&pool)
+        .await
+        .expect("add Italian translation");
+
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDashboardRepository::new(&mut conn);
+        for (lang, is_italian) in [(Language::Italian, true), (Language::French, false)] {
+            let summary = repo
+                .find_summary(QueryParams {
+                    number_of_recent_items: 10,
+                    lang,
+                    models_dir: std::path::PathBuf::from("/tmp"),
+                })
+                .await
+                .expect("retrieve dashboard summary");
+
+            let card = summary
+                .purchase_groups
+                .iter()
+                .flat_map(|group| &group.model_cards)
+                .find(|card| card.product_code == "60100")
+                .expect("card");
+            assert_eq!(card.description == "Tartaruga", is_italian);
+            assert!(!card.description.is_empty());
+        }
     }
 
     #[sqlx::test(
@@ -647,6 +696,7 @@ mod tests {
         let summary = repo
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
+                lang: Language::English,
                 models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await

@@ -112,7 +112,8 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     expect(railwayModel).toMatchObject({
       manufacturerId: 'trn:manufacturer:acme',
       productCode: '1680',
-      details: 'Edizione limitata',
+      description: catalogueModel.descriptions,
+      details: catalogueModel.details,
       deliveryDate: '2019/05',
       availabilityStatus: 'DISCONTINUED'
     });

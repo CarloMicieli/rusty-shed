@@ -250,7 +250,7 @@ describe('AddCollectionItemDrawer', () => {
         railwayModel: expect.objectContaining({
           manufacturerId: 'mfg-1',
           productCode: 'HR2906',
-          description: 'Electric Locomotive',
+          description: { en: 'Electric Locomotive', it: null, de: null, fr: null },
           category: 'LOCOMOTIVE',
           scale: 'H0',
           epoch: 'IV',

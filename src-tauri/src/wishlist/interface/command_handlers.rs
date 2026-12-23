@@ -417,6 +417,7 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
+    use crate::core::domain::{Language, LocalizedText};
     use anyhow::Result;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
@@ -706,7 +707,10 @@ mod tests {
             railway_model: SimplifiedRailwayModelArgs {
                 manufacturer_id: "trn:manufacturer:acme".to_string(),
                 product_code: "WL-NEW-100".to_string(),
-                description: "Wishlist model from handler test".to_string(),
+                description: LocalizedText::in_language(
+                    Language::Italian,
+                    "Wishlist model from handler test",
+                ),
                 category: "LOCOMOTIVES".to_string(),
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
@@ -716,7 +720,7 @@ mod tests {
                     rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                     ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.900")
                 }],
-                details: None,
+                details: LocalizedText::default(),
                 delivery_date: None,
                 availability_status: None,
             },

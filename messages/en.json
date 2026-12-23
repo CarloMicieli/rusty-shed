@@ -1134,7 +1134,6 @@
   "purchase_dialog_error_future_date_forbidden": "Purchase date cannot be in the future",
   "purchase_dialog_error_save_failed": "Failed to save purchase. Please try again.",
   "purchase_dialog_success": "Purchase recorded",
-  "railway_model_content_in_english_fallback": "(EN)",
   "translation_section_english": "English",
   "translation_section_italian": "Italian",
   "translation_section_description": "Description",
@@ -1227,7 +1226,6 @@
   "railway_model_digital_features_label": "Digital features",
   "railway_model_sound_equipped_title": "Sound equipped",
   "railway_model_dcc_equipped_title": "DCC equipped",
-  "railway_model_fallback_en_title": "Content displayed in English (fallback)",
   "acquisition_drawer_title": "New Acquisition",
   "acquisition_drawer_subtitle": "Record a purchase",
   "acquisition_seller_label": "Seller",
@@ -1845,5 +1843,11 @@
   "language_name_fr": "French",
   "import_record_liveries": "Liveries",
   "import_error_unsupported_version": "This archive was made by an older version of the app and cannot be imported. Export it again with the current version.",
-  "prototypes_action_edit": "Edit"
+  "prototypes_action_edit": "Edit",
+  "model_texts_shown_in": "Shown in {language}",
+  "model_texts_all_languages": "All languages ({count})",
+  "model_texts_title": "Texts in all languages",
+  "model_texts_validation_description": "Enter a description in at least one language",
+  "model_texts_error_load": "The texts could not be loaded",
+  "model_texts_error_save": "The texts could not be saved"
 }

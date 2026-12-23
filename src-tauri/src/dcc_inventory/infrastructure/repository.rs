@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::dcc_inventory::application::{
@@ -123,8 +124,9 @@ impl<'conn> DigitalRollingStockRepository for SqliteDigitalRollingStockRepositor
 
     async fn find_all_digital_rolling_stocks(
         &mut self,
+        lang: Language,
     ) -> Result<Vec<DigitalRollingStockView>, DomainError> {
-        let rows = database::find_all_digital_rolling_stocks_view(&mut *self.executor)
+        let rows = database::find_all_digital_rolling_stocks_view(&mut *self.executor, lang)
             .await
             .map_err(DomainError::from)?;
 
@@ -159,8 +161,9 @@ impl<'conn> DigitalRollingStockRepository for SqliteDigitalRollingStockRepositor
 
     async fn find_installable_rolling_stocks(
         &mut self,
+        lang: Language,
     ) -> Result<Vec<InstallableRollingStockView>, DomainError> {
-        let rows = database::find_installable_rolling_stocks(&mut *self.executor)
+        let rows = database::find_installable_rolling_stocks(&mut *self.executor, lang)
             .await
             .map_err(DomainError::from)?;
 
@@ -210,7 +213,7 @@ mod tests {
         );
 
         let views = repo
-            .find_all_digital_rolling_stocks()
+            .find_all_digital_rolling_stocks(Language::English)
             .await
             .expect("views query");
         assert!(!views.is_empty());
@@ -453,7 +456,7 @@ mod tests {
         let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
 
         let rows = repo
-            .find_installable_rolling_stocks()
+            .find_installable_rolling_stocks(Language::English)
             .await
             .expect("query should succeed");
 
@@ -488,7 +491,10 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
 
-        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        let views = repo
+            .find_all_digital_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         let listed = views[0].id.to_string();
         let parsed = DigitalRollingStockId::try_from(listed.as_str());
         assert_eq!(parsed.as_ref(), Ok(&views[0].id));
@@ -503,6 +509,38 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dcc_inventory.sql")
     )]
+    async fn it_should_describe_models_in_the_given_language(pool: SqlitePool) {
+        sqlx::query(
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
+             SELECT railway_model_id, 'it', 'Modello' FROM railway_model_translations",
+        )
+        .execute(&pool)
+        .await
+        .expect("add Italian texts");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        for (lang, expected) in [
+            (Language::Italian, "Modello"),
+            (Language::German, "Test Model"),
+        ] {
+            let digital = repo.find_all_digital_rolling_stocks(lang).await;
+            let installable = repo.find_installable_rolling_stocks(lang).await;
+            assert_eq!(
+                digital.expect("views")[0].description.as_deref(),
+                Some(expected)
+            );
+            assert_eq!(
+                installable.expect("views")[0].description.as_deref(),
+                Some(expected)
+            );
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_inventory.sql")
+    )]
     async fn it_should_leave_removed_models_out_and_free_their_address(pool: SqlitePool) {
         sqlx::query("UPDATE collection_items SET removed_date = '2026-01-01'")
             .execute(&pool)
@@ -511,9 +549,15 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
 
-        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        let views = repo
+            .find_all_digital_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert!(views.is_empty());
-        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        let installable = repo
+            .find_installable_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert!(installable.is_empty());
         let summary = repo.get_digital_summary().await.expect("summary");
         assert_eq!((summary.total_non_dummy, summary.digital_count), (0, 0));
@@ -539,9 +583,15 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
 
-        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        let views = repo
+            .find_all_digital_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert!(views.is_empty());
-        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        let installable = repo
+            .find_installable_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert!(installable.is_empty());
         let summary = repo.get_digital_summary().await.expect("summary");
         assert_eq!((summary.total_non_dummy, summary.digital_count), (0, 0));
@@ -559,9 +609,15 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
 
-        let views = repo.find_all_digital_rolling_stocks().await.expect("views");
+        let views = repo
+            .find_all_digital_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert!(views.is_empty());
-        let installable = repo.find_installable_rolling_stocks().await.expect("views");
+        let installable = repo
+            .find_installable_rolling_stocks(Language::English)
+            .await
+            .expect("views");
         assert_eq!(installable.len(), 1);
         assert!(!installable[0].has_decoder);
     }

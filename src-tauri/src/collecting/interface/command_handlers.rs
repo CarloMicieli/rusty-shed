@@ -605,6 +605,7 @@ pub async fn record_acquisition_inner(
     let input = RecordAcquisitionInput {
         seller_id,
         purchase_date,
+        lang: args.lang,
         items,
     };
 
@@ -704,6 +705,7 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
+    use crate::core::domain::LocalizedText;
     use chrono::NaiveDate;
     use sqlx::{Row, SqlitePool};
 
@@ -1008,12 +1010,12 @@ mod tests {
             "railwayModel": {
                 "manufacturerId": "trn:manufacturer:acme",
                 "productCode": product_code,
-                "description": "Model from the catalogue",
+                "description": { "it": "Modello del catalogo", "en": "Model from the catalogue" },
                 "category": "TRAIN_SETS",
                 "scale": "H0",
                 "epoch": "IV",
                 "powerMethod": "DC",
-                "details": "Limited edition",
+                "details": { "en": "Limited edition" },
                 "deliveryDate": "2019/05",
                 "availabilityStatus": "DISCONTINUED",
                 "rollingStocks": [
@@ -1082,7 +1084,7 @@ mod tests {
         let model: (String, String, String) = sqlx::query_as(
             "SELECT m.delivery_date, m.availability_status, t.details
              FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
-             WHERE m.product_code = 'CAT-1'",
+             WHERE m.product_code = 'CAT-1' AND t.language_code = 'en'",
         )
         .fetch_one(&pool)
         .await
@@ -1165,7 +1167,18 @@ mod tests {
         assert_eq!(model.0, "2019/05");
         assert_eq!(model.1, "AVAILABLE");
         assert_eq!(model.2, "Limited edition");
-        assert!(!model.3.is_empty());
+        assert_ne!(model.3, "Model from the catalogue");
+
+        // A language it was not described in is a gap as well
+        let italian: String = sqlx::query_scalar(
+            "SELECT t.description
+             FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
+             WHERE m.product_code = '60100' AND t.language_code = 'it'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("Italian text should be queryable");
+        assert_eq!(italian, "Modello del catalogo");
     }
 
     #[sqlx::test(
@@ -1181,7 +1194,10 @@ mod tests {
             railway_model: SimplifiedRailwayModelArgs {
                 manufacturer_id: "trn:manufacturer:acme".to_string(),
                 product_code: "NEW-100".to_string(),
-                description: "New model from handler test".to_string(),
+                description: LocalizedText::in_language(
+                    Language::Italian,
+                    "New model from handler test",
+                ),
                 category: "LOCOMOTIVES".to_string(),
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
@@ -1191,7 +1207,7 @@ mod tests {
                     rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                     ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.999")
                 }],
-                details: None,
+                details: LocalizedText::default(),
                 delivery_date: None,
                 availability_status: None,
             },
@@ -1238,7 +1254,10 @@ mod tests {
             railway_model: SimplifiedRailwayModelArgs {
                 manufacturer_id: "trn:manufacturer:acme".to_string(),
                 product_code: "NEW-101".to_string(),
-                description: "Preorder model from handler test".to_string(),
+                description: LocalizedText::in_language(
+                    Language::Italian,
+                    "Preorder model from handler test",
+                ),
                 category: "LOCOMOTIVES".to_string(),
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
@@ -1248,7 +1267,7 @@ mod tests {
                     rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
                     ..RollingStockInput::for_test(RollingStockCategory::Locomotive, "E.998")
                 }],
-                details: None,
+                details: LocalizedText::default(),
                 delivery_date: None,
                 availability_status: None,
             },
@@ -1301,13 +1320,13 @@ mod tests {
             railway_model: SimplifiedRailwayModelArgs {
                 manufacturer_id: "trn:manufacturer:acme".to_string(),
                 product_code: "NEW-102".to_string(),
-                description: "Model without a price".to_string(),
+                description: LocalizedText::in_language(Language::Italian, "Model without a price"),
                 category: "LOCOMOTIVES".to_string(),
                 scale: "H0".to_string(),
                 epoch: "IV".to_string(),
                 power_method: "DC".to_string(),
                 rolling_stocks: vec![],
-                details: None,
+                details: LocalizedText::default(),
                 delivery_date: None,
                 availability_status: None,
             },
@@ -1444,6 +1463,7 @@ mod tests {
         RecordAcquisitionArgs {
             seller_id: None,
             purchase_date: "2025-06-01".to_string(),
+            lang: Language::Italian,
             items: vec![AcquisitionItemArgs {
                 manufacturer_id: "trn:manufacturer:acme".to_string(),
                 product_code: "60100".to_string(),

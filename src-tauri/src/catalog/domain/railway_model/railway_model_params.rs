@@ -3,6 +3,7 @@ use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RollingStock,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::core::domain::LocalizedText;
 
 /// Represents the data required to create a new Railway model within the system.
 ///
@@ -23,11 +24,11 @@ pub struct RailwayModelParams {
     /// Manufacturer-assigned product code.
     pub product_code: ProductCode,
 
-    /// Human-readable description of the model.
-    pub description: String,
+    /// Human-readable description of the model, in at least one language.
+    pub description: LocalizedText,
 
     /// Additional details about the model (e.g. special features, variations).
-    pub details: Option<String>,
+    pub details: LocalizedText,
 
     /// The power method used by this model (e.g. Diesel, Electric, None for non-powered models).
     pub power_method: PowerMethod,

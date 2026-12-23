@@ -58,15 +58,10 @@ impl UpdateRailwayModelText {
 
         match input.field {
             RailwayModelTextField::Description => {
-                model.update_description(input.value)?;
+                model.update_description(input.lang, input.value)?;
             }
             RailwayModelTextField::Details => {
-                let details = if input.value.is_empty() {
-                    None
-                } else {
-                    Some(input.value)
-                };
-                model.update_details(details);
+                model.update_details(input.lang, input.value);
             }
         }
 
@@ -82,7 +77,7 @@ mod tests {
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
-        RailwayModelId,
+        RailwayModelEvent, RailwayModelId,
     };
     use crate::catalog::domain::scale::Scale;
 
@@ -122,7 +117,19 @@ mod tests {
         mock.expect_find_by_id()
             .times(1)
             .returning(move |_, _| Ok(Some(model.clone())));
-        mock.expect_save().times(1).returning(|_| Ok(()));
+        // The model has no Italian text yet: the English one that was shown must not change
+        mock.expect_save()
+            .withf(|model| {
+                matches!(
+                    model.pending_events.as_slice(),
+                    [RailwayModelEvent::TranslationUpserted {
+                        lang: Language::Italian,
+                        ..
+                    }]
+                )
+            })
+            .times(1)
+            .returning(|_| Ok(()));
 
         let mut uow = FakeUow::with_railway_models_repo(mock);
 
@@ -132,7 +139,7 @@ mod tests {
                 railway_model_id: id,
                 field: RailwayModelTextField::Description,
                 value: "New description".to_string(),
-                lang: Language::English,
+                lang: Language::Italian,
             },
         )
         .await
