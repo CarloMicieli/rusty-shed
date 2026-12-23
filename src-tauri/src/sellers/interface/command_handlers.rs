@@ -1,4 +1,5 @@
 use crate::core::infrastructure::error::CommandError;
+use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::sellers::application::create_seller::{CreateSeller, CreateSellerInput};
 use crate::sellers::application::delete_seller::DeleteSeller;
 use crate::sellers::application::delete_seller_with_lock::DeleteSellerWithLock;
@@ -7,6 +8,7 @@ use crate::sellers::application::get_sellers::GetSellers;
 use crate::sellers::application::merge_seller::MergeSeller;
 use crate::sellers::application::seller_view::SellerView;
 use crate::sellers::application::update_seller::{UpdateSellerInput, UpdateSellerUseCase};
+use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::infrastructure::seller_ports_impl::{
     SqliteSellerDeletionPort, SqliteSellerMergePort,
@@ -21,12 +23,12 @@ use tracing::info;
 pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, CommandError> {
     info!("Fetching all sellers");
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    let mut sellers = GetSellers::execute(&mut unit_of_work).await?;
+    let mut sellers = GetSellers::execute(&mut session).await?;
 
     for seller in &mut sellers {
-        let mut repo = unit_of_work.sellers_repository();
+        let mut repo = session.sellers_repository();
         let usage_count = repo
             .find_usage_count(&seller.id)
             .await
@@ -34,8 +36,6 @@ pub async fn get_sellers_inner(state: &AppState) -> Result<Vec<SellerView>, Comm
         drop(repo);
         seller.usage_count = usage_count;
     }
-
-    unit_of_work.commit().await?;
 
     Ok(sellers)
 }
@@ -67,15 +67,15 @@ pub async fn get_seller_by_id_inner(
 ) -> Result<Option<SellerView>, CommandError> {
     info!("Fetching seller with ID: {}", id);
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    let result = GetSellerById::execute(&mut unit_of_work, &id)
+    let result = GetSellerById::execute(&mut session, &id)
         .await
         .map_err(CommandError::from)?;
 
     let mut result = result;
     if let Some(seller) = result.as_mut() {
-        let mut repo = unit_of_work.sellers_repository();
+        let mut repo = session.sellers_repository();
         let usage_count = repo
             .find_usage_count(&seller.id)
             .await
@@ -83,8 +83,6 @@ pub async fn get_seller_by_id_inner(
         drop(repo);
         seller.usage_count = usage_count;
     }
-
-    unit_of_work.commit().await?;
 
     Ok(result)
 }
@@ -301,7 +299,9 @@ pub async fn merge_sellers_inner(
     state: &AppState,
     args: MergeSellerArgs,
 ) -> Result<SellerMergeResult, CommandError> {
-    let mut tx = state.db_pool().begin().await.map_err(CommandError::from)?;
+    let mut tx = begin_write(&state.db_pool())
+        .await
+        .map_err(CommandError::from)?;
 
     let merge_port = SqliteSellerMergePort::new(&mut tx);
     let mut use_case = MergeSeller::new(merge_port);

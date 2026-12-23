@@ -135,13 +135,11 @@ pub async fn get_budget_config_inner(
 ) -> Result<Option<BudgetConfigDto>, CommandError> {
     info!("Fetching budget configuration");
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let config = {
-        let mut repo = unit_of_work.budget_repo();
+        let mut repo = session.budget_repo();
         repo.get_config().await.map_err(CommandError::from)?
     };
-
-    unit_of_work.commit().await?;
 
     Ok(config.map(map_budget_config_dto))
 }
@@ -178,10 +176,8 @@ pub async fn get_monthly_budget_records_inner(
 
     info!("Fetching monthly budget records for year {}", year.value());
 
-    let mut unit_of_work = state.unit_of_work().await?;
-    let records = budget_query::get_monthly_budget_records(&mut unit_of_work, year).await?;
-
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let records = budget_query::get_monthly_budget_records(&mut session, year).await?;
 
     let dtos: Result<Vec<_>, CommandError> = records
         .into_iter()
@@ -197,10 +193,8 @@ pub async fn get_budget_dashboard_inner(
 ) -> Result<BudgetDashboardSummary, CommandError> {
     info!("Fetching budget dashboard summary");
 
-    let mut unit_of_work = state.unit_of_work().await?;
-    let summary = budget_query::get_budget_dashboard(&mut unit_of_work, currency_code).await?;
-
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let summary = budget_query::get_budget_dashboard(&mut session, currency_code).await?;
 
     Ok(map_budget_dashboard_summary_dto(summary))
 }
@@ -221,11 +215,8 @@ pub async fn get_budget_bootstrap_inner(
         year.value()
     );
 
-    let mut unit_of_work = state.unit_of_work().await?;
-    let bootstrap =
-        budget_query::get_budget_bootstrap(&mut unit_of_work, year, currency_code).await?;
-
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let bootstrap = budget_query::get_budget_bootstrap(&mut session, year, currency_code).await?;
 
     let monthly_records = bootstrap
         .monthly_records
@@ -303,15 +294,13 @@ pub async fn get_extra_budgets_inner(
 ) -> Result<Vec<ExtraBudgetDto>, CommandError> {
     info!("Fetching extra budgets for year {}", args.year.value());
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let entries = {
-        let mut repo = unit_of_work.budget_repo();
+        let mut repo = session.budget_repo();
         repo.get_extra_budgets(args.year.value())
             .await
             .map_err(CommandError::from)?
     };
-
-    unit_of_work.commit().await?;
 
     let dtos = entries
         .into_iter()
@@ -337,11 +326,9 @@ pub async fn get_quarterly_summaries_inner(
 ) -> Result<Vec<QuarterlySummary>, CommandError> {
     info!("Fetching quarterly summaries for year {}", year.value());
 
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let summaries =
-        historical_query::get_quarterly_summaries(&mut unit_of_work, year, &currency_code).await?;
-
-    unit_of_work.commit().await?;
+        historical_query::get_quarterly_summaries(&mut session, year, &currency_code).await?;
 
     Ok(summaries
         .into_iter()

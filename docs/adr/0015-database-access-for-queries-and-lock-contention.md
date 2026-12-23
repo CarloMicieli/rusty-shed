@@ -81,7 +81,7 @@ The unit of work takes the write lock when it starts. Queries keep using it.
 
 ### Option 2: A separate way for queries to access the database
 
-Queries stop using the unit of work and get their own entry point, for example `state.queries()` next to `state.unit_of_work()`. The unit of work is left to the commands that write, and stays transactional.
+Queries stop using the unit of work and get their own entry point, for example `state.read_session()` next to `state.unit_of_work()`. The unit of work is left to the commands that write, and stays transactional.
 
 **On its own this does not fix #209.** Commands would still read before they write inside a plain `BEGIN`, and in WAL the queries are not what holds the lock. It has to be combined with one of:
 
@@ -108,7 +108,7 @@ They differ when a write is committed between two statements of the same query. 
 - Good, because: a query that tries to write can be refused, by the types or by SQLite.
 - Good, because: it completes the separation that ADR 5 describes.
 - Bad, because: it replaces the part of ADR 5 that puts queries in the unit of work, and 2a also gives up its consistent reads.
-- Bad, because: it is the largest change. About 48 handlers move, and the 18 mixed traits need their reads split out, with their mocks.
+- Bad, because: it is the largest change. About 48 handlers move. If the types are to refuse writes, the 18 mixed traits also need their reads split out, with their mocks.
 - Bad, because: some reads are needed on both sides. `create_prototype` returns the view of what it has just written, so it must read inside its own transaction.
 - Neutral: it can be done one module at a time. `BEGIN IMMEDIATE` comes last, when no query uses the unit of work any more, so #209 stays open until then.
 
@@ -145,9 +145,9 @@ Chosen Option: **Option 2, with a read-only session for queries (2b) and `BEGIN 
 ### Rules
 
 - A command that writes uses `state.unit_of_work()`. It starts with `BEGIN IMMEDIATE`, and stays one transaction: all its changes are saved, or none.
-- A query uses a read-only session. It never uses the unit of work.
+- A query uses a read-only session, `state.read_session()`. It never uses the unit of work.
 - A session is opened for one query and closed with it. It is never stored or reused, because it keeps showing the data from when it was opened.
-- SQLite refuses writes in a session, with `PRAGMA query_only`.
+- SQLite refuses writes in a session, with `PRAGMA query_only`. A session gives the same repositories as the unit of work, but cannot be committed. The repository traits are therefore not split, and a write in a query is found when it runs, not when it is compiled.
 - A command that returns what it has just written reads it inside its own unit of work.
 - The transactions opened outside the unit of work, `merge_sellers` and the import, also start with `BEGIN IMMEDIATE`.
 

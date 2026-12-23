@@ -1,6 +1,5 @@
 use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
-use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::state::AppState;
 use crate::tracks_inventory::application::{
     GetTrackInventoriesQuery, GetTrackInventoryQuery, GetTrackProductsQuery,
@@ -14,12 +13,9 @@ pub async fn get_track_inventories_inner(
 ) -> Result<Vec<TrackInventoryListItem>, CommandError> {
     info!("Fetching all track inventories");
 
-    let pool = state.db_pool();
-    let mut uow = SqliteUnitOfWork::new(&pool)
-        .await
-        .map_err(|e| CommandError::database(e.to_string()))?;
+    let mut session = state.read_session().await?;
 
-    let inventories = GetTrackInventoriesQuery::execute(&mut uow).await?;
+    let inventories = GetTrackInventoriesQuery::execute(&mut session).await?;
 
     Ok(inventories)
 }
@@ -46,12 +42,9 @@ pub async fn get_track_inventory_inner(
 ) -> Result<TrackInventoryView, CommandError> {
     info!("Fetching track inventory: {:?}", id);
 
-    let pool = state.db_pool();
-    let mut uow = SqliteUnitOfWork::new(&pool)
-        .await
-        .map_err(|e| CommandError::database(e.to_string()))?;
+    let mut session = state.read_session().await?;
 
-    let inventory = GetTrackInventoryQuery::execute(&mut uow, &id, lang).await?;
+    let inventory = GetTrackInventoryQuery::execute(&mut session, &id, lang).await?;
 
     Ok(inventory)
 }
@@ -81,12 +74,9 @@ pub async fn get_track_products_inner(
 ) -> Result<Vec<TrackProductView>, CommandError> {
     info!("Fetching all track products");
 
-    let pool = state.db_pool();
-    let mut uow = SqliteUnitOfWork::new(&pool)
-        .await
-        .map_err(|e| CommandError::database(e.to_string()))?;
+    let mut session = state.read_session().await?;
 
-    let products = GetTrackProductsQuery::execute(&mut uow, lang).await?;
+    let products = GetTrackProductsQuery::execute(&mut session, lang).await?;
 
     Ok(products)
 }

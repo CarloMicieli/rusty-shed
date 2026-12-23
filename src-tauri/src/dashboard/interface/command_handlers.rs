@@ -36,15 +36,14 @@ pub async fn get_dashboard_summary_inner(
     let number_of_recent_items = criteria
         .number_of_recent_items
         .unwrap_or(DEFAULT_RECENT_ITEMS);
-    let mut uow = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
     let dashboard_summary = GetDashboardSummary::execute(
-        &mut uow,
+        &mut session,
         number_of_recent_items,
         lang,
         state.models_dir().to_path_buf(),
     )
     .await?;
-    uow.commit().await?;
     Ok(dashboard_summary)
 }
 

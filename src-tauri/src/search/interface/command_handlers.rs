@@ -23,9 +23,8 @@ pub async fn global_search_inner(
         lang: args.lang,
     };
 
-    let mut unit_of_work = state.unit_of_work().await?;
-    let results = GlobalSearch::execute(&mut unit_of_work, input).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let results = GlobalSearch::execute(&mut session, input).await?;
 
     let views = results
         .into_iter()

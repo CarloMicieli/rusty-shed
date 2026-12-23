@@ -9,9 +9,8 @@ pub async fn get_railway_companies_inner(
     state: &AppState,
 ) -> Result<Vec<RailwayCompany>, CommandError> {
     info!("Fetching all railway companies from the database.");
-    let mut uow = state.unit_of_work().await?;
-    let railway_companies = GetRailwayCompanies::execute(&mut uow).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let railway_companies = GetRailwayCompanies::execute(&mut session).await?;
     Ok(railway_companies)
 }
 
@@ -33,9 +32,8 @@ pub async fn get_railway_company_by_id_inner(
         "Fetching railway company {} from the database.",
         railway_company_id
     );
-    let mut uow = state.unit_of_work().await?;
-    let railway_company = GetRailwayCompanyById::execute(&mut uow, railway_company_id).await?;
-    uow.commit().await?;
+    let mut session = state.read_session().await?;
+    let railway_company = GetRailwayCompanyById::execute(&mut session, railway_company_id).await?;
     Ok(railway_company)
 }
 

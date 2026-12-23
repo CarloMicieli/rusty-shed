@@ -2,6 +2,7 @@ use crate::catalog::application::{
     CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturerById,
     GetManufacturers, MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
 };
+use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
     Manufacturer as DomainManufacturer, ManufacturerId, ManufacturerStatus,
 };
@@ -44,14 +45,14 @@ impl From<DomainManufacturer> for Manufacturer {
 /// Retrieve all manufacturers from the database.
 pub async fn get_manufacturers_inner(state: &AppState) -> Result<Vec<Manufacturer>, CommandError> {
     info!("Fetching all manufacturers from the database.");
-    let mut uow = state.unit_of_work().await?;
-    let domain_manufacturers = GetManufacturers::execute(&mut uow).await?;
+    let mut session = state.read_session().await?;
+    let domain_manufacturers = GetManufacturers::execute(&mut session).await?;
 
     let mut manufacturers = Vec::with_capacity(domain_manufacturers.len());
     for m in domain_manufacturers {
         let id = m.id.clone();
         let mut dto = Manufacturer::from(m);
-        let mut repo = uow.manufacturers_repo();
+        let mut repo = session.manufacturers_repo();
         dto.usage_count = repo
             .find_usage_count(&id)
             .await
@@ -60,7 +61,6 @@ pub async fn get_manufacturers_inner(state: &AppState) -> Result<Vec<Manufacture
         manufacturers.push(dto);
     }
 
-    uow.commit().await?;
     Ok(manufacturers)
 }
 
@@ -82,13 +82,13 @@ pub async fn get_manufacturer_by_id_inner(
         "Fetching manufacturer {} from the database.",
         manufacturer_id
     );
-    let mut uow = state.unit_of_work().await?;
-    let domain = GetManufacturerById::execute(&mut uow, manufacturer_id).await?;
+    let mut session = state.read_session().await?;
+    let domain = GetManufacturerById::execute(&mut session, manufacturer_id).await?;
 
     let mut dto = domain.map(Manufacturer::from);
     if let Some(value) = dto.as_mut() {
         let id = value.id.clone();
-        let mut repo = uow.manufacturers_repo();
+        let mut repo = session.manufacturers_repo();
         value.usage_count = repo
             .find_usage_count(&id)
             .await
@@ -96,7 +96,6 @@ pub async fn get_manufacturer_by_id_inner(
         drop(repo);
     }
 
-    uow.commit().await?;
     Ok(dto)
 }
 

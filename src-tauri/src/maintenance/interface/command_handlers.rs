@@ -21,14 +21,12 @@ pub async fn get_maintenance_card_inner(
     state: &AppState,
     card_id: MaintenanceCardId,
 ) -> Result<Option<MaintenanceCardView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let mut repo = unit_of_work.maintenance_repository();
+    let mut session = state.read_session().await?;
+    let mut repo = session.maintenance_repository();
     let view = repo
         .find_view_by_id(&card_id)
         .await
         .map_err(CommandError::from)?;
-    drop(repo);
-    unit_of_work.commit().await?;
     Ok(view)
 }
 
@@ -52,19 +50,15 @@ pub async fn get_maintenance_card(
 pub async fn get_maintenance_dashboard_inner(
     state: &AppState,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
+    let mut session = state.read_session().await?;
 
-    let mut repo = unit_of_work.maintenance_repository();
+    let mut repo = session.maintenance_repository();
 
     let views = repo
         .list_due_card_views()
         .await
         .map_err(CommandError::from)?;
 
-    // Drop the repo borrow before committing the unit of work.
-    drop(repo);
-
-    unit_of_work.commit().await?;
     Ok(views)
 }
 
@@ -86,11 +80,9 @@ pub async fn get_maintenance_dashboard(
 pub async fn get_maintenance_cards_inner(
     state: &AppState,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let mut repo = unit_of_work.maintenance_repository();
+    let mut session = state.read_session().await?;
+    let mut repo = session.maintenance_repository();
     let views = repo.list_card_views().await.map_err(CommandError::from)?;
-    drop(repo);
-    unit_of_work.commit().await?;
     Ok(views)
 }
 
@@ -113,14 +105,12 @@ pub async fn get_collection_item_maintenance_inner(
     state: &AppState,
     collection_item_id: CollectionItemId,
 ) -> Result<Vec<MaintenanceCardView>, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-    let mut repo = unit_of_work.maintenance_repository();
+    let mut session = state.read_session().await?;
+    let mut repo = session.maintenance_repository();
     let views = repo
         .list_card_views_by_collection_item_id(&collection_item_id)
         .await
         .map_err(CommandError::from)?;
-    drop(repo);
-    unit_of_work.commit().await?;
     Ok(views)
 }
 

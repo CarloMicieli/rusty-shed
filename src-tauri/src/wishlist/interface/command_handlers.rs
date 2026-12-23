@@ -46,17 +46,15 @@ pub async fn get_wishlist_by_id_inner(
     id: &WishlistId,
 ) -> Result<Option<WishlistView>, CommandError> {
     info!("Fetching wishlist with ID: {}", id);
-    let mut unit_of_work = state.unit_of_work().await?;
-    let result = GetWishlistByIdQuery::execute(&mut unit_of_work, id).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let result = GetWishlistByIdQuery::execute(&mut session, id).await?;
     Ok(result)
 }
 
 pub async fn get_wishlists_inner(state: &AppState) -> Result<Vec<WishlistView>, CommandError> {
     info!("Fetching all wishlists");
-    let mut unit_of_work = state.unit_of_work().await?;
-    let result = GetWishlistsQuery::execute(&mut unit_of_work).await?;
-    unit_of_work.commit().await?;
+    let mut session = state.read_session().await?;
+    let result = GetWishlistsQuery::execute(&mut session).await?;
     Ok(result)
 }
 

@@ -8,8 +8,8 @@ pub async fn get_publications_inner(
     state: &AppState,
 ) -> Result<Vec<PublicationView>, CommandError> {
     info!("get_publications");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetPublicationsQuery::execute(&mut unit_of_work).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetPublicationsQuery::execute(&mut session).await?)
 }
 
 /// Return all the books and magazine issues.
@@ -25,8 +25,8 @@ pub async fn get_magazine_series_inner(
     state: &AppState,
 ) -> Result<Vec<MagazineSeriesView>, CommandError> {
     info!("get_magazine_series");
-    let mut unit_of_work = state.unit_of_work().await?;
-    Ok(GetMagazineSeriesQuery::execute(&mut unit_of_work).await?)
+    let mut session = state.read_session().await?;
+    Ok(GetMagazineSeriesQuery::execute(&mut session).await?)
 }
 
 /// Return the magazines with the numbers missing between their issues.

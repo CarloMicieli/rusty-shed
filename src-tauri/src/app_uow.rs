@@ -70,6 +70,20 @@ pub trait AppUnitOfWork:
     async fn commit(self: Box<Self>) -> Result<(), CommandError>;
 }
 
+/// Read-only access to the repositories, for the queries (ADR 15).
+///
+/// All the statements of a session see the same state of the database: what was saved when it was
+/// first read. It cannot be committed, and SQLite refuses its writes. Open one for each query and
+/// drop it afterwards.
+pub struct ReadSession(Box<dyn AppUnitOfWork>);
+
+impl ReadSession {
+    /// Wraps a unit of work, which must be on a connection that refuses to write.
+    pub fn new(unit_of_work: Box<dyn AppUnitOfWork>) -> Self {
+        Self(unit_of_work)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // AppUnitOfWork impl for Box<dyn AppUnitOfWork>
 // ---------------------------------------------------------------------------
@@ -87,72 +101,87 @@ impl AppUnitOfWork for Box<dyn AppUnitOfWork> {
 // ---------------------------------------------------------------------------
 
 macro_rules! forward_uow_ext {
-    ($($trait_name:ident :: $method_name:ident -> $repo_trait:ident $(+ $extra_bound:ident)?),* $(,)?) => {
+    ($target:ty, |$this:ident| $inner:expr; $($trait_name:ident :: $method_name:ident -> $repo_trait:ident $(+ $extra_bound:ident)?),* $(,)?) => {
         $(
-            impl $trait_name for Box<dyn AppUnitOfWork> {
+            impl $trait_name for $target {
                 fn $method_name(&mut self) -> Box<dyn $repo_trait $(+ $extra_bound)? + '_> {
-                    (**self).$method_name()
+                    let $this = self;
+                    ($inner).$method_name()
                 }
             }
         )*
     };
 }
 
-forward_uow_ext! {
-    BudgetUowExt :: budget_repo -> BudgetRepository,
-    CouplerUowExt :: coupler_repository -> CouplerRepository,
-    CollectionUowExt :: collections_repository -> CollectionRepository,
-    DashboardUowExt :: dashboard_repository -> DashboardRepository,
-    ExportUowExt :: export_repo -> ExportRepository,
-    DccInventoryUowExt :: digital_rolling_stocks_repository -> DigitalRollingStockRepository,
-    GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
-    LiveryUowExt :: livery_repository -> LiveryRepository,
-    MaintenanceUowExt :: maintenance_repository -> MaintenanceRepository + Send,
-    ManufacturerUowExt :: manufacturers_repo -> ManufacturerRepository,
-    PrototypeUowExt :: prototype_repository -> PrototypeRepository,
-    PublicationsUowExt :: publications_repo -> PublicationRepository,
-    RailwayCompanyUowExt :: railway_companies_repo -> RailwayCompanyRepository,
-    RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
-    SellersUowExt :: sellers_repository -> SellersRepository,
-    TrainsUowExt :: trains_repo -> TrainsRepository,
-    WishlistUowExt :: wishlist_repository -> WishlistRepository,
+/// Implements every repository trait of a type by asking the unit of work inside it.
+macro_rules! forward_every_uow_ext {
+    ($target:ty, |$this:ident| $inner:expr) => {
+        forward_uow_ext! { $target, |$this| $inner;
+            BudgetUowExt :: budget_repo -> BudgetRepository,
+            CouplerUowExt :: coupler_repository -> CouplerRepository,
+            CollectionUowExt :: collections_repository -> CollectionRepository,
+            DashboardUowExt :: dashboard_repository -> DashboardRepository,
+            ExportUowExt :: export_repo -> ExportRepository,
+            DccInventoryUowExt :: digital_rolling_stocks_repository -> DigitalRollingStockRepository,
+            GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
+            LiveryUowExt :: livery_repository -> LiveryRepository,
+            MaintenanceUowExt :: maintenance_repository -> MaintenanceRepository + Send,
+            ManufacturerUowExt :: manufacturers_repo -> ManufacturerRepository,
+            PrototypeUowExt :: prototype_repository -> PrototypeRepository,
+            PublicationsUowExt :: publications_repo -> PublicationRepository,
+            RailwayCompanyUowExt :: railway_companies_repo -> RailwayCompanyRepository,
+            RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
+            SellersUowExt :: sellers_repository -> SellersRepository,
+            TrainsUowExt :: trains_repo -> TrainsRepository,
+            WishlistUowExt :: wishlist_repository -> WishlistRepository,
+        }
+
+        impl TracksInventoryUowExt for $target {
+            fn track_products_repo(&mut self) -> Box<dyn TrackProductRepository + '_> {
+                let $this = self;
+                TracksInventoryUowExt::track_products_repo($inner)
+            }
+
+            fn track_inventories_repo(&mut self) -> Box<dyn TrackInventoryRepository + '_> {
+                let $this = self;
+                ($inner).track_inventories_repo()
+            }
+        }
+
+        impl SceneryInventoryUowExt for $target {
+            fn scenery_products_repo(&mut self) -> Box<dyn SceneryProductRepository + '_> {
+                let $this = self;
+                ($inner).scenery_products_repo()
+            }
+
+            fn scenery_inventories_repo(&mut self) -> Box<dyn SceneryInventoryRepository + '_> {
+                let $this = self;
+                ($inner).scenery_inventories_repo()
+            }
+        }
+
+        /// Forwarding impl for the narrower `TrackProductUowExt`.
+        impl TrackProductUowExt for $target {
+            fn track_products_repo(&mut self) -> Box<dyn TrackProductRepository + '_> {
+                TracksInventoryUowExt::track_products_repo(self)
+            }
+        }
+    };
 }
 
-impl TracksInventoryUowExt for Box<dyn AppUnitOfWork> {
-    fn track_products_repo(&mut self) -> Box<dyn TrackProductRepository + '_> {
-        TracksInventoryUowExt::track_products_repo(&mut **self)
-    }
-
-    fn track_inventories_repo(&mut self) -> Box<dyn TrackInventoryRepository + '_> {
-        (**self).track_inventories_repo()
-    }
-}
-
-impl SceneryInventoryUowExt for Box<dyn AppUnitOfWork> {
-    fn scenery_products_repo(&mut self) -> Box<dyn SceneryProductRepository + '_> {
-        (**self).scenery_products_repo()
-    }
-
-    fn scenery_inventories_repo(&mut self) -> Box<dyn SceneryInventoryRepository + '_> {
-        (**self).scenery_inventories_repo()
-    }
-}
-
-/// Forwarding impl for the narrower `TrackProductUowExt`.
-impl TrackProductUowExt for Box<dyn AppUnitOfWork> {
-    fn track_products_repo(&mut self) -> Box<dyn TrackProductRepository + '_> {
-        TracksInventoryUowExt::track_products_repo(self)
-    }
-}
+forward_every_uow_ext!(Box<dyn AppUnitOfWork>, |uow| &mut **uow);
+forward_every_uow_ext!(ReadSession, |session| &mut *session.0);
 
 // ---------------------------------------------------------------------------
 // Factory trait
 // ---------------------------------------------------------------------------
 
-/// Creates a fresh `AppUnitOfWork` per command-handler invocation.
+/// Creates a fresh `AppUnitOfWork` or `ReadSession` per command-handler invocation.
 #[async_trait::async_trait]
 pub trait AppUowFactory: Send + Sync + 'static {
     async fn create_uow(&self) -> Result<Box<dyn AppUnitOfWork>, CommandError>;
+
+    async fn create_read_session(&self) -> Result<ReadSession, CommandError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -446,6 +475,10 @@ pub mod testing {
                 .expect("OneShotFactory lock poisoned")
                 .take()
                 .ok_or_else(|| CommandError::unknown("OneShotFactory: uow already consumed"))
+        }
+
+        async fn create_read_session(&self) -> Result<ReadSession, CommandError> {
+            self.create_uow().await.map(ReadSession::new)
         }
     }
 }
