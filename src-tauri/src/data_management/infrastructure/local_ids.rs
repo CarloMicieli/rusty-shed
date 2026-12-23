@@ -356,6 +356,9 @@ pub async fn use_local_ids(
         rename_optional(&mut owned.rolling_stock_id, &rolling_stocks);
         rename_optional(&mut owned.installed_decoder_id, &decoders);
     }
+    for purchase in &mut data.decoder_purchases {
+        rename(&mut purchase.decoder_id, &decoders);
+    }
     for item in &mut data.digital_rolling_stocks {
         rename_optional(&mut item.decoder_id, &decoders);
     }

@@ -1,0 +1,253 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
+  import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+  import type { Currency, DecoderPurchaseView } from '$lib/bindings';
+  import { DatePickerInput } from '$lib/components';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    FormInput,
+    FormPrice,
+    FormSelect
+  } from '$lib/components/drawer';
+  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import {
+    decoderPurchaseSchema,
+    type DecoderPurchaseFormData
+  } from '$lib/schemas/decoder-purchase-form';
+  import { toaster } from '$lib/toaster';
+  import type { DigitalRosterState } from '../DigitalRosterState.svelte';
+  import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
+
+  interface Props {
+    roster: DigitalRosterState;
+    /** The purchase to correct, or null to record a new one */
+    purchase: DecoderPurchaseView | null;
+    onClose: () => void;
+  }
+
+  const { roster, purchase, onClose }: Props = $props();
+
+  type FormValues = Omit<DecoderPurchaseFormData, 'quantity' | 'unitPrice'> & {
+    quantity: number | null;
+    unitPrice: number | null;
+  };
+
+  interface Option {
+    value: string;
+    label: string;
+  }
+
+  let decoders = $state.raw<Option[]>([]);
+  let sellers = $state.raw<Option[]>([]);
+  let isLoading = $state(true);
+  let loadFailed = $state(false);
+  let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
+
+  const form = createDrawerForm({
+    initial: (): FormValues => ({
+      decoderId: purchase?.decoder.id ?? '',
+      quantity: purchase?.quantity ?? 1,
+      unitPrice: purchase?.unitPrice.amount ?? null,
+      sellerId: purchase?.sellerId ?? '',
+      purchaseDate: purchase?.purchaseDate ?? today(getLocalTimeZone()).toString()
+    }),
+    validate: (values) => {
+      const issues = decoderPurchaseSchema.safeParse(values).error?.issues ?? [];
+      const messageFor = (field: keyof FormValues) =>
+        issues.find((issue) => issue.path[0] === field)?.message;
+      return {
+        decoderId: messageFor('decoderId'),
+        quantity: messageFor('quantity') ?? unitsInUse(values),
+        unitPrice: messageFor('unitPrice'),
+        sellerId: messageFor('sellerId'),
+        purchaseDate: messageFor('purchaseDate')
+      };
+    }
+  });
+
+  const currency = $derived(
+    purchase?.unitPrice.currency ?? (settingsState.settings.currency as Currency)
+  );
+  const total = $derived((form.values.unitPrice ?? 0) * (form.values.quantity ?? 0));
+
+  /** A purchase can't lose the units that are already in the vehicles */
+  function unitsInUse({ decoderId, quantity }: FormValues): string | undefined {
+    if (!purchase) return undefined;
+    const kept = decoderId === purchase.decoder.id ? (quantity ?? 0) : 0;
+    const lost = purchase.quantity - kept;
+    return lost > 0 && lost > roster.availableUnits(purchase.decoder.id)
+      ? m.decoder_purchase_in_use()
+      : undefined;
+  }
+
+  onMount(async () => {
+    try {
+      const [allDecoders, allSellers] = await Promise.all([
+        roster.loadDecoders(),
+        roster.loadSellers()
+      ]);
+      decoders = allDecoders.map((decoder) => ({
+        value: decoder.id,
+        label: [
+          decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
+          interfaceLabel(decoder.decoderInterface)
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      }));
+      sellers = allSellers.map(({ id: value, name: label }) => ({ value, label }));
+    } catch (err) {
+      loadFailed = true;
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      isLoading = false;
+    }
+  });
+
+  async function handleSubmit() {
+    if (isSubmitting || isLoading || loadFailed) return;
+    form.touch();
+    const { decoderId, quantity, unitPrice, sellerId, purchaseDate } = form.values;
+    if (!form.isValid || quantity === null || unitPrice === null) return;
+
+    isSubmitting = true;
+    error = null;
+    try {
+      await roster.savePurchase(purchase?.id ?? null, {
+        decoderId,
+        quantity,
+        unitPrice: { amount: unitPrice, currency },
+        sellerId,
+        purchaseDate
+      });
+      toaster.success({ title: m.decoder_purchase_saved(), duration: 3000 });
+      onClose();
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+</script>
+
+<DrawerShell
+  open
+  onClose={() => !isSubmitting && onClose()}
+  size="md"
+  hasChanges={form.isDirty}
+  labelledby="decoder-purchase-title"
+  {error}
+>
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="decoder-purchase-title"
+      title={purchase ? m.decoder_purchase_edit() : m.decoder_purchase_record()}
+      subtitle={m.app_digital_roster()}
+      icon={ShoppingCart}
+      onClose={requestClose}
+    />
+  {/snippet}
+
+  <form
+    class="space-y-6"
+    novalidate
+    onsubmit={(event) => {
+      event.preventDefault();
+      void handleSubmit();
+    }}
+  >
+    <!-- Lets Enter submit the form; the visible button is in the footer -->
+    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+    <FormSelect
+      id="decoder-purchase-decoder"
+      label={m.digital_roster_decoder_label()}
+      options={decoders}
+      bind:value={form.values.decoderId}
+      placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
+      error={form.errors.decoderId}
+      disabled={isLoading || isSubmitting}
+      isSearchable
+      required
+    />
+    <div class="grid grid-cols-2 gap-4">
+      <FormInput
+        id="decoder-purchase-quantity"
+        type="number"
+        min="1"
+        label={m.track_purchase_field_quantity()}
+        value={form.values.quantity}
+        oninput={(event) => {
+          const number = event.currentTarget.valueAsNumber;
+          form.values.quantity = Number.isNaN(number) ? null : number;
+        }}
+        error={form.errors.quantity}
+        disabled={isSubmitting}
+        required
+      />
+      <div>
+        <FormPrice
+          id="decoder-purchase-price"
+          label={m.track_purchase_field_market_price()}
+          bind:value={form.values.unitPrice}
+          symbol={regionalManager.getCurrencySymbol(currency)}
+          placeholder={m.placeholder_amount()}
+          error={form.errors.unitPrice}
+          disabled={isSubmitting}
+          required
+        />
+        {#if (form.values.quantity ?? 0) > 1 && form.values.unitPrice}
+          <p class="mt-1 text-xs text-muted-foreground">
+            {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(total, currency)}
+          </p>
+        {/if}
+      </div>
+    </div>
+    <FormSelect
+      id="decoder-purchase-seller"
+      label={m.track_purchase_field_seller()}
+      options={sellers}
+      bind:value={form.values.sellerId}
+      placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
+      error={form.errors.sellerId}
+      disabled={isLoading || isSubmitting}
+      isSearchable
+      required
+    />
+    <div class="space-y-1">
+      <label
+        for="decoder-purchase-date"
+        class="text-[10px] font-bold text-muted-foreground uppercase"
+      >
+        {m.track_purchase_field_transaction_date()} *
+      </label>
+      <DatePickerInput
+        id="decoder-purchase-date"
+        bind:value={form.values.purchaseDate}
+        disabled={isSubmitting}
+      />
+      {#if form.errors.purchaseDate}
+        <p class="text-xs text-destructive">{form.errors.purchaseDate}</p>
+      {/if}
+    </div>
+  </form>
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.action_cancel()}
+      submitLabel={m.digital_roster_save()}
+      onCancel={requestClose}
+      onSubmit={() => void handleSubmit()}
+      submitting={isSubmitting}
+      disabled={loadFailed}
+      {isLoading}
+    />
+  {/snippet}
+</DrawerShell>

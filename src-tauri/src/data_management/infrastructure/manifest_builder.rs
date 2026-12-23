@@ -557,7 +557,7 @@ async fn export_collection_items_if_needed(
 
     let ors_rows = sqlx::query(
         "SELECT id, collection_item_id, rolling_stock_id, notes, dcc_address, \
-                installed_decoder_id, current_coupler_id \
+                installed_decoder_id, decoder_from_stock, current_coupler_id \
          FROM owned_rolling_stocks \
          WHERE collection_item_id IN (SELECT id FROM collection_items) \
          ORDER BY id",
@@ -576,6 +576,7 @@ async fn export_collection_items_if_needed(
                 "notes": row.try_get::<Option<String>, _>("notes").ok().flatten(),
                 "dccAddress": row.try_get::<Option<i64>, _>("dcc_address").ok().flatten(),
                 "installedDecoderId": row.try_get::<Option<String>, _>("installed_decoder_id").ok().flatten(),
+                "decoderFromStock": decoder_from_stock(row),
                 "currentCouplerId": row.try_get::<Option<String>, _>("current_coupler_id").ok().flatten(),
             }))
         })
@@ -1356,6 +1357,46 @@ async fn export_tracked_prices(
     Ok(prices)
 }
 
+/// True when the decoder of the vehicle was taken from the stock, otherwise left out.
+fn decoder_from_stock(row: &sqlx::sqlite::SqliteRow) -> Option<bool> {
+    row.try_get("decoder_from_stock")
+        .ok()
+        .filter(|from_stock| *from_stock)
+}
+
+async fn export_decoder_purchases(data: &mut Value, pool: &SqlitePool) -> Result<(), ExportError> {
+    let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
+    let rows = sqlx::query(
+        "SELECT id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, \
+                purchase_date \
+         FROM decoder_purchases ORDER BY purchase_date, rowid",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+
+    let mut referenced_seller_ids = std::collections::HashSet::new();
+    let mut purchases: Vec<Value> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let seller_id: Option<String> = row.try_get("seller_id").map_err(db_error)?;
+        referenced_seller_ids.extend(seller_id.clone());
+        purchases.push(strip_null_fields(json!({
+            "id": row.try_get::<String, _>("id").map_err(db_error)?,
+            "decoderId": row.try_get::<String, _>("decoder_id").map_err(db_error)?,
+            "quantity": row.try_get::<i64, _>("quantity").map_err(db_error)?,
+            "unitPrice": {
+                "amount": row.try_get::<i64, _>("unit_price_amount").map_err(db_error)?,
+                "currency": row.try_get::<String, _>("price_currency").map_err(db_error)?,
+            },
+            "sellerId": seller_id,
+            "purchaseDate": row.try_get::<String, _>("purchase_date").map_err(db_error)?,
+        })));
+    }
+    data["decoderPurchases"] = json!(purchases);
+
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
+}
+
 async fn export_dcc_roster_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
@@ -1387,13 +1428,15 @@ async fn export_dcc_roster_if_needed(
         })
         .collect();
     data["decoders"] = json!(decoders);
+    export_decoder_purchases(data, pool).await?;
 
     let roster_rows = sqlx::query(
         "SELECT \
             REPLACE(id, 'trn:owned-rolling-stock:', 'trn:digital-rolling-stock:') AS id, \
             id AS owned_rolling_stock_id, \
             dcc_address, \
-            installed_decoder_id \
+            installed_decoder_id, \
+            decoder_from_stock \
          FROM owned_rolling_stocks \
          WHERE dcc_address IS NOT NULL OR installed_decoder_id IS NOT NULL \
          ORDER BY id",
@@ -1410,6 +1453,7 @@ async fn export_dcc_roster_if_needed(
                 "ownedRollingStockId": row.try_get::<String, _>("owned_rolling_stock_id").ok(),
                 "dccAddress": row.try_get::<i64, _>("dcc_address").ok(),
                 "decoderId": row.try_get::<Option<String>, _>("installed_decoder_id").ok().flatten(),
+                "decoderFromStock": decoder_from_stock(row),
             }))
         })
         .collect();

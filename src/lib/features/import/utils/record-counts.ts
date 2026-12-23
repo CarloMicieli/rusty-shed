@@ -17,6 +17,7 @@ const LABELS: Record<keyof RecordCounts, () => string> = {
   wishlists: () => m.app_wishlists(),
   maintenanceCards: () => m.import_record_maintenance_cards(),
   decoders: () => m.import_record_decoders(),
+  decoderPurchases: () => m.import_record_decoder_purchases(),
   digitalRollingStocks: () => m.import_record_digital_rolling_stocks(),
   trackProducts: () => m.import_record_track_products(),
   trackInventories: () => m.import_record_track_inventories(),

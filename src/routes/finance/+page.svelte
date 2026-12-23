@@ -14,6 +14,7 @@
   import SpendingSources from '$lib/features/budget/components/SpendingSources.svelte';
   import {
     accessoriesInYear,
+    decodersInYear,
     monthTotal,
     spentInYear,
     yearTotal
@@ -44,8 +45,8 @@
   const wholeYear = $derived(data && yearTotal(data));
   const spent = $derived(data ? spentInYear(data) : 0);
 
-  // The layout reloads the collection after a model is bought from the menu. Accessories are bought
-  // on their own pages, so opening this one is enough to count them
+  // The layout reloads the collection after a model is bought from the menu. Accessories and
+  // decoders are bought on their own pages, so opening this one is enough to count them
   $effect(() => {
     void collectionState.rawItems;
     untrack(() => void budget.load());
@@ -168,6 +169,7 @@
             <SpendingSources
               {spent}
               accessories={accessoriesInYear(data)}
+              decoders={decodersInYear(data)}
               currency={data.currency}
             />
           </div>

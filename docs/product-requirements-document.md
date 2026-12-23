@@ -35,6 +35,7 @@ The system maintains a consistent identity while optimizing for the user's devic
 - **Model Registry:** Add models with full technical data to the collection or wishlist.
 - **Visual Browsing:** Use preview cards with thumbnails, badges, and status labels to scan the fleet.
 - **Digital Roster:** Manage decoders and DCC addresses with filterable operational views.
+- **Decoder Stock:** Record decoder purchases and install decoders from the stock, which follows what was bought and what is in the vehicles.
 - **Track & Depot:** Track bulk inventory (track pieces, accessories) with required quantities and stock levels.
 - **Train Formations:** Create "consists" (train sets) with composition planning and readiness checks.
 

@@ -1,4 +1,5 @@
 import type {
+  Control,
   DccInterface,
   DecoderType,
   DigitalRollingStockView,
@@ -31,6 +32,10 @@ export interface DigitalVehicle {
   /** The decoder, or what is known about the DCC support when there is none on record */
   equipment: string | null;
   dccInterface: DccInterface | null;
+  /** False when the decoder came with the model, so it is not one the user has to buy */
+  usesStock: boolean;
+  /** Whether its decoder was taken from the stock */
+  fromStock: boolean;
 }
 
 export interface DigitalGroup {
@@ -44,6 +49,8 @@ function decoderTypeLabel(type: DecoderType): string | null {
   switch (type) {
     case 'SOUND':
       return m.digital_roster_type_sound();
+    case 'FUNCTION':
+      return m.digital_roster_type_function();
     case 'MULTI_PROTOCOL':
       return m.digital_roster_type_multi_protocol();
     default:
@@ -59,6 +66,10 @@ export function interfaceLabel(value: DccInterface | null | undefined): string |
   return (
     DCC_INTERFACE_OPTIONS.find((option) => option.id !== '' && option.id === value)?.label ?? null
   );
+}
+
+function isFactoryFitted(control: Control | null | undefined): boolean {
+  return control === 'DCC_FITTED' || control === 'DCC_SOUND';
 }
 
 function groupOf(vehicle: InstallableRollingStockView): DigitalGroupId | null {
@@ -78,20 +89,25 @@ export function toDigitalVehicles(
   roster: DigitalRollingStockView[],
   installable: InstallableRollingStockView[]
 ): DigitalVehicle[] {
-  const addressed = roster.map((view): DigitalVehicle => ({
-    ...describe(view),
-    group: 'addressed',
-    address: view.dcc_address,
-    decoderId: view.decoder.id,
-    equipment: decoderLabel(
-      view.decoder.manufacturer,
-      view.decoder.product_code,
-      view.decoder.decoder_type
-    ),
-    dccInterface:
-      installable.find((other) => other.owned_rolling_stock_id === view.owned_rolling_stock_id)
-        ?.dcc_interface ?? null
-  }));
+  const addressed = roster.map((view): DigitalVehicle => {
+    const model = installable.find(
+      (other) => other.owned_rolling_stock_id === view.owned_rolling_stock_id
+    );
+    return {
+      ...describe(view),
+      group: 'addressed',
+      address: view.dcc_address,
+      decoderId: view.decoder.id,
+      equipment: decoderLabel(
+        view.decoder.manufacturer,
+        view.decoder.product_code,
+        view.decoder.decoder_type
+      ),
+      dccInterface: model?.dcc_interface ?? null,
+      usesStock: !isFactoryFitted(model?.control),
+      fromStock: view.decoder_from_stock
+    };
+  });
   const others = installable
     .filter((view) => !view.has_decoder)
     .map((view): DigitalVehicle => ({
@@ -103,7 +119,9 @@ export function toDigitalVehicles(
         [controlLabel(view.control), interfaceLabel(view.dcc_interface)]
           .filter(Boolean)
           .join(' · ') || null,
-      dccInterface: view.dcc_interface ?? null
+      dccInterface: view.dcc_interface ?? null,
+      usesStock: !isFactoryFitted(view.control),
+      fromStock: false
     }));
   return [...addressed, ...others];
 }

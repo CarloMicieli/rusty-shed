@@ -26,6 +26,7 @@ pub enum ImportRecordType {
     TrainFormations,
     Wishlists,
     Decoders,
+    DecoderPurchases,
     DigitalRollingStocks,
     Budget,
     ExtraBudgets,

@@ -55,9 +55,21 @@
               {#if purchase.sellerName}· {purchase.sellerName}{/if}
             </p>
           </div>
-          <p class="font-medium whitespace-nowrap text-foreground tabular-nums">
-            {regionalManager.formatCurrencyWith(purchase.price.amount, purchase.price.currency)}
-          </p>
+          <div class="text-right whitespace-nowrap tabular-nums">
+            <p class="font-medium text-foreground">
+              {regionalManager.formatCurrencyWith(purchase.price.amount, purchase.price.currency)}
+            </p>
+            {#if purchase.unitPrice}
+              <p class="text-muted-foreground">
+                {m.purchase_unit_price({
+                  price: regionalManager.formatCurrencyWith(
+                    purchase.unitPrice.amount,
+                    purchase.unitPrice.currency
+                  )
+                })}
+              </p>
+            {/if}
+          </div>
           <div class="flex shrink-0">
             <Button
               variant="ghost"

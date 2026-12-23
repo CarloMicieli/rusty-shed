@@ -1,9 +1,12 @@
+use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
 use crate::dcc_inventory::domain::{
-    CheckDuplicateAddressResult, DccAddress, Decoder, DigitalRollingStock, DigitalRollingStockId,
-    DigitalRollingStockView, DigitalSummary, InstallableRollingStockView,
+    CheckDuplicateAddressResult, DccAddress, Decoder, DecoderId, DecoderPurchase,
+    DecoderPurchaseId, DecoderPurchaseView, DecoderSlot, DecoderStock, DecoderStockView,
+    DigitalRollingStock, DigitalRollingStockId, DigitalRollingStockView, DigitalSummary,
+    InstallableRollingStockView,
 };
 
 /// Repository trait for accessing and persisting `DigitalRollingStock` aggregates
@@ -82,8 +85,42 @@ pub trait DigitalRollingStockRepository: Send + Sync {
     ) -> Result<Vec<InstallableRollingStockView>, DomainError>;
 }
 
-/// Unit of Work extension providing access to DCC inventory repository.
+/// Stores the purchases of decoders, and derives the stock from them.
+#[cfg_attr(test, mockall::automock)]
+#[async_trait::async_trait]
+pub trait DecoderStockRepository: Send + Sync {
+    /// What an owned vehicle has where the decoder goes, or `None` for an unknown vehicle.
+    async fn find_slot(
+        &mut self,
+        id: &OwnedRollingStockId,
+    ) -> Result<Option<DecoderSlot>, DomainError>;
+
+    /// The units bought and used of a decoder, or `None` for an unknown decoder.
+    async fn find_stock(&mut self, id: &DecoderId) -> Result<Option<DecoderStock>, DomainError>;
+
+    async fn find_purchase(
+        &mut self,
+        id: &DecoderPurchaseId,
+    ) -> Result<Option<DecoderPurchase>, DomainError>;
+
+    async fn insert_purchase(&mut self, purchase: &DecoderPurchase) -> Result<(), DomainError>;
+
+    async fn update_purchase(&mut self, purchase: &DecoderPurchase) -> Result<(), DomainError>;
+
+    async fn delete_purchase(&mut self, id: &DecoderPurchaseId) -> Result<(), DomainError>;
+
+    /// The stock of every decoder that was ever bought.
+    async fn find_all_stock(&mut self) -> Result<Vec<DecoderStockView>, DomainError>;
+
+    /// Every purchase, most recent first.
+    async fn find_all_purchases(&mut self) -> Result<Vec<DecoderPurchaseView>, DomainError>;
+}
+
+/// Unit of Work extension providing access to the DCC inventory repositories.
 pub trait DccInventoryUowExt: Send {
     /// Returns a repository for digital rolling stock bound to the UoW lifetime.
     fn digital_rolling_stocks_repository(&mut self) -> Box<dyn DigitalRollingStockRepository + '_>;
+
+    /// Returns a repository for the decoder stock bound to the UoW lifetime.
+    fn decoder_stock_repository(&mut self) -> Box<dyn DecoderStockRepository + '_>;
 }

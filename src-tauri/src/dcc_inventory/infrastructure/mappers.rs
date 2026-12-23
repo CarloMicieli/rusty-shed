@@ -82,6 +82,7 @@ impl TryFrom<EnrichedRow> for DigitalRollingStockView {
             owned_rolling_stock_id: row.owned_rolling_stock_id,
             dcc_address,
             decoder,
+            decoder_from_stock: row.decoder_from_stock,
             category,
             railway_company_name: row.railway_company_name,
             scale,

@@ -4,10 +4,12 @@ import type { BudgetBootstrapDto, BudgetConfigDto, Currency, ExtraBudgetDto } fr
 export interface BudgetMonth {
   /** 1 to 12 */
   month: number;
-  /** Models and accessories together */
+  /** Models, accessories and decoders together */
   spent: number;
   /** The part of `spent` that went on accessories */
   accessories: number;
+  /** The part of `spent` that went on decoders */
+  decoders: number;
   /** Null when no budget is set */
   budget: {
     available: number;
@@ -30,6 +32,8 @@ export interface BudgetTotal {
   spent: number;
   /** The part of `spent` that went on accessories */
   accessories: number;
+  /** The part of `spent` that went on decoders */
+  decoders: number;
   budget: number;
   /** Negative when over budget */
   remaining: number;
@@ -49,6 +53,7 @@ export function toBudgetYear(
         month: record.month,
         spent: record.actualSpend,
         accessories: record.accessoriesSpend,
+        decoders: record.decodersSpend,
         budget: {
           available: record.available,
           remaining: record.remaining,
@@ -56,12 +61,15 @@ export function toBudgetYear(
           carriedOver: record.rolloverIn
         }
       }))
-    : dashboardSummary.monthlySpending.map(({ month, amount, accessoriesAmount }) => ({
-        month,
-        spent: amount,
-        accessories: accessoriesAmount,
-        budget: null
-      }));
+    : dashboardSummary.monthlySpending.map(
+        ({ month, amount, accessoriesAmount, decodersAmount }) => ({
+          month,
+          spent: amount,
+          accessories: accessoriesAmount,
+          decoders: decodersAmount,
+          budget: null
+        })
+      );
   return {
     year,
     currency: config?.currency ?? dashboardSummary.currency,
@@ -79,6 +87,10 @@ export function accessoriesInYear({ months }: BudgetYear): number {
   return months.reduce((total, { accessories }) => total + accessories, 0);
 }
 
+export function decodersInYear({ months }: BudgetYear): number {
+  return months.reduce((total, { decoders }) => total + decoders, 0);
+}
+
 /** The whole year against its budget, or null when no budget is set */
 export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
   if (!budgetYear.config) return null;
@@ -88,13 +100,27 @@ export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
   return {
     spent,
     accessories: accessoriesInYear(budgetYear),
+    decoders: decodersInYear(budgetYear),
     budget,
     remaining: budget - spent
   };
 }
 
-export function monthTotal({ spent, accessories, budget }: BudgetMonth): BudgetTotal | null {
-  return budget && { spent, accessories, budget: budget.available, remaining: budget.remaining };
+export function monthTotal({
+  spent,
+  accessories,
+  decoders,
+  budget
+}: BudgetMonth): BudgetTotal | null {
+  return (
+    budget && {
+      spent,
+      accessories,
+      decoders,
+      budget: budget.available,
+      remaining: budget.remaining
+    }
+  );
 }
 
 /** How much of the bar to fill, from 0 to 100 */

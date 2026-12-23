@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import { Button } from '$lib/components';
   import { DrawerFooter, DrawerHeader, DrawerShell, FormInput } from '$lib/components/drawer';
   import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -19,9 +20,11 @@
     /** The vehicle to set up, or null to choose one here */
     vehicle: DigitalVehicle | null;
     onClose: () => void;
+    /** Opens the form for a purchase, in place of this one */
+    onRecordPurchase: () => void;
   }
 
-  const { roster, vehicle, onClose }: Props = $props();
+  const { roster, vehicle, onClose, onRecordPurchase }: Props = $props();
 
   type FormValues = { [K in keyof DecoderInstallFormData]: DecoderInstallFormData[K] | null };
 
@@ -69,20 +72,28 @@
   const vehicleOptions = $derived(
     roster.candidates.map((other) => ({ value: other.id, label: vehicleLabel(other) }))
   );
-  // Decoders that fit the socket, or all of them when none does: adapters exist
+  const usesStock = $derived(selectedVehicle?.usesStock ?? true);
+  // Decoders in stock that fit the socket. One that came with the model can be any of those
+  // that fit, or any at all when none does.
   const decoderOptions = $derived.by(() => {
-    const socket = selectedVehicle?.dccInterface;
+    const socket = selectedVehicle?.dccInterface ?? null;
     const fits = decoders.some((decoder) => decoder.decoderInterface === socket);
     return decoders
-      .filter(
-        (decoder) =>
-          !fits || decoder.decoderInterface === socket || decoder.id === vehicle?.decoderId
-      )
+      .filter((decoder) => {
+        if (decoder.id === vehicle?.decoderId) return true;
+        const isFit = decoder.decoderInterface === socket;
+        return usesStock
+          ? (socket === null || isFit) && roster.availableUnits(decoder.id) > 0
+          : !fits || isFit;
+      })
       .map((decoder) => ({
         value: decoder.id,
         label: [
           decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
-          interfaceLabel(decoder.decoderInterface)
+          interfaceLabel(decoder.decoderInterface),
+          usesStock &&
+            decoder.id !== vehicle?.decoderId &&
+            m.decoder_stock_units_available({ count: roster.availableUnits(decoder.id) })
         ]
           .filter(Boolean)
           .join(' · ')
@@ -103,7 +114,10 @@
 
   onMount(async () => {
     try {
-      decoders = await roster.loadDecoders();
+      // The ones for functions only don't drive a vehicle
+      decoders = (await roster.loadDecoders()).filter(
+        (decoder) => decoder.decoderType !== 'FUNCTION'
+      );
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -195,6 +209,14 @@
         onSelect={(id) => (form.values.decoderId = id)}
       />
       {@render FieldError('decoder-model-error', form.errors.decoderId)}
+      {#if !isLoading && usesStock && decoderOptions.length === 0}
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p class="text-sm text-muted-foreground">{m.digital_roster_no_decoder_available()}</p>
+          <Button type="button" variant="outline" class="h-11 md:h-9" onclick={onRecordPurchase}>
+            {m.decoder_purchase_record()}
+          </Button>
+        </div>
+      {/if}
     </div>
 
     <FormInput

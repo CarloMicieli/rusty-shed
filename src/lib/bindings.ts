@@ -556,6 +556,16 @@ export const commands = {
 	checkDccAddressDuplicate: (args: CheckDccAddressDuplicateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CheckDuplicateAddressResult_Serialize>("check_dcc_address_duplicate", { args }, options),
 	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
+	/** Record a purchase of decoders, adding its units to the stock, and return its id. */
+	addDecoderPurchase: (args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseId>("add_decoder_purchase", { args }, options),
+	/** Correct a purchase of decoders. */
+	updateDecoderPurchase: (purchaseId: DecoderPurchaseId, args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_decoder_purchase", { purchaseId, args }, options),
+	/** Delete a purchase of decoders and take its units out of the stock. */
+	deleteDecoderPurchase: (purchaseId: DecoderPurchaseId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_decoder_purchase", { purchaseId }, options),
+	/** Get the stock of the decoders that were bought. */
+	getDecoderInventory: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderStockView[]>("get_decoder_inventory", undefined, options),
+	/** Get all the purchases of decoders, most recent first. */
+	getDecoderPurchases: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseView_Serialize[]>("get_decoder_purchases", undefined, options),
 	/**
 	 * Get a preview of what will be included in the export.
 	 *
@@ -2860,6 +2870,61 @@ export type Decoder = {
  */
 export type DecoderId = string;
 
+/**  The content of a decoder purchase. */
+export type DecoderPurchaseArgs = {
+	decoderId: DecoderId,
+	quantity: number,
+	/**  Amount paid for each unit. */
+	unitPrice: MonetaryAmount,
+	sellerId: SellerId,
+	purchaseDate: string,
+};
+
+/**  Strongly-typed identifier for a decoder purchase: `trn:decoder-purchase:{uuid}`. */
+export type DecoderPurchaseId = string;
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView = DecoderPurchaseView_Serialize | DecoderPurchaseView_Deserialize;
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView_Deserialize = {
+	id: DecoderPurchaseId,
+	decoder: DecoderView,
+	quantity: number,
+	/**  Amount paid for each unit */
+	unitPrice: MonetaryAmount,
+	/**  Amount paid for all the units */
+	total: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView_Serialize = {
+	id: DecoderPurchaseId,
+	decoder: DecoderView,
+	quantity: number,
+	/**  Amount paid for each unit */
+	unitPrice: MonetaryAmount,
+	/**  Amount paid for all the units */
+	total: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**  How many units of a decoder the user owns. */
+export type DecoderStockView = {
+	decoder: DecoderView,
+	/**  Units bought and not installed yet */
+	available: number,
+	/**  Units in the vehicles the user has at home */
+	installed: number,
+	/**  Units owned, installed or not */
+	total: number,
+};
+
 /**  Represents the type of a DCC decoder. */
 export type DecoderType =
 /**  Plain decoder without sound or function capabilities. */
@@ -3129,6 +3194,8 @@ export type DigitalRollingStockView_Deserialize = {
 	dcc_address: DccAddress,
 	/**  The decoder information associated with the digital rolling stock */
 	decoder: DecoderView,
+	/**  True if the decoder was taken from the stock, and goes back to it when removed */
+	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
 	category: RollingStockCategory,
 	/**  The name of the railway company, if available */
@@ -3164,6 +3231,8 @@ export type DigitalRollingStockView_Serialize = {
 	dcc_address: DccAddress,
 	/**  The decoder information associated with the digital rolling stock */
 	decoder: DecoderView,
+	/**  True if the decoder was taken from the stock, and goes back to it when removed */
+	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
 	category: RollingStockCategory,
 	/**  The name of the railway company, if available */
@@ -3234,6 +3303,8 @@ export type DuplicateDetails = {
 	wishlists: string[],
 	/**  Duplicate decoder IDs */
 	decoders: string[],
+	/**  Duplicate decoder purchase IDs */
+	decoderPurchases: string[],
 	/**  Duplicate digital roster entries (by owned_rolling_stock_id) */
 	digitalRollingStocks: string[],
 };
@@ -3798,7 +3869,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems" | "wishlistPrices";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -4502,10 +4573,12 @@ export type MonthlyBudgetRecordDto = {
 	month: Month,
 	baseBudget: number,
 	extraBudget: number,
-	/**  Sum of purchases this month, accessories included */
+	/**  Sum of purchases this month, accessories and decoders included */
 	actualSpend: number,
 	/**  The part of `actual_spend` that went on accessories */
 	accessoriesSpend: number,
+	/**  The part of `actual_spend` that went on decoders */
+	decodersSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4518,10 +4591,12 @@ export type MonthlyBudgetRecordDto = {
 /**  Monthly spending point for bar chart. */
 export type MonthlySpendingPoint = {
 	month: number,
-	/**  Everything spent in the month, accessories included */
+	/**  Everything spent in the month, accessories and decoders included */
 	amount: number,
 	/**  The part of `amount` that went on accessories */
 	accessoriesAmount: number,
+	/**  The part of `amount` that went on decoders */
+	decodersAmount: number,
 	currency: Currency,
 };
 
@@ -5800,6 +5875,7 @@ export type RecordCounts = {
 	trainFormations: number,
 	wishlists: number,
 	decoders: number,
+	decoderPurchases: number,
 	digitalRollingStocks: number,
 	budget: number,
 	extraBudgets: number,
@@ -6836,10 +6912,10 @@ export type SoldInfo_Serialize = {
 
 export type Source = "Collection" | "Wishlist";
 
-/**  What a purchase was for: one of the railway model categories, or accessories. */
+/**  What a purchase was for: one of the railway model categories, accessories or decoders. */
 export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
 /**  Tracks and scenery, which are not railway models. */
-"ACCESSORIES";
+"ACCESSORIES" | "DECODERS";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";

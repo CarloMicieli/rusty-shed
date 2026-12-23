@@ -1146,6 +1146,86 @@ mod roundtrip {
         );
     }
 
+    /// The purchases of decoders and the vehicles that use them keep the same stock.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_decoder_stock(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        for sql in [
+            "INSERT INTO decoders \
+             (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:test-manufacturer:d100', 'trn:manufacturer:test-manufacturer', \
+                     'D-100', 'PLAIN', 'DCC', 'NEM_651')",
+            "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:decoders', 'Decoders', 'SHOP')",
+            "INSERT INTO decoder_purchases \
+             (id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:decoder-purchase:1', 'trn:decoder:test-manufacturer:d100', 3, 2500, 'EUR', \
+                     'trn:seller:decoders', '2026-03-01')",
+            "UPDATE owned_rolling_stocks \
+             SET dcc_address = 42, installed_decoder_id = 'trn:decoder:test-manufacturer:d100', \
+                 decoder_from_stock = 1 \
+             WHERE id = 'trn:owned-rolling-stock:test-001'",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let selection = ExportEntitySelection {
+            include_railway_models: true,
+            include_collection_items: true,
+            include_sellers: false,
+            include_maintenance_logs: false,
+            include_dcc_roster: true,
+            include_orphaned_images: false,
+            include_track_inventory: false,
+            include_scenery_inventory: false,
+            include_publications: false,
+            include_train_formations: false,
+            include_wishlists: false,
+            include_budget: false,
+        };
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive_path = dir.path().join("decoders.zip");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("unit of work");
+        export_to_archive(
+            &mut unit_of_work,
+            &archive_path,
+            media_dir.path(),
+            &selection,
+        )
+        .await
+        .expect("export_to_archive should succeed");
+
+        let import_pool = fresh_import_pool().await;
+        let import_media_dir = tempfile::tempdir().expect("import media tempdir");
+        let first = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
+        assert_eq!(first.added.decoder_purchases, 1);
+        let second = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
+        assert_eq!(
+            (
+                second.added.decoder_purchases,
+                second.skipped.decoder_purchases
+            ),
+            (0, 1)
+        );
+
+        let purchases: Vec<(i64, i64, Option<String>)> =
+            sqlx::query_as("SELECT quantity, unit_price_amount, seller_id FROM decoder_purchases")
+                .fetch_all(&import_pool)
+                .await
+                .expect("purchases");
+        assert_eq!(
+            purchases,
+            [(3, 2_500, Some("trn:seller:decoders".to_string()))]
+        );
+        let from_stock: bool = sqlx::query_scalar(
+            "SELECT decoder_from_stock FROM owned_rolling_stocks \
+             WHERE id = 'trn:owned-rolling-stock:test-001'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .expect("vehicle");
+        assert!(from_stock);
+    }
+
     /// Re-importing the same DCC roster must skip duplicates.
     #[sqlx::test(migrations = "./migrations")]
     async fn second_import_skips_dcc_roster_duplicates(pool: sqlx::SqlitePool) {

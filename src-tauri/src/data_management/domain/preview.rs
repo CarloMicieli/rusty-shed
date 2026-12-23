@@ -70,6 +70,8 @@ pub struct DuplicateDetails {
     pub wishlists: Vec<String>,
     /// Duplicate decoder IDs
     pub decoders: Vec<String>,
+    /// Duplicate decoder purchase IDs
+    pub decoder_purchases: Vec<String>,
     /// Duplicate digital roster entries (by owned_rolling_stock_id)
     pub digital_rolling_stocks: Vec<String>,
 }

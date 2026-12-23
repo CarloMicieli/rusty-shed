@@ -138,6 +138,7 @@ impl SchemaValidator {
         Self::validate_formation_element_references(data, &owned_rolling_stock_ids, &mut errors);
         Self::validate_scenery_references(data, &manufacturer_ids, &seller_ids, &mut errors);
         Self::validate_wishlist_references(data, &seller_ids, &mut errors);
+        Self::validate_decoder_purchase_references(data, &seller_ids, &mut errors);
         Self::validate_magazine_references(data, &mut errors);
 
         if errors.is_empty() {
@@ -419,6 +420,30 @@ impl SchemaValidator {
                             format!("'{id}' not found in the package"),
                         ));
                     }
+                }
+            }
+        }
+    }
+
+    fn validate_decoder_purchase_references(
+        data: &Value,
+        seller_ids: &HashSet<String>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let Some(purchases) = data.get("decoderPurchases").and_then(|v| v.as_array()) else {
+            return;
+        };
+        let decoder_ids = Self::extract_ids(data, "decoders");
+        for (idx, purchase) in purchases.iter().enumerate() {
+            for (field, known) in [("decoderId", &decoder_ids), ("sellerId", seller_ids)] {
+                if let Some(id) = purchase.get(field).and_then(|v| v.as_str())
+                    && !known.contains(id)
+                {
+                    errors.push(ValidationError::new(
+                        format!("data.decoderPurchases[{idx}].{field}"),
+                        "referential_integrity",
+                        format!("'{id}' not found in the package"),
+                    ));
                 }
             }
         }
@@ -785,6 +810,29 @@ mod tests {
         assert_eq!(
             paths,
             ["data.wishlists[0].items[1].trackedPrices[1].sellerId"]
+        );
+    }
+
+    #[test]
+    fn test_validate_referential_integrity_checks_decoder_purchases() {
+        let manifest = json!({ "data": {
+            "sellers": [{ "id": "s" }],
+            "decoders": [{ "id": "d" }],
+            "decoderPurchases": [
+                { "decoderId": "d", "sellerId": "s" },
+                { "decoderId": "missing", "sellerId": "missing" },
+            ],
+        }});
+
+        let errors =
+            SchemaValidator::validate_referential_integrity(&manifest).expect_err("missing links");
+        let fields: Vec<_> = errors.iter().map(|error| error.path.as_str()).collect();
+        assert_eq!(
+            fields,
+            [
+                "data.decoderPurchases[1].decoderId",
+                "data.decoderPurchases[1].sellerId",
+            ]
         );
     }
 

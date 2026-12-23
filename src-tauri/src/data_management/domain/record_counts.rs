@@ -23,6 +23,7 @@ pub struct RecordCounts {
     pub train_formations: u32,
     pub wishlists: u32,
     pub decoders: u32,
+    pub decoder_purchases: u32,
     pub digital_rolling_stocks: u32,
     pub budget: u32,
     pub extra_budgets: u32,
@@ -54,6 +55,7 @@ impl RecordCounts {
             + self.train_formations
             + self.wishlists
             + self.decoders
+            + self.decoder_purchases
             + self.digital_rolling_stocks
             + self.budget
             + self.extra_budgets
@@ -79,6 +81,7 @@ impl RecordCounts {
         self.train_formations += other.train_formations;
         self.wishlists += other.wishlists;
         self.decoders += other.decoders;
+        self.decoder_purchases += other.decoder_purchases;
         self.digital_rolling_stocks += other.digital_rolling_stocks;
         self.budget += other.budget;
         self.extra_budgets += other.extra_budgets;
@@ -110,6 +113,7 @@ mod tests {
             train_formations: 0,
             wishlists: 0,
             decoders: 0,
+            decoder_purchases: 0,
             digital_rolling_stocks: 0,
             budget: 0,
             extra_budgets: 0,
