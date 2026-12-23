@@ -2,7 +2,9 @@ use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DccInterface;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::domain::validation::ValidationContext;
+use crate::dcc_inventory::application::DecoderPurchaseInput;
 use crate::dcc_inventory::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_inventory::application::change_decoder::ChangeDecoderInput;
 use crate::dcc_inventory::application::new_digital_rolling_stock::NewDigitalRollingStockInput;
@@ -10,6 +12,8 @@ use crate::dcc_inventory::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_inventory::domain::{
     DccAddress, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
+use crate::sellers::domain::seller_id::SellerId;
+use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
 
@@ -85,6 +89,30 @@ pub struct ChangeDecoderArgs {
 pub struct RemoveDecoderArgs {
     /// The digital rolling stock id.
     pub id: String,
+}
+
+/// The content of a decoder purchase.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DecoderPurchaseArgs {
+    pub decoder_id: DecoderId,
+    pub quantity: i64,
+    /// Amount paid for each unit.
+    pub unit_price: MonetaryAmount,
+    pub seller_id: SellerId,
+    pub purchase_date: NaiveDate,
+}
+
+impl From<DecoderPurchaseArgs> for DecoderPurchaseInput {
+    fn from(args: DecoderPurchaseArgs) -> Self {
+        Self {
+            decoder_id: args.decoder_id,
+            quantity: args.quantity,
+            unit_price: args.unit_price,
+            seller_id: args.seller_id,
+            purchase_date: args.purchase_date,
+        }
+    }
 }
 
 /// Arguments for checking DCC address duplicates.

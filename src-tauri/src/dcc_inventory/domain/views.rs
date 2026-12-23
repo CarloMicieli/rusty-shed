@@ -3,9 +3,12 @@ use crate::catalog::domain::railway_model::{
 };
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
+use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::dcc_inventory::domain::{
-    DccAddress, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
+    DccAddress, DecoderId, DecoderPurchaseId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
+use crate::sellers::domain::seller_id::SellerId;
+use chrono::NaiveDate;
 
 /// View representation returned by queries for a digitalized rolling stock.
 ///
@@ -21,6 +24,8 @@ pub struct DigitalRollingStockView {
     pub dcc_address: DccAddress,
     /// The decoder information associated with the digital rolling stock
     pub decoder: DecoderView,
+    /// True if the decoder was taken from the stock, and goes back to it when removed
+    pub decoder_from_stock: bool,
     /// The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.)
     pub category: RollingStockCategory,
     /// The name of the railway company, if available
@@ -56,6 +61,35 @@ pub struct DecoderView {
     pub protocol: DigitalProtocol,
     /// The DCC interface type of the decoder
     pub decoder_interface: DccInterface,
+}
+
+/// How many units of a decoder the user owns.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DecoderStockView {
+    pub decoder: DecoderView,
+    /// Units bought and not installed yet
+    pub available: i64,
+    /// Units in the vehicles the user has at home
+    pub installed: i64,
+    /// Units owned, installed or not
+    pub total: i64,
+}
+
+/// A purchase of decoders.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DecoderPurchaseView {
+    pub id: DecoderPurchaseId,
+    pub decoder: DecoderView,
+    pub quantity: i64,
+    /// Amount paid for each unit
+    pub unit_price: MonetaryAmount,
+    /// Amount paid for all the units
+    pub total: MonetaryAmount,
+    pub seller_id: Option<SellerId>,
+    pub seller_name: Option<String>,
+    pub purchase_date: NaiveDate,
 }
 
 /// Summary statistics for digital rolling stock inventory.

@@ -198,6 +198,10 @@ export const commands = {
 	purchaseWishlistItem: (input: PurchaseWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("purchase_wishlist_item", { input }, options),
 	/** Tauri command to update one or more editable fields on a wishlist item. */
 	updateWishlistItem: (args: UpdateWishlistItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("update_wishlist_item", { args }, options),
+	/** Tauri command to record the price a seller asks for a wishlist item. */
+	trackWishlistPrice: (args: TrackWishlistPriceArgs, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("track_wishlist_price", { args }, options),
+	/** Tauri command to delete a tracked price from a wishlist item. */
+	removeWishlistPrice: (args: RemoveWishlistPriceArgs, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("remove_wishlist_price", { args }, options),
 	/**
 	 * Command handler to retrieve maintenance cards that are due or overdue.
 	 *
@@ -552,6 +556,16 @@ export const commands = {
 	checkDccAddressDuplicate: (args: CheckDccAddressDuplicateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CheckDuplicateAddressResult_Serialize>("check_dcc_address_duplicate", { args }, options),
 	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
+	/** Record a purchase of decoders, adding its units to the stock, and return its id. */
+	addDecoderPurchase: (args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseId>("add_decoder_purchase", { args }, options),
+	/** Correct a purchase of decoders. */
+	updateDecoderPurchase: (purchaseId: DecoderPurchaseId, args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_decoder_purchase", { purchaseId, args }, options),
+	/** Delete a purchase of decoders and take its units out of the stock. */
+	deleteDecoderPurchase: (purchaseId: DecoderPurchaseId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_decoder_purchase", { purchaseId }, options),
+	/** Get the stock of the decoders that were bought. */
+	getDecoderInventory: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderStockView[]>("get_decoder_inventory", undefined, options),
+	/** Get all the purchases of decoders, most recent first. */
+	getDecoderPurchases: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseView_Serialize[]>("get_decoder_purchases", undefined, options),
 	/**
 	 * Get a preview of what will be included in the export.
 	 *
@@ -2856,6 +2870,61 @@ export type Decoder = {
  */
 export type DecoderId = string;
 
+/**  The content of a decoder purchase. */
+export type DecoderPurchaseArgs = {
+	decoderId: DecoderId,
+	quantity: number,
+	/**  Amount paid for each unit. */
+	unitPrice: MonetaryAmount,
+	sellerId: SellerId,
+	purchaseDate: string,
+};
+
+/**  Strongly-typed identifier for a decoder purchase: `trn:decoder-purchase:{uuid}`. */
+export type DecoderPurchaseId = string;
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView = DecoderPurchaseView_Serialize | DecoderPurchaseView_Deserialize;
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView_Deserialize = {
+	id: DecoderPurchaseId,
+	decoder: DecoderView,
+	quantity: number,
+	/**  Amount paid for each unit */
+	unitPrice: MonetaryAmount,
+	/**  Amount paid for all the units */
+	total: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase of decoders. */
+export type DecoderPurchaseView_Serialize = {
+	id: DecoderPurchaseId,
+	decoder: DecoderView,
+	quantity: number,
+	/**  Amount paid for each unit */
+	unitPrice: MonetaryAmount,
+	/**  Amount paid for all the units */
+	total: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**  How many units of a decoder the user owns. */
+export type DecoderStockView = {
+	decoder: DecoderView,
+	/**  Units bought and not installed yet */
+	available: number,
+	/**  Units in the vehicles the user has at home */
+	installed: number,
+	/**  Units owned, installed or not */
+	total: number,
+};
+
 /**  Represents the type of a DCC decoder. */
 export type DecoderType =
 /**  Plain decoder without sound or function capabilities. */
@@ -3125,6 +3194,8 @@ export type DigitalRollingStockView_Deserialize = {
 	dcc_address: DccAddress,
 	/**  The decoder information associated with the digital rolling stock */
 	decoder: DecoderView,
+	/**  True if the decoder was taken from the stock, and goes back to it when removed */
+	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
 	category: RollingStockCategory,
 	/**  The name of the railway company, if available */
@@ -3160,6 +3231,8 @@ export type DigitalRollingStockView_Serialize = {
 	dcc_address: DccAddress,
 	/**  The decoder information associated with the digital rolling stock */
 	decoder: DecoderView,
+	/**  True if the decoder was taken from the stock, and goes back to it when removed */
+	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
 	category: RollingStockCategory,
 	/**  The name of the railway company, if available */
@@ -3230,6 +3303,8 @@ export type DuplicateDetails = {
 	wishlists: string[],
 	/**  Duplicate decoder IDs */
 	decoders: string[],
+	/**  Duplicate decoder purchase IDs */
+	decoderPurchases: string[],
 	/**  Duplicate digital roster entries (by owned_rolling_stock_id) */
 	digitalRollingStocks: string[],
 };
@@ -3794,7 +3869,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "formationElements" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -4498,10 +4573,12 @@ export type MonthlyBudgetRecordDto = {
 	month: Month,
 	baseBudget: number,
 	extraBudget: number,
-	/**  Sum of purchases this month, accessories included */
+	/**  Sum of purchases this month, accessories and decoders included */
 	actualSpend: number,
 	/**  The part of `actual_spend` that went on accessories */
 	accessoriesSpend: number,
+	/**  The part of `actual_spend` that went on decoders */
+	decodersSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4514,10 +4591,12 @@ export type MonthlyBudgetRecordDto = {
 /**  Monthly spending point for bar chart. */
 export type MonthlySpendingPoint = {
 	month: number,
-	/**  Everything spent in the month, accessories included */
+	/**  Everything spent in the month, accessories and decoders included */
 	amount: number,
 	/**  The part of `amount` that went on accessories */
 	accessoriesAmount: number,
+	/**  The part of `amount` that went on decoders */
+	decodersAmount: number,
 	currency: Currency,
 };
 
@@ -5796,6 +5875,7 @@ export type RecordCounts = {
 	trainFormations: number,
 	wishlists: number,
 	decoders: number,
+	decoderPurchases: number,
 	digitalRollingStocks: number,
 	budget: number,
 	extraBudgets: number,
@@ -5821,6 +5901,16 @@ export type RemoveDecoderArgs = {
 export type RemoveExtraBudgetArgs = {
 	/**  ID of the extra budget entry to remove */
 	id: string,
+};
+
+/**  Arguments for deleting a tracked price from a wishlist item. */
+export type RemoveWishlistPriceArgs = {
+	/**  TRN of the parent wishlist. */
+	wishlistId: string,
+	/**  TRN of the wishlist item. */
+	itemId: string,
+	/**  TRN of the tracked price to delete. */
+	priceId: string,
 };
 
 export type RenameMagazineSeriesArgs = {
@@ -6822,10 +6912,10 @@ export type SoldInfo_Serialize = {
 
 export type Source = "Collection" | "Wishlist";
 
-/**  What a purchase was for: one of the railway model categories, or accessories. */
+/**  What a purchase was for: one of the railway model categories, accessories or decoders. */
 export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
 /**  Tracks and scenery, which are not railway models. */
-"ACCESSORIES";
+"ACCESSORIES" | "DECODERS";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";
@@ -7116,6 +7206,41 @@ export type TrackPurchaseView_Serialize = {
 };
 
 export type TrackType = "STRAIGHT" | "CURVE" | "TURNOUT" | "FLEX_TRACK";
+
+/**  Arguments for recording the price a seller asks for a wishlist item. */
+export type TrackWishlistPriceArgs = {
+	/**  TRN of the parent wishlist. */
+	wishlistId: string,
+	/**  TRN of the wishlist item. */
+	itemId: string,
+	/**  TRN of the seller that asks the price. */
+	sellerId: string,
+	/**  Price in the smallest currency unit; must be > 0. */
+	priceAmount: number,
+	/**  ISO 4217 currency code (3 characters). */
+	priceCurrency: string,
+	/**  The day the price was seen (ISO 8601 YYYY-MM-DD); must be ≤ today. */
+	observedOn: string,
+};
+
+/**
+ *  Strongly-typed identifier for a price tracked on a wishlist item.
+ *
+ *  Wraps a formatted `String` of the form `trn:tracked-price:{uuid}`.
+ */
+export type TrackedPriceId = string;
+
+/**  A price a seller asked for the model of a wishlist item. */
+export type TrackedPriceView = {
+	/**  Identifier of the entry. */
+	id: TrackedPriceId,
+	/**  The seller that asked the price. */
+	sellerId: SellerId,
+	/**  The price asked. */
+	price: MonetaryAmount,
+	/**  The day the price was seen (YYYY-MM-DD). */
+	observedOn: string,
+};
 
 /**  Full detail for the formation builder screen. */
 export type TrainFormationDetail = TrainFormationDetail_Serialize | TrainFormationDetail_Deserialize;
@@ -8024,10 +8149,12 @@ export type WishlistItemView_Deserialize = {
 	removed_date?: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes?: string | null,
-	/**  Desired price the user is willing to pay for the item (monetary amount). */
+	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
 	desired_price?: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
 	purchased_price?: MonetaryAmount | null,
+	/**  Prices asked by sellers, the most recent first. */
+	tracked_prices: TrackedPriceView[],
 };
 
 /**
@@ -8053,10 +8180,12 @@ export type WishlistItemView_Serialize = {
 	removed_date: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes: string | null,
-	/**  Desired price the user is willing to pay for the item (monetary amount). */
+	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
 	desired_price: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
 	purchased_price: MonetaryAmount | null,
+	/**  Prices asked by sellers, the most recent first. */
+	tracked_prices: TrackedPriceView[],
 };
 
 /**  Wishlist item contract for transport responses. */
@@ -8070,6 +8199,8 @@ export type WishlistItem_Deserialize = {
 	notes?: string | null,
 	desiredPrice?: WishlistMonetaryAmountDto | null,
 	purchasedPrice?: WishlistMonetaryAmountDto | null,
+	/**  Prices asked by sellers, the most recent first. */
+	trackedPrices: TrackedPriceView[],
 };
 
 /**  Wishlist item contract for transport responses. */
@@ -8083,6 +8214,8 @@ export type WishlistItem_Serialize = {
 	notes: string | null,
 	desiredPrice: WishlistMonetaryAmountDto | null,
 	purchasedPrice: WishlistMonetaryAmountDto | null,
+	/**  Prices asked by sellers, the most recent first. */
+	trackedPrices: TrackedPriceView[],
 };
 
 /**  Monetary amount exposed through wishlist command contracts. */

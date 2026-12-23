@@ -24,6 +24,7 @@ const none: RecordCounts = {
   trainFormations: 0,
   wishlists: 0,
   decoders: 0,
+  decoderPurchases: 0,
   digitalRollingStocks: 0,
   budget: 0,
   extraBudgets: 0
@@ -47,6 +48,7 @@ const preview: ImportPreviewResponse = {
     trainFormations: [],
     wishlists: [],
     decoders: [],
+    decoderPurchases: [],
     digitalRollingStocks: []
   },
   errors: [],

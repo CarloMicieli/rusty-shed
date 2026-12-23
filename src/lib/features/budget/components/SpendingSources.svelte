@@ -3,23 +3,30 @@
   import * as m from '$lib/paraglide/messages.js';
 
   interface Props {
-    /** Everything spent, accessories included */
+    /** Everything spent, accessories and decoders included */
     spent: number;
     accessories: number;
+    decoders: number;
     currency: string;
   }
 
-  const { spent, accessories, currency }: Props = $props();
+  const { spent, accessories, decoders, currency }: Props = $props();
 
-  const format = (amount: number) => regionalManager.formatCurrencyWith(amount, currency);
+  const sources = $derived(
+    [
+      { amount: spent - accessories - decoders, label: m.budget_source_models },
+      { amount: accessories, label: m.budget_source_accessories },
+      { amount: decoders, label: m.budget_source_decoders }
+    ]
+      .filter(({ amount }) => amount > 0)
+      .map(({ amount, label }) =>
+        label({ amount: regionalManager.formatCurrencyWith(amount, currency) })
+      )
+      .join(' · ')
+  );
 </script>
 
-<!-- Without accessories the amount spent already says it all -->
-{#if accessories > 0}
-  <p class="text-xs font-normal text-muted-foreground tabular-nums">
-    {m.budget_spent_sources({
-      models: format(spent - accessories),
-      accessories: format(accessories)
-    })}
-  </p>
+<!-- When it all went on models, the amount spent already says it all -->
+{#if accessories > 0 || decoders > 0}
+  <p class="text-xs font-normal text-muted-foreground tabular-nums">{sources}</p>
 {/if}

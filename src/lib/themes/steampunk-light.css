@@ -222,13 +222,16 @@
   /* Sidebar — "Deep Parchment" with baked-in brass tint */
   --sidebar: color-mix(in srgb, hsl(40 40% 80%), var(--color-primary-600) 5%);
   --sidebar-foreground: hsl(35 27% 13%);
-  --sidebar-primary: hsl(44 88% 30%); /* Deeper brass for active text */
+  --sidebar-muted-foreground: hsl(
+    38 26% 27%
+  ); /* Darker than --muted-foreground: WCAG AA on the sidebar */
+  --sidebar-primary: hsl(44 92% 20%); /* Deeper brass: WCAG AA on the tinted active item */
   --sidebar-primary-foreground: hsl(44 58% 89%);
   --sidebar-accent: hsl(44 88% 38% / 0.12); /* Subtle brass highlight for hover */
   --sidebar-accent-foreground: hsl(35 27% 13%);
   --sidebar-border: hsl(32 30% 60%); /* Matches --border */
   --sidebar-ring: hsl(44 88% 38%);
-  --sidebar-name-shadow: rgba(255, 0, 0, 0.8);
+  --sidebar-name-shadow: hsl(32 50% 20% / 0.25);
 
   /* ========================================================================
      Layout structure color overrides
@@ -241,4 +244,9 @@
   ); /* Aged Paper — wrapper/header bg */
   --layout-surface: hsl(44 58% 89%); /* Warm Parchment — main content */
   --layout-border: hsl(32 30% 60%);
+
+  /* Raised shell (sidebar + header): brass edge, sepia shadow on the parchment */
+  --shell-edge: hsl(32 35% 52%);
+  --shell-shadow-contact: hsl(32 50% 20% / 0.3);
+  --shell-shadow-ambient: hsl(32 50% 20% / 0.38);
 }

@@ -40,6 +40,11 @@
     <p class="text-sm text-muted-foreground tabular-nums">
       {m.budget_spent_of({ spent: format(total.spent), total: format(total.budget) })}
     </p>
-    <SpendingSources spent={total.spent} accessories={total.accessories} {currency} />
+    <SpendingSources
+      spent={total.spent}
+      accessories={total.accessories}
+      decoders={total.decoders}
+      {currency}
+    />
   </div>
 </div>

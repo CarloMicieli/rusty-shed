@@ -311,6 +311,19 @@ mod roundtrip {
         .execute(pool)
         .await
         .expect("seed wishlist item");
+
+        for sql in [
+            // Only the tracked price refers to this seller
+            "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:tracked', 'Tracked', 'SHOP')",
+            "INSERT INTO wishlist_item_prices \
+             (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
+             VALUES ('wp-test-001', 'wi-test-001', 'trn:seller:tracked', 11000, 'EUR', '2024-03-01')",
+        ] {
+            sqlx::query(sql)
+                .execute(pool)
+                .await
+                .expect("seed tracked price");
+        }
     }
 
     /// Export the seeded pool to a new archive and return the archive path.
@@ -432,7 +445,7 @@ mod roundtrip {
             result.added.collection_items, 1,
             "one collection item added"
         );
-        assert_eq!(result.added.sellers, 1, "one seller added");
+        assert_eq!(result.added.sellers, 2, "two sellers added");
         assert_eq!(
             result.added.maintenance_cards, 1,
             "one maintenance card added"
@@ -582,6 +595,25 @@ mod roundtrip {
         .await
         .unwrap();
         assert_eq!(wishlist_item_count, 1, "wishlist item must roundtrip");
+
+        let tracked: Vec<(String, String, i64, String, String)> = sqlx::query_as(
+            "SELECT wishlist_item_id, seller_id, price_amount, price_currency, observed_on \
+             FROM wishlist_item_prices",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            tracked,
+            [(
+                "wi-test-001".to_string(),
+                "trn:seller:tracked".to_string(),
+                11000,
+                "EUR".to_string(),
+                "2024-03-01".to_string()
+            )],
+            "tracked prices must roundtrip"
+        );
     }
 
     /// Manufacturers and railway companies known here by name, under another id, are not
@@ -894,7 +926,7 @@ mod roundtrip {
         assert_eq!(first.added.manufacturers, 1);
         assert_eq!(first.added.railway_models, 1);
         assert_eq!(first.added.collection_items, 1);
-        assert_eq!(first.added.sellers, 1);
+        assert_eq!(first.added.sellers, 2);
         assert_eq!(first.added.maintenance_cards, 1);
         assert_eq!(first.added.train_formations, 1);
         assert_eq!(first.added.wishlists, 1);
@@ -947,7 +979,7 @@ mod roundtrip {
         );
         assert_eq!(second.added.sellers, 0, "no new sellers on re-import");
         assert_eq!(
-            second.skipped.sellers, 1,
+            second.skipped.sellers, 2,
             "duplicate seller must be skipped"
         );
         assert_eq!(
@@ -1112,6 +1144,86 @@ mod roundtrip {
             roster_count, 0,
             "digital roster entry must NOT be imported (no owned_rolling_stock in import DB)"
         );
+    }
+
+    /// The purchases of decoders and the vehicles that use them keep the same stock.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_decoder_stock(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        for sql in [
+            "INSERT INTO decoders \
+             (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:test-manufacturer:d100', 'trn:manufacturer:test-manufacturer', \
+                     'D-100', 'PLAIN', 'DCC', 'NEM_651')",
+            "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:decoders', 'Decoders', 'SHOP')",
+            "INSERT INTO decoder_purchases \
+             (id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:decoder-purchase:1', 'trn:decoder:test-manufacturer:d100', 3, 2500, 'EUR', \
+                     'trn:seller:decoders', '2026-03-01')",
+            "UPDATE owned_rolling_stocks \
+             SET dcc_address = 42, installed_decoder_id = 'trn:decoder:test-manufacturer:d100', \
+                 decoder_from_stock = 1 \
+             WHERE id = 'trn:owned-rolling-stock:test-001'",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let selection = ExportEntitySelection {
+            include_railway_models: true,
+            include_collection_items: true,
+            include_sellers: false,
+            include_maintenance_logs: false,
+            include_dcc_roster: true,
+            include_orphaned_images: false,
+            include_track_inventory: false,
+            include_scenery_inventory: false,
+            include_publications: false,
+            include_train_formations: false,
+            include_wishlists: false,
+            include_budget: false,
+        };
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive_path = dir.path().join("decoders.zip");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("unit of work");
+        export_to_archive(
+            &mut unit_of_work,
+            &archive_path,
+            media_dir.path(),
+            &selection,
+        )
+        .await
+        .expect("export_to_archive should succeed");
+
+        let import_pool = fresh_import_pool().await;
+        let import_media_dir = tempfile::tempdir().expect("import media tempdir");
+        let first = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
+        assert_eq!(first.added.decoder_purchases, 1);
+        let second = run_import(&import_pool, &archive_path, import_media_dir.path()).await;
+        assert_eq!(
+            (
+                second.added.decoder_purchases,
+                second.skipped.decoder_purchases
+            ),
+            (0, 1)
+        );
+
+        let purchases: Vec<(i64, i64, Option<String>)> =
+            sqlx::query_as("SELECT quantity, unit_price_amount, seller_id FROM decoder_purchases")
+                .fetch_all(&import_pool)
+                .await
+                .expect("purchases");
+        assert_eq!(
+            purchases,
+            [(3, 2_500, Some("trn:seller:decoders".to_string()))]
+        );
+        let from_stock: bool = sqlx::query_scalar(
+            "SELECT decoder_from_stock FROM owned_rolling_stocks \
+             WHERE id = 'trn:owned-rolling-stock:test-001'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .expect("vehicle");
+        assert!(from_stock);
     }
 
     /// Re-importing the same DCC roster must skip duplicates.

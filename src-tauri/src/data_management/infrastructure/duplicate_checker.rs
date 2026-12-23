@@ -1,10 +1,11 @@
 use super::publication_records::local_publication_ids;
 use crate::data_management::domain::{
-    BudgetRecord, CollectionItemRecord, DecoderRecord, DigitalRollingStockRecord,
-    DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord, LiveryRecord,
-    MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord, PrototypeRecord,
-    RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord, SceneryProductRecord,
-    SellerRecord, TrackInventoryRecord, TrackProductRecord, TrainFormationRecord, WishlistRecord,
+    BudgetRecord, CollectionItemRecord, DecoderPurchaseRecord, DecoderRecord,
+    DigitalRollingStockRecord, DuplicateCheckResult, ExtraBudgetRecord, FormationCategoryRecord,
+    LiveryRecord, MaintenanceCardRecord, ManufacturerRecord, OwnedRollingStockRecord,
+    PrototypeRecord, RailwayCompanyRecord, RailwayModelRecord, SceneryInventoryRecord,
+    SceneryProductRecord, SellerRecord, TrackInventoryRecord, TrackProductRecord,
+    TrainFormationRecord, WishlistRecord,
 };
 use crate::data_management::domain::{DataContainerDto, DataManagementError};
 use sqlx::SqlitePool;
@@ -640,6 +641,27 @@ impl DuplicateChecker {
         })
     }
 
+    /// Check for duplicate decoder purchases by id.
+    pub async fn check_decoder_purchases(
+        &self,
+        purchases: &[DecoderPurchaseRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for purchase in purchases {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM decoder_purchases WHERE id = ?)")
+                    .bind(&purchase.id)
+                    .fetch_one(&self.pool)
+                    .await?;
+            if exists {
+                result.duplicate_ids.push(purchase.id.clone());
+            } else {
+                result.new_ids.push(purchase.id.clone());
+            }
+        }
+        Ok(result)
+    }
+
     /// Check for duplicate digital roster entries by `owned_rolling_stock_id`.
     ///
     /// A collection item can have at most one roster entry, so `owned_rolling_stock_id`
@@ -1128,12 +1150,14 @@ mod tests {
                 owned_rolling_stock_id: "ors-abc".to_string(),
                 dcc_address: 3,
                 decoder_id: None,
+                decoder_from_stock: false,
             },
             DigitalRollingStockRecord {
                 id: "drs-2".to_string(),
                 owned_rolling_stock_id: "ors-xyz".to_string(),
                 dcc_address: 7,
                 decoder_id: None,
+                decoder_from_stock: false,
             },
         ];
 

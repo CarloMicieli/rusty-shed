@@ -9,7 +9,7 @@ use crate::dcc_inventory::infrastructure::entities::{
 /// not sold or removed, and not a preorder that has yet to arrive.
 ///
 /// The SQL counterpart of `CollectionItemView::is_owned`.
-const OWNED_ITEM: &str = "ci.removed_date IS NULL
+pub(super) const OWNED_ITEM: &str = "ci.removed_date IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM purchase_infos pi
               WHERE pi.collection_item_id = ci.id
@@ -71,17 +71,20 @@ pub async fn insert_digital_rolling_stock(
     owned_rolling_stock_id: &OwnedRollingStockId,
     dcc_address: u16,
     decoder_id: Option<DecoderId>,
+    from_stock: bool,
 ) -> Result<(), sqlx::Error> {
     let sql = r#"
         UPDATE owned_rolling_stocks
         SET dcc_address = ?1,
-            installed_decoder_id = ?2
-        WHERE id = ?3
+            installed_decoder_id = ?2,
+            decoder_from_stock = ?3
+        WHERE id = ?4
     "#;
 
     sqlx::query(sql)
         .bind(dcc_address)
         .bind(decoder_id)
+        .bind(from_stock)
         .bind(owned_rolling_stock_id)
         .execute(&mut *executor)
         .await?;
@@ -99,15 +102,18 @@ pub async fn update_digital_rolling_stock_decoder(
     executor: &mut sqlx::SqliteConnection,
     id: &DigitalRollingStockId,
     decoder_id: Option<DecoderId>,
+    from_stock: bool,
 ) -> Result<(), sqlx::Error> {
     let sql = r#"
         UPDATE owned_rolling_stocks
-        SET installed_decoder_id = ?1
-        WHERE id = ?2
+        SET installed_decoder_id = ?1,
+            decoder_from_stock = ?2
+        WHERE id = ?3
     "#;
 
     sqlx::query(sql)
         .bind(decoder_id)
+        .bind(from_stock)
         .bind(id)
         .execute(&mut *executor)
         .await?;
@@ -154,7 +160,8 @@ pub async fn clear_digital_rolling_stock(
     let sql = r#"
         UPDATE owned_rolling_stocks
         SET dcc_address = NULL,
-            installed_decoder_id = NULL
+            installed_decoder_id = NULL,
+            decoder_from_stock = 0
         WHERE id = ?1
     "#;
 
@@ -182,6 +189,7 @@ pub async fn find_all_digital_rolling_stocks_view(
             ors.id,
             ors.id AS owned_rolling_stock_id,
             ors.dcc_address,
+            ors.decoder_from_stock,
             d.id AS decoder_id,
             d.product_code AS decoder_product_code,
             d.decoder_type,

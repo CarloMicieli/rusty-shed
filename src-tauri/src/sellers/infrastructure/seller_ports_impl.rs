@@ -64,7 +64,7 @@ impl<'conn> SellerDeletionPort for SqliteSellerDeletionPort<'conn> {
 ///
 /// Performs the complete merge operation:
 /// 1. Validates both sellers exist and are not protected
-/// 2. Relinks the seller and buyer references of every purchase
+/// 2. Relinks the seller and buyer references of every purchase and tracked price
 /// 3. Deletes the source seller
 pub struct SqliteSellerMergePort<'conn> {
     executor: &'conn mut sqlx::SqliteConnection,
@@ -172,6 +172,24 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
                 .map_err(|e| DomainError::infrastructure(e.to_string()))?
                 .rows_affected() as i64;
 
+        let tracked_prices_relinked =
+            sqlx::query("UPDATE wishlist_item_prices SET seller_id = ?2 WHERE seller_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .rows_affected() as i64;
+
+        let decoder_purchases_relinked =
+            sqlx::query("UPDATE decoder_purchases SET seller_id = ?2 WHERE seller_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .rows_affected() as i64;
+
         let deleted = sqlx::query(
             r#"
             DELETE FROM sellers
@@ -192,12 +210,12 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
             });
         }
 
-        Ok(
-            seller_relinked
-                + buyer_relinked
-                + track_purchases_relinked
-                + scenery_purchases_relinked,
-        )
+        Ok(seller_relinked
+            + buyer_relinked
+            + track_purchases_relinked
+            + scenery_purchases_relinked
+            + tracked_prices_relinked
+            + decoder_purchases_relinked)
     }
 }
 
@@ -268,7 +286,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sqlite_merge_port_relinks_track_and_scenery_purchases(pool: SqlitePool) {
+    async fn sqlite_merge_port_relinks_track_scenery_and_decoder_purchases(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
@@ -288,6 +306,12 @@ mod tests {
              (id, inventory_id, scenery_id, quantity, price_amount, price_currency, seller_id, purchase_date) \
              VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 1, 100, \
                      'EUR', 'trn:seller:source', '2025-01-01')",
+            "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:acme:1', 'trn:manufacturer:acme', '1', 'PLAIN', 'DCC', 'PLUX_22')",
+            "INSERT INTO decoder_purchases \
+             (id, decoder_id, quantity, unit_price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:decoder-purchase:1', 'trn:decoder:acme:1', 1, 100, 'EUR', 'trn:seller:source', \
+                     '2025-01-01')",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -304,15 +328,52 @@ mod tests {
             .merge_sellers(&source, &target)
             .await
             .expect("merge should succeed");
-        assert_eq!(relinked, 2);
+        assert_eq!(relinked, 3);
 
         for sql in [
             "SELECT seller_id FROM track_purchases",
             "SELECT seller_id FROM scenery_purchases",
+            "SELECT seller_id FROM decoder_purchases",
         ] {
             let seller: Option<String> =
                 sqlx::query_scalar(sql).fetch_one(&mut *conn).await.unwrap();
             assert_eq!(seller.as_deref(), Some("trn:seller:target"));
         }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn tracked_prices_keep_a_seller_and_follow_a_merge(pool: SqlitePool) {
+        for sql in [
+            "INSERT INTO sellers (id, name, type) VALUES \
+             ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
+            "INSERT INTO wishlist_item_prices \
+             (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
+             SELECT 'p1', id, 'trn:seller:source', 100, 'EUR', '2025-01-01' \
+             FROM wishlist_items LIMIT 1",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let source = SellerId::try_from("trn:seller:source").unwrap();
+        let target = SellerId::try_from("trn:seller:target").unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        let in_use = SqliteSellerDeletionPort::new(&mut conn)
+            .ensure_seller_deletable(&source)
+            .await;
+        assert!(matches!(in_use, Err(DomainError::BusinessRule { .. })));
+
+        let relinked = SqliteSellerMergePort::new(&mut conn)
+            .merge_sellers(&source, &target)
+            .await
+            .expect("merge should succeed");
+        assert_eq!(relinked, 1);
+        let seller: String = sqlx::query_scalar("SELECT seller_id FROM wishlist_item_prices")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(seller, "trn:seller:target");
     }
 }

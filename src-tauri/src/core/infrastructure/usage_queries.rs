@@ -25,7 +25,8 @@ pub async fn manufacturer_usage_count(
     .await
 }
 
-/// Counts total canonical party references as seller and buyer in purchase records.
+/// Counts total canonical party references as seller and buyer in purchase records,
+/// and as seller of the prices tracked on wishlist items.
 pub async fn canonical_party_usage_count(
     executor: &mut sqlx::SqliteConnection,
     party_id: &str,
@@ -41,6 +42,10 @@ pub async fn canonical_party_usage_count(
                 SELECT COUNT(*) FROM track_purchases WHERE seller_id = ?1
             ) + (
                 SELECT COUNT(*) FROM scenery_purchases WHERE seller_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM wishlist_item_prices WHERE seller_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM decoder_purchases WHERE seller_id = ?1
             )
         "#,
     )

@@ -127,6 +127,11 @@
           "items": { "$ref": "#/$defs/Decoder" },
           "default": []
         },
+        "decoderPurchases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DecoderPurchase" },
+          "default": []
+        },
         "digitalRollingStocks": {
           "type": "array",
           "items": { "$ref": "#/$defs/DigitalRollingStock" },
@@ -1662,6 +1667,38 @@
         "purchasedPrice": {
           "$ref": "#/$defs/Money",
           "description": "Actual price paid when the item was purchased"
+        },
+        "trackedPrices": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TrackedPrice" },
+          "default": [],
+          "description": "Prices asked by sellers over time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TrackedPrice": {
+      "type": "object",
+      "required": ["id", "sellerId", "price", "observedOn"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for the tracked price"
+        },
+        "sellerId": {
+          "$ref": "#/$defs/SellerId",
+          "description": "References sellers[].id"
+        },
+        "price": {
+          "$ref": "#/$defs/Money",
+          "properties": { "amount": { "minimum": 1 } },
+          "description": "Price asked by the seller"
+        },
+        "observedOn": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the price was seen (YYYY-MM-DD)"
         }
       },
       "additionalProperties": false
@@ -1709,6 +1746,43 @@
       },
       "additionalProperties": false
     },
+    "DecoderPurchase": {
+      "type": "object",
+      "required": ["id", "decoderId", "quantity", "unitPrice", "purchaseDate"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for the decoder purchase"
+        },
+        "decoderId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "References decoders[].id"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of units acquired in this purchase"
+        },
+        "unitPrice": {
+          "$ref": "#/$defs/Money",
+          "properties": { "amount": { "minimum": 1 } },
+          "description": "Price paid for each unit"
+        },
+        "sellerId": {
+          "$ref": "#/$defs/SellerId",
+          "description": "References sellers[].id"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date of the purchase in YYYY-MM-DD format"
+        }
+      },
+      "additionalProperties": false
+    },
     "DigitalRollingStock": {
       "type": "object",
       "required": ["id", "ownedRollingStockId", "dccAddress"],
@@ -1732,6 +1806,11 @@
         "decoderId": {
           "type": "string",
           "description": "References decoders[].id if a decoder is installed; omitted when no decoder is present"
+        },
+        "decoderFromStock": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the decoder was taken from the stock of purchased decoders"
         }
       },
       "additionalProperties": false
@@ -1766,6 +1845,11 @@
         "installedDecoderId": {
           "type": "string",
           "description": "References decoders[].id for the installed decoder"
+        },
+        "decoderFromStock": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the decoder was taken from the stock of purchased decoders"
         },
         "currentCouplerId": {
           "$ref": "#/$defs/CouplerTypeId",

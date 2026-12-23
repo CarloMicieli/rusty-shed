@@ -84,6 +84,7 @@ impl From<Wishlist> for WishlistView {
                     notes: i.notes,
                     desired_price: i.desired_price,
                     purchased_price: i.purchased_price,
+                    tracked_prices: i.tracked_prices.into_iter().map(Into::into).collect(),
                 })
                 .collect(),
         );
@@ -154,6 +155,7 @@ mod tests {
             notes: None,
             desired_price: None,
             purchased_price: None,
+            tracked_prices: vec![],
         };
 
         let wishlist = Wishlist {

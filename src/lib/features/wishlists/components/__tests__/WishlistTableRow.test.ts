@@ -72,6 +72,7 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     notes: null,
     desiredPrice: null,
     purchasedPrice: null,
+    trackedPrices: [],
     ...overrides
   } as unknown as WishlistItem;
 }
@@ -252,5 +253,20 @@ describe('WishlistTableRow', () => {
       props: { item, wishlistId: 'wl-1', onPurchase: vi.fn() }
     });
     expect(screen.queryByRole('button', { name: 'Purchase' })).toBeNull();
+  });
+
+  it('shows the range of the tracked prices instead of the estimate', () => {
+    const item = makeItem({
+      desiredPrice: { amount: 30000, currency: 'EUR' },
+      trackedPrices: [23500, 22000, 25000].map((amount, index) => ({
+        id: `trn:tracked-price:${index}`,
+        sellerId: 'trn:seller:shop',
+        price: { amount, currency: 'EUR' as const },
+        observedOn: '2026-01-10'
+      }))
+    });
+    render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } });
+    expect(screen.getByText('EUR 220.00 – EUR 250.00')).toBeInTheDocument();
+    expect(screen.queryByText(/300\.00/)).not.toBeInTheDocument();
   });
 });

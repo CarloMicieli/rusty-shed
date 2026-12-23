@@ -12,9 +12,15 @@ pub enum DigitalRollingStockEvent {
         owned_rolling_stock_id: OwnedRollingStockId,
         dcc_address: DccAddress,
         decoder_id: DecoderId,
+        /// Whether the decoder was taken from the stock.
+        from_stock: bool,
     },
     /// The installed decoder was replaced.
-    DecoderChanged { decoder_id: DecoderId },
+    DecoderChanged {
+        decoder_id: DecoderId,
+        /// Whether the new decoder was taken from the stock.
+        from_stock: bool,
+    },
     /// The DCC address was reassigned.
     DccAddressChanged { dcc_address: DccAddress },
     /// The decoder was taken out, which frees the DCC address as well.

@@ -26,6 +26,7 @@ pub enum ImportRecordType {
     TrainFormations,
     Wishlists,
     Decoders,
+    DecoderPurchases,
     DigitalRollingStocks,
     Budget,
     ExtraBudgets,
@@ -37,6 +38,7 @@ pub enum ImportRecordType {
     MaintenanceEvents,
     FormationElements,
     WishlistItems,
+    WishlistPrices,
 }
 
 /// Why a record, or a part of it, was not imported.

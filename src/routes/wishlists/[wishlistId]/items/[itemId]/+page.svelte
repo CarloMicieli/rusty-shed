@@ -11,11 +11,15 @@
   import DetailBackLink from '$lib/components/DetailBackLink.svelte';
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import WishlistItemSidebar from '$lib/features/wishlists/components/WishlistItemSidebar.svelte';
+  import TrackPriceDrawer from '$lib/features/wishlists/components/TrackPriceDrawer.svelte';
   import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.svelte';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
+  import { toaster } from '$lib/toaster';
   import type {
     RailwayModelView,
     RailwayModelImageResponse,
+    Seller,
+    SellerView,
     WishlistItem,
     WishlistItemView
   } from '$lib/bindings';
@@ -32,6 +36,8 @@
   let error = $state<string | null>(null);
   let notFound = $state(false);
   let purchaseDialogOpen = $state(false);
+  let trackPriceOpen = $state(false);
+  let sellers = $state.raw<SellerView[]>([]);
 
   const backView = $derived.by(() => {
     const view = $page.url.searchParams.get('view');
@@ -101,7 +107,8 @@
       removedDate: v.removed_date,
       notes: v.notes,
       desiredPrice: v.desired_price,
-      purchasedPrice: v.purchased_price
+      purchasedPrice: v.purchased_price,
+      trackedPrices: v.tracked_prices
     };
   }
 
@@ -114,7 +121,21 @@
     void Promise.all([reloadItem(), wishlistState.loadWishlistItems(wishlistId)]);
   }
 
+  async function loadSellers() {
+    try {
+      sellers = await commands.getSellers();
+    } catch (e) {
+      console.error('[Wishlist] Failed to load the sellers:', e);
+      toaster.error(m.wishlist_price_error_load_sellers());
+    }
+  }
+
+  function handleSellerCreated(seller: Seller) {
+    sellers = [...sellers, { ...seller, isSystemSeeded: false, usageCount: 0 }];
+  }
+
   onMount(async () => {
+    void loadSellers();
     try {
       await loadData();
     } catch (e) {
@@ -139,7 +160,9 @@
       {wishlistName}
       defaultCurrency={settingsState.settings.currency as Currency}
       onUpdate={handleSidebarUpdated}
+      {sellers}
       onPurchase={() => (purchaseDialogOpen = true)}
+      onTrackPrice={() => (trackPriceOpen = true)}
     />
   {/if}
 {/snippet}
@@ -191,6 +214,17 @@
       {/if}
     </div>
   </div>
+
+  <TrackPriceDrawer
+    bind:open={trackPriceOpen}
+    {wishlistId}
+    {itemId}
+    modelName={model?.description ?? itemId}
+    {sellers}
+    currency={settingsState.settings.currency as Currency}
+    onSellerCreated={handleSellerCreated}
+    onSaved={() => void handleSidebarUpdated()}
+  />
 
   {#if purchaseDialogOpen}
     <PurchaseDialog

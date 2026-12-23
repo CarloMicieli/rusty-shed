@@ -16,10 +16,12 @@ pub struct MonthlyBudgetRecord {
     pub base_budget: i64,
     /// Sum of extra budgets for this month
     pub extra_budget: i64,
-    /// Sum of purchases this month, accessories included
+    /// Sum of purchases this month, accessories and decoders included
     pub actual_spend: i64,
     /// The part of `actual_spend` that went on accessories
     pub accessories_spend: i64,
+    /// The part of `actual_spend` that went on decoders
+    pub decoders_spend: i64,
     /// Rollover from previous month
     pub rollover_in: i64,
     /// Rollover to next month (calculated)
@@ -111,6 +113,7 @@ mod tests {
             extra_budget: 2000,
             actual_spend: 0,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 1000,
             rollover_out: 0,
             status: MonthStatus::InProgress,
@@ -128,6 +131,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 3000,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::InProgress,
@@ -145,6 +149,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 2500,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::InProgress,
@@ -162,6 +167,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 12000,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::Completed,
@@ -180,6 +186,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 12000,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::Completed,
@@ -198,6 +205,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 400,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::InProgress,
@@ -233,6 +241,7 @@ mod tests {
                 extra_budget: 0,
                 actual_spend: 0,
                 accessories_spend: 0,
+                decoders_spend: 0,
                 rollover_in: 0,
                 rollover_out: 0,
                 status: MonthStatus::Projected,
@@ -251,6 +260,7 @@ mod tests {
             extra_budget: 0,
             actual_spend: 0,
             accessories_spend: 0,
+            decoders_spend: 0,
             rollover_in: 0,
             rollover_out: 0,
             status: MonthStatus::Projected,

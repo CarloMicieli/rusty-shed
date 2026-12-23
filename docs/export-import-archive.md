@@ -109,9 +109,10 @@ The relevant entity groups are:
 - `prototypes`: the real vehicles, one for each class and sub-series of a railway company, with their type, service level and localized series, nickname and notes. A rolling stock refers to its prototype with `prototypeId`, and states a type, a service level or a nickname only when they differ from the prototype.
 - `liveries`: the liveries of each railway company, with a localized name. A rolling stock refers to its livery with `liveryId`.
 - `formationCategories` and `trainFormations`: formation categories and composition.
-- `wishlists` and nested `items`: wishlist names and desired models.
+- `wishlists` and nested `items`: wishlist names and desired models. An item has the estimated price as `desiredPrice` and, when any was recorded, the prices asked by sellers as `trackedPrices`, each with its `sellerId`, `price` and `observedOn` date. The sellers they refer to are always included in the archive.
 - `decoders`: decoder hardware catalogue records.
-- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock.
+- `decoderPurchases`: the decoders bought, with their quantity, price for each unit, seller and date. Exported with the DCC roster. Optional: archives made before it existed still import.
+- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock. Here and in `ownedRollingStocks`, `decoderFromStock` is `true` when the decoder is one of those in `decoderPurchases`; without it, the decoder does not count as stock.
 
 ### Common record rules
 

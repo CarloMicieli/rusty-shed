@@ -6,10 +6,10 @@ use crate::dcc_inventory::application::{
     InstallableRollingStockView,
 };
 use crate::dcc_inventory::domain::{
-    DccAddress, DccInventoryUowExt, Decoder, DigitalRollingStock, DigitalRollingStockEvent,
-    DigitalRollingStockId, DigitalRollingStockRepository,
+    DccAddress, DccInventoryUowExt, Decoder, DecoderStockRepository, DigitalRollingStock,
+    DigitalRollingStockEvent, DigitalRollingStockId, DigitalRollingStockRepository,
 };
-use crate::dcc_inventory::infrastructure::database;
+use crate::dcc_inventory::infrastructure::{SqliteDecoderStockRepository, database};
 use sqlx::SqliteConnection;
 
 /// SQLite implementation of the [`DigitalRollingStockRepository`].
@@ -47,6 +47,7 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                 owned_rolling_stock_id,
                 dcc_address,
                 decoder_id,
+                from_stock,
             } => {
                 database::insert_digital_rolling_stock(
                     &mut *self.executor,
@@ -54,15 +55,20 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                     &owned_rolling_stock_id,
                     *dcc_address,
                     Some(decoder_id),
+                    from_stock,
                 )
                 .await
                 .map_err(DomainError::from)?;
             }
-            DigitalRollingStockEvent::DecoderChanged { decoder_id } => {
+            DigitalRollingStockEvent::DecoderChanged {
+                decoder_id,
+                from_stock,
+            } => {
                 database::update_digital_rolling_stock_decoder(
                     &mut *self.executor,
                     id,
                     Some(decoder_id),
+                    from_stock,
                 )
                 .await
                 .map_err(DomainError::from)?;
@@ -178,6 +184,10 @@ impl DccInventoryUowExt for SqliteUnitOfWork {
     fn digital_rolling_stocks_repository(&mut self) -> Box<dyn DigitalRollingStockRepository + '_> {
         Box::new(SqliteDigitalRollingStockRepository::new(&mut self.tx))
     }
+
+    fn decoder_stock_repository(&mut self) -> Box<dyn DecoderStockRepository + '_> {
+        Box::new(SqliteDecoderStockRepository::new(&mut self.tx))
+    }
 }
 
 #[cfg(test)]
@@ -290,6 +300,7 @@ mod tests {
             owned_id.clone(),
             dcc_address,
             decoder_id.clone(),
+            false,
         );
         repo.save(drs)
             .await
@@ -329,7 +340,7 @@ mod tests {
             .await
             .expect("query should run")
             .expect("aggregate should exist");
-        drs.change_decoder(decoder_id);
+        drs.change_decoder(decoder_id, false);
 
         repo.save(drs)
             .await
@@ -675,8 +686,9 @@ mod tests {
             owned_id,
             DccAddress::new(777).expect("valid dcc address"),
             valid_decoder,
+            false,
         );
-        aggregate.change_decoder(invalid_decoder);
+        aggregate.change_decoder(invalid_decoder, false);
 
         let result = {
             let mut repo = uow.digital_rolling_stocks_repository();

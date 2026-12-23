@@ -31,6 +31,7 @@ export function makeRecord(
     extraBudget: 0,
     actualSpend: 0,
     accessoriesSpend: 0,
+    decodersSpend: 0,
     rolloverIn: 0,
     rolloverOut: 0,
     available: 10000,
@@ -61,7 +62,8 @@ export function makeBootstrap(
   config: BudgetConfigDto | null,
   records: MonthlyBudgetRecordDto[] = [],
   spending: number[] = Array(12).fill(0),
-  accessories: number[] = []
+  accessories: number[] = [],
+  decoders: number[] = []
 ): BudgetBootstrapDto {
   return {
     config,
@@ -74,6 +76,7 @@ export function makeBootstrap(
         month: index + 1,
         amount,
         accessoriesAmount: accessories[index] ?? 0,
+        decodersAmount: decoders[index] ?? 0,
         currency: 'EUR'
       })),
       monthlyGoal: null,

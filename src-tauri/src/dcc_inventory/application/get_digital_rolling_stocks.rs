@@ -63,6 +63,7 @@ mod tests {
                 protocol: crate::dcc_inventory::domain::DigitalProtocol::Dcc,
                 decoder_interface: DccInterface::Nem651,
             },
+            decoder_from_stock: false,
             category: RollingStockCategory::Locomotive,
             railway_company_name: Some("Test Railway".to_string()),
             scale: Some(Scale::H0),

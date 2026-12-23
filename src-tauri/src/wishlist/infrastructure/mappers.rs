@@ -1,13 +1,17 @@
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::MonetaryAmount;
+use crate::core::domain::currency::Currency;
 use crate::core::domain::metadata::Metadata;
+use crate::sellers::domain::seller_id::SellerId;
+use crate::wishlist::domain::tracked_price::TrackedPrice;
+use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist::Wishlist;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item::WishlistItem;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
 use crate::wishlist::domain::wishlist_status::WishlistStatus;
-use crate::wishlist::infrastructure::entities::{WishlistItemRow, WishlistRow};
+use crate::wishlist::infrastructure::entities::{TrackedPriceRow, WishlistItemRow, WishlistRow};
 use anyhow::Context;
 use chrono::{DateTime, Utc};
 use std::convert::TryFrom;
@@ -68,7 +72,24 @@ impl TryFrom<WishlistItemRow> for WishlistItem {
             notes: row.notes,
             desired_price,
             purchased_price,
+            tracked_prices: vec![],
             railway_model_id,
+        })
+    }
+}
+
+impl TryFrom<TrackedPriceRow> for TrackedPrice {
+    type Error = anyhow::Error;
+
+    fn try_from(row: TrackedPriceRow) -> Result<Self, Self::Error> {
+        let currency = Currency::from_code(&row.price_currency)
+            .with_context(|| format!("Invalid currency: {}", row.price_currency))?;
+
+        Ok(TrackedPrice {
+            id: TrackedPriceId::try_from(row.id.as_str()).context("invalid tracked price id")?,
+            seller_id: SellerId::try_from(row.seller_id.as_str()).context("invalid seller id")?,
+            price: MonetaryAmount::new(row.price_amount, currency),
+            observed_on: row.observed_on,
         })
     }
 }

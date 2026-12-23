@@ -25,12 +25,17 @@ impl Identifier for SellerId {
     }
 }
 
+/// Garde validator: rejects a `&str` that cannot be parsed as a `SellerId`.
+pub fn validate_seller_trn(value: &str, _: &()) -> garde::Result {
+    SellerId::try_from(value)
+        .map(|_| ())
+        .map_err(|_| garde::Error::new("error_invalid_seller_id"))
+}
+
 /// Garde validator: accepts `None`; rejects `Some(s)` that cannot be parsed as a `SellerId`.
 pub fn validate_opt_seller_trn(value: &Option<String>, _: &()) -> garde::Result {
     match value {
-        Some(s) => SellerId::try_from(s.as_str())
-            .map(|_| ())
-            .map_err(|_| garde::Error::new("error_invalid_seller_id")),
+        Some(s) => validate_seller_trn(s, &()),
         None => Ok(()),
     }
 }
