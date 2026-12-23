@@ -50,7 +50,7 @@ Counted by function name on `ba89b599`, so the numbers are approximate:
 ## 2. Decision Drivers
 
 - A command waits for another writer, up to the busy timeout, instead of failing at once.
-- The unit of work stays transactional: all the changes of a command are saved, or none.
+- The unit of work stays transactional: all the changes of a command are saved, or none. `BEGIN IMMEDIATE` is compatible with this, because it only changes when the lock is taken.
 - Queries do not wait for writers, and do not make writers wait.
 - A query made of several statements can still see one consistent state.
 - The safe way is the default one, and is hard to forget in a new command.
@@ -127,9 +127,8 @@ With `BEGIN IMMEDIATE`, a command still fails if the lock is held for longer tha
 
 Questions to settle:
 
-1. Does keeping the unit of work unchanged also exclude `BEGIN IMMEDIATE`? If it does, only Option 3 remains to address #209, with or without Option 2.
-2. Do queries need a consistent view across several statements (2b), or is one statement at a time enough (2a)?
-3. If Option 2 is chosen, is a temporary fix wanted while the queries are migrated?
+1. Do queries need a consistent view across several statements (2b), or is one statement at a time enough (2a)?
+2. If Option 2 is chosen, is a temporary fix wanted while the queries are migrated?
 
 Whichever option is chosen:
 
