@@ -32,10 +32,17 @@ In the second row nobody holds the lock any more: the snapshot of the transactio
 
 The weakness is as old as the unit of work. What is new is a test that triggers it.
 
-- [#192](https://github.com/CarloMicieli/rusty-shed/pull/192), merged on 2026-12-22, added the prototype commands and the test `prototypes_are_created_changed_and_deleted`. Both known CI failures are in that test, at the same line: [one on #201](https://github.com/CarloMicieli/rusty-shed/actions/runs/51170150809) and [one on `main`](https://github.com/CarloMicieli/rusty-shed/actions/runs/51258078158) the next day.
+- [#192](https://github.com/CarloMicieli/rusty-shed/pull/192), merged on 2026-12-22, added the prototype commands and the test `prototypes_are_created_changed_and_deleted`. All three known CI failures are in that test, at the same line: [one on #201](https://github.com/CarloMicieli/rusty-shed/actions/runs/51170150809), then two in a row on `main`, after [#195](https://github.com/CarloMicieli/rusty-shed/actions/runs/51258078158) and after [#198](https://github.com/CarloMicieli/rusty-shed/actions/runs/51260550411).
 - The test creates a duplicate, which is refused by a unique constraint **after** the insert has taken the write lock. It then updates a prototype, which reads before it writes.
 - The refused command drops its unit of work. sqlx only queues the rollback on the thread of that connection, so the next command can start on another connection before the lock is released.
-- It depends on timing. Repeated locally, the test failed 0 times in 342 runs on an idle machine and once in 3,740 runs on a busy one, with the same error at the same line. Every branch that contains #192 now runs it.
+- It depends on timing, and mostly on the number of cores. On 24 cores the test failed once in 3,740 runs. Limited to 4 cores, with 16 copies in parallel, it fails in more than a third of the runs.
+- Nothing after #192 made it worse. #195 and #198 do not change the code of the prototypes, and the failure rate is the same before and after them:
+
+| Version, on 4 cores                                        | Runs  | `database is locked` |
+| ---------------------------------------------------------- | ----- | -------------------- |
+| #192 (`3882f1aa`)                                          | 1,595 | 590 (37%)            |
+| #195 (`ba89b599`)                                          | 3,269 | 1,287 (39%)          |
+| #195, with `BEGIN IMMEDIATE` in the unit of work (a trial) | 1,649 | 0                    |
 
 No failure in the installed application has been recorded. It is exposed to the same race, and to two commands that really write at the same time, such as an import and an edit.
 
@@ -128,6 +135,8 @@ A failed command waits for its rollback before it returns, so the lock is free w
 | Size of the change               | Very small           | Large, in steps | Largest             | Medium               |
 
 With `BEGIN IMMEDIATE`, a command still fails if the lock is held for longer than the busy timeout.
+
+In the trial above, 6 of the 2,372 Rust tests failed. They are all in `budget/infrastructure/repositories.rs`, and drop a table on a second connection while a unit of work is open. They need to drop the table first, or inside the unit of work.
 
 ## 4. Decision Outcome
 
