@@ -33,9 +33,8 @@ impl GetRailwayModelTranslations {
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::railway_model::{
-        MockRailwayModelRepository, RailwayModelTranslationEntry,
-    };
+    use crate::catalog::domain::railway_model::MockRailwayModelRepository;
+    use crate::core::domain::{Language, LocalizedText};
 
     fn model_id() -> RailwayModelId {
         RailwayModelId::try_from("trn:railway-model:acme:1234").unwrap()
@@ -46,11 +45,8 @@ mod tests {
         let id = model_id();
         let translations = RailwayModelTranslations {
             railway_model_id: id.clone(),
-            en: Some(RailwayModelTranslationEntry {
-                description: Some("A locomotive".to_string()),
-                details: None,
-            }),
-            it: None,
+            description: LocalizedText::in_language(Language::English, "A locomotive"),
+            details: LocalizedText::default(),
         };
 
         let mut mock = MockRailwayModelRepository::new();
@@ -65,7 +61,7 @@ mod tests {
 
         assert!(result.is_some());
         let t = result.unwrap();
-        assert!(t.en.is_some());
+        assert_eq!(t.description.en.as_deref(), Some("A locomotive"));
     }
 
     #[tokio::test]

@@ -1,13 +1,13 @@
 use crate::catalog::domain::railway_model::RailwayModelEvent;
-use crate::catalog::domain::railway_model::railway_model_translation::{
-    RailwayModelTranslationEntry, RailwayModelTranslations,
-};
+use crate::catalog::domain::railway_model::railway_model_translation::RailwayModelTranslations;
 use crate::catalog::domain::railway_model::{
     RailwayModel, RailwayModelId, RailwayModelParams, RailwayModelRepository, RailwayModelUowExt,
     RailwayModelView, RollingStock, RollingStockId, RollingStockView,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::infrastructure::entities::{RailwayModelRow, RollingStockRow};
+use crate::catalog::infrastructure::mappers::resolved_language;
+use crate::core::domain::LocalizedText;
 use crate::core::domain::{Language, domain_error::DomainError};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::search::infrastructure::rebuild_search_index;
@@ -39,8 +39,8 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
 
     /// Fetch a railway model row by its ID with language-aware text resolution.
     ///
-    /// Uses COALESCE double-LEFT-JOIN to resolve description/details in `lang`,
-    /// falling back to English, then to any other language, when the requested one is absent.
+    /// The description and the details fall back separately to English, and then to any other
+    /// language, when they are missing in `lang`.
     async fn select_railway_model_by_id(
         &mut self,
         id: &RailwayModelId,
@@ -52,9 +52,10 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 rm.manufacturer_id,
                 m.name AS manufacturer_name,
                 rm.product_code,
-                COALESCE(t_req.language_code, t_any.language_code, 'en') AS resolved_lang,
-                COALESCE(t_req.description,  t_any.description)          AS description,
-                COALESCE(t_req.details,      t_any.details)               AS details,
+                t_description.language_code AS description_lang,
+                t_description.description,
+                t_details.language_code     AS details_lang,
+                t_details.details,
                 rm.power_method,
                 rm.scale,
                 rm.epoch,
@@ -66,13 +67,18 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 rm.version
             FROM railway_models AS rm
             JOIN manufacturers AS m ON m.id = rm.manufacturer_id
-            LEFT JOIN railway_model_translations AS t_req
-                ON t_req.railway_model_id = rm.id AND t_req.language_code = ?1
-            LEFT JOIN railway_model_translations AS t_any
-                ON t_any.railway_model_id = rm.id AND t_any.language_code = (
+            LEFT JOIN railway_model_translations AS t_description
+                ON t_description.railway_model_id = rm.id AND t_description.language_code = (
                     SELECT language_code FROM railway_model_translations
-                    WHERE railway_model_id = rm.id
-                    ORDER BY language_code <> 'en', language_code
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> ?1, language_code <> 'en', language_code
+                    LIMIT 1
+                )
+            LEFT JOIN railway_model_translations AS t_details
+                ON t_details.railway_model_id = rm.id AND t_details.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(details, '')) <> ''
+                    ORDER BY language_code <> ?1, language_code <> 'en', language_code
                     LIMIT 1
                 )
             WHERE rm.id = ?2
@@ -179,17 +185,15 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
             .await
             .map_err(DomainError::from)?;
 
-        // Insert the EN translation for description/details
-        sqlx::query(
-            r#"INSERT INTO railway_model_translations (railway_model_id, language_code, description, details)
-               VALUES (?1, 'en', ?2, ?3)"#,
-        )
-        .bind(&id)
-        .bind(&railway_model.description)
-        .bind(&railway_model.details)
-        .execute(&mut *self.executor)
-        .await
-        .map_err(DomainError::from)?;
+        for lang in Language::ALL {
+            self.apply_translation_upserted(
+                &id,
+                lang,
+                railway_model.description.get(lang).map(str::to_string),
+                railway_model.details.get(lang).map(str::to_string),
+            )
+            .await?;
+        }
 
         Ok(id)
     }
@@ -532,16 +536,18 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 updated_at: chrono::Utc.from_utc_datetime(&row.updated_at),
             };
 
-            let lang = Language::try_from(row.resolved_lang.as_str()).unwrap_or(Language::English);
-
-            let details_lang = row.details.as_ref().map(|_| lang);
+            let description_lang = resolved_language(row.description_lang.as_deref());
+            let details_lang = row
+                .details
+                .as_ref()
+                .map(|_| resolved_language(row.details_lang.as_deref()));
 
             let view = RailwayModelView {
                 id: row.id,
                 manufacturer,
                 product_code: row.product_code,
                 description: row.description.unwrap_or_default(),
-                description_lang: lang,
+                description_lang,
                 details: row.details,
                 details_lang,
                 power_method: row.power_method,
@@ -648,28 +654,20 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
         .await
         .map_err(DomainError::from)?;
 
-        let mut en: Option<RailwayModelTranslationEntry> = None;
-        let mut it: Option<RailwayModelTranslationEntry> = None;
-
+        let mut description = LocalizedText::default();
+        let mut details = LocalizedText::default();
         for row in rows {
-            let lang_code: String = row.get("language_code");
-            let description: Option<String> = row.get("description");
-            let details: Option<String> = row.get("details");
-            let entry = RailwayModelTranslationEntry {
-                description,
-                details,
-            };
-            match lang_code.as_str() {
-                "en" => en = Some(entry),
-                "it" => it = Some(entry),
-                _ => {}
+            let code: String = row.get("language_code");
+            if let Ok(lang) = Language::try_from(code.as_str()) {
+                description.set(lang, row.get("description"));
+                details.set(lang, row.get("details"));
             }
         }
 
         Ok(Some(RailwayModelTranslations {
             railway_model_id: id.clone(),
-            en,
-            it,
+            description: description.trimmed(),
+            details: details.trimmed(),
         }))
     }
 
@@ -1042,8 +1040,8 @@ mod tests {
         let params = RailwayModelParams {
             manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             product_code: ProductCode::try_from("9999").unwrap(),
-            description: "Test Model".to_string(),
-            details: None,
+            description: LocalizedText::in_language(Language::Italian, "Modello di prova"),
+            details: LocalizedText::default(),
             power_method: PowerMethod::DC,
             scale: Scale::H0,
             epoch: Epoch::from("IV"),
@@ -1074,19 +1072,21 @@ mod tests {
         let delivery_date: Option<String> = row.get("delivery_date");
         let availability_status: Option<String> = row.get("availability_status");
 
-        // Verify EN translation was inserted into railway_model_translations
-        let translation_row = sqlx::query(
-            "SELECT description FROM railway_model_translations WHERE railway_model_id = ?1 AND language_code = 'en'",
+        // The text is stored in its own language only
+        let translations: Vec<(String, String)> = sqlx::query_as(
+            "SELECT language_code, description FROM railway_model_translations WHERE railway_model_id = ?1",
         )
         .bind(&railway_model_id)
-        .fetch_one(&mut *conn)
+        .fetch_all(&mut *conn)
         .await
-        .expect("should find EN translation");
-        let description: String = translation_row.get("description");
+        .expect("should find the translations");
 
         assert_eq!(manufacturer_id, "trn:manufacturer:acme");
         assert_eq!(product_code, "9999");
-        assert_eq!(description, "Test Model");
+        assert_eq!(
+            translations,
+            [("it".to_string(), "Modello di prova".to_string())]
+        );
         assert_eq!(scale, "H0"); // SQLx stores the enum variant name, not Display format
         assert_eq!(power_method, "DC");
         assert_eq!(epoch, "IV");
@@ -1152,7 +1152,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn find_translations_returns_en_entry_and_missing_it(pool: sqlx::SqlitePool) {
+    async fn find_translations_leaves_out_missing_languages(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -1166,17 +1166,72 @@ mod tests {
 
         assert_eq!(translations.railway_model_id, id);
         assert_eq!(
-            translations.en.and_then(|entry| entry.description),
-            Some("Locomotiva elettrica E.444.005 Tartaruga".to_string())
+            translations.description,
+            LocalizedText::in_language(
+                Language::English,
+                "Locomotiva elettrica E.444.005 Tartaruga"
+            )
         );
-        assert!(translations.it.is_none());
     }
 
     #[sqlx::test(
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn find_translations_ignores_non_supported_languages(pool: sqlx::SqlitePool) {
+    async fn an_edit_changes_no_other_language(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
+        let id = RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id");
+        let before = repo
+            .find_translations(&id)
+            .await
+            .expect("query should not fail")
+            .expect("model exists");
+
+        let mut model = repo
+            .find_by_id(&id, Language::Italian)
+            .await
+            .expect("query should not fail")
+            .expect("model exists");
+        model
+            .update_description(Language::Italian, "Tartaruga".to_string())
+            .expect("valid description");
+        model.update_details(Language::Italian, "Dettagli".to_string());
+        repo.save(&mut model).await.expect("save");
+        model.update_details(Language::Italian, String::new());
+        repo.save(&mut model).await.expect("save");
+
+        let after = repo
+            .find_translations(&id)
+            .await
+            .expect("query should not fail")
+            .expect("model exists");
+        assert_eq!(after.description.en, before.description.en);
+        assert_eq!(after.description.it.as_deref(), Some("Tartaruga"));
+        assert_eq!(after.details, before.details);
+
+        model
+            .update_texts(
+                LocalizedText::in_language(Language::German, "Lok"),
+                LocalizedText::default(),
+            )
+            .expect("valid texts");
+        repo.save(&mut model).await.expect("save");
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT language_code FROM railway_model_translations WHERE railway_model_id = ?1",
+        )
+        .bind(&id)
+        .fetch_all(&mut *conn)
+        .await
+        .expect("query translations");
+        assert_eq!(rows, ["de"]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn each_text_falls_back_on_its_own(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         sqlx::query(
@@ -1186,7 +1241,7 @@ mod tests {
         .bind("trn:railway-model:acme:60100")
         .execute(&mut *conn)
         .await
-        .expect("should insert non-supported translation");
+        .expect("should insert the German translation");
 
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
         let id = RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id");
@@ -1197,12 +1252,17 @@ mod tests {
             .expect("query should not fail")
             .expect("model exists");
 
-        assert!(translations.it.is_none());
-        assert_eq!(
-            translations.en.and_then(|entry| entry.details),
-            None,
-            "unexpected language rows must not leak into supported entries"
-        );
+        assert_eq!(translations.details.de.as_deref(), Some("Zusatz"));
+        assert_eq!(translations.details.en, None);
+
+        let view = repo
+            .find_view_by_id(&id, Language::Italian)
+            .await
+            .expect("query should not fail")
+            .expect("model exists");
+        assert_eq!(view.description_lang, Language::English);
+        assert_eq!(view.details.as_deref(), Some("Zusatz"));
+        assert_eq!(view.details_lang, Some(Language::German));
     }
 
     #[sqlx::test(

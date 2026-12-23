@@ -476,7 +476,7 @@ describe('CollectionState', () => {
         railwayModel: {
           manufacturerId: 'mfr-1',
           productCode: 'PC-001',
-          description: 'Test model',
+          description: { en: 'Test model' },
           category: 'LOCOMOTIVE',
           scale: 'H0',
           epoch: 'IV',
@@ -513,7 +513,7 @@ describe('CollectionState', () => {
         railwayModel: {
           manufacturerId: 'mfr-1',
           productCode: 'PC-001',
-          description: 'Test model',
+          description: { en: 'Test model' },
           category: 'LOCOMOTIVE',
           scale: 'H0',
           epoch: 'IV',

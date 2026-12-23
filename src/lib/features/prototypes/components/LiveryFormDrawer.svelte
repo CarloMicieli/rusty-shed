@@ -9,9 +9,10 @@
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
-  import { isConflict, localizedText } from '../utils/prototypes';
+  import { localizedText } from '$lib/utils/localized-text';
+  import { isConflict } from '../utils/prototypes';
   import CompanySelect from './CompanySelect.svelte';
-  import LocalizedFields from './LocalizedFields.svelte';
+  import LocalizedFields from '$lib/components/LocalizedFields.svelte';
 
   interface Props {
     /** The livery to rename; a new one is added when missing */

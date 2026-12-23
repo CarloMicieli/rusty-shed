@@ -29,7 +29,7 @@ impl<'conn> SqliteGlobalSearchRepository<'conn> {
 /// Runs within the **same transaction** as the caller — no new transaction is started.
 /// There is one row for each language of the application, whatever the languages the model is
 /// described in: the names of prototypes and liveries are translated anyway. A missing
-/// description falls back to English, and then to any other language.
+/// text falls back to English, and then to any other language.
 ///
 /// # Arguments
 /// * `model_id` - The string ID of the railway model to rebuild (e.g. a ULID/UUID string).
@@ -60,8 +60,8 @@ pub async fn rebuild_search_index(
         SELECT
             rm.id,
             lang.code,
-            COALESCE(t_req.description, t_any.description, ''),
-            COALESCE(t_req.details, t_any.details, ''),
+            COALESCE(t_description.description, ''),
+            COALESCE(t_details.details, ''),
             COALESCE(m.name, ''),
             COALESCE(
                 (
@@ -79,13 +79,18 @@ pub async fn rebuild_search_index(
         FROM railway_models rm
         JOIN manufacturers m ON m.id = rm.manufacturer_id
         CROSS JOIN lang
-        LEFT JOIN railway_model_translations t_req
-            ON t_req.railway_model_id = rm.id AND t_req.language_code = lang.code
-        LEFT JOIN railway_model_translations t_any
-            ON t_any.railway_model_id = rm.id AND t_any.language_code = (
+        LEFT JOIN railway_model_translations AS t_description
+            ON t_description.railway_model_id = rm.id AND t_description.language_code = (
                 SELECT language_code FROM railway_model_translations
-                WHERE railway_model_id = rm.id
-                ORDER BY language_code <> 'en', language_code
+                WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                ORDER BY language_code <> lang.code, language_code <> 'en', language_code
+                LIMIT 1
+            )
+        LEFT JOIN railway_model_translations AS t_details
+            ON t_details.railway_model_id = rm.id AND t_details.language_code = (
+                SELECT language_code FROM railway_model_translations
+                WHERE railway_model_id = rm.id AND TRIM(COALESCE(details, '')) <> ''
+                ORDER BY language_code <> lang.code, language_code <> 'en', language_code
                 LIMIT 1
             )
         WHERE rm.id = ?1

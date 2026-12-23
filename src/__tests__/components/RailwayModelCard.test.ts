@@ -147,7 +147,6 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
   error_image_too_large: () => 'Image file is too large. Maximum size is {maxSize} MB.',
   error_image_dimensions_invalid: () =>
     'Image dimensions are invalid. Must be between {minDim}x{minDim} and {maxDim}x{maxDim} pixels.',
-  railway_model_content_in_english_fallback: () => '(EN)',
   translation_section_description: () => 'Description',
   translation_section_details: () => 'Details',
   translation_section_required: () => 'Required',

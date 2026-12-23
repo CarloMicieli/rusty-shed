@@ -3,7 +3,7 @@
   import { DrawerInput } from '$lib/components/drawer';
   import { Textarea } from '$lib/components';
   import { localeState } from '$lib/stores/locale.svelte';
-  import { LANGUAGES, languageName } from '../utils/prototypes';
+  import { LANGUAGES, languageName } from '$lib/utils/localized-text';
 
   interface Props {
     id: string;

@@ -6,6 +6,7 @@ use crate::collecting::domain::model_condition::validate_opt_model_condition;
 use crate::collecting::domain::purchase_condition::validate_opt_purchase_condition;
 use crate::collecting::domain::validate_collection_item_id;
 use crate::collecting::domain::{BoxCondition, ModelCondition, PurchaseCondition};
+use crate::core::domain::Language;
 use crate::core::domain::currency::{validate_currency_code, validate_opt_currency_code};
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::validation::{
@@ -387,6 +388,7 @@ mod garde_tests {
         RecordAcquisitionArgs {
             seller_id: None,
             purchase_date: "2025-06-01".to_string(),
+            lang: Language::English,
             items: vec![valid_item()],
         }
     }
@@ -695,6 +697,8 @@ pub struct RecordAcquisitionArgs {
     /// Purchase date as YYYY-MM-DD string.
     #[garde(custom(validate_iso_date), custom(validate_not_future_iso_date))]
     pub purchase_date: String,
+    /// The language the descriptions are written in.
+    pub lang: Language,
     /// At least one item required.
     #[garde(length(min = 1), dive)]
     pub items: Vec<AcquisitionItemArgs>,

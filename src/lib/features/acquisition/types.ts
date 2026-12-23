@@ -1,3 +1,4 @@
+import { getLocale } from '$lib/paraglide/runtime.js';
 import type { Category, PowerMethod, RecordAcquisitionArgs, Scale } from '$lib/bindings';
 
 /** Session state for the entire acquisition drawer. */
@@ -68,6 +69,7 @@ export function toRecordAcquisitionArgs(
   return {
     sellerId: f.sellerId,
     purchaseDate: f.purchaseDate,
+    lang: getLocale(),
     items: f.items.map((item) => ({
       manufacturerId: item.manufacturerId!,
       productCode: item.productCode,

@@ -7,20 +7,35 @@
   import { Button } from '$lib/components/ui/button';
   import LanguageFallbackBadge from '$lib/components/LanguageFallbackBadge.svelte';
   import * as m from '$lib/paraglide/messages';
+  import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '$lib/utils/localized-text';
+  import TextReference from './components/TextReference.svelte';
   import { modelTitle } from './components/rolling-stock-summary';
 
   interface _Props {
     model: RailwayModel;
     editable?: boolean;
+    /** Shown while editing */
+    reference?: ReferenceText | null;
+    onEditStart?: () => void;
     onDescriptionSave?: (value: string) => Promise<void>;
   }
 
-  const { model, editable = false, onDescriptionSave }: _Props = $props();
+  const {
+    model,
+    editable = false,
+    reference = null,
+    onEditStart,
+    onDescriptionSave
+  }: _Props = $props();
 
   const hasDescription = $derived(!!model.description?.trim());
   const isSet = $derived(model.rolling_stock.length > 1);
 
   const currentLocale = getLocale() as Language;
+  /** Empty when the text shown is of another language, which is not a draft for this one */
+  const ownDescription = $derived(
+    model.descriptionLang === currentLocale ? (model.description ?? '') : ''
+  );
 
   let isEditingDescription = $state(false);
   let descriptionDraft = $state('');
@@ -29,7 +44,7 @@
 
   $effect(() => {
     if (!isEditingDescription) {
-      descriptionDraft = model.description ?? '';
+      descriptionDraft = ownDescription;
     }
   });
 
@@ -42,22 +57,24 @@
   function startDescriptionEditing() {
     if (!editable) return;
     isEditingDescription = true;
+    onEditStart?.();
   }
 
   function cancelDescriptionEditing() {
     isEditingDescription = false;
-    descriptionDraft = model.description ?? '';
+    descriptionDraft = ownDescription;
   }
 
   async function saveDescription() {
-    if (!onDescriptionSave || descriptionDraft === model.description) {
+    const value = descriptionDraft.trim();
+    if (!onDescriptionSave || value === '' || value === ownDescription.trim()) {
       isEditingDescription = false;
       return;
     }
 
     try {
       isSavingDescription = true;
-      await onDescriptionSave(descriptionDraft);
+      await onDescriptionSave(value);
     } finally {
       isSavingDescription = false;
       isEditingDescription = false;
@@ -75,7 +92,7 @@
     {#if isSet}
       <Badge variant="outline">{m.railway_model_set_badge()}</Badge>
     {/if}
-    {#if hasDescription && model.descriptionLang !== currentLocale}
+    {#if hasDescription}
       <LanguageFallbackBadge lang={model.descriptionLang} />
     {/if}
   </div>
@@ -97,8 +114,12 @@
           cancelDescriptionEditing();
         }
       }}
+      maxlength={MAX_DESCRIPTION_LENGTH}
       disabled={isSavingDescription}
     />
+    {#if reference}
+      <div class="mt-2"><TextReference {reference} /></div>
+    {/if}
   {:else}
     <h1
       class="mt-1 font-sans! text-xl leading-snug font-semibold tracking-normal! text-foreground! normal-case! text-shadow-none!"

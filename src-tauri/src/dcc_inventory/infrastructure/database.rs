@@ -1,4 +1,5 @@
 use crate::collecting::domain::OwnedRollingStockId;
+use crate::core::domain::Language;
 use crate::dcc_inventory::domain::{DecoderId, DigitalRollingStockId};
 use crate::dcc_inventory::infrastructure::entities::{
     DecoderRow, DigitalRollingStockRow, EnrichedRow, InstallableRow, SummaryRow,
@@ -173,6 +174,7 @@ pub async fn clear_digital_rolling_stock(
 /// Propagates any [`sqlx::Error`] from the underlying query.
 pub async fn find_all_digital_rolling_stocks_view(
     executor: &mut sqlx::SqliteConnection,
+    lang: Language,
 ) -> Result<Vec<EnrichedRow>, sqlx::Error> {
     let sql = format!(
         r#"
@@ -207,7 +209,7 @@ pub async fn find_all_digital_rolling_stocks_view(
                ON t.railway_model_id = rm.id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?1, language_code <> 'en', language_code
                     LIMIT 1
                 )
         WHERE d.decoder_type != 'FUNCTION'
@@ -218,6 +220,7 @@ pub async fn find_all_digital_rolling_stocks_view(
     );
 
     sqlx::query_as::<_, EnrichedRow>(sqlx::AssertSqlSafe(sql))
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
 }
@@ -301,6 +304,7 @@ pub async fn check_address_exists(
 /// Propagates any [`sqlx::Error`] from the underlying query.
 pub async fn find_installable_rolling_stocks(
     executor: &mut sqlx::SqliteConnection,
+    lang: Language,
 ) -> Result<Vec<InstallableRow>, sqlx::Error> {
     let sql = format!(
         r#"
@@ -329,7 +333,7 @@ pub async fn find_installable_rolling_stocks(
                ON t.railway_model_id = ci.railway_model_id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations
                     WHERE railway_model_id = ci.railway_model_id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> 'en', language_code
+                    ORDER BY language_code <> ?1, language_code <> 'en', language_code
                     LIMIT 1
                 )
         WHERE {OWNED_ITEM}
@@ -339,6 +343,7 @@ pub async fn find_installable_rolling_stocks(
     );
 
     sqlx::query_as::<_, InstallableRow>(sqlx::AssertSqlSafe(sql))
+        .bind(lang.to_string())
         .fetch_all(executor)
         .await
 }

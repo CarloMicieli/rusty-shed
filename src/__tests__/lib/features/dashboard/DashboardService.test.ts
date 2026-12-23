@@ -82,7 +82,10 @@ describe('DashboardService', () => {
 
     await service.load(criteria);
 
-    expect(mockSafeInvoke).toHaveBeenCalledWith('get_dashboard_summary', { criteria });
+    expect(mockSafeInvoke).toHaveBeenCalledWith('get_dashboard_summary', {
+      criteria,
+      lang: 'en'
+    });
     expect(service.data).toEqual(summary);
     expect(service.error).toBeNull();
     expect(service.isLoading).toBe(false);
