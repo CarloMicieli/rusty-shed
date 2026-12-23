@@ -15,4 +15,4 @@
 | 0011 | Automated Testing Strategy for the Rust Backend                      | ✅ Accepted | 2026-03-28 |
 | 0012 | Standardize Backend Structured Logging and Trace Context Propagation | ✅ Accepted | 2026-10-22 |
 | 0013 | Prototypes and Liveries as Master Data                               | ✅ Accepted | 2026-12-22 |
-| 0015 | Database Access for Queries and Lock Contention                      | 📝 Proposed | 2026-12-23 |
+| 0015 | Database Access for Queries and Lock Contention                      | ✅ Accepted | 2026-12-23 |

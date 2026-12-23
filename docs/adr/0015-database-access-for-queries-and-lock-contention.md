@@ -1,6 +1,6 @@
 # ADR 15: Database Access for Queries and Lock Contention
 
-Status: Proposed
+Status: Accepted
 
 Date: 2026-12-23
 
@@ -140,22 +140,42 @@ In the trial above, 6 of the 2,372 Rust tests failed. They are all in `budget/in
 
 ## 4. Decision Outcome
 
-**Not decided yet.** This ADR is open for review.
+Chosen Option: **Option 2, with a read-only session for queries (2b) and `BEGIN IMMEDIATE` in the unit of work.**
 
-Settled during the review:
+### Rules
 
-- `BEGIN IMMEDIATE` can be used in the unit of work.
-- A read that follows a write must see it. Every option can meet this.
-- There is no temporary fix. The chosen solution is applied completely.
+- A command that writes uses `state.unit_of_work()`. It starts with `BEGIN IMMEDIATE`, and stays one transaction: all its changes are saved, or none.
+- A query uses a read-only session. It never uses the unit of work.
+- A session is opened for one query and closed with it. It is never stored or reused, because it keeps showing the data from when it was opened.
+- SQLite refuses writes in a session, with `PRAGMA query_only`.
+- A command that returns what it has just written reads it inside its own unit of work.
+- The transactions opened outside the unit of work, `merge_sellers` and the import, also start with `BEGIN IMMEDIATE`.
 
-Still open: which option to choose and, for Option 2, whether queries read directly from the pool (2a) or in a read-only session (2b).
+### Justification
 
-Whichever option is chosen:
+It is the only option in which commands wait for each other, queries wait for nobody, and a query of several statements sees one consistent state. A query that starts after a command has finished sees its changes. There is no temporary fix: queries leave the unit of work and `BEGIN IMMEDIATE` arrives in the same change.
 
-- A test holds the write lock on one connection, starts a command that reads and then writes, releases the lock shortly after, and checks that the command succeeds. It uses WAL, like the application.
-- A test writes, then reads through the path used by queries, and checks that the change is there.
-- The transactions opened outside the unit of work follow the same rule: `merge_sellers` and the import.
-- If Option 2 is chosen, ADR 5 is updated to refer to this one.
+### Consequences
+
+Positive:
+
+- Commands wait for another writer, up to the busy timeout, instead of failing at once.
+- Whether a handler reads or writes is visible in its code, and enforced by the database.
+
+Negative:
+
+- There are two ways to reach the database, and a second pool to configure and close.
+- A long write, such as an import, can still make another command time out after 5 seconds.
+
+Neutral:
+
+- This replaces the part of ADR 5 that runs queries in the unit of work. Read models and consistent reads stay as they are.
+
+### Tests
+
+- One connection holds the write lock, a command that reads and then writes is started, and the lock is released shortly after. The command succeeds. The test uses WAL, like the application.
+- A command writes, then a query reads the change.
+- A write in a read-only session is refused.
 
 ## 5. More Information
 
