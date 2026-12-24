@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
-  getSceneryInventories: vi.fn(),
-  getSceneryInventory: vi.fn(),
-  getSceneryProducts: vi.fn(),
-  getSceneryProduct: vi.fn(),
-  searchSceneryProducts: vi.fn(),
-  createSceneryInventory: vi.fn(),
-  deleteSceneryInventory: vi.fn(),
-  setSceneryItemQuantity: vi.fn(),
-  createSceneryProduct: vi.fn(),
-  updateSceneryProduct: vi.fn(),
-  addSceneryPurchase: vi.fn(),
-  updateSceneryPurchase: vi.fn(),
-  deleteSceneryPurchase: vi.fn(),
+  getSceneryKitInventories: vi.fn(),
+  getSceneryKitInventory: vi.fn(),
+  getSceneryKitProducts: vi.fn(),
+  getSceneryKitProduct: vi.fn(),
+  searchSceneryKitProducts: vi.fn(),
+  createSceneryKitInventory: vi.fn(),
+  deleteSceneryKitInventory: vi.fn(),
+  setSceneryKitItemQuantity: vi.fn(),
+  createSceneryKitProduct: vi.fn(),
+  updateSceneryKitProduct: vi.fn(),
+  addSceneryKitPurchase: vi.fn(),
+  updateSceneryKitPurchase: vi.fn(),
+  deleteSceneryKitPurchase: vi.fn(),
   getProductImage: vi.fn(),
   uploadProductImageBytes: vi.fn(),
   deleteProductImage: vi.fn(),
@@ -116,11 +116,11 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     commands.getProductImage.mockResolvedValue(null);
     commands.uploadProductImageBytes.mockResolvedValue(null);
     commands.deleteProductImage.mockResolvedValue(null);
-    commands.getSceneryInventories.mockResolvedValue([
+    commands.getSceneryKitInventories.mockResolvedValue([
       listItem('main', 'Main layout'),
       listItem('box', 'Paint box')
     ]);
-    commands.getSceneryInventory.mockImplementation((id: string) =>
+    commands.getSceneryKitInventory.mockImplementation((id: string) =>
       Promise.resolve({
         id,
         name: id,
@@ -133,18 +133,18 @@ describe('routes/accessories/scenery/+page.svelte', () => {
         ]
       })
     );
-    commands.getSceneryProducts.mockResolvedValue([makeProduct('110'), makeProduct('paint')]);
-    commands.getSceneryProduct.mockResolvedValue(makeFullProduct());
+    commands.getSceneryKitProducts.mockResolvedValue([makeProduct('110'), makeProduct('paint')]);
+    commands.getSceneryKitProduct.mockResolvedValue(makeFullProduct());
     commands.getManufacturers.mockResolvedValue([{ id: 'faller', name: 'Faller' }]);
     commands.getSellers.mockResolvedValue([]);
-    commands.searchSceneryProducts.mockResolvedValue([]);
+    commands.searchSceneryKitProducts.mockResolvedValue([]);
     for (const command of [
-      'setSceneryItemQuantity',
-      'deleteSceneryInventory',
-      'updateSceneryProduct',
-      'addSceneryPurchase',
-      'updateSceneryPurchase',
-      'deleteSceneryPurchase'
+      'setSceneryKitItemQuantity',
+      'deleteSceneryKitInventory',
+      'updateSceneryKitProduct',
+      'addSceneryKitPurchase',
+      'updateSceneryKitPurchase',
+      'deleteSceneryKitPurchase'
     ] as const) {
       commands[command].mockResolvedValue(null);
     }
@@ -152,7 +152,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
 
   it('lists the products of the first inventory with their scale and stock', async () => {
     await renderPage();
-    expect(commands.getSceneryInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
+    expect(commands.getSceneryKitInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent('Neutral (no scale)');
@@ -160,13 +160,13 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   });
 
   it('invites to create the first inventory', async () => {
-    commands.getSceneryInventories.mockResolvedValue([]);
+    commands.getSceneryKitInventories.mockResolvedValue([]);
     await renderPage();
     expect(screen.getByText('No scenery inventories yet')).toBeInTheDocument();
   });
 
   it('shows a failure and tries again', async () => {
-    commands.getSceneryInventory.mockRejectedValueOnce(new Error('Database unavailable'));
+    commands.getSceneryKitInventory.mockRejectedValueOnce(new Error('Database unavailable'));
     render(SceneryPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -175,7 +175,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
 
   it('shows what the last search found, even when an earlier answer comes later', async () => {
     let finishFirst = (_ids: string[]) => {};
-    commands.searchSceneryProducts.mockImplementation((query: string) =>
+    commands.searchSceneryKitProducts.mockImplementation((query: string) =>
       query === 'sta'
         ? new Promise((resolve) => (finishFirst = resolve))
         : Promise.resolve(['trn:scenery:faller:paint'])
@@ -183,7 +183,9 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await renderPage();
     const box = screen.getByRole('searchbox');
     await fireEvent.input(box, { target: { value: 'sta' } });
-    await waitFor(() => expect(commands.searchSceneryProducts).toHaveBeenCalledWith('sta', 'en'));
+    await waitFor(() =>
+      expect(commands.searchSceneryKitProducts).toHaveBeenCalledWith('sta', 'en')
+    );
     await fireEvent.input(box, { target: { value: 'paint' } });
     await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(1));
 
@@ -215,17 +217,17 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText('In stock'), { target: { value } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert')).toHaveTextContent('greater than zero');
-    expect(commands.setSceneryItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setSceneryKitItemQuantity).not.toHaveBeenCalled();
   });
 
   it('asks before it removes a product', async () => {
     await renderPage();
     await chooseAction('More actions: Station 110', 'Remove from inventory');
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.setSceneryItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setSceneryKitItemQuantity).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from inventory' }));
     await waitFor(() =>
-      expect(commands.setSceneryItemQuantity).toHaveBeenCalledExactlyOnceWith({
+      expect(commands.setSceneryKitItemQuantity).toHaveBeenCalledExactlyOnceWith({
         inventoryId: 'main',
         sceneryId: KIT,
         quantity: 0
@@ -246,7 +248,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
 
     await waitFor(() =>
-      expect(commands.addSceneryPurchase).toHaveBeenCalledExactlyOnceWith({
+      expect(commands.addSceneryKitPurchase).toHaveBeenCalledExactlyOnceWith({
         inventoryId: 'main',
         sceneryId: KIT,
         quantity: 3,
@@ -266,7 +268,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await drawer.findByLabelText(/Quantity/);
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(commands.updateSceneryPurchase).toHaveBeenCalledExactlyOnceWith(
+      expect(commands.updateSceneryKitPurchase).toHaveBeenCalledExactlyOnceWith(
         'first',
         expect.objectContaining({ quantity: 2, price: { amount: 5001, currency: 'EUR' } })
       )
@@ -277,10 +279,10 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Station paint/ }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.deleteSceneryPurchase).not.toHaveBeenCalled();
+    expect(commands.deleteSceneryKitPurchase).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
     await waitFor(() =>
-      expect(commands.deleteSceneryPurchase).toHaveBeenCalledExactlyOnceWith({
+      expect(commands.deleteSceneryKitPurchase).toHaveBeenCalledExactlyOnceWith({
         inventoryId: 'main',
         purchaseId: 'other'
       })
@@ -296,11 +298,11 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       await drawer.findByText('Choose a scale, or Neutral when there is none')
     ).toBeInTheDocument();
     expect(drawer.getByText('Description is required')).toBeInTheDocument();
-    expect(commands.createSceneryProduct).not.toHaveBeenCalled();
+    expect(commands.createSceneryKitProduct).not.toHaveBeenCalled();
   });
 
   it('creates a product after its missing fields are filled in', async () => {
-    commands.createSceneryProduct.mockResolvedValue('trn:scenery:faller:120');
+    commands.createSceneryKitProduct.mockResolvedValue('trn:scenery:faller:120');
     await renderPage();
     const drawer = await openNewProduct();
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
@@ -324,7 +326,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
-      expect(commands.createSceneryProduct).toHaveBeenCalledExactlyOnceWith({
+      expect(commands.createSceneryKitProduct).toHaveBeenCalledExactlyOnceWith({
         manufacturerId: 'faller',
         productCode: '120',
         scale: 'NEUTRAL',
@@ -341,7 +343,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   });
 
   it('saves an edited product and explains a code already in use', async () => {
-    commands.updateSceneryProduct.mockRejectedValueOnce({
+    commands.updateSceneryKitProduct.mockRejectedValueOnce({
       Conflict: { message: 'duplicate', error_id: 'x' }
     });
     await renderPage();
@@ -355,9 +357,9 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     ).toBeInTheDocument();
 
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(commands.updateSceneryProduct).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(commands.updateSceneryKitProduct).toHaveBeenCalledTimes(2));
     const { id, ...product } = makeFullProduct({ productCode: '111' });
-    expect(commands.updateSceneryProduct).toHaveBeenLastCalledWith(id, product);
+    expect(commands.updateSceneryKitProduct).toHaveBeenLastCalledWith(id, product);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 

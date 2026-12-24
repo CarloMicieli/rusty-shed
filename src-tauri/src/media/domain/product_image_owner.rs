@@ -1,7 +1,7 @@
+use crate::accessories::railway_tracks::domain::TrackId;
+use crate::accessories::scenery_kits::domain::SceneryId;
 use crate::media::domain::ImageError;
 use crate::publications::domain::PublicationId;
-use crate::scenery_inventory::domain::SceneryId;
-use crate::tracks_inventory::domain::TrackId;
 use serde::{Deserialize, Serialize};
 
 /// A product, other than a railway model, that can have one image.

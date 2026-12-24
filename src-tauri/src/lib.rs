@@ -1,3 +1,4 @@
+pub mod accessories;
 pub mod app_uow;
 pub mod budget;
 pub mod catalog;
@@ -11,12 +12,10 @@ pub mod dcc_inventory;
 pub mod maintenance;
 pub mod media;
 pub mod publications;
-pub mod scenery_inventory;
 pub mod search;
 pub mod sellers;
 pub mod settings;
 pub mod state;
-pub mod tracks_inventory;
 pub mod trains;
 pub mod viewport;
 pub mod wishlist;
@@ -24,6 +23,10 @@ pub mod wishlist;
 #[cfg(test)]
 pub mod test_utils;
 
+use crate::accessories::railway_tracks::interface::command_handlers as railway_tracks_command_handlers;
+use crate::accessories::railway_tracks::interface::query_handlers as railway_tracks_query_handlers;
+use crate::accessories::scenery_kits::interface::command_handlers as scenery_kits_command_handlers;
+use crate::accessories::scenery_kits::interface::query_handlers as scenery_kits_query_handlers;
 use crate::budget::interface::command_handlers as budget_command_handlers;
 use crate::catalog::domain::catalogue::CatalogueLookupError;
 use crate::catalog::interface::catalogue as catalogue_command_handlers;
@@ -52,8 +55,6 @@ use crate::media::interface::command_handlers as media_command_handlers;
 use crate::media::interface::product_image_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
 use crate::publications::interface::query_handlers as publications_query_handlers;
-use crate::scenery_inventory::interface::command_handlers as scenery_inventory_command_handlers;
-use crate::scenery_inventory::interface::query_handlers as scenery_inventory_query_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
 use crate::sellers::interface::command_handlers as sellers_command_handlers;
 use crate::settings::domain::user_settings::DEFAULT_CATALOGUE_BASE_URL;
@@ -61,8 +62,6 @@ use crate::settings::interface::commands::{
     get_locale, get_settings, initialize_settings, update_settings,
 };
 use crate::state::AppState;
-use crate::tracks_inventory::interface::command_handlers as tracks_inventory_command_handlers;
-use crate::tracks_inventory::interface::query_handlers as tracks_inventory_query_handlers;
 use crate::trains::interface::command_handlers as trains_command_handlers;
 use crate::wishlist::interface::command_handlers as wishlist_command_handlers;
 use specta_typescript::Typescript;
@@ -251,36 +250,36 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             sellers_command_handlers::update_seller,
             sellers_command_handlers::delete_seller,
             sellers_command_handlers::merge_sellers,
-            tracks_inventory_command_handlers::create_track_inventory,
-            tracks_inventory_command_handlers::rename_track_inventory,
-            tracks_inventory_command_handlers::add_track_purchase,
-            tracks_inventory_command_handlers::update_track_purchase,
-            tracks_inventory_command_handlers::delete_track_purchase,
-            tracks_inventory_command_handlers::set_track_item_quantity,
-            tracks_inventory_command_handlers::set_item_required,
-            tracks_inventory_command_handlers::delete_track_inventory,
-            tracks_inventory_command_handlers::create_track_product,
-            tracks_inventory_command_handlers::update_track_product,
-            tracks_inventory_command_handlers::delete_track_product,
-            tracks_inventory_command_handlers::upsert_track_product_translation,
-            tracks_inventory_command_handlers::delete_track_product_translation,
-            tracks_inventory_query_handlers::get_track_inventories,
-            tracks_inventory_query_handlers::get_track_inventory,
-            tracks_inventory_query_handlers::get_track_products,
-            scenery_inventory_command_handlers::create_scenery_inventory,
-            scenery_inventory_command_handlers::rename_scenery_inventory,
-            scenery_inventory_command_handlers::delete_scenery_inventory,
-            scenery_inventory_command_handlers::set_scenery_item_quantity,
-            scenery_inventory_command_handlers::add_scenery_purchase,
-            scenery_inventory_command_handlers::update_scenery_purchase,
-            scenery_inventory_command_handlers::delete_scenery_purchase,
-            scenery_inventory_command_handlers::create_scenery_product,
-            scenery_inventory_command_handlers::update_scenery_product,
-            scenery_inventory_query_handlers::get_scenery_inventories,
-            scenery_inventory_query_handlers::get_scenery_inventory,
-            scenery_inventory_query_handlers::get_scenery_products,
-            scenery_inventory_query_handlers::get_scenery_product,
-            scenery_inventory_query_handlers::search_scenery_products,
+            railway_tracks_command_handlers::create_railway_track_inventory,
+            railway_tracks_command_handlers::rename_railway_track_inventory,
+            railway_tracks_command_handlers::add_railway_track_purchase,
+            railway_tracks_command_handlers::update_railway_track_purchase,
+            railway_tracks_command_handlers::delete_railway_track_purchase,
+            railway_tracks_command_handlers::set_railway_track_item_quantity,
+            railway_tracks_command_handlers::set_railway_track_item_required,
+            railway_tracks_command_handlers::delete_railway_track_inventory,
+            railway_tracks_command_handlers::create_railway_track_product,
+            railway_tracks_command_handlers::update_railway_track_product,
+            railway_tracks_command_handlers::delete_railway_track_product,
+            railway_tracks_command_handlers::upsert_railway_track_product_translation,
+            railway_tracks_command_handlers::delete_railway_track_product_translation,
+            railway_tracks_query_handlers::get_railway_track_inventories,
+            railway_tracks_query_handlers::get_railway_track_inventory,
+            railway_tracks_query_handlers::get_railway_track_products,
+            scenery_kits_command_handlers::create_scenery_kit_inventory,
+            scenery_kits_command_handlers::rename_scenery_kit_inventory,
+            scenery_kits_command_handlers::delete_scenery_kit_inventory,
+            scenery_kits_command_handlers::set_scenery_kit_item_quantity,
+            scenery_kits_command_handlers::add_scenery_kit_purchase,
+            scenery_kits_command_handlers::update_scenery_kit_purchase,
+            scenery_kits_command_handlers::delete_scenery_kit_purchase,
+            scenery_kits_command_handlers::create_scenery_kit_product,
+            scenery_kits_command_handlers::update_scenery_kit_product,
+            scenery_kits_query_handlers::get_scenery_kit_inventories,
+            scenery_kits_query_handlers::get_scenery_kit_inventory,
+            scenery_kits_query_handlers::get_scenery_kit_products,
+            scenery_kits_query_handlers::get_scenery_kit_product,
+            scenery_kits_query_handlers::search_scenery_kit_products,
             publications_command_handlers::create_publication,
             publications_command_handlers::update_publication,
             publications_command_handlers::delete_publication,

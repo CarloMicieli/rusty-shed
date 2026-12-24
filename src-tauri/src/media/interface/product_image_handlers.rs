@@ -128,10 +128,10 @@ pub async fn discard_product_image(state: &AppState, owner: &ProductImageOwner) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scenery_inventory::domain::SceneryId;
-    use crate::tracks_inventory::domain::TrackId;
-    use crate::tracks_inventory::interface::command_args::DeleteTrackProductArgs;
-    use crate::tracks_inventory::interface::command_handlers::delete_track_product_inner;
+    use crate::accessories::railway_tracks::domain::TrackId;
+    use crate::accessories::railway_tracks::interface::command_args::DeleteTrackProductArgs;
+    use crate::accessories::railway_tracks::interface::command_handlers::delete_railway_track_product_inner;
+    use crate::accessories::scenery_kits::domain::SceneryId;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::path::{Path, PathBuf};
@@ -268,7 +268,7 @@ mod tests {
         let args = DeleteTrackProductArgs {
             track_id: TrackId("trn:track:acme:1".to_string()),
         };
-        delete_track_product_inner(&state, args)
+        delete_railway_track_product_inner(&state, args)
             .await
             .expect("delete");
 

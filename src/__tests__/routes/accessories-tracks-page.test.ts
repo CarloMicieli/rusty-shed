@@ -2,21 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
-  getTrackInventories: vi.fn(),
-  getTrackInventory: vi.fn(),
-  getTrackProducts: vi.fn(),
+  getRailwayTrackInventories: vi.fn(),
+  getRailwayTrackInventory: vi.fn(),
+  getRailwayTrackProducts: vi.fn(),
   getSellers: vi.fn(),
   getProductImage: vi.fn(),
   uploadProductImageBytes: vi.fn(),
   deleteProductImage: vi.fn(),
   getManufacturers: vi.fn(),
-  createTrackProduct: vi.fn(),
-  addTrackPurchase: vi.fn(),
-  updateTrackPurchase: vi.fn(),
-  deleteTrackPurchase: vi.fn(),
-  setTrackItemQuantity: vi.fn(),
-  setItemRequired: vi.fn(),
-  deleteTrackInventory: vi.fn()
+  createRailwayTrackProduct: vi.fn(),
+  addRailwayTrackPurchase: vi.fn(),
+  updateRailwayTrackPurchase: vi.fn(),
+  deleteRailwayTrackPurchase: vi.fn(),
+  setRailwayTrackItemQuantity: vi.fn(),
+  setRailwayTrackItemRequired: vi.fn(),
+  deleteRailwayTrackInventory: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -98,11 +98,11 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     commands.getProductImage.mockResolvedValue(null);
     commands.uploadProductImageBytes.mockResolvedValue(null);
     commands.deleteProductImage.mockResolvedValue(null);
-    commands.getTrackInventories.mockResolvedValue([
+    commands.getRailwayTrackInventories.mockResolvedValue([
       listItem('main', 'Main layout'),
       listItem('yard', 'Yard')
     ]);
-    commands.getTrackInventory.mockImplementation((id: string) =>
+    commands.getRailwayTrackInventory.mockImplementation((id: string) =>
       Promise.resolve({
         id,
         name: id,
@@ -114,19 +114,21 @@ describe('routes/accessories/tracks/+page.svelte', () => {
         ]
       })
     );
-    commands.getTrackProducts.mockResolvedValue([makeTrackItem('42410', 0, 0).track_product]);
+    commands.getRailwayTrackProducts.mockResolvedValue([
+      makeTrackItem('42410', 0, 0).track_product
+    ]);
     commands.getSellers.mockResolvedValue([]);
     commands.getManufacturers.mockResolvedValue([{ id: 'roco', name: 'Roco' }]);
-    commands.setTrackItemQuantity.mockResolvedValue(null);
-    commands.setItemRequired.mockResolvedValue(null);
-    commands.deleteTrackInventory.mockResolvedValue(null);
-    commands.updateTrackPurchase.mockResolvedValue(null);
-    commands.deleteTrackPurchase.mockResolvedValue(null);
+    commands.setRailwayTrackItemQuantity.mockResolvedValue(null);
+    commands.setRailwayTrackItemRequired.mockResolvedValue(null);
+    commands.deleteRailwayTrackInventory.mockResolvedValue(null);
+    commands.updateRailwayTrackPurchase.mockResolvedValue(null);
+    commands.deleteRailwayTrackPurchase.mockResolvedValue(null);
   });
 
   it('opens the first inventory, with the pieces to buy first', async () => {
     await renderPage();
-    expect(commands.getTrackInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
+    expect(commands.getRailwayTrackInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
     expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
       expect.stringContaining('Still to buy'),
       expect.stringContaining('42425'),
@@ -147,12 +149,12 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   });
 
   it('shows the empty state when no inventories exist', async () => {
-    commands.getTrackInventories.mockResolvedValue([]);
+    commands.getRailwayTrackInventories.mockResolvedValue([]);
     await renderPage();
     expect(screen.getByText('No Track Inventories Yet')).toBeInTheDocument();
   });
 
-  it.each(['getTrackInventories', 'getTrackInventory'] as const)(
+  it.each(['getRailwayTrackInventories', 'getRailwayTrackInventory'] as const)(
     'shows a failed %s and tries again',
     async (command) => {
       commands[command].mockRejectedValueOnce(new Error('Track database unavailable'));
@@ -166,9 +168,9 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('keeps the inventory selected last when an earlier one loads late', async () => {
     await renderPage();
-    const answer = commands.getTrackInventory.getMockImplementation()!;
+    const answer = commands.getRailwayTrackInventory.getMockImplementation()!;
     let finishYard = () => {};
-    commands.getTrackInventory.mockImplementation((id: string) =>
+    commands.getRailwayTrackInventory.mockImplementation((id: string) =>
       id === 'yard'
         ? new Promise((resolve) => (finishYard = () => resolve({ ...answer(id), items: [] })))
         : answer(id)
@@ -195,12 +197,12 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText('Have'), { target: { value: '9' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(commands.setTrackItemQuantity).toHaveBeenCalledExactlyOnceWith({
+    expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledExactlyOnceWith({
       inventoryId: 'main',
       trackId: 'trn:track:42425',
       quantity: 9
     });
-    expect(commands.setItemRequired).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -214,18 +216,18 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText(field), { target: { value } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Use whole numbers');
-    expect(commands.setTrackItemQuantity).not.toHaveBeenCalled();
-    expect(commands.setItemRequired).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
   });
 
   it('asks before it removes a piece', async () => {
     await renderPage();
     await chooseAction('More actions: Straight 42410', 'Remove from inventory');
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.setTrackItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from inventory' }));
     await waitFor(() =>
-      expect(commands.setTrackItemQuantity).toHaveBeenCalledWith(
+      expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledWith(
         expect.objectContaining({ trackId: 'trn:track:42410', quantity: 0 })
       )
     );
@@ -235,11 +237,13 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await renderPage();
     await chooseAction('More actions', 'Delete Inventory');
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.deleteTrackInventory).not.toHaveBeenCalled();
-    commands.getTrackInventories.mockResolvedValue([listItem('yard', 'Yard')]);
+    expect(commands.deleteRailwayTrackInventory).not.toHaveBeenCalled();
+    commands.getRailwayTrackInventories.mockResolvedValue([listItem('yard', 'Yard')]);
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(commands.getTrackInventory).toHaveBeenLastCalledWith('yard', 'en'));
-    expect(commands.deleteTrackInventory).toHaveBeenCalledWith('main');
+    await waitFor(() =>
+      expect(commands.getRailwayTrackInventory).toHaveBeenLastCalledWith('yard', 'en')
+    );
+    expect(commands.deleteRailwayTrackInventory).toHaveBeenCalledWith('main');
   });
 
   it('selects a product right after it was created in the purchase drawer', async () => {
@@ -247,8 +251,8 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
     await fireEvent.click(await screen.findByTitle('Create new product'));
 
-    commands.createTrackProduct.mockResolvedValue('trn:track:new');
-    commands.getTrackProducts.mockResolvedValue([
+    commands.createRailwayTrackProduct.mockResolvedValue('trn:track:new');
+    commands.getRailwayTrackProducts.mockResolvedValue([
       makeTrackItem('new', 0, 0, 'Brand new turnout').track_product
     ]);
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
@@ -256,7 +260,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
     await fireEvent.input(dialog.getByLabelText(/Description/), { target: { value: 'Turnout' } });
     await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
-    await waitFor(() => expect(commands.createTrackProduct).toHaveBeenCalled());
+    await waitFor(() => expect(commands.createRailwayTrackProduct).toHaveBeenCalled());
     await waitFor(() =>
       expect(screen.getByLabelText('Track Product')).toHaveTextContent('Brand new turnout')
     );
@@ -287,16 +291,16 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.deleteTrackPurchase).not.toHaveBeenCalled();
+    expect(commands.deleteRailwayTrackPurchase).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
 
     await waitFor(() =>
-      expect(commands.deleteTrackPurchase).toHaveBeenCalledExactlyOnceWith({
+      expect(commands.deleteRailwayTrackPurchase).toHaveBeenCalledExactlyOnceWith({
         inventoryId: 'main',
         purchaseId: 'trn:track-purchase:42410'
       })
     );
-    await waitFor(() => expect(commands.getTrackInventory).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(commands.getRailwayTrackInventory).toHaveBeenCalledTimes(2));
   });
 
   it('keeps the purchase when the deletion is cancelled', async () => {
@@ -304,11 +308,11 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
     const dialog = await screen.findByRole('alertdialog');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(commands.deleteTrackPurchase).not.toHaveBeenCalled();
+    expect(commands.deleteRailwayTrackPurchase).not.toHaveBeenCalled();
   });
 
   it('reports a purchase that could not be deleted', async () => {
-    commands.deleteTrackPurchase.mockRejectedValue(new Error('locked'));
+    commands.deleteRailwayTrackPurchase.mockRejectedValue(new Error('locked'));
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
     const dialog = await screen.findByRole('alertdialog');

@@ -1,12 +1,12 @@
 //! The image of a track product, scenery product or publication.
 
+use crate::accessories::railway_tracks::domain::TracksInventoryUowExt;
+use crate::accessories::scenery_kits::domain::SceneryInventoryUowExt;
 use crate::core::domain::domain_error::DomainError;
 use crate::media::application::MediaStoragePort;
 use crate::media::domain::image_validation::StorageError;
 use crate::media::domain::{ImageError, ProductImageOwner};
 use crate::publications::domain::PublicationsUowExt;
-use crate::scenery_inventory::domain::SceneryInventoryUowExt;
-use crate::tracks_inventory::domain::TracksInventoryUowExt;
 use std::path::{Path, PathBuf};
 
 /// Errors of the use cases on product images.

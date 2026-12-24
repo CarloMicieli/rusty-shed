@@ -8,7 +8,8 @@ Stock and purchases of railway tracks, shown at `/accessories/tracks`.
   for a new purchase and as the total when editing one.
 - Each product can have one image, added, cropped, replaced or deleted in its details drawer
   (`ProductImage` in `../accessories`). It is exported and imported along with the product.
-- `TrackInventoryService` wraps the Tauri commands. The root layout puts it in context; components
+- `TrackInventoryService` wraps the Tauri commands of
+  `src-tauri/src/accessories/railway_tracks`. The root layout puts it in context; components
   read it with `getTrackInventoryContext()`.
 - The header with the tabs, the inventory dialogs and the purchase history are shared with scenery
   and live in `../accessories`.
