@@ -268,11 +268,10 @@ pub async fn create_railway_track_product_inner(
     info!("Creating track product: {:?}", input);
 
     let mut unit_of_work = state.unit_of_work().await?;
-    let id_provider = RuntimeIdProvider::new();
 
     let input: CreateTrackProductInput = input.try_into()?;
 
-    let id = CreateTrackProductUseCase::execute(&mut unit_of_work, id_provider, input).await?;
+    let id = CreateTrackProductUseCase::execute(&mut unit_of_work, input).await?;
 
     unit_of_work.commit().await?;
 
@@ -618,37 +617,47 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn create_railway_track_product_inner_persists_track_and_returns_id(pool: SqlitePool) {
+    async fn create_railway_track_product_inner_persists_tracks_with_their_own_id(
+        pool: SqlitePool,
+    ) {
         let state = app_state(pool.clone());
-        let args = CreateTrackProductArgs {
-            lang: Language::English,
-            manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme")
-                .expect("valid manufacturer id"),
-            product_code: "60199".to_string(),
-            description: Some("Command handler track".to_string()),
-            details: Some("Created in command handler test".to_string()),
-            track_type: crate::accessories::railway_tracks::domain::TrackType::Straight,
-            track_code: crate::accessories::railway_tracks::domain::TrackCode::Code100,
-            with_roadbed: false,
-            length: None,
-            radius: None,
-        };
 
-        let track_id = create_railway_track_product_inner(&state, args)
+        for (product_code, expected_id) in [
+            ("60199", "trn:track:acme:60199"),
+            ("R 200", "trn:track:acme:r-200"),
+        ] {
+            let args = CreateTrackProductArgs {
+                lang: Language::English,
+                manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme")
+                    .expect("valid manufacturer id"),
+                product_code: product_code.to_string(),
+                description: Some("Command handler track".to_string()),
+                details: Some("Created in command handler test".to_string()),
+                track_type: crate::accessories::railway_tracks::domain::TrackType::Straight,
+                track_code: crate::accessories::railway_tracks::domain::TrackCode::Code100,
+                with_roadbed: false,
+                length: None,
+                radius: None,
+            };
+
+            let track_id = create_railway_track_product_inner(&state, args)
+                .await
+                .expect("create track product should succeed");
+            assert_eq!(track_id.as_ref(), expected_id);
+
+            let row = sqlx::query_as::<_, (String, String, String)>(
+                "SELECT p.manufacturer_id, p.product_code, t.description FROM track_products p \
+                 JOIN track_product_translations t ON t.track_id = p.track_id WHERE p.track_id = ?1",
+            )
+            .bind(expected_id)
+            .fetch_one(&pool)
             .await
-            .expect("create track product should succeed");
+            .expect("created track product should be persisted");
 
-        let row = sqlx::query_as::<_, (String, String, String)>(
-            "SELECT track_id, manufacturer_id, product_code FROM track_products WHERE track_id = ?1",
-        )
-        .bind(track_id.to_string())
-        .fetch_one(&pool)
-        .await
-        .expect("created track product should be persisted");
-
-        assert_eq!(row.0, track_id.to_string());
-        assert_eq!(row.1, "trn:manufacturer:acme");
-        assert_eq!(row.2, "60199");
+            assert_eq!(row.0, "trn:manufacturer:acme");
+            assert_eq!(row.1, product_code);
+            assert_eq!(row.2, "Command handler track");
+        }
     }
 
     #[sqlx::test(

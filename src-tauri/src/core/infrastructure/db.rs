@@ -539,4 +539,85 @@ mod tests {
             .expect("the index should be readable");
         assert_eq!(migrated, rebuilt);
     }
+
+    /// A product saved with an empty id gets a valid one, and what refers to it follows.
+    #[sqlx::test(migrations = false)]
+    async fn empty_track_ids_are_repaired(pool: SqlitePool) {
+        // (product code, codes of the products already there, repaired id)
+        let cases: [(&str, &[&str], &str); 5] = [
+            ("R 200/A", &[], "trn:track:roco:r-200-a"),
+            (" (4.2) ", &[], "trn:track:roco:42"),
+            ("***", &[], "trn:track:roco:product"),
+            ("1", &["1"], "trn:track:roco:1-2"),
+            ("1", &["1", "1-2"], "trn:track:roco:1-3"),
+        ];
+
+        MIGRATOR
+            .run_to(22, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:roco', 'Roco');
+             INSERT INTO track_inventories (id, name) VALUES ('main', 'Main');",
+        )
+        .execute(&pool)
+        .await
+        .expect("reference data should be inserted");
+
+        for (code, others, expected) in cases {
+            sqlx::raw_sql("DELETE FROM track_purchases; DELETE FROM track_products;")
+                .execute(&pool)
+                .await
+                .expect("the previous case should be removed");
+            for other in others {
+                sqlx::query("INSERT INTO track_products (id, track_id, manufacturer_id, product_code) VALUES (?1, ?1, 'trn:manufacturer:roco', ?2)")
+                    .bind(format!("trn:track:roco:{other}"))
+                    .bind(other)
+                    .execute(&pool)
+                    .await
+                    .expect("the other product should be inserted");
+            }
+            sqlx::query("INSERT INTO track_products (id, track_id, manufacturer_id, product_code) VALUES ('', '', 'trn:manufacturer:roco', ?1)")
+                .bind(code)
+                .execute(&pool)
+                .await
+                .expect("the broken product should be inserted");
+            sqlx::raw_sql(
+                "INSERT INTO track_product_translations (track_id, language_code, description) VALUES ('', 'en', 'Straight');
+                 INSERT INTO track_inventory_items (inventory_id, track_id, quantity) VALUES ('main', '', 3);
+                 INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date) VALUES ('p', 'main', '', 3, 500, 'EUR', '2026-01-31');",
+            )
+            .execute(&pool)
+            .await
+            .expect("the references should be inserted");
+
+            sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 23")
+                .execute(&pool)
+                .await
+                .expect("the migration should be pending");
+            MIGRATOR
+                .run_to(23, &pool)
+                .await
+                .expect("the repair should apply");
+
+            let ids: Vec<String> = sqlx::query_scalar(
+                "SELECT id FROM track_products WHERE product_code = ?1 AND length(id) = length(?2) AND id = track_id
+                 UNION ALL SELECT track_id FROM track_product_translations
+                 UNION ALL SELECT track_id FROM track_inventory_items
+                 UNION ALL SELECT track_id FROM track_purchases",
+            )
+            .bind(code)
+            .bind(expected)
+            .fetch_all(&pool)
+            .await
+            .expect("the ids should be readable");
+            assert_eq!(ids, vec![expected; 4], "{code}");
+            assert!(
+                super::fk_violations(&pool)
+                    .await
+                    .expect("fk check")
+                    .is_empty()
+            );
+        }
+    }
 }
