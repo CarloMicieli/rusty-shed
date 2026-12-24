@@ -19,6 +19,7 @@
     spareProductTitle,
     sparePartsErrorMessage
   } from '$lib/features/spare-parts/utils/spare-parts';
+  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { toaster } from '$lib/toaster';
@@ -51,9 +52,11 @@
   const found = $derived(filterSpareProducts(products ?? [], query));
 
   // The layout reloads the due list after a service is logged, from any page through the Add
-  // menu, so a new list is the signal that some pieces may have been used
+  // menu, so a new list is the signal that some pieces may have been used; others may have been
+  // bought from there
   $effect(() => {
     void dashboard.dueMaintenance;
+    void recordedPurchases.count;
     untrack(() => void load());
   });
 

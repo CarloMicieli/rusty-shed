@@ -17,7 +17,7 @@
   import MoreMenu from './navigation/MoreMenu.svelte';
 
   const wishlistService = getWishlistContext();
-  const openAcquisitionDrawer = getContext<() => void>('openAcquisitionDrawer');
+  const openPurchaseDrawer = getContext<() => void>('openPurchaseDrawer');
   const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
   const openLogMaintenanceDrawer = getContext<() => void>('openLogMaintenanceDrawer');
 
@@ -140,7 +140,7 @@
   <AddMenu
     open={addMenuOpen}
     onClose={() => (addMenuOpen = false)}
-    onAddModel={() => openAcquisitionDrawer()}
+    onAddPurchase={() => openPurchaseDrawer()}
     onAddWishlistItem={addWishlistItem}
     onLogMaintenance={() => openLogMaintenanceDrawer()}
   />

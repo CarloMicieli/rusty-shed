@@ -4,6 +4,7 @@
  * Exports services, context functions, and types for track inventory management
  */
 
+export { default as CreateProductDialog } from './components/CreateProductDialog.svelte';
 export {
   TrackInventoryService,
   setTrackInventoryContext,

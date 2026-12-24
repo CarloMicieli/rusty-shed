@@ -1,0 +1,186 @@
+import { getLocalTimeZone, today } from '@internationalized/date';
+import { describe, expect, it } from 'vitest';
+import {
+  itemAmount,
+  newPurchaseForm,
+  newPurchaseItem,
+  purchaseErrors,
+  toRecordPurchaseArgs,
+  type PurchaseForm,
+  type PurchaseItemForm,
+  type PurchaseKind
+} from '../purchase-form';
+
+function model(overrides: Partial<PurchaseItemForm> = {}): PurchaseItemForm {
+  return {
+    ...newPurchaseItem(),
+    manufacturerId: 'trn:manufacturer:roco',
+    productCode: '37858',
+    description: 'Diesel locomotive',
+    category: 'LOCOMOTIVES',
+    epoch: 'IV',
+    ...overrides
+  };
+}
+
+function product(kind: PurchaseKind, overrides: Partial<PurchaseItemForm> = {}): PurchaseItemForm {
+  return {
+    ...newPurchaseItem(kind),
+    productId: 'product',
+    inventoryId: 'inventory',
+    price: 500,
+    quantity: 3,
+    ...overrides
+  };
+}
+
+function form(items: PurchaseItemForm[], overrides: Partial<PurchaseForm> = {}): PurchaseForm {
+  return {
+    sellerId: 'trn:seller:shop',
+    purchaseDate: '2026-01-15',
+    scale: 'H0',
+    powerMethod: 'DC',
+    items,
+    ...overrides
+  };
+}
+
+const paths = (value: PurchaseForm) => Object.keys(purchaseErrors(value)).sort();
+
+describe('new purchase', () => {
+  it('starts today with an empty model and the favourite settings', () => {
+    const purchase = newPurchaseForm({ scale: 'N', powerMethod: 'AC' });
+    expect(purchase).toMatchObject({
+      sellerId: '',
+      purchaseDate: today(getLocalTimeZone()).toString(),
+      scale: 'N',
+      powerMethod: 'AC'
+    });
+    expect(purchase.items).toEqual([
+      expect.objectContaining({ kind: 'RAILWAY_MODEL', price: null, quantity: 1, productCode: '' })
+    ]);
+    expect(newPurchaseForm()).toMatchObject({ scale: '', powerMethod: '' });
+  });
+
+  it('gives every item an id of its own', () => {
+    expect(newPurchaseItem().uid).not.toBe(newPurchaseItem().uid);
+  });
+});
+
+describe('purchaseErrors', () => {
+  it('accepts products of every kind together', () => {
+    const items = [
+      model(),
+      product('DECODER'),
+      product('PUBLICATION'),
+      product('TRACK'),
+      product('SCENERY'),
+      product('SPARE_PART')
+    ];
+    expect(purchaseErrors(form(items))).toEqual({});
+  });
+
+  it('asks for what a model needs, except the price', () => {
+    expect(paths(form([newPurchaseItem()]))).toEqual([
+      'items.0.category',
+      'items.0.description',
+      'items.0.epoch',
+      'items.0.manufacturerId',
+      'items.0.productCode'
+    ]);
+    expect(paths(form([model({ productCode: 'x'.repeat(21) })]))).toEqual(['items.0.productCode']);
+    expect(paths(form([model({ price: -100 })]))).toEqual(['items.0.price']);
+    expect(paths(form([model({ price: 0 })]))).toEqual([]);
+  });
+
+  it.each<[PurchaseKind, string[]]>([
+    ['DECODER', ['price', 'productId', 'quantity']],
+    ['PUBLICATION', ['price', 'productId']],
+    ['TRACK', ['inventoryId', 'price', 'productId', 'quantity']],
+    ['SCENERY', ['inventoryId', 'price', 'productId', 'quantity']],
+    ['SPARE_PART', ['price', 'productId', 'quantity']]
+  ])('asks for what a product needs: %s', (kind, fields) => {
+    const empty = { ...newPurchaseItem(kind), quantity: null };
+    expect(paths(form([model(), empty]))).toEqual(fields.map((field) => `items.1.${field}`));
+  });
+
+  it.each([0, 1.5, 1_000_001])('refuses the quantity %s', (quantity) => {
+    expect(paths(form([product('TRACK', { quantity })]))).toEqual(['items.0.quantity']);
+  });
+
+  it('asks for a seller only with decoders or spare parts', () => {
+    const without = (items: PurchaseItemForm[]) => paths(form(items, { sellerId: '' }));
+    expect(without([model(), product('PUBLICATION'), product('TRACK')])).toEqual([]);
+    expect(without([model(), product('DECODER')])).toEqual(['sellerId']);
+    expect(without([product('SPARE_PART')])).toEqual(['sellerId']);
+  });
+
+  it('asks for scale and power method only with models', () => {
+    const missing = { scale: '', powerMethod: '' } as const;
+    expect(paths(form([model()], missing))).toEqual(['powerMethod', 'scale']);
+    expect(paths(form([product('TRACK')], missing))).toEqual([]);
+  });
+
+  it('shows the errors of the items and of the purchase at once', () => {
+    const items = [product('DECODER', { price: null })];
+    expect(paths(form(items, { sellerId: '' }))).toEqual(['items.0.price', 'sellerId']);
+  });
+
+  it('refuses an empty purchase, a missing date and a future one', () => {
+    expect(paths(form([]))).toEqual(['items']);
+    expect(paths(form([model()], { purchaseDate: '' }))).toEqual(['purchaseDate']);
+    const tomorrow = today(getLocalTimeZone()).add({ days: 1 }).toString();
+    expect(paths(form([model()], { purchaseDate: tomorrow }))).toEqual(['purchaseDate']);
+  });
+});
+
+describe('toRecordPurchaseArgs', () => {
+  it('sends what the items share once', () => {
+    const args = toRecordPurchaseArgs(form([model()], { sellerId: '' }), 'EUR', 'it');
+    expect(args).toMatchObject({ sellerId: null, purchaseDate: '2026-01-15', lang: 'it' });
+  });
+
+  it('sends the models with the shared scale and power method', () => {
+    const items = [model({ productCode: ' 1 ', price: 20000 }), model({ price: null })];
+    const args = toRecordPurchaseArgs(form(items), 'GBP', 'en');
+    expect(args.items).toEqual([
+      {
+        type: 'RAILWAY_MODEL',
+        manufacturerId: 'trn:manufacturer:roco',
+        productCode: '1',
+        description: 'Diesel locomotive',
+        category: 'LOCOMOTIVES',
+        scale: 'H0',
+        epoch: 'IV',
+        powerMethod: 'DC',
+        priceAmount: 20000,
+        priceCurrency: 'GBP'
+      },
+      // Without a price
+      expect.objectContaining({ productCode: '37858', priceAmount: 0 })
+    ]);
+  });
+
+  it('sends the total of tracks and scenery, and the unit price of the others', () => {
+    const items = (['DECODER', 'PUBLICATION', 'TRACK', 'SCENERY', 'SPARE_PART'] as const).map(
+      (kind) => product(kind)
+    );
+    const unit = { amount: 500, currency: 'EUR' };
+    const total = { amount: 1500, currency: 'EUR' };
+    expect(toRecordPurchaseArgs(form(items), 'EUR', 'en').items).toEqual([
+      { type: 'DECODER', decoderId: 'product', quantity: 3, unitPrice: unit },
+      { type: 'PUBLICATION', publicationId: 'product', price: unit },
+      { type: 'TRACK', inventoryId: 'inventory', trackId: 'product', quantity: 3, price: total },
+      {
+        type: 'SCENERY',
+        inventoryId: 'inventory',
+        sceneryId: 'product',
+        quantity: 3,
+        price: total
+      },
+      { type: 'SPARE_PART', spareProductId: 'product', quantity: 3, unitPrice: unit }
+    ]);
+    // A publication has no quantity
+    expect(items.map(itemAmount)).toEqual([1500, 500, 1500, 1500, 1500]);
+  });
+});

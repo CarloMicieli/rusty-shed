@@ -117,8 +117,8 @@ vi.mock('$lib/components/SearchBar.svelte', () => ({
 vi.mock('$lib/components/ui/sonner', () => ({
   Toaster: function ToasterStub() {}
 }));
-vi.mock('$lib/features/acquisition/AcquisitionDrawer.svelte', () => ({
-  default: function AcquisitionDrawerStub() {}
+vi.mock('$lib/features/purchases/PurchaseDrawer.svelte', () => ({
+  default: function PurchaseDrawerStub() {}
 }));
 vi.mock('$lib/features/wishlists/AddWishlistItemDrawer.svelte', () => ({
   default: function AddWishlistItemDrawerStub() {}

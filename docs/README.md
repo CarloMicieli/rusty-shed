@@ -12,6 +12,8 @@ reviewing budgets, and importing or exporting collection data.
 The main desktop routes currently implemented in the application are:
 
 - **Dashboard** - collection totals, purchase groups, recent activity, and charts.
+- **Mixed purchases** - models, decoders, publications, tracks, scenery, and spare
+  parts bought together, recorded in one step from the home page.
 - **Collection** - model and rolling-stock catalogue, acquisition, condition,
   purchase details, and sale information.
 - **Prototypes and liveries** - the real vehicles and the liveries of each railway

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import { Button, EmptyState, Input, Skeleton } from '$lib/components';
@@ -27,6 +27,7 @@
     matchesQuery,
     trackTitle
   } from '$lib/features/track-inventory/utils/track-items';
+  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { localeState } from '$lib/stores/locale.svelte';
   import { toaster } from '$lib/toaster';
@@ -204,8 +205,10 @@
     await load();
   }
 
-  onMount(() => {
-    void load();
+  // Loads again what was bought from the menu while this page is open
+  $effect(() => {
+    void recordedPurchases.count;
+    untrack(() => void load());
   });
 </script>
 

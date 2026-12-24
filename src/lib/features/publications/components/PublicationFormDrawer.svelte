@@ -38,9 +38,10 @@
     publication?: Publication | null;
     /** What a new publication starts with */
     initial?: Partial<PublicationForm>;
+    onSaved?: (id: string) => void;
   }
 
-  let { open = $bindable(false), publication = null, initial = {} }: Props = $props();
+  let { open = $bindable(false), publication = null, initial = {}, onSaved }: Props = $props();
 
   const formId = $props.id();
   const publications = getPublicationsContext();
@@ -106,11 +107,15 @@
       const result = await validateForm({ update: true });
       if (!result.valid) return;
       const args = toPublicationArgs(result.data);
-      if (publication) await publications.update(publication.id, args);
-      else if (!(await publications.create(args, toOwnership(result.data), cover))) {
-        toaster.error({ title: m.publications_error_cover() });
+      let id = publication?.id;
+      if (id) await publications.update(id, args);
+      else {
+        const created = await publications.create(args, toOwnership(result.data), cover);
+        id = created.id;
+        if (!created.isComplete) toaster.error({ title: m.publications_error_cover() });
       }
       open = false;
+      onSaved?.(id);
     } catch (err) {
       console.error('[Publications] Failed to save:', err);
       error = errorMessage(err);
