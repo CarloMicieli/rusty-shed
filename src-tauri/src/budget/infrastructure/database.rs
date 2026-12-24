@@ -971,7 +971,7 @@ mod tests {
 
     #[sqlx::test(
         migrations = "./migrations",
-        fixtures("../../../fixtures/test_dcc_inventory.sql")
+        fixtures("../../../fixtures/test_dcc_management.sql")
     )]
     async fn decoders_cost_their_unit_price_for_each_unit(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");

@@ -43,10 +43,10 @@ const mockSecondaryItems: NavigationItem[] = [
     isPrimary: false
   },
   {
-    id: 'digital-dcc',
+    id: 'dcc-management',
     label: () => 'Digital (DCC)',
     icon: iconStub,
-    href: '/digital-dcc',
+    href: '/dcc-management',
     isPrimary: false
   },
   {

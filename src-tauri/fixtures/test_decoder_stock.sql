@@ -2,7 +2,7 @@
 -- noinspection SqlNoDataSourceInspectionForFile
 -- noinspection SqlResolveInspectionForFile
 
--- Purchases of decoders, to be loaded after test_dcc_inventory.sql, whose only vehicle has a
+-- Purchases of decoders, to be loaded after test_dcc_management.sql, whose only vehicle has a
 -- D-100 that was not taken from the stock.
 
 INSERT INTO sellers (id, name, type)

@@ -75,10 +75,10 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         isPrimary: false
       },
       {
-        id: 'digital-dcc',
-        label: () => m.app_digital_dcc(),
+        id: 'dcc-management',
+        label: () => m.app_dcc_management(),
         icon: Cpu,
-        href: '/digital-dcc',
+        href: '/dcc-management',
         isPrimary: false
       }
     ]

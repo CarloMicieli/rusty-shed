@@ -87,6 +87,10 @@ src-tauri/src/accessories/
 
 The commands carry the name of the sub-feature: `create_railway_track_inventory`, `create_scenery_kit_inventory`. A new kind of accessory is a new sub-feature of `accessories`.
 
+### Feature names
+
+A feature has the same name in the backend and in the frontend. For example, the DCC decoders are managed by `src-tauri/src/dcc_management/`, `src/lib/features/dcc-management/` and the route `/dcc-management`. Inventory, purchases, decoders and installations are distinct concepts inside that feature, and the types and commands are named after them: `DecoderStock`, `DecoderPurchase`, `get_decoder_inventory`.
+
 ---
 
 ## 5. Error Handling Strategy

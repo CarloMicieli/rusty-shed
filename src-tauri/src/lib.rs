@@ -8,7 +8,7 @@ pub mod core;
 pub mod dashboard;
 pub mod data_management;
 
-pub mod dcc_inventory;
+pub mod dcc_management;
 pub mod maintenance;
 pub mod media;
 pub mod publications;
@@ -48,7 +48,7 @@ use crate::dashboard::interface::command_handlers as dashboard_command_handlers;
 use crate::data_management::interface::backup_handlers as database_backup_command_handlers;
 use crate::data_management::interface::export_handlers as export_command_handlers;
 use crate::data_management::interface::import_handlers as import_command_handlers;
-use crate::dcc_inventory::interface::command_handlers as dcc_inventory_command_handlers;
+use crate::dcc_management::interface::command_handlers as dcc_management_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
@@ -286,20 +286,20 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             publications_command_handlers::rename_magazine_series,
             publications_query_handlers::get_publications,
             publications_query_handlers::get_magazine_series,
-            dcc_inventory_command_handlers::new_digital_rolling_stock,
-            dcc_inventory_command_handlers::change_dcc_address,
-            dcc_inventory_command_handlers::change_decoder,
-            dcc_inventory_command_handlers::remove_decoder,
-            dcc_inventory_command_handlers::get_digital_rolling_stocks,
-            dcc_inventory_command_handlers::get_digital_summary,
-            dcc_inventory_command_handlers::get_decoders,
-            dcc_inventory_command_handlers::check_dcc_address_duplicate,
-            dcc_inventory_command_handlers::get_installable_rolling_stocks,
-            dcc_inventory_command_handlers::add_decoder_purchase,
-            dcc_inventory_command_handlers::update_decoder_purchase,
-            dcc_inventory_command_handlers::delete_decoder_purchase,
-            dcc_inventory_command_handlers::get_decoder_inventory,
-            dcc_inventory_command_handlers::get_decoder_purchases,
+            dcc_management_command_handlers::new_digital_rolling_stock,
+            dcc_management_command_handlers::change_dcc_address,
+            dcc_management_command_handlers::change_decoder,
+            dcc_management_command_handlers::remove_decoder,
+            dcc_management_command_handlers::get_digital_rolling_stocks,
+            dcc_management_command_handlers::get_digital_summary,
+            dcc_management_command_handlers::get_decoders,
+            dcc_management_command_handlers::check_dcc_address_duplicate,
+            dcc_management_command_handlers::get_installable_rolling_stocks,
+            dcc_management_command_handlers::add_decoder_purchase,
+            dcc_management_command_handlers::update_decoder_purchase,
+            dcc_management_command_handlers::delete_decoder_purchase,
+            dcc_management_command_handlers::get_decoder_inventory,
+            dcc_management_command_handlers::get_decoder_purchases,
             export_command_handlers::get_export_preview,
             export_command_handlers::open_export_file_dialog,
             export_command_handlers::execute_export,

@@ -105,26 +105,26 @@ Shown by the root layout in place of the app until the welcome is completed.
 
 ---
 
-## Digital DCC (`src/routes/digital-dcc/+page.svelte`)
+## DCC Management (`src/routes/dcc-management/+page.svelte`)
 
 ### Hierarchy
 
-- **Digital DCC Page**
-  - **Location:** src/routes/digital-dcc/+page.svelte
+- **DCC Management Page**
+  - **Location:** src/routes/dcc-management/+page.svelte
   - **Summary:** Two tabs. Vehicles lists the ones with a DCC address, the digital ones without an address and the ones ready for a decoder, with search; decoders are installed, changed and removed from here. Decoders shows the stock and the purchases.
   - **Children:**
     - **DigitalRosterTable**  
-      _Location:_ src/lib/features/digital-roster/components/DigitalRosterTable.svelte  
+      _Location:_ src/lib/features/dcc-management/components/DigitalRosterTable.svelte  
       _Summary:_ Table of the vehicles, grouped by what is left to set up.
     - **DecoderDrawer**  
-      _Location:_ src/lib/features/digital-roster/components/DecoderDrawer.svelte  
+      _Location:_ src/lib/features/dcc-management/components/DecoderDrawer.svelte  
       _Summary:_ Drawer for installing a decoder, or changing the decoder and address of a vehicle. Offers the decoders in stock that fit.
     - **DecoderInventoryTable**  
-      _Location:_ src/lib/features/digital-roster/components/DecoderInventoryTable.svelte  
+      _Location:_ src/lib/features/dcc-management/components/DecoderInventoryTable.svelte  
       _Summary:_ Table of the decoders bought: available, installed and total.
     - **PurchaseHistory** (shared with the accessories)
     - **DecoderPurchaseDrawer**  
-      _Location:_ src/lib/features/digital-roster/components/DecoderPurchaseDrawer.svelte  
+      _Location:_ src/lib/features/dcc-management/components/DecoderPurchaseDrawer.svelte  
       _Summary:_ Drawer for recording or correcting a purchase of decoders.
     - **EmptyState**
 

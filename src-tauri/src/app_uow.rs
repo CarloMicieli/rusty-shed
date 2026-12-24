@@ -29,8 +29,8 @@ use crate::collecting::domain::{CollectionRepository, CollectionUowExt};
 use crate::core::infrastructure::error::CommandError;
 use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::data_management::domain::{ExportRepository, ExportUowExt};
-use crate::dcc_inventory::domain::{
-    DccInventoryUowExt, DecoderStockRepository, DigitalRollingStockRepository,
+use crate::dcc_management::domain::{
+    DccManagementUowExt, DecoderStockRepository, DigitalRollingStockRepository,
 };
 use crate::maintenance::domain::{
     MaintenanceRepository, MaintenanceUowExt, SparePartsRepository, SparePartsUowExt,
@@ -54,7 +54,7 @@ pub trait AppUnitOfWork:
     + CouplerUowExt
     + DashboardUowExt
     + ExportUowExt
-    + DccInventoryUowExt
+    + DccManagementUowExt
     + GlobalSearchUowExt
     + LiveryUowExt
     + MaintenanceUowExt
@@ -141,7 +141,7 @@ macro_rules! forward_every_uow_ext {
             WishlistUowExt :: wishlist_repository -> WishlistRepository,
         }
 
-        impl DccInventoryUowExt for $target {
+        impl DccManagementUowExt for $target {
             fn digital_rolling_stocks_repository(
                 &mut self,
             ) -> Box<dyn DigitalRollingStockRepository + '_> {
@@ -225,7 +225,7 @@ pub mod testing {
         coupler: Option<RepoFactory<dyn CouplerRepository>>,
         dashboard: Option<RepoFactory<dyn DashboardRepository>>,
         export: Option<RepoFactory<dyn ExportRepository>>,
-        dcc_inventory: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
+        dcc_management: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
         decoder_stock: Option<RepoFactory<dyn DecoderStockRepository>>,
         global_search: Option<RepoFactory<dyn GlobalSearchRepository>>,
         livery: Option<RepoFactory<dyn LiveryRepository>>,
@@ -259,12 +259,12 @@ pub mod testing {
             self
         }
 
-        pub fn with_dcc_inventory(
+        pub fn with_dcc_management(
             mut self,
             r: impl DigitalRollingStockRepository + 'static,
         ) -> Self {
             let mut opt = Some(Box::new(r) as Box<dyn DigitalRollingStockRepository>);
-            self.dcc_inventory = Some(Box::new(move || {
+            self.dcc_management = Some(Box::new(move || {
                 opt.take().unwrap_or_else(|| {
                     panic!("MockAppUow::digital_rolling_stocks_repository already accessed")
                 })
@@ -390,12 +390,12 @@ pub mod testing {
             get_or_panic!(self.export, "MockAppUow::export_repo")
         }
     }
-    impl DccInventoryUowExt for MockAppUow {
+    impl DccManagementUowExt for MockAppUow {
         fn digital_rolling_stocks_repository(
             &mut self,
         ) -> Box<dyn DigitalRollingStockRepository + '_> {
             get_or_panic!(
-                self.dcc_inventory,
+                self.dcc_management,
                 "MockAppUow::digital_rolling_stocks_repository"
             )
         }
