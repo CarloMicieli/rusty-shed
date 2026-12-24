@@ -1,6 +1,7 @@
 use crate::maintenance::infrastructure::entities::{
     MaintenanceCardRow, MaintenanceCardWithDisplayInfoRow, MaintenanceEventRow,
 };
+use chrono::NaiveDate;
 use sqlx::SqliteConnection;
 
 /// Fetch a single [`MaintenanceCardRow`] for the given `owned_rolling_stock_id` TRN.
@@ -270,6 +271,7 @@ pub async fn insert_maintenance_card(
 /// - both date columns are `NULL`
 pub async fn find_due_maintenance_cards(
     executor: &mut SqliteConnection,
+    today: NaiveDate,
 ) -> Result<Vec<MaintenanceCardRow>, sqlx::Error> {
     let sql = r#"SELECT
         id,
@@ -280,11 +282,11 @@ pub async fn find_due_maintenance_cards(
         updated_at,
         version
     FROM maintenance_cards
-    WHERE next_maintenance_date <= date('now')
+    WHERE next_maintenance_date <= ?1
        OR (
            next_maintenance_date IS NULL
            AND last_maintenance_date IS NOT NULL
-           AND last_maintenance_date <= date('now')
+           AND last_maintenance_date <= ?1
        )
        OR (
            next_maintenance_date IS NULL
@@ -292,6 +294,7 @@ pub async fn find_due_maintenance_cards(
        )"#;
 
     sqlx::query_as::<_, MaintenanceCardRow>(sql)
+        .bind(today)
         .fetch_all(executor)
         .await
 }
@@ -351,6 +354,7 @@ pub async fn recalculate_last_maintenance_date(
 /// Applies the same due-date logic as [`find_due_maintenance_cards`].
 pub async fn find_due_maintenance_card_views(
     executor: &mut SqliteConnection,
+    today: NaiveDate,
 ) -> Result<Vec<MaintenanceCardWithDisplayInfoRow>, sqlx::Error> {
     let sql = r#"SELECT
         mc.id,
@@ -368,11 +372,11 @@ pub async fn find_due_maintenance_card_views(
                                       AND rs.language_code = 'en'
     LEFT JOIN railway_models rm        ON rs.railway_model_id = rm.id
     LEFT JOIN manufacturers mfr        ON rm.manufacturer_id = mfr.id
-    WHERE mc.next_maintenance_date <= date('now')
+    WHERE mc.next_maintenance_date <= ?1
        OR (
            mc.next_maintenance_date IS NULL
            AND mc.last_maintenance_date IS NOT NULL
-           AND mc.last_maintenance_date <= date('now')
+           AND mc.last_maintenance_date <= ?1
        )
        OR (
            mc.next_maintenance_date IS NULL
@@ -380,6 +384,7 @@ pub async fn find_due_maintenance_card_views(
        )"#;
 
     sqlx::query_as::<_, MaintenanceCardWithDisplayInfoRow>(sql)
+        .bind(today)
         .fetch_all(executor)
         .await
 }

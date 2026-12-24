@@ -14,6 +14,7 @@ use crate::maintenance::domain::{MaintenanceRepository, MaintenanceUowExt};
 use crate::maintenance::infrastructure::database;
 use crate::maintenance::infrastructure::entities::MaintenanceCardWithDisplayInfoRow;
 use async_trait::async_trait;
+use chrono::Local;
 use sqlx::SqliteConnection;
 
 /// SQLite implementation of [`MaintenanceRepository`].
@@ -299,9 +300,10 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
 
     /// Return all maintenance cards that are currently due.
     async fn list_due_cards(&mut self) -> Result<Vec<MaintenanceCard>, DomainError> {
-        let rows = database::find_due_maintenance_cards(&mut *self.executor)
-            .await
-            .with_domain_context("Error querying due maintenance cards")?;
+        let rows =
+            database::find_due_maintenance_cards(&mut *self.executor, Local::now().date_naive())
+                .await
+                .with_domain_context("Error querying due maintenance cards")?;
 
         let mut cards = Vec::with_capacity(rows.len());
         for r in rows {
@@ -345,9 +347,12 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
 
     /// Return rich view models for all currently due maintenance cards.
     async fn list_due_card_views(&mut self) -> Result<Vec<MaintenanceCardView>, DomainError> {
-        let rows = database::find_due_maintenance_card_views(&mut *self.executor)
-            .await
-            .with_domain_context("Error querying due maintenance cards for view")?;
+        let rows = database::find_due_maintenance_card_views(
+            &mut *self.executor,
+            Local::now().date_naive(),
+        )
+        .await
+        .with_domain_context("Error querying due maintenance cards for view")?;
 
         let mut views = Vec::with_capacity(rows.len());
 
@@ -416,6 +421,7 @@ mod tests {
     use crate::maintenance::domain::MaintenanceUowExt;
 
     use crate::maintenance::domain::maintenance_card_event::MaintenanceCardEvent;
+    use crate::maintenance::infrastructure::database;
 
     #[sqlx::test(
         migrations = "./migrations",
@@ -497,6 +503,29 @@ mod tests {
             })
             .expect("fixture card should be due");
         assert!(!card.events.is_empty(), "due card should hydrate events");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_maintenance.sql")
+    )]
+    async fn it_should_compare_due_dates_with_the_given_day(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire a connection");
+        // The next service of the fixture card is on 2025-07-01
+        let day_before = NaiveDate::from_ymd_opt(2025, 6, 30).expect("valid date");
+        let due_day = NaiveDate::from_ymd_opt(2025, 7, 1).expect("valid date");
+
+        for (today, expected) in [(day_before, 0), (due_day, 1)] {
+            let cards = database::find_due_maintenance_cards(&mut conn, today)
+                .await
+                .expect("should find due cards");
+            assert_eq!(cards.len(), expected, "cards due on {today}");
+
+            let views = database::find_due_maintenance_card_views(&mut conn, today)
+                .await
+                .expect("should find due card views");
+            assert_eq!(views.len(), expected, "card views due on {today}");
+        }
     }
 
     #[sqlx::test(

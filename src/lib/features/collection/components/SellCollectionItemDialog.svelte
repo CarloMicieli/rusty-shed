@@ -6,6 +6,7 @@
   import { commands, type SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { todayIsoDate } from '$lib/utils/local-date';
 
   interface Props {
     open: boolean;
@@ -29,7 +30,7 @@
     onSold
   }: Props = $props();
 
-  let saleDate = $state<string | null>(new Date().toISOString().split('T')[0]);
+  let saleDate = $state<string | null>(todayIsoDate());
   let amountCents = $state<number | null>(null);
   let currency = $state('EUR');
   let buyerId = $state('');
@@ -60,7 +61,7 @@
   }
 
   function resetForm() {
-    saleDate = new Date().toISOString().split('T')[0];
+    saleDate = todayIsoDate();
     amountCents = null;
     currency = defaultCurrency;
     buyerId = '';

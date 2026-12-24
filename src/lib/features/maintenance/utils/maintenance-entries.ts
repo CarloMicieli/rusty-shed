@@ -1,6 +1,7 @@
 import type { CollectionItemView, MaintenanceCardView, OwnedRollingStockView } from '$lib/bindings';
 import { isOwnedItem, isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
 import { vehicleName } from '$lib/utils/vehicle-name';
+import { toIsoDate } from '$lib/utils/local-date';
 
 /** A maintenance card together with what is needed to recognise its vehicle */
 export interface MaintenanceEntry {
@@ -16,12 +17,6 @@ export interface MaintenanceGroups {
   due: MaintenanceEntry[];
   upcoming: MaintenanceEntry[];
   unscheduled: MaintenanceEntry[];
-}
-
-/** Local calendar date as YYYY-MM-DD, which sorts and compares as text */
-function toIsoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function isDue(card: MaintenanceCardView, today = new Date()): boolean {

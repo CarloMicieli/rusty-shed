@@ -250,7 +250,9 @@ impl TryFrom<AddToWishlistArgs> for AddToWishlistInput {
             status: input.status.unwrap_or_default(),
             desired_price,
             notes: input.notes,
-            added_date: input.added_date.unwrap_or(chrono::Utc::now().date_naive()),
+            added_date: input
+                .added_date
+                .unwrap_or(chrono::Local::now().date_naive()),
         })
     }
 }

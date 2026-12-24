@@ -1,5 +1,6 @@
 <script lang="ts">
   import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { todayIsoDate } from '$lib/utils/local-date';
   import * as m from '$lib/paraglide/messages.js';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { superForm } from 'sveltekit-superforms';
@@ -66,7 +67,7 @@
       modelCondition: null,
       boxCondition: null,
       notes: '',
-      purchaseDate: new Date().toISOString().split('T')[0],
+      purchaseDate: todayIsoDate(),
       purchaseType: 'STANDARD',
       depositAmount: null,
       depositCurrency: null,
@@ -191,7 +192,7 @@
   }
 
   function toAddRailwayModelArgs(formState: AddModelFormState): AddRailwayModelToCollectionArgs {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIsoDate();
     const isPreorder = formState.purchase.purchaseType === 'PREORDER';
 
     // priceAmount is stored as integer cents in the form state
