@@ -344,7 +344,8 @@ async fn export_railway_models_if_needed(
 
     let model_rows = sqlx::query(
         "SELECT rm.id, rm.manufacturer_id, rm.product_code, rm.category, rm.scale, \
-                                    rm.power_method, rm.epoch, rm.delivery_date, rm.availability_status \
+                                    rm.power_method, rm.epoch, rm.delivery_date, rm.availability_status, \
+                                    rm.total_length_mm \
                      FROM railway_models rm \
          ORDER BY rm.id",
     )
@@ -441,6 +442,7 @@ async fn export_railway_models_if_needed(
             "powerMethod": db_power_method_to_schema(&power_method_db),
             "deliveryDate": row.try_get::<Option<String>, _>("delivery_date").ok().flatten(),
             "availabilityStatus": availability_status,
+            "totalLengthMillimeters": row.try_get::<Option<f64>, _>("total_length_mm").ok().flatten(),
             "rollingStocks": rolling_stocks,
         })));
     }

@@ -298,6 +298,11 @@
           "enum": ["AVAILABLE", "ANNOUNCED", "CANCELLED", "DISCONTINUED"],
           "description": "Product lifecycle state of the model"
         },
+        "totalLengthMillimeters": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Length of the whole set in millimeters, as stated by the manufacturer"
+        },
         "image": {
           "type": "string",
           "description": "Filename in /images/ folder"

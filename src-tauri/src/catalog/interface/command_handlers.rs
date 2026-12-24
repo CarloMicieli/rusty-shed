@@ -3,8 +3,8 @@ use crate::catalog::application::{
     GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
     SearchRailwayModels, SetRollingStockCoupler, UpdateRailwayModelClassification,
     UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRailwayModelTexts,
-    UpdateRollingStockDcc, UpdateRollingStockIdentification, UpdateRollingStockPrototype,
-    UpdateRollingStockSpecifications,
+    UpdateRailwayModelTotalLength, UpdateRollingStockDcc, UpdateRollingStockIdentification,
+    UpdateRollingStockPrototype, UpdateRollingStockSpecifications,
 };
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::RailwayModelView;
@@ -14,9 +14,9 @@ use crate::catalog::interface::{
     AddRollingStockResult, AddRollingStockToModelArgs, CreateRailwayModelArgs,
     DeleteRollingStockArgs, SearchRailwayModelsArgs, SetRollingStockCouplerArgs,
     UpdateRailwayModelClassificationArgs, UpdateRailwayModelDeliveryDateArgs,
-    UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs, UpdateRollingStockDccArgs,
-    UpdateRollingStockIdentificationArgs, UpdateRollingStockPrototypeArgs,
-    UpdateRollingStockSpecificationsArgs,
+    UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs, UpdateRailwayModelTotalLengthArgs,
+    UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
+    UpdateRollingStockPrototypeArgs, UpdateRollingStockSpecificationsArgs,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::core::domain::Language;
@@ -179,6 +179,32 @@ pub async fn update_railway_model_delivery_date(
     args: UpdateRailwayModelDeliveryDateArgs,
 ) -> Result<(), CommandError> {
     update_railway_model_delivery_date_inner(&state, args).await
+}
+
+/// Record or clear the length of a whole set.
+pub async fn update_railway_model_total_length_inner(
+    state: &AppState,
+    args: UpdateRailwayModelTotalLengthArgs,
+) -> Result<(), CommandError> {
+    info!(
+        "Updating total length for railway model {}",
+        args.railway_model_id
+    );
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    UpdateRailwayModelTotalLength::execute(&mut uow, args.try_into()?).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Tauri command to record or clear the length of a whole set.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_railway_model_total_length(
+    state: tauri::State<'_, AppState>,
+    args: UpdateRailwayModelTotalLengthArgs,
+) -> Result<(), CommandError> {
+    update_railway_model_total_length_inner(&state, args).await
 }
 
 /// Change the prototype and the livery of a rolling stock, and what differs from the prototype.
@@ -598,6 +624,8 @@ mod tests {
             scale: Some(crate::catalog::domain::scale::Scale::H0),
             epoch: None,
             category: None,
+            power_method: None,
+            availability_status: None,
         };
 
         let result = update_railway_model_classification_inner(&state, args).await;
@@ -669,6 +697,23 @@ mod tests {
 
         let result = update_railway_model_delivery_date_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn update_railway_model_total_length_refuses_lengths_that_are_not_positive(
+        pool: SqlitePool,
+    ) {
+        let state = app_state(pool);
+        for total_length_millimeters in [0.0, -1.0] {
+            let args = UpdateRailwayModelTotalLengthArgs {
+                railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100")
+                    .expect("valid railway model id"),
+                total_length_millimeters: Some(total_length_millimeters),
+            };
+
+            let result = update_railway_model_total_length_inner(&state, args).await;
+            assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]

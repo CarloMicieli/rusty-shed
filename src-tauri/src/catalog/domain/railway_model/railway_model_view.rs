@@ -5,7 +5,7 @@ use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, LengthOverBuffers,
     PowerMethod, ProductCode, RailwayModelId, RollingStockCategory, RollingStockId,
-    RollingStockType, ServiceLevel, TechnicalSpecifications,
+    RollingStockType, ServiceLevel, TechnicalSpecifications, TotalLength,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, metadata::Metadata};
@@ -54,6 +54,9 @@ pub struct RailwayModelView {
 
     /// Optional availability status for the model.
     pub availability_status: Option<AvailabilityStatus>,
+
+    /// The length of the whole set as stated by the maker, when it was recorded.
+    pub total_length: Option<TotalLength>,
 
     /// Metadata for the resource (versioning and timestamps).
     pub metadata: Metadata,
@@ -182,6 +185,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             metadata: Metadata::default(),
             rolling_stock: vec![],
         };
@@ -208,6 +212,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             metadata: Metadata::default(),
             rolling_stock: vec![],
         };

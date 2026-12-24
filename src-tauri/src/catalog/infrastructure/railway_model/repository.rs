@@ -6,7 +6,7 @@ use crate::catalog::domain::railway_model::{
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::infrastructure::entities::{RailwayModelRow, RollingStockRow};
-use crate::catalog::infrastructure::mappers::resolved_language;
+use crate::catalog::infrastructure::mappers::{reconstruct_total_length, resolved_language};
 use crate::core::domain::LocalizedText;
 use crate::core::domain::{Language, domain_error::DomainError};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
@@ -62,6 +62,7 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
                 rm.category,
                 rm.delivery_date,
                 rm.availability_status,
+                rm.total_length_mm,
                 rm.created_at,
                 rm.updated_at,
                 rm.version
@@ -338,6 +339,14 @@ impl<'conn> SqliteRailwayModelRepository<'conn> {
             has_update = true;
         }
 
+        if let Some(value) = map.get("total_length_mm") {
+            if has_update {
+                query.push(", ");
+            }
+            query.push("total_length_mm = ").push_bind(value.as_f64());
+            has_update = true;
+        }
+
         if !has_update {
             return Ok(());
         }
@@ -559,6 +568,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
                 category: row.category,
                 delivery_date: row.delivery_date,
                 availability_status: row.availability_status,
+                total_length: reconstruct_total_length(row.total_length_mm),
                 rolling_stock: rolling_stock_views,
                 metadata,
             };
@@ -756,6 +766,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![],
             pending_events: vec![],
         }
@@ -901,6 +912,46 @@ mod tests {
         assert_eq!(epoch, "V");
         assert_eq!(category, "PASSENGER_CARS");
         assert_eq!(delivery_date.as_deref(), Some("2026-Q1"));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_railway_model.sql")
+    )]
+    async fn save_updates_total_length_power_method_and_availability(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteRailwayModelRepository::new(&mut conn);
+        let id = RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id");
+
+        for (total_length_mm, expected) in [(json!(919.5), Some("919.5")), (json!(null), None)] {
+            let mut aggregate = make_test_aggregate("trn:railway-model:acme:60100");
+            aggregate.update_power_method(PowerMethod::TrixExpress);
+            aggregate.set_availability_status(Some(AvailabilityStatus::Discontinued));
+            aggregate.push_event(RailwayModelEvent::RailwayModelUpdated {
+                event_id: Uuid::new_v4(),
+                railway_model_id: aggregate.id.clone(),
+                timestamp: Utc::now().naive_utc(),
+                changed: json!({ "total_length_mm": total_length_mm }),
+            });
+            repo.save(&mut aggregate).await.expect("save should work");
+
+            let view = repo
+                .find_view_by_id(&id, Language::English)
+                .await
+                .expect("query should work")
+                .expect("model should exist");
+            assert_eq!(
+                view.total_length
+                    .map(|length| length.millimeters().to_string())
+                    .as_deref(),
+                expected
+            );
+            assert_eq!(view.power_method, PowerMethod::TrixExpress);
+            assert_eq!(
+                view.availability_status,
+                Some(AvailabilityStatus::Discontinued)
+            );
+        }
     }
 
     #[sqlx::test(

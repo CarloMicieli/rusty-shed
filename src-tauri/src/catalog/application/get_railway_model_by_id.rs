@@ -104,6 +104,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stock: vec![],
             metadata: Metadata::default(),
         };

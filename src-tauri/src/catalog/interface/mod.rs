@@ -17,6 +17,7 @@ pub use command_args::UpdateRailwayModelClassificationArgs;
 pub use command_args::UpdateRailwayModelDeliveryDateArgs;
 pub use command_args::UpdateRailwayModelTextArgs;
 pub use command_args::UpdateRailwayModelTextsArgs;
+pub use command_args::UpdateRailwayModelTotalLengthArgs;
 pub use command_args::UpdateRollingStockDccArgs;
 pub use command_args::UpdateRollingStockIdentificationArgs;
 pub use command_args::UpdateRollingStockPrototypeArgs;

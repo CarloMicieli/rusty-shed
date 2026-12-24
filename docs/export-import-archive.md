@@ -133,6 +133,7 @@ The relevant entity groups are:
 
 - Dates use ISO 8601 date strings (`YYYY-MM-DD`).
 - The `deliveryDate` of railway models and scenery products is a year, a month or a quarter: `2024`, `2024/05` or `2024/Q2`.
+- The optional `totalLengthMillimeters` of a railway model is the length of the whole set as its maker states it, greater than zero. It can differ from the sum of the lengths of its rolling stocks.
 - Date-time values use ISO 8601 date-time strings.
 - Money values contain an integer `amount` and an ISO-style `currency` code:
 

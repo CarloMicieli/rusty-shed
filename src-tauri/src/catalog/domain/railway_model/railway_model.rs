@@ -4,10 +4,11 @@ use crate::catalog::domain::railway_model::RollingStockId;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RailwayModelId,
-    RollingStock, validate_description,
+    RollingStock, TotalLength, validate_description,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
+use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -73,6 +74,10 @@ pub struct RailwayModel {
     /// the availability status
     #[cfg_attr(test, dummy(expr = "None"))]
     pub availability_status: Option<AvailabilityStatus>,
+
+    /// The length of the whole set as stated by the maker, for models with several vehicles.
+    #[cfg_attr(test, dummy(expr = "None"))]
+    pub total_length: Option<TotalLength>,
 
     /// Rolling stock instances (specific vehicles) that correspond to this model.
     pub rolling_stocks: Vec<RollingStock>,
@@ -251,6 +256,42 @@ impl RailwayModel {
         self.push_event(ev);
     }
 
+    /// Update power method and emit a RailwayModelUpdated event.
+    pub fn update_power_method(&mut self, power_method: PowerMethod) {
+        self.power_method = power_method;
+        self.push_event(RailwayModelEvent::RailwayModelUpdated {
+            event_id: Uuid::new_v4(),
+            railway_model_id: self.id.clone(),
+            timestamp: chrono::Utc::now().naive_utc(),
+            changed: json!({ "power_method": power_method.to_string() }),
+        });
+    }
+
+    /// Record the length of the whole set, or clear it with `None`, and emit a
+    /// RailwayModelUpdated event.
+    ///
+    /// Returns a validation error for a model without several vehicles: a single one has its own
+    /// length.
+    pub fn update_total_length(
+        &mut self,
+        total_length: Option<TotalLength>,
+    ) -> Result<(), DomainError> {
+        if total_length.is_some() && self.rolling_stocks.len() < 2 {
+            return Err(DomainError::validation(
+                "only a model with several rolling stocks has a total length".to_string(),
+            ));
+        }
+        self.total_length = total_length;
+        let millimeters = total_length.and_then(|length| length.millimeters().to_f64());
+        self.push_event(RailwayModelEvent::RailwayModelUpdated {
+            event_id: Uuid::new_v4(),
+            railway_model_id: self.id.clone(),
+            timestamp: chrono::Utc::now().naive_utc(),
+            changed: json!({ "total_length_mm": millimeters }),
+        });
+        Ok(())
+    }
+
     /// Update availability status and emit a RailwayModelUpdated event.
     pub fn set_availability_status(&mut self, status: Option<AvailabilityStatus>) {
         self.availability_status = status;
@@ -320,6 +361,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![],
             pending_events: vec![],
         }
@@ -511,5 +553,46 @@ mod tests {
             }
             _ => panic!("expected RailwayModelUpdated"),
         }
+    }
+
+    #[test]
+    fn total_length_is_recorded_and_cleared_on_a_set() {
+        let mut model = make_test_model();
+        model.rolling_stocks = vec![make_test_locomotive(), make_test_locomotive()];
+        let length = TotalLength::from_millimeters(919.into()).unwrap();
+
+        model.update_total_length(Some(length)).unwrap();
+        assert_eq!(model.total_length, Some(length));
+        model.update_total_length(None).unwrap();
+        assert_eq!(model.total_length, None);
+
+        let changes: Vec<_> = model
+            .pull_events()
+            .into_iter()
+            .map(|event| match event {
+                RailwayModelEvent::RailwayModelUpdated { changed, .. } => changed,
+                other => panic!("unexpected event {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            changes,
+            vec![
+                json!({ "total_length_mm": 919.0 }),
+                json!({ "total_length_mm": null })
+            ]
+        );
+    }
+
+    #[test]
+    fn total_length_is_refused_on_a_single_vehicle_but_can_be_cleared() {
+        let mut model = make_test_model();
+        model.rolling_stocks = vec![make_test_locomotive()];
+        let length = TotalLength::from_millimeters(303.into()).unwrap();
+
+        let result = model.update_total_length(Some(length));
+
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        assert!(model.pending_events.is_empty());
+        assert!(model.update_total_length(None).is_ok());
     }
 }

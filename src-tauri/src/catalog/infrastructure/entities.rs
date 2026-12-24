@@ -132,6 +132,9 @@ pub struct RailwayModelRow {
     /// Availability status (preorder, discontinued, etc.), optional.
     pub availability_status: Option<AvailabilityStatus>,
 
+    /// Length of the whole set in millimeters, when it was recorded.
+    pub total_length_mm: Option<f64>,
+
     /// Timestamp when the row was created.
     pub created_at: NaiveDateTime,
 

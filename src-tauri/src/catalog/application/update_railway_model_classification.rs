@@ -1,4 +1,6 @@
-use crate::catalog::domain::railway_model::{Category, Epoch, RailwayModelId, RailwayModelUowExt};
+use crate::catalog::domain::railway_model::{
+    AvailabilityStatus, Category, Epoch, PowerMethod, RailwayModelId, RailwayModelUowExt,
+};
 use crate::catalog::domain::scale::Scale;
 #[allow(unused)]
 use crate::core::domain::Language;
@@ -14,20 +16,23 @@ pub struct UpdateRailwayModelClassificationInput {
     pub epoch: Option<Epoch>,
     /// New category, if being updated.
     pub category: Option<Category>,
+    /// New power method, if being updated.
+    pub power_method: Option<PowerMethod>,
+    /// New availability status, if being updated.
+    pub availability_status: Option<AvailabilityStatus>,
 }
 
-/// Use case that updates the constrained classification fields (scale and/or epoch)
-/// of a [`RailwayModel`] aggregate.
+/// Use case that updates the constrained classification fields of a [`RailwayModel`] aggregate.
 pub struct UpdateRailwayModelClassification;
 
 impl UpdateRailwayModelClassification {
     /// Execute the use case.
     ///
-    /// At least one of `scale` or `epoch` must be `Some`; providing neither is a
+    /// At least one of the fields must be `Some`; providing none is a
     /// [`DomainError::Validation`] error.
     ///
     /// # Errors
-    /// - [`DomainError::Validation`] when both `scale` and `epoch` are `None`.
+    /// - [`DomainError::Validation`] when every field is `None`.
     /// - [`DomainError::NotFound`] when no railway model with the given id exists.
     /// - [`DomainError::Infrastructure`] on database failure.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -38,9 +43,14 @@ impl UpdateRailwayModelClassification {
     where
         U: RailwayModelUowExt + Send,
     {
-        if input.scale.is_none() && input.epoch.is_none() && input.category.is_none() {
+        if input.scale.is_none()
+            && input.epoch.is_none()
+            && input.category.is_none()
+            && input.power_method.is_none()
+            && input.availability_status.is_none()
+        {
             return Err(DomainError::validation(
-                "at least one of scale, epoch, or category must be provided".to_string(),
+                "at least one classification field must be provided".to_string(),
             ));
         }
 
@@ -63,6 +73,12 @@ impl UpdateRailwayModelClassification {
         }
         if let Some(category) = input.category {
             model.update_category(category);
+        }
+        if let Some(power_method) = input.power_method {
+            model.update_power_method(power_method);
+        }
+        if let Some(status) = input.availability_status {
+            model.set_availability_status(Some(status));
         }
 
         repo.save(&mut model).await
@@ -99,6 +115,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![],
             pending_events: vec![],
         }
@@ -128,6 +145,8 @@ mod tests {
                 scale: Some(Scale::N),
                 epoch: None,
                 category: None,
+                power_method: None,
+                availability_status: None,
             },
         )
         .await
@@ -158,6 +177,8 @@ mod tests {
                 scale: None,
                 epoch: Some("III".into()),
                 category: None,
+                power_method: None,
+                availability_status: None,
             },
         )
         .await
@@ -185,6 +206,8 @@ mod tests {
                 scale: None,
                 epoch: None,
                 category: None,
+                power_method: None,
+                availability_status: None,
             },
         )
         .await
@@ -217,6 +240,8 @@ mod tests {
                 scale: Some(Scale::N),
                 epoch: None,
                 category: None,
+                power_method: None,
+                availability_status: None,
             },
         )
         .await

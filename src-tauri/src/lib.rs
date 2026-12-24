@@ -192,6 +192,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::update_rolling_stock_identification,
             catalog_command_handlers::update_railway_model_classification,
             catalog_command_handlers::update_railway_model_delivery_date,
+            catalog_command_handlers::update_railway_model_total_length,
             catalog_command_handlers::update_rolling_stock_prototype,
             catalog_command_handlers::update_rolling_stock_dcc,
             catalog_command_handlers::update_rolling_stock_specifications,

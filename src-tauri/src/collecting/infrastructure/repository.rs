@@ -1441,6 +1441,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![rolling_stock.clone()],
             pending_events: Vec::new(),
         };
@@ -1544,6 +1545,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![rolling_stock.clone()],
             pending_events: Vec::new(),
         };

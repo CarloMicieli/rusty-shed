@@ -135,6 +135,7 @@ impl AddRailwayModel {
             category,
             delivery_date: params.delivery_date.clone(),
             availability_status,
+            total_length: None,
             rolling_stocks: Vec::new(),
             pending_events: Vec::new(),
         };

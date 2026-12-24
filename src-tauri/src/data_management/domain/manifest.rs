@@ -187,6 +187,9 @@ pub struct RailwayModelRecord {
     pub delivery_date: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub availability_status: Option<String>,
+    /// Length of the whole set, for models with several rolling stocks
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_length_millimeters: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
     #[serde(default)]

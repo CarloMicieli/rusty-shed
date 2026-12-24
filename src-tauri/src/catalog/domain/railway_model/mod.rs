@@ -31,6 +31,7 @@ mod rolling_stock_id;
 mod rolling_stock_input;
 mod service_level;
 mod technical_specifications;
+mod total_length;
 
 pub use availability_status::AvailabilityStatus;
 pub use body_shell_type::BodyShellType;
@@ -86,3 +87,4 @@ pub use technical_specifications::{TechnicalSpecifications, TechnicalSpecificati
 pub use coupler_repository::MockCouplerRepository;
 #[cfg(test)]
 pub use repository::MockRailwayModelRepository;
+pub use total_length::{TotalLength, TotalLengthError};
