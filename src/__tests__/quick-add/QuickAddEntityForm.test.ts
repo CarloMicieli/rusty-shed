@@ -8,6 +8,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   quick_add_entity_buyer: () => 'buyer',
   quick_add_duplicate_warning: ({ entity }: { entity: string }) =>
     `A ${entity} with this name already exists.`,
+  quick_add_name_conflict: ({ entity }: { entity: string }) =>
+    `A ${entity} with a very similar name already exists.`,
   quick_add_save_failed: () => 'Could not save. Please try again.',
   quick_add_name_required: () => 'Name is required.',
   quick_add_field_name: () => 'Name',
@@ -89,6 +91,46 @@ describe('QuickAddEntityForm', () => {
 
     expect(createManufacturer).toHaveBeenCalledOnce();
     expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['manufacturer', createManufacturer],
+    ['seller', createSeller],
+    ['buyer', createSeller]
+  ] as const)(
+    'explains that the name of a %s clashes with an existing one',
+    async (target, create) => {
+      const user = userEvent.setup();
+      const onSuccess = vi.fn();
+      const onError = vi.fn();
+      create.mockRejectedValue({ Conflict: { message: 'clash', error_id: 'c-1' } });
+
+      render(QuickAddEntityForm, {
+        props: { target, existingNames: ['QA Twin'], onSuccess, onCancel: vi.fn(), onError }
+      });
+
+      await user.type(screen.getByLabelText('Name'), 'QA-Twin');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      const message = `A ${target} with a very similar name already exists.`;
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(onError).toHaveBeenCalledWith(message);
+      expect(onSuccess).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps the generic message for other failures', async () => {
+    const user = userEvent.setup();
+    createSeller.mockRejectedValue({ DatabaseError: { message: 'locked', error_id: 'd-1' } });
+
+    render(QuickAddEntityForm, {
+      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+    });
+
+    await user.type(screen.getByLabelText('Name'), 'QA Twin');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
   });
 
   it('calls onCancel when cancel is pressed', async () => {

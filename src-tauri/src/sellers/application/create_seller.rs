@@ -19,6 +19,7 @@ impl CreateSeller {
     ///
     /// # Returns
     /// - `Ok(Seller)` if the operation was successful, containing the created seller.
+    /// - `Err(DomainError::Conflict)` if the name gives the id of an existing seller.
     /// - `Err(DomainError)` if an error occurred during the operation.
     ///
     /// # Type Parameters

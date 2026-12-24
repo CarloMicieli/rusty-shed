@@ -1401,6 +1401,7 @@
   "quick_add_seller_success": "Verkäufer „{name}“ hinzugefügt und ausgewählt.",
   "quick_add_buyer_success": "Käufer „{name}“ hinzugefügt und ausgewählt.",
   "quick_add_duplicate_warning": "Ein {entity} mit diesem Namen existiert bereits.",
+  "quick_add_name_conflict": "Ein {entity} mit einem sehr ähnlichen Namen existiert bereits. Bitte wählen Sie einen anderen Namen.",
   "quick_add_save_failed": "Speichern nicht möglich. Bitte versuchen Sie es erneut.",
   "quick_add_drawer_title_manufacturer": "Hersteller hinzufügen",
   "quick_add_drawer_title_seller": "Verkäufer hinzufügen",
