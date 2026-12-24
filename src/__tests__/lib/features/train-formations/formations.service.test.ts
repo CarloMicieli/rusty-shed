@@ -121,31 +121,36 @@ describe('formations.service', () => {
 
     expect(await getTrainFormations()).toEqual({
       ok: false,
-      error: { kind: 'database', message: 'db down' }
+      error: { kind: 'database', message: 'db down', retryable: true }
     });
     expect(await getTrainFormation('missing')).toEqual({
       ok: false,
-      error: { kind: 'not_found', message: 'missing formation' }
+      error: { kind: 'not_found', message: 'missing formation', retryable: false }
     });
     expect(await createTrainFormation({} as never)).toEqual({
       ok: false,
-      error: { kind: 'validation', message: 'Validation failed' }
+      error: {
+        kind: 'validation',
+        message: 'Validation failed',
+        fields: { name: 'required' },
+        retryable: false
+      }
     });
     expect(await updateTrainFormation('f-1', {} as never)).toEqual({
       ok: false,
-      error: { kind: 'permission_denied', message: 'forbidden' }
+      error: { kind: 'permission_denied', message: 'forbidden', retryable: false }
     });
     expect(await deleteTrainFormation('f-1')).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'already used' }
+      error: { kind: 'conflict', message: 'already used', retryable: false }
     });
     expect(await addFormationElement('f-1', {} as never)).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'cannot add twice' }
+      error: { kind: 'business_rule', message: 'cannot add twice', retryable: false }
     });
     expect(await removeFormationElement('el-1')).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'unexpected backend error' }
+      error: { kind: 'unknown', message: 'unexpected backend error', retryable: false }
     });
   });
 
@@ -158,15 +163,15 @@ describe('formations.service', () => {
 
     expect(await getPrototypes()).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'string failure' }
+      error: { kind: 'unknown', message: 'string failure', retryable: false }
     });
     expect(await createPrototype({} as never)).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'Unknown error' }
+      error: { kind: 'unknown', message: 'boom', retryable: false }
     });
     expect(await getFormationCategories()).toEqual({
       ok: false,
-      error: { kind: 'unknown', message: 'Unknown error' }
+      error: { kind: 'unknown', message: '[object Object]', retryable: false }
     });
   });
 });

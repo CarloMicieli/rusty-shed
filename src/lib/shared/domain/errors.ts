@@ -5,11 +5,20 @@
  * abstracting away the underlying Rust CommandError structure.
  */
 
+import * as m from '$lib/paraglide/messages.js';
+
 /**
  * Error kinds that map to Rust CommandError variants.
  */
 export type ErrorKind =
-  'database' | 'not_found' | 'validation' | 'permission_denied' | 'exchange_rate' | 'unknown';
+  | 'database'
+  | 'not_found'
+  | 'validation'
+  | 'permission_denied'
+  | 'business_rule'
+  | 'conflict'
+  | 'exchange_rate'
+  | 'unknown';
 
 /**
  * Normalized error structure used throughout the application.
@@ -79,19 +88,23 @@ export function getErrorMessage(error: NormalizedError): string {
 export function getToastMessage(error: NormalizedError): string {
   switch (error.kind) {
     case 'not_found':
-      return 'Resource not found';
+      return m.error_toast_not_found();
     case 'validation':
-      return 'Validation failed';
+      return m.error_toast_validation();
     case 'permission_denied':
-      return 'Permission denied';
+      return m.error_toast_permission_denied();
     case 'database':
-      return 'Database error occurred';
+      return m.error_toast_database();
+    case 'business_rule':
+    case 'conflict':
+      // Only the message tells which rule was broken, or what conflicted
+      return error.message;
     case 'exchange_rate':
       // Already in the language of the user
       return error.message;
     case 'unknown':
     default:
-      return 'An unexpected error occurred';
+      return m.error_toast_unknown();
   }
 }
 

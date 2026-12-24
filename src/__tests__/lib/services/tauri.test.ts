@@ -340,18 +340,18 @@ describe('invokeOrThrow', () => {
         retryable: false
       });
       expect(normalizeError({ BusinessRule: { message: 'rule', error_id: 'b-1' } })).toEqual({
-        kind: 'unknown',
+        kind: 'business_rule',
         message: 'rule',
         errorId: 'b-1',
         retryable: false
       });
       expect(normalizeError({ Conflict: 'already exists' })).toEqual({
-        kind: 'unknown',
+        kind: 'conflict',
         message: 'already exists',
         retryable: false
       });
       expect(normalizeError({ Conflict: { message: 'clash', error_id: 'c-1' } })).toEqual({
-        kind: 'unknown',
+        kind: 'conflict',
         message: 'clash',
         errorId: 'c-1',
         retryable: false
@@ -365,12 +365,12 @@ describe('invokeOrThrow', () => {
         retryable: false
       });
       expect(normalizeError({ BusinessRule: {} })).toEqual({
-        kind: 'unknown',
+        kind: 'business_rule',
         message: 'Business rule violation',
         retryable: false
       });
       expect(normalizeError({ Conflict: {} })).toEqual({
-        kind: 'unknown',
+        kind: 'conflict',
         message: 'Data conflict',
         retryable: false
       });
