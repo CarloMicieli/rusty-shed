@@ -106,6 +106,10 @@ set -a; source .env; set +a
 pnpm tauri dev
 ```
 
+When several people or agents work on the same machine, give each development instance its own
+data folder with `RUSTY_SHED_DATA_DIR`. See
+[Isolated development instances](README.md#isolated-development-instances).
+
 ## Branching & PRs
 
 - Create a topic branch from `main` named `feat/brief-description` or `fix/brief-description`.
