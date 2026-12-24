@@ -1,4 +1,4 @@
-import { currencySchema } from './common';
+import { currencySchema, MAX_COUNT } from './common';
 import { z } from 'zod';
 import type { Language, SceneryProduct, SceneryProductArgs, SceneryScale } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
@@ -113,6 +113,7 @@ export function sceneryPurchaseSchema() {
       .number(m.scenery_validation_quantity())
       .int(m.scenery_validation_quantity())
       .positive(m.scenery_validation_quantity())
+      .max(MAX_COUNT, m.spare_parts_validation_count())
       .nullable()
       .refine((quantity) => quantity !== null, m.scenery_validation_quantity()),
     /** Minor units: of one unit when adding, of the whole purchase when editing */

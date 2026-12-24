@@ -5,6 +5,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::str::FromStr;
 
+/// The highest quantity a user can enter: large enough for any purchase, small enough
+/// for the stock to stay exact. Records stored before the limit existed can exceed it.
+pub const MAX_COUNT: u32 = 1_000_000;
+
 /// A validation error returned by application use-cases.
 ///
 /// The structure contains:
@@ -178,6 +182,16 @@ pub fn validate_not_future_iso_date(value: &str, _: &()) -> garde::Result {
     let d = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
         .map_err(|_| garde::Error::new("error_invalid_date_format"))?;
     validate_not_future_date(&d, &())
+}
+
+/// Rejects a quantity above [`MAX_COUNT`].
+pub fn ensure_max_count(count: i64) -> Result<(), DomainError> {
+    if count > i64::from(MAX_COUNT) {
+        return Err(DomainError::validation_general(format!(
+            "Quantity cannot be greater than {MAX_COUNT}"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

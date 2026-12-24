@@ -6,6 +6,7 @@ use super::track_purchase_id::TrackPurchaseId;
 use super::track_quantity::TrackQuantity;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
+use crate::core::domain::validation::ensure_max_count;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::mem;
@@ -123,7 +124,12 @@ impl TrackInventory {
     /// Set the quantity for a given `track_id`. If `quantity` is less than
     /// or equal to zero the entry is removed. The method updates the
     /// in-memory `inventory` map and emits an `ItemQuantitySet` event.
-    pub fn set_item_quantity(&mut self, track_id: TrackId, quantity: i64) {
+    pub fn set_item_quantity(
+        &mut self,
+        track_id: TrackId,
+        quantity: i64,
+    ) -> Result<(), DomainError> {
+        ensure_max_count(quantity)?;
         if quantity <= 0 {
             self.inventory.remove(&track_id);
         } else {
@@ -137,6 +143,7 @@ impl TrackInventory {
         }
 
         self.push_event(TrackInventoryEvent::ItemQuantitySet { track_id, quantity });
+        Ok(())
     }
 
     /// Sets the required quantity for an inventory item.
@@ -150,6 +157,7 @@ impl TrackInventory {
                 "Required quantity cannot be negative",
             ));
         }
+        ensure_max_count(required)?;
 
         self.push_event(TrackInventoryEvent::ItemRequiredSet { track_id, required });
         Ok(())
@@ -280,6 +288,25 @@ mod tests {
         assert!(inv.pending_events().is_empty());
     }
 
+    #[test]
+    fn it_should_limit_the_quantities_of_an_item() {
+        let mut inv = TrackInventory::new(TrackInventoryId::default(), "Inv".to_string(), None);
+        inv.pull_events();
+        let track_id = TrackId::try_from("trn:track:acme:60100").unwrap();
+
+        let quantity = inv.set_item_quantity(track_id.clone(), 1_000_001);
+        let required = inv.set_item_required(track_id.clone(), 1_000_001);
+
+        assert!(matches!(quantity, Err(DomainError::ValidationError { .. })));
+        assert!(matches!(required, Err(DomainError::ValidationError { .. })));
+        assert!(inv.inventory.is_empty());
+        assert!(inv.pending_events().is_empty());
+        assert!(inv.set_item_quantity(track_id.clone(), 1_000_000).is_ok());
+        assert!(inv.set_item_required(track_id.clone(), 1_000_000).is_ok());
+        assert!(inv.set_item_required(track_id.clone(), 0).is_ok());
+        assert!(inv.set_item_quantity(track_id, 0).is_ok());
+    }
+
     fn purchase(quantity: i64, amount: i64) -> TrackPurchase {
         TrackPurchase {
             track_purchase_id: TrackPurchaseId::default(),
@@ -347,11 +374,11 @@ mod tests {
     }
 
     #[test]
-    fn it_should_reject_non_positive_quantity_and_price() {
+    fn it_should_reject_invalid_quantity_and_price() {
         let original = purchase(3, 1000);
         let mut inv = inventory_with(&original);
 
-        for (quantity, amount) in [(0, 1000), (1, 0)] {
+        for (quantity, amount) in [(0, 1000), (1, 0), (1_000_001, 1000)] {
             let changed = TrackPurchase {
                 quantity,
                 price: MonetaryAmount::new(amount, Currency::EUR),

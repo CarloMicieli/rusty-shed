@@ -2,6 +2,7 @@ use super::track_purchase_id::TrackPurchaseId;
 use crate::accessories::domain::railway_tracks::TrackId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::validation::ensure_max_count;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,7 @@ impl TrackPurchase {
                 "Purchase quantity must be greater than zero",
             ));
         }
+        ensure_max_count(self.quantity)?;
         if self.price.amount <= 0 {
             return Err(DomainError::validation_general(
                 "Purchase price must be greater than zero",

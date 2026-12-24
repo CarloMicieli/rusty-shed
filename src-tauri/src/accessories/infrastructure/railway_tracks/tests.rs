@@ -331,6 +331,62 @@ mod set_item_quantity {
 
         assert_eq!(qty, 5);
     }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_correct_quantities_stored_above_the_limit(pool: sqlx::SqlitePool) {
+        const STORED: i64 = 99_999_999_999;
+        let inventory_id =
+            TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-000000000001")
+                .unwrap();
+        let track_id = TrackId::try_from("trn:track:acme:60100").unwrap();
+        sqlx::query("UPDATE track_inventory_items SET quantity = ?1, required = ?1")
+            .bind(STORED)
+            .execute(&pool)
+            .await
+            .expect("store the quantities");
+        sqlx::query(
+            "INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, \
+              price_currency, purchase_date) \
+             VALUES ('trn:track-purchase:old', ?1, ?2, ?3, 100, 'EUR', '2026-01-31')",
+        )
+        .bind(inventory_id.to_string())
+        .bind(track_id.to_string())
+        .bind(STORED)
+        .execute(&pool)
+        .await
+        .expect("store the purchase");
+        let mut unit_of_work = SqliteUnitOfWork::new(&pool)
+            .await
+            .expect("should create unit of work");
+        let mut repo = unit_of_work.track_inventories_repo();
+
+        let mut inventory = repo
+            .find_by_id(&inventory_id)
+            .await
+            .expect("find")
+            .expect("inventory exists");
+        assert_eq!(inventory.inventory[&track_id].quantity, STORED);
+        let mut purchase = inventory.purchase_history[0].clone();
+        assert_eq!(purchase.quantity, STORED);
+
+        purchase.quantity = 9;
+        inventory.update_purchase(purchase).expect("valid purchase");
+        inventory
+            .set_item_required(track_id.clone(), 4)
+            .expect("valid quantity");
+        repo.save(&mut inventory).await.expect("save");
+
+        let reloaded = repo
+            .find_by_id(&inventory_id)
+            .await
+            .expect("find")
+            .expect("inventory exists");
+        assert_eq!(reloaded.inventory[&track_id].quantity, 9);
+        assert_eq!(reloaded.purchase_history[0].quantity, 9);
+    }
 }
 
 #[cfg(test)]

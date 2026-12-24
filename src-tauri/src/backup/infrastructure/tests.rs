@@ -973,6 +973,50 @@ mod roundtrip {
         assert_eq!(quantity, 3);
     }
 
+    /// Archives written before quantities had a maximum must still be accepted.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_quantities_above_the_limit(pool: sqlx::SqlitePool) {
+        const STORED: i64 = 99_999_999_999;
+        let price = serde_json::json!({ "amount": 100, "currency": "EUR" });
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [{ "id": "maker", "name": "Maker" }],
+            "trackProducts": [{
+                "trackId": "track", "manufacturerId": "maker", "productCode": "T1",
+                "description": { "en": "Track" }, "withRoadbed": false
+            }],
+            "trackInventories": [{
+                "id": "inventory", "name": "Layout",
+                "items": [{ "trackId": "track", "quantity": STORED, "required": STORED }],
+                "purchases": [{
+                    "id": "purchase", "trackId": "track", "quantity": STORED, "price": price,
+                    "purchaseDate": "2026-01-31"
+                }]
+            }]
+        }))
+        .expect("valid data");
+
+        let repo = SqliteImportRepository::new(pool.clone());
+        let duplicates = repo.check_duplicates(&data).await.expect("check");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        repo.persist(
+            &data,
+            &duplicates,
+            Path::new("unused.zip"),
+            media_dir.path(),
+        )
+        .await
+        .expect("persist");
+
+        let stored: (i64, i64, i64) = sqlx::query_as(
+            "SELECT i.quantity, i.required, p.quantity \
+             FROM track_inventory_items i JOIN track_purchases p USING (track_id)",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("query quantities");
+        assert_eq!(stored, (STORED, STORED, STORED));
+    }
+
     /// The manufacturer and railway company of `seed_pool`, under other ids.
     async fn seed_local_names(pool: &sqlx::SqlitePool) {
         for statement in [

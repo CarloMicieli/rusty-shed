@@ -7,6 +7,9 @@
 
 import { z } from 'zod';
 
+/** The highest quantity that can be entered, as in the backend; older records can exceed it */
+export const MAX_COUNT = 1_000_000;
+
 /** Currency — bindings.ts `Currency` */
 export const currencySchema = z.enum(['EUR', 'USD', 'GBP', 'JPY', 'CHF']);
 
