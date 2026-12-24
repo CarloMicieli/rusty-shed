@@ -147,7 +147,7 @@ vi.mock('$lib/features/track-inventory', () => ({
   getTrackInventoryContext: vi.fn(() => ({}))
 }));
 
-vi.mock('$lib/features/export/export.controller.svelte', () => ({
+vi.mock('$lib/features/backup/export/export.controller.svelte', () => ({
   exportController: {},
   createExportController: vi.fn(() => ({})),
   setExportContext: vi.fn(),

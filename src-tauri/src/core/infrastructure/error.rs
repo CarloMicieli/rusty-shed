@@ -8,10 +8,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use super::db::SqliteDbError;
+use crate::backup::domain::BackupError;
 use crate::core::domain::ErrorId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::validation::ValidationError;
-use crate::data_management::domain::DataManagementError;
 use garde::Report;
 use serde::Serialize;
 
@@ -160,19 +160,19 @@ impl From<anyhow::Error> for CommandError {
     }
 }
 
-/// Automatic conversion from data management domain errors.
-impl From<DataManagementError> for CommandError {
-    fn from(err: DataManagementError) -> Self {
+/// Automatic conversion from backup domain errors.
+impl From<BackupError> for CommandError {
+    fn from(err: BackupError) -> Self {
         let text = err.to_string();
         match err {
-            DataManagementError::UnsupportedVersion(_) => CommandError::business_rule(text),
-            DataManagementError::DatabaseError(msg) => CommandError::database(msg),
-            DataManagementError::NotFound(msg) => CommandError::not_found(msg),
-            DataManagementError::SchemaViolation(msg) => CommandError::business_rule(msg),
-            DataManagementError::InvalidInput(msg) => CommandError::business_rule(msg),
-            DataManagementError::ArchiveError(msg)
-            | DataManagementError::IoError(msg)
-            | DataManagementError::Unknown(msg) => CommandError::unknown(msg),
+            BackupError::UnsupportedVersion(_) => CommandError::business_rule(text),
+            BackupError::DatabaseError(msg) => CommandError::database(msg),
+            BackupError::NotFound(msg) => CommandError::not_found(msg),
+            BackupError::SchemaViolation(msg) => CommandError::business_rule(msg),
+            BackupError::InvalidInput(msg) => CommandError::business_rule(msg),
+            BackupError::ArchiveError(msg)
+            | BackupError::IoError(msg)
+            | BackupError::Unknown(msg) => CommandError::unknown(msg),
         }
     }
 }
@@ -497,15 +497,15 @@ mod tests {
     }
 
     #[rstest]
-    #[case::database_error(DataManagementError::DatabaseError("db down".to_string()), "DatabaseError")]
-    #[case::not_found(DataManagementError::NotFound("missing archive".to_string()), "NotFound")]
-    #[case::schema_violation(DataManagementError::SchemaViolation("schema mismatch".to_string()), "BusinessRule")]
-    #[case::invalid_input(DataManagementError::InvalidInput("bad input".to_string()), "BusinessRule")]
-    #[case::archive_error(DataManagementError::ArchiveError("archive failed".to_string()), "Unknown")]
-    #[case::io_error(DataManagementError::IoError("io failed".to_string()), "Unknown")]
-    #[case::unknown(DataManagementError::Unknown("mystery".to_string()), "Unknown")]
-    fn data_management_error_maps_to_command_error(
-        #[case] source: DataManagementError,
+    #[case::database_error(BackupError::DatabaseError("db down".to_string()), "DatabaseError")]
+    #[case::not_found(BackupError::NotFound("missing archive".to_string()), "NotFound")]
+    #[case::schema_violation(BackupError::SchemaViolation("schema mismatch".to_string()), "BusinessRule")]
+    #[case::invalid_input(BackupError::InvalidInput("bad input".to_string()), "BusinessRule")]
+    #[case::archive_error(BackupError::ArchiveError("archive failed".to_string()), "Unknown")]
+    #[case::io_error(BackupError::IoError("io failed".to_string()), "Unknown")]
+    #[case::unknown(BackupError::Unknown("mystery".to_string()), "Unknown")]
+    fn backup_error_maps_to_command_error(
+        #[case] source: BackupError,
         #[case] expected_variant: &str,
     ) {
         let command_error: CommandError = source.into();

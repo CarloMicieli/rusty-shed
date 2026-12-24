@@ -6,8 +6,8 @@
   import CloudDownload from '@lucide/svelte/icons/cloud-download';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { Button } from '$lib/components/ui/button';
-  import { ImportWizard } from '$lib/features/import';
-  import { createImportController } from '$lib/features/import/import.controller.svelte';
+  import { ImportWizard } from '$lib/features/backup/import';
+  import { createImportController } from '$lib/features/backup/import/import.controller.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { isMobilePlatform } from '$lib/platform';
