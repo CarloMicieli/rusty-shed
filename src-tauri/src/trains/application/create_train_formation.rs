@@ -32,6 +32,7 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::TrainFormationView;
+    use pretty_assertions::assert_eq;
 
     fn make_view(id: &str, name: &str) -> TrainFormationView {
         TrainFormationView {
@@ -48,7 +49,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_name_is_rejected_by_domain() {
+    fn it_should_reject_an_empty_name_in_the_domain() {
         let result = crate::trains::domain::formation::train_formation::TrainFormation::create(
             "f-1".into(),
             "".into(),
@@ -57,7 +58,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_returns_view() {
+    async fn it_should_return_the_view() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_save_formation().times(1).returning(|_| Ok(()));
         repo.expect_get_formation_view()
@@ -81,7 +82,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_error_propagates() {
+    async fn it_should_propagate_a_repository_error() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_save_formation().times(1).returning(|_| {
             Err(crate::core::domain::domain_error::DomainError::infrastructure("db down"))

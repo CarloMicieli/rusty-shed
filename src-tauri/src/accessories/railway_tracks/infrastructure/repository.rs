@@ -503,9 +503,10 @@ mod tests {
     use super::*;
     use crate::accessories::railway_tracks::domain::TracksInventoryUowExt;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn track_inventories_repo_find_by_id_returns_none(pool: sqlx::SqlitePool) {
+    async fn it_should_find_no_track_inventory_by_an_unknown_id(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool)
             .await
             .expect("unit of work creation should succeed");
@@ -522,7 +523,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn track_products_repo_find_by_id_returns_none(pool: sqlx::SqlitePool) {
+    async fn it_should_find_no_track_product_by_an_unknown_id(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool)
             .await
             .expect("unit of work creation should succeed");
@@ -541,7 +542,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn inventory_save_failure_keeps_required_event(pool: sqlx::SqlitePool) {
+    async fn it_should_keep_the_required_event_when_saving_the_inventory_fails(
+        pool: sqlx::SqlitePool,
+    ) {
         let mut uow = SqliteUnitOfWork::new(&pool)
             .await
             .expect("unit of work creation should succeed");

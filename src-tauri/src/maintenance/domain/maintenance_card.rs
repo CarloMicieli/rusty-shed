@@ -142,6 +142,7 @@ impl MaintenanceCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     fn date(value: &str) -> NaiveDate {
@@ -152,7 +153,7 @@ mod tests {
     #[case::overdue("2026-01-10", None)]
     #[case::on_the_day("2026-01-01", None)]
     #[case::before_the_date("2025-06-01", Some("2026-01-01"))]
-    fn recording_a_service_clears_only_the_date_it_fulfils(
+    fn it_should_clear_only_the_date_a_service_fulfils(
         #[case] performed: &str,
         #[case] expected: Option<&str>,
     ) {
@@ -165,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn recording_an_older_service_keeps_the_latest_date() {
+    fn it_should_keep_the_latest_date_when_recording_an_older_service() {
         let mut card = MaintenanceCard::from_id(Uuid::new_v4());
 
         card.record_maintenance(Uuid::new_v4(), date("2026-01-01"), None, None);

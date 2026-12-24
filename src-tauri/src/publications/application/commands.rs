@@ -299,6 +299,7 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::core::domain::identifiers::Identifier;
     use crate::publications::domain::MockPublicationRepository;
+    use pretty_assertions::assert_eq;
 
     fn input(isbn: Option<&str>) -> PublicationInput {
         PublicationInput {

@@ -27,6 +27,7 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::FormationElementView;
+    use pretty_assertions::assert_eq;
 
     fn make_element_view(id: &str, traction_override: i32) -> FormationElementView {
         FormationElementView {
@@ -49,7 +50,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_sets_override_and_returns_view() {
+    async fn it_should_set_the_override_and_return_the_view() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
@@ -65,7 +66,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_error_propagates() {
+    async fn it_should_propagate_a_repository_error() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)

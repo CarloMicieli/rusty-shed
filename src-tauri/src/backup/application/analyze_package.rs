@@ -131,9 +131,10 @@ impl ValidatePackageUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_count_records() {
+    fn it_should_count_records() {
         let manifest = ManifestDto {
             schema: None,
             version: "2.0".to_string(),

@@ -232,7 +232,7 @@ mod tests {
     use sqlx::pool::PoolConnection;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_collection_returns_none(mut conn: PoolConnection<Sqlite>) -> Result<()> {
+    async fn it_should_return_no_collection(mut conn: PoolConnection<Sqlite>) -> Result<()> {
         let result = super::get_collection(&mut conn, &CollectionId::default()).await?;
 
         assert!(result.is_none());
@@ -244,7 +244,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_collection_returns_some(mut conn: PoolConnection<Sqlite>) -> Result<()> {
+    async fn it_should_return_the_collection(mut conn: PoolConnection<Sqlite>) -> Result<()> {
         let result = super::get_collection(&mut conn, &CollectionId::default()).await?;
 
         assert!(result.is_some());
@@ -261,7 +261,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_collection_items(mut conn: PoolConnection<Sqlite>) -> Result<()> {
+    async fn it_should_return_the_collection_items(mut conn: PoolConnection<Sqlite>) -> Result<()> {
         let result = super::get_collection_items_including_removed(
             &mut conn,
             &CollectionId::default(),
@@ -316,7 +316,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_owned_rolling_stocks(mut conn: PoolConnection<Sqlite>) -> Result<()> {
+    async fn it_should_return_the_owned_rolling_stocks(
+        mut conn: PoolConnection<Sqlite>,
+    ) -> Result<()> {
         let result = super::get_owned_rolling_stocks_including_removed(
             &mut conn,
             &CollectionId::default(),
@@ -361,7 +363,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_purchase_infos(mut conn: PoolConnection<Sqlite>) -> Result<()> {
+    async fn it_should_return_the_purchase_infos(mut conn: PoolConnection<Sqlite>) -> Result<()> {
         let result =
             super::get_purchase_infos_including_removed(&mut conn, &CollectionId::default())
                 .await?;

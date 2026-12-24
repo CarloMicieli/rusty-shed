@@ -107,9 +107,10 @@ pub enum MonthStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_available_calculation() {
+    fn it_should_calculate_the_available_amount() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -129,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn test_remaining_calculation() {
+    fn it_should_calculate_the_remaining_amount() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -149,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn test_remaining_percentage() {
+    fn it_should_calculate_the_remaining_percentage() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -169,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn test_over_budget() {
+    fn it_should_detect_an_over_budget_month() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -190,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn test_spent_percentage_when_over_budget_is_above_one_hundred() {
+    fn it_should_report_a_spent_percentage_above_100_when_over_budget() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -211,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn test_remaining_and_spent_percentage_when_available_is_zero() {
+    fn it_should_handle_percentages_when_available_is_zero() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -233,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn test_month_name_exhaustive_mapping() {
+    fn it_should_map_every_month_name() {
         let expected = [
             "January",
             "February",
@@ -270,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn test_month_name_invalid_values() {
+    fn it_should_handle_invalid_month_values() {
         let zero_month = MonthlyBudgetRecord {
             year: 2026,
             month: 0,

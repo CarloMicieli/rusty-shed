@@ -32,6 +32,7 @@ impl Identifier for DecoderId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_decoder_id_from_parts_normalises() {

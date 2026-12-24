@@ -74,13 +74,13 @@ mod validator_tests {
     #[case("MINT")]
     #[case("NEAR_MINT")]
     #[case("FAIR")]
-    fn validate_model_condition_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_model_condition(#[case] s: &str) {
         assert!(validate_model_condition(s, &()).is_ok());
         assert!(validate_model_condition(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_model_condition_rejects_invalid() {
+    fn it_should_reject_an_invalid_model_condition() {
         let err = validate_model_condition("BADVALUE", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_model_condition"));
     }

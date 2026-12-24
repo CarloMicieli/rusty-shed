@@ -315,10 +315,11 @@ impl AppState {
 mod tests {
     use super::*;
     use crate::init_database_inner;
+    use pretty_assertions::assert_eq;
 
     /// A restore replaces the database file, so that no connection may be left on it.
     #[sqlx::test(migrations = "./migrations")]
-    async fn closing_the_database_closes_both_pools(pool: SqlitePool) {
+    async fn it_should_close_both_pools_with_the_database(pool: SqlitePool) {
         let state = AppState::for_test(pool.clone());
         drop(state.read_session().await.expect("session"));
 
@@ -331,7 +332,7 @@ mod tests {
 
     /// A page that is reloaded during startup asks for the initialization again.
     #[tokio::test]
-    async fn the_database_is_initialized_once() {
+    async fn it_should_initialize_the_database_once() {
         let folder = tempfile::tempdir().expect("folder");
         let pool = Database::new_sqlite_pool(&folder.path().join("database.sqlite"))
             .await
@@ -351,7 +352,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn a_failed_initialization_can_be_repeated(pool: SqlitePool) {
+    async fn it_should_allow_repeating_a_failed_initialization(pool: SqlitePool) {
         let state = AppState::for_test(pool);
 
         let failed = state.initialize_once(async { Err("no disk space") }).await;

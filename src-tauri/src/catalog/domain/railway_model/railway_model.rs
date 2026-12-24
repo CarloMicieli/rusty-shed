@@ -378,7 +378,7 @@ mod tests {
     // --- T005: US1 tests (update_description, update_details) ---
 
     #[test]
-    fn update_description_emits_translation_upserted_event() {
+    fn it_should_emit_an_event_when_the_description_is_upserted() {
         let mut model = make_test_model();
         let result = model.update_description(Language::Italian, "new description".to_string());
         assert!(result.is_ok());
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn update_description_empty_returns_error() {
+    fn it_should_return_an_error_for_an_empty_description() {
         let mut model = make_test_model();
         let result = model.update_description(Language::English, "".to_string());
         assert!(result.is_err());
@@ -406,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn blank_details_are_cleared_in_the_given_language() {
+    fn it_should_clear_blank_details_in_the_given_language() {
         let mut model = make_test_model();
         model.update_details(Language::Italian, " ".to_string());
         assert!(model.details.is_none());
@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn update_texts_covers_every_language() {
+    fn it_should_cover_every_language_when_updating_texts() {
         let mut model = make_test_model();
         model
             .update_texts(
@@ -457,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn update_texts_needs_a_description() {
+    fn it_should_require_a_description_when_updating_texts() {
         let mut model = make_test_model();
         let details = LocalizedText::in_language(Language::English, "Details");
         assert!(
@@ -469,7 +469,7 @@ mod tests {
     }
 
     #[test]
-    fn update_rolling_stock_emits_event_with_the_new_values() {
+    fn it_should_emit_an_event_with_the_new_rolling_stock_values() {
         let mut model = make_test_model();
         let locomotive = make_test_locomotive();
         let id = locomotive.id.clone();
@@ -492,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_update_leaves_the_rolling_stock_as_it_was() {
+    fn it_should_leave_the_rolling_stock_unchanged_after_a_failed_update() {
         let mut model = make_test_model();
         let locomotive = make_test_locomotive();
         model.rolling_stocks.push(locomotive.clone());
@@ -508,14 +508,14 @@ mod tests {
     }
 
     #[test]
-    fn update_of_a_missing_rolling_stock_returns_not_found() {
+    fn it_should_return_not_found_when_updating_a_missing_rolling_stock() {
         let missing = make_test_locomotive().id;
         let result = make_test_model().update_rolling_stock(&missing, |_| Ok(()));
         assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 
     #[test]
-    fn add_rolling_stock_emits_event() {
+    fn it_should_emit_an_event_when_adding_a_rolling_stock() {
         let mut model = make_test_model();
         model.add_rolling_stock(make_test_locomotive());
         assert_eq!(model.rolling_stocks.len(), 1);
@@ -528,7 +528,7 @@ mod tests {
     // --- T022: US3 tests (update_scale, update_epoch) ---
 
     #[test]
-    fn update_scale_emits_event() {
+    fn it_should_emit_an_event_when_updating_the_scale() {
         let mut model = make_test_model();
         model.update_scale(Scale::N);
         let events = model.pull_events();
@@ -542,7 +542,7 @@ mod tests {
     }
 
     #[test]
-    fn update_epoch_emits_event() {
+    fn it_should_emit_an_event_when_updating_the_epoch() {
         let mut model = make_test_model();
         model.update_epoch(Epoch::from("IV"));
         let events = model.pull_events();
@@ -556,7 +556,7 @@ mod tests {
     }
 
     #[test]
-    fn total_length_is_recorded_and_cleared_on_a_set() {
+    fn it_should_record_and_clear_the_total_length_of_a_set() {
         let mut model = make_test_model();
         model.rolling_stocks = vec![make_test_locomotive(), make_test_locomotive()];
         let length = TotalLength::from_millimeters(919.into()).unwrap();
@@ -584,7 +584,7 @@ mod tests {
     }
 
     #[test]
-    fn total_length_is_refused_on_a_single_vehicle_but_can_be_cleared() {
+    fn it_should_refuse_a_total_length_on_a_single_vehicle_but_clear_it() {
         let mut model = make_test_model();
         model.rolling_stocks = vec![make_test_locomotive()];
         let length = TotalLength::from_millimeters(303.into()).unwrap();

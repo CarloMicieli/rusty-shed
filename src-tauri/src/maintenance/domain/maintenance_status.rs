@@ -66,13 +66,17 @@ pub fn validate_maintenance_status(value: &str, _ctx: &()) -> garde::Result {
 mod tests {
     use super::*;
     use chrono::Duration;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]
     #[case(0, MaintenanceStatus::Due)]
     #[case(1, MaintenanceStatus::UpToDate)]
     #[case(-1, MaintenanceStatus::Overdue)]
-    fn calculate_status_relative(#[case] offset_days: i64, #[case] expected: MaintenanceStatus) {
+    fn it_should_calculate_the_relative_status(
+        #[case] offset_days: i64,
+        #[case] expected: MaintenanceStatus,
+    ) {
         let today = chrono::Local::now().date_naive();
         let next = today
             .checked_add_signed(Duration::days(offset_days))
@@ -93,7 +97,7 @@ mod tests {
     #[case(MaintenanceStatus::Due, "DUE")]
     #[case(MaintenanceStatus::Overdue, "OVERDUE")]
     #[case(MaintenanceStatus::Unknown, "UNKNOWN")]
-    fn display_and_parse(#[case] status: MaintenanceStatus, #[case] text: &str) {
+    fn it_should_display_and_parse(#[case] status: MaintenanceStatus, #[case] text: &str) {
         // Display uses SCREAMING_SNAKE_CASE per `strum` attributes
         assert_eq!(status.to_string(), text);
 
@@ -113,13 +117,13 @@ mod tests {
         #[case("UP_TO_DATE")]
         #[case("DUE")]
         #[case("OVERDUE")]
-        fn validate_maintenance_status_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_maintenance_status(#[case] s: &str) {
             assert!(validate_maintenance_status(s, &()).is_ok());
             assert!(validate_maintenance_status(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_maintenance_status_rejects_invalid() {
+        fn it_should_reject_an_invalid_maintenance_status() {
             let err = validate_maintenance_status("BAD", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_maintenance_status"));
         }

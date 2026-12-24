@@ -311,7 +311,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn purchase_groups_should_group_by_seller_and_limit_cards(pool: sqlx::SqlitePool) {
+    async fn it_should_group_purchases_by_seller_and_limit_cards(pool: sqlx::SqlitePool) {
         sqlx::query("INSERT INTO sellers (id, name, type) VALUES (?1, 'Test Shop', 'SHOP')")
             .bind("trn:seller:test")
             .execute(&pool)
@@ -377,7 +377,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn purchase_groups_should_separate_sellers(pool: sqlx::SqlitePool) {
+    async fn it_should_separate_sellers_into_purchase_groups(pool: sqlx::SqlitePool) {
         sqlx::query("INSERT INTO sellers (id, name, type) VALUES (?1, 'Shop A', 'SHOP')")
             .bind("trn:seller:a")
             .execute(&pool)
@@ -424,7 +424,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn purchase_groups_should_group_purchases_without_a_seller(pool: sqlx::SqlitePool) {
+    async fn it_should_group_purchases_without_a_seller(pool: sqlx::SqlitePool) {
         sqlx::query("UPDATE purchase_infos SET purchase_date = '2025-12-28', seller_id = NULL")
             .execute(&pool)
             .await
@@ -450,9 +450,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn purchase_groups_should_represent_same_model_purchases_as_separate_items(
-        pool: sqlx::SqlitePool,
-    ) {
+    async fn it_should_show_purchases_of_the_same_model_as_separate_items(pool: sqlx::SqlitePool) {
         sqlx::query(
             "INSERT INTO collection_items (
                 id, collection_id, railway_model_id, added_date, purchase_condition
@@ -514,7 +512,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn purchase_groups_should_be_limited_to_three_most_recent(pool: sqlx::SqlitePool) {
+    async fn it_should_limit_purchase_groups_to_the_three_most_recent(pool: sqlx::SqlitePool) {
         sqlx::query(
             "UPDATE purchase_infos
              SET purchase_date = CASE
@@ -570,7 +568,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn descriptions_are_in_the_given_language_when_they_have_it(pool: sqlx::SqlitePool) {
+    async fn it_should_describe_in_the_given_language_when_available(pool: sqlx::SqlitePool) {
         sqlx::query(
             "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
              VALUES ('trn:railway-model:acme:60100', 'it', 'Tartaruga')",
@@ -605,7 +603,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dashboard.sql")
     )]
-    async fn missing_translation_should_return_empty_description(pool: sqlx::SqlitePool) {
+    async fn it_should_return_an_empty_description_without_a_translation(pool: sqlx::SqlitePool) {
         sqlx::query(
             "DELETE FROM railway_model_translations
              WHERE railway_model_id = 'trn:railway-model:acme:60100'

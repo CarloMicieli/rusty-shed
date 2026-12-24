@@ -52,6 +52,7 @@ mod tests {
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
     use crate::core::domain::domain_error::DomainError;
+    use pretty_assertions::assert_eq;
 
     fn make_view(id: TrackInventoryId) -> TrackInventoryView {
         TrackInventoryView {
@@ -64,7 +65,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_inventory_view_when_found() {
+    async fn it_should_return_the_inventory_view_when_found() {
         let id = TrackInventoryId::default();
         let id_clone = id.clone();
         let view = make_view(id.clone());
@@ -86,7 +87,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_inventory_missing() {
+    async fn it_should_return_not_found_when_the_inventory_is_missing() {
         let id = TrackInventoryId::default();
         let id_clone = id.clone();
 

@@ -90,9 +90,10 @@ pub fn current_trace_id() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn command_error_trace_kind_maps_correctly() {
+    fn it_should_map_command_error_trace_kinds() {
         assert_eq!(
             CommandError::validation_field("field", "invalid").trace_kind(),
             "validation"
@@ -106,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn current_trace_id_without_span_is_unindexed() {
+    fn it_should_leave_the_trace_id_unindexed_without_a_span() {
         assert_eq!(current_trace_id(), "unindexed");
     }
 }

@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_dashboard_summary_inner_uses_default_recent_items_when_criteria_is_none() {
+    async fn it_should_use_default_recent_items_without_criteria() {
         let mut repo = MockDashboardRepository::new();
         repo.expect_find_summary()
             .once()
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_dashboard_summary_inner_uses_criteria_value_when_present() {
+    async fn it_should_use_the_criteria_value_when_present() {
         let mut repo = MockDashboardRepository::new();
         repo.expect_find_summary()
             .once()
@@ -123,7 +123,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_dashboard_summary_inner_falls_back_when_criteria_count_is_none() {
+    async fn it_should_fall_back_when_the_criteria_count_is_missing() {
         let mut repo = MockDashboardRepository::new();
         repo.expect_find_summary()
             .once()
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_dashboard_summary_inner_maps_domain_infrastructure_error() {
+    async fn it_should_map_a_domain_infrastructure_error() {
         let mut repo = MockDashboardRepository::new();
         repo.expect_find_summary().once().returning(|_| {
             Err(DomainError::infrastructure(

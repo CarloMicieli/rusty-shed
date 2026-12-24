@@ -40,7 +40,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn it_returns_manufacturers() -> Result<(), DomainError> {
+    async fn it_should_return_the_manufacturers() -> Result<(), DomainError> {
         let mut mock = MockManufacturerRepository::new();
 
         let manufacturer = Manufacturer {

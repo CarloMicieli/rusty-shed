@@ -66,6 +66,7 @@ mod tests {
     use super::*;
     use crate::core::domain::Currency;
     use crate::core::domain::calendar::Year;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_return_expected_event_names() {

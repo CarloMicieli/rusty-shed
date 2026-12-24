@@ -74,22 +74,23 @@ pub fn get_temp_export_path() -> Result<PathBuf, ExportError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::{assert_eq, assert_ne};
 
     #[test]
-    fn test_get_temp_export_path_ends_with_zip() {
+    fn it_should_end_the_temp_export_path_with_zip() {
         let path = get_temp_export_path().expect("should succeed");
         assert_eq!(path.extension().and_then(|e| e.to_str()), Some("zip"));
     }
 
     #[test]
-    fn test_get_temp_export_path_unique_per_call() {
+    fn it_should_generate_a_unique_temp_export_path_per_call() {
         let path1 = get_temp_export_path().expect("should succeed");
         let path2 = get_temp_export_path().expect("should succeed");
         assert_ne!(path1, path2, "each call should produce a unique path");
     }
 
     #[test]
-    fn test_get_temp_export_path_in_temp_dir() {
+    fn it_should_put_the_temp_export_path_in_the_temp_dir() {
         let path = get_temp_export_path().expect("should succeed");
         let temp_dir = std::env::temp_dir();
         assert!(

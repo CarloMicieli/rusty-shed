@@ -183,6 +183,7 @@ pub fn validate_not_future_iso_date(value: &str, _: &()) -> garde::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
 
     #[test]
@@ -234,49 +235,49 @@ mod tests {
     }
 
     #[test]
-    fn validate_not_future_date_accepts_past_date() {
+    fn it_should_accept_a_past_date() {
         let past = chrono::NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
         assert!(validate_not_future_date(&past, &()).is_ok());
     }
 
     #[test]
-    fn validate_not_future_date_rejects_future_date() {
+    fn it_should_reject_a_future_date() {
         let future = chrono::Local::now().naive_local().date() + chrono::Duration::days(1);
         let err = validate_not_future_date(&future, &()).unwrap_err();
         assert_eq!(err.to_string(), "error_date_in_future");
     }
 
     #[test]
-    fn validate_opt_not_future_date_accepts_none() {
+    fn it_should_accept_a_missing_date() {
         assert!(validate_opt_not_future_date(&None, &()).is_ok());
     }
 
     #[test]
-    fn validate_opt_not_future_date_accepts_past_some() {
+    fn it_should_accept_a_past_optional_date() {
         let past = chrono::NaiveDate::from_ymd_opt(2020, 6, 15).unwrap();
         assert!(validate_opt_not_future_date(&Some(past), &()).is_ok());
     }
 
     #[test]
-    fn validate_opt_not_future_date_rejects_future_some() {
+    fn it_should_reject_a_future_optional_date() {
         let future = chrono::Local::now().naive_local().date() + chrono::Duration::days(1);
         let err = validate_opt_not_future_date(&Some(future), &()).unwrap_err();
         assert_eq!(err.to_string(), "error_date_in_future");
     }
 
     #[test]
-    fn validate_not_future_iso_date_accepts_valid_past_string() {
+    fn it_should_accept_a_past_iso_date_string() {
         assert!(validate_not_future_iso_date("2020-01-01", &()).is_ok());
     }
 
     #[test]
-    fn validate_not_future_iso_date_rejects_invalid_format() {
+    fn it_should_reject_an_invalid_date_format() {
         let err = validate_not_future_iso_date("not-a-date", &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_date_format");
     }
 
     #[test]
-    fn validate_not_future_iso_date_rejects_future_string() {
+    fn it_should_reject_a_future_date_string() {
         let future = chrono::Local::now().naive_local().date() + chrono::Duration::days(1);
         let future_str = future.format("%Y-%m-%d").to_string();
         let err = validate_not_future_iso_date(&future_str, &()).unwrap_err();

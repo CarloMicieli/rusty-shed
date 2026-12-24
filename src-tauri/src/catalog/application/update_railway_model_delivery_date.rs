@@ -84,7 +84,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sets_delivery_date() {
+    async fn it_should_set_the_delivery_date() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -112,7 +112,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn clears_delivery_date() {
+    async fn it_should_clear_the_delivery_date() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P999",

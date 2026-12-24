@@ -107,6 +107,7 @@ mod tests {
     use crate::budget::application::testing::FakeBudgetUow;
     use crate::budget::domain::repository::MockBudgetRepository;
     use crate::core::domain::calendar::Year;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[tokio::test]
@@ -253,7 +254,7 @@ mod tests {
     #[case(2, BudgetQuarter::Q2)]
     #[case(3, BudgetQuarter::Q3)]
     #[case(4, BudgetQuarter::Q4)]
-    fn quarter_from_number_returns_expected_quarter(
+    fn it_should_return_the_expected_quarter_for_a_number(
         #[case] input: i32,
         #[case] expected: BudgetQuarter,
     ) {
@@ -266,7 +267,7 @@ mod tests {
     #[case(5)]
     #[case(-1)]
     #[case(100)]
-    fn quarter_from_number_returns_validation_error_for_invalid_numbers(#[case] input: i32) {
+    fn it_should_return_a_validation_error_for_an_invalid_quarter_number(#[case] input: i32) {
         match quarter_from_number(input) {
             Err(DomainError::Validation { message: msg, .. }) => {
                 // ensure error message contains the invalid number (keeps checks specific)

@@ -442,7 +442,7 @@ mod tests {
     // --- get_wishlists ---
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_wishlists_returns_empty(pool: SqlitePool) -> Result<()> {
+    async fn it_should_return_no_wishlists(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let result = get_wishlists_inner(&state).await?;
         assert!(result.is_empty());
@@ -453,7 +453,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn get_wishlists_returns_all(pool: SqlitePool) -> Result<()> {
+    async fn it_should_return_all_wishlists(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let result = get_wishlists_inner(&state).await?;
         assert_eq!(result.len(), 2);
@@ -463,7 +463,7 @@ mod tests {
     // --- get_wishlist_by_id ---
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_wishlist_by_id_returns_none(pool: SqlitePool) -> Result<()> {
+    async fn it_should_return_no_wishlist_for_the_id(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let id = WishlistId::default();
         let result = get_wishlist_by_id_inner(&state, &id).await?;
@@ -475,7 +475,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn get_wishlist_by_id_returns_some(pool: SqlitePool) -> Result<()> {
+    async fn it_should_return_the_wishlist_for_the_id(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
         let result = get_wishlist_by_id_inner(&state, &id).await?;
@@ -490,7 +490,9 @@ mod tests {
     // --- create_wishlist ---
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_wishlist_persists_and_returns_preview(pool: SqlitePool) -> Result<()> {
+    async fn it_should_persist_a_new_wishlist_and_return_its_preview(
+        pool: SqlitePool,
+    ) -> Result<()> {
         let state = app_state(pool);
         let args = CreateWishlistArgs {
             name: "New List".to_string(),
@@ -514,7 +516,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn rename_wishlist_updates_name(pool: SqlitePool) -> Result<()> {
+    async fn it_should_update_the_wishlist_name(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let args = RenameWishlistArgs {
             wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
@@ -534,7 +536,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn delete_wishlist_removes_it(pool: SqlitePool) -> Result<()> {
+    async fn it_should_delete_a_wishlist(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let id = "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string();
         delete_wishlist_inner(&state, id.clone()).await?;
@@ -546,7 +548,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn delete_wishlist_not_found_returns_error(pool: SqlitePool) -> Result<()> {
+    async fn it_should_return_an_error_when_deleting_a_missing_wishlist(
+        pool: SqlitePool,
+    ) -> Result<()> {
         let state = app_state(pool);
         let id = WishlistId::default().to_string();
         let result = delete_wishlist_inner(&state, id).await;
@@ -560,7 +564,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn set_default_wishlist_marks_correct_list(pool: SqlitePool) -> Result<()> {
+    async fn it_should_mark_the_correct_list_as_default(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         // test_wishlists.sql: wishlist 1 is not default, wishlist 2 is default
         let id = "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string();
@@ -578,7 +582,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn add_to_wishlist_appends_item(pool: SqlitePool) -> Result<()> {
+    async fn it_should_append_an_item_to_the_wishlist(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let args = AddToWishlistArgs {
             wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
@@ -609,7 +613,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn remove_from_wishlist_removes_item(pool: SqlitePool) -> Result<()> {
+    async fn it_should_remove_an_item_from_the_wishlist(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let item_id = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25".to_string();
         remove_from_wishlist_inner(&state, item_id).await?;
@@ -626,7 +630,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn move_item_to_list_moves_item(pool: SqlitePool) -> Result<()> {
+    async fn it_should_move_an_item_to_another_list(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let args = MoveWishlistItemArgs {
             item_id: "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25".to_string(),
@@ -649,7 +653,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn update_wishlist_item_changes_priority(pool: SqlitePool) -> Result<()> {
+    async fn it_should_change_the_priority_of_an_item(pool: SqlitePool) -> Result<()> {
         use crate::wishlist::domain::wishlist_priority::WishlistPriority;
 
         let state = app_state(pool);
@@ -672,7 +676,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn update_wishlist_item_stores_keeps_and_clears_notes(pool: SqlitePool) -> Result<()> {
+    async fn it_should_store_keep_and_clear_item_notes(pool: SqlitePool) -> Result<()> {
         use crate::wishlist::domain::wishlist_priority::WishlistPriority;
 
         let item_id = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25";
@@ -713,7 +717,7 @@ mod tests {
             "../../../fixtures/test_railway_company.sql"
         )
     )]
-    async fn add_railway_model_to_wish_list_inserts_new_item(pool: SqlitePool) -> Result<()> {
+    async fn it_should_insert_a_new_item_for_a_railway_model(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let wishlist_id = "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string();
         let args = AddRailwayModelToWishListArgs {
@@ -796,7 +800,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn tracked_prices_are_added_kept_and_removed(pool: SqlitePool) -> Result<()> {
+    async fn it_should_add_keep_and_remove_tracked_prices(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool.clone());
         for (amount, day) in [(22000, 5), (23500, 10), (23500, 10)] {
             track_wishlist_price_inner(&state, price_args(amount, day)).await?;
@@ -847,7 +851,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn track_wishlist_price_rejects_invalid_args(pool: SqlitePool) -> Result<()> {
+    async fn it_should_reject_invalid_price_tracking_args(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let valid = price_args(100, 1);
         for args in [

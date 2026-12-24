@@ -101,16 +101,17 @@ impl Default for StoreSettingsRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
 
     #[test]
-    fn test_default_repository_creation() {
+    fn it_should_create_a_default_repository() {
         let _repo = StoreSettingsRepository::new();
         // Just verify it compiles and creates - no assertion needed
     }
 
     #[test]
-    fn migrate_legacy_first_run_true_sets_onboarding_false() {
+    fn it_should_migrate_a_legacy_first_run_true_to_onboarding_false() {
         let mut value = json!({"first_run": true});
 
         migrate_legacy_onboarding_fields(&mut value);
@@ -120,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn migrate_legacy_first_run_false_sets_onboarding_true() {
+    fn it_should_migrate_a_legacy_first_run_false_to_onboarding_true() {
         let mut value = json!({"firstRun": false});
 
         migrate_legacy_onboarding_fields(&mut value);
@@ -130,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_keeps_existing_canonical_key_unchanged() {
+    fn it_should_keep_an_existing_canonical_key_on_migration() {
         let mut value = json!({
             "has_completed_onboarding": true,
             "first_run": false
@@ -143,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_noops_when_no_legacy_keys_exist() {
+    fn it_should_do_nothing_without_legacy_keys() {
         let mut value = json!({"language": "en"});
 
         migrate_legacy_onboarding_fields(&mut value);

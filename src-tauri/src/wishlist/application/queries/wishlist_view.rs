@@ -121,6 +121,7 @@ mod tests {
     use crate::wishlist::domain::wishlist_priority::WishlistPriority;
     use crate::wishlist::domain::wishlist_status::WishlistStatus;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_preview_converts_to_view_with_no_items() {

@@ -647,6 +647,7 @@ mod tests {
     use crate::core::domain::{Language, LocalizedText};
     use crate::prototypes::domain::classification::RollingStockCategory;
     use chrono::NaiveDate;
+    use pretty_assertions::{assert_eq, assert_ne};
     use sqlx::{Row, SqlitePool};
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -656,7 +657,7 @@ mod tests {
     // ── remove_collection_item_inner ─────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn remove_collection_item_empty_id_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_when_removing_an_empty_id(pool: SqlitePool) {
         let state = app_state(pool);
         let args = RemoveCollectionItemArgs {
             collection_item_id: String::new(),
@@ -672,7 +673,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn remove_collection_item_invalid_category_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_category(pool: SqlitePool) {
         let state = app_state(pool);
         let args = RemoveCollectionItemArgs {
             collection_item_id: "trn:collection-item:some-id".to_string(),
@@ -690,7 +691,7 @@ mod tests {
     // ── update_collection_item_inner ────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_empty_id_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_when_updating_an_empty_id(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: String::new(),
@@ -705,7 +706,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_invalid_seller_id_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_seller_id(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:some-id".to_string(),
@@ -725,9 +726,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn update_collection_item_price_amount_without_currency_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_amount_without_currency(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
@@ -749,9 +748,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn update_collection_item_price_currency_without_amount_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_a_currency_without_amount(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
@@ -773,7 +770,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn update_collection_item_notes_persists(pool: SqlitePool) {
+    async fn it_should_persist_the_item_notes(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
@@ -797,9 +794,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_purchase_date_with_missing_item_returns_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_fail_to_update_the_purchase_date_of_a_missing_item(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:11111111-1111-1111-1111-111111111111"
@@ -817,7 +812,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_added_date_with_missing_item_returns_error(pool: SqlitePool) {
+    async fn it_should_fail_to_update_the_added_date_of_a_missing_item(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:22222222-2222-2222-2222-222222222222"
@@ -835,7 +830,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_invalid_purchase_condition_returns_validation_error(
+    async fn it_should_return_a_validation_error_for_an_invalid_purchase_condition(
         pool: SqlitePool,
     ) {
         let state = app_state(pool);
@@ -856,9 +851,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_invalid_model_condition_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_invalid_model_condition(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:44444444-4444-4444-4444-444444444444"
@@ -877,9 +870,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_collection_item_invalid_box_condition_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_invalid_box_condition(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateCollectionItemArgs {
             collection_item_id: "trn:collection-item:55555555-5555-5555-5555-555555555555"
@@ -900,7 +891,7 @@ mod tests {
     // ── add_collection_item_inner ────────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn add_collection_item_bad_currency_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_a_bad_currency(pool: SqlitePool) {
         let state = app_state(pool);
         let args = AddCollectionItemArgs {
             railway_model_id: "trn:railway-model:acme:60100".to_string(),
@@ -923,7 +914,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn add_collection_item_negative_price_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_a_negative_price(pool: SqlitePool) {
         let state = app_state(pool);
         let args = AddCollectionItemArgs {
             railway_model_id: "trn:railway-model:acme:60100".to_string(),
@@ -1014,7 +1005,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn add_railway_model_to_collection_saves_catalogue_details(pool: SqlitePool) {
+    async fn it_should_save_the_catalogue_details_of_an_added_model(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         add_railway_model_to_collection_inner(&state, catalogue_model_args("CAT-1"))
@@ -1088,7 +1079,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn catalogue_details_only_fill_the_gaps_of_an_existing_model(pool: SqlitePool) {
+    async fn it_should_only_fill_the_gaps_of_an_existing_model(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         // The fixture has this model as available, with no delivery date and details
@@ -1128,7 +1119,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn add_railway_model_to_collection_happy_path_inserts_item(pool: SqlitePool) {
+    async fn it_should_insert_an_item_when_adding_a_model(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = AddRailwayModelToCollectionArgs {
             railway_model: SimplifiedRailwayModelArgs {
@@ -1188,7 +1179,7 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn add_railway_model_to_collection_preorder_updates_purchase_type(pool: SqlitePool) {
+    async fn it_should_update_the_purchase_type_of_a_preorder(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = AddRailwayModelToCollectionArgs {
             railway_model: SimplifiedRailwayModelArgs {
@@ -1292,7 +1283,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn add_railway_model_to_collection_without_a_price(pool: SqlitePool) {
+    async fn it_should_add_a_model_without_a_price(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         add_railway_model_to_collection_inner(&state, args_without_price())
@@ -1309,7 +1300,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn receive_a_preorder_without_a_price(pool: SqlitePool) {
+    async fn it_should_receive_a_preorder_without_a_price(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = AddRailwayModelToCollectionArgs {
             purchase_type: Some("PREORDER".to_string()),
@@ -1344,7 +1335,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn a_price_set_to_zero_is_cleared(pool: SqlitePool) {
+    async fn it_should_clear_a_price_set_to_zero(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = AddRailwayModelToCollectionArgs {
             price_amount: 5000,
@@ -1379,9 +1370,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_collection_item_details_invalid_model_id_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_invalid_model_id(pool: SqlitePool) {
         let state = app_state(pool);
 
         let result = get_collection_item_details_inner(
@@ -1399,7 +1388,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn sell_collection_item_valid_args_reach_domain_layer(pool: SqlitePool) {
+    async fn it_should_pass_valid_sell_args_to_the_domain_layer(pool: SqlitePool) {
         let state = app_state(pool);
         let args = SellCollectionItemArgs {
             item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730".to_string(),
@@ -1421,7 +1410,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn receive_preorder_valid_args_reach_domain_layer(pool: SqlitePool) {
+    async fn it_should_pass_valid_preorder_args_to_the_domain_layer(pool: SqlitePool) {
         let state = app_state(pool);
         let args = ReceivePreorderArgs {
             item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730".to_string(),

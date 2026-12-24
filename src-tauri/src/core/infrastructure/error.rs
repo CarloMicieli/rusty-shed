@@ -381,7 +381,7 @@ mod tests {
     // --- ErrorId Tests ---
 
     #[test]
-    fn test_error_id_format() {
+    fn it_should_format_the_error_id() {
         let id = ErrorId::generate().to_string();
         let parts: Vec<&str> = id.split('-').collect();
         assert_eq!(parts.len(), 3, "Expected 3 parts in ID: {id}");
@@ -399,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_id_numeric_range() {
+    fn it_should_keep_the_error_id_in_its_numeric_range() {
         for _ in 0..100 {
             let id = ErrorId::generate().to_string();
             // Format is ERR-NNNN-X; numeric segment occupies chars 4..8
@@ -412,13 +412,13 @@ mod tests {
     }
 
     #[test]
-    fn test_error_id_uniqueness() {
+    fn it_should_generate_unique_error_ids() {
         let ids: HashSet<String> = (0..500).map(|_| ErrorId::generate().to_string()).collect();
         assert_eq!(ids.len(), 500, "Expected 500 unique IDs, got {}", ids.len());
     }
 
     #[test]
-    fn test_unknown_factory_sets_error_id() {
+    fn it_should_set_the_error_id_of_an_unknown_error() {
         let err = CommandError::unknown("test error");
         match err {
             CommandError::Unknown { error_id, .. } => {
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn domain_validation_error_maps_to_general_key() {
+    fn it_should_map_a_domain_validation_error_to_the_general_key() {
         let domain_error = DomainError::validation("some validation message");
         let cmd: CommandError = domain_error.into();
         match cmd {
@@ -522,7 +522,7 @@ mod tests {
     #[case::archive_error(BackupError::ArchiveError("archive failed".to_string()), "Unknown")]
     #[case::io_error(BackupError::IoError("io failed".to_string()), "Unknown")]
     #[case::unknown(BackupError::Unknown("mystery".to_string()), "Unknown")]
-    fn backup_error_maps_to_command_error(
+    fn it_should_map_a_backup_error_to_a_command_error(
         #[case] source: BackupError,
         #[case] expected_variant: &str,
     ) {
@@ -549,7 +549,7 @@ mod tests {
     #[case::infrastructure("infrastructure")]
     #[case::business_rule("business_rule")]
     #[case::validation_error("validation_error")]
-    fn parameterized_domain_to_command_conversion(#[case] case_name: &str) {
+    fn it_should_convert_a_parameterized_domain_error_to_a_command_error(#[case] case_name: &str) {
         let domain_error = match case_name {
             "not_found" => DomainError::NotFound {
                 id: ErrorId::generate(),
@@ -615,7 +615,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_report_keeps_machine_code_and_uses_invalid_fallback() {
+    fn it_should_keep_the_machine_code_and_use_the_invalid_fallback() {
         let fixture = GardeMappingFixture {
             coded: "bad".to_string(),
             generic: "x".to_string(),

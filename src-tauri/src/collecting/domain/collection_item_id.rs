@@ -62,6 +62,7 @@ pub fn validate_collection_item_id(value: &str, _: &()) -> garde::Result {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
+    use pretty_assertions::assert_ne;
 
     #[test]
     fn it_should_parse_valid_trn_with_uuid_suffix() {

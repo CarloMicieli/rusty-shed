@@ -237,6 +237,7 @@ impl FromStr for Quarter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use serde_json;
 
@@ -246,7 +247,7 @@ mod tests {
     #[case("2026/07", DeliveryDate::YearMonth { year: 2026, month: 7 })]
     #[case("2026/Q3", DeliveryDate::YearQuarter { year: 2026, quarter: Quarter::Q3 })]
     #[case("2026/q1", DeliveryDate::YearQuarter { year: 2026, quarter: Quarter::Q1 })]
-    fn parse_ok(#[case] input: &str, #[case] expected: DeliveryDate) {
+    fn it_should_parse_a_valid_delivery_date(#[case] input: &str, #[case] expected: DeliveryDate) {
         let d = DeliveryDate::parse(input).expect("should parse");
         assert_eq!(d, expected);
     }
@@ -256,7 +257,10 @@ mod tests {
     #[case("2026/12", DeliveryDate::YearMonth { year: 2026, month: 12 })]
     #[case("2026/Q4", DeliveryDate::YearQuarter { year: 2026, quarter: Quarter::Q4 })]
     #[case(" 2026 ", DeliveryDate::Year(2026))]
-    fn parse_edge_ok(#[case] input: &str, #[case] expected: DeliveryDate) {
+    fn it_should_parse_edge_case_delivery_dates(
+        #[case] input: &str,
+        #[case] expected: DeliveryDate,
+    ) {
         let d = DeliveryDate::parse(input).expect("should parse edge case");
         assert_eq!(d, expected);
     }
@@ -273,7 +277,7 @@ mod tests {
     #[case("-2026")] // negative year
     #[case("2026/ 7")] // whitespace after slash -> invalid because parts are not trimmed
     #[case("2026 /07")] // whitespace before slash -> invalid
-    fn parse_err(#[case] input: &str) {
+    fn it_should_fail_to_parse_an_invalid_delivery_date(#[case] input: &str) {
         assert!(
             DeliveryDate::parse(input).is_err(),
             "{} should be invalid",
@@ -286,7 +290,7 @@ mod tests {
     #[case(DeliveryDate::YearMonth { year: 2026, month: 1 }, "2026/01")]
     #[case(DeliveryDate::YearMonth { year: 2026, month: 12 }, "2026/12")]
     #[case(DeliveryDate::YearQuarter { year: 2026, quarter: Quarter::Q4 }, "2026/Q4")]
-    fn display_cases(#[case] value: DeliveryDate, #[case] expected: &str) {
+    fn it_should_display_delivery_dates(#[case] value: DeliveryDate, #[case] expected: &str) {
         assert_eq!(value.to_string(), expected);
     }
 
@@ -295,7 +299,7 @@ mod tests {
     #[case(DeliveryDate::YearMonth { year: 2026, month: 1 })]
     #[case(DeliveryDate::YearMonth { year: 2026, month: 12 })]
     #[case(DeliveryDate::YearQuarter { year: 2026, quarter: Quarter::Q4 })]
-    fn serde_roundtrip(#[case] orig: DeliveryDate) {
+    fn it_should_roundtrip_a_delivery_date_through_serde(#[case] orig: DeliveryDate) {
         let json = serde_json::to_string(&orig).expect("serialize");
         let de: DeliveryDate = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(orig, de);
@@ -306,7 +310,7 @@ mod tests {
     #[case("Q2", Quarter::Q2)]
     #[case("q3", Quarter::Q3)]
     #[case("Q4", Quarter::Q4)]
-    fn quarter_from_str_parses_all_quarters(#[case] input: &str, #[case] expected: Quarter) {
+    fn it_should_parse_all_quarters(#[case] input: &str, #[case] expected: Quarter) {
         let parsed = Quarter::from_str(input).expect("should parse quarter");
         assert_eq!(parsed, expected);
     }
@@ -316,7 +320,7 @@ mod tests {
     #[case("Q0")]
     #[case("Q5")]
     #[case("Quarter1")]
-    fn quarter_from_str_rejects_invalid_values(#[case] input: &str) {
+    fn it_should_reject_invalid_quarters(#[case] input: &str) {
         assert!(
             Quarter::from_str(input).is_err(),
             "{input} should be invalid"

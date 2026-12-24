@@ -248,6 +248,7 @@ fn extract_machine_validation_code(input: &str) -> Option<String> {
 mod tests {
     use super::*;
     use garde::Validate;
+    use pretty_assertions::assert_eq;
 
     fn validate_magic(value: &str, _: &()) -> garde::Result {
         if value == "ok" {
@@ -266,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn garde_report_maps_to_structured_validation_error() {
+    fn it_should_map_a_garde_report_to_a_structured_validation_error() {
         let fixture = InvalidFixture {
             coded: "bad".to_string(),
             generic: "x".to_string(),

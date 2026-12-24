@@ -150,7 +150,7 @@ pub async fn create_seller_inner(
 /// converts the error into a `CommandError` preserving the error
 /// message for logging/debugging.
 ///
-// Parameters:
+/// Parameters:
 /// * `state`: Tauri-managed application state which provides a database pool.
 /// * `payload`: The payload containing new seller information.
 ///
@@ -333,6 +333,7 @@ mod tests {
     use super::*;
     use crate::sellers::domain::seller_type::SellerType;
     use chrono::Utc;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -358,7 +359,7 @@ mod tests {
     // ── create_seller_inner ──────────────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_seller_empty_name_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_seller_name(pool: SqlitePool) {
         let state = app_state(pool);
         let result = create_seller_inner(&state, minimal_payload("")).await;
         assert!(
@@ -369,7 +370,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_seller_invalid_country_code_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_country_code(pool: SqlitePool) {
         let state = app_state(pool);
         let payload = CreateSellerPayload {
             country_code: Some("USA".to_string()), // Must be exactly 2 chars
@@ -384,7 +385,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_seller_valid_args_does_not_return_validation_error(pool: SqlitePool) {
+    async fn it_should_not_return_a_validation_error_for_valid_args(pool: SqlitePool) {
         let state = app_state(pool);
         let payload = CreateSellerPayload {
             country_code: Some("IT".to_string()),
@@ -399,7 +400,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_seller_blocks_name_change_for_system_seeded(pool: SqlitePool) {
+    async fn it_should_block_renaming_a_system_seeded_seller(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let seller_id = "trn:seller:seeded-shop";
         let now = Utc::now().to_rfc3339();
@@ -446,7 +447,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_sellers_inner_enriches_seeded_and_usage_metadata(pool: SqlitePool) {
+    async fn it_should_enrich_sellers_with_seeded_and_usage_metadata(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let seller_id = "trn:seller:seeded-shop";
         let now = Utc::now().to_rfc3339();
@@ -478,7 +479,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_seller_by_id_inner_returns_none_when_missing(pool: SqlitePool) {
+    async fn it_should_return_none_when_the_seller_is_missing(pool: SqlitePool) {
         let state = app_state(pool);
         let missing_id = SellerId::try_from("trn:seller:missing").expect("valid seller id");
 
@@ -489,7 +490,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_seller_by_id_inner_enriches_seeded_and_usage_metadata(pool: SqlitePool) {
+    async fn it_should_enrich_a_seller_with_seeded_and_usage_metadata(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let seller_id = "trn:seller:seeded-shop";
         let now = Utc::now().to_rfc3339();
@@ -519,7 +520,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn delete_seller_inner_returns_not_found_for_missing_seller(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_deleting_a_missing_seller(pool: SqlitePool) {
         let state = app_state(pool);
         let missing_id = SellerId::try_from("trn:seller:missing").expect("valid seller id");
 
@@ -532,7 +533,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn delete_seller_inner_removes_existing_seller(pool: SqlitePool) {
+    async fn it_should_remove_an_existing_seller(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let seller_id = "trn:seller:delete-me";
         let now = Utc::now().to_rfc3339();
@@ -691,7 +692,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn merge_sellers_inner_relinks_seller_and_buyer_and_deletes_source(pool: SqlitePool) {
+    async fn it_should_relink_seller_and_buyer_and_delete_the_source(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let source_id = "trn:seller:merge-source";
         let target_id = "trn:seller:merge-target";
@@ -784,7 +785,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn merge_sellers_inner_same_id_returns_business_rule(pool: SqlitePool) {
+    async fn it_should_return_a_business_rule_error_when_merging_the_same_id(pool: SqlitePool) {
         let state = app_state(pool);
         let shared_id = "trn:seller:merge-shared";
 
@@ -798,7 +799,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn merge_sellers_inner_missing_source_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_for_a_missing_merge_source(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let source_id = "trn:seller:missing-source";
         let target_id = "trn:seller:existing-target";
@@ -817,7 +818,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn merge_sellers_inner_missing_target_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_for_a_missing_merge_target(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let source_id = "trn:seller:existing-source";
         let target_id = "trn:seller:missing-target";
@@ -836,7 +837,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn merge_sellers_inner_seeded_entity_returns_business_rule(pool: SqlitePool) {
+    async fn it_should_return_a_business_rule_error_when_merging_a_seeded_seller(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let source_id = "trn:seller:seeded-source";
         let target_id = "trn:seller:normal-target";

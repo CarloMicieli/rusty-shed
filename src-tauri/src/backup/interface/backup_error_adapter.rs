@@ -36,9 +36,10 @@ impl From<DatabaseBackupError> for CommandError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn invalid_path_maps_to_destination_path_validation_error() {
+    fn it_should_map_an_invalid_path_to_a_destination_path_validation_error() {
         let msg = "missing folder".to_string();
         let err: CommandError = DatabaseBackupError::InvalidPath(msg.clone()).into();
 
@@ -55,7 +56,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_database_maps_to_source_path_validation_error() {
+    fn it_should_map_an_invalid_database_to_a_source_path_validation_error() {
         let msg = "not sqlite".to_string();
         let err: CommandError = DatabaseBackupError::InvalidDatabase(msg.clone()).into();
 
@@ -72,7 +73,7 @@ mod tests {
     }
 
     #[test]
-    fn incompatible_schema_maps_to_source_path_validation_error() {
+    fn it_should_map_an_incompatible_schema_to_a_source_path_validation_error() {
         let msg = "schema mismatch".to_string();
         let err: CommandError = DatabaseBackupError::IncompatibleSchema(msg.clone()).into();
 
@@ -89,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn confirmation_failed_maps_to_confirmation_validation_error() {
+    fn it_should_map_a_failed_confirmation_to_a_confirmation_validation_error() {
         let msg = "must type CONFIRM".to_string();
         let err: CommandError = DatabaseBackupError::ConfirmationFailed(msg.clone()).into();
 
@@ -106,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn permission_denied_maps_to_permission_denied() {
+    fn it_should_map_permission_denied() {
         let msg = "access denied".to_string();
         let err: CommandError = DatabaseBackupError::PermissionDenied(msg.clone()).into();
 
@@ -119,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn fallback_variants_map_to_unknown() {
+    fn it_should_map_fallback_variants_to_unknown() {
         let variants = vec![
             DatabaseBackupError::DatabaseError("db failure".to_string()),
             DatabaseBackupError::FileSystemError("io failure".to_string()),

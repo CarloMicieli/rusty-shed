@@ -46,6 +46,7 @@ pub fn validate_wishlist_status(value: &str, _ctx: &()) -> garde::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use serde_json;
     use std::str::FromStr;
@@ -60,7 +61,7 @@ mod tests {
     #[case(WishlistStatus::OnOrder, "\"ON_ORDER\"")]
     #[case(WishlistStatus::Purchased, "\"PURCHASED\"")]
     #[case(WishlistStatus::Ignored, "\"IGNORED\"")]
-    fn test_serde_serialization_tokens(#[case] input: WishlistStatus, #[case] expected: &str) {
+    fn it_should_serialize_to_tokens(#[case] input: WishlistStatus, #[case] expected: &str) {
         assert_eq!(serde_json::to_string(&input).unwrap(), expected);
     }
 
@@ -69,7 +70,7 @@ mod tests {
     #[case("\"ON_ORDER\"", WishlistStatus::OnOrder)]
     #[case("\"PURCHASED\"", WishlistStatus::Purchased)]
     #[case("\"IGNORED\"", WishlistStatus::Ignored)]
-    fn test_serde_deserialization_tokens(#[case] input: &str, #[case] expected: WishlistStatus) {
+    fn it_should_deserialize_from_tokens(#[case] input: &str, #[case] expected: WishlistStatus) {
         assert_eq!(
             serde_json::from_str::<WishlistStatus>(input).unwrap(),
             expected
@@ -84,14 +85,14 @@ mod tests {
     #[case("on_order", WishlistStatus::OnOrder)]
     #[case("On_Order", WishlistStatus::OnOrder)]
     #[case("oN_oRdEr", WishlistStatus::OnOrder)]
-    fn test_fromstr_ascii_case_insensitive(#[case] input: &str, #[case] expected: WishlistStatus) {
+    fn it_should_parse_ignoring_ascii_case(#[case] input: &str, #[case] expected: WishlistStatus) {
         assert_eq!(WishlistStatus::from_str(input).unwrap(), expected);
     }
 
     #[rstest]
     #[case("NOT_A_STATUS")]
     #[case("ONORDER")]
-    fn test_fromstr_invalid(#[case] input: &str) {
+    fn it_should_fail_to_parse_an_invalid_value(#[case] input: &str) {
         assert!(WishlistStatus::from_str(input).is_err());
     }
 }
@@ -104,13 +105,13 @@ mod validator_tests {
     #[rstest]
     #[case("WANTED")]
     #[case("ON_ORDER")]
-    fn validate_wishlist_status_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_wishlist_status(#[case] s: &str) {
         assert!(validate_wishlist_status(s, &()).is_ok());
         assert!(validate_wishlist_status(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_wishlist_status_rejects_invalid() {
+    fn it_should_reject_an_invalid_wishlist_status() {
         let err = validate_wishlist_status("NOPE", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_wishlist_status"));
     }

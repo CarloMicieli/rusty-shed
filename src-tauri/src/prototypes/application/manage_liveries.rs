@@ -106,6 +106,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::prototypes::application::testing::FakeUow;
     use crate::prototypes::domain::livery::MockLiveryRepository;
+    use pretty_assertions::assert_eq;
 
     fn livery(name: &str) -> Livery {
         Livery::create(RailwayCompanyId::new_from_parts(&["fs"]), italian(name)).expect("valid")
@@ -130,7 +131,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_name_can_be_used_once_in_a_company() {
+    async fn it_should_allow_a_name_once_per_company() {
         let company = RailwayCompanyId::new_from_parts(&["fs"]);
         let known = livery("Castano / Isabella");
 
@@ -146,7 +147,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_livery_can_keep_its_name() {
+    async fn it_should_let_a_livery_keep_its_name() {
         let known = livery("Castano / Isabella");
         let mut uow = uow_knowing(vec![known.clone()]);
         UpdateLivery::execute(&mut uow, &known.id, italian("Castano/Isabella"))
@@ -155,7 +156,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_missing_livery_cannot_be_changed() {
+    async fn it_should_not_change_a_missing_livery() {
         let result = UpdateLivery::execute(
             &mut uow_knowing(vec![]),
             &livery("Rosso").id,

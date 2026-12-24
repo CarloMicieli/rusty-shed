@@ -71,13 +71,14 @@ mod tests {
     use crate::core::domain::monetary_amount::MonetaryAmount;
     use crate::core::domain::test_utils::MockIdProvider;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     fn make_inventory(id: TrackInventoryId) -> TrackInventory {
         TrackInventory::new(id, "Test Inventory".to_string(), None)
     }
 
     #[tokio::test]
-    async fn it_adds_purchase_and_returns_purchase_id() {
+    async fn it_should_add_a_purchase_and_return_its_id() {
         let inventory_id = TrackInventoryId::default();
         let purchase_id = TrackPurchaseId::default();
         let purchase_id_clone = purchase_id.clone();
@@ -110,7 +111,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_inventory_missing() {
+    async fn it_should_return_not_found_when_adding_a_purchase_to_a_missing_inventory() {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_by_id().times(1).returning(|_| Ok(None));
 

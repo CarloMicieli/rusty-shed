@@ -22,6 +22,7 @@ mod roundtrip {
     };
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::media::infrastructure::ImageFolder;
+    use pretty_assertions::assert_eq;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -424,7 +425,7 @@ mod roundtrip {
     /// `probe_image` convention (`{model_id}.png`, colons replaced by `_`).
     /// The helper replaces `:` with `_`, so the image file name must mirror the model id.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_all_exported_entities(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_all_exported_entities_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
 
         // Create a fake image so the archive is non-trivial
@@ -635,7 +636,7 @@ mod roundtrip {
     /// Manufacturers and railway companies known here by name, under another id, are not
     /// inserted: neither the preview nor the report may count them as new.
     #[sqlx::test(migrations = "./migrations")]
-    async fn records_known_by_name_are_counted_as_skipped(pool: sqlx::SqlitePool) {
+    async fn it_should_count_records_known_by_name_as_skipped(pool: sqlx::SqlitePool) {
         for table in ["manufacturers", "railway_companies"] {
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO {table} (id, name, status) VALUES ('local', 'Known Name', 'ACTIVE')"
@@ -692,7 +693,7 @@ mod roundtrip {
     /// An item whose added date was edited after the export is still the same item: its
     /// purchase must not be inserted again.
     #[sqlx::test(migrations = "./migrations")]
-    async fn reimport_after_date_edit_keeps_one_purchase(pool: sqlx::SqlitePool) {
+    async fn it_should_keep_one_purchase_on_reimport_after_a_date_edit(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = build_archive(&pool, media_dir.path()).await;
@@ -712,7 +713,9 @@ mod roundtrip {
     /// A manufacturer and a railway company known here under other ids: the imported records
     /// must refer to the local ones.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_links_records_to_local_manufacturer_and_company(pool: sqlx::SqlitePool) {
+    async fn it_should_link_imported_records_to_the_local_manufacturer_and_company(
+        pool: sqlx::SqlitePool,
+    ) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = build_archive(&pool, media_dir.path()).await;
@@ -742,7 +745,7 @@ mod roundtrip {
     /// The model is known here too, under another id: it must not be duplicated, and the
     /// items, owned rolling stocks, wishlists and image must follow it.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_links_items_to_local_model(pool: sqlx::SqlitePool) {
+    async fn it_should_link_imported_items_to_the_local_model(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let image = "trn_railway-model_test-manufacturer_test-001.png";
@@ -802,7 +805,7 @@ mod roundtrip {
 
     /// A formation category known here under another id: the imported formation must use it.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_links_formations_to_local_category(pool: sqlx::SqlitePool) {
+    async fn it_should_link_imported_formations_to_the_local_category(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = build_archive(&pool, media_dir.path()).await;
@@ -835,7 +838,7 @@ mod roundtrip {
 
     /// Track products and decoders of a manufacturer known under another id.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_links_tracks_and_decoders_to_local_records(pool: sqlx::SqlitePool) {
+    async fn it_should_link_imported_tracks_and_decoders_to_local_records(pool: sqlx::SqlitePool) {
         seed_local_names(&pool).await;
         for statement in [
             "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
@@ -919,7 +922,7 @@ mod roundtrip {
     /// On the second import, every record
     /// must be counted as skipped, not added.
     #[sqlx::test(migrations = "./migrations")]
-    async fn second_import_skips_duplicates(pool: sqlx::SqlitePool) {
+    async fn it_should_skip_duplicates_on_a_second_import(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
 
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -1051,7 +1054,7 @@ mod roundtrip {
     /// `include_dcc_roster: true`, imports into a fresh pool, and asserts
     /// that both records are present and correct.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_dcc_roster(pool: sqlx::SqlitePool) {
+    async fn it_should_roundtrip_the_dcc_roster(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
 
         // Seed a decoder
@@ -1169,7 +1172,7 @@ mod roundtrip {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_purchases.sql")
     )]
-    async fn roundtrip_purchases_in_another_currency(pool: sqlx::SqlitePool) {
+    async fn it_should_roundtrip_purchases_in_another_currency(pool: sqlx::SqlitePool) {
         for sql in [
             "INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
              VALUES ('trn:railway-model:acme:1', 'trn:manufacturer:acme', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES')",
@@ -1276,7 +1279,7 @@ mod roundtrip {
 
     /// The purchases of decoders and the vehicles that use them keep the same stock.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_decoder_stock(pool: sqlx::SqlitePool) {
+    async fn it_should_roundtrip_the_decoder_stock(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         for sql in [
             "INSERT INTO decoders \
@@ -1357,7 +1360,7 @@ mod roundtrip {
 
     /// Re-importing the same DCC roster must skip duplicates.
     #[sqlx::test(migrations = "./migrations")]
-    async fn second_import_skips_dcc_roster_duplicates(pool: sqlx::SqlitePool) {
+    async fn it_should_skip_dcc_roster_duplicates_on_a_second_import(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
 
         sqlx::query(
@@ -1473,7 +1476,7 @@ mod roundtrip {
 
     /// Tracks with texts in every language survive an export and import.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_track_inventory(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_the_track_inventory_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         for sql in [
             "INSERT INTO track_products \
@@ -1589,7 +1592,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_scenery(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_scenery_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         seed_scenery(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -1638,7 +1641,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_links_scenery_known_under_another_id(pool: sqlx::SqlitePool) {
+    async fn it_should_link_imported_scenery_known_under_another_id(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         seed_scenery(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -1710,7 +1713,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_spare_parts(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_spare_parts_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         seed_spare_parts(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -1767,7 +1770,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_adds_to_spare_products_known_by_name(pool: sqlx::SqlitePool) {
+    async fn it_should_add_imports_to_spare_products_known_by_name(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         seed_spare_parts(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -1802,7 +1805,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_never_uses_more_spare_parts_than_bought(pool: sqlx::SqlitePool) {
+    async fn it_should_never_use_more_spare_parts_than_bought(pool: sqlx::SqlitePool) {
         let used = |id: &str, quantity: i64, event: Option<&str>| {
             serde_json::json!({
                 "id": id, "quantity": quantity, "date": "2025-02-01", "maintenanceEventId": event
@@ -1888,7 +1891,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_publications(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_publications_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_publications(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let cover = "trn_publication_steam.jpg";
@@ -1945,7 +1948,9 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_recognises_publications_known_under_another_id(pool: sqlx::SqlitePool) {
+    async fn it_should_recognise_imported_publications_known_under_another_id(
+        pool: sqlx::SqlitePool,
+    ) {
         seed_publications(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         std::fs::write(
@@ -2030,7 +2035,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_restores_product_images(pool: sqlx::SqlitePool) {
+    async fn it_should_restore_product_images_on_roundtrip(pool: sqlx::SqlitePool) {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
 
@@ -2068,7 +2073,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_names_images_after_the_local_product(pool: sqlx::SqlitePool) {
+    async fn it_should_name_imported_images_after_the_local_product(pool: sqlx::SqlitePool) {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
 
@@ -2094,7 +2099,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_reports_product_images_missing_from_the_archive(pool: sqlx::SqlitePool) {
+    async fn it_should_report_product_images_missing_from_the_archive(pool: sqlx::SqlitePool) {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let archive_path = archive_with_product_images(&pool, media_dir.path()).await;
         let bytes = ArchiveExtractor::extract_file(&archive_path, "manifest.json").unwrap();
@@ -2117,7 +2122,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_the_total_length_when_there_is_one(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_the_total_length_on_roundtrip_when_present(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         for total_length in [Some(919.5), None] {
@@ -2140,7 +2145,7 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_accepts_every_delivery_date(pool: sqlx::SqlitePool) {
+    async fn it_should_accept_every_delivery_date_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         for date in ["2024", "2024/05", "2024/Q2"] {
@@ -2163,7 +2168,7 @@ mod roundtrip {
 
     /// The archive of a real installation, which holds all the seeded records, can be imported.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_accepts_seeded_records(pool: sqlx::SqlitePool) {
+    async fn it_should_accept_seeded_records_on_roundtrip(pool: sqlx::SqlitePool) {
         crate::core::infrastructure::db::Database::run_initial_seed(&pool)
             .await
             .expect("seed the database");
@@ -2286,7 +2291,7 @@ mod roundtrip {
 
     /// A row the database refuses is reported, and everything else is still imported.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_reports_the_records_it_leaves_out(pool: sqlx::SqlitePool) {
+    async fn it_should_report_the_records_left_out_of_an_import(pool: sqlx::SqlitePool) {
         let mut bad_scale = model("bad", "2", "LOCOMOTIVES", &[]);
         bad_scale["scale"] = "H1".into();
         let mut free = item("free", "good");
@@ -2340,7 +2345,7 @@ mod roundtrip {
 
     /// A model repeated in the archive is imported once, with every copy of it.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_merges_repeated_models_and_keeps_every_copy(pool: sqlx::SqlitePool) {
+    async fn it_should_merge_repeated_models_and_keep_every_copy(pool: sqlx::SqlitePool) {
         let data = archive_data(serde_json::json!({
             "railwayModels": [
                 model("a", "50049", "PASSENGER_CARS", &["UIC-Y"]),
@@ -2383,7 +2388,7 @@ mod roundtrip {
 
     /// Two products given the same code by mistake are both imported, and reported.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_keeps_different_models_with_the_same_code(pool: sqlx::SqlitePool) {
+    async fn it_should_keep_different_models_with_the_same_code(pool: sqlx::SqlitePool) {
         let coach = model("50049", "50049", "PASSENGER_CARS", &["UIC-Y"]);
         let van = model("50049-2", "50049", "FREIGHT_CARS", &["DUI 1909"]);
         let first = archive_data(serde_json::json!({ "railwayModels": [coach] }));
@@ -2413,7 +2418,7 @@ mod roundtrip {
 
     /// Two copies added on the same day, one of which is here under another id.
     #[sqlx::test(migrations = "./migrations")]
-    async fn import_adds_a_second_copy_of_the_same_day(pool: sqlx::SqlitePool) {
+    async fn it_should_add_a_second_copy_bought_the_same_day(pool: sqlx::SqlitePool) {
         let models = || serde_json::json!([model("a", "1", "LOCOMOTIVES", &["E 656"])]);
         let owned = |id: &str| {
             serde_json::json!({
@@ -2451,7 +2456,9 @@ mod roundtrip {
 
     /// Texts, pre-orders and the budget come back as they were, and no language is made up.
     #[sqlx::test(migrations = "./migrations")]
-    async fn roundtrip_preserves_languages_preorders_and_budget(pool: sqlx::SqlitePool) {
+    async fn it_should_preserve_languages_preorders_and_budget_on_roundtrip(
+        pool: sqlx::SqlitePool,
+    ) {
         import_data(
             &pool,
             archive_data(serde_json::json!({

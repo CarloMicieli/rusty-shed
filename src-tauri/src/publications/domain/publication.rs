@@ -144,6 +144,7 @@ pub struct PublicationView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     fn book(title: &str, authors: &[&str], isbn: Option<&str>) -> Result<Book, DomainError> {

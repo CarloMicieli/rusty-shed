@@ -60,16 +60,17 @@ pub enum ConnectionStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_new_connection_is_connected() {
+    fn it_should_be_connected_when_new() {
         let conn = GoogleConnection::new("user@example.com".to_string());
         assert!(conn.is_connected());
         assert_eq!(conn.email, "user@example.com");
     }
 
     #[test]
-    fn test_mark_expired() {
+    fn it_should_mark_a_connection_as_expired() {
         let mut conn = GoogleConnection::new("user@example.com".to_string());
         conn.mark_expired();
         assert!(!conn.is_connected());
@@ -77,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn test_disconnect() {
+    fn it_should_disconnect_a_connection() {
         let mut conn = GoogleConnection::new("user@example.com".to_string());
         conn.disconnect();
         assert!(!conn.is_connected());

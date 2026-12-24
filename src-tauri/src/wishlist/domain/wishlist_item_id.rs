@@ -61,6 +61,7 @@ impl Default for WishlistItemId {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
+    use pretty_assertions::assert_ne;
 
     #[test]
     fn it_should_try_from_str_success() {

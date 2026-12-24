@@ -48,6 +48,7 @@ impl DecoderPurchase {
 mod tests {
     use super::*;
     use crate::core::domain::currency::Currency;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     fn purchase(quantity: i64, unit_price: i64) -> DecoderPurchase {
@@ -67,7 +68,7 @@ mod tests {
     #[case(-1, 2_500, false)]
     #[case(3, 0, false)]
     #[case(2, i64::MAX, false)]
-    fn checks_quantity_and_price(
+    fn it_should_check_quantity_and_price(
         #[case] quantity: i64,
         #[case] unit_price: i64,
         #[case] valid: bool,
@@ -76,7 +77,7 @@ mod tests {
     }
 
     #[test]
-    fn total_counts_every_unit() {
+    fn it_should_count_every_unit_in_the_total() {
         let total = purchase(3, 2_500).total().expect("total");
         assert_eq!(total, MonetaryAmount::new(7_500, Currency::EUR));
     }

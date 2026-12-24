@@ -41,9 +41,10 @@ mod tests {
     use crate::wishlist::domain::MockWishlistRepository;
     use crate::wishlist::domain::wishlist::Wishlist;
     use crate::wishlist::domain::wishlist_id::WishlistId;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn get_wishlist_returns_none() {
+    async fn it_should_return_no_wishlist() {
         let mut mock = MockWishlistRepository::new();
         let id = WishlistId::default();
         let id_clone = id.clone();
@@ -60,7 +61,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_wishlist_returns_some() {
+    async fn it_should_return_the_wishlist() {
         let id = WishlistId::default();
         let id_for_mock = id.clone();
 

@@ -196,6 +196,7 @@ mod tests {
     };
     use crate::catalog::domain::scale::Scale;
     use crate::core::domain::metadata::Metadata;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     fn company_id(slug: &str) -> RailwayCompanyId {
@@ -256,7 +257,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fetches_the_model_by_slug_and_trimmed_product_code() {
+    async fn it_should_fetch_the_model_by_slug_and_trimmed_product_code() {
         let mut source = MockCatalogueSource::new();
         source
             .expect_fetch()
@@ -282,7 +283,10 @@ mod tests {
     #[case("trn:manufacturer:", "1")]
     #[case("trn:seller:acme", "1")]
     #[tokio::test]
-    async fn rejects_input_unfit_for_a_url(#[case] manufacturer: &str, #[case] code: &str) {
+    async fn it_should_reject_input_unfit_for_a_url(
+        #[case] manufacturer: &str,
+        #[case] code: &str,
+    ) {
         let source = MockCatalogueSource::new();
 
         let result = LookupCatalogueModel::fetch(&source, input(manufacturer, code)).await;
@@ -294,7 +298,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_a_different_model() {
+    async fn it_should_reject_a_different_model() {
         let mut source = MockCatalogueSource::new();
         source
             .expect_fetch()
@@ -310,7 +314,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn accepts_known_railway_companies() {
+    async fn it_should_accept_known_railway_companies() {
         let result = LookupCatalogueModel::check_railway_companies(
             &mut uow_knowing("ns"),
             &model("1", &["ns"]),
@@ -321,7 +325,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_unknown_railway_companies_by_name() {
+    async fn it_should_reject_unknown_railway_companies_by_name() {
         let result = LookupCatalogueModel::check_railway_companies(
             &mut uow_knowing("fs"),
             &model("1", &["ns"]),
@@ -337,7 +341,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_undeclared_railway_companies() {
+    async fn it_should_reject_undeclared_railway_companies() {
         let result =
             LookupCatalogueModel::check_railway_companies(&mut uow_knowing("ns"), &model("1", &[]))
                 .await;

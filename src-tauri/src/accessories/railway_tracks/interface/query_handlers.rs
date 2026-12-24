@@ -100,6 +100,7 @@ pub async fn get_railway_track_products(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -107,7 +108,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_railway_track_inventories_inner_returns_empty_list_when_no_rows(pool: SqlitePool) {
+    async fn it_should_return_an_empty_list_of_inventories_when_there_are_no_rows(
+        pool: SqlitePool,
+    ) {
         let state = app_state(pool);
 
         let result = get_railway_track_inventories_inner(&state)
@@ -121,7 +124,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn get_railway_track_inventories_inner_returns_summary_rows(pool: SqlitePool) {
+    async fn it_should_return_the_inventory_summary_rows(pool: SqlitePool) {
         let state = app_state(pool);
 
         let result = get_railway_track_inventories_inner(&state)
@@ -138,9 +141,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn get_railway_track_inventory_inner_returns_not_found_for_missing_inventory(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_not_found_for_a_missing_inventory(pool: SqlitePool) {
         let state = app_state(pool);
         let missing_id =
             TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-999999999999")
@@ -158,7 +159,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn get_railway_track_products_inner_returns_localized_products(pool: SqlitePool) {
+    async fn it_should_return_localized_track_products(pool: SqlitePool) {
         let state = app_state(pool);
 
         let result = get_railway_track_products_inner(&state, Language::English)

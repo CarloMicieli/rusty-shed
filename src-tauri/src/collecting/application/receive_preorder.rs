@@ -52,7 +52,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_marks_preorder_received() {
+    async fn it_should_mark_a_preorder_as_received() {
         let mut collection_repo = MockCollectionRepository::new();
         collection_repo
             .expect_receive_preorder()
@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_not_found_error_propagates() {
+    async fn it_should_propagate_a_not_found_error() {
         let mut collection_repo = MockCollectionRepository::new();
         collection_repo
             .expect_receive_preorder()
@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_infrastructure_error_propagates() {
+    async fn it_should_propagate_an_infrastructure_error() {
         let mut collection_repo = MockCollectionRepository::new();
         collection_repo
             .expect_receive_preorder()

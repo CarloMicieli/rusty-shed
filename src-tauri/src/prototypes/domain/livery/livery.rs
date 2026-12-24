@@ -105,6 +105,7 @@ impl LiveryView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     fn livery(name: &str) -> Result<Livery, DomainError> {
         Livery::create(
@@ -114,7 +115,7 @@ mod tests {
     }
 
     #[test]
-    fn code_and_identifier_come_from_the_name() {
+    fn it_should_derive_code_and_identifier_from_the_name() {
         let livery = livery(" Castano / Isabella ").expect("valid");
         assert_eq!(livery.code, "castano-isabella");
         assert_eq!(livery.id.as_ref(), "trn:livery:fs-castano-isabella");
@@ -122,13 +123,13 @@ mod tests {
     }
 
     #[test]
-    fn a_livery_needs_a_name() {
+    fn it_should_require_a_livery_name() {
         assert!(livery("  ").is_err());
         assert!(livery("/").is_err());
     }
 
     #[test]
-    fn spelling_does_not_matter() {
+    fn it_should_ignore_spelling_differences() {
         let livery = livery("Castano / Isabella").expect("valid");
         for text in ["castano/isabella", "castano isabella", "CASTANO-ISABELLA"] {
             assert!(livery.is_called(text), "{text}");

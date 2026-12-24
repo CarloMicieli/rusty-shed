@@ -66,27 +66,28 @@ impl Default for MaintenanceCardId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn validate_accepts_valid_trn() {
+    fn it_should_accept_a_valid_trn() {
         let id = MaintenanceCardId::from_uuid(&Uuid::new_v4());
         assert!(validate_maintenance_card_id(id.as_ref(), &()).is_ok());
     }
 
     #[test]
-    fn validate_rejects_empty_string() {
+    fn it_should_reject_an_empty_string() {
         let err = validate_maintenance_card_id("", &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_maintenance_card_id");
     }
 
     #[test]
-    fn validate_rejects_wrong_prefix() {
+    fn it_should_reject_a_wrong_prefix() {
         let err = validate_maintenance_card_id("trn:other:some-id", &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_maintenance_card_id");
     }
 
     #[test]
-    fn validate_rejects_plain_string() {
+    fn it_should_reject_a_plain_string() {
         let err = validate_maintenance_card_id("not-a-trn", &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_maintenance_card_id");
     }

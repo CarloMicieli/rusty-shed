@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_creates_railway_model_on_success_path() {
+    async fn it_should_create_a_railway_model_on_the_success_path() {
         let mut mock = MockRailwayModelRepository::new();
         mock.expect_save().times(1).returning(|_| Ok(()));
 

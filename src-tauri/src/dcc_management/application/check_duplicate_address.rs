@@ -39,6 +39,7 @@ mod tests {
     use crate::dcc_management::application::CheckDuplicateAddressResult;
     use crate::dcc_management::application::testing::FakeUow;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     #[tokio::test]

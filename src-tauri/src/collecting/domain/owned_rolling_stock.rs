@@ -69,6 +69,7 @@ mod tests {
     use crate::collecting::domain::owned_rolling_stock_id::OwnedRollingStockId;
     use crate::core::domain::identifiers::Identifier;
     use crate::dcc_management::domain::{Decoder, DecoderId, DecoderType, DigitalProtocol};
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     #[test]

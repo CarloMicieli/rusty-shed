@@ -54,7 +54,7 @@ mod tests {
     use crate::catalog::domain::railway_model::MockRailwayModelRepository;
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let mut mock = MockRailwayModelRepository::new();
         mock.expect_find_by_id().times(1).returning(|_, _| Ok(None));
         mock.expect_save().times(0);

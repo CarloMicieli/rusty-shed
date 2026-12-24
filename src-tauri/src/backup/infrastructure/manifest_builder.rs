@@ -1716,34 +1716,35 @@ pub async fn build_manifest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
     use sqlx::SqlitePool;
 
     // ─── strip_null_fields ────────────────────────────────────────────────────
 
     #[test]
-    fn test_strip_null_fields_removes_null_values() {
+    fn it_should_strip_null_fields() {
         let input = json!({ "a": "hello", "b": null, "c": 42 });
         let result = strip_null_fields(input);
         assert_eq!(result, json!({ "a": "hello", "c": 42 }));
     }
 
     #[test]
-    fn test_strip_null_fields_nested_object() {
+    fn it_should_strip_null_fields_of_nested_objects() {
         let input = json!({ "outer": { "keep": "yes", "drop": null } });
         let result = strip_null_fields(input);
         assert_eq!(result, json!({ "outer": { "keep": "yes" } }));
     }
 
     #[test]
-    fn test_strip_null_fields_array_items_processed() {
+    fn it_should_strip_null_fields_of_array_items() {
         let input = json!([{ "x": 1, "y": null }, { "x": 2, "y": null }]);
         let result = strip_null_fields(input);
         assert_eq!(result, json!([{ "x": 1 }, { "x": 2 }]));
     }
 
     #[test]
-    fn test_strip_null_fields_preserves_non_object_scalars() {
+    fn it_should_preserve_non_object_scalars_when_stripping_nulls() {
         let input = json!("hello");
         let result = strip_null_fields(input);
         assert_eq!(result, json!("hello"));
@@ -1756,13 +1757,13 @@ mod tests {
     // ─── enum_value ───────────────────────────────────────────────────────────
 
     #[test]
-    fn test_enum_value_known_input() {
+    fn it_should_convert_a_known_enum_value() {
         let result = enum_value(Some("ACTIVE".to_string()), db_manufacturer_status_to_schema);
         assert_eq!(result, Value::String("ACTIVE".to_string()));
     }
 
     #[test]
-    fn test_enum_value_unknown_input_returns_null() {
+    fn it_should_return_null_for_an_unknown_enum_value() {
         let result = enum_value(
             Some("UNKNOWN".to_string()),
             db_manufacturer_status_to_schema,
@@ -1771,7 +1772,7 @@ mod tests {
     }
 
     #[test]
-    fn test_enum_value_none_returns_null() {
+    fn it_should_return_null_for_a_missing_enum_value() {
         let result = enum_value(None, db_manufacturer_status_to_schema);
         assert_eq!(result, Value::Null);
     }
@@ -1779,7 +1780,7 @@ mod tests {
     // ─── db_category_to_schema ────────────────────────────────────────────────
 
     #[test]
-    fn test_db_category_to_schema_all_variants() {
+    fn it_should_convert_every_category_to_the_schema() {
         assert_eq!(db_category_to_schema("LOCOMOTIVES"), "LOCOMOTIVES");
         assert_eq!(db_category_to_schema("PASSENGER_CARS"), "PASSENGER_CARS");
         assert_eq!(db_category_to_schema("FREIGHT_CARS"), "FREIGHT_CARS");
@@ -1796,7 +1797,7 @@ mod tests {
     // ─── db_power_method_to_schema ────────────────────────────────────────────
 
     #[test]
-    fn test_db_power_method_to_schema_all_variants() {
+    fn it_should_convert_every_power_method_to_the_schema() {
         assert_eq!(db_power_method_to_schema("AC"), "AC");
         assert_eq!(db_power_method_to_schema("TRIX_EXPRESS"), "TRIX_EXPRESS");
         assert_eq!(db_power_method_to_schema("DC"), "DC");
@@ -1806,7 +1807,7 @@ mod tests {
     // ─── db_seller_type_to_schema ─────────────────────────────────────────────
 
     #[test]
-    fn test_db_seller_type_to_schema_all_variants() {
+    fn it_should_convert_every_seller_type_to_the_schema() {
         assert_eq!(db_seller_type_to_schema("SHOP"), Some("SHOP"));
         assert_eq!(db_seller_type_to_schema("PRIVATE"), Some("PRIVATE"));
         assert_eq!(db_seller_type_to_schema("MARKETPLACE"), Some("MARKETPLACE"));
@@ -1817,7 +1818,7 @@ mod tests {
     // ─── db_maintenance_type_to_schema ───────────────────────────────────────
 
     #[test]
-    fn test_db_maintenance_type_to_schema_all_variants() {
+    fn it_should_convert_every_maintenance_type_to_the_schema() {
         assert_eq!(
             db_maintenance_type_to_schema("WHEEL_CLEANING"),
             Some("cleaning")
@@ -1886,7 +1887,7 @@ mod tests {
     // ─── db_model_condition_to_schema ─────────────────────────────────────────
 
     #[test]
-    fn test_db_model_condition_to_schema_all_variants() {
+    fn it_should_convert_every_model_condition_to_the_schema() {
         assert_eq!(db_model_condition_to_schema("MINT"), Some("MINT"));
         assert_eq!(db_model_condition_to_schema("NEAR_MINT"), Some("NEAR_MINT"));
         assert_eq!(db_model_condition_to_schema("EXCELLENT"), Some("EXCELLENT"));
@@ -1901,7 +1902,7 @@ mod tests {
     // ─── db_purchase_condition_to_schema ──────────────────────────────────────
 
     #[test]
-    fn test_db_purchase_condition_to_schema_all_variants() {
+    fn it_should_convert_every_purchase_condition_to_the_schema() {
         assert_eq!(db_purchase_condition_to_schema("NEW"), Some("NEW"));
         assert_eq!(
             db_purchase_condition_to_schema("PRE_OWNED"),
@@ -1912,7 +1913,7 @@ mod tests {
     }
 
     #[test]
-    fn test_db_availability_status_to_schema_all_variants() {
+    fn it_should_convert_every_availability_status_to_the_schema() {
         assert_eq!(
             db_availability_status_to_schema("AVAILABLE"),
             Some("AVAILABLE")
@@ -1933,7 +1934,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_track_inventory_if_needed_returns_early_when_disabled(pool: SqlitePool) {
+    async fn it_should_not_export_track_inventory_when_disabled(pool: SqlitePool) {
         let mut data = json!({});
 
         export_track_inventory_if_needed(&mut data, &pool, Path::new("unused"), false)
@@ -1946,9 +1947,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_track_inventory_if_needed_exports_and_merges_seller_references(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_export_track_inventory_and_merge_seller_references(pool: SqlitePool) {
         sqlx::query("INSERT INTO manufacturers (id, name, status) VALUES (?, ?, ?)")
             .bind("manufacturer-1")
             .bind("Manufacturer")
@@ -2095,7 +2094,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_wishlists_if_needed_returns_early_when_disabled(pool: SqlitePool) {
+    async fn it_should_not_export_wishlists_when_disabled(pool: SqlitePool) {
         let mut data = json!({});
 
         export_wishlists_if_needed(&mut data, &pool, false)
@@ -2106,7 +2105,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_wishlists_if_needed_exports_wishlists_and_items(pool: SqlitePool) {
+    async fn it_should_export_wishlists_and_their_items(pool: SqlitePool) {
         sqlx::query("INSERT INTO manufacturers (id, name, status) VALUES (?, ?, ?)")
             .bind("manufacturer-1")
             .bind("Manufacturer")
@@ -2186,7 +2185,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_dcc_roster_if_needed_returns_early_when_disabled(pool: SqlitePool) {
+    async fn it_should_not_export_the_dcc_roster_when_disabled(pool: SqlitePool) {
         let mut data = json!({});
 
         export_dcc_roster_if_needed(&mut data, &pool, false)
@@ -2198,9 +2197,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn export_dcc_roster_if_needed_exports_decoders_and_digital_rolling_stocks(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_export_decoders_and_digital_rolling_stocks(pool: SqlitePool) {
         sqlx::query("INSERT INTO manufacturers (id, name, status) VALUES (?, ?, ?)")
             .bind("manufacturer-1")
             .bind("Manufacturer")
@@ -2329,7 +2326,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_export_inclusions_promotes_dependency_flags() {
+    fn it_should_promote_dependency_flags() {
         let selection = ExportEntitySelection {
             include_railway_models: false,
             include_collection_items: false,
@@ -2358,7 +2355,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn build_manifest_exports_empty_sections_for_selected_entities(pool: SqlitePool) {
+    async fn it_should_build_empty_sections_for_selected_entities(pool: SqlitePool) {
         let selection = ExportEntitySelection {
             include_railway_models: true,
             include_collection_items: true,

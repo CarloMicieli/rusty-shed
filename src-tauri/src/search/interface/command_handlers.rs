@@ -72,6 +72,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::search::domain::global_search_result::{GlobalSearchResult, SearchSource};
     use crate::search::domain::repository::MockGlobalSearchRepository;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::sync::Arc;
 
@@ -87,7 +88,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn global_search_inner_short_query_returns_validation_error() {
+    async fn it_should_return_a_validation_error_for_a_short_query() {
         let state = AppState::for_test(
             SqlitePool::connect(":memory:")
                 .await
@@ -103,7 +104,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn global_search_inner_maps_wishlist_result_view() {
+    async fn it_should_map_the_wishlist_result_view() {
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search().times(1).returning(|_, _| {
             Ok(vec![GlobalSearchResult {

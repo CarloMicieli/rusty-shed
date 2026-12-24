@@ -91,9 +91,10 @@ impl From<CatalogueText> for LocalizedText {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn text_prefers_the_requested_language() {
+    fn it_should_prefer_the_text_in_the_requested_language() {
         let text = CatalogueText::new(Some("Car"), Some("Carrozza")).expect("text");
 
         assert_eq!(text.in_language(Language::Italian), "Carrozza");
@@ -102,14 +103,14 @@ mod tests {
     }
 
     #[test]
-    fn text_falls_back_to_the_available_language() {
+    fn it_should_fall_back_to_the_available_language() {
         let text = CatalogueText::new(None, Some("Set di \n due  carrozze\n")).expect("text");
 
         assert_eq!(text.in_language(Language::French), "Set di due carrozze");
     }
 
     #[test]
-    fn blank_text_is_none() {
+    fn it_should_treat_blank_text_as_none() {
         assert_eq!(CatalogueText::new(Some(" \n"), None), None);
     }
 }

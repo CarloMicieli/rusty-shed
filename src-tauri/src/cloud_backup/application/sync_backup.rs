@@ -297,9 +297,10 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_calculate_checksum() {
+    fn it_should_calculate_a_checksum() {
         let data = b"hello world";
         let checksum = calculate_checksum(data);
         assert_eq!(
@@ -311,7 +312,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_bytes() {
+    fn it_should_format_bytes() {
         assert_eq!(format_bytes(0), "0 B");
         assert_eq!(format_bytes(500), "500.0 B");
         assert_eq!(format_bytes(1024), "1.0 KB");
@@ -320,14 +321,14 @@ mod tests {
     }
 
     #[test]
-    fn test_compress_database() {
+    fn it_should_compress_the_database() {
         let data = b"test data for compression";
         let compressed = compress_database(data).unwrap();
         assert!(!compressed.is_empty());
     }
 
     #[test]
-    fn test_sync_stage_display() {
+    fn it_should_display_the_sync_stage() {
         assert_eq!(SyncStage::Compressing.to_string(), "compressing");
         assert_eq!(SyncStage::Uploading.to_string(), "uploading");
         assert_eq!(SyncStage::Finalizing.to_string(), "finalizing");

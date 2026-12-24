@@ -1,4 +1,5 @@
-/// Disk space checker utility
+//! Disk space checker utility
+
 use std::path::Path;
 
 use crate::backup::domain::ExportError;
@@ -95,7 +96,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_validate_disk_space_sufficient() {
+    fn it_should_accept_sufficient_disk_space() {
         // This test will pass on any system with more than 200MB free space
         if let Ok(available) = check_available_space(Path::new("/tmp"))
             && available > 200 * 1024 * 1024

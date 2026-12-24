@@ -39,6 +39,7 @@ pub fn validate_digital_protocol(value: &str, _ctx: &()) -> garde::Result {
 #[cfg(test)]
 mod tests {
     use super::DigitalProtocol;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use std::str::FromStr;
 
@@ -51,7 +52,7 @@ mod tests {
     #[case(DigitalProtocol::Selectrix, "SELECTRIX")]
     #[case(DigitalProtocol::Motorola, "MOTOROLA")]
     #[case(DigitalProtocol::Fmz, "FMZ")]
-    fn display_and_parse(#[case] proto: DigitalProtocol, #[case] expected: &str) {
+    fn it_should_display_and_parse(#[case] proto: DigitalProtocol, #[case] expected: &str) {
         // Display -> canonical SCREAMING_SNAKE_CASE
         assert_eq!(proto.to_string(), expected);
 
@@ -86,13 +87,13 @@ mod tests {
         #[rstest]
         #[case("DCC")]
         #[case("MFX")]
-        fn validate_digital_protocol_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_digital_protocol(#[case] s: &str) {
             assert!(validate_digital_protocol(s, &()).is_ok());
             assert!(validate_digital_protocol(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_digital_protocol_rejects_invalid() {
+        fn it_should_reject_an_invalid_digital_protocol() {
             let err = validate_digital_protocol("NOPE", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_digital_protocol"));
         }

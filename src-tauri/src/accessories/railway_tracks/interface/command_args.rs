@@ -338,9 +338,10 @@ mod tests {
     use crate::core::domain::monetary_amount::MonetaryAmount;
     use crate::sellers::domain::seller_id::SellerId;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn new_track_inventory_args_to_input() {
+    fn it_should_convert_new_track_inventory_args_to_input() {
         let args = NewTrackInventoryArgs {
             name: "My Inventory".to_string(),
             description: Some("desc".to_string()),
@@ -353,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn add_purchase_args_to_input() {
+    fn it_should_convert_add_purchase_args_to_input() {
         let args = AddTrackPurchaseArgs {
             id: TrackInventoryId::default(),
             track_id: TrackId::try_from("trn:track:acme:p-100").unwrap(),
@@ -369,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn rename_args_to_input() {
+    fn it_should_convert_rename_args_to_input() {
         let args = RenameTrackInventoryArgs {
             id: TrackInventoryId::default(),
             new_name: "New name".to_string(),
@@ -381,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn set_quantity_args_to_input() {
+    fn it_should_convert_set_quantity_args_to_input() {
         let args = SetTrackItemQuantityArgs {
             inventory_id: TrackInventoryId::default(),
             track_id: TrackId::try_from("trn:track:acme:p-300").unwrap(),

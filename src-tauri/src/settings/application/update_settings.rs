@@ -85,16 +85,17 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::PowerMethod;
     use crate::core::domain::Language;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_update_settings_input_default() {
+    fn it_should_provide_a_default_update_input() {
         let input = UpdateSettingsInput::default();
         assert!(input.currency.is_none());
         assert!(input.language.is_none());
     }
 
     #[test]
-    fn test_apply_settings_update_updates_multiple_fields() {
+    fn it_should_update_multiple_fields() {
         let current = UserSettings::default();
         let input = UpdateSettingsInput {
             currency: Some("USD".to_string()),
@@ -119,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn test_apply_settings_update_rejects_invalid_catalogue_url() {
+    fn it_should_reject_an_invalid_catalogue_url() {
         let input = UpdateSettingsInput {
             catalogue_base_url: Some("not a url".to_string()),
             ..UpdateSettingsInput::default()
@@ -131,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn test_apply_settings_update_rejects_invalid_currency_before_save() {
+    fn it_should_reject_an_invalid_currency_before_save() {
         let current = UserSettings::default();
         let input = UpdateSettingsInput {
             currency: Some(String::new()),
@@ -143,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn test_apply_settings_update_rejects_invalid_favourite_scale() {
+    fn it_should_reject_an_invalid_favourite_scale() {
         let current = UserSettings::default();
         let input = UpdateSettingsInput {
             favourite_scale: Some("x".repeat(21)),
@@ -155,7 +156,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_settings_with_port_propagates_load_failure() {
+    async fn it_should_propagate_a_load_failure() {
         // Compile-time port stub for testing
         struct FailingPort;
 
@@ -177,7 +178,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_settings_with_port_propagates_save_failure() {
+    async fn it_should_propagate_a_save_failure() {
         // Compile-time port stub for testing
         struct SaveFailingPort;
 
@@ -199,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn test_update_settings_with_io_no_input_preserves_existing_values() {
+    fn it_should_preserve_existing_values_without_input() {
         let existing = UserSettings {
             currency: "CHF".to_string(),
             language: Language::Italian,

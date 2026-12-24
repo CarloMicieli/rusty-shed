@@ -166,6 +166,7 @@ mod tests {
     use crate::core::domain::currency::Currency;
     use crate::core::domain::identifiers::Identifier;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_purchased_id_and_seller_accessor() {

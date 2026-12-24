@@ -27,6 +27,7 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::FormationElementView;
+    use pretty_assertions::assert_eq;
 
     fn make_element_view(id: &str, owned_rolling_stock_id: Option<String>) -> FormationElementView {
         FormationElementView {
@@ -49,7 +50,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_assigns_stock_and_returns_view() {
+    async fn it_should_assign_the_stock_and_return_the_view() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_assign_rolling_stock_to_element()
             .times(1)
@@ -72,7 +73,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_error_propagates() {
+    async fn it_should_propagate_a_repository_error() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_assign_rolling_stock_to_element()
             .times(1)

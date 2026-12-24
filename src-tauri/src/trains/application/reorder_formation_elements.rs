@@ -93,7 +93,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn unknown_element_id_is_rejected() {
+    async fn it_should_reject_an_unknown_element_id() {
         let formation = make_formation("f-1", &["el-1", "el-2"]);
         let mut repo = MockTrainsRepository::new();
         repo.expect_find_formation_by_id()
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn count_mismatch_is_rejected() {
+    async fn it_should_reject_a_count_mismatch() {
         let formation = make_formation("f-1", &["el-1", "el-2"]);
         let mut repo = MockTrainsRepository::new();
         repo.expect_find_formation_by_id()
@@ -139,7 +139,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn valid_reorder_returns_detail() {
+    async fn it_should_return_the_detail_after_a_valid_reorder() {
         let formation = make_formation("f-1", &["el-1", "el-2"]);
         let detail = make_detail("f-1");
 

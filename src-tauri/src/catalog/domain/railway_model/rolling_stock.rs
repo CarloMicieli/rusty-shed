@@ -314,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn values_come_from_the_prototype() {
+    fn it_should_take_values_from_the_prototype() {
         let coach = coach();
         assert_eq!(coach.category(), RollingStockCategory::PassengerCar);
         assert_eq!(coach.rolling_stock_type(), Some(OPEN_COACH));
@@ -322,7 +322,7 @@ mod tests {
     }
 
     #[test]
-    fn only_what_differs_from_the_prototype_is_an_override() {
+    fn it_should_override_only_what_differs_from_the_prototype() {
         let mut coach = coach();
         coach
             .set_overrides(RollingStockOverrides {
@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn service_level_of_the_prototype_does_not_apply_to_another_type() {
+    fn it_should_not_apply_the_prototype_service_level_to_another_type() {
         let mut coach = coach();
         let mut overrides = RollingStockOverrides {
             rolling_stock_type: Some(DINING_CAR),
@@ -362,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn overrides_must_be_valid_for_the_category() {
+    fn it_should_require_overrides_valid_for_the_category() {
         let trailer = RollingStockType::Railcar(RailcarType::TrailerCar);
         let gondola = RollingStockType::FreightCar(FreightCarType::Gondola);
         for value in [trailer, gondola, OPEN_COACH] {
@@ -380,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn livery_must_belong_to_the_same_company() {
+    fn it_should_require_the_livery_to_belong_to_the_same_company() {
         let mut locomotive = locomotive();
         locomotive
             .set_livery(Some(&livery("fs")))
@@ -395,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn changing_prototype_drops_the_overrides_and_keeps_the_livery_of_the_company() {
+    fn it_should_drop_overrides_and_keep_the_livery_on_prototype_change() {
         let mut coach = coach();
         coach.set_livery(Some(&livery("fs"))).expect("same company");
         coach
@@ -418,7 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn decoder_and_dummy_make_sense_only_with_a_motor() {
+    fn it_should_allow_decoder_and_dummy_only_with_a_motor() {
         let patch = RollingStockSpecPatch {
             control: Some(Control::DccSound),
             dcc_interface: Some(DccInterface::Plux22),
@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn specifications_replace_the_current_ones_and_keep_the_dummy_flag() {
+    fn it_should_replace_specifications_and_keep_the_dummy_flag() {
         let mut locomotive = locomotive();
         locomotive.is_dummy = true;
         locomotive.apply_specifications(RollingStockSpecPatch {
@@ -460,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn dcc_patch_leaves_the_other_fields() {
+    fn it_should_leave_other_fields_alone_on_a_dcc_patch() {
         let mut locomotive = locomotive();
         locomotive.road_number = Some("1".to_string());
         locomotive.apply_dcc(RollingStockDccPatch {

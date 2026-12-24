@@ -66,6 +66,7 @@ pub async fn create_archive(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::io::Read;
     use zip::ZipArchive;
@@ -75,7 +76,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_archive_manifest_only() {
+    async fn it_should_create_an_archive_with_only_the_manifest() {
         let dir = tempfile::tempdir().expect("tempdir");
         let manifest = make_selection();
 
@@ -88,7 +89,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_created_zip_contains_manifest_json() {
+    async fn it_should_include_manifest_json_in_the_zip() {
         let dir = tempfile::tempdir().expect("tempdir");
         let manifest = json!({ "version": "2.0" });
 
@@ -103,7 +104,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_manifest_json_content_is_correct() {
+    async fn it_should_write_the_correct_manifest_content() {
         let dir = tempfile::tempdir().expect("tempdir");
         let manifest = json!({ "version": "2.0", "source": "rusty-shed" });
 
@@ -122,7 +123,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_archive_with_media_file() {
+    async fn it_should_create_an_archive_with_a_media_file() {
         let dir = tempfile::tempdir().expect("tempdir");
         let manifest = json!({ "data": {} });
 
@@ -141,7 +142,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_created_archive_path_matches_requested_filename() {
+    async fn it_should_create_the_archive_with_the_requested_filename() {
         let dir = tempfile::tempdir().expect("tempdir");
         let manifest = json!({});
         let filename = "rusty-shed-2026-03-15.zip";

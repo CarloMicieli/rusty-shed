@@ -309,6 +309,7 @@ fn parse_delivery_date(value: &str) -> Result<DeliveryDate, CatalogueLookupError
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use rust_decimal_macros::dec;
     use serde_json::{Value, json};
@@ -340,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn converts_a_fully_described_locomotive() {
+    fn it_should_convert_a_fully_described_locomotive() {
         let mut value = response(
             "LOCOMOTIVES",
             json!({
@@ -422,7 +423,7 @@ mod tests {
     )]
     #[case("TRAIN_SETS", None)]
     #[case("STARTER_SETS", None)]
-    fn without_a_type_the_category_follows_from_the_model(
+    fn it_should_derive_the_category_from_the_model_without_a_type(
         #[case] category: &str,
         #[case] expected: Option<RollingStockCategory>,
     ) {
@@ -442,7 +443,7 @@ mod tests {
     #[case("5a serie", Some("5a serie"), "", Some("5a serie"))]
     #[case("5a serie", None, "", Some("5a serie"))]
     #[case("~", Some("~"), "", None)]
-    fn tells_the_class_and_the_series_apart(
+    fn it_should_tell_the_class_and_the_series_apart(
         #[case] code: &str,
         #[case] series: Option<&str>,
         #[case] expected_class: &str,
@@ -459,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn the_type_wins_over_the_category_of_the_model() {
+    fn it_should_prefer_the_type_over_the_model_category() {
         let model = convert(response("TRAIN_SETS", json!({ "emuType": "TRAILER_CAR" })))
             .expect("model should be valid");
 
@@ -470,7 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_coupling_flags_without_a_socket() {
+    fn it_should_keep_coupling_flags_without_a_socket() {
         let model = convert(response(
             "PASSENGER_CARS",
             json!({ "technicalCouplingCloseCouplers": "YES" }),
@@ -495,7 +496,7 @@ mod tests {
     #[case("description", json!({}))]
     #[case("deliveryDate", json!("soon"))]
     #[case("manufacturerId", json!("trn:manufacturer:roco"))]
-    fn rejects_invalid_values(#[case] field: &str, #[case] value: Value) {
+    fn it_should_reject_invalid_values(#[case] field: &str, #[case] value: Value) {
         let mut response = response("LOCOMOTIVES", json!({}));
         response["railwayModel"][field] = value;
 
@@ -512,7 +513,10 @@ mod tests {
     #[case("2024-05-31", "2024/05")]
     #[case("2024/q1", "2024/Q1")]
     #[case("Q3 2024", "2024/Q3")]
-    fn reads_the_delivery_dates_of_the_catalogue(#[case] value: &str, #[case] expected: &str) {
+    fn it_should_read_the_delivery_dates_of_the_catalogue(
+        #[case] value: &str,
+        #[case] expected: &str,
+    ) {
         let date = parse_delivery_date(value).expect("date should be valid");
 
         assert_eq!(date.to_string(), expected);

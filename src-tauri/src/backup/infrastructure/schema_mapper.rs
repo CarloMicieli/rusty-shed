@@ -167,9 +167,10 @@ pub(crate) fn schema_maintenance_type_to_db(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_schema_category_to_db() {
+    fn it_should_convert_a_schema_category_to_db() {
         assert_eq!(schema_category_to_db("LOCOMOTIVES").unwrap(), "LOCOMOTIVES");
         assert_eq!(schema_category_to_db("locomotive").unwrap(), "LOCOMOTIVES");
         assert_eq!(schema_category_to_db("freightCar").unwrap(), "FREIGHT_CARS");
@@ -187,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn test_schema_power_method_to_db() {
+    fn it_should_convert_a_schema_power_method_to_db() {
         assert_eq!(schema_power_method_to_db("AC").unwrap(), "AC");
         assert_eq!(schema_power_method_to_db("ac").unwrap(), "AC");
         assert_eq!(schema_power_method_to_db("dc").unwrap(), "DC");
@@ -199,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn test_schema_seller_type_to_db() {
+    fn it_should_convert_a_schema_seller_type_to_db() {
         assert_eq!(schema_seller_type_to_db("SHOP").unwrap(), "SHOP");
         assert_eq!(schema_seller_type_to_db("shop").unwrap(), "SHOP");
         assert_eq!(schema_seller_type_to_db("private").unwrap(), "PRIVATE");
@@ -215,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn test_schema_status_mappings() {
+    fn it_should_map_schema_statuses() {
         assert_eq!(schema_manufacturer_status_to_db(None).unwrap(), "ACTIVE");
         assert_eq!(
             schema_manufacturer_status_to_db(Some("outOfBusiness")).unwrap(),
@@ -232,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn test_schema_condition_mappings() {
+    fn it_should_map_schema_conditions() {
         assert_eq!(
             schema_purchase_condition_to_db(Some("used")).unwrap(),
             Some("PRE_OWNED")
@@ -248,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn test_schema_purchase_type_mapping() {
+    fn it_should_map_the_schema_purchase_type() {
         assert_eq!(
             schema_purchase_type_to_db("purchased").unwrap(),
             "PURCHASED"

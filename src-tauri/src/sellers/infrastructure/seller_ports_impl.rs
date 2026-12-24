@@ -242,13 +242,14 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     #[sqlx::test(
         migrations = "./migrations",
         fixtures("../../../fixtures/test_seller.sql")
     )]
-    async fn sqlite_deletion_port_rejects_seeded_seller(pool: SqlitePool) {
+    async fn it_should_reject_deleting_a_seeded_seller(pool: SqlitePool) {
         let mut conn = pool.acquire().await.expect("Failed to acquire connection");
         let mut port = SqliteSellerDeletionPort::new(&mut conn);
 
@@ -269,7 +270,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_seller.sql")
     )]
-    async fn sqlite_deletion_port_rejects_nonexistent_seller(pool: SqlitePool) {
+    async fn it_should_reject_deleting_a_nonexistent_seller(pool: SqlitePool) {
         let mut conn = pool.acquire().await.expect("Failed to acquire connection");
         let mut port = SqliteSellerDeletionPort::new(&mut conn);
 
@@ -289,7 +290,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_seller.sql")
     )]
-    async fn sqlite_merge_port_rejects_same_id(pool: SqlitePool) {
+    async fn it_should_reject_merging_the_same_id(pool: SqlitePool) {
         let mut conn = pool.acquire().await.expect("Failed to acquire connection");
         let mut port = SqliteSellerMergePort::new(&mut conn);
 
@@ -306,7 +307,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sqlite_merge_port_relinks_every_kind_of_purchase(pool: SqlitePool) {
+    async fn it_should_relink_every_kind_of_purchase_on_merge(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
@@ -378,7 +379,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn tracked_prices_keep_a_seller_and_follow_a_merge(pool: SqlitePool) {
+    async fn it_should_keep_a_seller_on_tracked_prices_and_follow_a_merge(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",

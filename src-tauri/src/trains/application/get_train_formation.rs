@@ -24,6 +24,7 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::{FormationElementView, TrainFormationDetail};
+    use pretty_assertions::assert_eq;
 
     fn make_detail() -> TrainFormationDetail {
         TrainFormationDetail {
@@ -56,7 +57,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_formation_detail() {
+    async fn it_should_return_the_formation_detail() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_formation_detail()
             .times(1)
@@ -71,7 +72,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn not_found_propagates() {
+    async fn it_should_propagate_not_found() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_formation_detail()
             .times(1)

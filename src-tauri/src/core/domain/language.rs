@@ -59,14 +59,15 @@ impl std::str::FromStr for Language {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_language_default() {
+    fn it_should_have_a_default_language() {
         assert_eq!(Language::default(), Language::English);
     }
 
     #[test]
-    fn test_language_from_str_valid() {
+    fn it_should_parse_a_valid_language() {
         assert_eq!(Language::try_from("en").unwrap(), Language::English);
         assert_eq!(Language::try_from("it").unwrap(), Language::Italian);
         assert_eq!(Language::try_from("de").unwrap(), Language::German);
@@ -74,14 +75,14 @@ mod tests {
     }
 
     #[test]
-    fn test_language_from_str_invalid() {
+    fn it_should_reject_an_invalid_language() {
         let result = Language::try_from("es");
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("unknown language code"));
     }
 
     #[test]
-    fn test_language_serialization() {
+    fn it_should_serialize_a_language() {
         let lang = Language::English;
         let json = serde_json::to_string(&lang).unwrap();
         assert_eq!(json, "\"en\"");
@@ -100,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn test_language_deserialization() {
+    fn it_should_deserialize_a_language() {
         let lang: Language = serde_json::from_str("\"en\"").unwrap();
         assert_eq!(lang, Language::English);
 

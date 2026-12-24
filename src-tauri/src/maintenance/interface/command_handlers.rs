@@ -298,7 +298,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn add_maintenance_event_invalid_card_id_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_card_id(pool: SqlitePool) {
         let state = app_state(pool);
         let args = AddMaintenanceArgs {
             maintenance_card_id: "not-a-maintenance-card-id".to_string(),
@@ -313,7 +313,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn add_maintenance_event_invalid_type_does_not_fail_validation(pool: SqlitePool) {
+    async fn it_should_not_fail_validation_for_an_invalid_event_type(pool: SqlitePool) {
         let state = app_state(pool);
         let args = AddMaintenanceArgs {
             maintenance_card_id: MaintenanceCardId::from_uuid(&Uuid::new_v4()).to_string(),

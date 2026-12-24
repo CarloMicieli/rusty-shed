@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_creates_new_railway_model_when_missing() {
+    async fn it_should_create_a_new_railway_model_when_missing() {
         let mut input = base_input();
         input.rolling_stocks = vec![rolling_stock("E 656", "1")];
         let mut uow = uow(None, |model| {
@@ -364,7 +364,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_updates_existing_railway_model_and_appends_rolling_stock() {
+    async fn it_should_update_an_existing_model_and_append_rolling_stock() {
         let mut input = base_input();
         input.rolling_stocks = vec![rolling_stock("E.656", "E.656.002")];
         let mut uow = uow(Some(existing_model()), |model| {
@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_fills_in_missing_languages_and_overwrites_nothing() {
+    async fn it_should_fill_in_missing_languages_and_overwrite_nothing() {
         let mut input = base_input();
         input
             .description
@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_skips_duplicate_rolling_stock_when_merging_existing_model() {
+    async fn it_should_skip_duplicate_rolling_stock_when_merging() {
         let mut input = base_input();
         input.rolling_stocks = vec![rolling_stock("e656", "E.656.001")];
         let mut uow = uow(Some(existing_model()), |model| {
@@ -415,7 +415,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_rejects_an_invalid_railway_company() {
+    async fn it_should_reject_an_invalid_railway_company() {
         let mut input = base_input();
         let mut invalid = rolling_stock("E.656", "1");
         if let PrototypeSelection::Described(description) = &mut invalid.prototype {

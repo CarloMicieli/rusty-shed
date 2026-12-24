@@ -103,6 +103,7 @@ fn has_series(prototype: &Prototype, series: Option<&str>) -> bool {
 mod tests {
     use super::*;
     use crate::core::domain::{Language, LocalizedText};
+    use pretty_assertions::assert_eq;
 
     fn prototypes() -> Vec<Prototype> {
         let mut first = Prototype::for_test("e646-1", RollingStockCategory::Locomotive, "E.646");
@@ -122,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn spelling_does_not_matter() {
+    fn it_should_ignore_spelling_differences() {
         for code in ["ALn 668", "Aln.668", "aln668"] {
             assert!(
                 found(RollingStockCategory::Railcar, code, None).is_some(),
@@ -134,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sub_series_is_found_by_code_label_and_ordinal() {
+    fn it_should_find_the_sub_series_by_code_label_and_ordinal() {
         for series in ["1", "prima SERIE", "1a serie", "1ª serie", "1st series"] {
             assert!(
                 found(RollingStockCategory::Locomotive, "E 646", Some(series)).is_some(),
@@ -149,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn the_class_is_found_in_the_road_number() {
+    fn it_should_find_the_class_in_the_road_number() {
         let mut prototypes = prototypes();
         for class in ["E.444", "E.444R"] {
             let category = RollingStockCategory::Locomotive;
@@ -170,12 +171,12 @@ mod tests {
     }
 
     #[test]
-    fn a_vehicle_of_another_category_is_found_as_well() {
+    fn it_should_find_a_vehicle_of_another_category() {
         assert!(found(RollingStockCategory::PassengerCar, "Le 680", None).is_some());
     }
 
     #[test]
-    fn sub_series_codes_do_not_depend_on_the_language() {
+    fn it_should_keep_sub_series_codes_language_independent() {
         assert_eq!(variant_code_of("2a serie"), "2");
         assert_eq!(variant_code_of("prototipo"), "PROTOTIPO");
         assert_eq!(variant_code_of("1800"), "1800");

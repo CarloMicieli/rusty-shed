@@ -275,10 +275,11 @@ fn normalize_maintenance_type(s: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
 
     #[test]
-    fn normalizes_manufacturer_status() {
+    fn it_should_normalize_the_manufacturer_status() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -290,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn normalizes_box_condition() {
+    fn it_should_normalize_the_box_condition() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -308,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn normalizes_maintenance_event_type_null_to_repair() {
+    fn it_should_normalize_a_null_maintenance_event_type_to_repair() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -326,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn normalizes_maintenance_event_type_missing_to_repair() {
+    fn it_should_normalize_a_missing_maintenance_event_type_to_repair() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -344,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn normalizes_maintenance_event_type_uppercase_to_canonical() {
+    fn it_should_normalize_an_uppercase_maintenance_event_type() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -362,7 +363,7 @@ mod tests {
     }
 
     #[test]
-    fn leaves_canonical_maintenance_event_type_unchanged() {
+    fn it_should_leave_a_canonical_maintenance_event_type_unchanged() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -380,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn leaves_canonical_values_unchanged() {
+    fn it_should_leave_canonical_values_unchanged() {
         let mut m = json!({
             "version": "2.0",
             "data": {
@@ -392,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn normalize_availability_status_maps_legacy_values() {
+    fn it_should_map_legacy_availability_status_values() {
         let cases = [
             ("available", Some("AVAILABLE")),
             ("announced", Some("ANNOUNCED")),

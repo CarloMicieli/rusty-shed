@@ -255,6 +255,7 @@ mod tests {
         RailwayModelRecord,
     };
     use crate::backup::infrastructure::InfrastructurePackageManipulation;
+    use pretty_assertions::assert_eq;
     use std::io::Write;
     use std::path::Path;
     use tempfile::{Builder, NamedTempFile};
@@ -382,7 +383,7 @@ mod tests {
     }
 
     #[test]
-    fn test_preview_error_display() {
+    fn it_should_display_a_preview_error() {
         let err = PreviewImportError::SchemaLoad("test error".to_string());
         assert_eq!(err.to_string(), "Failed to load schema: test error");
 
@@ -394,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn test_collect_referenced_images_filters_empty_and_deduplicates() {
+    fn it_should_filter_empty_and_duplicate_referenced_images() {
         let manifest = make_manifest(
             vec![Some("same.png"), Some(""), None, Some("same.png")],
             vec![Some("other.jpg"), Some("same.png"), None],
@@ -407,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn test_collect_referenced_images_includes_accessories() {
+    fn it_should_include_accessories_in_referenced_images() {
         let data = serde_json::json!({
             "trackProducts": [{
                 "trackId": "trn:track:acme:1", "manufacturerId": "m", "productCode": "1",
@@ -432,7 +433,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_missing_images_warns_for_missing_file() {
+    async fn it_should_warn_for_a_missing_image_file() {
         let archive = create_zip_archive(&[("manifest.json", b"{}")]);
         let manifest = make_manifest(vec![Some("missing.png")], vec![]);
 
@@ -447,7 +448,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_missing_images_accepts_images_folder_or_root_path() {
+    async fn it_should_accept_images_in_the_images_folder_or_at_the_root() {
         let archive = create_zip_archive(&[
             ("images/found-in-folder.jpg", b"image"),
             ("found-at-root.png", b"image"),
@@ -466,7 +467,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_missing_images_warns_for_invalid_extension() {
+    async fn it_should_warn_for_an_invalid_image_extension() {
         let archive = create_zip_archive(&[("images/photo.gif", b"gif")]);
         let manifest = make_manifest(vec![Some("photo.gif")], vec![]);
 
@@ -481,7 +482,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_missing_images_maps_archive_listing_error() {
+    async fn it_should_map_an_archive_listing_error() {
         let manifest = make_manifest(vec![Some("photo.png")], vec![]);
         let invalid_path = std::path::PathBuf::from("/tmp/not-an-archive.txt");
 
@@ -497,7 +498,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_execute_returns_schema_validation_error_without_repository_call() {
+    async fn it_should_return_a_schema_validation_error_without_calling_the_repository() {
         let repo = Arc::new(FakeImportRepository {
             duplicates: empty_duplicates(),
             fail_duplicates: true,
@@ -516,7 +517,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_execute_with_valid_manifest_returns_counts() {
+    async fn it_should_return_counts_for_a_valid_manifest() {
         let one_known_two_new = DuplicateCheckResult {
             duplicate_ids: vec!["known".to_string()],
             new_ids: vec!["new-1".to_string(), "new-2".to_string()],

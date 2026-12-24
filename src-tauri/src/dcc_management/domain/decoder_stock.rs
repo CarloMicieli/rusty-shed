@@ -77,6 +77,7 @@ impl DecoderSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     fn decoder(code: &str) -> DecoderId {
@@ -99,7 +100,7 @@ mod tests {
     #[case::out_of_stock(Some(Control::DccReady), Some(DccInterface::Plux22), 0, None)]
     #[case::fitted(Some(Control::DccFitted), Some(DccInterface::Nem652), 0, Some(false))]
     #[case::sound(Some(Control::DccSound), None, 5, Some(false))]
-    fn installs_in_an_empty_slot(
+    fn it_should_install_in_an_empty_slot(
         #[case] control: Option<Control>,
         #[case] dcc_interface: Option<DccInterface>,
         #[case] purchased: i64,
@@ -117,7 +118,7 @@ mod tests {
     #[rstest]
     #[case::from_stock(true)]
     #[case::from_before_the_stock(false)]
-    fn keeps_the_decoder_already_there(#[case] from_stock: bool) {
+    fn it_should_keep_the_decoder_already_there(#[case] from_stock: bool) {
         let slot = DecoderSlot {
             control: Some(Control::DccReady),
             dcc_interface: Some(DccInterface::Nem652),
@@ -128,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn replacing_a_decoder_needs_another_one() {
+    fn it_should_require_another_decoder_to_replace_one() {
         let slot = DecoderSlot {
             control: Some(Control::DccReady),
             dcc_interface: None,
@@ -144,7 +145,7 @@ mod tests {
     #[case::units_in_use(3, 2, -2, false)]
     #[case::added(1, 5, 1, true)]
     #[case::unchanged(1, 5, 0, true)]
-    fn purchases_keep_covering_what_is_installed(
+    fn it_should_keep_installed_decoders_covered_by_purchases(
         #[case] purchased: i64,
         #[case] used: i64,
         #[case] change: i64,

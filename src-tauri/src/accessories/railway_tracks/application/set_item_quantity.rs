@@ -57,7 +57,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_sets_item_quantity_for_existing_inventory() {
+    async fn it_should_set_the_item_quantity_of_an_existing_inventory() {
         let inventory_id = TrackInventoryId::default();
         let inventory = make_inventory(inventory_id.clone());
 
@@ -83,7 +83,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_inventory_missing() {
+    async fn it_should_return_not_found_when_setting_a_quantity_in_a_missing_inventory() {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_by_id().times(1).returning(|_| Ok(None));
 

@@ -220,6 +220,7 @@ impl TryFrom<AddCollectionItemArgs> for AddCollectionItemInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     fn valid_sell_args() -> SellCollectionItemArgs {
         SellCollectionItemArgs {
@@ -232,13 +233,13 @@ mod tests {
     }
 
     #[test]
-    fn sell_args_valid_passes_validation() {
+    fn it_should_accept_valid_sell_args() {
         let args = valid_sell_args();
         assert!(args.validate().is_ok());
     }
 
     #[test]
-    fn sell_args_future_date_fails_validation() {
+    fn it_should_reject_a_future_sale_date() {
         let args = SellCollectionItemArgs {
             sale_date: "2099-12-31".to_string(),
             ..valid_sell_args()
@@ -247,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn sell_args_negative_amount_fails_validation() {
+    fn it_should_reject_a_negative_sale_amount() {
         let args = SellCollectionItemArgs {
             amount: -1,
             ..valid_sell_args()
@@ -256,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn sell_args_invalid_currency_fails_validation() {
+    fn it_should_reject_an_invalid_sale_currency() {
         let args = SellCollectionItemArgs {
             currency: "XYZ".to_string(),
             ..valid_sell_args()
@@ -265,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn sell_args_empty_item_id_fails_validation() {
+    fn it_should_reject_an_empty_item_id_on_sale() {
         let args = SellCollectionItemArgs {
             item_id: "".to_string(),
             ..valid_sell_args()
@@ -387,12 +388,12 @@ mod garde_tests {
     // ── AddCollectionItemArgs ────────────────────────────────────────────────
 
     #[test]
-    fn add_collection_item_valid_passes() {
+    fn it_should_accept_a_valid_collection_item() {
         assert!(valid_add_collection_item().validate().is_ok());
     }
 
     #[test]
-    fn add_collection_item_negative_price_fails() {
+    fn it_should_reject_a_negative_price() {
         let args = AddCollectionItemArgs {
             price_amount: -100,
             ..valid_add_collection_item()
@@ -406,7 +407,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_collection_item_bad_currency_fails() {
+    fn it_should_reject_a_bad_currency() {
         let args = AddCollectionItemArgs {
             price_currency: "EU".to_string(),
             ..valid_add_collection_item()
@@ -422,7 +423,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_collection_item_invalid_purchase_condition_fails() {
+    fn it_should_reject_an_invalid_purchase_condition() {
         let args = AddCollectionItemArgs {
             purchase_condition: Some("BROKEN".to_string()),
             ..valid_add_collection_item()
@@ -438,7 +439,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_collection_item_invalid_model_condition_fails() {
+    fn it_should_reject_an_invalid_model_condition() {
         let args = AddCollectionItemArgs {
             model_condition: Some("PERFECT".to_string()),
             ..valid_add_collection_item()
@@ -454,7 +455,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_collection_item_invalid_box_condition_fails() {
+    fn it_should_reject_an_invalid_box_condition() {
         let args = AddCollectionItemArgs {
             box_condition: Some("SMASHED".to_string()),
             ..valid_add_collection_item()
@@ -477,12 +478,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn receive_preorder_valid_passes() {
+    fn it_should_accept_a_valid_received_preorder() {
         assert!(valid_receive_preorder().validate().is_ok());
     }
 
     #[test]
-    fn receive_preorder_empty_item_id_fails() {
+    fn it_should_reject_an_empty_item_id() {
         let args = ReceivePreorderArgs {
             item_id: "".to_string(),
             ..valid_receive_preorder()
@@ -491,7 +492,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn receive_preorder_invalid_item_id_trn_fails() {
+    fn it_should_reject_an_invalid_item_id_trn() {
         let args = ReceivePreorderArgs {
             item_id: "not-a-valid-trn".to_string(),
             ..valid_receive_preorder()
@@ -500,7 +501,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn receive_preorder_future_date_fails() {
+    fn it_should_reject_a_future_date() {
         let args = ReceivePreorderArgs {
             received_date: "2099-12-31".to_string(),
             ..valid_receive_preorder()
@@ -509,7 +510,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn receive_preorder_bad_date_format_fails() {
+    fn it_should_reject_a_bad_date_format() {
         let args = ReceivePreorderArgs {
             received_date: "not-a-date".to_string(),
             ..valid_receive_preorder()

@@ -33,6 +33,7 @@ mod tests {
     use crate::dcc_management::application::DigitalSummary;
     use crate::dcc_management::application::testing::FakeUow;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
     async fn it_should_return_digital_summary() {

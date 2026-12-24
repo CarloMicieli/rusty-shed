@@ -146,6 +146,7 @@ fn invalid(message: impl Into<String>) -> DomainError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use rust_decimal_macros::dec;
     use std::io::{BufRead, BufReader, Write};

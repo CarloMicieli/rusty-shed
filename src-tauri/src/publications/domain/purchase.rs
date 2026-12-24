@@ -38,6 +38,7 @@ pub struct PublicationPurchaseView {
 mod tests {
     use super::*;
     use crate::core::domain::currency::Currency;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]

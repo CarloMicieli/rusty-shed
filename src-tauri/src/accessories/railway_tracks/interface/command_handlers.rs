@@ -502,6 +502,7 @@ mod tests {
     use crate::core::domain::monetary_amount::MonetaryAmount;
     use crate::purchases::application::pricing_testing::pricing_with;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
     use rust_decimal_macros::dec;
     use sqlx::SqlitePool;
 
@@ -510,9 +511,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_railway_track_inventory_inner_persists_inventory_and_returns_id(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_persist_a_new_inventory_and_return_its_id(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let input = NewTrackInventoryArgs {
             name: "Command Handler Inventory".to_string(),
@@ -536,7 +535,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn rename_railway_track_inventory_inner_updates_persisted_name(pool: SqlitePool) {
+    async fn it_should_update_the_persisted_name_on_rename(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         let created_id = create_railway_track_inventory_inner(
@@ -573,7 +572,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn add_railway_track_purchase_inner_persists_purchase_and_returns_id(pool: SqlitePool) {
+    async fn it_should_persist_a_purchase_and_return_its_id(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let input = AddTrackPurchaseArgs {
             id: TrackInventoryId::try_from(
@@ -610,7 +609,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn set_railway_track_item_quantity_inner_updates_quantity(pool: SqlitePool) {
+    async fn it_should_update_the_item_quantity(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let inventory_id =
             TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-000000000001")
@@ -644,9 +643,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn create_railway_track_product_inner_persists_tracks_with_their_own_id(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_persist_created_tracks_with_their_own_id(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         for (product_code, expected_id) in [
@@ -691,7 +688,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn update_railway_track_product_inner_updates_existing_track(pool: SqlitePool) {
+    async fn it_should_update_an_existing_track(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         update_railway_track_product_inner(
@@ -724,9 +721,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn set_railway_track_item_required_negative_required_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_reject_a_negative_required_quantity(pool: SqlitePool) {
         let state = app_state(pool);
         let input = SetItemRequiredArgs {
             inventory_id: TrackInventoryId::try_from(
@@ -750,7 +745,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn set_railway_track_item_required_missing_item_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_requiring_a_missing_item(pool: SqlitePool) {
         let state = app_state(pool);
         let input = SetItemRequiredArgs {
             inventory_id: TrackInventoryId::try_from(
@@ -774,7 +769,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn set_railway_track_item_required_updates_existing_row(pool: SqlitePool) {
+    async fn it_should_update_the_required_quantity_of_an_existing_row(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let inventory_id =
             TrackInventoryId::try_from("trn:track-inventory:00000000-0000-0000-0000-000000000001")
@@ -886,7 +881,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn update_purchase_overwrites_the_row_and_moves_the_difference(pool: SqlitePool) {
+    async fn it_should_overwrite_the_purchase_row_and_move_the_difference(pool: SqlitePool) {
         let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         let id = add(&state, 4).await;
 
@@ -909,7 +904,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn update_purchase_applies_the_floor_to_the_net_change(pool: SqlitePool) {
+    async fn it_should_apply_the_floor_to_the_net_change_of_a_purchase(pool: SqlitePool) {
         let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         let id = add(&state, 10).await;
         set_stock(&state, 3).await;
@@ -925,7 +920,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn update_purchase_moves_stock_to_another_product(pool: SqlitePool) {
+    async fn it_should_move_stock_to_another_product_on_purchase_update(pool: SqlitePool) {
         let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         add_second_product(&pool).await;
         let id = add(&state, 4).await;
@@ -942,7 +937,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn delete_purchase_removes_the_row_and_its_pieces(pool: SqlitePool) {
+    async fn it_should_remove_the_purchase_row_and_its_pieces(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let id = add(&state, 4).await;
 
@@ -962,7 +957,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn delete_purchase_stops_at_zero_and_drops_the_empty_item(pool: SqlitePool) {
+    async fn it_should_stop_at_zero_and_drop_the_empty_item_on_purchase_delete(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let id = add(&state, 10).await;
         set_stock(&state, 3).await;
@@ -978,7 +973,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn delete_purchase_keeps_an_item_with_a_required_quantity(pool: SqlitePool) {
+    async fn it_should_keep_an_item_with_a_required_quantity_on_purchase_delete(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let id = add(&state, 4).await;
         set_stock(&state, 2).await;
@@ -998,7 +993,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn delete_purchase_does_nothing_to_stock_of_a_removed_item(pool: SqlitePool) {
+    async fn it_should_leave_the_stock_of_a_removed_item_alone_on_purchase_delete(
+        pool: SqlitePool,
+    ) {
         let state = app_state(pool.clone());
         let id = add(&state, 4).await;
         set_stock(&state, 0).await;
@@ -1014,7 +1011,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn purchase_changes_are_scoped_to_their_inventory(pool: SqlitePool) {
+    async fn it_should_scope_purchase_changes_to_their_inventory(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let id = add(&state, 4).await;
         let other = create_railway_track_inventory_inner(
@@ -1044,7 +1041,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn failed_update_leaves_purchase_and_stock_untouched(pool: SqlitePool) {
+    async fn it_should_leave_purchase_and_stock_untouched_when_an_update_fails(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let id = add(&state, 4).await;
 

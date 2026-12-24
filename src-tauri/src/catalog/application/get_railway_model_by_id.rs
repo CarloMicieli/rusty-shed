@@ -82,7 +82,7 @@ mod tests {
     use crate::core::domain::metadata::Metadata;
 
     #[tokio::test]
-    async fn it_returns_railway_model_by_id() {
+    async fn it_should_return_a_railway_model_by_id() {
         let mut mock = MockRailwayModelRepository::new();
         let railway_model_id = RailwayModelId::try_from("trn:railway-model:model-x:1234").unwrap();
         let railway_model = RailwayModelView {

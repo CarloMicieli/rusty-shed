@@ -506,6 +506,7 @@ pub async fn cloud_backup_restore(
 mod tests {
     use super::*;
     use async_trait::async_trait;
+    use pretty_assertions::assert_eq;
     use std::collections::HashMap;
     use std::sync::Mutex;
 
@@ -623,12 +624,12 @@ mod tests {
     }
 
     #[test]
-    fn test_command_signatures() {
+    fn it_should_keep_the_command_signatures() {
         assert_eq!(STORAGE_SERVICE, "com.rusty-shed.oauth.google");
     }
 
     #[test]
-    fn test_error_mapping_not_connected() {
+    fn it_should_map_the_not_connected_error() {
         let err = CloudBackupError::NotConnected;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -640,7 +641,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_invalid_confirmation() {
+    fn it_should_map_the_invalid_confirmation_error() {
         let err = CloudBackupError::InvalidConfirmation;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -650,7 +651,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_offline_error() {
+    fn it_should_map_the_offline_error() {
         let err = CloudBackupError::OfflineError;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -662,7 +663,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_oauth_cancelled() {
+    fn it_should_map_the_oauth_cancelled_error() {
         let err = CloudBackupError::OAuthCancelled;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -674,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_oauth_timeout() {
+    fn it_should_map_the_oauth_timeout_error() {
         let err = CloudBackupError::OAuthTimeout;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -686,7 +687,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_token_expired() {
+    fn it_should_map_the_token_expired_error() {
         let err = CloudBackupError::TokenExpired;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -698,7 +699,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_import_in_progress() {
+    fn it_should_map_the_import_in_progress_error() {
         let err = CloudBackupError::ImportInProgress;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -710,7 +711,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_backup_not_found() {
+    fn it_should_map_the_backup_not_found_error() {
         let err = CloudBackupError::BackupNotFound("bkp-123".to_string());
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -722,7 +723,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_integrity_check_failed() {
+    fn it_should_map_the_integrity_check_failed_error() {
         let err = CloudBackupError::IntegrityCheckFailed("hash mismatch".to_string());
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -735,7 +736,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_not_implemented() {
+    fn it_should_map_the_not_implemented_error() {
         let err = CloudBackupError::NotImplemented;
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -747,7 +748,7 @@ mod tests {
     }
 
     #[test]
-    fn test_error_mapping_fallback_to_unknown() {
+    fn it_should_fall_back_to_an_unknown_error() {
         let err = CloudBackupError::UnexpectedError("boom".to_string());
         let cmd_err = CommandError::from(err);
         match cmd_err {
@@ -757,14 +758,14 @@ mod tests {
     }
 
     #[test]
-    fn restore_validation_rejects_wrong_confirmation() {
+    fn it_should_reject_a_wrong_restore_confirmation() {
         let args = restore_args_with_confirmation("WRONG");
         let result = validate_restore_confirmation(&args);
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[tokio::test]
-    async fn prepare_restore_drive_client_rejects_wrong_confirmation() {
+    async fn it_should_reject_a_wrong_confirmation_when_preparing_the_drive_client() {
         let state = AppState::for_test(sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap());
         let args = restore_args_with_confirmation("WRONG");
 
@@ -774,7 +775,7 @@ mod tests {
     }
 
     #[test]
-    fn restore_validation_rejects_offline_mode() {
+    fn it_should_reject_a_restore_in_offline_mode() {
         let result = ensure_online_for_restore(false);
         match result {
             Err(CommandError::BusinessRule { message: msg, .. }) => {
@@ -785,7 +786,7 @@ mod tests {
     }
 
     #[test]
-    fn restore_validation_rejects_when_not_connected() {
+    fn it_should_reject_a_restore_when_not_connected() {
         let result = resolve_restore_user_email(None);
         match result {
             Err(CommandError::BusinessRule { message: msg, .. }) => {
@@ -796,7 +797,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolve_restore_access_token_returns_cached_token_when_valid() {
+    async fn it_should_return_the_cached_token_when_valid() {
         let storage = TestStorage::with_tokens(OAuthTokens::new(
             "access-token".to_string(),
             Some("refresh-token".to_string()),
@@ -818,7 +819,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolve_restore_access_token_refreshes_expired_token() {
+    async fn it_should_refresh_an_expired_token() {
         let storage = TestStorage::with_tokens(OAuthTokens::new(
             "old-access".to_string(),
             Some("old-refresh".to_string()),
@@ -840,7 +841,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolve_restore_access_token_returns_not_connected_when_missing_tokens() {
+    async fn it_should_return_not_connected_when_tokens_are_missing() {
         let storage = TestStorage::default();
         let refresher = FakeRefresher::new(OAuthTokens::new(
             "new-access".to_string(),
@@ -856,7 +857,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolve_restore_access_token_maps_storage_errors() {
+    async fn it_should_map_token_storage_errors() {
         let storage = TestStorage::failing_retrieve();
         let refresher = FakeRefresher::new(OAuthTokens::new(
             "new-access".to_string(),

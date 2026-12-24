@@ -97,6 +97,7 @@ mod tests {
     use crate::dcc_management::domain::DigitalRollingStockId;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
     use crate::dcc_management::domain::{DccAddress, DecoderId};
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     use crate::dcc_management::application::testing::{FakeUow, stock_of};

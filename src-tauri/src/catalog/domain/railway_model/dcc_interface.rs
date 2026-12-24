@@ -122,7 +122,7 @@ mod tests {
     #[case("NEXT_18_S", Ok(DccInterface::Next18S))]
     #[case("MTC_21", Ok(DccInterface::Mtc21))]
     #[case("WIRES", Ok(DccInterface::Wires))]
-    fn parse_shouting_case(
+    fn it_should_parse_shouting_case(
         #[case] input: &str,
         #[case] expected: Result<DccInterface, ParseError>,
     ) {
@@ -155,7 +155,7 @@ mod tests {
     #[case(DccInterface::Next18S, "NEXT_18_S")]
     #[case(DccInterface::Mtc21, "MTC_21")]
     #[case(DccInterface::Wires, "WIRES")]
-    fn display_variants(#[case] input: DccInterface, #[case] expected: &str) {
+    fn it_should_display_variants(#[case] input: DccInterface, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
     }
 
@@ -166,13 +166,13 @@ mod tests {
         #[rstest]
         #[case("NEM_651")]
         #[case("PLUX_8")]
-        fn validate_dcc_interface_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_dcc_interface(#[case] s: &str) {
             assert!(validate_dcc_interface(s, &()).is_ok());
             assert!(validate_dcc_interface(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_dcc_interface_rejects_invalid() {
+        fn it_should_reject_an_invalid_dcc_interface() {
             let err = validate_dcc_interface("NONE", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_dcc_interface"));
         }

@@ -37,7 +37,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn it_returns_railway_companies() -> Result<(), DomainError> {
+    async fn it_should_return_the_railway_companies() -> Result<(), DomainError> {
         let mut mock = MockRailwayCompanyRepository::new();
 
         let railway_company = RailwayCompany {

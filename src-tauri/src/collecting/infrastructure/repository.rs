@@ -1042,6 +1042,7 @@ mod tests {
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::Prototype;
     use crate::sellers::domain::seller_id::SellerId;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_the_default_collection_when_not_found(conn: sqlx::SqlitePool) {
@@ -1177,7 +1178,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn failed_save_preserves_pending_events(conn: sqlx::SqlitePool) {
+    async fn it_should_preserve_pending_events_when_a_save_fails(conn: sqlx::SqlitePool) {
         sqlx::query("INSERT INTO collections (id, name) VALUES (?1, 'Existing')")
             .bind(CollectionId::default())
             .execute(&conn)
@@ -1199,7 +1200,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sale_event_requires_authoritative_sell_operation(conn: sqlx::SqlitePool) {
+    async fn it_should_require_the_sell_operation_for_a_sale_event(conn: sqlx::SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&conn)
             .await
             .expect("create unit of work");
@@ -1565,7 +1566,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn update_price_leaves_out_values_in_another_currency(conn: sqlx::SqlitePool) {
+    async fn it_should_leave_values_in_another_currency_out_of_a_price_update(
+        conn: sqlx::SqlitePool,
+    ) {
         let existing_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
         let mixed_item_id = "trn:collection-item:00000000-0000-0000-0000-000000000001";
 
@@ -1714,7 +1717,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn receive_preorder_converts_preorder_to_purchased(conn: sqlx::SqlitePool) {
+    async fn it_should_convert_a_received_preorder_to_purchased(conn: sqlx::SqlitePool) {
         // Arrange: patch the existing PURCHASED row to PREORDER with deposit data
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
         sqlx::query(
@@ -1770,7 +1773,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn receive_preorder_returns_not_found_for_nonexistent_item(conn: sqlx::SqlitePool) {
+    async fn it_should_return_not_found_when_receiving_a_nonexistent_item(conn: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -1795,7 +1798,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn sell_item_reports_an_unknown_buyer(conn: sqlx::SqlitePool) {
+    async fn it_should_report_an_unknown_buyer(conn: sqlx::SqlitePool) {
         let id =
             CollectionItemId::try_from("trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730")
                 .expect("valid id");
@@ -1822,7 +1825,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn items_are_described_in_the_given_language(conn: sqlx::SqlitePool) {
+    async fn it_should_describe_items_in_the_given_language(conn: sqlx::SqlitePool) {
         sqlx::query(
             "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
              SELECT railway_model_id, 'it', 'Tartaruga' FROM railway_model_translations",
@@ -1851,7 +1854,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn items_without_english_text_use_another_language(conn: sqlx::SqlitePool) {
+    async fn it_should_use_another_language_for_items_without_english_text(conn: sqlx::SqlitePool) {
         sqlx::query(
             "UPDATE railway_model_translations SET language_code = 'it', description = 'Tartaruga'",
         )
@@ -1876,7 +1879,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn receive_preorder_rejects_removed_item(conn: sqlx::SqlitePool) {
+    async fn it_should_reject_receiving_a_removed_item(conn: sqlx::SqlitePool) {
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
 
         sqlx::query(
@@ -1918,7 +1921,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn convert_to_preorder_patches_purchase_info(conn: sqlx::SqlitePool) {
+    async fn it_should_patch_the_purchase_info_on_conversion_to_preorder(conn: sqlx::SqlitePool) {
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
 
         let mut uow = SqliteUnitOfWork::new(&conn)
@@ -1971,7 +1974,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn convert_to_preorder_returns_not_found_for_nonexistent_item(conn: sqlx::SqlitePool) {
+    async fn it_should_return_not_found_when_converting_a_nonexistent_item(conn: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -1995,7 +1998,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn convert_to_preorder_rejects_sold_item(conn: sqlx::SqlitePool) {
+    async fn it_should_reject_converting_a_sold_item_to_preorder(conn: sqlx::SqlitePool) {
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
         sqlx::query(
             r#"UPDATE purchase_infos
@@ -2032,7 +2035,7 @@ mod tests {
     // ── get_stats ───────────────────────────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_stats_returns_zero_counts_for_empty_collection(conn: sqlx::SqlitePool) {
+    async fn it_should_return_zero_counts_for_an_empty_collection(conn: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -2063,7 +2066,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_stats_uses_the_requested_collection(conn: sqlx::SqlitePool) {
+    async fn it_should_use_the_requested_collection_for_stats(conn: sqlx::SqlitePool) {
         let second_collection_id =
             CollectionId::try_from("trn:collection:00000000-0000-0000-0000-000000000001")
                 .expect("valid collection id");
@@ -2091,7 +2094,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_stats_counts_one_active_item(conn: sqlx::SqlitePool) {
+    async fn it_should_count_one_active_item(conn: sqlx::SqlitePool) {
         // test_collection.sql has 1 PURCHASED (active) item
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
@@ -2112,7 +2115,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_stats_counts_preorder_and_investment_at_risk(conn: sqlx::SqlitePool) {
+    async fn it_should_count_preorders_and_investment_at_risk(conn: sqlx::SqlitePool) {
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
 
         // Patch the PURCHASED item to PREORDER
@@ -2145,7 +2148,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_stats_counts_sold_item_and_realized_profit(conn: sqlx::SqlitePool) {
+    async fn it_should_count_sold_items_and_realized_profit(conn: sqlx::SqlitePool) {
         let collection_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
 
         // Mark item as sold: purchased_price_amount = 17500, sale_price_amount = 20000

@@ -94,9 +94,10 @@ impl RecordCounts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_record_counts_total() {
+    fn it_should_total_the_record_counts() {
         let counts = RecordCounts {
             manufacturers: 1,
             railway_companies: 2,
@@ -126,7 +127,7 @@ mod tests {
     }
 
     #[test]
-    fn test_record_counts_add() {
+    fn it_should_add_record_counts() {
         let mut counts1 = RecordCounts {
             manufacturers: 1,
             ..Default::default()

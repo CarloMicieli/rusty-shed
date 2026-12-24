@@ -14,6 +14,7 @@ use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use pretty_assertions::assert_eq;
+use pretty_assertions::assert_ne;
 use sqlx::SqlitePool;
 
 const FALLER: &str = "trn:manufacturer:faller";

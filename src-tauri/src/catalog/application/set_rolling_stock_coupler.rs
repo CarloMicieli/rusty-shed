@@ -111,7 +111,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_sets_coupler_without_maintenance_card() {
+    async fn it_should_set_a_coupler_without_a_maintenance_card() {
         let id = owned_rs_id();
 
         let mut coupler_mock = MockCouplerRepository::new();
@@ -140,7 +140,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_sets_coupler_and_records_maintenance_event() {
+    async fn it_should_set_a_coupler_and_record_a_maintenance_event() {
         let id = owned_rs_id();
         let card = MaintenanceCard::from_id(uuid::Uuid::new_v4());
 
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_error_when_coupler_set_fails() {
+    async fn it_should_return_an_error_when_setting_the_coupler_fails() {
         let id = owned_rs_id();
 
         let mut coupler_mock = MockCouplerRepository::new();

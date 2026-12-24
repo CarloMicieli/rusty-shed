@@ -73,6 +73,7 @@ mod tests {
     };
     use crate::media::application::ports::MockMediaStoragePort;
     use crate::media::domain::StorageError;
+    use pretty_assertions::assert_eq;
 
     struct FakeDashboardUow {
         repo: Option<MockDashboardRepository>,
@@ -108,7 +109,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_dashboard_summary_on_success() {
+    async fn it_should_return_the_dashboard_summary_on_success() {
         let summary = empty_summary();
 
         let mut mock = MockDashboardRepository::new();
@@ -131,7 +132,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_passes_query_params_to_repository() {
+    async fn it_should_pass_query_params_to_the_repository() {
         let mut mock = MockDashboardRepository::new();
         mock.expect_find_summary()
             .withf(move |p| p.number_of_recent_items == 10 && p.lang == Language::German)
@@ -145,7 +146,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_propagates_infrastructure_error_from_repository() {
+    async fn it_should_propagate_an_infrastructure_error() {
         let mut mock = MockDashboardRepository::new();
         mock.expect_find_summary()
             .times(1)

@@ -63,6 +63,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::search::domain::global_search_result::{GlobalSearchResult, SearchSource};
     use crate::search::domain::repository::MockGlobalSearchRepository;
+    use pretty_assertions::assert_eq;
 
     fn make_result() -> GlobalSearchResult {
         GlobalSearchResult {
@@ -78,7 +79,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_short_query() {
+    async fn it_should_reject_a_short_query() {
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search().times(0);
 
@@ -96,7 +97,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn transforms_query_to_fts_prefix_and_returns_results() {
+    async fn it_should_search_with_an_fts_prefix_query() {
         let expected = "\"diesel\"* \"loco\"*".to_string();
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search()
@@ -119,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn quotes_and_prefixes_each_fts_token() {
+    fn it_should_quote_and_prefix_each_fts_token() {
         assert_eq!(
             to_fts_query("  E636 \"special\"  locomotive  "),
             "\"E636\"* \"\"\"special\"\"\"* \"locomotive\"*"
@@ -127,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn returns_empty_query_for_whitespace_only() {
+    fn it_should_return_an_empty_query_for_whitespace_only() {
         assert!(to_fts_query("   ").is_empty());
     }
 }

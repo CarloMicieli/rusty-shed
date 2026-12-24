@@ -621,7 +621,7 @@ mod tests {
         }
 
         #[test]
-        fn a_type_of_another_category_is_an_error() {
+        fn it_should_return_an_error_for_a_type_of_another_category() {
             let mut row = coach_row();
             row.type_override = Some("STEAM_LOCOMOTIVE".to_string());
             assert!(RollingStock::try_from(row).is_err());

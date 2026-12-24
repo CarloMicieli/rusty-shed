@@ -404,6 +404,7 @@ impl MaintenanceUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod tests {
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use uuid::Uuid;
 
@@ -420,7 +421,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_get_card_by_stock_id_found(pool: SqlitePool) {
+    async fn it_should_find_a_card_by_stock_id(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -451,7 +452,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_list_events_order(pool: SqlitePool) {
+    async fn it_should_list_events_in_order(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -480,7 +481,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_list_due_cards(pool: SqlitePool) {
+    async fn it_should_list_due_cards(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -502,7 +503,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_save_rolls_back_when_later_event_fails(pool: SqlitePool) {
+    async fn it_should_roll_back_when_a_later_event_fails(pool: SqlitePool) {
         let card_uuid = Uuid::parse_str("3284cc76-1472-4b12-a7d4-62043416adc2").unwrap();
         let event_uuid = Uuid::parse_str("66666666-6666-6666-6666-666666666666").unwrap();
         let mut card = MaintenanceCard::from_id(card_uuid);
@@ -555,7 +556,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_created_event_preserves_historical_timestamp(pool: SqlitePool) {
+    async fn it_should_preserve_the_historical_timestamp_of_a_created_event(pool: SqlitePool) {
         let owned_stock_id = "trn:owned-rolling-stock:77777777-7777-7777-7777-777777777777";
         sqlx::query(
             "INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id) VALUES (?, ?, ?)",
@@ -608,7 +609,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_view_rejects_invalid_maintenance_type(pool: SqlitePool) {
+    async fn it_should_reject_an_invalid_maintenance_type_in_a_view(pool: SqlitePool) {
         sqlx::query("UPDATE maintenance_events SET maintenance_type = 'INVALID_TYPE' WHERE id = ?")
             .bind("trn:maintenance-event:fc82c5f0-6a42-4302-bb41-22a6e67868a0")
             .execute(&pool)
@@ -636,7 +637,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_record_event_transaction_via_repo(pool: SqlitePool) {
+    async fn it_should_record_an_event_in_a_transaction(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -708,7 +709,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_logging_an_older_service_keeps_the_last_date(pool: SqlitePool) {
+    async fn it_should_keep_the_last_date_when_logging_an_older_service(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool).await.expect("uow");
         let mut repo = unit_of_work.maintenance_repository();
         let card_id = MaintenanceCardId::try_from(
@@ -747,7 +748,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_prevents_duplicate_card_for_same_stock(pool: SqlitePool) {
+    async fn it_should_prevent_a_duplicate_card_for_the_same_stock(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -785,7 +786,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_list_due_card_views_includes_display_info(pool: SqlitePool) {
+    async fn it_should_include_display_info_in_due_card_views(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -826,7 +827,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_list_card_views_includes_cards_that_are_not_due(pool: SqlitePool) {
+    async fn it_should_include_cards_that_are_not_due(pool: SqlitePool) {
         sqlx::query("UPDATE maintenance_cards SET next_maintenance_date = '2999-01-01'")
             .execute(&pool)
             .await
@@ -850,7 +851,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_list_card_views_by_collection_item_id(pool: SqlitePool) {
+    async fn it_should_list_card_views_by_collection_item_id(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -886,7 +887,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_find_view_by_id_includes_display_info(pool: SqlitePool) {
+    async fn it_should_include_display_info_when_finding_a_view_by_id(pool: SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("should create unit of work");
@@ -924,7 +925,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_delete_event_removes_row(pool: SqlitePool) {
+    async fn it_should_remove_the_row_of_a_deleted_event(pool: SqlitePool) {
         // Uses event: trn:maintenance-event:ad4f1aa7-1142-43eb-afb4-cb56871ac29d
         let event_uuid = Uuid::parse_str("ad4f1aa7-1142-43eb-afb4-cb56871ac29d").unwrap();
         let event_id = crate::maintenance::domain::MaintenanceEventId::from_uuid(&event_uuid);
@@ -953,7 +954,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_delete_event_updates_last_maintenance_date(pool: SqlitePool) {
+    async fn it_should_update_the_last_maintenance_date_on_event_deletion(pool: SqlitePool) {
         // Delete the most recent event (2025-03-01). last_maintenance_date should fall back to 2025-01-01.
         let event_uuid = Uuid::parse_str("ad4f1aa7-1142-43eb-afb4-cb56871ac29d").unwrap();
         let event_id = crate::maintenance::domain::MaintenanceEventId::from_uuid(&event_uuid);
@@ -982,7 +983,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_maintenance.sql")
     )]
-    async fn repo_delete_event_not_found_returns_error(pool: SqlitePool) {
+    async fn it_should_return_an_error_when_deleting_a_missing_event(pool: SqlitePool) {
         let nonexistent_uuid = Uuid::parse_str("ffffffff-ffff-ffff-ffff-ffffffffffff").unwrap();
         let event_id = crate::maintenance::domain::MaintenanceEventId::from_uuid(&nonexistent_uuid);
 

@@ -21,7 +21,7 @@ mod tests {
     use crate::trains::domain::repository::MockTrainsRepository;
 
     #[tokio::test]
-    async fn not_found_propagates() {
+    async fn it_should_propagate_not_found() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_delete_formation().times(1).returning(|id| {
             Err(DomainError::NotFound {
@@ -40,7 +40,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_returns_unit() {
+    async fn it_should_return_unit() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_delete_formation()
             .times(1)

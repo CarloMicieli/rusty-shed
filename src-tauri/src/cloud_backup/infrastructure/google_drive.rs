@@ -979,6 +979,7 @@ pub use crate::cloud_backup::domain::{DriveFile, UploadedFile};
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use std::sync::{Arc, Mutex};
 
     struct FakeFolderQueryTransport {
@@ -1146,13 +1147,13 @@ mod tests {
     }
 
     #[test]
-    fn test_google_drive_client_creation() {
+    fn it_should_create_a_google_drive_client() {
         let client = GoogleDriveClient::new("test_client_id".to_string(), "test_token".to_string());
         assert_eq!(client.access_token, "test_token");
     }
 
     #[test]
-    fn test_extract_drive_error_maps_quota_exceeded() {
+    fn it_should_map_a_quota_exceeded_error() {
         let error = extract_drive_error(
             403,
             r#"{"error":{"code":403,"message":"storageQuotaExceeded"}}"#,
@@ -1165,7 +1166,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_maps_permission_denied() {
+    fn it_should_map_a_permission_denied_error() {
         let error = extract_drive_error(
             403,
             r#"{"error":{"code":403,"message":"Forbidden: permission denied"}}"#,
@@ -1178,13 +1179,13 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_maps_token_expired_from_json() {
+    fn it_should_map_a_token_expired_error_from_json() {
         let error = extract_drive_error(401, r#"{"error":{"code":401,"message":"Expired"}}"#);
         assert!(matches!(error, CloudBackupError::TokenExpired));
     }
 
     #[test]
-    fn test_extract_drive_error_maps_not_found_from_json() {
+    fn it_should_map_a_not_found_error_from_json() {
         let error = extract_drive_error(404, r#"{"error":{"code":404,"message":"Not Found"}}"#);
 
         match error {
@@ -1194,7 +1195,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_maps_rate_limit_from_json() {
+    fn it_should_map_a_rate_limit_error_from_json() {
         let error = extract_drive_error(429, r#"{"error":{"code":429,"message":"Too many"}}"#);
 
         match error {
@@ -1204,7 +1205,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_maps_server_error_from_json() {
+    fn it_should_map_a_server_error_from_json() {
         let error = extract_drive_error(500, r#"{"error":{"code":500,"message":"Oops"}}"#);
 
         match error {
@@ -1216,7 +1217,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_falls_back_to_http_status_mapping() {
+    fn it_should_fall_back_to_the_http_status_mapping() {
         let error = extract_drive_error(404, "not-json");
 
         match error {
@@ -1226,7 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_drive_error_falls_back_to_generic_http_error() {
+    fn it_should_fall_back_to_a_generic_http_error() {
         let error = extract_drive_error(418, "teapot");
 
         match error {
@@ -1238,13 +1239,13 @@ mod tests {
     }
 
     #[test]
-    fn test_build_content_range_for_non_empty_and_empty_payload() {
+    fn it_should_build_the_content_range_of_any_payload() {
         assert_eq!(build_content_range(10), "bytes 0-9/10");
         assert_eq!(build_content_range(0), "bytes 0-0/0");
     }
 
     #[test]
-    fn test_build_resumable_file_metadata_merges_app_properties() {
+    fn it_should_merge_app_properties_into_resumable_metadata() {
         let metadata = build_resumable_file_metadata(
             "folder-1",
             "backup.db.gz",
@@ -1257,7 +1258,7 @@ mod tests {
     }
 
     #[test]
-    fn test_build_simple_upload_multipart_body_contains_metadata_and_payload() {
+    fn it_should_put_metadata_and_payload_in_the_multipart_body() {
         let metadata = build_resumable_file_metadata(
             "folder-1",
             "backup.db.gz",
@@ -1275,7 +1276,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_simple_upload_with_transport_success() {
+    async fn it_should_upload_a_file_with_a_simple_upload() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let state = Arc::new(Mutex::new(FakeSimpleTransportState::new()));
         let transport = FakeSimpleTransport::new(
@@ -1310,7 +1311,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_find_folder_by_query_with_transport_returns_first_id() {
+    async fn it_should_return_the_first_folder_id_found() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let observed_query = Arc::new(Mutex::new(None));
         let transport = FakeFolderQueryTransport {
@@ -1338,7 +1339,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_find_folder_by_query_with_transport_returns_none_when_empty() {
+    async fn it_should_return_no_folder_when_the_query_is_empty() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeFolderQueryTransport {
             response: Ok(FolderQueryResponse {
@@ -1357,7 +1358,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_find_folder_by_query_with_transport_maps_api_error() {
+    async fn it_should_map_an_api_error_when_finding_a_folder() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeFolderQueryTransport {
             response: Ok(FolderQueryResponse {
@@ -1376,7 +1377,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_folder_with_transport_returns_created_id() {
+    async fn it_should_return_the_created_folder_id() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let observed_input = Arc::new(Mutex::new(None));
         let transport = FakeFolderCreateTransport {
@@ -1400,7 +1401,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_folder_with_transport_maps_http_error() {
+    async fn it_should_map_an_http_error_when_creating_a_folder() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeFolderCreateTransport {
             response: Ok(FolderCreateResponse {
@@ -1420,7 +1421,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_list_files_with_transport_returns_parsed_files() {
+    async fn it_should_return_the_parsed_files() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let observed_folder_id = Arc::new(Mutex::new(None));
         let transport = FakeFolderListTransport {
@@ -1446,7 +1447,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_list_files_with_transport_maps_auth_error() {
+    async fn it_should_map_an_auth_error_when_listing_files() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeFolderListTransport {
             response: Ok(FolderListResponse {
@@ -1465,7 +1466,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_delete_file_with_transport_allows_missing_files() {
+    async fn it_should_allow_deleting_a_missing_file() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let observed_file_id = Arc::new(Mutex::new(None));
         let transport = FakeDeleteTransport {
@@ -1488,7 +1489,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_delete_file_with_transport_maps_forbidden_error() {
+    async fn it_should_map_a_forbidden_error_when_deleting_a_file() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeDeleteTransport {
             response: Ok(DeleteResponse {
@@ -1507,7 +1508,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_simple_upload_with_transport_maps_auth_error() {
+    async fn it_should_map_an_auth_error_on_simple_upload() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeSimpleTransport::new(
             Ok(SimpleUploadResponse {
@@ -1532,7 +1533,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_simple_upload_with_transport_rejects_missing_id_in_payload() {
+    async fn it_should_reject_a_simple_upload_response_without_an_id() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeSimpleTransport::new(
             Ok(SimpleUploadResponse {
@@ -1560,7 +1561,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_resumable_upload_with_transport_success() {
+    async fn it_should_upload_a_file_with_a_resumable_upload() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let state = Arc::new(Mutex::new(FakeTransportState::new()));
 
@@ -1614,7 +1615,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_resumable_upload_with_transport_maps_init_auth_error() {
+    async fn it_should_map_an_auth_error_on_resumable_upload_init() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeResumableTransport::new(
             Ok(ResumableInitResponse {
@@ -1644,7 +1645,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_resumable_upload_with_transport_handles_missing_upload_url() {
+    async fn it_should_handle_a_missing_upload_url() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeResumableTransport::new(
             Ok(ResumableInitResponse {
@@ -1677,7 +1678,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_resumable_upload_with_transport_maps_network_drop_during_upload() {
+    async fn it_should_map_a_network_drop_during_upload() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeResumableTransport::new(
             Ok(ResumableInitResponse {
@@ -1712,7 +1713,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_resumable_upload_with_transport_rejects_missing_id_in_payload() {
+    async fn it_should_reject_a_resumable_upload_response_without_an_id() {
         let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
         let transport = FakeResumableTransport::new(
             Ok(ResumableInitResponse {
@@ -1748,7 +1749,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_drive_files_response_maps_valid_entries_and_skips_invalid_rows() {
+    fn it_should_map_valid_drive_files_and_skip_invalid_rows() {
         let body = r#"{
             "files": [
                 {
@@ -1778,7 +1779,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_drive_files_response_rejects_missing_files_key() {
+    fn it_should_reject_a_response_without_a_files_key() {
         let error = parse_drive_files_response("{}")
             .expect_err("expected an error for a response without files");
 
@@ -1789,7 +1790,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_drive_files_response_rejects_invalid_json() {
+    fn it_should_reject_invalid_json() {
         let error =
             parse_drive_files_response("not-json").expect_err("expected invalid json to fail");
 

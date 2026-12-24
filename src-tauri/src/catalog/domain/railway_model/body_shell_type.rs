@@ -67,7 +67,7 @@ mod tests {
     #[rstest]
     #[case("PLASTIC", Ok(BodyShellType::Plastic))]
     #[case("METAL_DIE_CAST", Ok(BodyShellType::MetalDieCast))]
-    fn parse_variants_shouting_case(
+    fn it_should_parse_shouting_case_variants(
         #[case] input: &str,
         #[case] expected: Result<BodyShellType, ParseError>,
     ) {
@@ -90,7 +90,7 @@ mod tests {
     #[rstest]
     #[case(BodyShellType::Plastic, "PLASTIC")]
     #[case(BodyShellType::MetalDieCast, "METAL_DIE_CAST")]
-    fn display_variants(#[case] input: BodyShellType, #[case] expected: &str) {
+    fn it_should_display_variants(#[case] input: BodyShellType, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
     }
 
@@ -101,13 +101,13 @@ mod tests {
         #[rstest]
         #[case("PLASTIC")]
         #[case("METAL_DIE_CAST")]
-        fn validate_body_shell_type_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_body_shell_type(#[case] s: &str) {
             assert!(validate_body_shell_type(s, &()).is_ok());
             assert!(validate_body_shell_type(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_body_shell_type_rejects_invalid() {
+        fn it_should_reject_an_invalid_body_shell_type() {
             let err = validate_body_shell_type("BAD", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_body_shell_type"));
         }

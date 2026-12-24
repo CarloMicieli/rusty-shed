@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_returns_not_found_when_track_does_not_exist() {
+    async fn it_should_return_not_found_when_the_track_does_not_exist() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();
@@ -97,7 +97,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_deletes_track_when_it_exists() {
+    async fn it_should_delete_an_existing_track() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
         let expected_track_id = track_id.clone();
 
@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_delete_error_to_domain_error() {
+    async fn it_should_map_a_repository_delete_error_to_a_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();

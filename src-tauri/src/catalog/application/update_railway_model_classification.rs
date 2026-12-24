@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn updates_scale_only() {
+    async fn it_should_update_the_scale_only() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -154,7 +154,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn updates_epoch_only() {
+    async fn it_should_update_the_epoch_only() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -186,7 +186,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn both_none_returns_validation_error() {
+    async fn it_should_return_a_validation_error_without_scale_and_epoch() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -220,7 +220,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P999",

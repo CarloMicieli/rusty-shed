@@ -331,6 +331,7 @@ mod tests {
     use crate::core::domain::Currency;
     use crate::wishlist::domain::wishlist_priority::WishlistPriority;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     fn make_item(id: &str) -> WishlistItem {
         WishlistItem {
@@ -363,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn update_item_valid_priority_change() {
+    fn it_should_change_the_priority_of_an_item() {
         let item_id_str = "trn:wishlist-item:22222222-2222-2222-2222-222222222222";
         let item = make_item(item_id_str);
         let item_id = item.id.clone();
@@ -386,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    fn update_item_all_none_returns_validation_error() {
+    fn it_should_return_a_validation_error_when_nothing_is_updated() {
         let item_id_str = "trn:wishlist-item:22222222-2222-2222-2222-222222222222";
         let item = make_item(item_id_str);
         let item_id = item.id.clone();
@@ -397,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn update_item_future_date_rejected() {
+    fn it_should_reject_a_future_date() {
         let item_id_str = "trn:wishlist-item:22222222-2222-2222-2222-222222222222";
         let item = make_item(item_id_str);
         let item_id = item.id.clone();
@@ -410,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn update_item_clear_desired_price() {
+    fn it_should_clear_the_desired_price() {
         let item_id_str = "trn:wishlist-item:22222222-2222-2222-2222-222222222222";
         let mut item = make_item(item_id_str);
         item.desired_price = Some(MonetaryAmount::new(
@@ -429,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn update_item_sets_then_clears_notes() {
+    fn it_should_set_and_then_clear_notes() {
         let item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
         let item_id = item.id.clone();
         let mut wishlist = make_wishlist(item);
@@ -460,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn track_price_keeps_the_history_and_the_estimate() {
+    fn it_should_keep_the_price_history_and_the_estimate() {
         let mut item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
         item.desired_price = Some(MonetaryAmount::new(25000, Currency::EUR));
         let item_id = item.id.clone();
@@ -485,7 +486,7 @@ mod tests {
     }
 
     #[test]
-    fn track_price_rejects_invalid_entries() {
+    fn it_should_reject_invalid_price_entries() {
         let item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
         let item_id = item.id.clone();
         let mut wishlist = make_wishlist(item);
@@ -503,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_tracked_price_removes_only_that_entry() {
+    fn it_should_remove_only_that_tracked_price() {
         let mut item = make_item("trn:wishlist-item:22222222-2222-2222-2222-222222222222");
         item.tracked_prices = vec![tracked(1, 23500, 10), tracked(2, 22000, 5)];
         let item_id = item.id.clone();

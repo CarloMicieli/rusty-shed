@@ -88,7 +88,7 @@ async fn count(pool: &SqlitePool, table: &str) -> i64 {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn stock_follows_purchases_and_services(pool: SqlitePool) {
+async fn it_should_update_stock_on_purchases_and_services(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     let purchase_id = buy(&state, &id, 2).await;
     assert_eq!(stock(&state).await, 100);
@@ -148,7 +148,7 @@ async fn stock_follows_purchases_and_services(pool: SqlitePool) {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn a_shortage_leaves_nothing_behind(pool: SqlitePool) {
+async fn it_should_leave_nothing_behind_on_a_shortage(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     buy(&state, &id, 1).await;
     // A vehicle without a card, which would get one
@@ -181,7 +181,7 @@ async fn a_shortage_leaves_nothing_behind(pool: SqlitePool) {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn other_services_do_not_use_couplers(pool: SqlitePool) {
+async fn it_should_not_use_couplers_in_other_services(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     buy(&state, &id, 1).await;
     let events = count(&pool, "maintenance_events").await;
@@ -194,7 +194,7 @@ async fn other_services_do_not_use_couplers(pool: SqlitePool) {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn pieces_stay_used_when_the_vehicle_leaves(pool: SqlitePool) {
+async fn it_should_keep_pieces_used_when_the_vehicle_leaves(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     buy(&state, &id, 1).await;
     replace_couplers(&state, &id, 2, MaintenanceType::CouplerChange)
@@ -211,7 +211,7 @@ async fn pieces_stay_used_when_the_vehicle_leaves(pool: SqlitePool) {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn purchases_with_used_pieces_stay(pool: SqlitePool) {
+async fn it_should_keep_purchases_with_used_pieces(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     let purchase_id = buy(&state, &id, 1).await;
     let delete = || DeleteSparePurchaseArgs {
@@ -245,7 +245,7 @@ async fn purchases_with_used_pieces_stay(pool: SqlitePool) {
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
-async fn a_changed_product_keeps_its_past_purchases(pool: SqlitePool) {
+async fn it_should_keep_past_purchases_of_a_changed_product(pool: SqlitePool) {
     let (state, id) = setup(&pool).await;
     buy(&state, &id, 2).await;
 

@@ -47,14 +47,14 @@ mod tests {
     use std::path::Path;
 
     #[tokio::test]
-    async fn get_file_size_with_nonexistent_file_returns_error() {
+    async fn it_should_return_an_error_for_the_size_of_a_nonexistent_file() {
         let path = Path::new("/nonexistent_file_xyz987.sqlite");
         let err = get_file_size(path).await.unwrap_err();
         assert!(matches!(err, DatabaseBackupError::FileSystemError(_)));
     }
 
     #[tokio::test]
-    async fn copy_file_with_nonexistent_source_returns_error() {
+    async fn it_should_return_an_error_when_copying_a_nonexistent_file() {
         let source = Path::new("/nonexistent_source_xyz987.sqlite");
         let destination = Path::new("/tmp/destination.sqlite");
         let err = copy_file(source, destination).await.unwrap_err();

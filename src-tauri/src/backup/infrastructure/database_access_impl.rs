@@ -186,9 +186,10 @@ impl DatabaseImportAccessPort for SqliteDatabaseImportAccess {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn sqlite_export_preview_empty_database() {
+    async fn it_should_preview_the_export_of_an_empty_database() {
         let pool = SqlitePool::connect("sqlite::memory:")
             .await
             .expect("in-memory pool");

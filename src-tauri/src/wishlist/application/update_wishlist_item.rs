@@ -83,6 +83,7 @@ mod tests {
     use crate::wishlist::domain::wishlist_status::WishlistStatus;
     use chrono::NaiveDate;
     use mockall::predicate::eq;
+    use pretty_assertions::assert_eq;
 
     fn make_item() -> WishlistItem {
         WishlistItem {

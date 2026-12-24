@@ -380,7 +380,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn every_seeded_prototype_can_be_read(pool: sqlx::SqlitePool) {
+    async fn it_should_read_every_seeded_prototype(pool: sqlx::SqlitePool) {
         Database::run_initial_seed(&pool).await.expect("seed");
         let mut conn = pool.acquire().await.expect("connection");
 
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_seeded_prototype_has_its_data_and_texts(pool: sqlx::SqlitePool) {
+    async fn it_should_read_the_data_and_texts_of_a_seeded_prototype(pool: sqlx::SqlitePool) {
         Database::run_initial_seed(&pool).await.expect("seed");
         let mut conn = pool.acquire().await.expect("connection");
         let id = PrototypeId::try_from("trn:prototype:fs-e646-1").expect("valid id");

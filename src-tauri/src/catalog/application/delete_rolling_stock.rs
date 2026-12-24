@@ -62,7 +62,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn removes_rolling_stock_and_saves_model() {
+    async fn it_should_remove_a_rolling_stock_and_save_the_model() {
         let railway_model_id = model_id();
         let rolling_stock_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
         let mut model: RailwayModel = Faker.fake();
@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let railway_model_id = model_id();
         let rolling_stock_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
 

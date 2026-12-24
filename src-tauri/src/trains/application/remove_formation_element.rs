@@ -23,7 +23,7 @@ mod tests {
     use crate::trains::domain::repository::MockTrainsRepository;
 
     #[tokio::test]
-    async fn happy_path_removes_element() {
+    async fn it_should_remove_the_element() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_remove_formation_element()
             .times(1)
@@ -36,7 +36,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_error_propagates() {
+    async fn it_should_propagate_a_repository_error() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_remove_formation_element()
             .times(1)

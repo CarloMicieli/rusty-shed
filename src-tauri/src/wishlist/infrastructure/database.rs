@@ -517,10 +517,11 @@ pub async fn move_wishlist_item_with_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_wishlist_previews_returns_empty(conn: SqlitePool) -> Result<(), sqlx::Error> {
+    async fn it_should_return_no_wishlist_previews(conn: SqlitePool) -> Result<(), sqlx::Error> {
         let mut conn = conn.acquire().await?;
 
         let id = WishlistId::default();

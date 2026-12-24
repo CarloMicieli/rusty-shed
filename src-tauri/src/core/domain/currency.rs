@@ -90,6 +90,7 @@ pub fn validate_opt_currency_code(value: &Option<String>, _: &()) -> garde::Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_currency_from_code_ok() {
@@ -106,30 +107,30 @@ mod tests {
     }
 
     #[test]
-    fn validate_currency_code_accepts_valid_codes() {
+    fn it_should_accept_valid_currency_codes() {
         assert!(validate_currency_code("EUR", &()).is_ok());
         assert!(validate_currency_code("usd", &()).is_ok());
         assert!(validate_currency_code("JPY", &()).is_ok());
     }
 
     #[test]
-    fn validate_currency_code_rejects_unknown_code() {
+    fn it_should_reject_an_unknown_currency_code() {
         let err = validate_currency_code("XYZ", &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_currency_code");
     }
 
     #[test]
-    fn validate_opt_currency_code_accepts_none() {
+    fn it_should_accept_a_missing_currency_code() {
         assert!(validate_opt_currency_code(&None, &()).is_ok());
     }
 
     #[test]
-    fn validate_opt_currency_code_accepts_valid_some() {
+    fn it_should_accept_a_valid_optional_currency_code() {
         assert!(validate_opt_currency_code(&Some("EUR".to_string()), &()).is_ok());
     }
 
     #[test]
-    fn validate_opt_currency_code_rejects_invalid_some() {
+    fn it_should_reject_an_invalid_optional_currency_code() {
         let err = validate_opt_currency_code(&Some("FOO".to_string()), &()).unwrap_err();
         assert_eq!(err.to_string(), "error_invalid_currency_code");
     }

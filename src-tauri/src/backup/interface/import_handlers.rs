@@ -326,6 +326,7 @@ mod tests {
     use crate::backup::domain::{
         ArchiveFormat, DataContainerDto, ImportSession, ImportState, ManifestDto,
     };
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::io::Write;
     use std::path::PathBuf;
@@ -357,7 +358,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn get_import_preview_missing_session_returns_unknown(pool: SqlitePool) {
+    async fn it_should_return_unknown_when_previewing_a_missing_session(pool: SqlitePool) {
         let state = app_state(pool);
         let args = GetImportPreviewArgs {
             session_id: "missing-session".to_string(),
@@ -368,7 +369,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn execute_import_missing_session_returns_unknown(pool: SqlitePool) {
+    async fn it_should_return_unknown_when_importing_a_missing_session(pool: SqlitePool) {
         let state = app_state(pool);
         let args = ExecuteImportArgs {
             session_id: "missing-session".to_string(),
@@ -379,7 +380,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn get_import_preview_session_with_missing_archive_returns_unknown(pool: SqlitePool) {
+    async fn it_should_return_unknown_for_a_session_with_a_missing_archive(pool: SqlitePool) {
         let state = app_state(pool);
         let session = ImportSession::new(
             PathBuf::from("/tmp/non-existent-import-archive.zip"),
@@ -395,7 +396,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn analyze_import_package_rejects_invalid_archive_format(pool: SqlitePool) {
+    async fn it_should_reject_an_invalid_archive_format(pool: SqlitePool) {
         let state = app_state(pool);
         let args = AnalyzeImportPackageArgs {
             file_path: "/tmp/import.txt".to_string(),
@@ -408,7 +409,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn analyze_import_package_stores_session_for_valid_archive(pool: SqlitePool) {
+    async fn it_should_store_a_session_for_a_valid_archive(pool: SqlitePool) {
         let state = app_state(pool);
         let manifest = ManifestDto {
             schema: None,
@@ -446,9 +447,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_import_preview_with_cached_manifest_returns_preview_and_updates_state(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_preview_a_cached_manifest_and_update_the_state(pool: SqlitePool) {
         let state = app_state(pool);
 
         let mut session = ImportSession::new(

@@ -177,9 +177,10 @@ fn escape_sqlite_identifier(identifier: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn load_database_table_stats_returns_counts_for_user_tables() {
+    async fn it_should_count_the_rows_of_user_tables() {
         let pool = SqlitePool::connect(":memory:")
             .await
             .expect("in-memory sqlite pool");
@@ -215,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn tail_lines_returns_latest_requested_lines() {
+    fn it_should_return_the_latest_requested_lines() {
         let content = "first\nsecond\nthird\nfourth\n";
 
         let lines = tail_lines(content, 2);

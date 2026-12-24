@@ -1,3 +1,16 @@
+//! Application-level Unit of Work abstraction.
+//!
+//! By storing the factory as `Arc<dyn AppUowFactory>` in `AppState`, Tauri command handlers can
+//! be tested without a real SQLite database.
+//!
+//! ## Production path
+//! `AppState::new` creates a `SqliteUowFactory` which returns a boxed `SqliteUnitOfWork`
+//! (implements every supertrait via the existing infra impls).
+//!
+//! ## Test path
+//! Tests inject a custom `AppUowFactory` via `AppState::new_with_factory`, providing whatever
+//! `AppUnitOfWork` implementation they need.
+
 use crate::accessories::railway_tracks::domain::{
     TrackInventoryRepository, TrackProductRepository, TrackProductUowExt, TracksInventoryUowExt,
 };
@@ -5,20 +18,6 @@ use crate::accessories::scenery_kits::domain::{
     SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
 };
 use crate::backup::domain::{ExportRepository, ExportUowExt};
-/// Application-level Unit of Work abstraction.
-///
-/// `AppUnitOfWork` is a mega-supertrait combining all domain `*UowExt` traits
-/// plus a `commit` lifecycle method. By storing the factory as
-/// `Arc<dyn AppUowFactory>` in `AppState`, Tauri command handlers can be
-/// tested without a real SQLite database.
-///
-/// ## Production path
-/// `AppState::new` creates a `SqliteUowFactory` which returns a boxed
-/// `SqliteUnitOfWork` (implements every supertrait via the existing infra impls).
-///
-/// ## Test path
-/// Tests inject a custom `AppUowFactory` via `AppState::new_with_factory`, providing
-/// whatever `AppUnitOfWork` implementation they need.
 use crate::budget::domain::{BudgetRepository, BudgetUowExt};
 use crate::catalog::domain::manufacturer::{ManufacturerRepository, ManufacturerUowExt};
 use crate::catalog::domain::railway_company::{RailwayCompanyRepository, RailwayCompanyUowExt};
@@ -44,7 +43,7 @@ use crate::trains::domain::{TrainsRepository, TrainsUowExt};
 use crate::wishlist::domain::WishlistUowExt;
 use crate::wishlist::domain::repository::WishlistRepository;
 
-/// A composite Unit of Work trait covering all domain contexts, plus a
+/// A composite Unit of Work: a supertrait combining all the domain `*UowExt` traits, plus a
 /// `commit` lifecycle method that replaces direct database commits.
 ///
 /// Takes `self: Box<Self>` to ensure object safety and guarantee that
@@ -557,7 +556,7 @@ mod tests {
     use crate::backup::domain::{ExportUowExt, MockExportRepository};
 
     #[test]
-    fn box_dyn_app_uow_forwards_export_repo_access() {
+    fn it_should_forward_export_repo_access_through_a_boxed_uow() {
         let mock_uow = MockAppUow::new().with_export(MockExportRepository::new());
         let mut uow: Box<dyn AppUnitOfWork> = Box::new(mock_uow);
 
@@ -565,7 +564,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn box_dyn_app_uow_implements_app_unit_of_work() {
+    async fn it_should_implement_app_unit_of_work_for_a_boxed_uow() {
         let mock_uow = MockAppUow::new();
         let uow: Box<dyn AppUnitOfWork> = Box::new(mock_uow);
 
@@ -575,7 +574,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_shot_factory_returns_error_after_consumption() {
+    async fn it_should_return_an_error_once_the_one_shot_factory_is_consumed() {
         let factory = OneShotFactory::new(MockAppUow::new());
 
         let first = factory.create_uow().await;

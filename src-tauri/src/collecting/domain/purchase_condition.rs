@@ -61,13 +61,13 @@ mod validator_tests {
     #[rstest]
     #[case("NEW")]
     #[case("PRE_OWNED")]
-    fn validate_purchase_condition_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_purchase_condition(#[case] s: &str) {
         assert!(validate_purchase_condition(s, &()).is_ok());
         assert!(validate_purchase_condition(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_purchase_condition_rejects_invalid() {
+    fn it_should_reject_an_invalid_purchase_condition() {
         let err = validate_purchase_condition("BADVALUE", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_purchase_condition"));
     }

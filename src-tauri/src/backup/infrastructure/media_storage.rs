@@ -188,9 +188,10 @@ impl Default for MediaStorage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::{assert_eq, assert_ne};
 
     #[test]
-    fn test_validate_extension_valid() {
+    fn it_should_accept_a_valid_extension() {
         assert!(MediaStorage::validate_extension("image.png").is_ok());
         assert!(MediaStorage::validate_extension("image.jpg").is_ok());
         assert!(MediaStorage::validate_extension("image.jpeg").is_ok());
@@ -198,14 +199,14 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_extension_invalid() {
+    fn it_should_reject_an_invalid_extension() {
         assert!(MediaStorage::validate_extension("image.gif").is_err());
         assert!(MediaStorage::validate_extension("image.bmp").is_err());
         assert!(MediaStorage::validate_extension("imagefile").is_err());
     }
 
     #[test]
-    fn test_media_storage_error_display_formats_each_variant() {
+    fn it_should_display_every_media_storage_error_variant() {
         assert_eq!(
             MediaStorageError::IoError("io failed".to_string()).to_string(),
             "I/O error: io failed"
@@ -225,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn test_generate_safe_filename() {
+    fn it_should_generate_a_safe_filename() {
         let filename = MediaStorage::generate_safe_filename("photo.jpg");
         // Should have format: {uuid}_{name}.{ext}
         assert!(filename.contains("_photo.jpg"));
@@ -235,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn test_generate_safe_filename_collision_avoidance() {
+    fn it_should_avoid_filename_collisions() {
         let filename1 = MediaStorage::generate_safe_filename("photo.jpg");
         let filename2 = MediaStorage::generate_safe_filename("photo.jpg");
         // Filenames should be different (UUID prefix differs)

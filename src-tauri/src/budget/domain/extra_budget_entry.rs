@@ -54,9 +54,10 @@ mod tests {
     use super::*;
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::currency::Currency;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_valid_extra_budget() {
+    fn it_should_create_a_valid_extra_budget() {
         let year = Year::try_from(2026).unwrap();
         let month = Month::try_from(3).unwrap();
         let entry = ExtraBudgetEntry::new(
@@ -73,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn test_invalid_amount() {
+    fn it_should_reject_an_invalid_amount() {
         let year = Year::try_from(2026).unwrap();
         let month = Month::try_from(3).unwrap();
         let entry = ExtraBudgetEntry::new(

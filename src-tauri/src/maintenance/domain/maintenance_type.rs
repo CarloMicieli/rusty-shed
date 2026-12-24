@@ -94,13 +94,13 @@ mod validator_tests {
     #[case("WEATHERING")]
     #[case("GENERAL_INSPECTION")]
     #[case("OTHER")]
-    fn validate_maintenance_type_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_maintenance_type(#[case] s: &str) {
         assert!(validate_maintenance_type(s, &()).is_ok());
         assert!(validate_maintenance_type(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_maintenance_type_rejects_invalid() {
+    fn it_should_reject_an_invalid_maintenance_type() {
         let err = validate_maintenance_type("INVALID", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_maintenance_type"));
     }
@@ -110,6 +110,7 @@ mod validator_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]
@@ -130,7 +131,7 @@ mod tests {
     #[case(MaintenanceType::Weathering, "WEATHERING")]
     #[case(MaintenanceType::GeneralInspection, "GENERAL_INSPECTION")]
     #[case(MaintenanceType::Other, "OTHER")]
-    fn display_and_parse(#[case] typ: MaintenanceType, #[case] text: &str) {
+    fn it_should_display_and_parse(#[case] typ: MaintenanceType, #[case] text: &str) {
         // Display produces SCREAMING_SNAKE_CASE
         assert_eq!(typ.to_string(), text);
 

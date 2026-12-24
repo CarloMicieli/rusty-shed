@@ -36,10 +36,11 @@ mod tests {
     use crate::wishlist::domain::wishlist_id::WishlistId;
     use crate::wishlist::domain::wishlist_preview::WishlistPreview;
     use chrono::NaiveDateTime;
+    use pretty_assertions::assert_eq;
     use std::collections::HashMap;
 
     #[tokio::test]
-    async fn list_wishlists_empty() {
+    async fn it_should_list_no_wishlists() {
         let mut mock = MockWishlistRepository::new();
         mock.expect_find_wishlists()
             .times(1)
@@ -51,7 +52,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn list_wishlists_returns_views() {
+    async fn it_should_list_the_wishlist_views() {
         let id = WishlistId::default();
         let id_clone = id.clone();
 

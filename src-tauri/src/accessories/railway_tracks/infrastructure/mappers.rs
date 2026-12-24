@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn map_inventory_summary_uses_default_name_when_none() {
+    fn it_should_use_the_default_name_for_an_inventory_summary_without_one() {
         let row = TrackInventorySummaryRow {
             id: TrackInventoryId::try_from(
                 "trn:track-inventory:00000000-0000-0000-0000-000000000001",
@@ -301,7 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn assemble_track_inventory_empty_rows() {
+    fn it_should_assemble_a_track_inventory_from_empty_rows() {
         let header = make_header();
         let result = assemble_track_inventory(header, vec![], vec![]);
         assert!(result.is_ok());
@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn assemble_track_inventory_invalid_currency_returns_error() {
+    fn it_should_return_an_error_for_an_invalid_currency() {
         let header = make_header();
         let bad_purchase = TrackPurchaseRow {
             id: TrackPurchaseId::try_from(
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn map_track_product_view_defaults() {
+    fn it_should_map_track_product_view_defaults() {
         let fields = TrackProductFields {
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
             manufacturer_name: "ACME".to_string(),
@@ -350,7 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn assemble_track_inventory_populates_inventory_map() {
+    fn it_should_populate_the_inventory_map_when_assembling_a_track_inventory() {
         let header = make_header();
         let item = TrackInventoryItemRow {
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),

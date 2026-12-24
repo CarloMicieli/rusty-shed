@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_depot_inner_queries_in_the_given_language() {
+    async fn it_should_query_the_depot_in_the_given_language() {
         let mut reader = MockDepotReader::new();
         reader
             .expect_find_rolling_stocks()
@@ -64,7 +64,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_depot_inner_maps_domain_infrastructure_error() {
+    async fn it_should_map_a_domain_infrastructure_error() {
         let mut reader = MockDepotReader::new();
         reader.expect_find_rolling_stocks().once().returning(|_| {
             Err(DomainError::infrastructure(

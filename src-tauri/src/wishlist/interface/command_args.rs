@@ -573,11 +573,12 @@ mod garde_tests {
     use super::*;
     use chrono::NaiveDate;
     use garde::Validate;
+    use pretty_assertions::assert_eq;
 
     // ── CreateWishlistArgs ───────────────────────────────────────────────────
 
     #[test]
-    fn create_wishlist_valid_passes() {
+    fn it_should_accept_a_valid_wishlist() {
         let args = CreateWishlistArgs {
             name: "My list".to_string(),
             notes: None,
@@ -587,7 +588,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_wishlist_empty_name_fails() {
+    fn it_should_reject_an_empty_wishlist_name() {
         let args = CreateWishlistArgs {
             name: String::new(),
             notes: None,
@@ -602,7 +603,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_wishlist_name_too_long_fails() {
+    fn it_should_reject_a_too_long_wishlist_name() {
         let args = CreateWishlistArgs {
             name: "x".repeat(201),
             notes: None,
@@ -619,7 +620,7 @@ mod garde_tests {
     // ── RenameWishlistArgs ───────────────────────────────────────────────────
 
     #[test]
-    fn rename_wishlist_empty_name_fails() {
+    fn it_should_reject_renaming_to_an_empty_name() {
         let args = RenameWishlistArgs {
             wishlist_id: "trn:wishlist:some-id".to_string(),
             name: String::new(),
@@ -635,7 +636,7 @@ mod garde_tests {
     // ── AddToWishlistArgs ────────────────────────────────────────────────────
 
     #[test]
-    fn add_to_wishlist_valid_passes() {
+    fn it_should_accept_a_valid_item() {
         let args = AddToWishlistArgs {
             wishlist_id: "trn:wishlist:550e8400-e29b-41d4-a716-446655440000".to_string(),
             railway_model_id: "trn:railway-model:acme:60100".to_string(),
@@ -650,7 +651,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_to_wishlist_negative_price_fails() {
+    fn it_should_reject_a_negative_price() {
         let args = AddToWishlistArgs {
             wishlist_id: "wl-1".to_string(),
             railway_model_id: "trn:railway-model:acme:60100".to_string(),
@@ -672,7 +673,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_to_wishlist_bad_currency_fails() {
+    fn it_should_reject_a_bad_currency() {
         let args = AddToWishlistArgs {
             wishlist_id: "wl-1".to_string(),
             railway_model_id: "trn:railway-model:acme:60100".to_string(),
@@ -710,12 +711,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn purchase_wishlist_valid_passes() {
+    fn it_should_accept_a_valid_purchase() {
         assert!(valid_purchase().validate().is_ok());
     }
 
     #[test]
-    fn purchase_wishlist_bad_currency_fails() {
+    fn it_should_reject_a_purchase_with_a_bad_currency() {
         let args = PurchaseWishlistArgs {
             price_currency: "EU".to_string(),
             ..valid_purchase()
@@ -731,7 +732,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn purchase_wishlist_invalid_purchase_condition_fails() {
+    fn it_should_reject_an_invalid_purchase_condition() {
         let args = PurchaseWishlistArgs {
             purchase_condition: Some("REFURBISHED".to_string()),
             ..valid_purchase()
@@ -747,7 +748,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn purchase_wishlist_invalid_model_condition_fails() {
+    fn it_should_reject_an_invalid_model_condition() {
         let args = PurchaseWishlistArgs {
             model_condition: Some("LIKE_NEW".to_string()),
             ..valid_purchase()
@@ -763,7 +764,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn purchase_wishlist_invalid_box_condition_fails() {
+    fn it_should_reject_an_invalid_box_condition() {
         let args = PurchaseWishlistArgs {
             box_condition: Some("DAMAGED".to_string()),
             ..valid_purchase()
@@ -779,7 +780,7 @@ mod garde_tests {
     // ── UpdateWishlistItemArgs ───────────────────────────────────────────────
 
     #[test]
-    fn update_wishlist_item_negative_price_fails() {
+    fn it_should_reject_updating_to_a_negative_price() {
         let args = UpdateWishlistItemArgs {
             wishlist_id: "wl-1".to_string(),
             item_id: "item-1".to_string(),
@@ -801,7 +802,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_wishlist_item_bad_currency_fails() {
+    fn it_should_reject_updating_to_a_bad_currency() {
         let args = UpdateWishlistItemArgs {
             wishlist_id: "wl-1".to_string(),
             item_id: "item-1".to_string(),
@@ -823,7 +824,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_wishlist_item_null_price_passes() {
+    fn it_should_accept_updating_to_a_null_price() {
         // Some(None) means "clear the price" — should be valid
         let args = UpdateWishlistItemArgs {
             wishlist_id: "trn:wishlist:550e8400-e29b-41d4-a716-446655440000".to_string(),
@@ -850,7 +851,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_wishlist_item_notes_tell_absent_from_cleared() {
+    fn it_should_tell_absent_notes_from_cleared_ones() {
         for (notes, expected) in [
             (serde_json::json!("<absent>"), None),
             (serde_json::Value::Null, Some(None)),
@@ -866,7 +867,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_wishlist_item_too_long_notes_fail() {
+    fn it_should_reject_too_long_notes() {
         assert!(notes_args("à".repeat(2000).into()).validate().is_ok());
         assert!(notes_args("à".repeat(2001).into()).validate().is_err());
     }
@@ -922,7 +923,7 @@ mod tests {
     }
 
     #[test]
-    fn purchase_wishlist_item_try_from_table_valid_inputs() {
+    fn it_should_convert_valid_table_inputs_to_a_purchase() {
         let mut base = valid_purchase_args();
         base.seller_id = None;
         base.purchase_condition = None;
@@ -941,7 +942,7 @@ mod tests {
     }
 
     #[test]
-    fn purchase_wishlist_item_try_from_table_invalid_inputs() {
+    fn it_should_fail_to_convert_invalid_table_inputs_to_a_purchase() {
         let cases: Vec<(&str, PurchaseWishlistArgs, &str)> = vec![
             (
                 "invalid wishlist id",

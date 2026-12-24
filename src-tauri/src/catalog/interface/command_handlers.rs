@@ -505,6 +505,7 @@ mod tests {
     };
     use crate::core::domain::LocalizedText;
     use crate::prototypes::interface::prototypes::get_prototypes_inner;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -516,7 +517,7 @@ mod tests {
     /// Validation is enforced before any database access: an empty manufacturer_id
     /// must immediately return a `ValidationError`, not a `DatabaseError`.
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_railway_model_empty_manufacturer_id_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_manufacturer_id(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateRailwayModelArgs {
             manufacturer_id: String::new(),
@@ -541,7 +542,7 @@ mod tests {
 
     /// An invalid scale string must be caught by validation before the DB is touched.
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_railway_model_invalid_scale_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_scale(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
@@ -566,7 +567,7 @@ mod tests {
 
     /// An empty rolling_stocks list must fail validation (at least one required).
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_railway_model_empty_rolling_stocks_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_empty_rolling_stocks(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateRailwayModelArgs {
             manufacturer_id: "trn:manufacturer:acme".to_string(),
@@ -590,7 +591,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_railway_model_text_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_updating_text_of_a_missing_model(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRailwayModelTextArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
@@ -605,7 +606,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_identification_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_identifying_stock_of_a_missing_model(
+        pool: SqlitePool,
+    ) {
         let state = app_state(pool);
         let args = UpdateRollingStockIdentificationArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
@@ -620,7 +623,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_railway_model_classification_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_classifying_a_missing_model(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRailwayModelClassificationArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
@@ -637,7 +640,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_railway_model_texts_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_updating_texts_of_a_missing_model(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRailwayModelTextsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
@@ -651,7 +654,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn search_railway_models_query_too_short_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_a_too_short_query(pool: SqlitePool) {
         let state = app_state(pool);
         let args = SearchRailwayModelsArgs {
             query: "x".to_string(),
@@ -662,7 +665,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn delete_rolling_stock_missing_model_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_deleting_stock_of_a_missing_model(pool: SqlitePool) {
         let state = app_state(pool);
         let args = DeleteRollingStockArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:missing")
@@ -675,23 +678,21 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_coupler_types_inner_invalid_socket_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_socket(pool: SqlitePool) {
         let state = app_state(pool);
         let result = get_coupler_types_inner(&state, Some("not-a-socket".to_string())).await;
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_coupler_types_inner_without_filter_succeeds(pool: SqlitePool) {
+    async fn it_should_return_coupler_types_without_a_filter(pool: SqlitePool) {
         let state = app_state(pool);
         let result = get_coupler_types_inner(&state, None).await;
         assert!(result.is_ok());
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_railway_model_delivery_date_invalid_date_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_invalid_delivery_date(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRailwayModelDeliveryDateArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100")
@@ -704,9 +705,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_railway_model_total_length_refuses_lengths_that_are_not_positive(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_refuse_total_lengths_that_are_not_positive(pool: SqlitePool) {
         let state = app_state(pool);
         for total_length_millimeters in [0.0, -1.0] {
             let args = UpdateRailwayModelTotalLengthArgs {
@@ -721,9 +720,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_rolling_stock_specifications_invalid_body_shell_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_an_invalid_body_shell(pool: SqlitePool) {
         let state = app_state(pool);
         let args = UpdateRollingStockSpecificationsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100")
@@ -760,7 +757,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_livery_of_another_company_is_refused(pool: SqlitePool) {
+    async fn it_should_refuse_a_livery_of_another_company(pool: SqlitePool) {
         for sql in [
             "INSERT INTO railway_companies (id, name) VALUES ('trn:railway-company:db', 'DB')",
             "INSERT INTO liveries (id, railway_company_id, code) VALUES ('trn:livery:db-red', 'trn:railway-company:db', 'red')",
@@ -794,7 +791,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn adding_a_described_rolling_stock_creates_what_is_missing(pool: SqlitePool) {
+    async fn it_should_create_what_is_missing_when_adding_a_described_rolling_stock(
+        pool: SqlitePool,
+    ) {
         let state = AppState::for_test(pool);
         let input: RollingStockInput = serde_json::from_value(serde_json::json!({
             "prototype": {

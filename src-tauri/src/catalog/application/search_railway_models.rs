@@ -40,13 +40,14 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::railway_model::MockRailwayModelRepository;
+    use pretty_assertions::assert_eq;
 
     fn make_id(slug: &str) -> RailwayModelId {
         RailwayModelId::try_from(format!("trn:railway-model:acme:{slug}").as_str()).unwrap()
     }
 
     #[tokio::test]
-    async fn it_returns_results_for_valid_query() {
+    async fn it_should_return_results_for_a_valid_query() {
         let expected_id = make_id("1234");
 
         let mut mock = MockRailwayModelRepository::new();
@@ -69,7 +70,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_validation_error_for_empty_query() {
+    async fn it_should_return_a_validation_error_for_an_empty_query() {
         let mock = MockRailwayModelRepository::new();
         let mut uow = FakeUow::with_railway_models_repo(mock);
 
@@ -89,7 +90,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_validation_error_for_single_char_query() {
+    async fn it_should_return_a_validation_error_for_a_single_char_query() {
         let mock = MockRailwayModelRepository::new();
         let mut uow = FakeUow::with_railway_models_repo(mock);
 

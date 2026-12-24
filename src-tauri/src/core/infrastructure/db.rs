@@ -146,7 +146,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     #[sqlx::test]
-    async fn test_ensure_foreign_keys_are_enabled(pool: sqlx::SqlitePool) {
+    async fn it_should_enable_foreign_keys(pool: sqlx::SqlitePool) {
         let is_enabled: i32 = sqlx::query_scalar("PRAGMA foreign_keys")
             .fetch_one(&pool)
             .await
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn test_fk_constraint_behavior(pool: sqlx::SqlitePool) {
+    async fn it_should_enforce_foreign_key_constraints(pool: sqlx::SqlitePool) {
         let insert_cmd = r#"
         INSERT INTO rolling_stocks (id, railway_model_id, prototype_id)
         VALUES ('id1', 'non_existent_model_id', 'non_existent_prototype_id');"#;
@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_run_initial_seed_populates_reference_tables(pool: sqlx::SqlitePool) {
+    async fn it_should_populate_reference_tables_on_initial_seed(pool: sqlx::SqlitePool) {
         Database::run_initial_seed(&pool)
             .await
             .expect("initial seed should succeed");
@@ -212,7 +212,7 @@ mod tests {
     /// SQLite does not index foreign keys by itself, and rebuilding a table in a
     /// migration drops its indexes without any error.
     #[sqlx::test(migrations = "./migrations")]
-    async fn every_foreign_key_has_an_index(pool: SqlitePool) {
+    async fn it_should_have_an_index_for_every_foreign_key(pool: SqlitePool) {
         let missing: Vec<String> = sqlx::query_scalar(
             "SELECT t.name || '.' || fk.\"from\"
              FROM sqlite_master t
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn scenery_migration_leaves_tracks_unchanged(pool: SqlitePool) {
+    async fn it_should_leave_tracks_unchanged_in_the_scenery_migration(pool: SqlitePool) {
         MIGRATOR
             .run_to(11, &pool)
             .await
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
-    async fn publications_migration_leaves_wishlists_unchanged(pool: SqlitePool) {
+    async fn it_should_leave_wishlists_unchanged_in_the_publications_migration(pool: SqlitePool) {
         async fn wishlist_rows(pool: &SqlitePool) -> Vec<String> {
             sqlx::query_scalar(
                 "SELECT id || '|' || name || '|' || is_default || '|' || version FROM wishlists \
@@ -317,7 +317,7 @@ mod tests {
     /// The stricter constraints must accept every database there is: known values keep their
     /// meaning, and what does not fit is set aside rather than lost.
     #[sqlx::test(migrations = false)]
-    async fn constraints_migration_keeps_the_data(pool: SqlitePool) {
+    async fn it_should_keep_the_data_in_the_constraints_migration(pool: SqlitePool) {
         MIGRATOR
             .run_to(14, &pool)
             .await
@@ -427,7 +427,7 @@ mod tests {
 
     /// Ten tables are built again: their rows, and those that refer to them, must all stay.
     #[sqlx::test(migrations = false)]
-    async fn conversions_migration_keeps_the_data(pool: SqlitePool) {
+    async fn it_should_keep_the_data_in_the_conversions_migration(pool: SqlitePool) {
         const TABLES: [&str; 12] = [
             "collections",
             "collection_items",
@@ -547,7 +547,7 @@ mod tests {
 
     /// The migration writes the same rows as the application, and only for the missing models.
     #[sqlx::test(migrations = false)]
-    async fn missing_models_are_added_to_the_search_index(pool: SqlitePool) {
+    async fn it_should_add_missing_models_to_the_search_index(pool: SqlitePool) {
         const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
              || '|' || details || '|' || manufacturer_name || '|' || rolling_stocks_text \
              FROM railway_model_search_idx ORDER BY 1";
@@ -601,7 +601,7 @@ mod tests {
 
     /// The migration writes the same rows as the application, in place of the outdated ones.
     #[sqlx::test(migrations = false)]
-    async fn outdated_models_are_indexed_again(pool: SqlitePool) {
+    async fn it_should_index_outdated_models_again(pool: SqlitePool) {
         const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
              || '|' || details || '|' || manufacturer_name || '|' || rolling_stocks_text \
              FROM railway_model_search_idx ORDER BY 1";
@@ -662,7 +662,7 @@ mod tests {
 
     /// A product saved with an empty id gets a valid one, and what refers to it follows.
     #[sqlx::test(migrations = false)]
-    async fn empty_track_ids_are_repaired(pool: SqlitePool) {
+    async fn it_should_repair_empty_track_ids(pool: SqlitePool) {
         // (product code, codes of the products already there, repaired id)
         let cases: [(&str, &[&str], &str); 5] = [
             ("R 200/A", &[], "trn:track:roco:r-200-a"),

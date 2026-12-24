@@ -744,6 +744,7 @@ impl DuplicateChecker {
 mod tests {
     use super::*;
     use crate::backup::domain::LocalizedTextRecord;
+    use pretty_assertions::assert_eq;
 
     async fn test_pool() -> sqlx::SqlitePool {
         let pool = sqlx::SqlitePool::connect(":memory:").await.expect("pool");
@@ -755,7 +756,7 @@ mod tests {
     }
 
     #[test]
-    fn test_duplicate_check_result_counts() {
+    fn it_should_count_duplicate_check_results() {
         let result = DuplicateCheckResult {
             duplicate_ids: vec!["dup1".to_string(), "dup2".to_string()],
             new_ids: vec!["new1".to_string(), "new2".to_string(), "new3".to_string()],
@@ -767,7 +768,7 @@ mod tests {
     }
 
     #[test]
-    fn test_duplicate_check_result_empty() {
+    fn it_should_report_an_empty_duplicate_check_result() {
         let result = DuplicateCheckResult::default();
 
         assert_eq!(result.duplicate_count(), 0);
@@ -776,7 +777,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_formation_categories_empty_input() {
+    async fn it_should_accept_empty_formation_categories() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE formation_categories (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, is_custom INTEGER NOT NULL DEFAULT 0)",
@@ -793,7 +794,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_train_formations_detects_duplicate_name() {
+    async fn it_should_detect_a_duplicate_train_formation_name() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE train_formations (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE)",
@@ -832,7 +833,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_wishlists_detects_duplicate_name() {
+    async fn it_should_detect_a_duplicate_wishlist_name() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE wishlists (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, \
@@ -870,7 +871,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_track_products_empty_input() {
+    async fn it_should_accept_empty_track_products() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE track_products (track_id TEXT PRIMARY KEY, product_name TEXT NOT NULL)",
@@ -888,7 +889,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_track_products_detects_duplicate_track_id() {
+    async fn it_should_detect_a_duplicate_track_id() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE track_products (track_id TEXT PRIMARY KEY, product_name TEXT NOT NULL)",
@@ -951,7 +952,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_track_inventories_empty_input() {
+    async fn it_should_accept_empty_track_inventories() {
         let pool = test_pool().await;
         sqlx::query("CREATE TABLE track_inventories (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
             .execute(&pool)
@@ -967,7 +968,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_track_inventories_detects_duplicate_id() {
+    async fn it_should_detect_a_duplicate_track_inventory_id() {
         let pool = test_pool().await;
         sqlx::query("CREATE TABLE track_inventories (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
             .execute(&pool)
@@ -1018,7 +1019,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_prototypes_uses_composite_key() {
+    async fn it_should_use_a_composite_key_for_prototypes() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE prototypes (id TEXT PRIMARY KEY, railway_company_id TEXT NOT NULL, series_code TEXT NOT NULL, variant_code TEXT, specification_type TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)",
@@ -1068,7 +1069,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_decoders_empty_input() {
+    async fn it_should_accept_empty_decoders() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE decoders (id TEXT PRIMARY KEY, manufacturer_id TEXT NOT NULL, \
@@ -1084,7 +1085,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_decoders_detects_duplicate_id() {
+    async fn it_should_detect_a_duplicate_decoder_id() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE decoders (id TEXT PRIMARY KEY, manufacturer_id TEXT NOT NULL, \
@@ -1139,7 +1140,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_digital_roster_empty_input() {
+    async fn it_should_accept_an_empty_digital_roster() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE digital_rolling_stocks (id TEXT PRIMARY KEY, \
@@ -1155,7 +1156,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_check_digital_roster_detects_duplicate_by_owned_id() {
+    async fn it_should_detect_a_duplicate_digital_roster_entry_by_owned_id() {
         let pool = test_pool().await;
         sqlx::query(
             "CREATE TABLE owned_rolling_stocks (id TEXT PRIMARY KEY, dcc_address INTEGER, installed_decoder_id TEXT)",

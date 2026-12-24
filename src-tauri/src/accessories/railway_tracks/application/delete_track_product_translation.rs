@@ -53,7 +53,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_deletes_translation_with_requested_language() {
+    async fn it_should_delete_the_translation_of_the_requested_language() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
         let expected_track_id = track_id.clone();
 
@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_error_to_domain_error() {
+    async fn it_should_map_a_repository_error_to_a_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();

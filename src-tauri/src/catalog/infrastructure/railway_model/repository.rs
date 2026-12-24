@@ -844,7 +844,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_updates_availability_status_from_event(pool: sqlx::SqlitePool) {
+    async fn it_should_update_the_availability_status_from_an_event(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -874,7 +874,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_updates_scale_epoch_category_and_delivery_date_from_event(
+    async fn it_should_update_scale_epoch_category_and_delivery_date_from_an_event(
         pool: sqlx::SqlitePool,
     ) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
@@ -920,7 +920,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_updates_total_length_power_method_and_availability(pool: sqlx::SqlitePool) {
+    async fn it_should_update_total_length_power_method_and_availability(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
         let id = RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id");
@@ -960,7 +960,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_clears_delivery_date_when_patch_contains_null(pool: sqlx::SqlitePool) {
+    async fn it_should_clear_the_delivery_date_on_a_null_patch(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         sqlx::query("UPDATE railway_models SET delivery_date = ?1 WHERE id = ?2")
@@ -998,7 +998,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_returns_validation_error_for_invalid_scale_patch(pool: sqlx::SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_scale_patch(
+        pool: sqlx::SqlitePool,
+    ) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -1019,7 +1021,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_ignores_non_object_patch_for_model_update(pool: sqlx::SqlitePool) {
+    async fn it_should_ignore_a_non_object_model_patch(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         let before_scale: String =
@@ -1057,7 +1059,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn save_upserts_translation_from_event(pool: sqlx::SqlitePool) {
+    async fn it_should_upsert_a_translation_from_an_event(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -1155,7 +1157,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn find_view_by_id_maps_existing_model_and_rolling_stock(pool: sqlx::SqlitePool) {
+    async fn it_should_map_an_existing_model_and_its_rolling_stock(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
         let id = RailwayModelId::try_from("trn:railway-model:acme:60100")
@@ -1189,7 +1191,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn find_translations_returns_none_when_model_does_not_exist(pool: sqlx::SqlitePool) {
+    async fn it_should_return_no_translations_for_a_missing_model(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -1208,7 +1210,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn find_translations_leaves_out_missing_languages(pool: sqlx::SqlitePool) {
+    async fn it_should_leave_out_missing_languages(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
 
@@ -1234,7 +1236,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn an_edit_changes_no_other_language(pool: sqlx::SqlitePool) {
+    async fn it_should_change_no_other_language_on_edit(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
         let id = RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id");
@@ -1287,7 +1289,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn each_text_falls_back_on_its_own(pool: sqlx::SqlitePool) {
+    async fn it_should_fall_back_for_each_text_on_its_own(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         sqlx::query(
@@ -1325,7 +1327,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_new_rolling_stock_is_read_back_as_it_was(pool: sqlx::SqlitePool) {
+    async fn it_should_read_back_a_new_rolling_stock_as_it_was(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let added = add_rolling_stock(&mut conn, "trn:prototype:fs-e444").await;
 
@@ -1337,7 +1339,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn texts_come_in_the_language_asked_for(pool: sqlx::SqlitePool) {
+    async fn it_should_return_texts_in_the_requested_language(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         add_rolling_stock(&mut conn, "trn:prototype:fs-uic-x-1970").await;
 
@@ -1366,7 +1368,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn what_differs_from_the_prototype_is_saved(pool: sqlx::SqlitePool) {
+    async fn it_should_save_what_differs_from_the_prototype(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         add_rolling_stock(&mut conn, "trn:prototype:fs-uic-x-1970").await;
         let view = load_view(&mut conn, Language::English).await;
@@ -1399,7 +1401,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_railway_model.sql")
     )]
-    async fn specifications_and_dcc_are_saved(pool: sqlx::SqlitePool) {
+    async fn it_should_save_specifications_and_dcc(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         add_rolling_stock(&mut conn, "trn:prototype:fs-e444").await;
         let radius = Radius::from_millimeters(dec!(420.5)).expect("valid radius");

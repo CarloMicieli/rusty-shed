@@ -197,6 +197,7 @@ mod tests {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::dcc_management::domain::DecoderId;
     use crate::dcc_management::domain::DigitalRollingStockId;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     #[sqlx::test(

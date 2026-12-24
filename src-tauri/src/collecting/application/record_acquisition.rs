@@ -163,6 +163,7 @@ mod tests {
     use crate::core::domain::Currency;
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::test_utils::SequentialIdProvider;
+    use pretty_assertions::assert_eq;
 
     fn manufacturer_id() -> ManufacturerId {
         ManufacturerId::from_string_unchecked("trn:manufacturer:acme".to_string())

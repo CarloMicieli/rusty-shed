@@ -40,9 +40,10 @@ mod tests {
     };
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn it_returns_all_inventory_summaries() {
+    async fn it_should_return_all_inventory_summaries() {
         let summary = TrackInventoryListItem {
             id: TrackInventoryId::default(),
             name: "My Tracks".to_string(),
@@ -68,7 +69,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_empty_list_when_no_inventories() {
+    async fn it_should_return_an_empty_list_when_there_are_no_inventories() {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_all_summaries()
             .times(1)

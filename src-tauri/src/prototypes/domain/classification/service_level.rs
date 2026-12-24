@@ -82,6 +82,7 @@ pub fn validate_service_level(value: &str, _ctx: &()) -> garde::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]
@@ -91,7 +92,7 @@ mod tests {
     #[case(ServiceLevel::FirstSecond, "1/2")]
     #[case(ServiceLevel::SecondThird, "2/3")]
     #[case(ServiceLevel::FirstSecondThird, "1/2/3")]
-    fn display_service_level(#[case] input: ServiceLevel, #[case] expected: &str) {
+    fn it_should_display_a_service_level(#[case] input: ServiceLevel, #[case] expected: &str) {
         assert_eq!(input.to_string(), expected);
     }
 
@@ -102,7 +103,7 @@ mod tests {
     #[case("1/2", ServiceLevel::FirstSecond)]
     #[case("2/3", ServiceLevel::SecondThird)]
     #[case("1/2/3", ServiceLevel::FirstSecondThird)]
-    fn try_from_valid_values(#[case] input: &str, #[case] expected: ServiceLevel) {
+    fn it_should_convert_from_valid_values(#[case] input: &str, #[case] expected: ServiceLevel) {
         let parsed = ServiceLevel::try_from(input).expect("should parse");
         assert_eq!(parsed, expected);
     }
@@ -123,14 +124,14 @@ mod tests {
         #[rstest]
         #[case("1")]
         #[case("1/2")]
-        fn validate_service_level_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_service_level(#[case] s: &str) {
             assert!(validate_service_level(s, &()).is_ok());
             // ServiceLevel parsing is numeric; just reuse the input string
             assert!(validate_service_level(s, &()).is_ok());
         }
 
         #[test]
-        fn validate_service_level_rejects_invalid() {
+        fn it_should_reject_an_invalid_service_level() {
             let err = validate_service_level("NO", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_service_level"));
         }

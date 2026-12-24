@@ -40,10 +40,11 @@ mod tests {
     use crate::maintenance::domain::MockMaintenanceRepository;
     use crate::maintenance::infrastructure::entities::MaintenanceCardRow;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     #[tokio::test]
-    async fn it_returns_empty_when_no_due_cards() {
+    async fn it_should_return_nothing_without_due_cards() {
         let mut mock = MockMaintenanceRepository::new();
         mock.expect_list_due_cards()
             .times(1)
@@ -58,7 +59,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_maps_rows_to_domain_cards() {
+    async fn it_should_map_rows_to_domain_cards() {
         let test_card_uuid = Uuid::new_v4();
         let test_stock_uuid = Uuid::new_v4();
 

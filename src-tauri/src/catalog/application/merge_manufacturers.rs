@@ -75,6 +75,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::metadata::Metadata;
     use mockall::predicate::eq;
+    use pretty_assertions::assert_eq;
 
     fn make_manufacturer(id: ManufacturerId, is_system_seeded: bool) -> Manufacturer {
         Manufacturer {
@@ -90,7 +91,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn merge_manufacturers_happy_path_returns_relinked_count() -> Result<(), DomainError> {
+    async fn it_should_return_the_relinked_count_after_merging_manufacturers()
+    -> Result<(), DomainError> {
         let source_id = ManufacturerId::new_from_parts(&["source"]);
         let target_id = ManufacturerId::new_from_parts(&["target"]);
         let mut mock = MockManufacturerRepository::new();
@@ -124,7 +126,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn merge_manufacturers_same_id_returns_business_rule() {
+    async fn it_should_return_a_business_rule_error_when_merging_the_same_id() {
         let shared_id = ManufacturerId::new_from_parts(&["same"]);
         let mock = MockManufacturerRepository::new();
         let mut uow = FakeUow::with_manufacturers_repo(mock);
@@ -135,7 +137,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn merge_manufacturers_missing_source_returns_not_found() {
+    async fn it_should_return_not_found_for_a_missing_merge_source() {
         let source_id = ManufacturerId::new_from_parts(&["missing-source"]);
         let target_id = ManufacturerId::new_from_parts(&["target"]);
         let mut mock = MockManufacturerRepository::new();
@@ -151,7 +153,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn merge_manufacturers_seeded_entity_returns_business_rule() {
+    async fn it_should_return_a_business_rule_error_when_merging_a_seeded_manufacturer() {
         let source_id = ManufacturerId::new_from_parts(&["seeded-source"]);
         let target_id = ManufacturerId::new_from_parts(&["target"]);
         let mut mock = MockManufacturerRepository::new();
@@ -173,7 +175,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn merge_manufacturers_delete_zero_rows_returns_not_found() {
+    async fn it_should_return_not_found_when_the_merge_delete_affects_no_rows() {
         let source_id = ManufacturerId::new_from_parts(&["source"]);
         let target_id = ManufacturerId::new_from_parts(&["target"]);
         let mut mock = MockManufacturerRepository::new();

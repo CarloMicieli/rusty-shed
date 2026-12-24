@@ -119,7 +119,7 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
-    fn digital_rolling_stock_new_emits_created_event() {
+    fn it_should_emit_a_created_event() {
         use crate::collecting::domain::OwnedRollingStockId;
 
         let u = Uuid::new_v4();
@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn digital_rolling_stock_reconstitute_has_no_events() {
+    fn it_should_have_no_events_when_reconstituted() {
         use crate::collecting::domain::OwnedRollingStockId;
 
         let u = Uuid::new_v4();

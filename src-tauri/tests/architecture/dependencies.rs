@@ -4,7 +4,7 @@ use archunit::{assert_passes, project_files};
 // ADR 0004 and ADR 0011 require the domain to remain independent of the Tauri
 // runtime and its IPC framework.
 #[test]
-fn domain_does_not_depend_on_tauri() {
+fn it_should_keep_the_domain_independent_of_tauri() {
     let rule = project_files()
         .in_path("src/**/domain/**")
         .should_not()
@@ -17,7 +17,7 @@ fn domain_does_not_depend_on_tauri() {
 // The depot reads the tables of the collection, and shares only its
 // identifiers. Its entities, views and repositories stay out of reach.
 #[test]
-fn depot_shares_only_identifiers_with_the_collection() {
+fn it_should_share_only_identifiers_between_depot_and_collection() {
     let imports = imports_between_features(&production_sources(), "depot", "collecting");
 
     assert!(
@@ -38,7 +38,7 @@ fn depot_shares_only_identifiers_with_the_collection() {
 // catalogue refer to. The dependency has one direction: they only know the identifier
 // of the company they belong to.
 #[test]
-fn prototypes_share_only_the_railway_company_id_with_the_catalogue() {
+fn it_should_share_only_the_railway_company_id_with_the_catalogue() {
     let imports = imports_between_features(&production_sources(), "prototypes", "catalog");
 
     assert!(

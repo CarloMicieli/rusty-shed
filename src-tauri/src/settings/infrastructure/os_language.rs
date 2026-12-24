@@ -24,22 +24,23 @@ pub fn parse_language_code(locale: &str) -> Language {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_parse_language_code_english() {
+    fn it_should_parse_the_english_language_code() {
         assert_eq!(parse_language_code("en"), Language::English);
         assert_eq!(parse_language_code("en-US"), Language::English);
         assert_eq!(parse_language_code("en-GB"), Language::English);
     }
 
     #[test]
-    fn test_parse_language_code_italian() {
+    fn it_should_parse_the_italian_language_code() {
         assert_eq!(parse_language_code("it"), Language::Italian);
         assert_eq!(parse_language_code("it-IT"), Language::Italian);
     }
 
     #[test]
-    fn test_parse_language_code_fallback() {
+    fn it_should_fall_back_for_an_unknown_language_code() {
         assert_eq!(parse_language_code("es"), Language::English);
         assert_eq!(parse_language_code("es-ES"), Language::English);
         assert_eq!(parse_language_code("fr-FR"), Language::English);

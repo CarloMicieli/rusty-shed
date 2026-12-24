@@ -1,7 +1,8 @@
-/// Database backup Tauri command handlers.
-///
-/// These commands provide the IPC interface between the frontend
-/// and the database backup/restore functionality.
+//! Database backup Tauri command handlers.
+//!
+//! These commands provide the IPC interface between the frontend
+//! and the database backup/restore functionality.
+
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
@@ -151,24 +152,25 @@ mod tests {
         validate_confirmation, validate_export_destination,
     };
     use crate::core::infrastructure::error::CommandError;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::path::Path;
     use tempfile::tempdir;
 
     #[test]
-    fn export_handler_rejects_empty_destination_path() {
+    fn it_should_reject_an_empty_destination_path() {
         let destination_path = "";
         assert!(destination_path.is_empty(), "Empty path should be detected");
     }
 
     #[test]
-    fn import_handler_rejects_empty_source_path() {
+    fn it_should_reject_an_empty_source_path() {
         let source_path = "";
         assert!(source_path.is_empty(), "Empty path should be detected");
     }
 
     #[test]
-    fn import_handler_rejects_invalid_confirmation() {
+    fn it_should_reject_an_invalid_import_confirmation() {
         let err = validate_confirmation("wrong").unwrap_err();
         assert!(
             matches!(
@@ -180,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    fn import_handler_accepts_valid_confirmation() {
+    fn it_should_accept_a_valid_import_confirmation() {
         assert!(
             validate_confirmation("RESTORE").is_ok(),
             "RESTORE confirmation should succeed"
@@ -188,7 +190,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_handler_inner_rejects_empty_source_path() {
+    async fn it_should_reject_an_empty_source_path_in_the_inner_handler() {
         let temp_dir = tempdir().expect("tempdir should be created");
         let destination = temp_dir.path().join("database.sqlite");
         let args = ImportDatabaseArgs {
@@ -204,7 +206,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_handler_inner_rejects_invalid_confirmation() {
+    async fn it_should_reject_an_invalid_confirmation_in_the_inner_handler() {
         let temp_dir = tempdir().expect("tempdir should be created");
         let destination = temp_dir.path().join("database.sqlite");
         let args = ImportDatabaseArgs {
@@ -220,7 +222,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_handler_inner_imports_valid_sqlite_backup() {
+    async fn it_should_import_a_valid_sqlite_backup() {
         let temp_dir = tempdir().expect("tempdir should be created");
         let source_path = temp_dir.path().join("source.sqlite");
         let destination_path = temp_dir.path().join("database.sqlite");
@@ -254,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn export_handler_rejects_nonexistent_parent_dir() {
+    fn it_should_reject_a_nonexistent_parent_dir() {
         let path = Path::new("/nonexistent_backup_dir_xyz/db.sqlite");
         let err = validate_export_destination(path).unwrap_err();
         assert!(

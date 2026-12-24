@@ -212,6 +212,7 @@ mod tests {
     use super::testing::pricing_with;
     use super::*;
     use crate::purchases::domain::PurchaseKind;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use rust_decimal_macros::dec;
 

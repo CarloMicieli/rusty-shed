@@ -409,6 +409,7 @@ fn parse_refreshed_tokens(body: &str, previous_refresh_token: &str) -> Result<OA
 mod tests {
     use super::*;
     use oauth2::{RedirectUrl, TokenUrl};
+    use pretty_assertions::assert_eq;
     use std::collections::HashMap;
     use std::sync::Mutex;
 
@@ -511,21 +512,21 @@ mod tests {
     }
 
     #[test]
-    fn test_oauth_urls() {
+    fn it_should_build_the_oauth_urls() {
         assert!(AuthUrl::new(GOOGLE_AUTH_URL.to_string()).is_ok());
         assert!(TokenUrl::new(GOOGLE_TOKEN_URL.to_string()).is_ok());
         assert!(RedirectUrl::new(REDIRECT_URI.to_string()).is_ok());
     }
 
     #[test]
-    fn test_pkce_generation() {
+    fn it_should_generate_a_pkce_pair() {
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
         assert!(!verifier.secret().is_empty());
         assert!(!challenge.as_str().is_empty());
     }
 
     #[test]
-    fn test_parse_refreshed_tokens_keeps_previous_refresh_token_when_missing() {
+    fn it_should_keep_the_previous_refresh_token_when_missing() {
         let tokens = parse_refreshed_tokens(r#"{"access_token":"new-access"}"#, "old-refresh")
             .expect("expected refreshed token parsing to succeed");
 
@@ -534,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn test_with_secret_adds_the_secret_only_when_present() {
+    fn it_should_add_the_client_secret_only_when_present() {
         let base = vec![("client_id", "id")];
         assert_eq!(with_secret(base.clone(), None), base);
         assert_eq!(
@@ -544,14 +545,14 @@ mod tests {
     }
 
     #[test]
-    fn test_empty_client_secret_is_ignored() {
+    fn it_should_ignore_an_empty_client_secret() {
         let service = OAuthService::new("id".to_string(), Arc::new(TestStorage::new()))
             .with_client_secret(Some(String::new()));
         assert!(service.client_secret.is_none());
     }
 
     #[tokio::test]
-    async fn test_refresh_with_revoked_grant_asks_to_reconnect() {
+    async fn it_should_ask_to_reconnect_on_a_revoked_grant() {
         let storage = Arc::new(TestStorage::new());
         storage
             .store_tokens(
@@ -582,7 +583,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_refresh_token_with_transport_success_stores_tokens() {
+    async fn it_should_store_the_refreshed_tokens() {
         let storage = Arc::new(TestStorage::new());
         let user_email = "alice@example.com";
         storage
@@ -623,7 +624,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_refresh_token_with_transport_requires_existing_connection() {
+    async fn it_should_require_an_existing_connection_to_refresh() {
         let storage = Arc::new(TestStorage::new());
         let service = OAuthService::new("client-id".to_string(), storage);
         let transport = FakeRefreshTransport {
@@ -642,7 +643,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_refresh_token_with_transport_requires_refresh_token() {
+    async fn it_should_require_a_refresh_token() {
         let storage = Arc::new(TestStorage::new());
         let user_email = "alice@example.com";
         storage
@@ -675,7 +676,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_refresh_token_with_transport_rejects_non_success_response() {
+    async fn it_should_reject_a_non_success_refresh_response() {
         let storage = Arc::new(TestStorage::new());
         let user_email = "alice@example.com";
         storage
@@ -708,7 +709,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_complete_oauth_flow_with_transport_stores_tokens() {
+    async fn it_should_store_tokens_on_completing_the_oauth_flow() {
         let storage = Arc::new(TestStorage::new());
         let service = OAuthService::new("client-id".to_string(), storage.clone());
         let transport = FakeOAuthTransport {
@@ -749,7 +750,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_complete_oauth_flow_with_transport_rejects_failed_token_exchange() {
+    async fn it_should_reject_a_failed_token_exchange() {
         let storage = Arc::new(TestStorage::new());
         let service = OAuthService::new("client-id".to_string(), storage);
         let transport = FakeOAuthTransport {
@@ -778,7 +779,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_complete_oauth_flow_with_transport_requires_email() {
+    async fn it_should_require_an_email_to_complete_the_oauth_flow() {
         let storage = Arc::new(TestStorage::new());
         let service = OAuthService::new("client-id".to_string(), storage);
         let transport = FakeOAuthTransport {

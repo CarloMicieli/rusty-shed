@@ -534,16 +534,17 @@ impl Default for SchemaValidator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
 
     #[test]
-    fn test_schema_loads_successfully() {
+    fn it_should_load_the_schema() {
         let result = SchemaValidator::new();
         assert!(result.is_ok(), "Embedded schema should load successfully");
     }
 
     #[test]
-    fn test_valid_minimal_manifest() {
+    fn it_should_accept_a_minimal_manifest() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "2.0",
@@ -553,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn test_invalid_missing_version() {
+    fn it_should_reject_a_manifest_without_a_version() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "data": {}
@@ -562,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn test_invalid_missing_data() {
+    fn it_should_reject_a_manifest_without_data() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "2.0"
@@ -571,7 +572,7 @@ mod tests {
     }
 
     #[test]
-    fn test_invalid_version_value() {
+    fn it_should_reject_an_invalid_version_value() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "3.0",
@@ -581,7 +582,7 @@ mod tests {
     }
 
     #[test]
-    fn test_valid_manifest_with_manufacturers() {
+    fn it_should_accept_a_manifest_with_manufacturers() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "2.0",
@@ -598,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn test_valid_manifest_with_railway_companies() {
+    fn it_should_accept_a_manifest_with_railway_companies() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "2.0",
@@ -616,7 +617,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_detailed_returns_errors() {
+    fn it_should_return_detailed_validation_errors() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "data": {}
@@ -628,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_detailed_passes_for_valid() {
+    fn it_should_pass_detailed_validation_for_a_valid_manifest() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({
             "version": "2.0",
@@ -639,7 +640,7 @@ mod tests {
     }
 
     #[test]
-    fn test_archives_in_the_old_format_are_refused() {
+    fn it_should_refuse_archives_in_the_old_format() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let result = validator.validate(&json!({ "version": "1.0", "data": {} }));
         assert!(matches!(
@@ -649,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn test_default_validator() {
+    fn it_should_create_a_default_validator() {
         let validator = SchemaValidator::default();
         let manifest = json!({
             "version": "2.0",
@@ -659,7 +660,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_passes_when_links_exist() {
+    fn it_should_pass_referential_integrity_when_links_exist() {
         let manifest = json!({
             "data": {
                 "manufacturers": [{ "id": "trn:manufacturer:acme" }],
@@ -706,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_collects_all_missing_references() {
+    fn it_should_collect_all_missing_references() {
         let manifest = json!({
             "data": {
                 "manufacturers": [],
@@ -796,7 +797,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_scenery() {
+    fn it_should_check_scenery_references() {
         let purchase =
             |scenery: &str, seller: &str| json!({ "sceneryId": scenery, "sellerId": seller });
         let manifest = json!({ "data": {
@@ -829,7 +830,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_tracked_prices() {
+    fn it_should_check_tracked_price_references() {
         let manifest = json!({ "data": {
             "sellers": [{ "id": "s" }],
             "wishlists": [{ "items": [
@@ -848,7 +849,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_decoder_purchases() {
+    fn it_should_check_decoder_purchase_references() {
         let manifest = json!({ "data": {
             "sellers": [{ "id": "s" }],
             "decoders": [{ "id": "d" }],
@@ -871,7 +872,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_spare_parts() {
+    fn it_should_check_spare_part_references() {
         let manifest = json!({ "data": {
             "manufacturers": [{ "id": "m" }],
             "sellers": [{ "id": "s" }],
@@ -906,7 +907,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_publications() {
+    fn it_should_check_publication_references() {
         let manifest = json!({ "data": {
             "sellers": [{ "id": "shop" }],
             "magazineSeries": [{ "id": "s" }],
@@ -932,7 +933,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_skips_when_no_data_section() {
+    fn it_should_skip_referential_integrity_without_a_data_section() {
         let manifest = json!({ "version": "2.0" });
         let result = SchemaValidator::validate_referential_integrity(&manifest);
         assert!(result.is_ok());

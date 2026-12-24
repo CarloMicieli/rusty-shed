@@ -142,6 +142,7 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::core::domain::identifiers::Identifier;
+    use pretty_assertions::assert_eq;
 
     fn details(code: &str) -> SceneryProductDetails {
         SceneryProductDetails {

@@ -278,9 +278,10 @@ pub async fn get_quarterly_spending_by_category(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_config_returns_none_when_not_configured(pool: sqlx::SqlitePool) {
+    async fn it_should_return_no_budget_config_when_not_configured(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         let config = get_budget_config(&mut conn)
@@ -291,7 +292,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn save_budget_config_upserts_existing_row(pool: sqlx::SqlitePool) {
+    async fn it_should_update_the_existing_row_when_saving_the_budget_config(
+        pool: sqlx::SqlitePool,
+    ) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         save_budget_config(
@@ -335,7 +338,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_extra_budgets_filters_by_year_and_orders_by_month(pool: sqlx::SqlitePool) {
+    async fn it_should_filter_extra_budgets_by_year_and_order_by_month(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         add_extra_budget(
@@ -409,7 +412,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_multi_year_spending_respects_range_and_currency(pool: sqlx::SqlitePool) {
+    async fn it_should_respect_range_and_currency_in_multi_year_spending(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         sqlx::query(
@@ -463,9 +466,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_quarterly_spending_handles_boundaries_and_category_aggregation(
-        pool: sqlx::SqlitePool,
-    ) {
+    async fn it_should_handle_quarter_boundaries_and_category_aggregation(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         sqlx::query(
@@ -584,9 +585,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_quarterly_spending_keeps_unexpected_legacy_category_values(
-        pool: sqlx::SqlitePool,
-    ) {
+    async fn it_should_keep_unexpected_legacy_category_values(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
 
         // Written before the database limited the categories
@@ -696,7 +695,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn get_quarterly_spending_orders_legacy_and_normal_categories_in_same_quarter(
+    async fn it_should_order_legacy_and_normal_categories_in_the_same_quarter(
         pool: sqlx::SqlitePool,
     ) {
         let mut conn = pool.acquire().await.expect("acquire connection");
@@ -871,7 +870,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn spending_adds_tracks_and_scenery_to_the_models(pool: sqlx::SqlitePool) {
+    async fn it_should_add_tracks_and_scenery_to_model_spending(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
         // The fixture has a model bought for 17_500 EUR in December 2025
         seed_accessories(
@@ -910,7 +909,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn accessories_count_in_the_month_they_were_bought(pool: sqlx::SqlitePool) {
+    async fn it_should_count_accessories_in_the_month_they_were_bought(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
         seed_accessories(
             &mut conn,
@@ -953,7 +952,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dcc_management.sql")
     )]
-    async fn decoders_cost_their_unit_price_for_each_unit(pool: sqlx::SqlitePool) {
+    async fn it_should_cost_decoders_their_unit_price_per_unit(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
         sqlx::query(
             "INSERT INTO decoder_purchases \
@@ -999,7 +998,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn spare_parts_and_publications_stay_apart(pool: sqlx::SqlitePool) {
+    async fn it_should_keep_spare_parts_and_publications_apart(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("acquire connection");
         seed_accessories(&mut conn, &[("track", "2025-12-05", 900, "EUR")]).await;
         for sql in [

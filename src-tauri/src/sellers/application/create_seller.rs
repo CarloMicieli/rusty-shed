@@ -101,9 +101,10 @@ mod tests {
     use crate::sellers::application::testing::FakeUow;
     use crate::sellers::domain::MockSellersRepository;
     use crate::sellers::domain::seller_type::SellerType;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn create_saves_seller() -> Result<(), DomainError> {
+    async fn it_should_save_the_seller_on_create() -> Result<(), DomainError> {
         let mut mock = MockSellersRepository::new();
         mock.expect_save().returning(|_seller| Ok(()));
 

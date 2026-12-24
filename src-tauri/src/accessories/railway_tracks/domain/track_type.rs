@@ -33,13 +33,13 @@ mod validator_tests {
     #[rstest]
     #[case("STRAIGHT")]
     #[case("CURVE")]
-    fn validate_track_type_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_track_type(#[case] s: &str) {
         assert!(validate_track_type(s, &()).is_ok());
         assert!(validate_track_type(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_track_type_rejects_invalid() {
+    fn it_should_reject_an_invalid_track_type() {
         let err = validate_track_type("XXX", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_track_type"));
     }

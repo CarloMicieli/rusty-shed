@@ -18,6 +18,7 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::TrainFormationSummary;
+    use pretty_assertions::assert_eq;
 
     fn make_summary(id: &str, name: &str) -> TrainFormationSummary {
         TrainFormationSummary {
@@ -33,7 +34,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_empty_list() {
+    async fn it_should_return_an_empty_list() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_all_formation_summaries()
             .times(1)
@@ -46,7 +47,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_all_summaries() {
+    async fn it_should_return_all_summaries() {
         let summary = make_summary("f-1", "Test Formation");
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_all_formation_summaries()

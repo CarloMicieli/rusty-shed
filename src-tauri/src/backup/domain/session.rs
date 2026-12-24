@@ -89,9 +89,10 @@ impl ImportSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_import_session_creation() {
+    fn it_should_create_an_import_session() {
         let path = PathBuf::from("/tmp/test.zip");
         let session = ImportSession::new(path.clone(), ArchiveFormat::Zip);
         assert_eq!(session.source_path, path);
@@ -101,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_session_transition() {
+    fn it_should_transition_an_import_session() {
         let mut session = ImportSession::new(PathBuf::from("/tmp/test.zip"), ArchiveFormat::Zip);
         session.transition(ImportState::Analyzed);
         assert_eq!(session.state, ImportState::Analyzed);
@@ -109,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_session_completion() {
+    fn it_should_complete_an_import_session() {
         let mut session = ImportSession::new(PathBuf::from("/tmp/test.zip"), ArchiveFormat::Zip);
         session.transition(ImportState::Completed);
         assert_eq!(session.state, ImportState::Completed);
@@ -118,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_session_failure() {
+    fn it_should_fail_an_import_session() {
         let mut session = ImportSession::new(PathBuf::from("/tmp/test.zip"), ArchiveFormat::Zip);
         session.transition(ImportState::Failed {
             reason: "Test error".to_string(),

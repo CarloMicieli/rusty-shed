@@ -53,7 +53,7 @@ mod tests {
     #[case(PowerMethod::AC, "AC")]
     #[case(PowerMethod::DC, "DC")]
     #[case(PowerMethod::TrixExpress, "TRIX_EXPRESS")]
-    fn display_variants(#[case] pm: PowerMethod, #[case] expected: &str) {
+    fn it_should_display_variants(#[case] pm: PowerMethod, #[case] expected: &str) {
         assert_eq!(pm.to_string(), expected);
     }
 
@@ -61,7 +61,7 @@ mod tests {
     #[case("AC", PowerMethod::AC)]
     #[case("DC", PowerMethod::DC)]
     #[case("TRIX_EXPRESS", PowerMethod::TrixExpress)]
-    fn try_from_valid(#[case] input: &str, #[case] expected: PowerMethod) {
+    fn it_should_convert_from_valid_values(#[case] input: &str, #[case] expected: PowerMethod) {
         let parsed = PowerMethod::try_from(input).expect("should parse");
         assert_eq!(parsed, expected);
     }
@@ -80,13 +80,13 @@ mod tests {
         #[case("AC")]
         #[case("DC")]
         #[case("TRIX_EXPRESS")]
-        fn validate_power_method_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_power_method(#[case] s: &str) {
             assert!(validate_power_method(s, &()).is_ok());
             assert!(validate_power_method(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_power_method_rejects_invalid() {
+        fn it_should_reject_an_invalid_power_method() {
             let e = validate_power_method("UNKNOWN", &()).unwrap_err();
             assert!(e.to_string().contains("error_invalid_power_method"));
         }
