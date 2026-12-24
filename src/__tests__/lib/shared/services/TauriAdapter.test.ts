@@ -11,6 +11,8 @@ import {
   safeInvokeWithRetry,
   normalizeError
 } from '$lib/shared/services/TauriAdapter';
+import type { CommandError_Serialize } from '$lib/bindings';
+import type { NormalizedError } from '$lib/shared/domain/errors';
 
 const mockInvoke = vi.mocked(invoke);
 
@@ -27,6 +29,63 @@ describe('normalizeError with exchange rates', () => {
     });
     expect(error).toMatchObject({ kind: 'exchange_rate', errorId: 'ERR-1' });
     expect(error.message).toMatch(message);
+  });
+});
+
+/** Name of every variant of the generated error, so that a new one needs a case here */
+type Variant = CommandError_Serialize extends infer Error
+  ? Error extends unknown
+    ? {
+        [Key in keyof Error]-?: Exclude<Error[Key], undefined> extends never ? never : Key;
+      }[keyof Error]
+    : never
+  : never;
+
+const detail = { message: 'from the backend', error_id: 'ERR-1' };
+
+const contract: Record<Variant, [CommandError_Serialize, Partial<NormalizedError>]> = {
+  DatabaseError: [
+    { DatabaseError: detail },
+    { kind: 'database', message: 'from the backend', retryable: true }
+  ],
+  NotFound: [
+    { NotFound: detail },
+    { kind: 'not_found', message: 'from the backend', retryable: false }
+  ],
+  ValidationError: [
+    {
+      ValidationError: {
+        fields: { name: [{ code: 'required', message: 'Name is required', params: {} }] },
+        error_id: 'ERR-1'
+      }
+    },
+    { kind: 'validation', fields: { name: 'Name is required' }, retryable: false }
+  ],
+  PermissionDenied: [
+    { PermissionDenied: detail },
+    { kind: 'permission_denied', message: 'from the backend', retryable: false }
+  ],
+  Unknown: [
+    { Unknown: detail },
+    { kind: 'unknown', message: 'from the backend', retryable: false }
+  ],
+  BusinessRule: [
+    { BusinessRule: detail },
+    { kind: 'unknown', message: 'from the backend', retryable: false }
+  ],
+  Conflict: [
+    { Conflict: detail },
+    { kind: 'unknown', message: 'from the backend', retryable: false }
+  ],
+  ExchangeRateUnavailable: [
+    { ExchangeRateUnavailable: { ...detail, reason: 'NO_RATE' } },
+    { kind: 'exchange_rate', retryable: false }
+  ]
+};
+
+describe('normalizeError contract with CommandError', () => {
+  it.each(Object.entries(contract))('should normalize %s', (_variant, [raw, expected]) => {
+    expect(normalizeError(raw)).toMatchObject({ ...expected, errorId: 'ERR-1' });
   });
 });
 

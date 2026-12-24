@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BudgetDashboardSummary } from '$lib/bindings';
+// Compiles every message before the first test, so that it does not count against its timeout
+import '$lib/shared/services/TauriAdapter';
 
 function makeSummary(seed: number): BudgetDashboardSummary {
   return {
@@ -152,5 +154,87 @@ describe('financeState', () => {
 
     await financeState.startListening();
     expect(listenMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('should reload after a change that arrives during a load', async () => {
+    const { financeState, invokeMock } = await loadFinanceState({ browser: true });
+    const stale = createDeferred<BudgetDashboardSummary>();
+    invokeMock.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(makeSummary(2));
+
+    const loading = financeState.ensureLoaded();
+    const refreshing = financeState.refresh();
+    stale.resolve(makeSummary(1));
+
+    await expect(refreshing).resolves.toEqual(makeSummary(2));
+    await expect(loading).resolves.toEqual(makeSummary(2));
+    expect(financeState.data).toEqual(makeSummary(2));
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('should reload only once for several changes during a load', async () => {
+    const { financeState, invokeMock } = await loadFinanceState({ browser: true });
+    const stale = createDeferred<BudgetDashboardSummary>();
+    invokeMock.mockReturnValueOnce(stale.promise).mockResolvedValue(makeSummary(2));
+
+    const requests = [financeState.ensureLoaded(), financeState.refresh(), financeState.refresh()];
+    stale.resolve(makeSummary(1));
+    await Promise.all(requests);
+
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('should show the backend message when a command is rejected', async () => {
+    const { financeState, invokeMock } = await loadFinanceState({ browser: true });
+    invokeMock.mockRejectedValueOnce({
+      DatabaseError: { message: 'disk I/O error', error_id: 'ERR-1' }
+    });
+
+    await financeState.ensureLoaded();
+
+    expect(financeState.error).toBe('disk I/O error');
+  });
+
+  it('should release a listener that arrives after stopListening', async () => {
+    const { financeState, listenMock } = await loadFinanceState({ browser: true });
+    const listening = createDeferred<() => void>();
+    const unlisten = vi.fn();
+    listenMock.mockReturnValueOnce(listening.promise);
+
+    const starting = financeState.startListening();
+    financeState.stopListening();
+    listening.resolve(unlisten);
+    await starting;
+
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  it('should register one listener for overlapping starts', async () => {
+    const { financeState, listenMock } = await loadFinanceState({ browser: true });
+    const unlisten = vi.fn();
+    listenMock.mockResolvedValue(unlisten);
+
+    await Promise.all([financeState.startListening(), financeState.startListening()]);
+
+    expect(listenMock).toHaveBeenCalledTimes(1);
+    expect(unlisten).not.toHaveBeenCalled();
+  });
+
+  it('should keep the listener when started again before the first one arrives', async () => {
+    const { financeState, listenMock } = await loadFinanceState({ browser: true });
+    const first = createDeferred<() => void>();
+    const stale = vi.fn();
+    const current = vi.fn();
+    listenMock.mockReturnValueOnce(first.promise).mockResolvedValueOnce(current);
+
+    const starting = financeState.startListening();
+    financeState.stopListening();
+    await financeState.startListening();
+    first.resolve(stale);
+    await starting;
+
+    expect(stale).toHaveBeenCalledTimes(1);
+    expect(current).not.toHaveBeenCalled();
+    financeState.stopListening();
+    expect(current).toHaveBeenCalledTimes(1);
   });
 });
