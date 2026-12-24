@@ -72,6 +72,20 @@ pub struct MonthlySpendingPoint {
     pub currency: Currency,
 }
 
+/// What was spent in one year, for the yearly bar chart.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YearlySpendingPoint {
+    pub year: i32,
+    /// Everything spent in the year, accessories and decoders included
+    pub amount: i64,
+    /// The part of `amount` that went on accessories
+    pub accessories_amount: i64,
+    /// The part of `amount` that went on decoders
+    pub decoders_amount: i64,
+    pub currency: Currency,
+}
+
 /// Quarterly activity point for heatmap.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,8 +98,8 @@ pub struct QuarterlyActivityPoint {
 
 /// Budget dashboard summary - aggregates all dashboard widgets data.
 ///
-/// When no budget is configured, only spending data (monthly_spending and quarterly_activity)
-/// will be populated. Budget-specific fields (remaining_amount, remaining_percentage,
+/// When no budget is configured, only spending data (monthly_spending, yearly_spending and
+/// quarterly_activity) will be populated. Budget-specific fields (remaining_amount, remaining_percentage,
 /// total_available, monthly_goal) will be None.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,6 +114,8 @@ pub struct BudgetDashboardSummary {
     pub currency: Currency,
     /// Monthly spending for bar chart (12 data points)
     pub monthly_spending: Vec<MonthlySpendingPoint>,
+    /// Spending of the five years before the current one, oldest first
+    pub yearly_spending: Vec<YearlySpendingPoint>,
     /// Monthly budget goal line amount (None if no budget configured)
     pub monthly_goal: Option<i64>,
     /// Quarterly activity for heatmap (up to 20 data points: 5 years × 4 quarters)

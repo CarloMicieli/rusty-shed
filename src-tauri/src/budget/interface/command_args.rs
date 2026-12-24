@@ -213,6 +213,20 @@ pub struct MonthlySpendingPoint {
     pub currency: Currency,
 }
 
+/// What was spent in one year, for the yearly bar chart.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct YearlySpendingPoint {
+    pub year: i32,
+    /// Everything spent in the year, accessories and decoders included
+    pub amount: i64,
+    /// The part of `amount` that went on accessories
+    pub accessories_amount: i64,
+    /// The part of `amount` that went on decoders
+    pub decoders_amount: i64,
+    pub currency: Currency,
+}
+
 /// Quarterly activity point for heatmap.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -232,6 +246,8 @@ pub struct BudgetDashboardSummary {
     pub total_available: Option<i64>,
     pub currency: Currency,
     pub monthly_spending: Vec<MonthlySpendingPoint>,
+    /// Spending of the five years before the current one, oldest first
+    pub yearly_spending: Vec<YearlySpendingPoint>,
     pub monthly_goal: Option<i64>,
     pub quarterly_activity: Vec<QuarterlyActivityPoint>,
 }

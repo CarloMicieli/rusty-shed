@@ -1505,6 +1505,7 @@
   "home_glance": "En un coup d'œil",
   "home_models": "Modèles",
   "home_collection_value": "Valeur de la collection",
+  "home_yearly_spending": "Dépenses par année",
   "home_budget_left": "Budget restant",
   "home_budget_of": "sur {amount}",
   "home_service_due": "Entretien prévu le {date}",

@@ -18,6 +18,7 @@
   import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
   import LatestArrivals from '$lib/features/dashboard/components/LatestArrivals.svelte';
   import SpendingChart from '$lib/features/dashboard/components/SpendingChart.svelte';
+  import YearlySpendingChart from '$lib/features/dashboard/components/YearlySpendingChart.svelte';
   import { attentionItems, latestArrivals, ownedItems } from '$lib/features/dashboard/home-items';
   import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
@@ -142,8 +143,8 @@
 
       <section aria-labelledby="home-glance">
         <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
-        <div class="flex flex-wrap items-start gap-x-12 gap-y-6">
-          <dl class="flex flex-wrap gap-x-12 gap-y-4">
+        <div class="flex flex-wrap items-start gap-6">
+          <dl class="flex w-full flex-wrap gap-x-12 gap-y-4">
             {#each glance as row (row.label)}
               <div>
                 <dt class="text-sm text-muted-foreground">{row.label}</dt>
@@ -160,6 +161,10 @@
           {#if dashboard.budgetData}
             <SpendingChart
               spending={dashboard.budgetData.monthlySpending}
+              currency={dashboard.budgetData.currency}
+            />
+            <YearlySpendingChart
+              spending={dashboard.budgetData.yearlySpending}
               currency={dashboard.budgetData.currency}
             />
           {/if}

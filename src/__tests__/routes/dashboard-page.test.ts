@@ -88,7 +88,8 @@ describe('routes/dashboard/+page.svelte', () => {
         month: index + 1,
         amount: index < 2 ? amount * (index + 1) : 0,
         currency: 'EUR'
-      }))
+      })),
+      yearlySpending: []
     });
     mockDashboardState.budgetData = spending(0);
     const { unmount } = render(DashboardPageHarness);
@@ -102,6 +103,20 @@ describe('routes/dashboard/+page.svelte', () => {
     expect(chart).toHaveTextContent('€30.00');
     expect(screen.getByTitle('January: €10.00').querySelector('[style*="50%"]')).not.toBeNull();
     expect(screen.getByTitle('February: €20.00').querySelector('[style*="100%"]')).not.toBeNull();
+  });
+
+  it('charts the spending of the previous years', () => {
+    mockDashboardState.budgetData = {
+      currency: 'EUR',
+      remainingAmount: null,
+      totalAvailable: null,
+      monthlySpending: [],
+      yearlySpending: [
+        { year: 2025, amount: 1000, accessoriesAmount: 0, decodersAmount: 0, currency: 'EUR' }
+      ]
+    };
+    render(DashboardPageHarness);
+    expect(screen.getByRole('region', { name: 'home_yearly_spending' })).toBeInTheDocument();
   });
 
   it('shows a loading skeleton while isLoading is true', () => {

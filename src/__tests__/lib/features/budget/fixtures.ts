@@ -79,6 +79,7 @@ export function makeBootstrap(
         decodersAmount: decoders[index] ?? 0,
         currency: 'EUR'
       })),
+      yearlySpending: [],
       monthlyGoal: null,
       quarterlyActivity: []
     },

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { BudgetDashboardSummary } from '$lib/bindings';
+  import ChartGrid from '$lib/components/charts/ChartGrid.svelte';
+  import { chartScale } from '$lib/components/charts/chart-scale';
   import { monthNames, share } from '$lib/features/budget/utils/budget-year';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -19,6 +21,7 @@
 
   const total = $derived(spending.reduce((sum, { amount }) => sum + amount, 0));
   const highest = $derived(Math.max(...spending.map(({ amount }) => amount)));
+  const scale = $derived(chartScale(highest, 2));
   const names = $derived(monthNames(regionalManager.locale));
   const initials = $derived(new Intl.DateTimeFormat(regionalManager.locale, { month: 'narrow' }));
   const format = (amount: number) => regionalManager.formatCurrencyWith(amount, currency);
@@ -27,21 +30,25 @@
 {#if total > 0}
   <a
     href={resolve('/finance')}
-    class="block w-full max-w-md rounded-lg border border-border bg-card p-4 transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+    class="block max-w-md flex-1 basis-72 rounded-lg border border-border bg-card p-4 transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
   >
     <span class="block text-sm text-muted-foreground">
       {m.budget_spent_year({ year: String(year) })}
     </span>
     <span class="block text-xl font-semibold text-foreground tabular-nums">{format(total)}</span>
     <!-- The Finance page has the same amounts in a table -->
-    <div class="mt-3 flex gap-1.5" aria-hidden="true">
+    <div class="relative mt-3 flex gap-1.5" aria-hidden="true">
+      <div class="absolute inset-x-0 top-0 h-16"><ChartGrid {scale} /></div>
       {#each spending as { month, amount } (month)}
         {@const isCurrent = month === currentMonth}
-        <div class="min-w-0 flex-1" title={`${names[month - 1]}: ${format(amount)}`}>
-          <div class="flex h-16 items-end border-b border-border">
+        <div class="relative min-w-0 flex-1" title={`${names[month - 1]}: ${format(amount)}`}>
+          <div class="flex h-16 items-end">
             <div
-              class={['w-full rounded-t-sm', isCurrent ? 'bg-primary' : 'bg-primary/45']}
-              style:height="{share(amount, highest)}%"
+              class={[
+                'w-full rounded-t-sm',
+                isCurrent ? 'bg-primary' : 'bg-[color-mix(in_srgb,var(--primary)_45%,var(--card))]'
+              ]}
+              style:height="{share(amount, scale.max)}%"
               style:min-height={amount > 0 ? '2px' : undefined}
             ></div>
           </div>

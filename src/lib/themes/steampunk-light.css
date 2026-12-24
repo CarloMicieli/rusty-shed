@@ -212,6 +212,12 @@
   --border: hsl(32 30% 60%); /* Aged Brass      #a8906b */
   --input: hsl(32 30% 60%);
   --ring: hsl(44 88% 38%);
+
+  /* Chart categories, checked against --card for contrast and color blindness */
+  --chart-1: #a85a10;
+  --chart-2: #2a66b8;
+  --chart-3: #0f7a55;
+
   --surface-elevated: var(--color-surface-100);
   --surface-hover: var(--color-surface-50);
   --border-subtle: var(--color-surface-300);
