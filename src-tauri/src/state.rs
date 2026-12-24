@@ -8,6 +8,7 @@ use sqlx::sqlite::SqlitePool;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::sync::Mutex;
 
 /// Lightweight sync operation state stored independent of domain types.
 pub struct SyncState {
@@ -37,6 +38,8 @@ pub struct SyncState {
 ///   read-heavy operations (e.g., checking sync status, getting paths).
 pub struct AppState {
     initialized: AtomicBool,
+    /// Held while the database is initialized, so that it happens once.
+    initialization: Mutex<()>,
     /// Raw pool – kept for direct uses outside the Unit of Work path
     /// (migrations, backups, import/export, cloud sync).
     db_pool: SqlitePool,
@@ -71,6 +74,7 @@ impl AppState {
         let uow_factory = Arc::new(SqliteUowFactory::new(db_pool.clone(), read_pool.clone()));
         Self {
             initialized: AtomicBool::new(false),
+            initialization: Mutex::new(()),
             db_pool,
             read_pool,
             uow_factory,
@@ -95,6 +99,7 @@ impl AppState {
         let read_pool = Database::read_only_pool(&db_pool);
         Self {
             initialized: AtomicBool::new(false),
+            initialization: Mutex::new(()),
             db_pool,
             read_pool,
             uow_factory,
@@ -121,6 +126,21 @@ impl AppState {
     /// Return whether the database is considered initialized.
     pub fn is_initialized(&self) -> bool {
         self.initialized.load(Ordering::SeqCst)
+    }
+
+    /// Run `initialize` unless the database is already initialized.
+    ///
+    /// A call made while another one is running waits for it, and runs only if that one failed.
+    pub async fn initialize_once<E>(
+        &self,
+        initialize: impl Future<Output = Result<(), E>>,
+    ) -> Result<(), E> {
+        let _guard = self.initialization.lock().await;
+        if !self.is_initialized() {
+            initialize.await?;
+            self.set_initialized();
+        }
+        Ok(())
     }
 
     /// Return a cloned `SqlitePool` handle for use by callers.
@@ -247,6 +267,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::init_database_inner;
 
     /// A restore replaces the database file, so that no connection may be left on it.
     #[sqlx::test(migrations = "./migrations")]
@@ -259,5 +280,41 @@ mod tests {
         assert!(pool.is_closed());
         assert!(state.read_session().await.is_err());
         assert!(state.unit_of_work().await.is_err());
+    }
+
+    /// A page that is reloaded during startup asks for the initialization again.
+    #[tokio::test]
+    async fn the_database_is_initialized_once() {
+        let folder = tempfile::tempdir().expect("folder");
+        let pool = Database::new_sqlite_pool(&folder.path().join("database.sqlite"))
+            .await
+            .expect("pool");
+        let state = AppState::for_test(pool);
+
+        let outcomes = tokio::join!(
+            init_database_inner(&state),
+            init_database_inner(&state),
+            init_database_inner(&state),
+        );
+
+        assert!(outcomes.0.is_ok(), "{:?}", outcomes.0);
+        assert!(outcomes.1.is_ok(), "{:?}", outcomes.1);
+        assert!(outcomes.2.is_ok(), "{:?}", outcomes.2);
+        assert!(state.is_initialized());
+    }
+
+    #[sqlx::test]
+    async fn a_failed_initialization_can_be_repeated(pool: SqlitePool) {
+        let state = AppState::for_test(pool);
+
+        let failed = state.initialize_once(async { Err("no disk space") }).await;
+        assert_eq!(failed, Err("no disk space"));
+        assert!(!state.is_initialized());
+
+        assert_eq!(
+            state.initialize_once(async { Ok::<_, &str>(()) }).await,
+            Ok(())
+        );
+        assert!(state.is_initialized());
     }
 }

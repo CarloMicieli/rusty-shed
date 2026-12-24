@@ -79,29 +79,29 @@ use tracing::Instrument;
 // ---------------------------------------------------------------------------
 
 /// Inner implementation for [`init_database`].
-pub async fn init_database_inner(state: &AppState) -> Result<bool, CommandError> {
-    let span = tracing::info_span!("init_database");
-    let _enter = span.enter();
+pub async fn init_database_inner(state: &AppState) -> Result<(), CommandError> {
+    state
+        .initialize_once(async {
+            Database::run_migrations(&state.db_pool())
+                .instrument(tracing::info_span!("migrations"))
+                .await
+                .map_err(|e| {
+                    tracing::error!(error = %e, "database migrations failed");
+                    CommandError::database(e.to_string())
+                })?;
 
-    Database::run_migrations(&state.db_pool())
-        .instrument(tracing::info_span!("migrations"))
+            Database::run_initial_seed(&state.db_pool())
+                .instrument(tracing::info_span!("initial_seed"))
+                .await
+                .map_err(|e| {
+                    tracing::error!(error = %e, "database seeding failed");
+                    CommandError::database(e.to_string())
+                })?;
+
+            tracing::info!("database initialized");
+            Ok(())
+        })
         .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "database migrations failed");
-            CommandError::database(e.to_string())
-        })?;
-
-    Database::run_initial_seed(&state.db_pool())
-        .instrument(tracing::info_span!("initial_seed"))
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "database seeding failed");
-            CommandError::database(e.to_string())
-        })?;
-
-    tracing::info!("database initialized");
-    state.set_initialized();
-    Ok(true)
 }
 
 #[tauri::command]
@@ -111,7 +111,6 @@ async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandE
     init_database_inner(&state)
         .instrument(span)
         .await
-        .map(|_| ())
         .record_trace_err()
 }
 
