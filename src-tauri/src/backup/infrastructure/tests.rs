@@ -418,6 +418,77 @@ mod roundtrip {
 
     // ── Tests ─────────────────────────────────────────────────────────────────
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_export_a_formation_with_an_unassigned_slot(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let dir = tempfile::tempdir().unwrap();
+        let before = crate::backup::infrastructure::manifest_builder::build_manifest(
+            &pool,
+            &test_selection(),
+            dir.path(),
+        )
+        .await;
+        assert!(before.is_ok(), "baseline {before:?}");
+        sqlx::query("UPDATE formation_elements SET owned_rolling_stock_id = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let after = crate::backup::infrastructure::manifest_builder::build_manifest(
+            &pool,
+            &test_selection(),
+            dir.path(),
+        )
+        .await;
+        assert!(after.is_ok(), "{:?}", after.err());
+    }
+
+    /// A slot with a model, one never assigned, and one whose model was deleted.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_unassigned_slots_of_a_formation(pool: sqlx::SqlitePool) {
+        type Slot = (
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            i64,
+            i64,
+        );
+        const SLOTS: &str = "SELECT id, prototype_id, owned_rolling_stock_id, \
+                snapshot_series_code, snapshot_company_name, position_order, traction_override \
+             FROM formation_elements ORDER BY position_order";
+        seed_pool(&pool).await;
+        for sql in [
+            "UPDATE formation_elements \
+             SET snapshot_series_code = 'BR 101', snapshot_company_name = 'Test Railway'",
+            "INSERT INTO formation_elements \
+             (id, formation_id, prototype_id, snapshot_series_code, snapshot_company_name, \
+              position_order, traction_override) \
+             VALUES ('fe-never-assigned', 'tf-test-001', 'proto-test-001', NULL, NULL, 1, -1), \
+                    ('fe-deleted', 'tf-test-001', 'proto-test-001', 'BR 101', 'Test Railway', 2, 1)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed slots");
+        }
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        assert_eq!(result.issues, []);
+        let exported: Vec<Slot> = sqlx::query_as(SLOTS)
+            .fetch_all(&pool)
+            .await
+            .expect("exported slots");
+        let imported: Vec<Slot> = sqlx::query_as(SLOTS)
+            .fetch_all(&import_pool)
+            .await
+            .expect("imported slots");
+        assert_eq!(exported.len(), 3);
+        assert_eq!(imported, exported);
+        tokio::fs::remove_file(&archive).await.ok();
+    }
+
     /// Full export → import roundtrip: all seeded entities must appear in the
     /// import database with the same IDs.
     ///

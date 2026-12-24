@@ -109,7 +109,7 @@ The relevant entity groups are:
 - `magazineSeries` and `publications`: magazines, and the books and magazine issues with their cover. A publication the user owns or wants also has a `status` (`OWNED` or `WANTED`), notes and, when owned, the date it was acquired. An owned publication can have a `purchase` with its price, seller and date. Optional: archives made before it existed still import.
 - `prototypes`: the real vehicles, one for each class and sub-series of a railway company, with their type, service level and localized series, nickname and notes. A rolling stock refers to its prototype with `prototypeId`, and states a type, a service level or a nickname only when they differ from the prototype.
 - `liveries`: the liveries of each railway company, with a localized name. A rolling stock refers to its livery with `liveryId`.
-- `formationCategories` and `trainFormations`: formation categories and composition.
+- `formationCategories` and `trainFormations`: formation categories and composition. An element without an `ownedRollingStockId` has none of the user's own models assigned. `snapshotSeriesCode` and `snapshotCompanyName` are what was noted when a model was assigned: an element that has them without an `ownedRollingStockId` had a model that was deleted. Optional: archives made before they existed still import.
 - `wishlists` and nested `items`: wishlist names and desired models. An item has the estimated price as `desiredPrice` and, when any was recorded, the prices asked by sellers as `trackedPrices`, each with its `sellerId`, `price` and `observedOn` date. The sellers they refer to are always included in the archive.
 - `decoders`: decoder hardware catalogue records.
 - `decoderPurchases`: the decoders bought, with their quantity, price for each unit, seller and date. Exported with the DCC roster. Optional: archives made before it existed still import.
@@ -160,7 +160,7 @@ The relevant entity groups are:
   `rate` is the value of one unit of the currency paid, as text to keep it exact. `rateDate` can come before the purchase, as no rates are published on some days. Optional: archives made before it existed still import, but versions of the application from before it refuse an archive that has one. Importing never downloads a rate: purchases that are not in the preferred currency are left out of the totals until they are converted in the settings.
 
 - Railway-model categories, power methods, conditions, purchase types, priorities, statuses, and other enum fields are constrained by the JSON Schema.
-- `ownedRollingStockId` and `rollingStockId` relationships must point to the corresponding manifest records. Formation elements refer explicitly to both a prototype and an owned rolling stock.
+- `ownedRollingStockId` and `rollingStockId` relationships must point to the corresponding manifest records. Formation elements always refer to a prototype, and to an owned rolling stock only when one is assigned.
 
 ## Export behavior
 

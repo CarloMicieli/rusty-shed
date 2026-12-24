@@ -1863,13 +1863,16 @@ impl SqliteImportRepository {
                 let result = sqlx::query(
                     "INSERT INTO formation_elements \
                      (id, formation_id, prototype_id, owned_rolling_stock_id, \
+                      snapshot_series_code, snapshot_company_name, \
                       position_order, traction_override) \
-                     VALUES (?, ?, ?, ?, ?, ?)",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&element.id)
                 .bind(&formation.id)
                 .bind(&element.prototype_id)
                 .bind(&element.owned_rolling_stock_id)
+                .bind(&element.snapshot_series_code)
+                .bind(&element.snapshot_company_name)
                 .bind(element.position_order)
                 .bind(element.traction_override)
                 .execute(&mut **tx)
@@ -3387,7 +3390,9 @@ mod tests {
                 elements: vec![crate::backup::domain::FormationElementRecord {
                     id: "trn:formation-element:e2e:001".to_string(),
                     prototype_id: "trn:prototype:e2e:001".to_string(),
-                    owned_rolling_stock_id: "trn:ors:e2e:001".to_string(),
+                    owned_rolling_stock_id: Some("trn:ors:e2e:001".to_string()),
+                    snapshot_series_code: None,
+                    snapshot_company_name: None,
                     position_order: 0,
                     traction_override: 0,
                 }],

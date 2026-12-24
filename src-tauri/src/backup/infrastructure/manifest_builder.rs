@@ -1282,7 +1282,8 @@ async fn export_train_formations_if_needed(
             .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
 
         let elem_rows = sqlx::query(
-            "SELECT id, prototype_id, owned_rolling_stock_id, position_order, traction_override \
+            "SELECT id, prototype_id, owned_rolling_stock_id, snapshot_series_code, \
+                    snapshot_company_name, position_order, traction_override \
              FROM formation_elements \
              WHERE formation_id = ? ORDER BY position_order",
         )
@@ -1296,20 +1297,17 @@ async fn export_train_formations_if_needed(
             let element_id: String = row
                 .try_get("id")
                 .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
-            let owned_rolling_stock_id = row
-                .try_get::<Option<String>, _>("owned_rolling_stock_id")
-                .map_err(|e| ExportError::DatabaseError(e.to_string()))?
-                .ok_or_else(|| {
-                    ExportError::DatabaseError(format!(
-                        "Formation element '{}' is missing owned_rolling_stock_id; strict export requires this relation",
-                        element_id
-                    ))
-                })?;
+            let optional_text = |column: &str| {
+                row.try_get::<Option<String>, _>(column)
+                    .map_err(|e| ExportError::DatabaseError(e.to_string()))
+            };
 
             elements.push(strip_null_fields(json!({
                 "id": element_id,
                 "prototypeId": row.try_get::<String, _>("prototype_id").ok(),
-                "ownedRollingStockId": owned_rolling_stock_id,
+                "ownedRollingStockId": optional_text("owned_rolling_stock_id")?,
+                "snapshotSeriesCode": optional_text("snapshot_series_code")?,
+                "snapshotCompanyName": optional_text("snapshot_company_name")?,
                 "positionOrder": row.try_get::<i64, _>("position_order").ok(),
                 "tractionOverride": row.try_get::<i64, _>("traction_override").ok().unwrap_or(0),
             })));
