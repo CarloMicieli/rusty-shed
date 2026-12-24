@@ -12,7 +12,8 @@ describe('getErrorMessage', () => {
   it('should return message for non-validation errors', () => {
     const error: NormalizedError = {
       kind: 'database',
-      message: 'Connection failed'
+      message: 'Connection failed',
+      retryable: true
     };
 
     expect(getErrorMessage(error)).toBe('Connection failed');
@@ -22,6 +23,7 @@ describe('getErrorMessage', () => {
     const error: NormalizedError = {
       kind: 'validation',
       message: 'Validation failed',
+      retryable: false,
       fields: {
         name: 'Name is required',
         email: 'Invalid email'
@@ -38,6 +40,7 @@ describe('getErrorMessage', () => {
     const error: NormalizedError = {
       kind: 'validation',
       message: 'Validation failed',
+      retryable: false,
       fields: {}
     };
 
@@ -47,7 +50,8 @@ describe('getErrorMessage', () => {
   it('should handle validation errors without fields property', () => {
     const error: NormalizedError = {
       kind: 'validation',
-      message: 'Validation failed'
+      message: 'Validation failed',
+      retryable: false
     };
 
     expect(getErrorMessage(error)).toBe('Validation failed');
@@ -58,7 +62,8 @@ describe('getToastMessage', () => {
   it('should return short message for not_found', () => {
     const error: NormalizedError = {
       kind: 'not_found',
-      message: 'Item with id 123 not found'
+      message: 'Item with id 123 not found',
+      retryable: false
     };
 
     expect(getToastMessage(error)).toBe('Resource not found');
@@ -68,6 +73,7 @@ describe('getToastMessage', () => {
     const error: NormalizedError = {
       kind: 'validation',
       message: 'Multiple fields failed validation',
+      retryable: false,
       fields: { name: 'Required' }
     };
 
@@ -77,7 +83,8 @@ describe('getToastMessage', () => {
   it('should return short message for permission_denied', () => {
     const error: NormalizedError = {
       kind: 'permission_denied',
-      message: 'You do not have permission to delete this resource'
+      message: 'You do not have permission to delete this resource',
+      retryable: false
     };
 
     expect(getToastMessage(error)).toBe('Permission denied');
@@ -86,16 +93,27 @@ describe('getToastMessage', () => {
   it('should return short message for database', () => {
     const error: NormalizedError = {
       kind: 'database',
-      message: 'SQLSTATE[HY000]: General error: 1 disk I/O error'
+      message: 'SQLSTATE[HY000]: General error: 1 disk I/O error',
+      retryable: true
     };
 
     expect(getToastMessage(error)).toBe('Database error occurred');
   });
 
+  it.each(['business_rule', 'conflict'] as const)(
+    'should return the backend message for %s',
+    (kind) => {
+      const error: NormalizedError = { kind, message: 'Already exists', retryable: false };
+
+      expect(getToastMessage(error)).toBe('Already exists');
+    }
+  );
+
   it('should return short message for unknown', () => {
     const error: NormalizedError = {
       kind: 'unknown',
-      message: 'Something unexpected happened'
+      message: 'Something unexpected happened',
+      retryable: false
     };
 
     expect(getToastMessage(error)).toBe('An unexpected error occurred');
@@ -107,6 +125,7 @@ describe('isValidationError', () => {
     const error: NormalizedError = {
       kind: 'validation',
       message: 'Validation failed',
+      retryable: false,
       fields: { name: 'Required' }
     };
 
@@ -116,7 +135,8 @@ describe('isValidationError', () => {
   it('should return false for non-validation errors', () => {
     const error: NormalizedError = {
       kind: 'database',
-      message: 'Connection failed'
+      message: 'Connection failed',
+      retryable: true
     };
 
     expect(isValidationError(error)).toBe(false);
@@ -126,6 +146,7 @@ describe('isValidationError', () => {
     const error: NormalizedError = {
       kind: 'validation',
       message: 'Validation failed',
+      retryable: false,
       fields: { email: 'Invalid' }
     };
 
@@ -140,7 +161,8 @@ describe('isNotFoundError', () => {
   it('should return true for not_found errors', () => {
     const error: NormalizedError = {
       kind: 'not_found',
-      message: 'Resource not found'
+      message: 'Resource not found',
+      retryable: false
     };
 
     expect(isNotFoundError(error)).toBe(true);
@@ -148,10 +170,10 @@ describe('isNotFoundError', () => {
 
   it('should return false for other error kinds', () => {
     const errors: NormalizedError[] = [
-      { kind: 'database', message: 'DB error' },
-      { kind: 'validation', message: 'Validation error' },
-      { kind: 'permission_denied', message: 'Permission error' },
-      { kind: 'unknown', message: 'Unknown error' }
+      { kind: 'database', message: 'DB error', retryable: true },
+      { kind: 'validation', message: 'Validation error', retryable: false },
+      { kind: 'permission_denied', message: 'Permission error', retryable: false },
+      { kind: 'unknown', message: 'Unknown error', retryable: false }
     ];
 
     errors.forEach((error) => {
@@ -164,26 +186,30 @@ describe('isRetryableError', () => {
   it('should return true for database errors', () => {
     const error: NormalizedError = {
       kind: 'database',
-      message: 'Connection timeout'
+      message: 'Connection timeout',
+      retryable: true
     };
 
     expect(isRetryableError(error)).toBe(true);
   });
 
-  it('should return true for unknown errors', () => {
+  it('should return false for unknown errors', () => {
     const error: NormalizedError = {
       kind: 'unknown',
-      message: 'Something went wrong'
+      message: 'Something went wrong',
+      retryable: false
     };
 
-    expect(isRetryableError(error)).toBe(true);
+    expect(isRetryableError(error)).toBe(false);
   });
 
   it('should return false for non-retryable errors', () => {
     const errors: NormalizedError[] = [
-      { kind: 'not_found', message: 'Not found' },
-      { kind: 'validation', message: 'Validation failed', fields: {} },
-      { kind: 'permission_denied', message: 'Permission denied' }
+      { kind: 'not_found', message: 'Not found', retryable: false },
+      { kind: 'validation', message: 'Validation failed', fields: {}, retryable: false },
+      { kind: 'permission_denied', message: 'Permission denied', retryable: false },
+      { kind: 'business_rule', message: 'Seller in use', retryable: false },
+      { kind: 'conflict', message: 'Already exists', retryable: false }
     ];
 
     errors.forEach((error) => {

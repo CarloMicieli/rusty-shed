@@ -63,7 +63,7 @@ describe('TrainFormationState', () => {
   it('keeps the error when loading summaries fails', async () => {
     vi.mocked(svc.getTrainFormations).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Load failed' }
+      error: { kind: 'unknown', message: 'Load failed', retryable: false }
     });
 
     const state = new TrainFormationState();
@@ -107,7 +107,10 @@ describe('TrainFormationState', () => {
   it('keeps the formation on screen when refreshing it fails', async () => {
     vi.mocked(svc.getTrainFormation)
       .mockResolvedValueOnce({ ok: true, data: makeDetail({ id: 'first' }) })
-      .mockResolvedValueOnce({ ok: false, error: { kind: 'unknown', message: 'Refresh failed' } });
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { kind: 'unknown', message: 'Refresh failed', retryable: false }
+      });
 
     const state = new TrainFormationState();
     await state.loadDetail('first');
@@ -151,7 +154,7 @@ describe('TrainFormationState', () => {
       .mockResolvedValueOnce({ ok: true, data: originalDetail });
     vi.mocked(svc.reorderFormationElements).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Save failed' }
+      error: { kind: 'unknown', message: 'Save failed', retryable: false }
     });
 
     const state = new TrainFormationState();
@@ -235,7 +238,7 @@ describe('TrainFormationState', () => {
   it('returns null and toasts when creation fails', async () => {
     vi.mocked(svc.createTrainFormation).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'validation', message: 'Name is required' }
+      error: { kind: 'validation', message: 'Name is required', retryable: false }
     });
     const state = new TrainFormationState();
 
@@ -316,11 +319,11 @@ describe('TrainFormationState', () => {
   it('reports category load and search failures without corrupting state', async () => {
     vi.mocked(svc.getFormationCategories).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Categories failed' }
+      error: { kind: 'unknown', message: 'Categories failed', retryable: false }
     });
     vi.mocked(svc.getPrototypes).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'database', message: 'Search failed' }
+      error: { kind: 'database', message: 'Search failed', retryable: true }
     });
     const state = new TrainFormationState();
 
@@ -360,15 +363,15 @@ describe('TrainFormationState', () => {
   it('reports failures for detail, update and delete operations', async () => {
     vi.mocked(svc.getTrainFormation).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'not_found', message: 'Detail missing' }
+      error: { kind: 'not_found', message: 'Detail missing', retryable: false }
     });
     vi.mocked(svc.updateTrainFormation).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'validation', message: 'Update rejected' }
+      error: { kind: 'validation', message: 'Update rejected', retryable: false }
     });
     vi.mocked(svc.deleteTrainFormation).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Delete failed' }
+      error: { kind: 'unknown', message: 'Delete failed', retryable: false }
     });
     const state = new TrainFormationState();
 
@@ -393,19 +396,19 @@ describe('TrainFormationState', () => {
   it('handles add/remove/assign failures and setTractionOverride errors', async () => {
     vi.mocked(svc.addFormationElement).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Add failed' }
+      error: { kind: 'unknown', message: 'Add failed', retryable: false }
     });
     vi.mocked(svc.removeFormationElement).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Remove failed' }
+      error: { kind: 'unknown', message: 'Remove failed', retryable: false }
     });
     vi.mocked(svc.assignRollingStockToElement).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Assign failed' }
+      error: { kind: 'unknown', message: 'Assign failed', retryable: false }
     });
     vi.mocked(svc.setTractionOverride).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Traction failed' }
+      error: { kind: 'unknown', message: 'Traction failed', retryable: false }
     });
     const state = new TrainFormationState();
 
@@ -430,11 +433,11 @@ describe('TrainFormationState', () => {
   it('creates custom prototype failures and keeps categories untouched on load failure', async () => {
     vi.mocked(svc.getFormationCategories).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'unknown', message: 'Categories unavailable' }
+      error: { kind: 'unknown', message: 'Categories unavailable', retryable: false }
     });
     vi.mocked(svc.createPrototype).mockResolvedValueOnce({
       ok: false,
-      error: { kind: 'validation', message: 'Prototype invalid' }
+      error: { kind: 'validation', message: 'Prototype invalid', retryable: false }
     });
     const state = new TrainFormationState();
 
