@@ -113,8 +113,6 @@ export const commands = {
 	addCollectionItem: (args: AddCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("add_collection_item", { args }, options),
 	/** Simplified flow: save (merge) the railway model and add it to the default collection. */
 	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_model_to_collection", { args }, options),
-	/** Tauri command to record a batch acquisition: upsert catalog entries and add collection items. */
-	recordAcquisition: (args: RecordAcquisitionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId[]>("record_acquisition", { args }, options),
 	/** Tauri command to update mutable fields of an existing collection item. */
 	updateCollectionItem: (args: UpdateCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_collection_item", { args }, options),
 	/**
@@ -549,6 +547,8 @@ export const commands = {
 	 * `lang`, the manufacturer name or the product code.
 	 */
 	searchSceneryKitProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_kit_products", { query, lang }, options),
+	/** Record products of different kinds bought together: all of them, or none when one fails. */
+	recordPurchase: (args: RecordPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("record_purchase", { args }, options),
 	/** Add a book or a magazine issue and return its id. */
 	createPublication: (input: CreatePublicationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublicationId>("create_publication", { input }, options),
 	/** Change the metadata of a publication; its id and ownership stay the same. */
@@ -557,6 +557,8 @@ export const commands = {
 	deletePublication: (id: PublicationId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_publication", { id }, options),
 	/** Mark a publication as owned, wanted or neither. */
 	setPublicationOwnership: (input: SetPublicationOwnershipArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_ownership", { input }, options),
+	/** Correct the purchase of an owned publication, or remove it. */
+	setPublicationPurchase: (input: SetPublicationPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_purchase", { input }, options),
 	/** Rename a magazine. */
 	renameMagazineSeries: (input: RenameMagazineSeriesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_magazine_series", { input }, options),
 	/** Return all the books and magazine issues. */
@@ -848,21 +850,6 @@ export const tauriEvents = {
 export const DEFAULT_CATALOGUE_BASE_URL = "https://carlomicieli.github.io/railway-catalogue/models" as const;
 
 /* Types */
-/**  Per-item args within a single acquisition batch. */
-export type AcquisitionItemArgs = {
-	manufacturerId: string,
-	productCode: string,
-	description: string,
-	category: string,
-	scale: string,
-	epoch: string,
-	powerMethod: string,
-	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
-	priceAmount: number,
-	/**  ISO 4217 currency code (3 characters). */
-	priceCurrency: string,
-};
-
 /**  Arguments structure for adding an item to the collection. */
 export type AddCollectionItemArgs = AddCollectionItemArgs_Serialize | AddCollectionItemArgs_Deserialize;
 
@@ -2816,6 +2803,13 @@ export type Decoder = {
  */
 export type DecoderId = string;
 
+export type DecoderItemArgs = {
+	decoderId: DecoderId,
+	quantity: number,
+	/**  Amount paid for each unit. */
+	unitPrice: MonetaryAmount,
+};
+
 /**  The content of a decoder purchase. */
 export type DecoderPurchaseArgs = {
 	decoderId: DecoderId,
@@ -4570,6 +4564,8 @@ export type MonthlyBudgetRecordDto = {
 	decodersSpend: number,
 	/**  The part of `actual_spend` that went on spare parts */
 	sparePartsSpend: number,
+	/**  The part of `actual_spend` that went on publications */
+	publicationsSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4590,6 +4586,8 @@ export type MonthlySpendingPoint = {
 	decodersAmount: number,
 	/**  The part of `amount` that went on spare parts */
 	sparePartsAmount: number,
+	/**  The part of `amount` that went on publications */
+	publicationsAmount: number,
 	currency: Currency,
 };
 
@@ -5215,6 +5213,11 @@ export type PublicationDetails_Serialize = {
  */
 export type PublicationId = string;
 
+export type PublicationItemArgs = {
+	publicationId: PublicationId,
+	price: MonetaryAmount,
+};
+
 /**
  *  The language a publication is written in, as an ISO 639-1 code.
  *
@@ -5227,6 +5230,42 @@ export type PublicationLanguage = string;
 export type PublicationPeriod = { kind: "month"; year: number; month: number } |
 /**  Two or more months of the same year; both ends are included. */
 { kind: "monthRange"; year: number; start: number; end: number } | { kind: "quarter"; year: number; quarter: number } | { kind: "year"; year: number };
+
+/**  How the user bought a publication they own. */
+export type PublicationPurchase = PublicationPurchase_Serialize | PublicationPurchase_Deserialize;
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView = PublicationPurchaseView_Serialize | PublicationPurchaseView_Deserialize;
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView_Deserialize = {
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView_Serialize = {
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**  How the user bought a publication they own. */
+export type PublicationPurchase_Deserialize = {
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	purchaseDate: string,
+};
+
+/**  How the user bought a publication they own. */
+export type PublicationPurchase_Serialize = {
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	purchaseDate: string,
+};
 
 /**  Whether the user has a publication or is looking for it. */
 export type PublicationStatus = "OWNED" |
@@ -5241,6 +5280,8 @@ export type PublicationView_Deserialize = {
 	publication: Publication_Deserialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership?: Ownership_Deserialize | null,
+	/**  Only for owned publications, when what was paid is known. */
+	purchase?: PublicationPurchaseView_Deserialize | null,
 };
 
 /**  A publication together with what the user has to do with it. */
@@ -5248,6 +5289,8 @@ export type PublicationView_Serialize = {
 	publication: Publication_Serialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership: Ownership_Serialize | null,
+	/**  Only for owned publications, when what was paid is known. */
+	purchase: PublicationPurchaseView_Serialize | null,
 };
 
 /**  A book or a magazine issue, whether or not the user has it. */
@@ -5379,6 +5422,21 @@ export type PurchaseInfo_Serialize =
 { kind: "sold"; data: SoldInfo_Serialize } |
 /**  A preorder record with deposit and total price information. */
 { kind: "preOrdered"; data: PreOrderInfo_Serialize };
+
+/**  One product of a purchase; the seller and the date are those of the purchase. */
+export type PurchaseItemArgs = {
+	type: "RAILWAY_MODEL",
+} & RailwayModelPurchaseArgs | {
+	type: "DECODER",
+} & DecoderItemArgs | {
+	type: "PUBLICATION",
+} & PublicationItemArgs | {
+	type: "TRACK",
+} & TrackItemArgs | {
+	type: "SCENERY",
+} & SceneryItemArgs | {
+	type: "SPARE_PART",
+} & SparePartItemArgs;
 
 /**  Arguments for purchasing a wishlist item and moving it to the collection. */
 export type PurchaseWishlistArgs = PurchaseWishlistArgs_Serialize | PurchaseWishlistArgs_Deserialize;
@@ -5657,6 +5715,21 @@ export type RailwayModelManufacturer = {
 	display: string,
 };
 
+/**  A railway model, added to the catalogue when it is not there yet. */
+export type RailwayModelPurchaseArgs = {
+	manufacturerId: string,
+	productCode: string,
+	description: string,
+	category: string,
+	scale: string,
+	epoch: string,
+	powerMethod: string,
+	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
+	priceAmount: number,
+	/**  ISO 4217 currency code (3 characters). */
+	priceCurrency: string,
+};
+
 /**
  *  Identifies which free-text field on a [`RailwayModel`] is being updated.
  *
@@ -5783,33 +5856,6 @@ export type ReceivePreorderArgs = {
 	receivedDate: string,
 };
 
-/**  Top-level args for the record_acquisition command. */
-export type RecordAcquisitionArgs = RecordAcquisitionArgs_Serialize | RecordAcquisitionArgs_Deserialize;
-
-/**  Top-level args for the record_acquisition command. */
-export type RecordAcquisitionArgs_Deserialize = {
-	/**  Optional seller id (TRN string). */
-	sellerId?: string | null,
-	/**  Purchase date as YYYY-MM-DD string. */
-	purchaseDate: string,
-	/**  The language the descriptions are written in. */
-	lang: Language,
-	/**  At least one item required. */
-	items: AcquisitionItemArgs[],
-};
-
-/**  Top-level args for the record_acquisition command. */
-export type RecordAcquisitionArgs_Serialize = {
-	/**  Optional seller id (TRN string). */
-	sellerId: string | null,
-	/**  Purchase date as YYYY-MM-DD string. */
-	purchaseDate: string,
-	/**  The language the descriptions are written in. */
-	lang: Language,
-	/**  At least one item required. */
-	items: AcquisitionItemArgs[],
-};
-
 /**  Counts of records by entity type. */
 export type RecordCounts = {
 	manufacturers: number,
@@ -5835,6 +5881,29 @@ export type RecordCounts = {
 	digitalRollingStocks: number,
 	budget: number,
 	extraBudgets: number,
+};
+
+/**  Command argument with products of different kinds bought together. */
+export type RecordPurchaseArgs = RecordPurchaseArgs_Serialize | RecordPurchaseArgs_Deserialize;
+
+/**  Command argument with products of different kinds bought together. */
+export type RecordPurchaseArgs_Deserialize = {
+	/**  Required when there are decoders or spare parts. */
+	sellerId?: string | null,
+	purchaseDate: string,
+	/**  The language the descriptions of new railway models are written in. */
+	lang: Language,
+	items: PurchaseItemArgs[],
+};
+
+/**  Command argument with products of different kinds bought together. */
+export type RecordPurchaseArgs_Serialize = {
+	/**  Required when there are decoders or spare parts. */
+	sellerId: string | null,
+	purchaseDate: string,
+	/**  The language the descriptions of new railway models are written in. */
+	lang: Language,
+	items: PurchaseItemArgs[],
 };
 
 /**  Arguments structure for removing an item from the collection. */
@@ -6265,6 +6334,14 @@ export type SceneryInventoryView_Serialize = {
 	purchases: SceneryPurchaseView_Serialize[],
 };
 
+export type SceneryItemArgs = {
+	inventoryId: SceneryInventoryId,
+	sceneryId: SceneryId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+};
+
 /**  A scenery product or kit as sold by its manufacturer. */
 export type SceneryProduct = SceneryProduct_Serialize | SceneryProduct_Deserialize;
 
@@ -6684,6 +6761,20 @@ export type SetPublicationOwnershipArgs_Serialize = {
 	ownership: Ownership_Serialize | null,
 };
 
+export type SetPublicationPurchaseArgs = SetPublicationPurchaseArgs_Serialize | SetPublicationPurchaseArgs_Deserialize;
+
+export type SetPublicationPurchaseArgs_Deserialize = {
+	id: PublicationId,
+	/**  `None` removes the purchase; the publication stays owned. */
+	purchase?: PublicationPurchase_Deserialize | null,
+};
+
+export type SetPublicationPurchaseArgs_Serialize = {
+	id: PublicationId,
+	/**  `None` removes the purchase; the publication stays owned. */
+	purchase: PublicationPurchase_Serialize | null,
+};
+
 /**  Arguments for setting (or clearing) the installed coupler on an owned rolling stock. */
 export type SetRollingStockCouplerArgs = SetRollingStockCouplerArgs_Serialize | SetRollingStockCouplerArgs_Deserialize;
 
@@ -6899,6 +6990,14 @@ export type SpareMovementView_Serialize = {
 	maintenanceCardId: MaintenanceCardId | null,
 };
 
+export type SparePartItemArgs = {
+	spareProductId: SpareProductId,
+	/**  Number of packages. */
+	quantity: number,
+	/**  Price of one package. */
+	unitPrice: MonetaryAmount,
+};
+
 /**  What a spare product is for. */
 export type SparePartType = "COUPLERS";
 
@@ -7025,14 +7124,16 @@ export type SparePurchaseView_Serialize = {
 };
 
 /**
- *  What a purchase was for: one of the railway model categories, accessories, decoders or spare
- *  parts.
+ *  What a purchase was for: one of the railway model categories, accessories, decoders, spare
+ *  parts or publications.
  */
 export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
 /**  Tracks and scenery, which are not railway models. */
 "ACCESSORIES" | "DECODERS" |
 /**  Parts used by the maintenance of the models. */
-"SPARE_PARTS";
+"SPARE_PARTS" |
+/**  Books and magazine issues. */
+"PUBLICATIONS";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";
@@ -7252,6 +7353,14 @@ export type TrackInventoryView_Serialize = {
 	items: TrackInventoryItemView_Serialize[],
 	/**  Purchase history. */
 	purchases: TrackPurchaseView_Serialize[],
+};
+
+export type TrackItemArgs = {
+	inventoryId: TrackInventoryId,
+	trackId: TrackId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
 };
 
 /**  Track product view for display. */

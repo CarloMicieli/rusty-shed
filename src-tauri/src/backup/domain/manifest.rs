@@ -614,9 +614,21 @@ pub struct PublicationRecord {
     /// Missing when the publication is neither owned nor wanted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ownership: Option<OwnershipRecord>,
+    /// Only for owned publications.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase: Option<PublicationPurchaseRecord>,
     /// The name of a file in `images/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicationPurchaseRecord {
+    pub price: MoneyRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller_id: Option<String>,
+    pub purchase_date: chrono::NaiveDate,
 }
 
 /// Like [`Ownership`], but without the empty fields, which the schema refuses.

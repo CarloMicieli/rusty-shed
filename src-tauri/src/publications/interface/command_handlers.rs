@@ -3,11 +3,12 @@ use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::discard_product_image;
 use crate::publications::application::{
     CreatePublicationUseCase, DeletePublicationUseCase, RenameMagazineSeriesUseCase,
-    SetPublicationOwnershipUseCase, UpdatePublicationUseCase,
+    SetPublicationOwnershipUseCase, SetPublicationPurchaseUseCase, UpdatePublicationUseCase,
 };
 use crate::publications::domain::PublicationId;
 use crate::publications::interface::command_args::{
     CreatePublicationArgs, PublicationArgs, RenameMagazineSeriesArgs, SetPublicationOwnershipArgs,
+    SetPublicationPurchaseArgs,
 };
 use crate::state::AppState;
 use tracing::info;
@@ -102,6 +103,27 @@ pub async fn set_publication_ownership(
     input: SetPublicationOwnershipArgs,
 ) -> Result<(), CommandError> {
     set_publication_ownership_inner(&state, input).await
+}
+
+pub async fn set_publication_purchase_inner(
+    state: &AppState,
+    input: SetPublicationPurchaseArgs,
+) -> Result<(), CommandError> {
+    info!("set_publication_purchase");
+    let mut unit_of_work = state.unit_of_work().await?;
+    SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, input.purchase).await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Correct the purchase of an owned publication, or remove it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_publication_purchase(
+    state: tauri::State<'_, AppState>,
+    input: SetPublicationPurchaseArgs,
+) -> Result<(), CommandError> {
+    set_publication_purchase_inner(&state, input).await
 }
 
 pub async fn rename_magazine_series_inner(

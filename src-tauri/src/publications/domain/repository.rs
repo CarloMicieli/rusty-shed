@@ -1,5 +1,6 @@
 use super::{
-    Isbn, MagazineSeries, MagazineSeriesId, Ownership, Publication, PublicationId, PublicationView,
+    Isbn, MagazineSeries, MagazineSeriesId, Ownership, Publication, PublicationId,
+    PublicationPurchase, PublicationView,
 };
 use crate::core::domain::domain_error::DomainError;
 
@@ -37,6 +38,13 @@ pub trait PublicationRepository: Send + Sync {
         &mut self,
         id: &PublicationId,
         ownership: Option<&'a Ownership>,
+    ) -> Result<(), DomainError>;
+
+    /// Replaces the purchase of a publication; `None` removes it.
+    async fn set_purchase<'a>(
+        &mut self,
+        id: &PublicationId,
+        purchase: Option<&'a PublicationPurchase>,
     ) -> Result<(), DomainError>;
 
     async fn find_all_series(&mut self) -> Result<Vec<MagazineSeries>, DomainError>;

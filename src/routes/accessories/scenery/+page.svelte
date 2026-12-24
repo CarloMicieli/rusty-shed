@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Trees from '@lucide/svelte/icons/trees';
   import type {
@@ -24,6 +24,7 @@
   import SceneryPurchaseDrawer from '$lib/features/scenery-inventory/components/SceneryPurchaseDrawer.svelte';
   import SceneryTable from '$lib/features/scenery-inventory/components/SceneryTable.svelte';
   import { sceneryTitle } from '$lib/features/scenery-inventory/utils/scenery-items';
+  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { localeState } from '$lib/stores/locale.svelte';
@@ -234,8 +235,10 @@
     await load();
   }
 
-  onMount(() => {
-    void load();
+  // Loads again what was bought from the menu while this page is open
+  $effect(() => {
+    void recordedPurchases.count;
+    untrack(() => void load());
   });
   onDestroy(() => clearTimeout(searchTimer));
 </script>

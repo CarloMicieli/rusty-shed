@@ -73,7 +73,7 @@ export interface NavigationGroup {
 export interface AddMenuProps {
   open: boolean;
   onClose: () => void;
-  onAddModel: () => void;
+  onAddPurchase: () => void;
   onAddWishlistItem: () => void;
   onLogMaintenance: () => void;
 }

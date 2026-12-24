@@ -6,6 +6,7 @@ mod publication;
 mod publication_id;
 mod publication_language;
 mod publication_period;
+mod purchase;
 mod repository;
 
 pub use isbn::Isbn;
@@ -16,6 +17,7 @@ pub use publication::{Book, MagazineIssue, Publication, PublicationDetails, Publ
 pub use publication_id::PublicationId;
 pub use publication_language::PublicationLanguage;
 pub use publication_period::PublicationPeriod;
+pub use purchase::{PublicationPurchase, PublicationPurchaseView};
 pub use repository::{PublicationRepository, PublicationsUowExt};
 
 #[cfg(test)]

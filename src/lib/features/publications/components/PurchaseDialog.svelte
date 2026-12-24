@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
+  import { commands } from '$lib/bindings';
+  import type { Currency, PublicationPurchase, PublicationView } from '$lib/bindings';
+  import { Button, DatePickerInput } from '$lib/components';
+  import { FormPrice, FormSelect } from '$lib/components/drawer';
+  import * as Dialog from '$lib/components/ui/dialog';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+  import * as m from '$lib/paraglide/messages.js';
+  import { publicationPurchaseSchema } from '$lib/schemas/publication-forms';
+  import { publicationTitle } from '../utils/publications';
+
+  interface Props {
+    item: PublicationView;
+    /** Rejects when the purchase could not be saved */
+    onSave: (purchase: PublicationPurchase) => Promise<void>;
+    onClose: () => void;
+  }
+
+  const { item, onSave, onClose }: Props = $props();
+
+  const id = $props.id();
+  const current = untrack(() => item.purchase);
+  const currency = current?.price.currency ?? (settingsState.settings.currency as Currency);
+
+  let price = $state(current?.price.amount ?? null);
+  let sellerId = $state(current?.sellerId ?? '');
+  let purchaseDate = $state(
+    current?.purchaseDate ??
+      untrack(() => item.ownership?.acquiredAt) ??
+      today(getLocalTimeZone()).toString()
+  );
+  let sellers = $state.raw(
+    current?.sellerId ? [{ value: current.sellerId, label: current.sellerName ?? '' }] : []
+  );
+  let isSubmitted = $state(false);
+  let isSaving = $state(false);
+  let error = $state<string | null>(null);
+
+  const result = $derived(publicationPurchaseSchema().safeParse({ price, purchaseDate }));
+  const errorFor = (field: string) =>
+    isSubmitted ? result.error?.issues.find(({ path }) => path[0] === field)?.message : undefined;
+
+  onMount(async () => {
+    try {
+      const all = await commands.getSellers();
+      sellers = all.map(({ id: value, name: label }) => ({ value, label }));
+    } catch (err) {
+      console.error('[Publications] Failed to load the sellers:', err);
+      error = m.scenery_error_load_form();
+    }
+  });
+
+  async function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    if (isSaving) return;
+    isSubmitted = true;
+    if (!result.success || price === null) return;
+    isSaving = true;
+    error = null;
+    try {
+      await onSave({
+        price: { amount: price, currency },
+        sellerId: sellerId || null,
+        purchaseDate
+      });
+      onClose();
+    } catch (err) {
+      console.error('[Publications] Failed to save the purchase:', err);
+      error = m.scenery_error_save_purchase();
+    } finally {
+      isSaving = false;
+    }
+  }
+</script>
+
+<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>
+        {current ? m.publications_purchase_edit() : m.publications_purchase_add()}
+      </Dialog.Title>
+      <Dialog.Description>{publicationTitle(item.publication)}</Dialog.Description>
+    </Dialog.Header>
+    <form class="space-y-6" novalidate onsubmit={handleSubmit}>
+      <FormPrice
+        id={`${id}-price`}
+        label={m.publications_purchase_price()}
+        bind:value={price}
+        symbol={regionalManager.getCurrencySymbol(currency)}
+        placeholder={m.placeholder_amount()}
+        error={errorFor('price')}
+        disabled={isSaving}
+        required
+      />
+      <FormSelect
+        id={`${id}-seller`}
+        label={m.track_purchase_field_seller()}
+        options={sellers}
+        bind:value={sellerId}
+        emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
+        disabled={isSaving}
+        isSearchable
+      />
+      <div class="space-y-1">
+        <label for={`${id}-date`} class="text-[10px] font-bold text-muted-foreground uppercase">
+          {m.track_purchase_field_transaction_date()} *
+        </label>
+        <DatePickerInput id={`${id}-date`} bind:value={purchaseDate} disabled={isSaving} />
+        {#if errorFor('purchaseDate')}
+          <p class="text-xs text-destructive">{errorFor('purchaseDate')}</p>
+        {/if}
+      </div>
+      {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
+      <div class="flex justify-end gap-3">
+        <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={onClose}>
+          {m.common_cancel()}
+        </Button>
+        <Button type="submit" class="h-11 md:h-9" disabled={isSaving}>{m.common_save()}</Button>
+      </div>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

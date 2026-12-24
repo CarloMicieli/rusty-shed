@@ -6,6 +6,7 @@ use crate::core::domain::identifiers::Identifier;
 /// It only provides [`Identifier`] types, whose `Default` generates a fresh
 /// value. Plain types are refused on purpose: the default `String` is empty,
 /// so every "new" id would be the same.
+#[derive(Clone)]
 pub struct RuntimeIdProvider;
 
 impl RuntimeIdProvider {

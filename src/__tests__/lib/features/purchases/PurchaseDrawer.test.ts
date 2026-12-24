@@ -1,0 +1,323 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBook, owned } from '../publications/fixtures';
+
+const commands = vi.hoisted(() => ({
+  getManufacturers: vi.fn(),
+  getSellers: vi.fn(),
+  getDecoders: vi.fn(),
+  getPublications: vi.fn(),
+  getMagazineSeries: vi.fn(),
+  getRailwayTrackInventories: vi.fn(),
+  getRailwayTrackProducts: vi.fn(),
+  createRailwayTrackInventory: vi.fn(),
+  createRailwayTrackProduct: vi.fn(),
+  getSceneryKitInventories: vi.fn(),
+  getSceneryKitProducts: vi.fn(),
+  getSpareProducts: vi.fn(),
+  createSpareProduct: vi.fn(),
+  recordPurchase: vi.fn()
+}));
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+
+vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+  settingsState: { settings: { currency: 'EUR', favouriteScale: 'H0', powerMethod: 'DC' } }
+}));
+vi.mock('$lib/features/quick-add/QuickAddEntityForm.svelte', async () => ({
+  default: (await import('../../../stubs/QuickAddEntityFormStub.svelte')).default
+}));
+
+import Harness from './PurchaseDrawerHarness.svelte';
+
+const spareProduct = {
+  id: 'trn:spare-product:couplers',
+  name: 'Close couplers',
+  manufacturerId: 'trn:manufacturer:roco',
+  manufacturerName: 'Roco',
+  description: null,
+  partType: 'COUPLERS',
+  packageSize: 50,
+  available: 0
+};
+const track = {
+  track_id: 'trn:track:roco:42410',
+  manufacturer_name: 'Roco',
+  product_code: '42410',
+  description: 'Straight',
+  track_type: 'STRAIGHT',
+  track_code: 'CODE_83',
+  with_roadbed: false
+};
+
+const onClose = vi.fn();
+const onSaved = vi.fn();
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const click = (name: string | RegExp) => fireEvent.click(button(name));
+const items = () => screen.getAllByRole('listitem', { name: /^Item \d+$/ });
+
+async function type(label: string, value: string) {
+  const input = screen.getByLabelText(label);
+  await fireEvent.input(input, { target: { value } });
+  await fireEvent.blur(input);
+}
+
+/** Picks from a searchable list */
+async function pick(label: string, option: string | RegExp) {
+  await fireEvent.click(screen.getByLabelText(label));
+  await fireEvent.click(await screen.findByRole('button', { name: option }));
+}
+
+/** Picks from a plain list */
+async function select(label: string, option: string) {
+  await fireEvent.click(screen.getByLabelText(label));
+  await fireEvent.pointerUp(await screen.findByRole('option', { name: option }));
+}
+
+async function open() {
+  render(Harness, { onClose, onSaved });
+  await screen.findByRole('listitem', { name: 'Item 1' });
+}
+
+/** The button is inside the one that shows its tooltip */
+const chooseEpoch = () => fireEvent.click(screen.getAllByRole('button', { name: 'IV' }).at(-1)!);
+
+async function fillModel() {
+  await pick('Manufacturer *', 'Roco');
+  await type('Product Code *', '37858');
+  await type('Description *', 'Diesel');
+  await select('Category *', 'Locomotives');
+  await chooseEpoch();
+}
+
+describe('PurchaseDrawer', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+    commands.getManufacturers.mockResolvedValue([{ id: 'trn:manufacturer:roco', name: 'Roco' }]);
+    commands.getSellers.mockResolvedValue([{ id: 'trn:seller:shop', name: 'Shop' }]);
+    commands.getDecoders.mockResolvedValue([
+      {
+        id: 'trn:decoder:roco:d1',
+        manufacturerId: 'trn:manufacturer:roco',
+        productCode: 'D1',
+        decoderType: 'SOUND',
+        protocol: 'DCC',
+        decoderInterface: 'NEM_652'
+      }
+    ]);
+    commands.getPublications.mockResolvedValue([
+      makeBook('Steam'),
+      makeBook('Diesel', owned()),
+      {
+        ...makeBook('Bought', owned()),
+        purchase: {
+          price: { amount: 100, currency: 'EUR' },
+          sellerId: null,
+          sellerName: null,
+          purchaseDate: '2026-01-01'
+        }
+      }
+    ]);
+    commands.getMagazineSeries.mockResolvedValue([]);
+    commands.getRailwayTrackInventories.mockResolvedValue([
+      { id: 'trn:track-inventory:layout', name: 'Layout' }
+    ]);
+    commands.getRailwayTrackProducts.mockResolvedValue([track]);
+    commands.getSceneryKitInventories.mockResolvedValue([]);
+    commands.getSceneryKitProducts.mockResolvedValue([]);
+    commands.getSpareProducts.mockResolvedValue([spareProduct]);
+    commands.recordPurchase.mockResolvedValue(null);
+  });
+
+  it('records products of different kinds together', async () => {
+    await open();
+    await pick('Seller', 'Shop');
+    await fillModel();
+    await type('Price', '200.00');
+
+    await click('Add Another Item');
+    expect(items()).toHaveLength(2);
+    // The first one shrinks to a summary
+    expect(within(items()[0]).getByText('Roco 37858 Diesel')).toBeInTheDocument();
+    await select('Product type *', 'Spare part');
+    await pick('Product *', /Close couplers/);
+    await type('Packages *', '2');
+    await type('Price per package *', '8.00');
+    expect(screen.getByText(/216\.00/)).toBeInTheDocument();
+
+    await click('Save purchase');
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(toaster.success).toHaveBeenCalledWith({ title: 'Purchase saved' });
+    expect(commands.recordPurchase).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        sellerId: 'trn:seller:shop',
+        items: [
+          expect.objectContaining({
+            type: 'RAILWAY_MODEL',
+            manufacturerId: 'trn:manufacturer:roco',
+            scale: 'H0',
+            epoch: 'IV',
+            powerMethod: 'DC',
+            priceAmount: 20000
+          }),
+          {
+            type: 'SPARE_PART',
+            spareProductId: 'trn:spare-product:couplers',
+            quantity: 2,
+            unitPrice: { amount: 800, currency: 'EUR' }
+          }
+        ]
+      })
+    );
+  });
+
+  it('duplicates and removes items, but never the last one', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Remove item' })).not.toBeInTheDocument();
+    await fillModel();
+    await click('Duplicate item');
+    expect(items()).toHaveLength(2);
+    // The same model twice is rare: more often it is another one of the series
+    expect(screen.getByLabelText('Product Code *')).toHaveValue('');
+    expect(screen.getByLabelText('Description *')).toHaveValue('Diesel');
+    await fireEvent.click(within(items()[0]).getByRole('button', { name: 'Remove item' }));
+    expect(items()).toHaveLength(1);
+    expect(screen.getByLabelText('Product Code *')).toHaveValue('');
+  });
+
+  it('opens the items to correct', async () => {
+    await open();
+    await click('Add Another Item');
+    await select('Product type *', 'Decoder');
+    // Closed by hand
+    await click(/2\. Decoder/);
+    expect(screen.queryByLabelText('Product *')).not.toBeInTheDocument();
+
+    await click('Save purchase');
+    expect(await screen.findByText('Manufacturer is required')).toBeInTheDocument();
+    expect(screen.getByText('Decoders and spare parts need a seller')).toBeInTheDocument();
+    expect(screen.getByText('Price must be greater than zero')).toBeInTheDocument();
+    expect(commands.recordPurchase).not.toHaveBeenCalled();
+  });
+
+  it('keeps what was entered when it cannot be saved', async () => {
+    commands.recordPurchase.mockRejectedValue({
+      Conflict: { message: 'Already recorded', error_id: 'ERR-1' }
+    });
+    await open();
+    await fillModel();
+    await click('Save purchase');
+    expect(await screen.findByText(/^Nothing was saved: /)).toBeInTheDocument();
+    expect(screen.getByLabelText('Product Code *')).toHaveValue('37858');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    commands.recordPurchase.mockResolvedValue(null);
+    await click('Save purchase');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  });
+
+  it('cannot be saved when the choices are missing', async () => {
+    commands.getSellers.mockRejectedValue(new Error('Database unavailable'));
+    render(Harness, { onClose, onSaved });
+    expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
+    expect(button('Save purchase')).toBeDisabled();
+  });
+
+  it('offers a publication only once', async () => {
+    await open();
+    await select('Product type *', 'Publication');
+    expect(screen.queryByLabelText('Quantity *')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByLabelText('Product *'));
+    await screen.findByRole('button', { name: 'Diesel' });
+    expect(screen.queryByRole('button', { name: 'Bought' })).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Steam' }));
+
+    await click('Add Another Item');
+    await select('Product type *', 'Publication');
+    await fireEvent.click(screen.getByLabelText('Product *'));
+    await screen.findByRole('button', { name: 'Diesel' });
+    expect(screen.queryByRole('button', { name: 'Steam' })).not.toBeInTheDocument();
+  });
+
+  it('chooses the only inventory, and asks for scale and power method only with models', async () => {
+    await open();
+    expect(screen.getByLabelText('Default Scale *')).toBeInTheDocument();
+    await select('Product type *', 'Track');
+    expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Layout');
+    expect(screen.queryByLabelText('Default Scale *')).not.toBeInTheDocument();
+    await select('Product type *', 'Scenery');
+    expect(screen.getByLabelText('Inventory *')).not.toHaveTextContent('Layout');
+  });
+
+  it('creates an inventory where there is none', async () => {
+    commands.getRailwayTrackInventories.mockResolvedValue([]);
+    commands.createRailwayTrackInventory.mockImplementation(() => {
+      commands.getRailwayTrackInventories.mockResolvedValue([
+        { id: 'trn:track-inventory:new', name: 'Attic' }
+      ]);
+      return Promise.resolve('trn:track-inventory:new');
+    });
+    await open();
+    await select('Product type *', 'Track');
+    await click('New inventory');
+    const dialog = within(await screen.findByRole('dialog', { name: /Create Track Inventory/i }));
+    await fireEvent.input(dialog.getAllByRole('textbox')[0], { target: { value: 'Attic' } });
+    await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
+    await waitFor(() => expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Attic'));
+  });
+
+  it('chooses the product created for an item', async () => {
+    commands.createSpareProduct.mockImplementation(() => {
+      commands.getSpareProducts.mockResolvedValue([
+        spareProduct,
+        { ...spareProduct, id: 'trn:spare-product:new', name: 'Short couplers' }
+      ]);
+      return Promise.resolve('trn:spare-product:new');
+    });
+    await open();
+    await select('Product type *', 'Spare part');
+    await click('New product');
+    const drawer = within(await screen.findByRole('dialog', { name: 'New product' }));
+    await fireEvent.input(await drawer.findByLabelText('Name *'), {
+      target: { value: 'Short couplers' }
+    });
+    await fireEvent.click(drawer.getByLabelText('Manufacturer *'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Roco' }));
+    await fireEvent.input(drawer.getByLabelText('Pieces per package *'), {
+      target: { value: '10' }
+    });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Product *')).toHaveTextContent('Short couplers')
+    );
+  });
+
+  it('chooses the manufacturer and the seller that were just added', async () => {
+    await open();
+    await click('Add Manufacturer');
+    await click('quick-form-success');
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
+    await click('Add Seller');
+    await click('quick-form-success');
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledTimes(2));
+
+    await type('Product Code *', '1');
+    await type('Description *', 'Diesel');
+    await select('Category *', 'Locomotives');
+    await chooseEpoch();
+    await click('Save purchase');
+    await waitFor(() =>
+      expect(commands.recordPurchase).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          sellerId: 'trn:seller:new-party',
+          items: [expect.objectContaining({ manufacturerId: 'trn:manufacturer:new-maker' })]
+        })
+      )
+    );
+  });
+});

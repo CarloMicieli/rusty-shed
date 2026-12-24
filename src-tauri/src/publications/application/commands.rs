@@ -2,7 +2,8 @@ use super::inputs::{PublicationDetailsInput, PublicationInput};
 use crate::core::domain::domain_error::DomainError;
 use crate::publications::domain::{
     Book, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationRepository, PublicationsUowExt,
+    PublicationDetails, PublicationId, PublicationPurchase, PublicationRepository,
+    PublicationStatus, PublicationView, PublicationsUowExt,
 };
 
 /// Adds a publication, optionally as owned or wanted, and returns its id.
@@ -107,10 +108,80 @@ impl SetPublicationOwnershipUseCase {
     {
         let mut repo = unit_of_work.publications_repo();
         let ownership = ownership.map(Ownership::validated).transpose()?;
-        if repo.find_by_id(id).await?.is_none() {
-            return Err(publication_not_found(id));
+        let current = load(repo.as_mut(), id).await?;
+        let is_owned = ownership
+            .as_ref()
+            .is_some_and(|ownership| ownership.status == PublicationStatus::Owned);
+        if current.purchase.is_some() && !is_owned {
+            repo.set_purchase(id, None).await?;
         }
         repo.set_ownership(id, ownership.as_ref()).await
+    }
+}
+
+/// Records the purchase of a publication, which becomes owned from that day.
+pub struct PurchasePublicationUseCase;
+
+impl PurchasePublicationUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    pub async fn execute<U>(
+        unit_of_work: &mut U,
+        id: &PublicationId,
+        purchase: PublicationPurchase,
+    ) -> Result<(), DomainError>
+    where
+        U: PublicationsUowExt,
+    {
+        let mut repo = unit_of_work.publications_repo();
+        let purchase = purchase.validated()?;
+        let current = load(repo.as_mut(), id).await?;
+        if current.purchase.is_some() {
+            return Err(DomainError::conflict(format!(
+                "The purchase of {id} is already recorded"
+            )));
+        }
+        let ownership = match current.ownership {
+            // It was owned before its purchase was recorded
+            Some(ownership) if ownership.status == PublicationStatus::Owned => Ownership {
+                acquired_at: ownership.acquired_at.or(Some(purchase.purchase_date)),
+                ..ownership
+            },
+            ownership => Ownership {
+                status: PublicationStatus::Owned,
+                acquired_at: Some(purchase.purchase_date),
+                notes: ownership.and_then(|ownership| ownership.notes),
+            },
+        };
+        repo.set_ownership(id, Some(&ownership)).await?;
+        repo.set_purchase(id, Some(&purchase)).await
+    }
+}
+
+/// Corrects the purchase of an owned publication, or removes it.
+pub struct SetPublicationPurchaseUseCase;
+
+impl SetPublicationPurchaseUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    pub async fn execute<U>(
+        unit_of_work: &mut U,
+        id: &PublicationId,
+        purchase: Option<PublicationPurchase>,
+    ) -> Result<(), DomainError>
+    where
+        U: PublicationsUowExt,
+    {
+        let mut repo = unit_of_work.publications_repo();
+        let purchase = purchase.map(PublicationPurchase::validated).transpose()?;
+        let current = load(repo.as_mut(), id).await?;
+        let is_owned = current
+            .ownership
+            .is_some_and(|ownership| ownership.status == PublicationStatus::Owned);
+        if purchase.is_some() && !is_owned {
+            return Err(DomainError::business_rule(
+                "Only owned publications have a purchase".to_string(),
+            ));
+        }
+        repo.set_purchase(id, purchase.as_ref()).await
     }
 }
 
@@ -144,6 +215,15 @@ impl RenameMagazineSeriesUseCase {
 
 fn publication_not_found(id: &PublicationId) -> DomainError {
     DomainError::not_found("Publication", id.to_string())
+}
+
+async fn load(
+    repo: &mut dyn PublicationRepository,
+    id: &PublicationId,
+) -> Result<PublicationView, DomainError> {
+    repo.find_by_id(id)
+        .await?
+        .ok_or_else(|| publication_not_found(id))
 }
 
 async fn resolve_details(
@@ -218,7 +298,7 @@ mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
     use crate::core::domain::identifiers::Identifier;
-    use crate::publications::domain::{MockPublicationRepository, PublicationView};
+    use crate::publications::domain::MockPublicationRepository;
 
     fn input(isbn: Option<&str>) -> PublicationInput {
         PublicationInput {
@@ -240,6 +320,7 @@ mod tests {
             publication: Publication::new(id.clone(), "en", None, PublicationDetails::Book(book))
                 .unwrap(),
             ownership: None,
+            purchase: None,
         }
     }
 

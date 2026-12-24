@@ -33,6 +33,7 @@ export function makeRecord(
     accessoriesSpend: 0,
     decodersSpend: 0,
     sparePartsSpend: 0,
+    publicationsSpend: 0,
     rolloverIn: 0,
     rolloverOut: 0,
     available: 10000,
@@ -65,7 +66,8 @@ export function makeBootstrap(
   spending: number[] = Array(12).fill(0),
   accessories: number[] = [],
   decoders: number[] = [],
-  spareParts: number[] = []
+  spareParts: number[] = [],
+  publications: number[] = []
 ): BudgetBootstrapDto {
   return {
     config,
@@ -80,6 +82,7 @@ export function makeBootstrap(
         accessoriesAmount: accessories[index] ?? 0,
         decodersAmount: decoders[index] ?? 0,
         sparePartsAmount: spareParts[index] ?? 0,
+        publicationsAmount: publications[index] ?? 0,
         currency: 'EUR'
       })),
       yearlySpending: [],

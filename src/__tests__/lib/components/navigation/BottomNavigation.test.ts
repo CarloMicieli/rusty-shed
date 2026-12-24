@@ -160,7 +160,7 @@ describe('BottomNavigation', () => {
   });
 
   it.each([
-    ['Model', 'openAcquisitionDrawer'],
+    ['Purchase', 'openPurchaseDrawer'],
     ['Wishlist item', 'openWishlistDrawer'],
     ['Service', 'openLogMaintenanceDrawer']
   ])('opens the right drawer when adding: %s', async (label, contextKey) => {

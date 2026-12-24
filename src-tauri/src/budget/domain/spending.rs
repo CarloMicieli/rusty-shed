@@ -14,6 +14,8 @@ pub struct Spending {
     pub decoders: i64,
     /// Spent on spare parts.
     pub spare_parts: i64,
+    /// Spent on publications.
+    pub publications: i64,
 }
 
 impl Spending {
@@ -23,6 +25,7 @@ impl Spending {
             accessories,
             decoders,
             spare_parts: 0,
+            publications: 0,
         }
     }
 
@@ -32,14 +35,20 @@ impl Spending {
         self
     }
 
+    /// The same spending with an amount for publications.
+    pub const fn with_publications(mut self, publications: i64) -> Self {
+        self.publications = publications;
+        self
+    }
+
     /// The amount that counts against the budget.
     pub const fn total(&self) -> i64 {
-        self.models + self.accessories + self.decoders + self.spare_parts
+        self.models + self.accessories + self.decoders + self.spare_parts + self.publications
     }
 }
 
-/// What a purchase was for: one of the railway model categories, accessories, decoders or spare
-/// parts.
+/// What a purchase was for: one of the railway model categories, accessories, decoders, spare
+/// parts or publications.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Display, Serialize, Deserialize, specta::Type,
 )]
@@ -58,6 +67,8 @@ pub enum SpendingCategory {
     Decoders,
     /// Parts used by the maintenance of the models.
     SpareParts,
+    /// Books and magazine issues.
+    Publications,
 }
 
 impl From<Category> for SpendingCategory {
@@ -82,6 +93,7 @@ impl FromStr for SpendingCategory {
             "ACCESSORIES" => Ok(Self::Accessories),
             "DECODERS" => Ok(Self::Decoders),
             "SPARE_PARTS" => Ok(Self::SpareParts),
+            "PUBLICATIONS" => Ok(Self::Publications),
             _ => Category::from_str(value).map(Self::from),
         }
     }

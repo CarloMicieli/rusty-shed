@@ -24,6 +24,8 @@
     /** Changes the date and notes that go with the current status */
     onEditOwnership: () => void;
     onRemoveOwnership: () => void;
+    onEditPurchase: () => void;
+    onRemovePurchase: () => void;
   }
 
   const {
@@ -34,7 +36,9 @@
     onMarkOwned,
     onAddToWantList,
     onEditOwnership,
-    onRemoveOwnership
+    onRemoveOwnership,
+    onEditPurchase,
+    onRemovePurchase
   }: Props = $props();
 
   const title = $derived(item ? publicationTitle(item.publication) : '');
@@ -77,7 +81,7 @@
   {/snippet}
 
   {#if item}
-    {@const { publication, ownership } = item}
+    {@const { publication, ownership, purchase } = item}
     <div class="space-y-6">
       <section class="space-y-1">
         <h3 class="text-sm text-muted-foreground">{m.publications_cover()}</h3>
@@ -128,6 +132,40 @@
           {/if}
         </div>
       </section>
+
+      {#if ownership?.status === 'OWNED'}
+        <section class="space-y-3 rounded-sm border border-border p-4">
+          <h3 class="text-sm text-muted-foreground">{m.publications_purchase()}</h3>
+          {#if purchase}
+            <p class="wrap-anywhere">
+              <span class="font-semibold tabular-nums">
+                {regionalManager.formatCurrencyWith(purchase.price.amount, purchase.price.currency)}
+              </span>
+              <span class="text-sm text-muted-foreground">
+                {[purchase.sellerName, regionalManager.formatDate(purchase.purchaseDate)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </p>
+          {/if}
+          <div class="flex flex-wrap gap-2">
+            <Button variant="outline" class="h-11 md:h-9" onclick={onEditPurchase}>
+              {#if purchase}
+                <Pencil size={16} aria-hidden="true" />
+                {m.publications_purchase_edit()}
+              {:else}
+                <Plus size={16} aria-hidden="true" />
+                {m.publications_purchase_add()}
+              {/if}
+            </Button>
+            {#if purchase}
+              <Button variant="ghost" class="h-11 md:h-9" onclick={onRemovePurchase}>
+                {m.publications_purchase_remove()}
+              </Button>
+            {/if}
+          </div>
+        </section>
+      {/if}
 
       <dl class="grid gap-4 sm:grid-cols-2">
         {#each facts as [label, value] (label)}

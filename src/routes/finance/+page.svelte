@@ -15,6 +15,7 @@
   import {
     accessoriesInYear,
     decodersInYear,
+    publicationsInYear,
     sparePartsInYear,
     monthTotal,
     spentInYear,
@@ -46,8 +47,8 @@
   const wholeYear = $derived(data && yearTotal(data));
   const spent = $derived(data ? spentInYear(data) : 0);
 
-  // The layout reloads the collection after a model is bought from the menu. Accessories and
-  // decoders are bought on their own pages, so opening this one is enough to count them
+  // The layout reloads the collection after a purchase is recorded from the menu. Anything else is
+  // bought on another page, so opening this one is enough to count it
   $effect(() => {
     void collectionState.rawItems;
     untrack(() => void budget.load());
@@ -172,6 +173,7 @@
               accessories={accessoriesInYear(data)}
               decoders={decodersInYear(data)}
               spareParts={sparePartsInYear(data)}
+              publications={publicationsInYear(data)}
               currency={data.currency}
             />
           </div>

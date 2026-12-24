@@ -39,7 +39,8 @@
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { listen } from '@tauri-apps/api/event';
-  import AcquisitionDrawer from '$lib/features/acquisition/AcquisitionDrawer.svelte';
+  import PurchaseDrawer from '$lib/features/purchases/PurchaseDrawer.svelte';
+  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import AddWishlistItemDrawer from '$lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
   import { financeState } from '$lib/state/finance.svelte';
@@ -52,7 +53,7 @@
   let loading = $state(true);
   let needsOnboarding = $state(false);
   let error = $state<string | null>(null);
-  let showAcquisitionDrawer = $state(false);
+  let showPurchaseDrawer = $state(false);
   let showWishlistDrawer = $state(false);
   let showLogMaintenanceDrawer = $state(false);
   let maintenanceLocoId = $state<string | null>(null);
@@ -69,14 +70,14 @@
 
   // Close all layout-level drawers when the user navigates to another page
   beforeNavigate(() => {
-    showAcquisitionDrawer = false;
+    showPurchaseDrawer = false;
     showWishlistDrawer = false;
     showLogMaintenanceDrawer = false;
   });
 
-  // Expose open function so any child route can open the acquisition drawer
-  setContext('openAcquisitionDrawer', () => {
-    showAcquisitionDrawer = true;
+  // Expose open function so any child route can open the purchase drawer
+  setContext('openPurchaseDrawer', () => {
+    showPurchaseDrawer = true;
   });
 
   // Expose open function so any child route can open the wishlist item drawer
@@ -94,6 +95,7 @@
   const wishlistState = createWishlistState();
   const dashboardState = createDashboardState();
   const depotState = createDepotState();
+  const publicationsState = new PublicationsState();
   const trackInventoryService = new TrackInventoryService();
 
   setWishlistContext(wishlistState);
@@ -102,7 +104,7 @@
   setTrackInventoryContext(trackInventoryService);
   setSceneryInventoryContext(new SceneryInventoryService());
   setSparePartsContext(new SparePartsService());
-  setPublicationsContext(new PublicationsState());
+  setPublicationsContext(publicationsState);
 
   type TauriAwareWindow = Window & {
     __TAURI_INTERNALS__?: unknown;
@@ -136,13 +138,13 @@
   // so setup and cleanup are co-located.
   $effect(() => {
     let cancelled = false;
-    let unlistenAcquisition: (() => void) | undefined;
+    let unlistenPurchase: (() => void) | undefined;
     let unlistenMaintenance: (() => void) | undefined;
 
     const setupListeners = async () => {
       try {
-        const u1 = await listen('open-acquisition-drawer', () => {
-          showAcquisitionDrawer = true;
+        const u1 = await listen('open-purchase-drawer', () => {
+          showPurchaseDrawer = true;
         });
         const u2 = await listen('open-maintenance-drawer', () => {
           maintenanceLocoId = null;
@@ -156,7 +158,7 @@
           return;
         }
 
-        unlistenAcquisition = u1;
+        unlistenPurchase = u1;
         unlistenMaintenance = u2;
       } catch {
         // Tauri not available (e.g. test environment) — skip listener
@@ -171,7 +173,7 @@
 
     return () => {
       cancelled = true;
-      unlistenAcquisition?.();
+      unlistenPurchase?.();
       unlistenMaintenance?.();
       financeState.stopListening();
     };
@@ -370,16 +372,16 @@
         </div>
       </div>
 
-      {#if showAcquisitionDrawer}
-        <AcquisitionDrawer
-          open={showAcquisitionDrawer}
-          onClose={() => (showAcquisitionDrawer = false)}
-          onSuccess={() => {
-            showAcquisitionDrawer = false;
-            void collectionState.forceRefresh();
+      {#if showPurchaseDrawer}
+        <PurchaseDrawer
+          onClose={() => (showPurchaseDrawer = false)}
+          onSaved={() => {
             void collectionState.forceRefresh();
             void dashboardState.load();
             void dashboardState.loadBudget();
+            void financeState.refresh();
+            void publicationsState.load();
+            recordedPurchases.announce();
           }}
         />
       {/if}

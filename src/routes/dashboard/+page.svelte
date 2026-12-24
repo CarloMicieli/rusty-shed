@@ -30,7 +30,7 @@
 
   const dashboard = getDashboardContext();
   const wishlistService = getWishlistContext();
-  const openAcquisitionDrawer = getContext<() => void>('openAcquisitionDrawer');
+  const openPurchaseDrawer = getContext<() => void>('openPurchaseDrawer');
   const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
   const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
     'openLogMaintenanceDrawer'
@@ -119,9 +119,9 @@
       />
       <!-- Smaller screens have these under Add in the bottom bar -->
       <div class="mt-4 hidden flex-wrap gap-2 lg:flex">
-        <Button onclick={() => openAcquisitionDrawer()}>
+        <Button onclick={() => openPurchaseDrawer()}>
           <ShoppingBag aria-hidden="true" />
-          {m.dashboard_action_new_acquisition()}
+          {m.purchase_add()}
         </Button>
         <Button variant="outline" onclick={handleAddWishlistItem}>
           <Heart aria-hidden="true" />
@@ -194,9 +194,9 @@
               <p class="mt-2 mb-5 text-sm text-muted-foreground">
                 {m.dashboard_empty_acquisitions_message()}
               </p>
-              <Button onclick={() => openAcquisitionDrawer()}>
+              <Button onclick={() => openPurchaseDrawer()}>
                 <ShoppingBag aria-hidden="true" />
-                {m.dashboard_action_new_acquisition()}
+                {m.purchase_add()}
               </Button>
             </CardContent>
           </Card>

@@ -8,6 +8,8 @@ const commands = vi.hoisted(() => ({
   updatePublication: vi.fn(),
   deletePublication: vi.fn(),
   setPublicationOwnership: vi.fn(),
+  setPublicationPurchase: vi.fn(),
+  getSellers: vi.fn(),
   renameMagazineSeries: vi.fn(),
   getImage: vi.fn(),
   uploadImageBytes: vi.fn()
@@ -93,12 +95,14 @@ describe('routes/publications/+page.svelte', () => {
       }
     ]);
     commands.createPublication.mockResolvedValue('trn:publication:new');
+    commands.getSellers.mockResolvedValue([{ id: 'trn:seller:shop', name: 'Shop' }]);
     commands.getImage.mockResolvedValue(null);
     commands.uploadImageBytes.mockResolvedValue(null);
     for (const command of [
       'updatePublication',
       'deletePublication',
       'setPublicationOwnership',
+      'setPublicationPurchase',
       'renameMagazineSeries'
     ] as const) {
       commands[command].mockResolvedValue(null);
@@ -250,6 +254,70 @@ describe('routes/publications/+page.svelte', () => {
       STEAM,
       expect.objectContaining({ details: expect.objectContaining({ title: 'Steam Again' }) })
     );
+  });
+
+  describe('purchase', () => {
+    const purchase = {
+      price: { amount: 1500, currency: 'EUR' as const },
+      sellerId: 'trn:seller:shop',
+      sellerName: 'Shop',
+      purchaseDate: '2025-03-01'
+    };
+
+    it('is only for owned publications', async () => {
+      await renderPage();
+      const details = await openDetails('Alpine Lines');
+      expect(details.queryByRole('button', { name: 'Add purchase details' })).toBeNull();
+    });
+
+    it('is added to an owned publication from the day it was acquired', async () => {
+      await renderPage();
+      const details = await openDetails('Steam');
+      await fireEvent.click(details.getByRole('button', { name: 'Add purchase details' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Add purchase details' }));
+      await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      expect(await dialog.findByText('Price must be greater than zero')).toBeInTheDocument();
+
+      const price = dialog.getByLabelText('Price *');
+      await type(price, '12.50');
+      await fireEvent.blur(price);
+      await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(commands.setPublicationPurchase).toHaveBeenCalledExactlyOnceWith({
+          id: STEAM,
+          purchase: {
+            price: { amount: 1250, currency: 'EUR' },
+            sellerId: null,
+            purchaseDate: '2025-03-01'
+          }
+        })
+      );
+    });
+
+    it('is shown, and removed after a confirmation', async () => {
+      commands.getPublications.mockResolvedValue([{ ...views[0], purchase }]);
+      await renderPage();
+      const details = await openDetails('Steam');
+      expect(details.getByText(/Shop · /)).toBeInTheDocument();
+      await fireEvent.click(details.getByRole('button', { name: 'Remove purchase' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      await fireEvent.click(dialog.getByRole('button', { name: 'Remove purchase' }));
+      await waitFor(() =>
+        expect(commands.setPublicationPurchase).toHaveBeenCalledExactlyOnceWith({
+          id: STEAM,
+          purchase: null
+        })
+      );
+    });
+
+    it('is mentioned before the ownership is removed', async () => {
+      commands.getPublications.mockResolvedValue([{ ...makeBook('Steam', owned()), purchase }]);
+      await renderPage();
+      const details = await openDetails('Steam');
+      await fireEvent.click(details.getByRole('button', { name: 'Remove from collection' }));
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent('its purchase');
+      expect(commands.setPublicationOwnership).not.toHaveBeenCalled();
+    });
   });
 
   it('groups by magazine and adds a missing issue to the want list', async () => {

@@ -14,6 +14,7 @@ pub mod maintenance;
 pub mod media;
 pub mod prototypes;
 pub mod publications;
+pub mod purchases;
 pub mod search;
 pub mod sellers;
 pub mod settings;
@@ -57,6 +58,7 @@ use crate::prototypes::interface::liveries as liveries_command_handlers;
 use crate::prototypes::interface::prototypes as prototypes_command_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
 use crate::publications::interface::query_handlers as publications_query_handlers;
+use crate::purchases::interface::command_handlers as purchases_command_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
 use crate::sellers::interface::command_handlers as sellers_command_handlers;
 use crate::settings::domain::user_settings::DEFAULT_CATALOGUE_BASE_URL;
@@ -205,7 +207,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::set_rolling_stock_coupler,
             collecting_command_handlers::add_collection_item,
             collecting_command_handlers::add_railway_model_to_collection,
-            collecting_command_handlers::record_acquisition,
             collecting_command_handlers::update_collection_item,
             collecting_command_handlers::remove_collection_item,
             collecting_command_handlers::sell_collection_item,
@@ -281,10 +282,12 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             scenery_kits_query_handlers::get_scenery_kit_products,
             scenery_kits_query_handlers::get_scenery_kit_product,
             scenery_kits_query_handlers::search_scenery_kit_products,
+            purchases_command_handlers::record_purchase,
             publications_command_handlers::create_publication,
             publications_command_handlers::update_publication,
             publications_command_handlers::delete_publication,
             publications_command_handlers::set_publication_ownership,
+            publications_command_handlers::set_publication_purchase,
             publications_command_handlers::rename_magazine_series,
             publications_query_handlers::get_publications,
             publications_query_handlers::get_magazine_series,
@@ -460,11 +463,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             {
                 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-                // Register Ctrl+N global shortcut to open the acquisition drawer
+                // Register Ctrl+N global shortcut to open the purchase drawer
                 app.global_shortcut()
                     .on_shortcut("CommandOrControl+N", |app, _shortcut, event| {
                         if event.state == ShortcutState::Pressed {
-                            app.emit("open-acquisition-drawer", ()).ok();
+                            app.emit("open-purchase-drawer", ()).ok();
                         }
                     })
                     .map_err(|e| anyhow::anyhow!("Failed to register global shortcut: {e}"))?;

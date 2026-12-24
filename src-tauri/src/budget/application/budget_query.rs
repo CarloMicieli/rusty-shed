@@ -257,6 +257,7 @@ fn build_monthly_budget_records(
             accessories_spend: spending.accessories,
             decoders_spend: spending.decoders,
             spare_parts_spend: spending.spare_parts,
+            publications_spend: spending.publications,
             rollover_in: rollover,
             rollover_out,
             status,
@@ -298,11 +299,13 @@ fn build_monthly_spending_points(
                 record.actual_spend
                     - record.accessories_spend
                     - record.decoders_spend
-                    - record.spare_parts_spend,
+                    - record.spare_parts_spend
+                    - record.publications_spend,
                 record.accessories_spend,
                 record.decoders_spend,
             )
-            .with_spare_parts(record.spare_parts_spend);
+            .with_spare_parts(record.spare_parts_spend)
+            .with_publications(record.publications_spend);
         }
     } else {
         for &(year, month, spending) in all_spending {
@@ -325,6 +328,7 @@ fn build_monthly_spending_points(
             accessories_amount: spending.accessories,
             decoders_amount: spending.decoders,
             spare_parts_amount: spending.spare_parts,
+            publications_amount: spending.publications,
             currency,
         })
         .collect()
@@ -1052,6 +1056,7 @@ mod tests {
                 accessories_spend: 0,
                 decoders_spend: 0,
                 spare_parts_spend: 0,
+                publications_spend: 0,
                 rollover_in: 100,
                 extra_budget: 0,
                 year: 2026,
@@ -1219,6 +1224,7 @@ mod tests {
                 accessories_spend: 0,
                 decoders_spend: 0,
                 spare_parts_spend: 0,
+                publications_spend: 0,
                 rollover_out: 1300, // (1000 + 500 + 200) - 400
                 status: MonthStatus::InProgress,
                 currency: Currency::USD,

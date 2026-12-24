@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
   import Microchip from '@lucide/svelte/icons/microchip';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
@@ -20,6 +20,7 @@
     findAddressOwner,
     type DigitalVehicle
   } from '$lib/features/dcc-management/utils/digital-vehicles';
+  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { toaster } from '$lib/toaster';
 
@@ -57,8 +58,10 @@
     )
   );
 
-  onMount(() => {
-    void roster.load();
+  // Loads again what was bought from the menu while this page is open
+  $effect(() => {
+    void recordedPurchases.count;
+    untrack(() => void roster.load());
   });
 
   function purchaseTitle({ decoder }: DecoderPurchaseView): string {

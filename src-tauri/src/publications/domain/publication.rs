@@ -1,6 +1,6 @@
 use super::{
     Isbn, MagazineSeries, Ownership, PublicationId, PublicationLanguage, PublicationPeriod,
-    id_segment, optional, required,
+    PublicationPurchaseView, id_segment, optional, required,
 };
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
@@ -137,6 +137,8 @@ pub struct PublicationView {
     pub publication: Publication,
     /// `None` when it is neither owned nor wanted.
     pub ownership: Option<Ownership>,
+    /// Only for owned publications, when what was paid is known.
+    pub purchase: Option<PublicationPurchaseView>,
 }
 
 #[cfg(test)]

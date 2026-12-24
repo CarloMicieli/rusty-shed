@@ -15,7 +15,6 @@ const allowDefaultProject = [
   'svelte.config.js',
   'vitest.config.ts',
   'wdio.conf.js',
-  'test/e2e/*.js',
   'scripts/*.mjs',
   'tools/*.js',
   'src/lib/types/*.d.ts'

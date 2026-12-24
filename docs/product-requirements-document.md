@@ -42,7 +42,8 @@ The system maintains a consistent identity while optimizing for the user's devic
 ### B. Acquisition & Finance
 
 - **Wishlist to Owned:** Track desired items with priority/price; convert to "Owned" with a single click.
-- **Hobby Budgeting:** Set monthly/yearly limits with rollover tracking and spend visualization.
+- **Mixed Purchases:** Record models, decoders, publications, tracks, scenery and spare parts bought together in one step, with one seller and date. All of them are saved, or none.
+- **Hobby Budgeting:** Set monthly/yearly limits with rollover tracking and spend visualization. Counts models, accessories, decoders, spare parts and publications.
 - **Acquisition History:** Review recent purchases grouped by event (date, seller, and batch notes).
 - **Batch Entry:** Record multiple items at once via a single drawer with smart defaults.
 
