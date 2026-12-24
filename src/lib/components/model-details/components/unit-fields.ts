@@ -1,5 +1,6 @@
 import type { LiveryView, RollingStockCategory, ServiceLevel } from '$lib/bindings';
 import { filterLiveries, hasServiceLevel } from '$lib/features/prototypes/utils/prototypes';
+import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
 import * as m from '$lib/paraglide/messages';
 import type { RollingStock } from '$lib/types/railway-model';
@@ -49,6 +50,13 @@ export function withEmptyLabel(
   label = m.collection_item_not_recorded()
 ): LabelledOption[] {
   return [{ id: '', label }, ...options.filter((option) => option.id !== '')];
+}
+
+/** Says the unit a length is typed in, which is the one it is shown in */
+export function lengthInputHint(): string {
+  return regionalManager.unitSystem === 'Imperial'
+    ? m.spec_length_input_hint_inches()
+    : m.spec_length_input_hint();
 }
 
 export function labelOf(options: LabelledOption[], id: string | null | undefined): string | null {
@@ -273,7 +281,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
     recorded.push({
       id: 'minimumRadius',
       label: m.vehicle_minimum_radius(),
-      value: unit.minimum_radius_mm ? `${unit.minimum_radius_mm} mm` : null,
+      value: unit.minimum_radius_mm ? regionalManager.formatLength(unit.minimum_radius_mm) : null,
       edit: inDrawer('technical')
     });
   }
@@ -320,11 +328,11 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
     length: {
       id: 'length',
       label: m.rolling_stock_field_length(),
-      value: unit.length_mm !== null ? `${unit.length_mm} mm` : null,
+      value: unit.length_mm !== null ? regionalManager.formatLength(unit.length_mm) : null,
       edit: whenEditable({
         kind: 'text',
-        value: unit.length_mm !== null ? String(unit.length_mm) : '',
-        hint: m.spec_length_input_hint(),
+        value: regionalManager.lengthInput(unit.length_mm),
+        hint: lengthInputHint(),
         onSave: (value) => editor.saveLength(unit.id, value)
       })
     },

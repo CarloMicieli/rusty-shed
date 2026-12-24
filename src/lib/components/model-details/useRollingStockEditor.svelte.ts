@@ -8,7 +8,7 @@ import type {
 } from '$lib/bindings';
 import { commands } from '$lib/bindings';
 import { getLocale } from '$lib/paraglide/runtime.js';
-import { parseMillimeters } from '$lib/utils/user-input';
+import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
 
@@ -215,9 +215,10 @@ export function useRollingStockEditor(
     );
   }
 
-  /** Rejects with an `InvalidInputError` when the text is not a length */
+  /** Takes the length in the shown unit; rejects with an `InvalidInputError` when it is not one */
   async function saveLength(unitId: string, rawValue: string) {
-    const lengthMillimeters = parseMillimeters(rawValue);
+    const unit = getModel().rolling_stock.find(({ id }) => id === unitId);
+    const lengthMillimeters = regionalManager.parseLength(rawValue, unit?.length_mm ?? null);
     const form = formState.get(unitId);
     // The command replaces the control and the interface too, so they have to be known
     if (!form) return;

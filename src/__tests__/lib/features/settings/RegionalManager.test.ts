@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commandMocks = vi.hoisted(() => ({ getLocale: vi.fn() }));
 vi.mock('$lib/bindings', () => ({ commands: commandMocks }));
 
 import { regionalManager, resolveLocale } from '$lib/features/settings/RegionalManager.svelte';
 import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import { InvalidInputError } from '$lib/utils/user-input';
 
 describe('resolveLocale', () => {
   it.each([
@@ -36,5 +37,47 @@ describe('regionalManager dates', () => {
     commandMocks.getLocale.mockResolvedValue('it-IT');
     await regionalManager.init();
     expect(regionalManager.formatDate('2025-12-26')).toBe('26 Dec 2025');
+  });
+});
+
+describe('regionalManager lengths', () => {
+  afterEach(() => {
+    settingsState.settings.measureUnit = 'Metric';
+  });
+
+  it('shows and reads millimetres as they are', () => {
+    expect(regionalManager.formatLength(210.55)).toBe('210.55 mm');
+    expect(regionalManager.lengthInput(210.55)).toBe('210.55');
+    expect(regionalManager.parseLength('210,55', 172)).toBe(210.55);
+  });
+
+  it('shows and reads inches', () => {
+    settingsState.settings.measureUnit = 'Imperial';
+    expect(regionalManager.formatLength(172)).toBe('6.77 in');
+    expect(regionalManager.lengthInput(172)).toBe('6.77');
+    expect(regionalManager.lengthInput(null)).toBe('');
+    expect(regionalManager.parseLength('10', 172)).toBe(254);
+    expect(regionalManager.parseLength(' ', 172)).toBeNull();
+    for (const text of ['0', '-1', '0.001', 'long']) {
+      expect(() => regionalManager.parseLength(text, 172)).toThrow(InvalidInputError);
+    }
+  });
+
+  it('keeps the stored length when the shown inches are typed again', () => {
+    settingsState.settings.measureUnit = 'Imperial';
+    for (const stored of [172.04, 171.9, 1120]) {
+      const shown = regionalManager.lengthInput(stored);
+      expect(regionalManager.parseLength(shown, stored)).toBe(stored);
+      expect(regionalManager.parseLength(`${shown.replace('.', ',')}0`, stored)).toBe(stored);
+    }
+  });
+
+  it('shows the inches that were typed once they are stored', () => {
+    settingsState.settings.measureUnit = 'Imperial';
+    for (let hundredths = 1; hundredths <= 5000; hundredths++) {
+      const typed = (hundredths / 100).toFixed(2);
+      const stored = regionalManager.parseLength(typed, null);
+      expect(regionalManager.lengthInput(stored)).toBe(typed);
+    }
   });
 });
