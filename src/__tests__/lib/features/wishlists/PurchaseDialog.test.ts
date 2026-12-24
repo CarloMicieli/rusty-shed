@@ -171,6 +171,18 @@ describe('PurchaseDialog.svelte', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('closes only the open list on Escape', async () => {
+    const onClose = vi.fn();
+    render(PurchaseDialog, { props: { ...baseProps, onClose } });
+    const trigger = await screen.findByLabelText('Purchase Condition');
+    await fireEvent.click(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute('data-state', 'open'));
+
+    await fireEvent.keyDown(trigger, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-state', 'closed'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('renders purchase, model, and box condition triggers', async () => {
     render(PurchaseDialog, { props: baseProps });
     await waitFor(() => {

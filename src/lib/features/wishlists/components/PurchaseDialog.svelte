@@ -105,7 +105,8 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open && !isSubmitting) {
+    // An open list or calendar takes the key first
+    if (e.key === 'Escape' && !e.defaultPrevented && open && !isSubmitting) {
       handleClose();
     }
   }

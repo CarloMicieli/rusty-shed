@@ -71,15 +71,16 @@
     }
   }
 
-  // Handle escape key
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && open) {
-      handleClose();
-    }
+  // The drawer behind listens on the window too: without this, Escape would also close it
+  function handleEscape(e: KeyboardEvent) {
+    if (!open || e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    handleClose();
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydowncapture={handleEscape} />
 
 {#if open}
   <!-- 1. Overlay: softer veil for light theme -->

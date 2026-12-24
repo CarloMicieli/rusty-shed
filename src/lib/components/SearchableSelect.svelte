@@ -141,11 +141,6 @@
         bind:value={filter}
         placeholder="Search…"
         class="h-8 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
-        onkeydown={(e) => {
-          if (e.key === 'Escape') {
-            open = false;
-          }
-        }}
       />
     </div>
 
