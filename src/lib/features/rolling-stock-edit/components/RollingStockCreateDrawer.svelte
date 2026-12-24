@@ -16,7 +16,7 @@
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
   import {
-    DCC_INTERFACE_OPTIONS,
+    getDccInterfaceOptions,
     getControlOptions
   } from '$lib/components/model-details/components/constants';
   import { superForm } from 'sveltekit-superforms';
@@ -155,10 +155,12 @@
 
   const dccInterfaceOptions = [
     { value: '', label: '—' },
-    ...DCC_INTERFACE_OPTIONS.filter((o) => o.id !== '').map((o) => ({
-      value: o.id,
-      label: o.label
-    }))
+    ...getDccInterfaceOptions()
+      .filter((o) => o.id !== '')
+      .map((o) => ({
+        value: o.id,
+        label: o.label
+      }))
   ] as const;
 
   const controlOptions = [

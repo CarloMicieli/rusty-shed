@@ -82,6 +82,7 @@ export function toRailwayModel(
     category: modelView.category,
     delivery_date: formatDeliveryDate(modelView.deliveryDate),
     availability_status: modelView.availabilityStatus ?? null,
+    total_length_mm: toNumber(modelView.totalLength),
     description: modelView.description,
     descriptionLang: modelView.descriptionLang,
     details: modelView.details ?? null,
@@ -94,7 +95,8 @@ export function toRailwayModel(
 
 /** What the backend knows of the vehicle itself, whoever owns it */
 function toRollingStock(view: RollingStockView): RollingStock {
-  const coupling = view.technicalSpecifications?.coupling;
+  const specs = view.technicalSpecifications;
+  const coupling = specs?.coupling;
   return {
     id: view.id,
     ownedRollingStockId: '',
@@ -117,7 +119,15 @@ function toRollingStock(view: RollingStockView): RollingStock {
     dcc_interface: view.dccInterface ?? null,
     coupling_type: coupling?.socket ?? null,
     close_couplers: flagToBool(coupling?.close_couplers),
-    digital_shunting: flagToBool(coupling?.digital_shunting)
+    digital_shunting: flagToBool(coupling?.digital_shunting),
+    minimum_radius_mm: toNumber(specs?.minimum_radius),
+    body_shell: specs?.body_shell ?? null,
+    chassis: specs?.chassis ?? null,
+    flywheel_fitted: flagToBool(specs?.flywheel_fitted),
+    lights: flagToBool(specs?.lights),
+    interior_lights: flagToBool(specs?.interior_lights),
+    sprung_buffers: flagToBool(specs?.sprung_buffers),
+    is_dummy: view.isDummy
   };
 }
 
@@ -150,6 +160,11 @@ function flagToBool(flag: string | null | undefined): boolean | null {
   if (flag === 'YES') return true;
   if (flag === 'NO') return false;
   return null;
+}
+
+/** Decimals are typed as strings, but the backend sends numbers */
+function toNumber(value: unknown): number | null {
+  return value === null || value === undefined ? null : Number(value);
 }
 
 /**

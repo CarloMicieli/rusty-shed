@@ -4,7 +4,8 @@ import BadgePicker from '$lib/components/BadgePicker.svelte';
 
 // Mock Paraglide messages used by BadgePicker
 vi.mock('$lib/paraglide/messages', () => ({
-  badge_picker_close: () => 'Close'
+  badge_picker_close: () => 'Close',
+  edit_save_error: () => 'Failed to save.'
 }));
 
 const OPTIONS = [

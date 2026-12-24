@@ -104,9 +104,7 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
   railway_model_field_category: () => 'Category',
   railway_model_field_delivery_date: () => 'Delivery Date',
   form_new_model_delivery_date_placeholder: () => 'YYYY/QQ',
-  railway_model_field_status: () => 'Status',
   collection_filter_status_active: () => 'In Collection',
-  railway_model_status_wishlist: () => 'Wishlist',
   form_new_model_power_method: () => 'Power Method',
   form_new_model_availability_status: () => 'Availability Status',
   constants_availability_status_announced: () => 'Announced',
@@ -126,11 +124,8 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
   specs_drawer_field_lighting: () => 'Lighting',
   specs_drawer_field_sprung_buffers: () => 'Sprung Buffers',
   collection_item_not_recorded: () => 'Not recorded',
-  vehicle_technical_details: () => 'Technical details',
   vehicle_specs_recorded: ({ recorded, total }: { recorded: number; total: number }) =>
     `${recorded} of ${total} recorded`,
-  vehicle_show_details: () => 'Show details',
-  vehicle_hide_details: () => 'Hide details',
   vehicle_minimum_radius: () => 'Minimum radius',
   vehicle_fitted_coupler: () => 'Fitted coupler',
   vehicle_interior_lights: () => 'Interior lights',
@@ -192,18 +187,12 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
   action_close: () => 'Close',
   placeholder_mm: () => 'mm',
   railway_model_set_badge: () => 'Set',
-  railway_model_about: () => 'About this model',
   railway_model_add_description: () => 'Add a description',
   railway_model_view_image: () => 'View larger image',
   rolling_stock_unit_count: ({ count }: { count: number }) => `${count} units`,
-  rolling_stock_total_length: ({ length }: { length: number }) => `${length} mm in total`,
-  rolling_stock_expand_all: () => 'Expand all',
-  rolling_stock_collapse_all: () => 'Collapse all',
   rolling_stock_field_series: () => 'Series',
   rolling_stock_field_service_level: () => 'Service Level',
   rolling_stock_field_friendly_name: () => 'Friendly Name',
-  vehicle_show_empty_fields: ({ count }: { count: number }) => `Show empty fields (${count})`,
-  vehicle_hide_empty_fields: () => 'Hide empty fields',
   constants_service_levels_first: () => '1st class',
   constants_service_levels_second: () => '2nd class',
   constants_service_levels_third: () => '3rd class',
@@ -376,7 +365,7 @@ describe('RailwayModelCard', () => {
 
   // Tests for User Story 1: View Basic Model Information
   describe('User Story 1: Basic Model Information', () => {
-    it('renders all core info: manufacturer, product code, specs, status badge, and placeholder image', () => {
+    it('renders all core info: manufacturer, product code, specs, and placeholder image', () => {
       const { container } = render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
 
       expect(container.textContent).toContain('Rivarossi');
@@ -386,7 +375,6 @@ describe('RailwayModelCard', () => {
       expect(container.textContent).toContain('DC');
       expect(container.textContent).toContain('Locomotive');
       expect(container.textContent).toContain('Electric locomotive E.656 in original green livery');
-      expect(container.textContent).toContain('In Collection');
 
       // Hero section exists with no image src (image_path is null)
       expect(container.querySelector('.hero-section')).toBeTruthy();
@@ -411,18 +399,15 @@ describe('RailwayModelCard', () => {
       expect(img.classList.contains('h-full')).toBe(true);
     });
 
-    it('leaves the status out when the page shows it elsewhere', () => {
-      const { container } = render(RailwayModelCard, {
-        props: { model: mockModelSingleUnit, showStatus: false }
-      });
-      expect(container.textContent).not.toContain('In Collection');
-      expect(container.textContent).toContain('Delivery Date');
-    });
-
-    it('displays Wishlist status badge correctly', () => {
-      const wishlistModel = { ...mockModelSingleUnit, status: 'Wishlist' as const };
-      const { container } = render(RailwayModelCard, { props: { model: wishlistModel } });
-      expect(container.textContent).toContain('Wishlist');
+    it('leaves the status to the page', () => {
+      for (const status of ['InCollection', 'Wishlist'] as const) {
+        const { container, unmount } = render(RailwayModelCard, {
+          props: { model: { ...mockModelSingleUnit, status } }
+        });
+        expect(container.textContent).not.toContain('In Collection');
+        expect(container.textContent).not.toContain('Wishlist');
+        unmount();
+      }
     });
   });
 
@@ -520,24 +505,25 @@ describe('RailwayModelCard', () => {
       const ids = [...container.querySelectorAll('[data-testid]')].map((el) =>
         el.getAttribute('data-testid')
       );
-      expect(ids).toEqual(['specs', 'rolling-stock', 'about']);
+      const sections = ids.filter((id) => ['specs', 'rolling-stock', 'notes'].includes(id ?? ''));
+      expect(sections).toEqual(['specs', 'rolling-stock', 'notes']);
       expect(container.querySelector('[role="tablist"]')).toBeNull();
     });
   });
 
   describe('Rolling stock', () => {
-    it('shows the details of a single unit directly', () => {
+    it('shows a single unit without repeating its class', () => {
       render(RailwayModelCard, { props: { model: mockModelSingleUnit } });
 
       expect(screen.getByText('656 001')).toBeVisible();
+      expect(screen.getAllByText(/I Serie/)).toHaveLength(1);
       expect(screen.getByText('E.656 · I Serie')).toBeVisible();
       expect(screen.getByText('Milano Centrale')).toBeVisible();
       expect(screen.getByText('NEM 362')).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull();
+      expect(screen.getByTestId('spec-length')).toHaveTextContent('185 mm');
     });
 
-    it('starts a set folded, with what the units share in the header', () => {
+    it('shows every unit of a set at once, with what they share only in the header', () => {
       const model = {
         ..._mockModelMultiUnit,
         rolling_stock: _mockModelMultiUnit.rolling_stock.map((unit) => ({
@@ -547,8 +533,13 @@ describe('RailwayModelCard', () => {
       };
       render(RailwayModelCard, { props: { model } });
 
-      expect(screen.getByText('3 units · 900 mm in total · Railjet Red/Grey')).toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: 'Show details' })).toHaveLength(3);
+      expect(screen.getByTestId('spec-length')).toHaveTextContent('900 mm');
+      expect(screen.getByTestId('shared-facts')).toHaveTextContent('3 units');
+      expect(screen.getAllByText('Railjet Red/Grey')).toHaveLength(1);
+      expect(screen.getAllByTestId('unit')).toHaveLength(3);
+      for (const text of ['Railjet · Control Car', 'Railjet · Bistro Car', '61 80 21-90 012-7']) {
+        expect(screen.getByText(text)).toBeVisible();
+      }
     });
 
     it('names the livery of each unit when they differ', () => {
@@ -559,35 +550,25 @@ describe('RailwayModelCard', () => {
       };
       render(RailwayModelCard, { props: { model } });
 
-      expect(screen.getByText('2 units')).toBeInTheDocument();
-      // The folded details mention it too, but only the row is visible
-      for (const livery of ['Railjet Red/Grey', 'Castano']) {
-        const shown = screen.getAllByText(livery).filter((el) => !el.closest('[hidden]'));
-        expect(shown).toHaveLength(1);
-      }
+      expect(screen.getByTestId('shared-facts')).not.toHaveTextContent('Railjet Red/Grey');
+      const [firstRow, secondRow] = screen.getAllByTestId('unit');
+      expect(firstRow).toHaveTextContent('Railjet Red/Grey');
+      expect(secondRow).toHaveTextContent('Castano');
     });
 
-    it('expands and collapses all units at once', async () => {
-      render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
-
-      await fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
-      expect(screen.getAllByRole('button', { name: 'Hide details' })).toHaveLength(3);
-
-      await fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
-      expect(screen.getAllByRole('button', { name: 'Show details' })).toHaveLength(3);
-    });
-
-    it('leaves out fields without a value', () => {
+    it('keeps the main fields without a value, and leaves the others out', () => {
+      const [unit] = mockModelSingleUnit.rolling_stock;
       render(RailwayModelCard, {
         props: {
           model: {
             ...mockModelSingleUnit,
-            rolling_stock: [{ ...mockModelSingleUnit.rolling_stock[0], depot: null }]
+            rolling_stock: [{ ...unit, depot: null, coupling_type: null }]
           }
         }
       });
-      expect(screen.queryByText('Depot')).toBeNull();
+      expect(screen.getByText('Depot')).toBeInTheDocument();
       expect(screen.getByText('Livery')).toBeInTheDocument();
+      expect(screen.queryByText('Coupling Socket')).toBeNull();
     });
   });
 

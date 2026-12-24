@@ -4,7 +4,7 @@
  *
  * TODO: Map from RailwayModelView (bindings.ts) to this simplified structure
  */
-import type { AvailabilityStatus, Language } from '$lib/bindings';
+import type { AvailabilityStatus, BodyShellType, ChassisType, Language } from '$lib/bindings';
 
 export interface RailwayModel {
   id: string;
@@ -16,6 +16,8 @@ export interface RailwayModel {
   category: string | null;
   delivery_date: string | null;
   availability_status?: AvailabilityStatus | null;
+  /** The length of the whole set, when its maker states it */
+  total_length_mm?: number | null;
   description: string | null;
   descriptionLang: Language;
   details: string | null;
@@ -49,6 +51,14 @@ export interface RollingStock {
   coupling_type: string | null;
   close_couplers: boolean | null;
   digital_shunting: boolean | null;
+  minimum_radius_mm?: number | null;
+  body_shell?: BodyShellType | null;
+  chassis?: ChassisType | null;
+  flywheel_fitted?: boolean | null;
+  lights?: boolean | null;
+  interior_lights?: boolean | null;
+  sprung_buffers?: boolean | null;
+  is_dummy?: boolean;
   /** Set on the owned vehicle only */
   dcc_address?: number | null;
 }

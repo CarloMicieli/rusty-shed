@@ -10,9 +10,13 @@ const commandMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/bindings', () => ({ commands: commandMocks }));
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('$lib/paraglide/runtime.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLocale: () => 'en'
+}));
 
 import { useRollingStockEditor } from '$lib/components/model-details/useRollingStockEditor.svelte';
+import { InvalidInputError } from '$lib/utils/user-input';
 import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
 
 function makeModel(): RailwayModel {
@@ -166,14 +170,23 @@ describe('useRollingStockEditor', () => {
     });
   });
 
-  it('falls back to an empty form when loading IPC throws', async () => {
+  it('leaves a vehicle without a form when loading fails, as saving an empty one would clear it', async () => {
     commandMocks.getRailwayModelById.mockRejectedValue(new Error('Backend unavailable'));
     const editor = useRollingStockEditor(makeModel, vi.fn());
 
     await editor.loadSpec('unit-1');
 
-    expect(editor.specLoaded.has('unit-1')).toBe(true);
-    expect(editor.formState.get('unit-1')).toMatchObject({ prototypeId: '', category: null });
+    expect(editor.loadFailed).toBe(true);
+    expect(editor.specLoaded.has('unit-1')).toBe(false);
+    await editor.saveSpec('unit-1', 'control', 'DCC_SOUND');
+    await editor.saveLength('unit-1', '210');
+    expect(commandMocks.updateRollingStockSpecifications).not.toHaveBeenCalled();
+    expect(commandMocks.updateRollingStockDcc).not.toHaveBeenCalled();
+
+    commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
+    await editor.loadSpecs(['unit-1']);
+    expect(editor.loadFailed).toBe(false);
+    expect(editor.formState.get('unit-1')).toMatchObject({ control: 'DCC_READY' });
   });
 
   it('updates identification fields and refreshes the model', async () => {
@@ -196,21 +209,28 @@ describe('useRollingStockEditor', () => {
     expect(onModelUpdated).toHaveBeenCalledTimes(1);
   });
 
-  it('normalizes empty or invalid length values to null', async () => {
+  it('clears an empty length and refuses what is not one', async () => {
     commandMocks.updateRollingStockDcc.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn();
     const editor = useRollingStockEditor(makeModel, onModelUpdated);
 
-    await editor.saveLength('unit-1', '  ');
-    await editor.saveLength('unit-1', 'not-a-number');
+    commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
+    await editor.loadSpec('unit-1');
 
+    await editor.saveLength('unit-1', '  ');
+    await editor.saveLength('unit-1', '210,5');
+    for (const text of ['not-a-number', '0', '-3']) {
+      await expect(editor.saveLength('unit-1', text)).rejects.toThrow(InvalidInputError);
+    }
+
+    expect(commandMocks.updateRollingStockDcc).toHaveBeenCalledTimes(2);
     expect(commandMocks.updateRollingStockDcc).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ lengthMillimeters: null, lengthInches: null })
     );
     expect(commandMocks.updateRollingStockDcc).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ lengthMillimeters: null, lengthInches: null })
+      expect.objectContaining({ lengthMillimeters: 210.5, control: 'DCC_READY' })
     );
   });
 
@@ -218,10 +238,10 @@ describe('useRollingStockEditor', () => {
     commandMocks.updateRollingStockSpecifications.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn().mockResolvedValue(undefined);
     const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
     await editor.loadSpec('unit-1');
-    commandMocks.getRailwayModelById.mockResolvedValue(null);
 
-    await editor.saveBoolSpec('unit-1', 'closeCouplers', false);
+    await editor.saveSpec('unit-1', 'closeCouplers', false);
 
     expect(editor.formState.get('unit-1')?.closeCouplers).toBe(false);
     expect(commandMocks.updateRollingStockSpecifications).toHaveBeenCalledWith(
@@ -237,7 +257,7 @@ describe('useRollingStockEditor', () => {
   it('does not call updateRollingStockSpecifications when saving bool spec without loaded form', async () => {
     const editor = useRollingStockEditor(makeModel, vi.fn());
 
-    await editor.saveBoolSpec('unknown-unit', 'digitalShunting', true);
+    await editor.saveSpec('unknown-unit', 'digitalShunting', true);
 
     expect(commandMocks.updateRollingStockSpecifications).not.toHaveBeenCalled();
   });
@@ -305,6 +325,49 @@ describe('useRollingStockEditor', () => {
     await editor.savePrototypeChanges('unit-1', { rollingStockType: 'STEAM_LOCOMOTIVE' });
 
     expect(commandMocks.updateRollingStockPrototype).not.toHaveBeenCalled();
+  });
+
+  describe('changing several vehicles', () => {
+    async function loadTwo(onModelUpdated: () => void) {
+      commandMocks.getRailwayModelById.mockResolvedValue({
+        rollingStock: [makeView(), makeView({ id: 'unit-2', control: 'DCC_SOUND' })]
+      });
+      const editor = useRollingStockEditor(makeModel, onModelUpdated);
+      await editor.loadSpecs(['unit-1', 'unit-2']);
+      expect(commandMocks.getRailwayModelById).toHaveBeenCalledTimes(1);
+      return editor;
+    }
+
+    it('keeps what each has of its own, and refreshes the model once', async () => {
+      commandMocks.updateRollingStockSpecifications.mockResolvedValue(null);
+      const onModelUpdated = vi.fn();
+      const editor = await loadTwo(onModelUpdated);
+
+      await editor.saveSpec(['unit-1', 'unit-2'], 'minimumRadius', '360');
+
+      const calls = commandMocks.updateRollingStockSpecifications.mock.calls.map(([args]) => args);
+      expect(calls).toMatchObject([
+        { rollingStockId: 'unit-1', minimumRadius: 360, control: 'DCC_READY' },
+        { rollingStockId: 'unit-2', minimumRadius: 360, control: 'DCC_SOUND' }
+      ]);
+      expect(onModelUpdated).toHaveBeenCalledOnce();
+    });
+
+    it('reports a failure midway, and shows what was saved before it', async () => {
+      commandMocks.updateRollingStockSpecifications
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('Locked'));
+      const onModelUpdated = vi.fn();
+      const editor = await loadTwo(onModelUpdated);
+
+      await expect(editor.saveSpec(['unit-1', 'unit-2'], 'minimumRadius', '360')).rejects.toThrow(
+        'Locked'
+      );
+
+      expect(editor.formState.get('unit-1')?.minimumRadius).toBe('360');
+      expect(editor.formState.get('unit-2')?.minimumRadius).toBe('');
+      expect(onModelUpdated).toHaveBeenCalledOnce();
+    });
   });
 
   it('deletes a unit and refreshes the model', async () => {

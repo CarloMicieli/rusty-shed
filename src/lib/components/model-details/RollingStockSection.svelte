@@ -1,89 +1,63 @@
 <script lang="ts">
-  import type { RailwayModel } from '$lib/types/railway-model';
-  import type { RollingStockId } from '$lib/bindings';
-  import { commands } from '$lib/bindings';
   import { onMount } from 'svelte';
-  import { getLocale } from '$lib/paraglide/runtime.js';
+  import Plus from '@lucide/svelte/icons/plus';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { commands, type RollingStockId } from '$lib/bindings';
+  import { Button } from '$lib/components/ui/button';
+  import DecoderDrawer from '$lib/features/digital-roster/components/DecoderDrawer.svelte';
+  import { DigitalRosterState } from '$lib/features/digital-roster/DigitalRosterState.svelte';
+  import type { DigitalVehicle } from '$lib/features/digital-roster/utils/digital-vehicles';
   import { prototypeLibrary } from '$lib/features/prototypes';
   import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+  import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
+  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
   import * as m from '$lib/paraglide/messages';
-  import RollingStockSingleUnit from './components/RollingStockSingleUnit.svelte';
-  import RollingStockMultiUnit from './components/RollingStockMultiUnit.svelte';
-  import { useRollingStockEditor } from './useRollingStockEditor.svelte';
-  import Plus from '@lucide/svelte/icons/plus';
-  import { sharedLivery, totalLengthMm } from './components/rolling-stock-summary';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { toaster } from '$lib/toaster';
-  import { Button } from '$lib/components/ui/button';
-
+  import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
+  import { getFlag } from '$lib/utils/flags';
+  import EditableValue from './components/EditableValue.svelte';
+  import type { Field } from './components/fields';
+  import { seriesLabel, sharedFacts } from './components/rolling-stock-summary';
   import type { InstalledParts } from './components/rolling-stock-unit-specs-form-state';
+  import RollingStockMultiUnit from './components/RollingStockMultiUnit.svelte';
+  import RollingStockSingleUnit from './components/RollingStockSingleUnit.svelte';
+  import SharedClassDrawer from './components/SharedClassDrawer.svelte';
+  import { liveryOptions, unitFields } from './components/unit-fields';
+  import type { RollingStockEditor } from './useRollingStockEditor.svelte';
 
-  interface _Props {
+  interface Props {
     model: RailwayModel;
+    editor: RollingStockEditor;
     editable?: boolean;
     onModelUpdated?: () => Promise<void> | void;
     /** When true, hides collection-specific fields (e.g. Coupler Type). */
     isWishlist?: boolean;
   }
 
-  const { model, editable = false, onModelUpdated, isWishlist = false }: _Props = $props();
-
-  // Rolling stock editor controller
-  const rs = useRollingStockEditor(
-    () => model,
-    () => onModelUpdated?.()
-  );
-
-  $effect(() => {
-    if (editable && model.rolling_stock) {
-      for (const unit of model.rolling_stock) {
-        if (!rs.specLoaded.has(unit.id)) {
-          void rs.loadSpec(unit.id);
-        }
-      }
-    }
-  });
+  const { model, editor, editable = false, onModelUpdated, isWishlist = false }: Props = $props();
 
   onMount(() => {
     // The liveries to choose from
     if (editable) void prototypeLibrary.load();
   });
 
-  let localRollingStockOverride = $state<NonNullable<RailwayModel['rolling_stock']> | null>(null);
   let deletingUnitId = $state<string | null>(null);
 
-  const localRollingStock = $derived(localRollingStockOverride ?? model.rolling_stock ?? []);
+  // Gone at once; if deleting fails it comes back
+  const units = $derived(model.rolling_stock.filter((unit) => unit.id !== deletingUnitId));
+  const isSingle = $derived(units.length === 1);
+  const shared = $derived(sharedFacts(units));
 
-  $effect(() => {
-    void model.rolling_stock;
-    localRollingStockOverride = null;
-  });
-
-  const isSingleUnit = $derived(localRollingStock.length === 1);
-
-  let expandedUnitIds = $state<string[]>([]);
-  const allExpanded = $derived(
-    localRollingStock.every((unit) => expandedUnitIds.includes(unit.id))
-  );
-
-  /** What the units of a set have in common, so the rows only need to say what differs */
-  const setSummary = $derived.by(() => {
-    if (localRollingStock.length < 2) return [];
-    const length = totalLengthMm(localRollingStock);
-    return [
-      m.rolling_stock_unit_count({ count: localRollingStock.length }),
-      length !== null ? m.rolling_stock_total_length({ length }) : null,
-      sharedLivery(localRollingStock)
-    ].filter((fact) => fact !== null);
-  });
-
-  let createDrawerOpen = $state(false);
+  // ── Fitted parts ────────────────────────────────────────────────────────────
+  // Their names are extras: without them the rest of the page still works.
 
   let couplerNames = $state.raw<Record<string, string>>({});
   let decoderNames = $state.raw<Record<string, string>>({});
-  const hasCoupler = $derived(localRollingStock.some((unit) => unit.currentCouplerId));
-  const hasDecoder = $derived(localRollingStock.some((unit) => unit.dcc_address));
+  const hasCoupler = $derived(units.some((unit) => unit.currentCouplerId));
+  const hasDecoder = $derived(units.some((unit) => unit.dcc_address));
 
-  // Names of the fitted parts are extras: without them the rest of the page still works.
   $effect(() => {
     if (!hasCoupler) return;
     commands
@@ -96,22 +70,25 @@
       .catch((err: unknown) => console.error('Failed to load coupler names:', err));
   });
 
+  async function loadDecoderNames() {
+    try {
+      const vehicles = await commands.getDigitalRollingStocks(getLocale());
+      decoderNames = Object.fromEntries(
+        vehicles.map((vehicle) => [
+          vehicle.owned_rolling_stock_id,
+          `${vehicle.decoder.manufacturer} ${vehicle.decoder.product_code}`
+        ])
+      );
+    } catch (err) {
+      console.error('Failed to load decoder names:', err);
+    }
+  }
+
   $effect(() => {
-    if (!hasDecoder) return;
-    commands
-      .getDigitalRollingStocks(getLocale())
-      .then((vehicles) => {
-        decoderNames = Object.fromEntries(
-          vehicles.map((vehicle) => [
-            vehicle.owned_rolling_stock_id,
-            `${vehicle.decoder.manufacturer} ${vehicle.decoder.product_code}`
-          ])
-        );
-      })
-      .catch((err: unknown) => console.error('Failed to load decoder names:', err));
+    if (hasDecoder) void loadDecoderNames();
   });
 
-  function installedParts(unit: RailwayModel['rolling_stock'][number]): InstalledParts {
+  function installedParts(unit: RollingStock): InstalledParts {
     return {
       dccAddress: unit.dcc_address ?? null,
       decoder: decoderNames[unit.ownedRollingStockId] ?? null,
@@ -119,24 +96,108 @@
     };
   }
 
+  // ── Drawers ─────────────────────────────────────────────────────────────────
+
+  let isCreateOpen = $state(false);
+  let isClassOpen = $state(false);
+
+  // The unit stays set after closing, as the drawer still has to give the focus back
+  let isSpecsOpen = $state(false);
+  let specsUnitId = $state<string | null>(null);
+  let specsSection = $state<SpecsSection>('all');
+  const specsUnit = $derived(units.find((unit) => unit.id === specsUnitId) ?? null);
+
+  function openSpecs(unitId: string, section: SpecsSection) {
+    specsUnitId = unitId;
+    specsSection = section;
+    isSpecsOpen = true;
+  }
+
+  const roster = new DigitalRosterState();
+  let decoderVehicle = $state.raw<DigitalVehicle | null>(null);
+
+  async function openDecoder(unit: RollingStock) {
+    await roster.load();
+    const vehicle = roster.vehicles.find(({ id }) => id === unit.ownedRollingStockId);
+    if (roster.error || !vehicle) toaster.error(m.digital_roster_error_load());
+    else decoderVehicle = vehicle;
+  }
+
+  async function closeDecoder() {
+    decoderVehicle = null;
+    await Promise.all([loadDecoderNames(), onModelUpdated?.()]);
+  }
+
+  // ── Fields ──────────────────────────────────────────────────────────────────
+
+  const unitsWithFields = $derived(
+    units.map((unit) => ({
+      unit,
+      fields: unitFields(unit, {
+        editor,
+        editable,
+        liveries: prototypeLibrary.liveries,
+        installed: installedParts(unit),
+        shared,
+        isSingle,
+        onOpenSpecs: (section) => openSpecs(unit.id, section),
+        onOpenDecoder: () => void openDecoder(unit)
+      })
+    }))
+  );
+
+  const unitIds = $derived(units.map((unit) => unit.id));
+  /** Only when all units can be changed */
+  const sharedForm = $derived(
+    editable && unitIds.every((id) => editor.specLoaded.has(id))
+      ? editor.formState.get(unitIds[0])
+      : undefined
+  );
+
+  /** What the units of a set have in common, so the rows only need to say what differs */
+  const sharedFields = $derived.by((): Field[] => {
+    if (units.length < 2) return [];
+    const fields: Field[] = [];
+    if (shared.series) {
+      fields.push({
+        id: 'series',
+        label: m.prototypes_class(),
+        value: seriesLabel(units[0]),
+        edit: sharedForm ? { kind: 'open', onOpen: () => (isClassOpen = true) } : undefined
+      });
+    }
+    if (shared.livery && (units[0].livery || editable)) {
+      fields.push({
+        id: 'livery',
+        label: m.livery(),
+        value: units[0].livery || null,
+        edit:
+          sharedForm && prototypeLibrary.liveries
+            ? {
+                kind: 'pick',
+                value: sharedForm.liveryId ?? '',
+                options: liveryOptions(prototypeLibrary.liveries, sharedForm.railwayCompanyId),
+                note: m.spec_applies_to_all({ count: units.length }),
+                onSelect: (id) => editor.savePrototypeChanges(unitIds, { liveryId: id || null })
+              }
+            : undefined
+      });
+    }
+    return fields;
+  });
+
   async function deleteRollingStock(unitId: string) {
     if (deletingUnitId) return;
 
-    const beforeDelete = [...localRollingStock];
-    localRollingStockOverride = localRollingStock.filter((unit) => unit.id !== unitId);
     deletingUnitId = unitId;
     const toastId = toaster.loading(m.rolling_stock_delete_loading());
-
     try {
-      await rs.deleteUnit(unitId);
-      localRollingStockOverride = null;
-      toaster.dismiss(toastId);
+      await editor.deleteUnit(unitId);
       toaster.success(m.rolling_stock_delete_success());
     } catch {
-      localRollingStockOverride = beforeDelete;
-      toaster.dismiss(toastId);
       toaster.error(m.rolling_stock_delete_error());
     } finally {
+      toaster.dismiss(toastId);
       deletingUnitId = null;
     }
   }
@@ -144,88 +205,74 @@
 
 <section class="space-y-3" data-testid="rolling-stock">
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-    <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+    <div class="flex min-w-0 flex-wrap items-center gap-x-2">
       <h2 class="text-base font-semibold text-foreground">{m.rolling_stock_list()}</h2>
-      {#if setSummary.length > 0}
-        <p class="text-sm text-muted-foreground">{setSummary.join(' · ')}</p>
+      {#if units.length > 1}
+        <div
+          class="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+          data-testid="shared-facts"
+        >
+          <span>{m.rolling_stock_unit_count({ count: units.length })}</span>
+          {#if shared.company && units[0].railway_company}
+            <span aria-hidden="true">·</span>
+            <span>
+              <span aria-hidden="true">{getFlag(units[0].country_code)}</span>
+              {units[0].railway_company}
+            </span>
+          {/if}
+          {#each sharedFields as field (field.id)}
+            <span aria-hidden="true">·</span>
+            <EditableValue {field} addLabel={m.spec_add_named({ name: field.label })} />
+          {/each}
+        </div>
       {/if}
     </div>
-    <div class="flex items-center gap-2">
-      {#if localRollingStock.length > 1}
-        <Button
-          variant="ghost"
-          size="sm"
-          class="text-muted-foreground"
-          onclick={() =>
-            (expandedUnitIds = allExpanded ? [] : localRollingStock.map((unit) => unit.id))}
-        >
-          {allExpanded ? m.rolling_stock_collapse_all() : m.rolling_stock_expand_all()}
-        </Button>
-      {/if}
-      {#if editable && localRollingStock.length > 0}
-        <Button
-          variant={isSingleUnit ? 'ghost' : 'outline'}
-          size="sm"
-          onclick={() => (createDrawerOpen = true)}
-        >
-          <Plus aria-hidden="true" />
-          {m.rolling_stock_add_more()}
-        </Button>
-      {/if}
-    </div>
+    {#if editable && units.length > 0}
+      <Button
+        variant={isSingle ? 'ghost' : 'outline'}
+        size="sm"
+        onclick={() => (isCreateOpen = true)}
+      >
+        <Plus aria-hidden="true" />
+        {m.rolling_stock_add_more()}
+      </Button>
+    {/if}
   </div>
 
-  {#if localRollingStock.length > 0}
-    {#if isSingleUnit}
-      {@const unit = localRollingStock[0]}
-      <RollingStockSingleUnit
-        {unit}
-        installed={installedParts(unit)}
-        {editable}
-        railwayModelId={model.id}
-        formState={rs.formState.get(unit.id)}
-        specLoaded={rs.specLoaded.has(unit.id)}
-        onSaveIdentification={(field, value) => rs.saveIdentification(unit.id, field, value, unit)}
-        onSaveSpec={(field, value) => rs.saveSpec(unit.id, field, value)}
-        onSaveBoolSpec={(field, value) => rs.saveBoolSpec(unit.id, field, value)}
-        onSaveLength={(value) => rs.saveLength(unit.id, value)}
-        onSavePrototypeChanges={(changes) => rs.savePrototypeChanges(unit.id, changes)}
-        onDelete={deleteRollingStock}
-        deletePending={deletingUnitId === unit.id}
-        onSpecsSaved={async () => {
-          await rs.reloadSpec(unit.id);
-          await onModelUpdated?.();
-        }}
-      />
-    {:else}
-      <RollingStockMultiUnit
-        units={localRollingStock}
-        bind:expanded={expandedUnitIds}
-        {installedParts}
-        {editable}
-        railwayModelId={model.id}
-        rollingStockFormState={rs.formState}
-        rollingStockSpecLoaded={rs.specLoaded}
-        onSaveIdentification={(unitId, field, value) => {
-          const unit = localRollingStock.find((u) => u.id === unitId);
-          if (!unit) throw new Error('Rolling stock not found while saving identification');
-          return rs.saveIdentification(unitId, field, value, unit);
-        }}
-        onSaveSpec={(unitId, field, value) => rs.saveSpec(unitId, field, value)}
-        onSaveBoolSpec={(unitId, field, value) => rs.saveBoolSpec(unitId, field, value)}
-        onSaveLength={(unitId, value) => rs.saveLength(unitId, value)}
-        onSavePrototypeChanges={(unitId, changes) => rs.savePrototypeChanges(unitId, changes)}
-        onDelete={deleteRollingStock}
-        deletePendingId={deletingUnitId}
-        onSpecsSaved={async (unitId) => {
-          await rs.reloadSpec(unitId);
-          await onModelUpdated?.();
-        }}
-      />
-    {/if}
+  {#if editable && editor.loadFailed}
+    <div
+      role="alert"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm"
+    >
+      <span>{m.rolling_stock_specs_load_error()}</span>
+      <Button variant="outline" size="sm" onclick={() => void editor.loadSpecs(unitIds)}>
+        {m.collection_toast_retry()}
+      </Button>
+    </div>
+  {/if}
+
+  {#if isSingle}
+    {@const { unit, fields } = unitsWithFields[0]}
+    <RollingStockSingleUnit
+      {unit}
+      {fields}
+      {editable}
+      onOpenSpecs={(section) => openSpecs(unit.id, section)}
+      onDelete={deleteRollingStock}
+      deletePending={deletingUnitId !== null}
+    />
+  {:else if units.length > 0}
+    <RollingStockMultiUnit
+      units={unitsWithFields}
+      isCompanyShared={shared.company}
+      {editable}
+      onOpenSpecs={openSpecs}
+      onDelete={deleteRollingStock}
+      deletePendingId={deletingUnitId}
+    />
   {:else if editable}
     <div class="rounded-lg border border-dashed border-border p-8 text-center">
-      <Button variant="outline" size="sm" onclick={() => (createDrawerOpen = true)}>
+      <Button variant="outline" size="sm" onclick={() => (isCreateOpen = true)}>
         <Plus aria-hidden="true" />
         {m.rolling_stock_add_cta()}
       </Button>
@@ -238,13 +285,43 @@
 </section>
 
 <RollingStockCreateDrawer
-  open={createDrawerOpen}
+  open={isCreateOpen}
   railwayModelId={model.id}
   showCouplerType={!isWishlist}
   onCreated={(_id: RollingStockId) => {
     void onModelUpdated?.();
   }}
   onClose={() => {
-    createDrawerOpen = false;
+    isCreateOpen = false;
   }}
 />
+
+{#if editable && specsUnit}
+  <RollingStockSpecsDrawer
+    open={isSpecsOpen}
+    railwayModelId={model.id}
+    rollingStockId={specsUnit.id}
+    ownedRollingStockId={specsUnit.ownedRollingStockId}
+    currentCouplerId={specsUnit.currentCouplerId}
+    section={specsSection}
+    showCouplerType={!isWishlist}
+    onClose={() => (isSpecsOpen = false)}
+    onSaved={async () => {
+      await editor.reloadSpec(specsUnit.id);
+      await onModelUpdated?.();
+    }}
+  />
+{/if}
+
+{#if isClassOpen}
+  <SharedClassDrawer {unitIds} {editor} onClose={() => (isClassOpen = false)} />
+{/if}
+
+{#if decoderVehicle}
+  <DecoderDrawer
+    {roster}
+    vehicle={decoderVehicle}
+    onClose={() => void closeDecoder()}
+    onRecordPurchase={() => void goto(resolve('/digital-dcc'))}
+  />
+{/if}

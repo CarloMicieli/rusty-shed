@@ -16,12 +16,15 @@
    * />
    * ```
    */
+  import { tick } from 'svelte';
   import * as m from '$lib/paraglide/messages';
+  import { InvalidInputError } from '$lib/utils/user-input';
 
   interface InPlaceEditProps {
     /** Current value displayed and edited. */
     value: string;
-    /** Override the text shown in view mode (e.g. a formatted date). Falls back to value. */
+    /** Override the text shown in view mode (e.g. a formatted date, or a calculated value that
+     * is not a draft for this one). Falls back to value. */
     displayValue?: string;
     /** Placeholder shown when value is empty. */
     placeholder?: string;
@@ -29,6 +32,16 @@
     multiline?: boolean;
     /** Input type — 'text' (default) or 'date'. */
     type?: 'text' | 'date';
+    /** What the value is, for screen readers. */
+    label?: string;
+    /** Id of an element that explains the value. */
+    describedby?: string;
+    /** Shown below the field while editing, such as the accepted formats. */
+    hint?: string;
+    /** As wide as its content, to sit in a line with others. */
+    inline?: boolean;
+    /** Leave without saving when nothing changed. */
+    skipUnchanged?: boolean;
     /** Called when the user commits the new value (blur or Save click). */
     onSave: (value: string) => Promise<void>;
     /** Called when the user activates edit mode (for cross-card coordination). */
@@ -43,6 +56,11 @@
     placeholder,
     multiline = false,
     type = 'text',
+    label,
+    describedby,
+    hint,
+    inline = false,
+    skipUnchanged = false,
     onSave,
     onActivate,
     onDeactivate
@@ -54,6 +72,8 @@
   let isSaving = $state(false);
   let error = $state<string | null>(null);
 
+  const hintId = $props.id();
+  let buttonEl = $state<HTMLButtonElement | null>(null);
   let inputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   $effect(() => {
@@ -61,6 +81,8 @@
       inputEl.focus();
     }
   });
+
+  const shownPlaceholder = $derived(placeholder ?? m.edit_field_placeholder_empty());
 
   function startEditing() {
     editValue = value;
@@ -76,16 +98,26 @@
     onDeactivate?.();
   }
 
+  /** Back to where the keyboard was, which editing took away */
+  async function focusButton() {
+    await tick();
+    buttonEl?.focus();
+  }
+
   async function save() {
-    if (isSaving) return;
+    if (isSaving || !isEditing) return;
+    if (skipUnchanged && editValue === value) {
+      cancel();
+      return;
+    }
     isSaving = true;
     error = null;
     try {
       await onSave(editValue);
       isEditing = false;
       onDeactivate?.();
-    } catch {
-      error = m.edit_save_error();
+    } catch (err) {
+      error = err instanceof InvalidInputError ? err.message : m.edit_save_error();
     } finally {
       isSaving = false;
     }
@@ -99,18 +131,22 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       cancel();
+      void focusButton();
     } else if (!multiline && e.key === 'Enter') {
       e.preventDefault();
-      void save();
+      void save().then(() => (isEditing ? undefined : focusButton()));
     }
   }
 </script>
 
 {#if isEditing}
-  <div class="relative">
+  <div class={['relative', inline && 'w-36 max-w-full']}>
     {#if multiline}
       <textarea
         bind:this={inputEl}
+        aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
+        aria-invalid={error ? true : undefined}
         class="w-full resize-none rounded border border-primary bg-card p-1 text-sm text-foreground ring-1 ring-primary/30 outline-none"
         bind:value={editValue}
         onblur={handleBlur}
@@ -121,6 +157,9 @@
     {:else}
       <input
         bind:this={inputEl}
+        aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
+        aria-invalid={error ? true : undefined}
         {type}
         class="w-full rounded border border-primary bg-card p-1 text-sm text-foreground ring-1 ring-primary/30 outline-none"
         bind:value={editValue}
@@ -135,24 +174,31 @@
         class="absolute top-1/2 right-1.5 inline-block h-3 w-3 -translate-y-1/2 animate-spin rounded-full border-2 border-primary border-t-transparent"
       ></span>
     {/if}
+    {#if hint}
+      <p id={hintId} class="mt-1 text-xs text-muted-foreground">{hint}</p>
+    {/if}
     {#if error}
       <p class="mt-1 text-xs text-red-400" role="alert">{error}</p>
     {/if}
   </div>
 {:else}
   <button
+    bind:this={buttonEl}
     type="button"
-    class="group relative -mx-1 w-full cursor-pointer rounded border-0 bg-transparent p-1 text-left transition-colors duration-150 hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15 focus-visible:outline-none"
+    aria-label={label && `${label}: ${displayValue || value || shownPlaceholder}`}
+    aria-describedby={describedby}
+    class={[
+      'group relative -mx-1 cursor-pointer rounded bg-transparent p-1 text-left outline-1 outline-transparent transition-colors duration-150 outline-dashed hover:bg-primary/15 hover:outline-primary/40 focus-visible:ring-2 focus-visible:ring-ring',
+      !inline && 'w-full'
+    ]}
     onclick={startEditing}
   >
-    {#if value}
+    {#if value || displayValue}
       <span class={['text-sm text-foreground', multiline && 'break-words whitespace-pre-line']}
         >{displayValue ?? value}</span
       >
     {:else}
-      <span class="text-sm text-muted-foreground italic"
-        >{placeholder ?? m.edit_field_placeholder_empty()}</span
-      >
+      <span class="text-sm text-muted-foreground italic">{shownPlaceholder}</span>
     {/if}
   </button>
 {/if}

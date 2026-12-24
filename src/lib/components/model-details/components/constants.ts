@@ -135,19 +135,22 @@ export function getControlOptions(): LabelledOption[] {
   ];
 }
 
-export const DCC_INTERFACE_OPTIONS: LabelledOption[] = [
-  { id: '', label: '—' },
-  { id: 'NEM_651', label: 'NEM 651' },
-  { id: 'NEM_652', label: 'NEM 652' },
-  { id: 'NEM_654', label: 'NEM 654' },
-  { id: 'PLUX_8', label: 'PluX 8' },
-  { id: 'PLUX_12', label: 'PluX 12' },
-  { id: 'PLUX_16', label: 'PluX 16' },
-  { id: 'PLUX_22', label: 'PluX 22' },
-  { id: 'NEXT_18', label: 'Next18' },
-  { id: 'NEXT_18_S', label: 'Next18-S' },
-  { id: 'MTC_21', label: 'MTC 21' }
-];
+export function getDccInterfaceOptions(): LabelledOption[] {
+  return [
+    { id: '', label: '—' },
+    { id: 'NEM_651', label: 'NEM 651' },
+    { id: 'NEM_652', label: 'NEM 652' },
+    { id: 'NEM_654', label: 'NEM 654' },
+    { id: 'PLUX_8', label: 'PluX 8' },
+    { id: 'PLUX_12', label: 'PluX 12' },
+    { id: 'PLUX_16', label: 'PluX 16' },
+    { id: 'PLUX_22', label: 'PluX 22' },
+    { id: 'NEXT_18', label: 'Next18' },
+    { id: 'NEXT_18_S', label: 'Next18-S' },
+    { id: 'MTC_21', label: 'MTC 21' },
+    { id: 'WIRES', label: m.model_detail_coupler_wires() }
+  ];
+}
 
 export function getCouplingSocketOptions(): LabelledOption[] {
   return [
