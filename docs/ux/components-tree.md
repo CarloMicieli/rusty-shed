@@ -306,7 +306,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
       _Location:_ src/lib/features/settings/components/library/LibrarySection.svelte  
       _Summary:_ Manufacturers and sellers, with search, edit, merge and delete.
     - **ExportArchiveSection**  
-      _Location:_ src/lib/features/export/components/ExportArchiveSection.svelte  
+      _Location:_ src/lib/features/backup/export/components/ExportArchiveSection.svelte  
       _Summary:_ Exports the collection to an archive, or opens the **ImportDrawer**.
     - **CloudBackupSection**  
       _Location:_ src/lib/features/cloud-backup/components/CloudBackupSection.svelte  
@@ -324,7 +324,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Children:**
     - **PageHeader**
     - **ImportWizard**  
-      _Location:_ src/lib/features/import/components/ImportWizard.svelte  
+      _Location:_ src/lib/features/backup/import/components/ImportWizard.svelte  
       _Summary:_ The steps of an import, shared with the **ImportDrawer**: **ImportDropZone**, **ImportPreview**, **ImportReport**.
 
 ---

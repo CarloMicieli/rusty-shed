@@ -60,7 +60,7 @@ vi.mock('$lib/platform', () => ({ isMobilePlatform: mockIsMobilePlatform }));
 vi.mock('$lib/features/settings/components/library/LibrarySection.svelte', () => ({
   default: function LibrarySectionStub() {}
 }));
-vi.mock('$lib/features/export/components/ExportArchiveSection.svelte', () => ({
+vi.mock('$lib/features/backup/export/components/ExportArchiveSection.svelte', () => ({
   default: function ExportArchiveSectionStub() {}
 }));
 vi.mock('$lib/components/PageHeader.svelte', () => ({
@@ -118,7 +118,7 @@ describe('routes/settings/+page.svelte', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'settings_tab_preferences',
       'settings_library_title',
-      'settings_tab_data_management'
+      'settings_tab_backup'
     ]);
   });
 
@@ -144,7 +144,7 @@ describe('routes/settings/+page.svelte', () => {
     mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
     render(SettingsPage);
 
-    const tab = screen.getByRole('tab', { name: 'settings_tab_data_management' });
+    const tab = screen.getByRole('tab', { name: 'settings_tab_backup' });
     await fireEvent.click(tab);
     await waitFor(() => expect(tab).toHaveAttribute('data-state', 'active'));
 

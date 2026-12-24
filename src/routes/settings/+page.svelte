@@ -4,7 +4,7 @@
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import SettingsForm from '$lib/components/SettingsForm.svelte';
   import CloudBackupSection from '$lib/features/cloud-backup/components/CloudBackupSection.svelte';
-  import ExportArchiveSection from '$lib/features/export/components/ExportArchiveSection.svelte';
+  import ExportArchiveSection from '$lib/features/backup/export/components/ExportArchiveSection.svelte';
   import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -29,7 +29,7 @@
   const tabs = [
     { value: 'preferences', label: m.settings_tab_preferences() },
     { value: 'library', label: m.settings_library_title() },
-    { value: 'data', label: m.settings_tab_data_management() }
+    { value: 'data', label: m.settings_tab_backup() }
   ];
 
   onMount(() => void loadSettings());

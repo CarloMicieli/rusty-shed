@@ -4,6 +4,7 @@ use crate::accessories::railway_tracks::domain::{
 use crate::accessories::scenery_kits::domain::{
     SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
 };
+use crate::backup::domain::{ExportRepository, ExportUowExt};
 /// Application-level Unit of Work abstraction.
 ///
 /// `AppUnitOfWork` is a mega-supertrait combining all domain `*UowExt` traits
@@ -28,7 +29,6 @@ use crate::catalog::domain::railway_model::{RailwayModelRepository, RailwayModel
 use crate::collecting::domain::{CollectionRepository, CollectionUowExt};
 use crate::core::infrastructure::error::CommandError;
 use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
-use crate::data_management::domain::{ExportRepository, ExportUowExt};
 use crate::dcc_management::domain::{
     DccManagementUowExt, DecoderStockRepository, DigitalRollingStockRepository,
 };
@@ -527,7 +527,7 @@ pub mod testing {
 mod tests {
     use super::testing::{MockAppUow, OneShotFactory};
     use super::*;
-    use crate::data_management::domain::{ExportUowExt, MockExportRepository};
+    use crate::backup::domain::{ExportUowExt, MockExportRepository};
 
     #[test]
     fn box_dyn_app_uow_forwards_export_repo_access() {

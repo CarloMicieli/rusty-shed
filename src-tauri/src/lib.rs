@@ -1,12 +1,12 @@
 pub mod accessories;
 pub mod app_uow;
+pub mod backup;
 pub mod budget;
 pub mod catalog;
 pub mod cloud_backup;
 pub mod collecting;
 pub mod core;
 pub mod dashboard;
-pub mod data_management;
 
 pub mod dcc_management;
 pub mod maintenance;
@@ -27,6 +27,9 @@ use crate::accessories::railway_tracks::interface::command_handlers as railway_t
 use crate::accessories::railway_tracks::interface::query_handlers as railway_tracks_query_handlers;
 use crate::accessories::scenery_kits::interface::command_handlers as scenery_kits_command_handlers;
 use crate::accessories::scenery_kits::interface::query_handlers as scenery_kits_query_handlers;
+use crate::backup::interface::backup_handlers as database_backup_command_handlers;
+use crate::backup::interface::export_handlers as export_command_handlers;
+use crate::backup::interface::import_handlers as import_command_handlers;
 use crate::budget::interface::command_handlers as budget_command_handlers;
 use crate::catalog::domain::catalogue::CatalogueLookupError;
 use crate::catalog::interface::catalogue as catalogue_command_handlers;
@@ -45,9 +48,6 @@ use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::core::interface::command_handlers as core_command_handlers;
 use crate::core::interface::debug_command_handlers;
 use crate::dashboard::interface::command_handlers as dashboard_command_handlers;
-use crate::data_management::interface::backup_handlers as database_backup_command_handlers;
-use crate::data_management::interface::export_handlers as export_command_handlers;
-use crate::data_management::interface::import_handlers as import_command_handlers;
 use crate::dcc_management::interface::command_handlers as dcc_management_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
