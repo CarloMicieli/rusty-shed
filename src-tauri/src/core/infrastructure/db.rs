@@ -141,6 +141,7 @@ pub async fn fk_violations(pool: &SqlitePool) -> Result<Vec<String>, anyhow::Err
 #[cfg(test)]
 mod tests {
     use super::{Database, MIGRATOR};
+    use crate::search::infrastructure::rebuild_search_index;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
@@ -422,5 +423,58 @@ mod tests {
                 "{refused}"
             );
         }
+    }
+
+    /// The migration writes the same rows as the application, and only for the missing models.
+    #[sqlx::test(migrations = false)]
+    async fn missing_models_are_added_to_the_search_index(pool: SqlitePool) {
+        const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
+             || '|' || details || '|' || manufacturer_name || '|' || rolling_stocks_text \
+             FROM railway_model_search_idx ORDER BY 1";
+
+        MIGRATOR
+            .run_to(18, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('roco', 'Roco');
+             INSERT INTO railway_companies (id, name) VALUES ('fs', 'FS');
+             INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('indexed', 'roco', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES'), ('missing', 'roco', '2', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO railway_model_translations (railway_model_id, language_code, description, details)
+             VALUES ('indexed', 'en', 'Tartaruga', NULL), ('missing', 'en', 'Crocodile', 'Heavy'), ('missing', 'it', 'Coccodrillo', NULL);
+             INSERT INTO prototypes (id, railway_company_id, series_code, specification_type) VALUES ('e656', 'fs', 'E.656', 'LOCOMOTIVE');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number, depot)
+             VALUES ('r1', 'missing', 'e656', 'E.656.001', 'Milano'), ('r2', 'missing', 'e656', 'E.656.002', NULL);",
+        )
+        .execute(&pool)
+        .await
+        .expect("models should be inserted");
+        let mut conn = pool.acquire().await.expect("connection");
+        rebuild_search_index("indexed", &mut conn)
+            .await
+            .expect("the model should be indexed");
+        drop(conn);
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the migration should apply");
+
+        let migrated: Vec<String> = sqlx::query_scalar(INDEX_ROWS)
+            .fetch_all(&pool)
+            .await
+            .expect("the index should be readable");
+        assert_eq!(migrated.len(), 8);
+
+        let mut conn = pool.acquire().await.expect("connection");
+        rebuild_search_index("missing", &mut conn)
+            .await
+            .expect("the model should be indexed");
+        drop(conn);
+        let rebuilt: Vec<String> = sqlx::query_scalar(INDEX_ROWS)
+            .fetch_all(&pool)
+            .await
+            .expect("the index should be readable");
+        assert_eq!(migrated, rebuilt);
     }
 }
