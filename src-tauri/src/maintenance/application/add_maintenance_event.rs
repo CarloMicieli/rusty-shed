@@ -1,10 +1,10 @@
 use crate::core::domain::IdProvider;
 use crate::core::domain::domain_error::DomainError;
+use crate::maintenance::domain::MaintenanceCard;
 use crate::maintenance::domain::MaintenanceCardId;
 use crate::maintenance::domain::MaintenanceEventId;
 use crate::maintenance::domain::MaintenanceType;
 use crate::maintenance::domain::MaintenanceUowExt;
-use uuid::Uuid;
 
 /// Input DTO for the AddMaintenanceEvent use-case.
 /// This type belongs to the application layer and is not an interface/wire type.
@@ -60,27 +60,49 @@ impl AddMaintenanceEvent {
                 identifier: input.maintenance_card_id.to_string(),
             })?;
 
-        let event_id = id_provider.next_id();
-        let event_uuid_str = event_id
-            .as_ref()
-            .trim_start_matches("trn:maintenance-event:");
-        let id =
-            Uuid::parse_str(event_uuid_str).map_err(|e| DomainError::validation(e.to_string()))?;
-
-        card.record_maintenance(
-            id,
-            input.date_performed,
-            input.maintenance_type,
-            input.notes,
-        );
-
-        if let Some(next_maintenance_date) = input.next_maintenance_date {
-            card.schedule_next_maintenance(next_maintenance_date);
-        }
+        record_service(
+            &mut card,
+            &id_provider.next_id(),
+            ServiceInput {
+                date_performed: input.date_performed,
+                maintenance_type: input.maintenance_type,
+                notes: input.notes,
+                next_maintenance_date: input.next_maintenance_date,
+            },
+        )?;
 
         repo.save(card).await?;
         Ok(())
     }
+}
+
+/// What was done in a service, whatever card it goes on.
+pub struct ServiceInput {
+    pub date_performed: chrono::NaiveDate,
+    pub maintenance_type: Option<MaintenanceType>,
+    pub notes: Option<String>,
+    pub next_maintenance_date: Option<chrono::NaiveDate>,
+}
+
+/// Records a service on a card, which is still to be saved.
+pub(super) fn record_service(
+    card: &mut MaintenanceCard,
+    event_id: &MaintenanceEventId,
+    service: ServiceInput,
+) -> Result<(), DomainError> {
+    let id = event_id
+        .as_uuid()
+        .ok_or_else(|| DomainError::validation("invalid maintenance event id"))?;
+    card.record_maintenance(
+        id,
+        service.date_performed,
+        service.maintenance_type,
+        service.notes,
+    );
+    if let Some(next_maintenance_date) = service.next_maintenance_date {
+        card.schedule_next_maintenance(next_maintenance_date);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

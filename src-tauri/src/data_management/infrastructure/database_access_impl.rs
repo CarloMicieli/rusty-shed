@@ -284,6 +284,7 @@ mod tests {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: false,
             include_train_formations: true,
             include_wishlists: false,

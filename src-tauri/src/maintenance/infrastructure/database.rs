@@ -124,14 +124,19 @@ pub async fn load_events_for_card(
     card_trn: &str,
 ) -> Result<Vec<MaintenanceEventRow>, sqlx::Error> {
     let sql = r#"SELECT
-        id,
-        maintenance_card_id,
-        date_performed,
-        notes,
-        maintenance_type
-    FROM maintenance_events
-    WHERE maintenance_card_id = ?
-    ORDER BY date_performed DESC"#;
+        me.id,
+        me.maintenance_card_id,
+        me.date_performed,
+        me.notes,
+        me.maintenance_type,
+        sp.id        AS spare_product_id,
+        sp.name      AS spare_product_name,
+        -sm.quantity AS spare_quantity
+    FROM maintenance_events me
+    LEFT JOIN spare_stock_movements sm ON sm.maintenance_event_id = me.id
+    LEFT JOIN spare_products sp        ON sp.id = sm.spare_product_id
+    WHERE me.maintenance_card_id = ?
+    ORDER BY me.date_performed DESC"#;
 
     sqlx::query_as::<_, MaintenanceEventRow>(sql)
         .bind(card_trn)

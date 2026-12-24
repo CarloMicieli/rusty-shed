@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -17,6 +18,7 @@ const nativeDriverPath =
     : undefined;
 
 let tauriDriverProcess;
+let dataFolder;
 
 function waitForDriverReady(driverProcess, host, port, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -96,6 +98,8 @@ function tauriDriverArgs() {
 export const config = {
   runner: 'local',
   specs: ['./test/e2e/**/*.e2e.js'],
+  // This one writes to the database, and only Linux lets the data folder be replaced
+  exclude: process.platform === 'linux' ? [] : ['./test/e2e/spare-parts.e2e.js'],
   maxInstances: 1,
   hostname: '127.0.0.1',
   port: tauriDriverPort,
@@ -121,14 +125,22 @@ export const config = {
     }
   ],
   onPrepare: async () => {
+    // The tests start from an empty collection and never touch the one of whoever runs them
+    dataFolder = mkdtempSync(path.join(os.tmpdir(), 'rusty-shed-e2e-'));
     tauriDriverProcess = spawn('tauri-driver', tauriDriverArgs(), {
       stdio: 'inherit',
-      env: process.env
+      env: {
+        ...process.env,
+        XDG_DATA_HOME: path.join(dataFolder, 'data'),
+        XDG_CONFIG_HOME: path.join(dataFolder, 'config'),
+        XDG_CACHE_HOME: path.join(dataFolder, 'cache')
+      }
     });
 
     await waitForDriverReady(tauriDriverProcess, '127.0.0.1', tauriDriverPort, 60_000);
   },
   onComplete: () => {
     tauriDriverProcess?.kill();
+    if (dataFolder) rmSync(dataFolder, { recursive: true, force: true, maxRetries: 5 });
   }
 };

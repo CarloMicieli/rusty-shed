@@ -37,6 +37,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: false,
             include_train_formations: true,
             include_wishlists: true,
@@ -1075,6 +1076,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
@@ -1180,6 +1182,7 @@ mod roundtrip {
             include_train_formations: false,
             include_wishlists: false,
             include_budget: false,
+            include_spare_parts: false,
         };
         let dir = tempfile::tempdir().expect("tempdir");
         let archive_path = dir.path().join("decoders.zip");
@@ -1267,6 +1270,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: false,
             include_train_formations: false,
             include_wishlists: false,
@@ -1378,6 +1382,7 @@ mod roundtrip {
         let selection = ExportEntitySelection {
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_spare_parts: true,
             include_publications: true,
             ..test_selection()
         };
@@ -1449,6 +1454,7 @@ mod roundtrip {
             include_orphaned_images: false,
             include_track_inventory: false,
             include_scenery_inventory: true,
+            include_spare_parts: true,
             include_publications: true,
             include_train_formations: false,
             include_wishlists: false,
@@ -1539,9 +1545,182 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
+    /// 100 couplers bought, 4 of them used by a service and 6 by a vehicle no longer here.
+    async fn seed_spare_parts(pool: &sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO maintenance_events (id, maintenance_card_id, date_performed, maintenance_type) \
+             SELECT 'trn:maintenance-event:couplers', id, '2025-03-01', 'COUPLER_CHANGE' \
+             FROM maintenance_cards",
+            "INSERT INTO spare_products (id, name, manufacturer_id, description, part_type, package_size) \
+             VALUES ('trn:spare-product:1', 'Close couplers', 'trn:manufacturer:test-manufacturer', \
+                     'NEM 362', 'COUPLERS', 10)",
+            "INSERT INTO spare_purchases \
+             (id, spare_product_id, seller_id, quantity, package_size, unit_price_amount, \
+              price_currency, purchase_date) \
+             VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 'trn:seller:test-shop', 2, 50, \
+                     800, 'EUR', '2025-01-10')",
+            "INSERT INTO spare_stock_movements \
+             (id, spare_product_id, kind, quantity, movement_date, purchase_id, maintenance_event_id) \
+             VALUES \
+             ('trn:spare-movement:1', 'trn:spare-product:1', 'PURCHASE', 100, '2025-01-10', \
+              'trn:spare-purchase:1', NULL), \
+             ('trn:spare-movement:2', 'trn:spare-product:1', 'MAINTENANCE', -4, '2025-03-01', \
+              NULL, 'trn:maintenance-event:couplers'), \
+             ('trn:spare-movement:3', 'trn:spare-product:1', 'MAINTENANCE', -6, '2025-02-01', \
+              NULL, NULL)",
+        ] {
+            sqlx::query(sql)
+                .execute(pool)
+                .await
+                .expect("seed spare parts");
+        }
+    }
+
+    async fn spare_stock(pool: &sqlx::SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT SUM(quantity) FROM spare_stock_movements")
+            .fetch_one(pool)
+            .await
+            .expect("stock")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_spare_parts(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        seed_spare_parts(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let selection = ExportEntitySelection {
+            include_spare_parts: true,
+            ..test_selection()
+        };
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.spare_products, 1);
+        assert!(result.issues.is_empty(), "{:?}", result.issues);
+        for sql in [
+            "SELECT id || name || manufacturer_id || description || part_type || package_size \
+             FROM spare_products",
+            "SELECT id || spare_product_id || seller_id || quantity || '/' || package_size || '/' \
+             || unit_price_amount || price_currency || purchase_date FROM spare_purchases",
+            // The movement of a purchase gets another id
+            "SELECT COALESCE(purchase_id, id) || spare_product_id || kind || quantity || movement_date \
+             || COALESCE(maintenance_event_id, '-') FROM spare_stock_movements ORDER BY 1",
+            "SELECT maintenance_type FROM maintenance_events WHERE id LIKE '%couplers'",
+        ] {
+            let before: Vec<String> = sqlx::query_scalar(sql).fetch_all(&pool).await.unwrap();
+            let after: Vec<String> = sqlx::query_scalar(sql)
+                .fetch_all(&import_pool)
+                .await
+                .unwrap();
+            assert!(!before.is_empty());
+            assert_eq!(after, before, "{sql}");
+        }
+
+        // A second import finds everything in place, except what was deleted here
+        for sql in [
+            "DELETE FROM spare_stock_movements WHERE maintenance_event_id IS NOT NULL",
+            "DELETE FROM maintenance_events WHERE id LIKE '%couplers'",
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.unwrap();
+        }
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+        assert_eq!(result.added.spare_products, 0);
+        assert_eq!(result.skipped.spare_products, 1);
+        assert_eq!(spare_stock(&import_pool).await, 94);
+        assert_eq!(
+            reasons(&result),
+            [(
+                ImportRecordType::UsedSpareParts,
+                ImportIssueReason::MissingReference
+            )]
+        );
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_adds_to_spare_products_known_by_name(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        seed_spare_parts(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        // Without the services, whose pieces stay used
+        let selection = ExportEntitySelection {
+            include_spare_parts: true,
+            include_scenery_inventory: false,
+            include_publications: false,
+            ..scenery_selection()
+        };
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+
+        let import_pool = fresh_import_pool().await;
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer', 'ACTIVE')",
+            "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) \
+             VALUES ('trn:spare-product:local', 'CLOSE COUPLERS', \
+                     'trn:manufacturer:test-manufacturer', 'COUPLERS', 50)",
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.expect("seed");
+        }
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.spare_products, 0);
+        assert_eq!(result.skipped.spare_products, 1);
+        assert_eq!(count(&import_pool, "spare_products").await, 1);
+        assert_eq!(count(&import_pool, "spare_purchases").await, 1);
+        assert_eq!(spare_stock(&import_pool).await, 90);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn import_never_uses_more_spare_parts_than_bought(pool: sqlx::SqlitePool) {
+        let used = |id: &str, quantity: i64, event: Option<&str>| {
+            serde_json::json!({
+                "id": id, "quantity": quantity, "date": "2025-02-01", "maintenanceEventId": event
+            })
+        };
+        let data = archive_data(serde_json::json!({
+            "manufacturers": [{ "id": "trn:manufacturer:spares", "name": "Spares", "status": "ACTIVE" }],
+            "spareProducts": [{
+                "id": "trn:spare-product:1", "name": "Couplers",
+                "manufacturerId": "trn:manufacturer:spares",
+                "partType": "COUPLERS", "packageSize": 10,
+                "purchases": [{
+                    "id": "trn:spare-purchase:1", "quantity": 1, "packageSize": 10,
+                    "unitPrice": { "amount": 800, "currency": "EUR" }, "purchaseDate": "2025-01-10"
+                }],
+                "consumptions": [
+                    used("trn:spare-movement:1", 8, Some("trn:maintenance-event:unknown")),
+                    used("trn:spare-movement:2", 3, None),
+                ],
+            }],
+        }));
+
+        let result = import_data(&pool, data).await;
+
+        assert_eq!(spare_stock(&pool).await, 2);
+        assert_eq!(
+            reasons(&result),
+            [
+                (
+                    ImportRecordType::UsedSpareParts,
+                    ImportIssueReason::LinkRemoved
+                ),
+                (
+                    ImportRecordType::UsedSpareParts,
+                    ImportIssueReason::Rejected
+                ),
+            ]
+        );
+    }
+
     fn publications_selection() -> ExportEntitySelection {
         ExportEntitySelection {
             include_scenery_inventory: false,
+            include_spare_parts: false,
             include_publications: true,
             ..scenery_selection()
         }
@@ -1821,6 +2000,7 @@ mod roundtrip {
         let selection = ExportEntitySelection {
             include_track_inventory: true,
             include_scenery_inventory: true,
+            include_spare_parts: true,
             include_publications: true,
             include_dcc_roster: true,
             ..test_selection()

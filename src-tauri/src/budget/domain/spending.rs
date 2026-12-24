@@ -12,6 +12,8 @@ pub struct Spending {
     pub accessories: i64,
     /// Spent on decoders.
     pub decoders: i64,
+    /// Spent on spare parts.
+    pub spare_parts: i64,
 }
 
 impl Spending {
@@ -20,16 +22,24 @@ impl Spending {
             models,
             accessories,
             decoders,
+            spare_parts: 0,
         }
+    }
+
+    /// The same spending with an amount for spare parts.
+    pub const fn with_spare_parts(mut self, spare_parts: i64) -> Self {
+        self.spare_parts = spare_parts;
+        self
     }
 
     /// The amount that counts against the budget.
     pub const fn total(&self) -> i64 {
-        self.models + self.accessories + self.decoders
+        self.models + self.accessories + self.decoders + self.spare_parts
     }
 }
 
-/// What a purchase was for: one of the railway model categories, accessories or decoders.
+/// What a purchase was for: one of the railway model categories, accessories, decoders or spare
+/// parts.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Display, Serialize, Deserialize, specta::Type,
 )]
@@ -46,6 +56,8 @@ pub enum SpendingCategory {
     /// Tracks and scenery, which are not railway models.
     Accessories,
     Decoders,
+    /// Parts used by the maintenance of the models.
+    SpareParts,
 }
 
 impl From<Category> for SpendingCategory {
@@ -69,6 +81,7 @@ impl FromStr for SpendingCategory {
         match value {
             "ACCESSORIES" => Ok(Self::Accessories),
             "DECODERS" => Ok(Self::Decoders),
+            "SPARE_PARTS" => Ok(Self::SpareParts),
             _ => Category::from_str(value).map(Self::from),
         }
     }
@@ -80,8 +93,12 @@ mod tests {
     use rstest::rstest;
 
     #[test]
-    fn total_adds_models_accessories_and_decoders() {
+    fn total_adds_everything_bought() {
         assert_eq!(Spending::new(1_000, 250, 30).total(), 1_280);
+        assert_eq!(
+            Spending::new(1_000, 250, 30).with_spare_parts(16).total(),
+            1_296
+        );
         assert_eq!(Spending::default().total(), 0);
     }
 
@@ -115,6 +132,11 @@ mod tests {
             SpendingCategory::from_str("DECODERS").expect("known category"),
             SpendingCategory::Decoders
         );
+        assert_eq!(
+            SpendingCategory::from_str("SPARE_PARTS").expect("known category"),
+            SpendingCategory::SpareParts
+        );
+        assert_eq!(SpendingCategory::SpareParts.to_string(), "SPARE_PARTS");
         assert!(SpendingCategory::from_str("UNKNOWN").is_err());
     }
 }

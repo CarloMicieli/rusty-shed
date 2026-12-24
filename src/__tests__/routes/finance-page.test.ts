@@ -83,6 +83,17 @@ describe('routes/finance/+page.svelte', () => {
     );
   });
 
+  it('shows the spare parts apart, leaving out what nothing was spent on', async () => {
+    const split = [...records];
+    split[month - 1] = makeRecord({ year, month, actualSpend: 1600, sparePartsSpend: 1600 });
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), split));
+    await renderPage();
+    const sources = card('Left this month').parentElement!;
+    expect(sources).toHaveTextContent('Spare parts €16.00');
+    expect(sources).not.toHaveTextContent('Models €');
+    expect(sources).not.toHaveTextContent('Accessories €');
+  });
+
   it('does not split the spending when there are no accessories', async () => {
     await renderPage();
     expect(screen.queryByText(/Accessories €/)).not.toBeInTheDocument();

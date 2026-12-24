@@ -165,7 +165,8 @@ pub async fn remove_extra_budget(
 /// that have at least one purchase in the given `currency`.  Months with no spending are omitted.
 ///
 /// Accessories are the track and scenery purchases. Their price is the total paid for the
-/// purchase, whatever its quantity. Decoders are bought at a price for each unit.
+/// purchase, whatever its quantity. Decoders are bought at a price for each unit, and the price of
+/// spare parts is that of one package.
 ///
 /// Prefer this over calling [`get_monthly_spending`] in a loop when multiple years of data
 /// are needed at once (e.g., the 5-year heatmap in the budget dashboard).
@@ -181,23 +182,28 @@ pub async fn get_multi_year_monthly_spending(
                    pi.purchased_price_currency AS currency,
                    pi.purchased_price_amount AS models,
                    0 AS accessories,
-                   0 AS decoders
+                   0 AS decoders,
+                   0 AS spare_parts
             FROM collection_items ci
             JOIN purchase_infos pi ON ci.id = pi.collection_item_id
             UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount, 0 FROM track_purchases
+            SELECT purchase_date, price_currency, 0, price_amount, 0, 0 FROM track_purchases
             UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount, 0 FROM scenery_purchases
+            SELECT purchase_date, price_currency, 0, price_amount, 0, 0 FROM scenery_purchases
             UNION ALL
-            SELECT purchase_date, price_currency, 0, 0, quantity * unit_price_amount
+            SELECT purchase_date, price_currency, 0, 0, quantity * unit_price_amount, 0
             FROM decoder_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, 0, 0, 0, unit_price_amount * quantity
+            FROM spare_purchases
         )
         SELECT
             CAST(strftime('%Y', purchase_date) AS INTEGER) AS year,
             CAST(strftime('%m', purchase_date) AS INTEGER) AS month,
             COALESCE(SUM(models), 0) AS models,
             SUM(accessories) AS accessories,
-            SUM(decoders) AS decoders
+            SUM(decoders) AS decoders,
+            SUM(spare_parts) AS spare_parts
         FROM purchases
         WHERE CAST(strftime('%Y', purchase_date) AS INTEGER) BETWEEN ?1 AND ?2
             AND currency = ?3
@@ -205,7 +211,7 @@ pub async fn get_multi_year_monthly_spending(
         ORDER BY year ASC, month ASC
     "#;
 
-    let rows: Vec<(i32, i32, i64, i64, i64)> = sqlx::query_as(sql)
+    let rows: Vec<(i32, i32, i64, i64, i64, i64)> = sqlx::query_as(sql)
         .bind(start_year)
         .bind(end_year)
         .bind(currency)
@@ -214,9 +220,13 @@ pub async fn get_multi_year_monthly_spending(
 
     Ok(rows
         .into_iter()
-        .map(|(year, month, models, accessories, decoders)| {
-            (year, month, Spending::new(models, accessories, decoders))
-        })
+        .map(
+            |(year, month, models, accessories, decoders, spare_parts)| {
+                let spending =
+                    Spending::new(models, accessories, decoders).with_spare_parts(spare_parts);
+                (year, month, spending)
+            },
+        )
         .collect())
 }
 
@@ -238,8 +248,8 @@ pub async fn get_monthly_spending(
 /// Get quarterly spending broken down by category.
 /// Returns list of (quarter, category, total_amount) tuples for a given year.
 ///
-/// Track and scenery purchases are reported under the `ACCESSORIES` category, and decoder
-/// purchases under `DECODERS`.
+/// Track and scenery purchases are reported under the `ACCESSORIES` category, decoder purchases
+/// under `DECODERS` and spare parts under `SPARE_PARTS`.
 pub async fn get_quarterly_spending_by_category(
     executor: &mut SqliteConnection,
     year: i32,
@@ -261,6 +271,9 @@ pub async fn get_quarterly_spending_by_category(
             UNION ALL
             SELECT purchase_date, price_currency, quantity * unit_price_amount, 'DECODERS'
             FROM decoder_purchases
+            UNION ALL
+            SELECT purchase_date, price_currency, unit_price_amount * quantity, 'SPARE_PARTS'
+            FROM spare_purchases
         )
         SELECT
             (CAST(strftime('%m', purchase_date) AS INTEGER) + 2) / 3 AS quarter,
@@ -998,6 +1011,42 @@ mod tests {
             vec![
                 (1, "DECODERS".to_string(), 7_500),
                 (2, "DECODERS".to_string(), 3_000),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn spare_parts_count_every_package_and_stay_apart(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        seed_accessories(&mut conn, &[("track", "2025-12-05", 900, "EUR")]).await;
+        for sql in [
+            "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) \
+             SELECT 'trn:spare-product:1', 'Couplers', MIN(id), 'COUPLERS', 50 FROM manufacturers",
+            "INSERT INTO spare_purchases \
+             (id, spare_product_id, quantity, package_size, unit_price_amount, price_currency, purchase_date) \
+             VALUES ('p1', 'trn:spare-product:1', 2, 50, 800, 'EUR', '2025-12-10'), \
+                    ('p2', 'trn:spare-product:1', 3, 50, 100, 'USD', '2025-12-10')",
+        ] {
+            sqlx::query(sql).execute(&mut *conn).await.expect("seed");
+        }
+
+        assert_eq!(
+            get_monthly_spending(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![(12, Spending::new(17_500, 900, 0).with_spare_parts(1_600))]
+        );
+        assert_eq!(
+            get_quarterly_spending_by_category(&mut conn, 2025, "EUR")
+                .await
+                .expect("query should succeed"),
+            vec![
+                (4, "ACCESSORIES".to_string(), 900),
+                (4, "LOCOMOTIVES".to_string(), 17_500),
+                (4, "SPARE_PARTS".to_string(), 1_600),
             ]
         );
     }

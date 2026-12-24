@@ -105,6 +105,7 @@ The relevant entity groups are:
 - `maintenanceCards` and their nested `events`: service history for collection items.
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
 - `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
+- `spareProducts`: spare parts with their `partType` and `packageSize`, and nested `purchases` and `consumptions`. A purchase has its own `packageSize` and the price of one package. A consumption is a number of pieces, with the `maintenanceEventId` of the service that used them when it still exists. The stock is not in the archive: it is what was bought minus what was used.
 - `magazineSeries` and `publications`: magazines, and the books and magazine issues with their cover. A publication the user owns or wants also has a `status` (`OWNED` or `WANTED`), notes and, when owned, the date it was acquired.
 - `prototypes`: the real vehicles, one for each class and sub-series of a railway company, with their type, service level and localized series, nickname and notes. A rolling stock refers to its prototype with `prototypeId`, and states a type, a service level or a nickname only when they differ from the prototype.
 - `liveries`: the liveries of each railway company, with a localized name. A rolling stock refers to its livery with `liveryId`.
@@ -157,7 +158,7 @@ The exporter:
 4. Stores media directly below `images/`.
 5. Creates a ZIP archive at the requested output path.
 
-The export selection can include railway models, collection items, sellers, maintenance logs, DCC roster data, track inventory, scenery inventory, publications, train formations, wishlists, the budget, and orphaned-image handling. Automatically included records may be added when needed to keep references complete.
+The export selection can include railway models, collection items, sellers, maintenance logs, DCC roster data, track inventory, scenery inventory, spare parts, publications, train formations, wishlists, the budget, and orphaned-image handling. Automatically included records may be added when needed to keep references complete.
 
 ## Import behavior
 
@@ -172,6 +173,8 @@ The importer:
 7. Imports media into the application media directory.
 
 Records that are already present are skipped. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, and collection items by id or by model and added date, counting the copies. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
+
+A spare product is already present when one has the same id, or the same manufacturer and name. It keeps its data, and gains the purchases and consumptions that are missing. A consumption is left out, and reported, when it needs more pieces than there are. When its service is not in this installation, it is left out of a product that was already present, as its pieces may have been returned, and imported without the service for a new product.
 
 A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status of a publication that is already present is never changed, and its cover is imported only when it has none.
 

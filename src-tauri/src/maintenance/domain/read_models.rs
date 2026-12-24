@@ -1,6 +1,7 @@
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::maintenance::domain::MaintenanceCardId;
 use crate::maintenance::domain::MaintenanceType;
+use crate::maintenance::domain::SpareProductId;
 use chrono::NaiveDate;
 use serde::Serialize;
 
@@ -16,6 +17,18 @@ pub struct MaintenanceCardEventView {
     pub maintenance_type: Option<MaintenanceType>,
     /// Optional notes associated with the maintenance event.
     pub notes: Option<String>,
+    /// The spare parts the service used, if any.
+    pub spare_part: Option<UsedSparePartView>,
+}
+
+/// The spare parts used by a service.
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UsedSparePartView {
+    pub spare_product_id: SpareProductId,
+    pub name: String,
+    /// Number of pieces.
+    pub quantity: i64,
 }
 
 /// Human-readable identity information sourced from the catalog rolling stock

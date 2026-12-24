@@ -265,6 +265,7 @@ fn normalize_maintenance_type(s: &str) -> Option<&'static str> {
         | "FIRMWARE_UPDATE"
         | "STAY_ALIVE_INSTALL"
         | "OTHER" => Some("repair"),
+        "COUPLER_CHANGE" => Some("couplerReplacement"),
         "WEATHERING" => Some("modification"),
         "GENERAL_INSPECTION" => Some("inspection"),
         _ => None,

@@ -55,8 +55,8 @@
   </div>
 {/snippet}
 
-{#snippet sources({ spent, accessories, decoders }: BudgetMonth)}
-  <SpendingSources {spent} {accessories} {decoders} currency={budgetYear.currency} />
+{#snippet sources({ spent, accessories, decoders, spareParts }: BudgetMonth)}
+  <SpendingSources {spent} {accessories} {decoders} {spareParts} currency={budgetYear.currency} />
 {/snippet}
 
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->

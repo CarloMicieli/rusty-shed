@@ -108,7 +108,7 @@ Run the native end-to-end test against the Tauri app bundle on Linux:
 xvfb-run pnpm test:e2e
 ```
 
-The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package.
+The e2e harness starts `tauri-driver` and expects `WebKitWebDriver` to be available on the system PATH. On Ubuntu, that comes from the `webkit2gtk-driver` package. The app under test uses a temporary data folder, so your own collection is not touched.
 
 ## Committing
 

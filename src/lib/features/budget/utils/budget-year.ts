@@ -4,12 +4,14 @@ import type { BudgetBootstrapDto, BudgetConfigDto, Currency, ExtraBudgetDto } fr
 export interface BudgetMonth {
   /** 1 to 12 */
   month: number;
-  /** Models, accessories and decoders together */
+  /** Models, accessories, decoders and spare parts together */
   spent: number;
   /** The part of `spent` that went on accessories */
   accessories: number;
   /** The part of `spent` that went on decoders */
   decoders: number;
+  /** The part of `spent` that went on spare parts */
+  spareParts: number;
   /** Null when no budget is set */
   budget: {
     available: number;
@@ -34,6 +36,8 @@ export interface BudgetTotal {
   accessories: number;
   /** The part of `spent` that went on decoders */
   decoders: number;
+  /** The part of `spent` that went on spare parts */
+  spareParts: number;
   budget: number;
   /** Negative when over budget */
   remaining: number;
@@ -54,6 +58,7 @@ export function toBudgetYear(
         spent: record.actualSpend,
         accessories: record.accessoriesSpend,
         decoders: record.decodersSpend,
+        spareParts: record.sparePartsSpend,
         budget: {
           available: record.available,
           remaining: record.remaining,
@@ -62,11 +67,12 @@ export function toBudgetYear(
         }
       }))
     : dashboardSummary.monthlySpending.map(
-        ({ month, amount, accessoriesAmount, decodersAmount }) => ({
+        ({ month, amount, accessoriesAmount, decodersAmount, sparePartsAmount }) => ({
           month,
           spent: amount,
           accessories: accessoriesAmount,
           decoders: decodersAmount,
+          spareParts: sparePartsAmount,
           budget: null
         })
       );
@@ -91,6 +97,10 @@ export function decodersInYear({ months }: BudgetYear): number {
   return months.reduce((total, { decoders }) => total + decoders, 0);
 }
 
+export function sparePartsInYear({ months }: BudgetYear): number {
+  return months.reduce((total, { spareParts }) => total + spareParts, 0);
+}
+
 /** The whole year against its budget, or null when no budget is set */
 export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
   if (!budgetYear.config) return null;
@@ -101,22 +111,20 @@ export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
     spent,
     accessories: accessoriesInYear(budgetYear),
     decoders: decodersInYear(budgetYear),
+    spareParts: sparePartsInYear(budgetYear),
     budget,
     remaining: budget - spent
   };
 }
 
-export function monthTotal({
-  spent,
-  accessories,
-  decoders,
-  budget
-}: BudgetMonth): BudgetTotal | null {
+export function monthTotal({ budget, ...month }: BudgetMonth): BudgetTotal | null {
+  const { spent, accessories, decoders, spareParts } = month;
   return (
     budget && {
       spent,
       accessories,
       decoders,
+      spareParts,
       budget: budget.available,
       remaining: budget.remaining
     }

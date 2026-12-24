@@ -15,6 +15,7 @@
   import {
     accessoriesInYear,
     decodersInYear,
+    sparePartsInYear,
     monthTotal,
     spentInYear,
     yearTotal
@@ -170,6 +171,7 @@
               {spent}
               accessories={accessoriesInYear(data)}
               decoders={decodersInYear(data)}
+              spareParts={sparePartsInYear(data)}
               currency={data.currency}
             />
           </div>

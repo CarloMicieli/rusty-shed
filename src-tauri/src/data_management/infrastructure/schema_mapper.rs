@@ -159,6 +159,7 @@ pub(crate) fn schema_maintenance_type_to_db(
         "cleaning" => Ok("WHEEL_CLEANING"),
         "lubrication" => Ok("LUBRICATION"),
         "repair" => Ok("OTHER"),
+        "couplerReplacement" => Ok("COUPLER_CHANGE"),
         "modification" => Ok("WEATHERING"),
         "inspection" => Ok("GENERAL_INSPECTION"),
         other => {

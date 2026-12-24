@@ -16,6 +16,7 @@ pub struct RecordCounts {
     pub track_inventories: u32,
     pub scenery_products: u32,
     pub scenery_inventories: u32,
+    pub spare_products: u32,
     pub publications: u32,
     pub prototypes: u32,
     pub liveries: u32,
@@ -48,6 +49,7 @@ impl RecordCounts {
             + self.track_inventories
             + self.scenery_products
             + self.scenery_inventories
+            + self.spare_products
             + self.publications
             + self.prototypes
             + self.liveries
@@ -74,6 +76,7 @@ impl RecordCounts {
         self.track_inventories += other.track_inventories;
         self.scenery_products += other.scenery_products;
         self.scenery_inventories += other.scenery_inventories;
+        self.spare_products += other.spare_products;
         self.publications += other.publications;
         self.prototypes += other.prototypes;
         self.liveries += other.liveries;
@@ -106,6 +109,7 @@ mod tests {
             track_inventories: 8,
             scenery_products: 9,
             scenery_inventories: 10,
+            spare_products: 11,
             publications: 0,
             prototypes: 0,
             liveries: 0,
@@ -118,7 +122,7 @@ mod tests {
             budget: 0,
             extra_budgets: 0,
         };
-        assert_eq!(counts.total(), 55);
+        assert_eq!(counts.total(), 66);
     }
 
     #[test]

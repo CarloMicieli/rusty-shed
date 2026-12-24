@@ -71,6 +71,7 @@ impl PreviewImportUseCase {
             track_inventories: duplicates.track_inventory_dupes.duplicate_count() as u32,
             scenery_products: duplicates.scenery_product_dupes.duplicate_count() as u32,
             scenery_inventories: duplicates.scenery_inventory_dupes.duplicate_count() as u32,
+            spare_products: duplicates.spare_product_dupes.duplicate_count() as u32,
             publications: duplicates.publication_dupes.duplicate_count() as u32,
             prototypes: duplicates.prototype_dupes.duplicate_count() as u32,
             liveries: duplicates.livery_dupes.duplicate_count() as u32,
@@ -97,6 +98,7 @@ impl PreviewImportUseCase {
             track_inventories: duplicates.track_inventory_dupes.new_count() as u32,
             scenery_products: duplicates.scenery_product_dupes.new_count() as u32,
             scenery_inventories: duplicates.scenery_inventory_dupes.new_count() as u32,
+            spare_products: duplicates.spare_product_dupes.new_count() as u32,
             publications: duplicates.publication_dupes.new_count() as u32,
             prototypes: duplicates.prototype_dupes.new_count() as u32,
             liveries: duplicates.livery_dupes.new_count() as u32,
@@ -125,6 +127,7 @@ impl PreviewImportUseCase {
         preview.duplicate_details.scenery_products = duplicates.scenery_product_dupes.duplicate_ids;
         preview.duplicate_details.scenery_inventories =
             duplicates.scenery_inventory_dupes.duplicate_ids;
+        preview.duplicate_details.spare_products = duplicates.spare_product_dupes.duplicate_ids;
         preview.duplicate_details.publications = duplicates.publication_dupes.duplicate_ids;
         preview.duplicate_details.train_formations = duplicates.train_formation_dupes.duplicate_ids;
         preview.duplicate_details.wishlists = duplicates.wishlist_dupes.duplicate_ids;

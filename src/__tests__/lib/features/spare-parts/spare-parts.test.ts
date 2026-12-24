@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import {
+  acceptedSparePart,
+  filterSpareProducts,
+  sparePartsErrorMessage
+} from '$lib/features/spare-parts/utils/spare-parts';
+import { maintenanceSchema } from '$lib/schemas/maintenance-form';
+import {
+  sparePurchaseSchema,
+  spareProductSchema,
+  toSpareProductArgs,
+  toSparePurchaseArgs
+} from '$lib/schemas/spare-parts-forms';
+import { makeSpareProduct, stockError } from './fixtures';
+
+const product = {
+  name: ' Close couplers ',
+  manufacturerId: 'roco',
+  description: ' ',
+  partType: 'COUPLERS',
+  packageSize: 50
+};
+const purchase = {
+  spareProductId: 'close',
+  quantity: 2,
+  unitPrice: 800,
+  sellerId: 'shop',
+  purchaseDate: '2026-01-10'
+};
+
+describe('spare parts utilities', () => {
+  it('uses couplers only when they are replaced', () => {
+    expect(acceptedSparePart('COUPLER_CHANGE')).toBe('COUPLERS');
+    expect(acceptedSparePart('COUPLER_ADJUSTMENT')).toBeNull();
+    expect(acceptedSparePart(null)).toBeNull();
+  });
+
+  it('finds every word in the name or the manufacturer', () => {
+    const products = [
+      makeSpareProduct('a', { name: 'Close couplers' }),
+      makeSpareProduct('b', { name: 'Loop couplers', manufacturerName: 'Fleischmann' })
+    ];
+    const find = (query: string) => filterSpareProducts(products, query).map(({ id }) => id);
+    expect(find('')).toEqual(['a', 'b']);
+    expect(find('COUPLERS fleisch')).toEqual(['b']);
+    expect(find('close fleisch')).toEqual([]);
+  });
+
+  it('explains a stock that is not enough', () => {
+    expect(sparePartsErrorMessage(stockError('error_insufficient_stock', 3, 1), 'Failed')).toBe(
+      'Not enough in stock: 3 available, 1 more needed'
+    );
+    expect(sparePartsErrorMessage(stockError('error_pieces_already_used', 3, 47), 'Failed')).toBe(
+      'These pieces were already used by a service: 47 would be missing'
+    );
+    expect(sparePartsErrorMessage(new Error('Disk full'), 'Failed')).toBe('Failed: Disk full');
+  });
+});
+
+describe('spare parts forms', () => {
+  it('trims the texts of a product', () => {
+    const { data } = spareProductSchema().safeParse(product);
+    expect(toSpareProductArgs(data!)).toEqual({
+      ...product,
+      name: 'Close couplers',
+      description: null
+    });
+  });
+
+  it.each([
+    ['name', '  '],
+    ['manufacturerId', ''],
+    ['packageSize', null],
+    ['packageSize', 0],
+    ['packageSize', 1.5],
+    ['packageSize', 1_000_001]
+  ])('refuses a product with %s "%s"', (field, value) => {
+    const { error } = spareProductSchema().safeParse({ ...product, [field]: value });
+    expect(error?.issues.map(({ path }) => path[0])).toEqual([field]);
+  });
+
+  it('sends the price of one package', () => {
+    const { data } = sparePurchaseSchema().safeParse(purchase);
+    expect(toSparePurchaseArgs(data!, 'EUR')).toEqual({
+      sellerId: 'shop',
+      quantity: 2,
+      unitPrice: { amount: 800, currency: 'EUR' },
+      purchaseDate: '2026-01-10'
+    });
+  });
+
+  it.each([
+    ['spareProductId', ''],
+    ['quantity', 0],
+    ['quantity', null],
+    ['unitPrice', 0],
+    ['unitPrice', null],
+    ['sellerId', ''],
+    ['purchaseDate', '']
+  ])('refuses a purchase with %s "%s"', (field, value) => {
+    const { error } = sparePurchaseSchema().safeParse({ ...purchase, [field]: value });
+    expect(error?.issues.map(({ path }) => path[0])).toEqual([field]);
+  });
+
+  it.each([
+    ['COUPLER_CHANGE', 'close', null, false],
+    ['COUPLER_CHANGE', 'close', 2, true],
+    ['COUPLER_CHANGE', '', null, true],
+    ['LUBRICATION', 'close', null, true]
+  ])('checks the pieces of a %s with "%s" and %s', (maintenanceType, id, pieces, valid) => {
+    const service = {
+      selectedLocoId: 'owned',
+      datePerformed: '2026-02-01',
+      maintenanceType,
+      spareProductId: id,
+      sparePieces: pieces
+    };
+    expect(maintenanceSchema.safeParse(service).success).toBe(valid);
+  });
+});

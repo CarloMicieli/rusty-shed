@@ -42,6 +42,14 @@
         <div class="min-w-0 flex-1 text-sm">
           <p class="text-base font-medium text-foreground">{typeLabel(event)}</p>
           <time datetime={event.datePerformed} class="text-muted-foreground">{date}</time>
+          {#if event.sparePart}
+            <p class="mt-1 wrap-anywhere text-foreground">
+              {m.maintenance_event_spare_part({
+                quantity: event.sparePart.quantity,
+                item: event.sparePart.name
+              })}
+            </p>
+          {/if}
           {#if event.notes}
             <p class="mt-1 break-words whitespace-pre-line text-foreground">{event.notes}</p>
           {/if}
@@ -69,6 +77,13 @@
         <AlertDialog.Title>{m.maintenance_delete_service_title()}</AlertDialog.Title>
         <AlertDialog.Description>
           {typeLabel(toDelete)} · {regionalManager.formatDate(toDelete.datePerformed)}
+          {#if toDelete.sparePart}
+            <br />
+            {m.maintenance_delete_service_returns({
+              quantity: toDelete.sparePart.quantity,
+              item: toDelete.sparePart.name
+            })}
+          {/if}
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>

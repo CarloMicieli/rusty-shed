@@ -31,7 +31,7 @@ pub trait BudgetRepository: Send + Sync {
     /// Remove an extra budget entry.
     async fn remove_extra_budget(&mut self, id: &ExtraBudgetId) -> Result<(), DomainError>;
 
-    /// Get monthly spending aggregated from railway model, track and scenery purchases.
+    /// Get monthly spending aggregated from railway model, track, scenery and spare part purchases.
     ///
     /// Returns a list of `(month, spending)` pairs for the given year and currency.
     async fn get_monthly_spending(
@@ -57,8 +57,8 @@ pub trait BudgetRepository: Send + Sync {
 
     /// Get quarterly spending broken down by category.
     ///
-    /// Track and scenery purchases are reported under the `ACCESSORIES` category,
-    /// and decoder purchases under `DECODERS`.
+    /// Track and scenery purchases are reported under the `ACCESSORIES` category, decoder
+    /// purchases under `DECODERS` and spare parts under `SPARE_PARTS`.
     ///
     /// Returns `(quarter_number, category_code, total_amount)` triples.
     async fn get_quarterly_spending_by_category(

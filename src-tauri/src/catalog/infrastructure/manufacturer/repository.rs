@@ -137,6 +137,22 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
             )));
         }
 
+        // And each spare product name, whatever its case
+        let shared_name: Option<String> = sqlx::query_scalar(
+            "SELECT source.name FROM spare_products source \
+             JOIN spare_products target ON target.name = source.name \
+             WHERE source.manufacturer_id = ?1 AND target.manufacturer_id = ?2 LIMIT 1",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .fetch_optional(&mut *self.executor)
+        .await?;
+        if let Some(name) = shared_name {
+            return Err(DomainError::business_rule(format!(
+                "Both manufacturers have a spare product named '{name}'"
+            )));
+        }
+
         let model_ids = sqlx::query_scalar::<_, String>(
             "SELECT id FROM railway_models WHERE manufacturer_id = ?1",
         )
@@ -177,6 +193,15 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .await?
         .rows_affected() as i64;
 
+        let spare_parts = sqlx::query(
+            "UPDATE spare_products SET manufacturer_id = ?2 WHERE manufacturer_id = ?1",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await?
+        .rows_affected() as i64;
+
         let decoders =
             sqlx::query("UPDATE decoders SET manufacturer_id = ?2 WHERE manufacturer_id = ?1")
                 .bind(source_id.as_ref())
@@ -193,7 +218,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
                 .await?
                 .rows_affected() as i64;
 
-        Ok(rows + tracks + scenery + decoders + couplers)
+        Ok(rows + tracks + scenery + spare_parts + decoders + couplers)
     }
 
     async fn delete_by_id(&mut self, id: &ManufacturerId) -> Result<u64, DomainError> {
@@ -679,5 +704,39 @@ mod tests {
         );
         assert_eq!(repository.delete_by_id(&source).await.unwrap(), 1);
         assert_eq!(repository.find_usage_count(&target).await.unwrap(), 2);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_relink_spare_products_unless_names_clash(pool: sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) VALUES \
+             ('trn:manufacturer:source', 'Source', 'ACTIVE'), \
+             ('trn:manufacturer:target', 'Target', 'ACTIVE')",
+            "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) VALUES \
+             ('trn:spare-product:1', 'Couplers', 'trn:manufacturer:source', 'COUPLERS', 50), \
+             ('trn:spare-product:2', 'COUPLERS', 'trn:manufacturer:target', 'COUPLERS', 10)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let source = ManufacturerId::new_from_parts(&["source"]);
+        let target = ManufacturerId::new_from_parts(&["target"]);
+        let mut conn = pool.acquire().await.unwrap();
+
+        let clash = SqliteManufacturerRepository::new(&mut conn)
+            .relink_products(&source, &target)
+            .await;
+        assert!(matches!(clash, Err(DomainError::BusinessRule { .. })));
+
+        sqlx::query("DELETE FROM spare_products WHERE id = 'trn:spare-product:2'")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let mut repository = SqliteManufacturerRepository::new(&mut conn);
+        assert_eq!(repository.find_usage_count(&source).await.unwrap(), 1);
+        assert_eq!(
+            repository.relink_products(&source, &target).await.unwrap(),
+            1
+        );
+        assert_eq!(repository.find_usage_count(&target).await.unwrap(), 1);
     }
 }

@@ -45,6 +45,8 @@ pub struct DataContainerDto {
     pub scenery_products: Vec<SceneryProductRecord>,
     #[serde(rename = "sceneryInventories", default)]
     pub scenery_inventories: Vec<SceneryInventoryRecord>,
+    #[serde(rename = "spareProducts", default)]
+    pub spare_products: Vec<SpareProductRecord>,
     #[serde(rename = "magazineSeries", default)]
     pub magazine_series: Vec<MagazineSeriesRecord>,
     #[serde(default)]
@@ -86,6 +88,7 @@ impl DataContainerDto {
             track_inventories: self.track_inventories.len() as u32,
             scenery_products: self.scenery_products.len() as u32,
             scenery_inventories: self.scenery_inventories.len() as u32,
+            spare_products: self.spare_products.len() as u32,
             publications: self.publications.len() as u32,
             prototypes: self.prototypes.len() as u32,
             liveries: self.liveries.len() as u32,
@@ -537,6 +540,51 @@ pub struct SceneryPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SpareProductRecord {
+    pub id: String,
+    pub name: String,
+    pub manufacturer_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub part_type: String,
+    /// Pieces in one package
+    pub package_size: i64,
+    #[serde(default)]
+    pub purchases: Vec<SparePurchaseRecord>,
+    #[serde(default)]
+    pub consumptions: Vec<SpareConsumptionRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SparePurchaseRecord {
+    pub id: String,
+    /// Number of packages
+    pub quantity: i64,
+    /// Pieces in one package when it was bought
+    pub package_size: i64,
+    /// Price of one package
+    pub unit_price: MoneyRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seller_id: Option<String>,
+    pub purchase_date: String,
+}
+
+/// Pieces used by a service.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SpareConsumptionRecord {
+    pub id: String,
+    /// Number of pieces
+    pub quantity: i64,
+    pub date: String,
+    /// Missing when the service is no longer there
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance_event_id: Option<String>,
 }
 
 /// A magazine; its issues are among the publications.

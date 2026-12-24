@@ -3,30 +3,34 @@
   import * as m from '$lib/paraglide/messages.js';
 
   interface Props {
-    /** Everything spent, accessories and decoders included */
+    /** Everything spent, accessories, decoders and spare parts included */
     spent: number;
     accessories: number;
     decoders: number;
+    spareParts: number;
     currency: string;
   }
 
-  const { spent, accessories, decoders, currency }: Props = $props();
+  const { spent, accessories, decoders, spareParts, currency }: Props = $props();
 
+  const models = $derived(spent - accessories - decoders - spareParts);
   const sources = $derived(
-    [
-      { amount: spent - accessories - decoders, label: m.budget_source_models },
-      { amount: accessories, label: m.budget_source_accessories },
-      { amount: decoders, label: m.budget_source_decoders }
-    ]
-      .filter(({ amount }) => amount > 0)
-      .map(({ amount, label }) =>
+    (
+      [
+        [models, m.budget_source_models],
+        [accessories, m.budget_source_accessories],
+        [decoders, m.budget_source_decoders],
+        [spareParts, m.budget_source_spare_parts]
+      ] as const
+    )
+      .filter(([amount]) => amount > 0)
+      .map(([amount, label]) =>
         label({ amount: regionalManager.formatCurrencyWith(amount, currency) })
       )
-      .join(' · ')
   );
 </script>
 
-<!-- When it all went on models, the amount spent already says it all -->
-{#if accessories > 0 || decoders > 0}
-  <p class="text-xs font-normal text-muted-foreground tabular-nums">{sources}</p>
+<!-- With models alone the amount spent already says it all -->
+{#if accessories > 0 || decoders > 0 || spareParts > 0}
+  <p class="text-xs font-normal text-muted-foreground tabular-nums">{sources.join(' · ')}</p>
 {/if}

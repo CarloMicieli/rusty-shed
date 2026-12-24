@@ -331,6 +331,11 @@ pub async fn use_local_ids(
         rename(&mut product.manufacturer_id, &manufacturers);
     }
 
+    // So are spare products
+    for product in &mut data.spare_products {
+        rename(&mut product.manufacturer_id, &manufacturers);
+    }
+
     let mut categories = RenamedIds::new();
     for category in &data.formation_categories {
         let local_id = find_local_id(
