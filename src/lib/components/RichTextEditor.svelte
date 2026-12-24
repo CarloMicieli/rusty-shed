@@ -39,6 +39,7 @@
   let editor = $state<Editor | null>(null);
   // As the editor writes it, which may differ from the text it was given
   let initialMarkdown = '';
+  let isDirty = false;
 
   // Notify parent when editing state changes
   $effect(() => {
@@ -62,7 +63,7 @@
 
   async function handleBlur() {
     if (!isEditing || isSaving) return;
-    if (!editor || editor.getMarkdown() === initialMarkdown) {
+    if (!editor || !isDirty || editor.getMarkdown() === initialMarkdown) {
       isEditing = false;
       return;
     }
@@ -93,19 +94,24 @@
         extensions: [StarterKit, Markdown],
         content: draft ?? localValue,
         contentType: 'markdown',
+        autofocus: 'end',
         editorProps: {
           attributes: {
             class: 'prose prose-invert max-w-none focus:outline-none min-h-[200px] h-full flex-1'
           }
         },
-        onTransaction: () => {
+        onTransaction: ({ transaction }) => {
           editor = instance;
+          // Focus, blur and selection also dispatch transactions: only user edits count.
+          // Changes appended by plugins (e.g. the trailing paragraph) are not in `transaction`.
+          if (transaction.docChanged) isDirty = true;
         },
         onBlur: () => {
           handleBlur();
         }
       });
       initialMarkdown = instance.getMarkdown();
+      isDirty = false;
       editor = instance;
     }
 
