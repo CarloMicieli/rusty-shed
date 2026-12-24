@@ -24,7 +24,6 @@
     name: string;
     websiteUrl: string;
     countryCode: string;
-    notes: string;
   }
 
   let {
@@ -43,7 +42,6 @@
   let name = $derived(initialValues.name ?? '');
   let websiteUrl = $derived(initialValues.websiteUrl ?? '');
   let countryCode = $derived(initialValues.countryCode ?? '');
-  let notes = $derived(initialValues.notes ?? '');
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let fieldError = $state<string | null>(null);
@@ -66,10 +64,7 @@
       existingNames.some((entry) => entry.trim().toLowerCase() === normalizedName)
   );
   const isDirty = $derived(
-    name.trim().length > 0 ||
-      websiteUrl.trim().length > 0 ||
-      countryCode.trim().length > 0 ||
-      notes.trim().length > 0
+    name.trim().length > 0 || websiteUrl.trim().length > 0 || countryCode.trim().length > 0
   );
 
   $effect(() => {
@@ -119,7 +114,7 @@
     isSaving = true;
     try {
       if (onSubmit) {
-        const entity = await saveEntity(onSubmit({ name, websiteUrl, countryCode, notes }));
+        const entity = await saveEntity(onSubmit({ name, websiteUrl, countryCode }));
         if (entity) onSuccess(entity);
         return;
       }
@@ -218,21 +213,6 @@
       </p>
     {/if}
   </div>
-
-  {#if mode === 'FULL'}
-    <div class="space-y-1">
-      <label for="quick-add-notes" class="text-xs tracking-wider text-muted-foreground uppercase">
-        {m.settings_library_field_notes()}
-      </label>
-      <textarea
-        id="quick-add-notes"
-        class="min-h-20 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
-        placeholder={m.settings_library_notes_placeholder()}
-        value={notes}
-        oninput={(event) => (notes = (event.currentTarget as HTMLTextAreaElement).value)}
-      ></textarea>
-    </div>
-  {/if}
 
   {#if isDuplicate}
     <p class="text-warning text-xs">
