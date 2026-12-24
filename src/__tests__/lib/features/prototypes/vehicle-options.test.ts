@@ -4,7 +4,7 @@ import {
   getCategoryOptions,
   getServiceLevelOptions,
   getSubcategoryOptions
-} from '../components/constants';
+} from '$lib/features/prototypes/utils/vehicle-options';
 
 let locale: 'en' | 'it' = 'en';
 overwriteGetLocale(() => locale);

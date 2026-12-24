@@ -2,10 +2,11 @@ use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode,
-    RollingStockCategory, RollingStockDetails,
+    RollingStockDetails,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, LocalizedText};
+use crate::prototypes::domain::classification::RollingStockCategory;
 
 /// A railway model as described by the online catalogue.
 #[derive(Debug, Clone, PartialEq, Eq)]

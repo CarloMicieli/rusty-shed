@@ -22,9 +22,9 @@ impl AssignRollingStockToElementUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
-    use crate::catalog::domain::prototype::{Prototype, PrototypeView};
-    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::core::domain::domain_error::DomainError;
+    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::FormationElementView;
 

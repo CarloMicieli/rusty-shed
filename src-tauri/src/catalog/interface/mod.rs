@@ -1,9 +1,7 @@
 pub mod catalogue;
 mod command_args;
 pub mod command_handlers;
-pub mod liveries;
 pub mod manufacturers;
-pub mod prototypes;
 pub mod railway_companies;
 
 pub use command_args::AddRollingStockResult;

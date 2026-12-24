@@ -16,7 +16,7 @@
     getCategoryOptions,
     getServiceLevelOptions,
     getSubcategoryOptions
-  } from '$lib/components/model-details/components/constants';
+  } from '../utils/vehicle-options';
   import * as m from '$lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';

@@ -1,13 +1,13 @@
-use crate::catalog::domain::livery::LiveryId;
-use crate::catalog::domain::prototype::{PrototypeId, comparable};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
-    Control, DccInterface, LengthOverBuffers, RollingStock, RollingStockCategory, ServiceLevel,
-    TechnicalSpecifications,
+    Control, DccInterface, LengthOverBuffers, RollingStock, TechnicalSpecifications,
 };
 use crate::core::domain::Language;
 #[cfg(test)]
 use crate::core::domain::identifiers::Identifier;
+use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+use crate::prototypes::domain::livery::LiveryId;
+use crate::prototypes::domain::prototype::{PrototypeId, comparable};
 use serde::{Deserialize, Serialize};
 
 /// The data of a new rolling stock, the same wherever it is created from.

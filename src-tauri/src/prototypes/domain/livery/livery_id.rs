@@ -1,16 +1,16 @@
-//! Strongly-typed identifier for the `Prototype` catalog domain entity.
+//! Strongly-typed identifier for the `Livery` domain entity.
 
 use crate::core::domain::identifiers::Identifier;
 use crate::impl_identifier_traits;
 use serde::{Deserialize, Serialize};
 
-/// Strongly-typed identifier for a prototype in the catalog domain.
+/// Strongly-typed identifier for a livery.
 ///
-/// `PrototypeId` wraps a string value and provides a distinct type instead of
+/// `LiveryId` wraps a string value and provides a distinct type instead of
 /// using plain strings everywhere. This improves type safety and makes intent
 /// explicit in function signatures and data structures.
 ///
-/// The identifier follows the TRN format: `trn:prototype:{railway}-{series-slug}`.
+/// The identifier follows the TRN format: `trn:livery:{railway}-{colours}`.
 /// All identifiers are automatically slugified and validated.
 #[derive(
     Debug,
@@ -28,21 +28,21 @@ use serde::{Deserialize, Serialize};
 #[serde(transparent)]
 #[specta(transparent)]
 #[sqlx(transparent)]
-pub struct PrototypeId(String);
+pub struct LiveryId(String);
 
-impl_identifier_traits!(PrototypeId);
+impl_identifier_traits!(LiveryId);
 
-impl AsRef<str> for PrototypeId {
+impl AsRef<str> for LiveryId {
     fn as_ref(&self) -> &str {
         &self.0
     }
 }
 
-impl Identifier for PrototypeId {
-    const PREFIX: &'static str = "trn:prototype";
+impl Identifier for LiveryId {
+    const PREFIX: &'static str = "trn:livery";
 
     fn from_string_unchecked(s: String) -> Self {
-        PrototypeId(s)
+        LiveryId(s)
     }
 }
 
@@ -53,43 +53,43 @@ mod tests {
 
     #[test]
     fn it_should_new_from_parts() {
-        let id = PrototypeId::new_from_parts(&["fs-e444-tartaruga"]);
-        assert_eq!(id.as_ref(), "trn:prototype:fs-e444-tartaruga");
+        let id = LiveryId::new_from_parts(&["fs-castano-isabella"]);
+        assert_eq!(id.as_ref(), "trn:livery:fs-castano-isabella");
     }
 
     #[test]
     fn it_should_try_from_str_success() {
-        let id = PrototypeId::try_from("trn:prototype:fs-e444-tartaruga")
-            .expect("expected valid prototype id");
-        assert_eq!(id.as_ref(), "trn:prototype:fs-e444-tartaruga");
+        let id =
+            LiveryId::try_from("trn:livery:fs-castano-isabella").expect("expected valid livery id");
+        assert_eq!(id.as_ref(), "trn:livery:fs-castano-isabella");
     }
 
     #[test]
     fn it_should_try_from_str_empty_fails() {
-        let err = PrototypeId::try_from("").expect_err("empty prototype id should fail");
+        let err = LiveryId::try_from("").expect_err("empty livery id should fail");
         let msg = format!("{}", err);
         assert!(msg.contains("Invalid prefix"));
     }
 
     #[test]
     fn it_should_try_from_str_invalid_prefix_fails() {
-        let err = PrototypeId::try_from("trn:other:test").expect_err("wrong prefix should fail");
+        let err = LiveryId::try_from("trn:other:test").expect_err("wrong prefix should fail");
         let msg = format!("{}", err);
         assert!(msg.contains("Invalid prefix"));
     }
 
     #[test]
     fn it_should_display_outputs_inner_string() {
-        let id = PrototypeId::new_from_parts(&["db-e103"]);
-        assert_eq!(id.to_string(), "trn:prototype:db-e103");
+        let id = LiveryId::new_from_parts(&["db-verkehrsrot"]);
+        assert_eq!(id.to_string(), "trn:livery:db-verkehrsrot");
     }
 
     #[test]
     fn it_should_serde_roundtrip_as_string() {
-        let id = PrototypeId::new_from_parts(&["sbb-re44-ii"]);
+        let id = LiveryId::new_from_parts(&["sbb-grun"]);
         let s = serde_json::to_string(&id).expect("serialize");
-        assert_eq!(s, "\"trn:prototype:sbb-re44-ii\"");
-        let de: PrototypeId = serde_json::from_str(&s).expect("deserialize");
+        assert_eq!(s, "\"trn:livery:sbb-grun\"");
+        let de: LiveryId = serde_json::from_str(&s).expect("deserialize");
         assert_eq!(de, id);
     }
 }

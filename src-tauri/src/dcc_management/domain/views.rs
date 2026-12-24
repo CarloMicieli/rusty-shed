@@ -1,12 +1,11 @@
-use crate::catalog::domain::railway_model::{
-    Control, DccInterface, PowerMethod, RailwayModelId, RollingStockCategory,
-};
+use crate::catalog::domain::railway_model::{Control, DccInterface, PowerMethod, RailwayModelId};
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::dcc_management::domain::{
     DccAddress, DecoderId, DecoderPurchaseId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
+use crate::prototypes::domain::classification::RollingStockCategory;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 

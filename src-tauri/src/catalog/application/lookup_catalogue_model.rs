@@ -1,14 +1,14 @@
 use crate::catalog::domain::catalogue::{CatalogueLookupError, CatalogueModel, CatalogueSource};
-use crate::catalog::domain::livery::{LiveryUowExt, LiveryView};
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::{
-    PrototypeUowExt, PrototypeView, find_by_road_number, find_matching,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyUowExt;
 use crate::catalog::domain::railway_model::ProductCode;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
+use crate::prototypes::domain::livery::{LiveryUowExt, LiveryView};
+use crate::prototypes::domain::prototype::{
+    PrototypeUowExt, PrototypeView, find_by_road_number, find_matching,
+};
 
 /// Longest product code a railway model can have.
 const MAX_PRODUCT_CODE_LENGTH: usize = 20;

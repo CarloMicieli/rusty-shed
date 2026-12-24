@@ -1,11 +1,11 @@
 use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
-use crate::catalog::domain::livery::LiveryUowExt;
-use crate::catalog::domain::prototype::PrototypeUowExt;
 use crate::catalog::domain::railway_model::{
     RailwayModelId, RailwayModelUowExt, RollingStockId, RollingStockInput,
 };
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::livery::LiveryUowExt;
+use crate::prototypes::domain::prototype::PrototypeUowExt;
 
 /// Input for [`AddRollingStockToModel::execute`].
 #[derive(Debug)]

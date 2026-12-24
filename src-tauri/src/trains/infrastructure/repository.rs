@@ -1,9 +1,9 @@
-use crate::catalog::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
-use crate::catalog::infrastructure::prototype::SqlitePrototypeRepository;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
+use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
+use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
 use crate::trains::domain::formation::formation_element::FormationElement;
 use crate::trains::domain::formation::train_formation::TrainFormation;
 use crate::trains::infrastructure::entities::{

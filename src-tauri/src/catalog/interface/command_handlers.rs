@@ -500,7 +500,11 @@ pub async fn set_rolling_stock_coupler(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::railway_model::{
+        PrototypeDescription, PrototypeSelection, RollingStockInput,
+    };
     use crate::core::domain::LocalizedText;
+    use crate::prototypes::interface::prototypes::get_prototypes_inner;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -744,5 +748,95 @@ mod tests {
 
         let result = update_rolling_stock_specifications_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+    }
+
+    // ── prototypes and liveries of the rolling stocks ──────────────────────
+
+    fn model_id() -> RailwayModelId {
+        RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn a_livery_of_another_company_is_refused(pool: SqlitePool) {
+        for sql in [
+            "INSERT INTO railway_companies (id, name) VALUES ('trn:railway-company:db', 'DB')",
+            "INSERT INTO liveries (id, railway_company_id, code) VALUES ('trn:livery:db-red', 'trn:railway-company:db', 'red')",
+        ] {
+            sqlx::query(sql)
+                .execute(&pool)
+                .await
+                .expect("should insert");
+        }
+        let state = AppState::for_test(pool);
+        let model = get_railway_model_by_id_inner(&state, model_id(), Language::Italian)
+            .await
+            .expect("query should succeed")
+            .expect("model should exist");
+        let args = UpdateRollingStockPrototypeArgs {
+            railway_model_id: model_id(),
+            rolling_stock_id: model.rolling_stock[0].id.clone(),
+            prototype_id: "trn:prototype:fs-e444".try_into().expect("valid id"),
+            livery_id: Some("trn:livery:db-red".try_into().expect("valid id")),
+            rolling_stock_type: None,
+            service_level: None,
+            friendly_name: None,
+        };
+
+        let result = update_rolling_stock_prototype_inner(&state, args).await;
+
+        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn adding_a_described_rolling_stock_creates_what_is_missing(pool: SqlitePool) {
+        let state = AppState::for_test(pool);
+        let input: RollingStockInput = serde_json::from_value(serde_json::json!({
+            "prototype": {
+                "kind": "described",
+                "railwayCompanyId": "trn:railway-company:fs",
+                "category": "RAILCAR",
+                "seriesCode": "ALn 668",
+                "series": "1a serie",
+                "language": "it"
+            },
+            "livery": { "kind": "described", "name": "Verde lichene", "language": "it" },
+            "roadNumber": "ALn 668.1001"
+        }))
+        .expect("valid input");
+        assert!(matches!(
+            &input.prototype,
+            PrototypeSelection::Described(PrototypeDescription {
+                series: Some(_),
+                ..
+            })
+        ));
+
+        for _ in 0..2 {
+            add_rolling_stock_to_model_inner(
+                &state,
+                AddRollingStockToModelArgs {
+                    railway_model_id: model_id(),
+                    rolling_stock: input.clone(),
+                },
+            )
+            .await
+            .expect("should add");
+        }
+
+        let added = get_prototypes_inner(&state, Language::Italian)
+            .await
+            .expect("should list")
+            .into_iter()
+            .filter(|prototype| prototype.is_custom)
+            .collect::<Vec<_>>();
+        assert_eq!(added.len(), 1, "the second one is linked");
+        assert_eq!(added[0].series_label.as_deref(), Some("1a serie"));
+        assert_eq!(added[0].usage_count, 2);
     }
 }

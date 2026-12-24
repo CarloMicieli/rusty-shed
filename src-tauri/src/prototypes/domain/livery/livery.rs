@@ -1,9 +1,9 @@
-use crate::catalog::domain::livery::LiveryId;
-use crate::catalog::domain::prototype::comparable;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::{Language, LocalizedText};
+use crate::prototypes::domain::livery::LiveryId;
+use crate::prototypes::domain::prototype::comparable;
 use serde::Serialize;
 
 /// The colours of a railway company, shared by all the rolling stocks that wear them.

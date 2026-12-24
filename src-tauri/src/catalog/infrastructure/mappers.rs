@@ -8,10 +8,11 @@ use crate::catalog::domain::railway_model::RollingStock;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     Coupling, CouplingSocket, FeatureFlag, LengthOverBuffers, OwnValues, Radius,
-    RollingStockPrototype, RollingStockRailway, RollingStockType, RollingStockView,
-    TechnicalSpecifications, TotalLength,
+    RollingStockPrototype, RollingStockRailway, RollingStockView, TechnicalSpecifications,
+    TotalLength,
 };
 use crate::core::domain::{Language, domain_error::DomainError, metadata::Metadata};
+use crate::prototypes::domain::classification::RollingStockType;
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
@@ -463,15 +464,18 @@ mod tests {
 
     mod railway_model_mapper_tests {
         use super::*;
-        use crate::catalog::domain::livery::LiveryId;
         use crate::catalog::domain::manufacturer::ManufacturerId;
-        use crate::catalog::domain::prototype::PrototypeId;
         use crate::catalog::domain::railway_company::RailwayCompanyId;
         use crate::catalog::domain::railway_model::{
-            AvailabilityStatus, Category, DeliveryDate, PassengerCarType, PowerMethod, ProductCode,
-            RailwayModelId, RollingStockCategory, RollingStockId, ServiceLevel,
+            AvailabilityStatus, Category, DeliveryDate, PowerMethod, ProductCode, RailwayModelId,
+            RollingStockId,
         };
         use crate::catalog::domain::scale::Scale;
+        use crate::prototypes::domain::classification::{
+            PassengerCarType, RollingStockCategory, ServiceLevel,
+        };
+        use crate::prototypes::domain::livery::LiveryId;
+        use crate::prototypes::domain::prototype::PrototypeId;
         use chrono::DateTime;
         use pretty_assertions::assert_eq;
 

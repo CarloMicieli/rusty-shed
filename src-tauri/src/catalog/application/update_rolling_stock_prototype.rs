@@ -1,13 +1,12 @@
-use crate::catalog::application::resolve_rolling_stock::{
-    load_prototype, own_nickname, parse_type,
-};
-use crate::catalog::domain::livery::{LiveryId, LiveryUowExt};
-use crate::catalog::domain::prototype::{PrototypeId, PrototypeUowExt};
+use crate::catalog::application::resolve_rolling_stock::{load_prototype, own_nickname};
 use crate::catalog::domain::railway_model::{
-    RailwayModelId, RailwayModelUowExt, RollingStockId, RollingStockOverrides, ServiceLevel,
+    RailwayModelId, RailwayModelUowExt, RollingStockId, RollingStockOverrides,
 };
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::classification::{ServiceLevel, parse_type};
+use crate::prototypes::domain::livery::{LiveryId, LiveryUowExt};
+use crate::prototypes::domain::prototype::{PrototypeId, PrototypeUowExt};
 
 /// Input for [`UpdateRollingStockPrototype::execute`].
 #[derive(Debug, Clone)]

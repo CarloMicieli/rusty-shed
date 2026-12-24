@@ -1,7 +1,9 @@
-use crate::catalog::domain::prototype::{Prototype, PrototypeId, PrototypeTexts};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockType, ServiceLevel};
 use crate::core::domain::Language;
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
+use crate::prototypes::domain::prototype::{Prototype, PrototypeId, PrototypeTexts};
 use serde::Serialize;
 
 /// A prototype as shown in the pickers and in the management page.

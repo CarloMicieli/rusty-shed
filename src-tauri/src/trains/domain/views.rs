@@ -1,4 +1,4 @@
-use crate::catalog::domain::prototype::PrototypeView;
+use crate::prototypes::domain::prototype::PrototypeView;
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]

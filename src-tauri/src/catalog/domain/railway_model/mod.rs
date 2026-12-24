@@ -29,20 +29,12 @@ mod rolling_stock;
 mod rolling_stock_details;
 mod rolling_stock_id;
 mod rolling_stock_input;
-mod service_level;
 mod technical_specifications;
 mod total_length;
 
 pub use availability_status::AvailabilityStatus;
 pub use body_shell_type::BodyShellType;
 pub use category::Category;
-pub use category::ElectricMultipleUnitType;
-pub use category::FreightCarType;
-pub use category::LocomotiveType;
-pub use category::PassengerCarType;
-pub use category::RailcarType;
-pub use category::RollingStockCategory;
-pub use category::RollingStockType;
 pub use chassis_type::ChassisType;
 pub use control::Control;
 pub use coupler_repository::{CouplerRepository, CouplerUowExt};
@@ -80,7 +72,6 @@ pub use rolling_stock_id::RollingStockId;
 pub use rolling_stock_input::{
     LiverySelection, PrototypeDescription, PrototypeSelection, RollingStockInput,
 };
-pub use service_level::ServiceLevel;
 pub use technical_specifications::{TechnicalSpecifications, TechnicalSpecificationsBuilder};
 
 #[cfg(test)]

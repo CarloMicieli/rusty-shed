@@ -1,4 +1,4 @@
-//! Catalog domain: the liveries of each railway company.
+//! Prototypes domain: the liveries of each railway company.
 #[allow(clippy::module_inception)]
 mod livery;
 mod livery_id;

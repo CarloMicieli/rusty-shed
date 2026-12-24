@@ -413,9 +413,10 @@ pub async fn remove_wishlist_price(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
+    use crate::catalog::domain::railway_model::RollingStockInput;
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use crate::core::domain::{Language, LocalizedText};
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use anyhow::Result;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;

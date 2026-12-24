@@ -1,4 +1,4 @@
-use crate::catalog::domain::prototype::PrototypeView;
+use crate::prototypes::domain::prototype::PrototypeView;
 use crate::trains::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, TrainFormationRow, TrainFormationSummaryRow,
 };

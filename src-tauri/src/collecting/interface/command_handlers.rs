@@ -667,9 +667,10 @@ pub async fn record_acquisition(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockInput};
+    use crate::catalog::domain::railway_model::RollingStockInput;
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use crate::core::domain::{Language, LocalizedText};
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::search::interface::command_args::GlobalSearchArgs;
     use crate::search::interface::command_handlers::global_search_inner;
     use chrono::NaiveDate;

@@ -1,12 +1,14 @@
-use crate::catalog::domain::livery::{Livery, LiveryId};
-use crate::catalog::domain::prototype::{Prototype, PrototypeId};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     BodyShellType, ChassisType, Control, Coupling, CouplingSocket, DccInterface, FeatureFlag,
-    LengthOverBuffers, Radius, RollingStockCategory, RollingStockId, RollingStockType,
-    ServiceLevel, TechnicalSpecifications,
+    LengthOverBuffers, Radius, RollingStockId, TechnicalSpecifications,
 };
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
+use crate::prototypes::domain::livery::{Livery, LiveryId};
+use crate::prototypes::domain::prototype::{Prototype, PrototypeId};
 
 /// A vehicle of a railway model.
 ///
@@ -269,11 +271,11 @@ impl fake::Dummy<fake::Faker> for RollingStock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{
-        FreightCarType, LocomotiveType, PassengerCarType, RailcarType,
-    };
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::{Language, LocalizedText};
+    use crate::prototypes::domain::classification::{
+        FreightCarType, LocomotiveType, PassengerCarType, RailcarType,
+    };
     use pretty_assertions::assert_eq;
 
     const OPEN_COACH: RollingStockType =

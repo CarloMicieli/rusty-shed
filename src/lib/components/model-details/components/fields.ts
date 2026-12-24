@@ -1,4 +1,4 @@
-import type { LabelledOption } from './constants';
+import type { LabelledOption } from '$lib/features/prototypes/utils/vehicle-options';
 
 /** How a value is changed. Without one it can only be read. */
 export type FieldEdit =

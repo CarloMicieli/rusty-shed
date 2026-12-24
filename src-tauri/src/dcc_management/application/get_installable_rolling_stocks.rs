@@ -34,11 +34,12 @@ impl GetInstallableRollingStocksUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockCategory};
+    use crate::catalog::domain::railway_model::RailwayModelId;
     use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::dcc_management::application::InstallableRollingStockView;
     use crate::dcc_management::application::testing::FakeUow;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use uuid::Uuid;
 
     #[tokio::test]

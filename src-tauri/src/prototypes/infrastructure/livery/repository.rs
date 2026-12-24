@@ -1,11 +1,11 @@
-use crate::catalog::domain::livery::{
-    Livery, LiveryId, LiveryRepository, LiveryUowExt, LiveryView,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::infrastructure::reindex::reindex_models;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::{Language, LocalizedText};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+use crate::prototypes::domain::livery::{
+    Livery, LiveryId, LiveryRepository, LiveryUowExt, LiveryView,
+};
+use crate::prototypes::infrastructure::reindex::reindex_models;
 use sqlx::SqliteConnection;
 
 /// SQLite implementation of the [`LiveryRepository`].

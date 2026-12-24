@@ -8,7 +8,7 @@
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
-  } from '$lib/components/model-details/components/constants';
+  } from '$lib/features/prototypes/utils/vehicle-options';
   import type { RollingStockFormEntry } from '$lib/features/collection/types/AddModelFormTypes';
   import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
   import {

@@ -195,6 +195,25 @@ inventory tabs and dialogs and the purchase history are shared, under
 
 ---
 
+## Prototypes (`src/routes/prototypes/+page.svelte`)
+
+### Hierarchy
+
+- **Prototypes Page**
+  - **Location:** src/routes/prototypes/+page.svelte
+  - **Summary:** Lists the prototypes and the liveries of the railway companies in two tabs, with search and filters by company and category.
+  - **Children:**
+    - **PageHeader**, **SearchableSelect**, **FilterChip**
+    - **LibraryTable**  
+      _Summary:_ The prototypes or the liveries, to edit or delete.
+    - **PrototypeFormDrawer**  
+      _Summary:_ Creates or edits a prototype.
+    - **LiveryFormDrawer**  
+      _Summary:_ Creates or renames a livery.  
+      _(The table and the drawers are under the prototypes feature.)_
+
+---
+
 ## Train Formations (`src/routes/train-formations/+page.svelte`)
 
 ### Hierarchy

@@ -1,6 +1,7 @@
 use crate::catalog::domain::railway_model::{
-    Control, DccInterface, LengthOverBuffers, ServiceLevel, TechnicalSpecifications,
+    Control, DccInterface, LengthOverBuffers, TechnicalSpecifications,
 };
+use crate::prototypes::domain::classification::ServiceLevel;
 use serde::{Deserialize, Serialize};
 
 /// The characteristics of a rolling stock, as the online catalogue describes them.

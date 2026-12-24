@@ -1,7 +1,6 @@
-use crate::catalog::domain::railway_model::{
-    Control, Epoch, ProductCode, RailwayModelId, RollingStockCategory,
-};
+use crate::catalog::domain::railway_model::{Control, Epoch, ProductCode, RailwayModelId};
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
+use crate::prototypes::domain::classification::RollingStockCategory;
 use serde::Serialize;
 
 /// A read-only representation of the depot contents: every vehicle the user has

@@ -84,7 +84,8 @@ impl DepotReader for SqliteDepotReader<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{Control, RollingStockCategory};
+    use crate::catalog::domain::railway_model::Control;
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 

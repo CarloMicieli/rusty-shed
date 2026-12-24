@@ -1,7 +1,8 @@
-use crate::catalog::domain::railway_model::{Category, Control, ProductCode, RollingStockCategory};
+use crate::catalog::domain::railway_model::{Category, Control, ProductCode};
 use crate::core::domain::domain_error::DomainError;
 use crate::depot::application::DepotRollingStockView;
 use crate::depot::infrastructure::entities::DepotRollingStockRow;
+use crate::prototypes::domain::classification::RollingStockCategory;
 use std::str::FromStr;
 
 impl TryFrom<DepotRollingStockRow> for DepotRollingStockView {

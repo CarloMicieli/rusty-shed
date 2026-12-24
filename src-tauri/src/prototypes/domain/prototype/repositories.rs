@@ -1,7 +1,7 @@
-use crate::catalog::domain::prototype::{Prototype, PrototypeId, PrototypeView};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::prototype::{Prototype, PrototypeId, PrototypeView};
 
 /// Persistence of the prototypes and of their translations.
 #[cfg_attr(test, mockall::automock)]

@@ -1,7 +1,7 @@
-use crate::catalog::domain::livery::{Livery, LiveryId, LiveryView};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::livery::{Livery, LiveryId, LiveryView};
 
 /// Persistence of the liveries and of their names.
 #[cfg_attr(test, mockall::automock)]

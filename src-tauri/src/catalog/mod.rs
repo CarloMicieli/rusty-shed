@@ -1,9 +1,12 @@
 //! Catalogue module — manages the railway model catalogue.
 //!
-//! This is the central bounded context for all reference data. It owns the
-//! master definitions of manufacturers, scales, railway companies, prototypes,
-//! and railway models. Other modules (collecting, wishlist, etc.) reference
-//! catalogue entities by ID but never mutate them.
+//! This is the central bounded context for the models on the market. It owns the
+//! master definitions of manufacturers, scales, railway companies, and railway
+//! models. Other modules (collecting, wishlist, etc.) reference catalogue entities
+//! by ID but never mutate them.
+//!
+//! The real vehicles that the models reproduce, and their liveries, belong to
+//! `prototypes`. The rolling stocks refer to them.
 //!
 //! ## Layers
 //! - **domain**: aggregate roots (`RailwayModel`), value objects, and repository traits

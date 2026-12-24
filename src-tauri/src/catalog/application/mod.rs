@@ -11,8 +11,6 @@ mod get_railway_company_by_id;
 mod get_railway_model_by_id;
 mod get_railway_model_translations;
 mod lookup_catalogue_model;
-mod manage_liveries;
-mod manage_prototypes;
 mod merge_manufacturers;
 mod resolve_rolling_stock;
 mod save_railway_model;
@@ -46,10 +44,6 @@ pub use get_railway_model_by_id::GetRailwayModelById;
 pub use get_railway_model_by_id::GetRailwayModelViewById;
 pub use get_railway_model_translations::GetRailwayModelTranslations;
 pub use lookup_catalogue_model::{CatalogueMatch, LookupCatalogueModel, LookupCatalogueModelInput};
-pub use manage_liveries::{CreateLivery, DeleteLivery, GetLiveries, UpdateLivery};
-pub use manage_prototypes::{
-    CreatePrototype, DeletePrototype, GetPrototypes, PrototypeInput, UpdatePrototype,
-};
 pub use merge_manufacturers::MergeManufacturers;
 pub use save_railway_model::{SaveRailwayModel, SaveRailwayModelInput};
 pub use search_railway_models::{SearchRailwayModels, SearchRailwayModelsInput};

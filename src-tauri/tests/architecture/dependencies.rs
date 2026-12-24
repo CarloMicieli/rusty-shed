@@ -33,3 +33,24 @@ fn depot_shares_only_identifiers_with_the_collection() {
         "the depot may use only identifiers of the collection: {forbidden:?}"
     );
 }
+
+// ADR 0013: prototypes and liveries are master data that the rolling stocks of the
+// catalogue refer to. The dependency has one direction: they only know the identifier
+// of the company they belong to.
+#[test]
+fn prototypes_share_only_the_railway_company_id_with_the_catalogue() {
+    let imports = imports_between_features(&production_sources(), "prototypes", "catalog");
+
+    assert!(
+        !imports.is_empty(),
+        "no import was found; update the source traversal before disabling this test"
+    );
+    let forbidden: Vec<_> = imports
+        .iter()
+        .filter(|name| *name != "railway_company::RailwayCompanyId")
+        .collect();
+    assert!(
+        forbidden.is_empty(),
+        "ADR 0013: prototypes may use only `RailwayCompanyId` of the catalogue: {forbidden:?}"
+    );
+}

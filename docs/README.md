@@ -14,6 +14,8 @@ The main desktop routes currently implemented in the application are:
 - **Dashboard** - collection totals, purchase groups, recent activity, and charts.
 - **Collection** - model and rolling-stock catalogue, acquisition, condition,
   purchase details, and sale information.
+- **Prototypes and liveries** - the real vehicles and the liveries of each railway
+  company, which rolling stock and train formations refer to.
 - **Depot** - every vehicle the user has at home, grouped by kind. It only reads
   the data of the collection.
 - **Search** - global search across the collection.
@@ -45,6 +47,9 @@ The application separates catalogue information from ownership:
 - A **Rolling Stock** entry describes a physical or catalogue unit associated
   with a railway model: identification, railway company, category, epoch,
   technical specifications, couplers, and DCC properties.
+- A **Prototype** describes a real vehicle: railway company, class, sub-series,
+  category, type, and service level. A **Livery** belongs to a railway company.
+  Rolling stock refers to them and stores only what differs.
 - A **Collection Item** records ownership and purchase/acquisition information
   for one or more owned rolling-stock units.
 - **Maintenance Cards and Events** associate service history and the next

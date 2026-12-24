@@ -724,17 +724,19 @@ impl RailwayModelUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::livery::LiveryRepository;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::prototype::{PrototypeId, PrototypeRepository};
     use crate::catalog::domain::railway_model::{
         AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, FeatureFlag,
-        LengthOverBuffers, LocalizedField, LocomotiveType, PowerMethod, ProductCode, Radius,
-        RollingStockDccPatch, RollingStockOverrides, RollingStockSpecPatch, RollingStockType,
-        ServiceLevel,
+        LengthOverBuffers, LocalizedField, PowerMethod, ProductCode, Radius, RollingStockDccPatch,
+        RollingStockOverrides, RollingStockSpecPatch,
     };
-    use crate::catalog::infrastructure::livery::SqliteLiveryRepository;
-    use crate::catalog::infrastructure::prototype::SqlitePrototypeRepository;
+    use crate::prototypes::domain::classification::{
+        LocomotiveType, RollingStockType, ServiceLevel,
+    };
+    use crate::prototypes::domain::livery::LiveryRepository;
+    use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository};
+    use crate::prototypes::infrastructure::livery::SqliteLiveryRepository;
+    use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
     use rust_decimal_macros::dec;

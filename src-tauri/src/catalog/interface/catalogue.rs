@@ -4,16 +4,17 @@ use crate::catalog::application::{
 use crate::catalog::domain::catalogue::{
     CatalogueLookupError, CatalogueModel, CatalogueRollingStock,
 };
-use crate::catalog::domain::livery::LiveryView;
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::PrototypeView;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
-    AvailabilityStatus, Category, PowerMethod, RollingStockCategory, RollingStockDetails,
+    AvailabilityStatus, Category, PowerMethod, RollingStockDetails,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::catalog::infrastructure::catalogue::HttpCatalogueSource;
 use crate::core::domain::{Language, LocalizedText};
+use crate::prototypes::domain::classification::RollingStockCategory;
+use crate::prototypes::domain::livery::LiveryView;
+use crate::prototypes::domain::prototype::PrototypeView;
 use crate::settings::application::get_settings::get_settings;
 use crate::settings::infrastructure::TauriSettingsAdapter;
 use crate::state::AppState;

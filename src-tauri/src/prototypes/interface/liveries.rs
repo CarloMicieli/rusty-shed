@@ -1,8 +1,8 @@
-use crate::catalog::application::{CreateLivery, DeleteLivery, GetLiveries, UpdateLivery};
-use crate::catalog::domain::livery::{LiveryId, LiveryUowExt, LiveryView};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::{Language, LocalizedText};
 use crate::core::infrastructure::error::CommandError;
+use crate::prototypes::application::{CreateLivery, DeleteLivery, GetLiveries, UpdateLivery};
+use crate::prototypes::domain::livery::{LiveryId, LiveryUowExt, LiveryView};
 use crate::state::AppState;
 use tracing::info;
 
