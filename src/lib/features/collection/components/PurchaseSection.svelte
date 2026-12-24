@@ -44,29 +44,29 @@
 
   // Purchase conditions
   const purchaseConditionOptions = [
-    { value: 'NEW', label: 'New' },
-    { value: 'PRE_OWNED', label: 'Pre-owned' }
+    { value: 'NEW', label: m.collection_item_purchase_condition_new() },
+    { value: 'PRE_OWNED', label: m.collection_item_purchase_condition_pre_owned() }
   ];
 
   // Model conditions
   const modelConditionOptions = [
-    { value: 'MINT', label: 'Mint' },
-    { value: 'NEAR_MINT', label: 'Near Mint' },
-    { value: 'EXCELLENT', label: 'Excellent' },
-    { value: 'VERY_GOOD', label: 'Very Good' },
-    { value: 'GOOD', label: 'Good' },
-    { value: 'FAIR', label: 'Fair' },
-    { value: 'POOR', label: 'Poor' },
-    { value: 'FOR_PARTS', label: 'For Parts' }
+    { value: 'MINT', label: m.collection_item_condition_mint() },
+    { value: 'NEAR_MINT', label: m.collection_item_condition_near_mint() },
+    { value: 'EXCELLENT', label: m.collection_item_condition_excellent() },
+    { value: 'VERY_GOOD', label: m.collection_item_condition_very_good() },
+    { value: 'GOOD', label: m.collection_item_condition_good() },
+    { value: 'FAIR', label: m.collection_item_condition_fair() },
+    { value: 'POOR', label: m.collection_item_condition_poor() },
+    { value: 'FOR_PARTS', label: m.collection_item_condition_for_parts() }
   ];
 
   // Box conditions
   const boxConditionOptions = [
-    { value: 'ORIGINAL_MINT', label: 'Original - Mint' },
-    { value: 'ORIGINAL_GOOD', label: 'Original - Good' },
-    { value: 'ORIGINAL_WORN', label: 'Original - Worn' },
-    { value: 'REPLACEMENT_BOX', label: 'Replacement Box' },
-    { value: 'NO_BOX', label: 'No Box' }
+    { value: 'ORIGINAL_MINT', label: m.purchase_dialog_box_condition_original_mint() },
+    { value: 'ORIGINAL_GOOD', label: m.purchase_dialog_box_condition_original_good() },
+    { value: 'ORIGINAL_WORN', label: m.purchase_dialog_box_condition_original_worn() },
+    { value: 'REPLACEMENT_BOX', label: m.purchase_dialog_box_condition_replacement_box() },
+    { value: 'NO_BOX', label: m.purchase_dialog_box_condition_no_box() }
   ];
 </script>
 
@@ -111,7 +111,7 @@
         <!-- Seller -->
         <FormSelect
           id="seller"
-          label="{m.add_model_seller()} (optional)"
+          label="{m.add_model_seller()} {m.add_model_optional()}"
           options={sellerOptions}
           bind:value={purchase.sellerId}
           placeholder="-- {m.add_model_seller()} --"
@@ -167,7 +167,7 @@
             {purchase.purchaseType === 'PREORDER'
               ? m.add_model_preorder_date()
               : m.add_model_purchase_date()}
-            <span class="ml-1 opacity-50">(optional)</span>
+            <span class="ml-1 opacity-50">{m.add_model_optional()}</span>
           </label>
           <DatePickerInput id="purchase-date" bind:value={purchase.purchaseDate} />
         </div>
@@ -187,10 +187,10 @@
                 <span class="text-[10px] text-muted-foreground uppercase"
                   >{m.add_model_price()}</span
                 >
-                <span class="ml-1 text-muted-foreground/50">(optional)</span>
+                <span class="ml-1 text-muted-foreground/50">{m.add_model_optional()}</span>
               {:else}
                 <span class="text-sm text-muted-foreground">{m.add_model_price()}</span>
-                <span class="ml-1 text-xs text-muted-foreground/60">(optional)</span>
+                <span class="ml-1 text-xs text-muted-foreground/60">{m.add_model_optional()}</span>
               {/if}
             </label>
             <CurrencyInput
@@ -277,7 +277,7 @@
             class="mb-1 block text-xs tracking-wider text-muted-foreground uppercase"
           >
             {m.add_model_expected_date()}
-            <span class="ml-1 opacity-50">(optional)</span>
+            <span class="ml-1 opacity-50">{m.add_model_optional()}</span>
           </label>
           <DatePickerInput id="expected-date" bind:value={purchase.expectedDate} />
         </div>
@@ -287,7 +287,7 @@
         <!-- Purchase Condition -->
         <FormSelect
           id="purchase-condition"
-          label="{m.add_model_purchase_condition()} (optional)"
+          label="{m.add_model_purchase_condition()} {m.add_model_optional()}"
           options={purchaseConditionOptions}
           bind:value={purchase.purchaseCondition}
           placeholder={m.form_new_model_select_placeholder()}
@@ -296,7 +296,7 @@
         <!-- Model Condition -->
         <FormSelect
           id="model-condition"
-          label="{m.add_model_model_condition()} (optional)"
+          label="{m.add_model_model_condition()} {m.add_model_optional()}"
           options={modelConditionOptions}
           bind:value={purchase.modelCondition}
           placeholder={m.form_new_model_select_placeholder()}
@@ -305,7 +305,7 @@
         <!-- Box Condition -->
         <FormSelect
           id="box-condition"
-          label="{m.add_model_box_condition()} (optional)"
+          label="{m.add_model_box_condition()} {m.add_model_optional()}"
           options={boxConditionOptions}
           bind:value={purchase.boxCondition}
           placeholder={m.form_new_model_select_placeholder()}
@@ -317,10 +317,10 @@
         <label for="notes" class="mb-1 block">
           {#if dark}
             <span class="text-[10px] text-muted-foreground uppercase">{m.add_model_notes()}</span>
-            <span class="ml-1 text-muted-foreground/50">(optional)</span>
+            <span class="ml-1 text-muted-foreground/50">{m.add_model_optional()}</span>
           {:else}
             <span class="text-sm text-muted-foreground">{m.add_model_notes()}</span>
-            <span class="ml-1 text-xs text-muted-foreground/60">(optional)</span>
+            <span class="ml-1 text-xs text-muted-foreground/60">{m.add_model_optional()}</span>
           {/if}
         </label>
         {#if dark}

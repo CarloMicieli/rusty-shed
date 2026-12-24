@@ -4,6 +4,7 @@
   import Check from '@lucide/svelte/icons/check';
   import type { Component, Snippet } from 'svelte';
   import * as Popover from '$lib/components/ui/popover';
+  import * as m from '$lib/paraglide/messages.js';
 
   export interface SelectOption {
     value: string;
@@ -40,7 +41,7 @@
   let {
     options = [],
     value = $bindable(''),
-    placeholder = 'Select…',
+    placeholder = m.form_new_model_select_placeholder(),
     emptyOption,
     disabled = false,
     id,
@@ -139,7 +140,7 @@
         bind:this={searchInputEl}
         type="text"
         bind:value={filter}
-        placeholder="Search…"
+        placeholder={m.searchable_select_search_placeholder()}
         class="h-8 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
         onkeydown={(e) => {
           if (e.key === 'Escape') {
@@ -152,7 +153,7 @@
     <!-- Options list -->
     <div class="max-h-48 space-y-px overflow-y-auto">
       {#if filtered.length === 0}
-        <p class="py-3 text-center text-xs text-zinc-600">No results</p>
+        <p class="py-3 text-center text-xs text-zinc-600">{m.app_search_no_results()}</p>
       {:else}
         {#each filtered as opt (opt.value)}
           <button

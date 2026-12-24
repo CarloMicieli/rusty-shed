@@ -13,6 +13,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   purchase_dialog_date_label: () => 'Purchase Date',
   purchase_dialog_seller_label: () => 'Seller',
   purchase_dialog_seller_placeholder: () => 'Select a seller…',
+  placeholder_date: () => 'Select date',
   purchase_dialog_purchase_condition_label: () => 'Purchase Condition',
   purchase_dialog_purchase_condition_placeholder: () => 'Select condition…',
   purchase_dialog_purchase_condition_new: () => 'New',
