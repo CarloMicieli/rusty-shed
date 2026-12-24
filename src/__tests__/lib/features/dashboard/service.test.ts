@@ -12,6 +12,7 @@ vi.mock('$lib/toaster', () => ({
 
 import { createDashboardState } from '$lib/features/dashboard/DashboardState.svelte';
 import { invoke } from '@tauri-apps/api/core';
+import { toaster } from '$lib/toaster';
 import { overwriteGetLocale } from '$lib/paraglide/runtime.js';
 
 const mockInvoke = vi.mocked(invoke);
@@ -106,5 +107,49 @@ describe('DashboardState', () => {
 
     expect(dashboardService.data).toEqual(mockData);
     expect(dashboardService.hasMaintenance).toBe(true);
+  });
+
+  const summary = (collectionItems: number) => ({ totals: { collectionItems }, recentItems: [] });
+
+  it('keeps an error, and what was shown before, when loading fails', async () => {
+    tauriMock.mockCommand('get_dashboard_summary', summary(2));
+    await dashboardService.load();
+    tauriMock.mockCommandError('get_dashboard_summary', {
+      DatabaseError: { message: 'locked', error_id: 'e1' }
+    });
+    await dashboardService.load();
+
+    expect(dashboardService.error).toBe('dashboard_load_failed');
+    expect(dashboardService.isLoading).toBe(false);
+    expect(dashboardService.data).toEqual(summary(2));
+    expect(toaster.error).toHaveBeenCalledWith(expect.objectContaining({ title: 'locked' }));
+  });
+
+  it('does not load twice at the same time', async () => {
+    tauriMock.mockCommand('get_dashboard_summary', summary(2));
+    await Promise.all([dashboardService.load(), dashboardService.load()]);
+    expect(mockInvoke).toHaveBeenCalledOnce();
+  });
+
+  it('clears what was shown while retrying', async () => {
+    tauriMock.mockCommand('get_dashboard_summary', summary(2));
+    tauriMock.mockCommand('get_budget_dashboard', null);
+    await dashboardService.load();
+
+    tauriMock.mockCommand('get_dashboard_summary', summary(9));
+    const retry = dashboardService.retry();
+    expect(dashboardService.data).toBeNull();
+    await retry;
+    expect(dashboardService.data).toEqual(summary(9));
+  });
+
+  it('keeps the due services it had when they cannot be read again', async () => {
+    tauriMock.mockCommand('get_maintenance_dashboard', [{ id: 'card-1' }]);
+    await dashboardService.loadDueMaintenance();
+    tauriMock.mockCommandError('get_maintenance_dashboard', { Unknown: 'boom' });
+    await dashboardService.loadDueMaintenance();
+
+    expect(dashboardService.dueMaintenanceFailed).toBe(true);
+    expect(dashboardService.dueMaintenance).toEqual([{ id: 'card-1' }]);
   });
 });
