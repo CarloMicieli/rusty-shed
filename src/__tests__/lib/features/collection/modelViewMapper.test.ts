@@ -3,7 +3,6 @@ import { toRailwayModel } from '$lib/features/collection/utils/modelViewMapper';
 import type {
   RailwayModelView,
   CollectionItemView,
-  RailwayModelImageResponse,
   RollingStockView,
   RollingStockView_Serialize,
   OwnedRollingStockView
@@ -221,28 +220,18 @@ describe('toRailwayModel', () => {
   });
 
   describe('image path mapping', () => {
-    it('sets image_path to null when no imageResponse is provided', () => {
+    it('sets image_path to null when no path is provided', () => {
       const result = toRailwayModel(makeModelView());
       expect(result.image_path).toBeNull();
     });
 
-    it('sets image_path to null when imageResponse.imagePath is null', () => {
-      const imageResponse: RailwayModelImageResponse = {
-        imagePath: null,
-        placeholderHtml: '<div>placeholder</div>',
-        hasImage: false
-      };
-      const result = toRailwayModel(makeModelView(), null, imageResponse);
+    it('sets image_path to null when the path is null', () => {
+      const result = toRailwayModel(makeModelView(), null, null);
       expect(result.image_path).toBeNull();
     });
 
-    it('sets image_path from imageResponse.imagePath when provided', () => {
-      const imageResponse: RailwayModelImageResponse = {
-        imagePath: '/path/to/image.jpg',
-        placeholderHtml: null,
-        hasImage: true
-      };
-      const result = toRailwayModel(makeModelView(), null, imageResponse);
+    it('sets image_path from the path when provided', () => {
+      const result = toRailwayModel(makeModelView(), null, '/path/to/image.jpg');
       expect(result.image_path).toBe('/path/to/image.jpg');
     });
   });

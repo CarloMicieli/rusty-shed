@@ -94,7 +94,7 @@ pub async fn execute_export_inner(
     info!("execute_export: destination={}", destination_path);
 
     let archive_path = std::path::Path::new(&destination_path);
-    let media_dir = state.models_dir();
+    let media_dir = state.media_root();
 
     // Export all entity types (DCC excluded in MVP — uses different schema)
     let selection = ExportEntitySelection {

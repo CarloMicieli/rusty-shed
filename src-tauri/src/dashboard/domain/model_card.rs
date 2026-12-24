@@ -1,4 +1,4 @@
-use crate::catalog::domain::railway_model::{Category, PowerMethod};
+use crate::catalog::domain::railway_model::{Category, PowerMethod, RailwayModelId};
 use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::PurchaseCondition;
 use crate::core::domain::MonetaryAmount;
@@ -11,7 +11,11 @@ pub struct ModelCard {
     /// Unique collection item identifier (format: "trn:collection-item:{uuid}")
     pub id: CollectionItemId,
 
-    /// Path to thumbnail image (relative to data directory)
+    /// The model shown, to find its image
+    #[serde(skip)]
+    pub railway_model_id: RailwayModelId,
+
+    /// Absolute path of the image of the model; the repository leaves it empty
     pub thumbnail_path: Option<String>,
 
     /// Manufacturer name (e.g., "Roco", "Fleischmann")

@@ -18,8 +18,8 @@ use crate::accessories::railway_tracks::interface::command_args::{
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
-use crate::media::domain::ProductImageOwner;
-use crate::media::interface::product_image_handlers::discard_product_image;
+use crate::media::domain::ImageKind;
+use crate::media::interface::command_handlers::discard_product_image;
 use crate::state::AppState;
 use std::convert::TryInto;
 use tracing::info;
@@ -333,11 +333,11 @@ pub async fn delete_railway_track_product_inner(
 
     let input: DeleteTrackProductInput = input.into();
 
-    let image_owner = ProductImageOwner::Track(input.track_id.clone());
+    let image = ImageKind::Track(input.track_id.clone());
     DeleteTrackProductUseCase::execute(&mut unit_of_work, input).await?;
 
     unit_of_work.commit().await?;
-    discard_product_image(state, &image_owner).await;
+    discard_product_image(state, &image).await;
 
     Ok(())
 }

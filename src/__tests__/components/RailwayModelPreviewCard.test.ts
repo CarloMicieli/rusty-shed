@@ -31,14 +31,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 
 vi.mock('$lib/bindings', () => ({
   commands: {
-    getRailwayModelImage: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: {
-        hasImage: false,
-        imagePath: null,
-        placeholderHtml: null
-      }
-    })
+    getImage: vi.fn().mockResolvedValue(null)
   }
 }));
 

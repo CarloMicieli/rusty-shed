@@ -53,7 +53,6 @@ use crate::depot::interface::command_handlers as depot_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
-use crate::media::interface::product_image_handlers;
 use crate::prototypes::interface::liveries as liveries_command_handlers;
 use crate::prototypes::interface::prototypes as prototypes_command_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
@@ -327,14 +326,10 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             cloud_backup_command_handlers::cloud_backup_list_backups,
             cloud_backup_command_handlers::cloud_backup_restore,
             cloud_backup_command_handlers::cloud_backup_get_sync_status,
-            media_command_handlers::get_railway_model_image,
-            media_command_handlers::upload_model_image,
-            media_command_handlers::upload_model_image_bytes,
-            media_command_handlers::delete_model_image,
-            media_command_handlers::get_image_path,
-            product_image_handlers::get_product_image,
-            product_image_handlers::upload_product_image_bytes,
-            product_image_handlers::delete_product_image,
+            media_command_handlers::get_image,
+            media_command_handlers::upload_image_from_path,
+            media_command_handlers::upload_image_bytes,
+            media_command_handlers::delete_image,
             initialize_settings,
             get_settings,
             update_settings,
@@ -417,18 +412,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .map_err(|e| anyhow::anyhow!(e))
             })?;
 
-            // Ensure the models directory exists under AppLocalData
-            let models_dir = app.path().resolve("models", BaseDirectory::AppLocalData)?;
-
-            if let Err(e) = fs::create_dir_all(&models_dir) {
-                return Err(anyhow::anyhow!(format!(
-                    "failed to create models directory {}: {e}",
-                    models_dir.display()
-                ))
-                .into());
-            }
-
-            tracing::info!(models_dir = %models_dir.display(), "models directory resolved");
+            // The folders of the images are created below
+            let media_root = app.path().app_local_data_dir()?;
+            tracing::info!(media_root = %media_root.display(), "media folder resolved");
 
             let db_path = app
                 .handle()
@@ -442,7 +428,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .map_err(|e| anyhow::anyhow!("Failed to resolve log dir: {e}"))?;
 
             // Initial management of state
-            app.manage(AppState::new(pool.clone(), models_dir, db_path, log_dir));
+            let state = AppState::new(pool.clone(), media_root, db_path, log_dir);
+            tauri::async_runtime::block_on(state.prepare_image_storage())?;
+            app.manage(state);
 
             start_connectivity_monitor(app.handle().clone());
 

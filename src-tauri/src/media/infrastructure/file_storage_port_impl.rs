@@ -1,455 +1,353 @@
-use crate::media::application::MediaStoragePort;
-use crate::media::domain::image_validation::{
-    ImageFormat, ImageValidator, ModelImagePath, StorageError, ValidationError,
+use super::image_layout::{ImageFolder, file_name};
+use crate::media::application::{ImageSource, MediaStoragePort};
+use crate::media::domain::{
+    ImageFormat, ImageKind, ImageValidator, MAX_FILE_SIZE_BYTES, StorageError,
 };
-use std::path::Path;
-use tokio::fs;
+use std::fs::File;
+use std::io::{BufReader, ErrorKind, Read, Seek, Write};
+use std::path::{Path, PathBuf};
+use tempfile::NamedTempFile;
 
-/// Concrete implementation of `MediaStoragePort` using the filesystem.
+/// Stores images as files, in one folder for each kind.
 ///
-/// This adapter bridges the gap between the application layer's abstract `MediaStoragePort`
-/// and the infrastructure layer's concrete `FileStorage` implementation, as defined in
-/// ADR 0004 (Layered Architecture).
-///
-/// # Design Pattern
-///
-/// This is an "Adapter" in the Ports & Adapters pattern. It wraps the low-level
-/// `FileStorage` operations and exposes them through the domain-focused `MediaStoragePort` interface.
+/// The file system is only used on blocking threads or through `tokio::fs`.
 pub struct FileStoragePortImpl {
-    storage_dir: std::path::PathBuf,
+    media_root: PathBuf,
 }
 
 impl FileStoragePortImpl {
-    /// Create a new file storage adapter.
-    ///
-    /// # Arguments
-    ///
-    /// * `storage_dir` - Directory where images will be stored
-    ///
-    /// # Returns
-    ///
-    /// Returns a new instance or a `StorageError` if the directory cannot be initialized.
-    ///
-    /// # Errors
-    ///
-    /// - `StorageError::DirectoryCreation` - Directory cannot be created or is not writable
-    pub fn new(storage_dir: std::path::PathBuf) -> Result<Self, StorageError> {
-        // Ensure directory exists
-        std::fs::create_dir_all(&storage_dir).map_err(|e| {
-            StorageError::DirectoryCreation(format!("{}: {}", storage_dir.display(), e))
-        })?;
-
-        // Check writability by attempting to create a temporary file
-        let test_file = storage_dir.join(".write_test");
-        std::fs::write(&test_file, b"test").map_err(|e| {
-            StorageError::DirectoryCreation(format!("Directory not writable: {}", e))
-        })?;
-        std::fs::remove_file(&test_file).ok(); // Clean up test file
-
-        Ok(Self { storage_dir })
+    /// `media_root` is the folder that contains the folders of the images.
+    pub fn new(media_root: PathBuf) -> Self {
+        Self { media_root }
     }
 
-    /// Get the storage directory path.
-    fn storage_dir(&self) -> &Path {
-        &self.storage_dir
-    }
-
-    /// Find an existing image file for a model, checking supported formats in order.
-    ///
-    /// Returns the path to the first found image file, or FileNotFound error.
-    async fn find_existing_image(&self, model_id: &str) -> Result<ModelImagePath, StorageError> {
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP] {
-            let path = ModelImagePath::new(self.storage_dir(), model_id, format);
-            if path.exists() {
-                return Ok(path);
-            }
-        }
-        Err(StorageError::FileNotFound(format!(
-            "No image found for model {}",
-            model_id
-        )))
-    }
-
-    /// Delete all known image formats for a model (idempotent).
-    ///
-    /// Attempts to delete JPEG, PNG, and WebP formats. Missing files are silently ignored.
-    async fn clear_all_formats(&self, model_id: &str) -> Result<(), StorageError> {
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP] {
-            let path = ModelImagePath::new(self.storage_dir(), model_id, format);
-            if path.exists() {
-                fs::remove_file(path.full_path()).await.map_err(|e| {
-                    StorageError::DeleteFailed(format!(
-                        "Failed to delete {}: {}",
-                        path.full_path().display(),
-                        e
-                    ))
-                })?;
-            }
+    /// Creates the folders of the images, once at startup.
+    pub async fn prepare(&self) -> Result<(), StorageError> {
+        for folder in ImageFolder::ALL {
+            let path = folder.path(&self.media_root);
+            tokio::fs::create_dir_all(&path)
+                .await
+                .map_err(|e| directory_error(&path, &e))?;
         }
         Ok(())
     }
+}
 
-    /// Convert a ValidationError to a StorageError.
-    fn validation_error_to_storage_error(err: ValidationError) -> StorageError {
-        match err {
-            ValidationError::FileNotFound => {
-                StorageError::FileNotFound("Source file not found".to_string())
+fn directory_error(path: &Path, error: &std::io::Error) -> StorageError {
+    StorageError::DirectoryCreation(format!("{}: {error}", path.display()))
+}
+
+fn write_error(error: impl std::fmt::Display) -> StorageError {
+    StorageError::WriteFailed(error.to_string())
+}
+
+/// Copies the new image to `target`, without reading more than the size allowed.
+fn copy_source(source: ImageSource, target: &mut File) -> Result<(), StorageError> {
+    match source {
+        ImageSource::Bytes(bytes) => {
+            ImageValidator::validate_size(bytes.len() as u64)?;
+            target.write_all(&bytes).map_err(write_error)
+        }
+        ImageSource::Path(path) => {
+            let read_error = |e: std::io::Error| match e.kind() {
+                ErrorKind::NotFound => StorageError::FileNotFound(path.display().to_string()),
+                _ => StorageError::ReadFailed(format!("{}: {e}", path.display())),
+            };
+            let metadata = std::fs::metadata(&path).map_err(read_error)?;
+            if !metadata.is_file() {
+                return Err(StorageError::FileNotFound(path.display().to_string()));
             }
-            ValidationError::FileTooLarge { .. } => {
-                StorageError::ValidationFailed(format!("Image validation failed: {}", err))
-            }
-            ValidationError::UnsupportedFormat { .. } => {
-                StorageError::ValidationFailed(format!("Image validation failed: {}", err))
-            }
-            ValidationError::IoError(msg) => StorageError::ReadFailed(msg),
-            ValidationError::CorruptedImage => {
-                StorageError::ValidationFailed("Image appears corrupted".to_string())
-            }
-            ValidationError::InvalidDimensions { .. } => {
-                StorageError::ValidationFailed(format!("Image validation failed: {}", err))
-            }
+            ImageValidator::validate_size(metadata.len())?;
+            let file = File::open(&path).map_err(read_error)?;
+            let copied = std::io::copy(&mut file.take(MAX_FILE_SIZE_BYTES + 1), target)
+                .map_err(write_error)?;
+            Ok(ImageValidator::validate_size(copied)?)
         }
     }
+}
 
-    /// Validate a filesystem path for security.
-    ///
-    /// Ensures the path contains only normal components (no ".." or ".").
-    fn sanitize_path(path: &Path) -> Result<(), crate::media::domain::ImageError> {
-        use crate::media::domain::ImageError;
-        use std::path::Component;
+/// Puts a new image in place, and only then removes the previous one.
+fn store_blocking(
+    folder: &Path,
+    id: &str,
+    candidates: &[PathBuf],
+    source: ImageSource,
+) -> Result<ImageFormat, StorageError> {
+    std::fs::create_dir_all(folder).map_err(|e| directory_error(folder, &e))?;
+    // In the same folder, as a file cannot be renamed across file systems
+    let mut new_file = NamedTempFile::new_in(folder).map_err(write_error)?;
+    copy_source(source, new_file.as_file_mut())?;
 
-        for component in path.components() {
-            match component {
-                Component::Normal(_) | Component::RootDir | Component::Prefix(_) => {}
-                Component::ParentDir => {
-                    return Err(ImageError::InvalidPath(
-                        "Path contains parent directory reference (..)".to_string(),
-                    ));
-                }
-                Component::CurDir => {
-                    return Err(ImageError::InvalidPath(
-                        "Path contains current directory reference (.)".to_string(),
-                    ));
-                }
-            }
-        }
+    let content = new_file.as_file_mut();
+    content.rewind().map_err(write_error)?;
+    let format = ImageValidator::validate_content(BufReader::new(content))?;
 
-        Ok(())
+    let target = folder.join(file_name(id, format.extension()));
+    new_file.persist(&target).map_err(write_error)?;
+    for previous in candidates.iter().filter(|path| **path != target) {
+        remove_result(previous, std::fs::remove_file(previous))?;
+    }
+    Ok(format)
+}
+
+/// A file that is not there does not have to be removed.
+fn remove_result(path: &Path, result: std::io::Result<()>) -> Result<(), StorageError> {
+    match result {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(StorageError::DeleteFailed(format!(
+            "{}: {e}",
+            path.display()
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// Resolves links; `None` when there is nothing at the path.
+async fn canonicalize(path: &Path) -> Result<Option<PathBuf>, StorageError> {
+    match tokio::fs::canonicalize(path).await {
+        Ok(path) => Ok(Some(path)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(StorageError::ReadFailed(format!("{}: {e}", path.display()))),
     }
 }
 
 #[async_trait::async_trait]
 impl MediaStoragePort for FileStoragePortImpl {
-    async fn store_image_from_path(
+    async fn store(
         &self,
-        model_id: &str,
-        source_path: &Path,
+        image: &ImageKind,
+        source: ImageSource,
     ) -> Result<ImageFormat, StorageError> {
-        // Validate the source image
-        let format = ImageValidator::validate(source_path)
-            .map_err(Self::validation_error_to_storage_error)?;
-
-        // Clear existing images for this model
-        self.clear_all_formats(model_id).await?;
-
-        // Determine destination path and copy
-        let dest_path = ModelImagePath::new(self.storage_dir(), model_id, format);
-        tracing::debug!("Storing image at {}", dest_path.full_path().display());
-        fs::copy(source_path, dest_path.full_path())
+        let id = image.storage_id()?.to_string();
+        let folder = ImageFolder::from(image);
+        let candidates = folder.candidates(&self.media_root, &id);
+        let folder = folder.path(&self.media_root);
+        tokio::task::spawn_blocking(move || store_blocking(&folder, &id, &candidates, source))
             .await
-            .map_err(|e| {
-                StorageError::CopyFailed(format!(
-                    "Failed to copy from {} to {}: {}",
-                    source_path.display(),
-                    dest_path.full_path().display(),
-                    e
-                ))
-            })?;
-
-        Ok(format)
+            .map_err(write_error)?
     }
 
-    async fn store_image_from_bytes(
-        &self,
-        model_id: &str,
-        file_name: &str,
-        data: Vec<u8>,
-    ) -> Result<ImageFormat, StorageError> {
-        // Validate a temporary file first. It lives next to the final one, as a
-        // file cannot be renamed across file systems.
-        let temp_file = tempfile::NamedTempFile::new_in(self.storage_dir()).map_err(|e| {
-            StorageError::WriteFailed(format!("Failed to create temporary file: {}", e))
-        })?;
-        let temp_path = temp_file.path().to_path_buf();
-
-        tokio::fs::write(&temp_path, &data).await.map_err(|e| {
-            StorageError::WriteFailed(format!("Failed to write temporary file: {}", e))
-        })?;
-
-        // Validate the temporary file; use original filename for format detection
-        let format = ImageValidator::validate(&temp_path)
-            .or_else(|_| {
-                // If validation fails, try detecting from the original filename
-                ImageValidator::validate_format(&temp_path)
-            })
-            .map_err(|e| {
-                tracing::warn!("Image validation failed for {}: {}", file_name, e);
-                Self::validation_error_to_storage_error(e)
-            })?;
-
-        // Clear existing images and move from temp to final location
-        self.clear_all_formats(model_id).await?;
-        let dest_path = ModelImagePath::new(self.storage_dir(), model_id, format);
-
-        tracing::debug!("Storing image at {}", dest_path.full_path().display());
-        fs::rename(&temp_path, dest_path.full_path())
-            .await
-            .map_err(|e| {
-                StorageError::WriteFailed(format!(
-                    "Failed to move temporary file to {}: {}",
-                    dest_path.full_path().display(),
-                    e
-                ))
-            })?;
-
-        Ok(format)
-    }
-
-    async fn retrieve_image(&self, model_id: &str) -> Result<Vec<u8>, StorageError> {
-        let path = self.find_existing_image(model_id).await?;
-        tracing::debug!("Reading image from {}", path.full_path().display());
-        fs::read(path.full_path()).await.map_err(|e| {
-            StorageError::ReadFailed(format!(
-                "Failed to read {}: {}",
-                path.full_path().display(),
-                e
-            ))
-        })
-    }
-
-    async fn delete_image(&self, model_id: &str) -> Result<(), StorageError> {
-        // This is idempotent: no error if image doesn't exist
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP] {
-            let path = ModelImagePath::new(self.storage_dir(), model_id, format);
-            if path.exists() {
-                tracing::debug!("Deleting image: {}", path.full_path().display());
-                fs::remove_file(path.full_path()).await.map_err(|e| {
-                    StorageError::DeleteFailed(format!(
-                        "Failed to delete {}: {}",
-                        path.full_path().display(),
-                        e
-                    ))
-                })?;
+    async fn find(&self, image: &ImageKind) -> Result<Option<PathBuf>, StorageError> {
+        let id = image.storage_id()?;
+        let folder = ImageFolder::from(image);
+        let Some(base) = canonicalize(&folder.path(&self.media_root)).await? else {
+            return Ok(None);
+        };
+        for candidate in folder.candidates(&self.media_root, id) {
+            let Some(path) = canonicalize(&candidate).await? else {
+                continue;
+            };
+            if !path.starts_with(&base) {
+                return Err(StorageError::OutsideStorage(
+                    candidate.display().to_string(),
+                ));
             }
+            if tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
+    async fn delete(&self, image: &ImageKind) -> Result<(), StorageError> {
+        let id = image.storage_id()?;
+        for path in ImageFolder::from(image).candidates(&self.media_root, id) {
+            // Removes a link, not the file it leads to
+            remove_result(&path, tokio::fs::remove_file(&path).await)?;
         }
         Ok(())
-    }
-
-    async fn find_image(
-        &self,
-        model_id: &str,
-        models_dir: &Path,
-    ) -> Result<std::path::PathBuf, crate::media::domain::ImageError> {
-        use crate::media::domain::ImageError;
-
-        let filename_base = model_id.replace(':', "_");
-        const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
-
-        // Try each supported extension
-        for ext in EXTENSIONS {
-            let filename = format!("{}.{}", filename_base, ext);
-            let path = models_dir.join(&filename);
-
-            // Validate path security
-            Self::sanitize_path(&path)?;
-
-            // Check if file exists
-            match tokio::fs::metadata(&path).await {
-                Ok(metadata) if metadata.is_file() => {
-                    // Found the image, return canonical path
-                    return path
-                        .canonicalize()
-                        .map_err(|e| ImageError::IoError(e.to_string()));
-                }
-                _ => continue, // Try next extension
-            }
-        }
-
-        // No image found with any supported extension
-        Err(ImageError::NotFound(format!(
-            "No image found for model {} in directory {}",
-            model_id,
-            models_dir.display()
-        )))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::File;
-    use std::io::Write;
+    use crate::media::domain::ValidationError;
+    use crate::media::test_images::{jpeg, png, webp};
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
     use tempfile::TempDir;
 
-    fn create_valid_jpeg(dir: &Path, name: &str) -> std::path::PathBuf {
-        let path = dir.join(name);
-        // Minimal valid JPEG file (Magic bytes + markers)
-        let jpeg_data = vec![
-            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00,
-            0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9,
-        ];
-        let mut file = File::create(&path).unwrap();
-        file.write_all(&jpeg_data).unwrap();
-        path
+    fn kind(kind: &str, id: &str) -> ImageKind {
+        serde_json::from_value(json!({ "kind": kind, "id": id })).expect("image kind")
     }
 
-    fn create_valid_png(dir: &Path, name: &str) -> std::path::PathBuf {
-        let path = dir.join(name);
-        // Minimal valid PNG file (Magic bytes + empty IHDR chunk)
-        let png_data = vec![
-            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
-            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
-            0x00, 0x90, 0x77, 0x53, 0xDE, 0xFF, 0xD9,
-        ];
-        let mut file = File::create(&path).unwrap();
-        file.write_all(&png_data).unwrap();
-        path
+    /// An image of each kind, with its file without extension.
+    fn every_kind() -> [(ImageKind, &'static str); 4] {
+        [
+            (
+                kind("railwayModel", "trn:railway-model:roco:1"),
+                "models/trn_railway-model_roco_1",
+            ),
+            (kind("track", "trn:track:roco:1"), "tracks/trn_track_roco_1"),
+            (
+                kind("accessory", "trn:scenery:faller:1"),
+                "accessories/trn_scenery_faller_1",
+            ),
+            (
+                kind("publication", "trn:publication:steam"),
+                "publications/trn_publication_steam",
+            ),
+        ]
     }
 
-    #[test]
-    fn test_new_creates_storage_dir() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-
-        let storage = FileStoragePortImpl::new(storage_dir.clone());
-        assert!(storage.is_ok());
-        assert!(storage_dir.exists());
+    async fn setup() -> (TempDir, FileStoragePortImpl) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let storage = FileStoragePortImpl::new(dir.path().to_path_buf());
+        storage.prepare().await.expect("prepare");
+        (dir, storage)
     }
 
-    #[test]
-    fn test_new_with_existing_dir() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        std::fs::create_dir_all(&storage_dir).unwrap();
-
-        let storage = FileStoragePortImpl::new(storage_dir);
-        assert!(storage.is_ok());
-    }
-
-    #[tokio::test]
-    async fn test_store_image_from_path() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir.clone()).unwrap();
-
-        let source = create_valid_jpeg(temp_dir.path(), "source.jpg");
-        let result = storage
-            .store_image_from_path("test-model:123", &source)
-            .await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), ImageFormat::Jpeg);
-
-        // Verify file was stored
-        let retrieved = storage.retrieve_image("test-model:123").await;
-        assert!(retrieved.is_ok());
+    /// The files in every folder, relative to the root.
+    fn files(root: &Path) -> Vec<String> {
+        ImageFolder::ALL
+            .iter()
+            .flat_map(|folder| std::fs::read_dir(folder.path(root)).expect("read dir"))
+            .map(|entry| {
+                let path = entry.expect("entry").path();
+                let relative = path.strip_prefix(root).expect("inside the root");
+                relative.to_string_lossy().replace('\\', "/")
+            })
+            .collect()
     }
 
     #[tokio::test]
-    async fn test_store_image_from_bytes() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir.clone()).unwrap();
+    async fn it_should_store_replace_and_delete_images_of_every_kind() {
+        let (dir, storage) = setup().await;
+        for (image, stem) in every_kind() {
+            assert_eq!(storage.find(&image).await, Ok(None));
+            // Left by an import
+            std::fs::write(dir.path().join(format!("{stem}.jpeg")), b"old").unwrap();
+            assert!(storage.find(&image).await.unwrap().is_some());
 
-        // Minimal PNG data
-        let png_data = vec![
-            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
-            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
-            0x00, 0x90, 0x77, 0x53, 0xDE, 0xFF, 0xD9,
-        ];
+            for (bytes, extension) in [(jpeg(), "jpg"), (png(), "png"), (webp(), "webp")] {
+                let source = ImageSource::Bytes(bytes.clone());
+                let format = storage.store(&image, source).await.expect("store");
+                assert_eq!(format.extension(), extension);
+                assert_eq!(files(dir.path()), [format!("{stem}.{extension}")]);
+                let path = storage.find(&image).await.unwrap().expect("image");
+                assert_eq!(std::fs::read(path).unwrap(), bytes);
+            }
 
-        let result = storage
-            .store_image_from_bytes("test-model:456", "image.png", png_data.clone())
-            .await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), ImageFormat::Png);
-
-        // Verify file was stored and can be retrieved
-        let retrieved = storage.retrieve_image("test-model:456").await;
-        assert!(retrieved.is_ok());
-        assert_eq!(retrieved.unwrap(), png_data);
+            for _ in 0..2 {
+                assert_eq!(storage.delete(&image).await, Ok(()));
+            }
+            assert!(files(dir.path()).is_empty());
+        }
     }
 
     #[tokio::test]
-    async fn test_retrieve_image_not_found() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir).unwrap();
-
-        let result = storage.retrieve_image("nonexistent:999").await;
-        assert!(result.is_err());
+    async fn it_should_delete_every_extension() {
+        let (dir, storage) = setup().await;
+        let [(image, stem), ..] = every_kind();
+        for extension in ["jpg", "jpeg", "png", "webp"] {
+            std::fs::write(dir.path().join(format!("{stem}.{extension}")), b"x").unwrap();
+        }
+        storage.delete(&image).await.expect("delete");
+        assert!(files(dir.path()).is_empty());
     }
 
     #[tokio::test]
-    async fn test_delete_image() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir.clone()).unwrap();
+    async fn it_should_copy_a_chosen_file_whatever_its_extension() {
+        let (dir, storage) = setup().await;
+        let [(image, stem), ..] = every_kind();
+        let chosen = dir.path().join("photo.jpg");
+        std::fs::write(&chosen, png()).unwrap();
 
-        // Store an image first
-        let source = create_valid_png(temp_dir.path(), "source.png");
-        let _ = storage
-            .store_image_from_path("test-model:789", &source)
-            .await;
+        storage
+            .store(&image, ImageSource::Path(chosen.clone()))
+            .await
+            .expect("store");
 
-        // Verify it exists
-        assert!(storage.retrieve_image("test-model:789").await.is_ok());
+        assert_eq!(files(dir.path()), [format!("{stem}.png")]);
+        assert!(chosen.exists());
 
-        // Delete it
-        let delete_result = storage.delete_image("test-model:789").await;
-        assert!(delete_result.is_ok());
-
-        // Verify it's gone
-        assert!(storage.retrieve_image("test-model:789").await.is_err());
+        let missing = ImageSource::Path(dir.path().join("missing.png"));
+        assert!(matches!(
+            storage.store(&image, missing).await,
+            Err(StorageError::FileNotFound(_))
+        ));
     }
 
     #[tokio::test]
-    async fn test_delete_image_idempotent() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir).unwrap();
+    async fn it_should_keep_the_previous_image_when_the_new_one_is_rejected() {
+        let (dir, storage) = setup().await;
+        let [(image, stem), ..] = every_kind();
+        storage
+            .store(&image, ImageSource::Bytes(jpeg()))
+            .await
+            .expect("store");
 
-        // Deleting non-existent image should succeed (idempotent)
-        let result = storage.delete_image("nonexistent:999").await;
-        assert!(result.is_ok());
+        let truncated = png()[..40].to_vec();
+        let huge = dir.path().join("huge.png");
+        File::create(&huge)
+            .and_then(|file| file.set_len(MAX_FILE_SIZE_BYTES + 1))
+            .unwrap();
+        for source in [
+            ImageSource::Bytes(truncated),
+            ImageSource::Bytes(b"not an image".to_vec()),
+            ImageSource::Bytes(vec![0; MAX_FILE_SIZE_BYTES as usize + 1]),
+            ImageSource::Path(huge),
+        ] {
+            let result = storage.store(&image, source).await;
+            assert!(matches!(result, Err(StorageError::Validation(_))));
+        }
+
+        let name = format!("{stem}.jpg");
+        assert_eq!(files(dir.path()), [name.as_str()]);
+        assert_eq!(std::fs::read(dir.path().join(name)).unwrap(), jpeg());
     }
 
     #[tokio::test]
-    async fn test_store_overwrites_existing_image() {
-        let temp_dir = TempDir::new().unwrap();
-        let storage_dir = temp_dir.path().join("storage");
-        let storage = FileStoragePortImpl::new(storage_dir.clone()).unwrap();
+    async fn it_should_reject_unsafe_ids() {
+        let (dir, storage) = setup().await;
+        let image = kind("track", "trn:track:/../../secret");
+        let invalid = StorageError::InvalidId(image.as_ref().to_string());
 
-        let model_id = "test-model:replace";
+        assert_eq!(storage.find(&image).await, Err(invalid.clone()));
+        assert_eq!(storage.delete(&image).await, Err(invalid.clone()));
+        let stored = storage.store(&image, ImageSource::Bytes(jpeg())).await;
+        assert_eq!(stored, Err(invalid));
+        assert!(files(dir.path()).is_empty());
+    }
 
-        // Store a JPEG first
-        let jpeg_source = create_valid_jpeg(temp_dir.path(), "source.jpg");
-        let _ = storage.store_image_from_path(model_id, &jpeg_source).await;
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn it_should_not_follow_links_out_of_the_folder() {
+        let (dir, storage) = setup().await;
+        let [(image, stem), ..] = every_kind();
+        let secret = dir.path().join("secret.jpg");
+        let link = dir.path().join(format!("{stem}.jpg"));
+        std::fs::write(&secret, b"secret").unwrap();
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
 
-        // Verify JPEG was stored
-        let _first_retrieve = storage.retrieve_image(model_id).await.unwrap();
-        let path = ModelImagePath::new(&storage_dir, model_id, ImageFormat::Jpeg);
-        assert!(path.exists());
+        assert!(matches!(
+            storage.find(&image).await,
+            Err(StorageError::OutsideStorage(_))
+        ));
 
-        // Store a PNG, overwriting the JPEG
-        let png_source = create_valid_png(temp_dir.path(), "source.png");
-        let _ = storage.store_image_from_path(model_id, &png_source).await;
+        // Neither replacing nor deleting the image touches the other file
+        storage
+            .store(&image, ImageSource::Bytes(jpeg()))
+            .await
+            .expect("store");
+        assert!(!link.is_symlink());
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        storage.delete(&image).await.expect("delete");
+        assert!(!link.is_symlink());
+        assert_eq!(std::fs::read(&secret).unwrap(), b"secret");
+    }
 
-        // Verify only PNG exists now
-        let jpeg_path = ModelImagePath::new(&storage_dir, model_id, ImageFormat::Jpeg);
-        let png_path = ModelImagePath::new(&storage_dir, model_id, ImageFormat::Png);
-        assert!(!jpeg_path.exists());
-        assert!(png_path.exists());
+    #[tokio::test]
+    async fn it_should_find_nothing_before_the_folders_exist() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let storage = FileStoragePortImpl::new(dir.path().join("new"));
+        let [(image, _), ..] = every_kind();
+        assert_eq!(storage.find(&image).await, Ok(None));
+        assert_eq!(storage.delete(&image).await, Ok(()));
+        let bad = storage.store(&image, ImageSource::Bytes(vec![1])).await;
+        assert_eq!(bad, Err(ValidationError::CorruptedImage.into()));
+        let good = storage.store(&image, ImageSource::Bytes(jpeg())).await;
+        assert_eq!(good, Ok(ImageFormat::Jpeg));
     }
 }

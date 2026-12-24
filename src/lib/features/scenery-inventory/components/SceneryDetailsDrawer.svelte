@@ -60,7 +60,7 @@
   {#if product}
     <div class="space-y-6">
       {#key product.id}
-        <ProductImage owner={{ type: 'scenery', id: product.id }} title={sceneryTitle(product)} />
+        <ProductImage image={{ kind: 'accessory', id: product.id }} title={sceneryTitle(product)} />
       {/key}
       <dl class="grid gap-4 sm:grid-cols-2">
         {#each facts as [label, value] (label)}

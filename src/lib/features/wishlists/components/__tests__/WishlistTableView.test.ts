@@ -5,10 +5,7 @@ import { render, screen, cleanup } from '@testing-library/svelte';
 vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayModelById: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
-    getRailwayModelImage: vi.fn().mockResolvedValue({
-      status: 'ok',
-      data: { hasImage: false, imagePath: null }
-    })
+    getImage: vi.fn().mockResolvedValue(null)
   }
 }));
 

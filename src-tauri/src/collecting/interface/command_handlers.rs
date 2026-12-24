@@ -27,6 +27,8 @@ use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::{Currency, Language, MonetaryAmount};
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
+use crate::media::domain::ImageKind;
+use crate::media::interface::command_handlers::get_image_inner;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use chrono::NaiveDate;
@@ -37,7 +39,8 @@ use tracing::info;
 #[derive(serde::Serialize, specta::Type)]
 pub struct DetailedCollectionItemView {
     pub model: Option<crate::catalog::domain::railway_model::RailwayModelView>,
-    pub image: Option<crate::media::interface::RailwayModelImageResponse>,
+    /// Absolute path of the image of the model, if it has one
+    pub image_path: Option<String>,
     pub seller: Option<crate::sellers::application::seller_view::SellerView>,
 }
 
@@ -57,10 +60,13 @@ pub async fn get_collection_item_details_inner(
         lang,
     )
     .await?;
-    let image =
-        crate::media::interface::command_handlers::get_railway_model_image_inner(state, r_id)
-            .await
-            .ok();
+    // The details are of use without the image
+    let image_path = get_image_inner(state, ImageKind::RailwayModel(r_id))
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!("Failed to find the image of {railway_model_id}: {error}");
+            None
+        });
 
     let seller = match seller_id {
         Some(ref s) => {
@@ -73,7 +79,7 @@ pub async fn get_collection_item_details_inner(
 
     Ok(DetailedCollectionItemView {
         model,
-        image,
+        image_path,
         seller,
     })
 }

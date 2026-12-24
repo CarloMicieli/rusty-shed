@@ -1,4 +1,5 @@
 use crate::backup::domain::ArchiveFormat;
+use crate::media::infrastructure::image_layout::has_image_extension;
 use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -33,7 +34,7 @@ impl ArchiveExtractor {
     ///
     /// Rejects paths containing `..`, absolute roots, or platform-specific prefixes.
     /// Only `Component::Normal` segments are permitted — the same check used in
-    /// `get_image_path` to prevent path traversal in Tauri commands.
+    /// the image storage to prevent path traversal in Tauri commands.
     ///
     /// # Returns
     /// `true` if every component is a normal filename segment, `false` otherwise.
@@ -45,18 +46,12 @@ impl ArchiveExtractor {
 
     /// Validate that a file path has an allowed image extension.
     ///
-    /// Allowed extensions: .png, .jpg, .jpeg
+    /// Allowed extensions: .png, .jpg, .jpeg, .webp
     ///
     /// # Returns
     /// `true` if the file has a valid image extension, `false` otherwise.
     pub fn is_valid_image_extension(file_path: &str) -> bool {
-        let path = Path::new(file_path);
-        if let Some(ext) = path.extension() {
-            let ext_str = ext.to_string_lossy().to_lowercase();
-            matches!(ext_str.as_str(), "png" | "jpg" | "jpeg")
-        } else {
-            false
-        }
+        has_image_extension(file_path)
     }
 
     /// Extract manifest.json from an archive.
@@ -427,10 +422,14 @@ mod tests {
     }
 
     #[test]
+    fn test_is_valid_image_extension_webp() {
+        assert!(ArchiveExtractor::is_valid_image_extension("image.webp"));
+    }
+
+    #[test]
     fn test_is_valid_image_extension_invalid() {
         assert!(!ArchiveExtractor::is_valid_image_extension("image.gif"));
         assert!(!ArchiveExtractor::is_valid_image_extension("image.bmp"));
-        assert!(!ArchiveExtractor::is_valid_image_extension("image.webp"));
         assert!(!ArchiveExtractor::is_valid_image_extension("image.svg"));
         assert!(!ArchiveExtractor::is_valid_image_extension("manifest.json"));
         assert!(!ArchiveExtractor::is_valid_image_extension("no_extension"));

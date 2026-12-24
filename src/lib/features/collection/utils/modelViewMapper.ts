@@ -1,7 +1,6 @@
 import type {
   RailwayModelView,
   CollectionItemView,
-  RailwayModelImageResponse,
   RollingStockCategory,
   RollingStockView,
   OwnedRollingStockView,
@@ -53,19 +52,16 @@ const UNKNOWN_ROLLING_STOCK: RollingStock = {
  *
  * @param modelView - The railway model view from the backend
  * @param collectionItem - Optional collection item with owned rolling stock details
- * @param imageResponse - Optional image response with image path
+ * @param imagePath - Path of the image of the model, if it has one
  * @returns Simplified RailwayModel for display purposes
  */
 export function toRailwayModel(
   modelView: RailwayModelView,
   collectionItem: CollectionItemView | null = null,
-  imageResponse: RailwayModelImageResponse | null = null
+  imagePath: string | null = null
 ): RailwayModel {
   // Determine if this is in collection or wishlist
   const status = collectionItem ? 'InCollection' : 'Wishlist';
-
-  // Get image path from response
-  const imagePath = imageResponse?.imagePath ?? null;
 
   // Transform rolling stock
   const rollingStock = collectionItem

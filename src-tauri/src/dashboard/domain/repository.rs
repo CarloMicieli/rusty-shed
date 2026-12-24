@@ -37,6 +37,4 @@ pub struct QueryParams {
     pub number_of_recent_items: u8,
     /// The language of the model descriptions.
     pub lang: Language,
-    /// Path to the directory where model images are stored.
-    pub models_dir: std::path::PathBuf,
 }

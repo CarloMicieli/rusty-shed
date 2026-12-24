@@ -18,7 +18,7 @@ vi.mock('$lib/bindings', () => ({
       availabilityStatus: null,
       details: null
     } as unknown as RailwayModelView_Serialize),
-    getRailwayModelImage: vi.fn().mockResolvedValue({ hasImage: false, imagePath: null })
+    getImage: vi.fn().mockResolvedValue(null)
   }
 }));
 
@@ -96,11 +96,7 @@ describe('WishlistTableRow', () => {
       availabilityStatus: null,
       details: null
     } as unknown as RailwayModelView_Serialize);
-    vi.mocked(commands.getRailwayModelImage).mockResolvedValue({
-      hasImage: false,
-      imagePath: null,
-      placeholderHtml: null
-    });
+    vi.mocked(commands.getImage).mockResolvedValue(null);
   });
 
   // ── Rendering ───────────────────────────────────────────────────────────────

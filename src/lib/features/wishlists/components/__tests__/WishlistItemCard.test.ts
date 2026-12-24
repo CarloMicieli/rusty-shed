@@ -19,9 +19,7 @@ vi.mock('$lib/bindings', () => ({
       availabilityStatus: null,
       details: null
     } as unknown as RailwayModelView_Serialize),
-    getRailwayModelImage: vi
-      .fn()
-      .mockResolvedValue({ hasImage: false, imagePath: null, placeholderHtml: null })
+    getImage: vi.fn().mockResolvedValue(null)
   }
 }));
 
@@ -97,11 +95,7 @@ describe('WishlistItemCard', () => {
       availabilityStatus: null,
       details: null
     } as unknown as RailwayModelView_Serialize);
-    vi.mocked(commands.getRailwayModelImage).mockResolvedValue({
-      hasImage: false,
-      imagePath: null,
-      placeholderHtml: null
-    });
+    vi.mocked(commands.getImage).mockResolvedValue(null);
   });
 
   it('renders the purchase action in the bottom action row for wanted items', async () => {

@@ -60,7 +60,7 @@
   {#if product}
     <div class="space-y-6">
       {#key product.track_id}
-        <ProductImage owner={{ type: 'track', id: product.track_id }} title={trackTitle(product)} />
+        <ProductImage image={{ kind: 'track', id: product.track_id }} title={trackTitle(product)} />
       {/key}
       <dl class="grid gap-4 sm:grid-cols-2">
         {#each facts as [label, value] (label)}

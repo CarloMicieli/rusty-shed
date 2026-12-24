@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::publication_records::export_publications;
 use crate::backup::domain::{ExportEntitySelection, ExportError, MANIFEST_VERSION};
+use crate::media::infrastructure::ImageFolder;
 
 // ─── DB-to-schema value converters ──────────────────────────────────────────
 
@@ -216,16 +217,13 @@ fn build_seller_value(row: &sqlx::sqlite::SqliteRow) -> Value {
     }))
 }
 
-/// The image file stored for a railway model, track or scenery product, or publication.
-fn probe_image(media_dir: &Path, id: &str) -> Option<String> {
-    let base = id.replace(':', "_");
-    for ext in &["png", "jpg", "jpeg"] {
-        let filename = format!("{}.{}", base, ext);
-        if media_dir.join(&filename).exists() {
-            return Some(filename);
-        }
-    }
-    None
+/// The name of the image file stored for `id`, if there is one.
+fn probe_image(media_root: &Path, folder: ImageFolder, id: &str) -> Option<String> {
+    let path = folder
+        .candidates(media_root, id)
+        .into_iter()
+        .find(|path| path.exists())?;
+    Some(path.file_name()?.to_str()?.to_owned())
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -454,7 +452,7 @@ async fn export_railway_models_if_needed(
 async fn export_collection_items_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
-    media_dir: &Path,
+    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -535,7 +533,7 @@ async fn export_collection_items_if_needed(
             let model_id_for_image: Option<String> = row.try_get::<String, _>("railway_model_id").ok();
             let image = model_id_for_image
                 .as_deref()
-                .and_then(|id| probe_image(media_dir, id));
+                .and_then(|id| probe_image(media_root, ImageFolder::Models, id));
             strip_null_fields(json!({
                 "id": row.try_get::<String, _>("id").ok(),
                 "railwayModelId": row.try_get::<String, _>("railway_model_id").ok(),
@@ -689,7 +687,7 @@ async fn export_maintenance_logs_if_needed(
 async fn export_track_inventory_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
-    media_dir: &Path,
+    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -732,7 +730,7 @@ async fn export_track_inventory_if_needed(
             "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
             "length": row.try_get::<Option<i64>, _>("length_mm").ok().flatten(),
             "radius": row.try_get::<Option<i64>, _>("radius_mm").ok().flatten(),
-            "image": probe_image(media_dir, &track_id),
+            "image": probe_image(media_root, ImageFolder::Tracks, &track_id),
         })));
     }
     data["trackProducts"] = json!(track_products);
@@ -955,7 +953,7 @@ async fn export_spare_parts_if_needed(
 async fn export_scenery_inventory_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
-    media_dir: &Path,
+    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -995,7 +993,7 @@ async fn export_scenery_inventory_if_needed(
             "widthMm": row.try_get::<Option<i64>, _>("width_mm").map_err(db_error)?,
             "heightMm": row.try_get::<Option<i64>, _>("height_mm").map_err(db_error)?,
             "deliveryDate": row.try_get::<Option<String>, _>("delivery_date").map_err(db_error)?,
-            "image": probe_image(media_dir, &id),
+            "image": probe_image(media_root, ImageFolder::Accessories, &id),
         })));
     }
     data["sceneryProducts"] = json!(products);
@@ -1063,7 +1061,7 @@ async fn export_scenery_inventory_if_needed(
 async fn export_publications_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
-    media_dir: &Path,
+    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -1077,7 +1075,7 @@ async fn export_publications_if_needed(
         .await
         .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
     for publication in &mut publications {
-        publication.image = probe_image(media_dir, &publication.id);
+        publication.image = probe_image(media_root, ImageFolder::Publications, &publication.id);
     }
     data["magazineSeries"] = json!(series);
     data["publications"] = strip_null_fields(json!(publications));
@@ -1614,7 +1612,7 @@ async fn export_budget_if_needed(
 pub async fn build_manifest(
     pool: &SqlitePool,
     selection: &ExportEntitySelection,
-    media_dir: &Path,
+    media_root: &Path,
 ) -> Result<Value, ExportError> {
     let mut data = json!({});
 
@@ -1638,7 +1636,7 @@ pub async fn build_manifest(
     export_collection_items_if_needed(
         &mut data,
         pool,
-        media_dir,
+        media_root,
         inclusions.include_collection_items,
     )
     .await?;
@@ -1650,7 +1648,7 @@ pub async fn build_manifest(
     export_track_inventory_if_needed(
         &mut data,
         pool,
-        media_dir,
+        media_root,
         inclusions.include_track_inventory,
     )
     .await?;
@@ -1658,7 +1656,7 @@ pub async fn build_manifest(
     export_scenery_inventory_if_needed(
         &mut data,
         pool,
-        media_dir,
+        media_root,
         inclusions.include_scenery_inventory,
     )
     .await?;
@@ -1671,7 +1669,7 @@ pub async fn build_manifest(
     )
     .await?;
 
-    export_publications_if_needed(&mut data, pool, media_dir, inclusions.include_publications)
+    export_publications_if_needed(&mut data, pool, media_root, inclusions.include_publications)
         .await?;
 
     export_train_formations_if_needed(&mut data, pool, selection.include_train_formations).await?;

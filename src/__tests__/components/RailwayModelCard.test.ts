@@ -57,9 +57,9 @@ vi.mock('$lib/bindings', () => ({
   commands: {
     getRailwayCompanies: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
     getCouplerTypes: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
-    uploadModelImageBytes: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
+    uploadImageBytes: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
     updateRailwayModelClassification: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
-    deleteModelImage: vi.fn(() => Promise.resolve(null)),
+    deleteImage: vi.fn(() => Promise.resolve(null)),
     updateRailwayModelDeliveryDate: vi.fn(() => Promise.resolve({ status: 'ok', data: null }))
   }
 }));
@@ -595,11 +595,14 @@ describe('RailwayModelCard', () => {
     it('deletes the image and reloads the model once confirmed', async () => {
       const { commands } = await import('$lib/bindings');
       const onModelUpdated = await openConfirmation();
-      expect(commands.deleteModelImage).not.toHaveBeenCalled();
+      expect(commands.deleteImage).not.toHaveBeenCalled();
 
       await fireEvent.click(confirmButton());
 
-      expect(commands.deleteModelImage).toHaveBeenCalledWith({ modelId: _mockModelMultiUnit.id });
+      expect(commands.deleteImage).toHaveBeenCalledWith({
+        kind: 'railwayModel',
+        id: _mockModelMultiUnit.id
+      });
       await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
     });
 
@@ -609,18 +612,18 @@ describe('RailwayModelCard', () => {
 
       await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-      expect(commands.deleteModelImage).not.toHaveBeenCalled();
+      expect(commands.deleteImage).not.toHaveBeenCalled();
       expect(onModelUpdated).not.toHaveBeenCalled();
     });
 
     it('does not reload the model when deletion fails', async () => {
       const { commands } = await import('$lib/bindings');
-      vi.mocked(commands.deleteModelImage).mockRejectedValueOnce(new Error('disk error'));
+      vi.mocked(commands.deleteImage).mockRejectedValueOnce(new Error('disk error'));
       const onModelUpdated = await openConfirmation();
 
       await fireEvent.click(confirmButton());
 
-      await waitFor(() => expect(commands.deleteModelImage).toHaveBeenCalledOnce());
+      await waitFor(() => expect(commands.deleteImage).toHaveBeenCalledOnce());
       expect(onModelUpdated).not.toHaveBeenCalled();
     });
   });

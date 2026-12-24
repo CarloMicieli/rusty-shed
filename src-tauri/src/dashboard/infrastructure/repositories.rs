@@ -7,10 +7,7 @@ use crate::dashboard::domain::{
 use crate::dashboard::infrastructure::entities::{
     DashboardRecentItemRow, DashboardTotalsRow, ModelCardRow, PurchaseGroupRow,
 };
-use crate::media::domain::ImageError;
-use crate::media::infrastructure::ImageRepository;
 use sqlx::SqliteConnection;
-use std::path::Path;
 
 /// An SQLite-specific implementation of the `DashboardRepository`.
 ///
@@ -117,7 +114,6 @@ impl<'conn> SqliteDashboardRepository<'conn> {
     /// - A `DomainError` if the query fails.
     async fn fetch_purchase_groups(
         &mut self,
-        models_dir: &Path,
         lang: Language,
     ) -> Result<Vec<(PurchaseGroupRow, Vec<ModelCardRow>)>, DomainError> {
         // First, get the top 3 purchase groups
@@ -154,7 +150,6 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                     m.name AS manufacturer_name,
                     rm.product_code,
                     COALESCE(t.description, '') AS description,
-                    NULL AS image_path,
                     ci.purchase_condition,
                     rm.category,
                     rm.power_method,
@@ -182,46 +177,12 @@ impl<'conn> SqliteDashboardRepository<'conn> {
                 LIMIT 3
             "#;
 
-            let mut models = sqlx::query_as::<_, ModelCardRow>(models_sql)
+            let models = sqlx::query_as::<_, ModelCardRow>(models_sql)
                 .bind(&group.purchase_date)
                 .bind(&group.seller_id)
                 .bind(lang.to_string())
                 .fetch_all(&mut *self.executor)
                 .await?;
-
-            // Resolve images
-            let image_repo = ImageRepository;
-            for model in &mut models {
-                match image_repo
-                    .find_image(&model.railway_model_id, models_dir)
-                    .await
-                {
-                    Ok(path) => {
-                        model.image_path = match path.to_str() {
-                            Some(path) => Some(path.to_owned()),
-                            None => {
-                                tracing::warn!(
-                                    model_id = %model.railway_model_id,
-                                    path = %path.display(),
-                                    "model image path is not valid UTF-8"
-                                );
-                                None
-                            }
-                        };
-                    }
-                    Err(ImageError::NotFound(_)) => {
-                        model.image_path = None;
-                    }
-                    Err(error) => {
-                        tracing::warn!(
-                            model_id = %model.railway_model_id,
-                            error = %error,
-                            "failed to resolve optional model image"
-                        );
-                        model.image_path = None;
-                    }
-                }
-            }
 
             result.push((group, models));
         }
@@ -243,7 +204,7 @@ impl<'conn> DashboardRepository for SqliteDashboardRepository<'conn> {
             .collect::<Result<Vec<DashboardRecentItem>, DomainError>>()?;
 
         let purchase_groups: Vec<crate::dashboard::domain::PurchaseGroup> = self
-            .fetch_purchase_groups(&params.models_dir, params.lang)
+            .fetch_purchase_groups(params.lang)
             .await?
             .into_iter()
             .map(Into::into)
@@ -284,7 +245,6 @@ mod tests {
         let params = QueryParams {
             number_of_recent_items: 1,
             lang: Language::English,
-            models_dir: std::path::PathBuf::from("/tmp"),
         };
 
         let summary = repo
@@ -313,7 +273,6 @@ mod tests {
         let params = QueryParams {
             number_of_recent_items: 1,
             lang: Language::English,
-            models_dir: std::path::PathBuf::from("/tmp"),
         };
 
         let summary = repo
@@ -403,7 +362,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");
@@ -448,7 +406,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");
@@ -479,7 +436,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");
@@ -535,7 +491,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");
@@ -601,7 +556,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");
@@ -610,35 +564,6 @@ mod tests {
         assert_eq!(summary.purchase_groups[0].purchase_date, "2025-12-30");
         assert_eq!(summary.purchase_groups[1].purchase_date, "2025-12-29");
         assert_eq!(summary.purchase_groups[2].purchase_date, "2025-12-28");
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../fixtures/test_dashboard.sql")
-    )]
-    async fn missing_model_image_should_leave_dashboard_card_without_thumbnail(
-        pool: sqlx::SqlitePool,
-    ) {
-        let temp_dir = tempfile::TempDir::new().expect("create empty image directory");
-
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let mut repo = SqliteDashboardRepository::new(&mut conn);
-        let summary = repo
-            .find_summary(QueryParams {
-                number_of_recent_items: 10,
-                lang: Language::English,
-                models_dir: temp_dir.path().to_path_buf(),
-            })
-            .await
-            .expect("retrieve dashboard summary with missing images");
-
-        assert!(
-            summary
-                .purchase_groups
-                .iter()
-                .flat_map(|group| &group.model_cards)
-                .all(|card| card.thumbnail_path.is_none())
-        );
     }
 
     #[sqlx::test(
@@ -661,7 +586,6 @@ mod tests {
                 .find_summary(QueryParams {
                     number_of_recent_items: 10,
                     lang,
-                    models_dir: std::path::PathBuf::from("/tmp"),
                 })
                 .await
                 .expect("retrieve dashboard summary");
@@ -697,7 +621,6 @@ mod tests {
             .find_summary(QueryParams {
                 number_of_recent_items: 10,
                 lang: Language::English,
-                models_dir: std::path::PathBuf::from("/tmp"),
             })
             .await
             .expect("retrieve dashboard summary");

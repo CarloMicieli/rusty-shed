@@ -6,9 +6,9 @@ const commands = vi.hoisted(() => ({
   getRailwayTrackInventory: vi.fn(),
   getRailwayTrackProducts: vi.fn(),
   getSellers: vi.fn(),
-  getProductImage: vi.fn(),
-  uploadProductImageBytes: vi.fn(),
-  deleteProductImage: vi.fn(),
+  getImage: vi.fn(),
+  uploadImageBytes: vi.fn(),
+  deleteImage: vi.fn(),
   getManufacturers: vi.fn(),
   createRailwayTrackProduct: vi.fn(),
   addRailwayTrackPurchase: vi.fn(),
@@ -95,9 +95,9 @@ async function chooseAction(menu: string | RegExp, action: string) {
 describe('routes/accessories/tracks/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    commands.getProductImage.mockResolvedValue(null);
-    commands.uploadProductImageBytes.mockResolvedValue(null);
-    commands.deleteProductImage.mockResolvedValue(null);
+    commands.getImage.mockResolvedValue(null);
+    commands.uploadImageBytes.mockResolvedValue(null);
+    commands.deleteImage.mockResolvedValue(null);
     commands.getRailwayTrackInventories.mockResolvedValue([
       listItem('main', 'Main layout'),
       listItem('yard', 'Yard')
@@ -331,15 +331,15 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
     it('adds a cropped image and shows it', async () => {
       const details = await openDetails();
-      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      commands.getImage.mockResolvedValue('/models/image.jpg');
       await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
       const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.click(confirm);
 
       expect(await details.findByRole('button', { name: 'Change Image' })).toBeInTheDocument();
-      expect(commands.uploadProductImageBytes).toHaveBeenCalledExactlyOnceWith({
-        owner: { type: 'track', id: 'trn:track:42410' },
+      expect(commands.uploadImageBytes).toHaveBeenCalledExactlyOnceWith({
+        image: { kind: 'track', id: 'trn:track:42410' },
         fileName: 'photo.jpg',
         fileData: [7]
       });
@@ -347,16 +347,16 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     });
 
     it('asks before it deletes the image', async () => {
-      commands.getProductImage.mockResolvedValue('/models/image.jpg');
+      commands.getImage.mockResolvedValue('/models/image.jpg');
       const details = await openDetails();
       await fireEvent.click(await details.findByRole('button', { name: 'Delete Image' }));
       const dialog = within(await screen.findByRole('alertdialog'));
-      expect(commands.deleteProductImage).not.toHaveBeenCalled();
+      expect(commands.deleteImage).not.toHaveBeenCalled();
       await fireEvent.click(dialog.getByRole('button', { name: 'Delete Image' }));
 
       expect(await details.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
-      expect(commands.deleteProductImage).toHaveBeenCalledExactlyOnceWith({
-        type: 'track',
+      expect(commands.deleteImage).toHaveBeenCalledExactlyOnceWith({
+        kind: 'track',
         id: 'trn:track:42410'
       });
     });

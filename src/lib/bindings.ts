@@ -737,97 +737,14 @@ export const commands = {
 	cloudBackupRestore: (args: RestoreBackupArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_backup_restore", { args }, options),
 	/** Get current sync operation status */
 	cloudBackupGetSyncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatusResponse_Serialize>("cloud_backup_get_sync_status", undefined, options),
-	/**
-	 * Get the image for a railway model.
-	 *
-	 * Returns either the path to the image file (if found) or an HTML/CSS
-	 * placeholder (if no image exists).
-	 *
-	 * # Arguments
-	 *
-	 * * `state` - Application state containing models directory path
-	 * * `railway_model_id` - The model ID to retrieve an image for
-	 *
-	 * # Returns
-	 *
-	 * Returns `RailwayModelImageResponse` with either:
-	 * - `image_path` set if image found
-	 * - `placeholder_html` set if no image found
-	 *
-	 * # Errors
-	 *
-	 * Returns `CommandError` if:
-	 * - Path validation fails (security)
-	 * - I/O errors occur
-	 * - Model ID is invalid
-	 */
-	getRailwayModelImage: (railwayModelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelImageResponse_Serialize>("get_railway_model_image", { railwayModelId }, options),
-	/**
-	 * Upload a model image from a file path (file explorer selection).
-	 *
-	 * # Arguments
-	 *
-	 * * `state` - Application state containing models directory path
-	 * * `args` - Upload arguments (model ID and file path)
-	 *
-	 * # Returns
-	 *
-	 * Returns `Ok(())` on success
-	 *
-	 * # Errors
-	 *
-	 * Returns `CommandError` if:
-	 * - Model doesn't exist
-	 * - File validation fails (format, size)
-	 * - Storage operations fail
-	 */
-	uploadModelImage: (args: UploadModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_model_image", { args }, options),
-	/**
-	 * Upload a model image from bytes (drag & drop).
-	 *
-	 * # Arguments
-	 *
-	 * * `state` - Application state containing models directory path
-	 * * `args` - Upload arguments (model ID, filename, file data)
-	 *
-	 * # Returns
-	 *
-	 * Returns `Ok(())` on success
-	 *
-	 * # Errors
-	 *
-	 * Returns `CommandError` if:
-	 * - Model doesn't exist
-	 * - File validation fails (format, size)
-	 * - Storage operations fail
-	 */
-	uploadModelImageBytes: (args: UploadModelImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_model_image_bytes", { args }, options),
-	/**
-	 * Delete a model image.
-	 *
-	 * # Arguments
-	 *
-	 * * `state` - Application state containing models directory path
-	 * * `args` - Delete arguments (model ID)
-	 *
-	 * # Returns
-	 *
-	 * Returns `Ok(())` on success (idempotent - no error if image doesn't exist)
-	 *
-	 * # Errors
-	 *
-	 * Returns `CommandError` if:
-	 * - Model doesn't exist
-	 * - Storage operations fail
-	 */
-	deleteModelImage: (args: DeleteModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_model_image", { args }, options),
-	getImagePath: (id: string, category: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_image_path", { id, category }, options),
-	/** The path of the image of a track product, scenery product or publication, if it has one. */
-	getProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_product_image", { owner }, options),
-	/** Adds or replaces the image of a track product, scenery product or publication. */
-	uploadProductImageBytes: (args: UploadProductImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_product_image_bytes", { args }, options),
-	/** Deletes the image of a track product, scenery product or publication. */
-	deleteProductImage: (owner: ProductImageOwner, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_product_image", { owner }, options),
+	/** The absolute path of an image, if there is one. */
+	getImage: (image: ImageKind, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_image", { image }, options),
+	/** Adds or replaces an image with a copy of a file. */
+	uploadImageFromPath: (args: UploadImageFromPathArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_image_from_path", { args }, options),
+	/** Adds or replaces an image with the given content. */
+	uploadImageBytes: (args: UploadImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_image_bytes", { args }, options),
+	/** Deletes an image; does nothing when there is none. */
+	deleteImage: (image: ImageKind, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_image", { image }, options),
 	/** Initialize settings on first run */
 	initializeSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("initialize_settings", undefined, options),
 	/** Get current user settings */
@@ -2981,11 +2898,6 @@ export type DecoderView = {
 	decoder_interface: DccInterface,
 };
 
-/**  Arguments for deleting a model image */
-export type DeleteModelImageArgs = {
-	modelId: string,
-};
-
 /**  Arguments for deleting a rolling stock unit from a railway model. */
 export type DeleteRollingStockArgs = {
 	/**  The parent railway model. */
@@ -3185,13 +3097,15 @@ export type DetailedCollectionItemView = DetailedCollectionItemView_Serialize | 
 
 export type DetailedCollectionItemView_Deserialize = {
 	model?: RailwayModelView_Deserialize | null,
-	image?: RailwayModelImageResponse_Deserialize | null,
+	/**  Absolute path of the image of the model, if it has one */
+	image_path?: string | null,
 	seller?: SellerView_Deserialize | null,
 };
 
 export type DetailedCollectionItemView_Serialize = {
 	model: RailwayModelView_Serialize | null,
-	image: RailwayModelImageResponse_Serialize | null,
+	/**  Absolute path of the image of the model, if it has one */
+	image_path: string | null,
 	seller: SellerView_Serialize | null,
 };
 
@@ -3785,6 +3699,15 @@ export type ImageFailureDto = {
 	filename: string,
 	reason: string,
 };
+
+/**
+ *  What an image belongs to: each of these can have one image.
+ *
+ *  The image of a publication is its cover.
+ */
+export type ImageKind = { kind: "railwayModel"; id: RailwayModelId } | { kind: "track"; id: TrackId } |
+/**  A scenery product */
+{ kind: "accessory"; id: SceneryId } | { kind: "publication"; id: PublicationId };
 
 /**  Arguments for the import database command. */
 export type ImportDatabaseArgs = {
@@ -4519,7 +4442,7 @@ export type ModelCard = ModelCard_Serialize | ModelCard_Deserialize;
 export type ModelCard_Deserialize = {
 	/**  Unique collection item identifier (format: "trn:collection-item:{uuid}") */
 	id: CollectionItemId,
-	/**  Path to thumbnail image (relative to data directory) */
+	/**  Absolute path of the image of the model; the repository leaves it empty */
 	thumbnailPath?: string | null,
 	/**  Manufacturer name (e.g., "Roco", "Fleischmann") */
 	manufacturer: string,
@@ -4548,7 +4471,7 @@ export type ModelCard_Deserialize = {
 export type ModelCard_Serialize = {
 	/**  Unique collection item identifier (format: "trn:collection-item:{uuid}") */
 	id: CollectionItemId,
-	/**  Path to thumbnail image (relative to data directory) */
+	/**  Absolute path of the image of the model; the repository leaves it empty */
 	thumbnailPath: string | null,
 	/**  Manufacturer name (e.g., "Roco", "Fleischmann") */
 	manufacturer: string,
@@ -5064,16 +4987,6 @@ export type PreOrderInfo_Serialize = {
  *    empty or contains only whitespace.
  */
 export type ProductCode = string;
-
-/**
- *  A product, other than a railway model, that can have one image.
- *
- *  The image of a publication is its cover.
- *
- *  Images are stored by id next to those of the railway models; the prefixes
- *  of the ids keep them apart.
- */
-export type ProductImageOwner = { type: "track"; id: TrackId } | { type: "scenery"; id: SceneryId } | { type: "publication"; id: PublicationId };
 
 /**  The data of a prototype, to create or to replace one. */
 export type PrototypeArgs = PrototypeArgs_Serialize | PrototypeArgs_Deserialize;
@@ -5735,44 +5648,6 @@ export type RailwayCompany_Serialize = {
  *  trn:railway-model:{manufacturer_slug}:{product_code}
  */
 export type RailwayModelId = string;
-
-/**
- *  Response DTO for railway model image requests.
- *
- *  This DTO contains either the image path (if found) or placeholder HTML.
- *  The frontend can check `has_image` to determine which field to use.
- */
-export type RailwayModelImageResponse = RailwayModelImageResponse_Serialize | RailwayModelImageResponse_Deserialize;
-
-/**
- *  Response DTO for railway model image requests.
- *
- *  This DTO contains either the image path (if found) or placeholder HTML.
- *  The frontend can check `has_image` to determine which field to use.
- */
-export type RailwayModelImageResponse_Deserialize = {
-	/**  Absolute path to the image file (if found) */
-	imagePath?: string | null,
-	/**  HTML/CSS placeholder markup (if no image found) */
-	placeholderHtml?: string | null,
-	/**  Quick flag indicating if image exists */
-	hasImage: boolean,
-};
-
-/**
- *  Response DTO for railway model image requests.
- *
- *  This DTO contains either the image path (if found) or placeholder HTML.
- *  The frontend can check `has_image` to determine which field to use.
- */
-export type RailwayModelImageResponse_Serialize = {
-	/**  Absolute path to the image file (if found) */
-	imagePath: string | null,
-	/**  HTML/CSS placeholder markup (if no image found) */
-	placeholderHtml: string | null,
-	/**  Quick flag indicating if image exists */
-	hasImage: boolean,
-};
 
 /**  Lightweight manufacturer information used by the UI view layer. */
 export type RailwayModelManufacturer = {
@@ -8231,23 +8106,16 @@ export type UpdateWishlistItemArgs_Serialize = {
 	notes: string | null,
 };
 
-/**  Arguments for uploading a model image from file path */
-export type UploadModelImageArgs = {
-	modelId: string,
+export type UploadImageBytesArgs = {
+	image: ImageKind,
+	/**  The original name of the file, only for the log */
+	fileName: string,
+	fileData: number[],
+};
+
+export type UploadImageFromPathArgs = {
+	image: ImageKind,
 	filePath: string,
-};
-
-/**  Arguments for uploading a model image from bytes */
-export type UploadModelImageBytesArgs = {
-	modelId: string,
-	fileName: string,
-	fileData: number[],
-};
-
-export type UploadProductImageBytesArgs = {
-	owner: ProductImageOwner,
-	fileName: string,
-	fileData: number[],
 };
 
 /**  Command argument to upsert one track product translation. */

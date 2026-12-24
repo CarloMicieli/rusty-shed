@@ -7,12 +7,6 @@
 // Infrastructure Services
 export { safeInvoke, invokeOrThrow, safeInvokeWithRetry, normalizeError } from './TauriAdapter';
 export {
-  ImageService,
-  setImageService,
-  getImageService,
-  imageService
-} from './ImageService.svelte';
-export {
   LocaleService,
   setLocaleService,
   getLocaleService,

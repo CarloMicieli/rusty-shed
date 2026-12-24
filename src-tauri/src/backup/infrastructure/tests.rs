@@ -21,6 +21,7 @@ mod roundtrip {
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
     };
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use crate::media::infrastructure::ImageFolder;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -327,6 +328,19 @@ mod roundtrip {
         }
     }
 
+    /// Where the app stores the image with this name; creates the folder.
+    fn image_path(root: &Path, name: &str) -> PathBuf {
+        let folder = match name.split('_').nth(1) {
+            Some("track") => ImageFolder::Tracks,
+            Some("scenery") => ImageFolder::Accessories,
+            Some("publication") => ImageFolder::Publications,
+            _ => ImageFolder::Models,
+        }
+        .path(root);
+        std::fs::create_dir_all(&folder).expect("create image folder");
+        folder.join(name)
+    }
+
     /// Export the seeded pool to a new archive and return the archive path.
     ///
     /// The archive is written to `test_exports/` (gitignored) with a UUID filename
@@ -407,7 +421,7 @@ mod roundtrip {
     /// import database with the same IDs.
     ///
     /// The media directory contains one fake PNG whose name follows the
-    /// `probe_model_image` convention (`{model_id}.png`, colons replaced by `_`).
+    /// `probe_image` convention (`{model_id}.png`, colons replaced by `_`).
     /// The helper replaces `:` with `_`, so the image file name must mirror the model id.
     #[sqlx::test(migrations = "./migrations")]
     async fn roundtrip_preserves_all_exported_entities(pool: sqlx::SqlitePool) {
@@ -416,9 +430,10 @@ mod roundtrip {
         // Create a fake image so the archive is non-trivial
         let media_dir = tempfile::tempdir().expect("media tempdir");
         tokio::fs::write(
-            media_dir
-                .path()
-                .join("trn_railway-model_test-manufacturer_test-001.png"),
+            image_path(
+                media_dir.path(),
+                "trn_railway-model_test-manufacturer_test-001.png",
+            ),
             b"FAKE_PNG_DATA",
         )
         .await
@@ -731,7 +746,7 @@ mod roundtrip {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let image = "trn_railway-model_test-manufacturer_test-001.png";
-        std::fs::write(media_dir.path().join(image), b"FAKE_PNG_DATA").expect("write image");
+        std::fs::write(image_path(media_dir.path(), image), b"FAKE_PNG_DATA").expect("write image");
         let archive_path = build_archive(&pool, media_dir.path()).await;
 
         let local = fresh_import_pool().await;
@@ -782,7 +797,7 @@ mod roundtrip {
             assert_eq!(id, expected, "{query}");
         }
         assert_eq!(result.images_imported, 1);
-        assert!(local_media.path().join("local_model.png").exists());
+        assert!(image_path(local_media.path(), "local_model.png").exists());
     }
 
     /// A formation category known here under another id: the imported formation must use it.
@@ -909,9 +924,10 @@ mod roundtrip {
 
         let media_dir = tempfile::tempdir().expect("media tempdir");
         tokio::fs::write(
-            media_dir
-                .path()
-                .join("trn_railway-model_test-manufacturer_test-001.png"),
+            image_path(
+                media_dir.path(),
+                "trn_railway-model_test-manufacturer_test-001.png",
+            ),
             b"FAKE_PNG_DATA",
         )
         .await
@@ -1762,7 +1778,7 @@ mod roundtrip {
         seed_publications(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let cover = "trn_publication_steam.jpg";
-        std::fs::write(media_dir.path().join(cover), b"cover").unwrap();
+        std::fs::write(image_path(media_dir.path(), cover), b"cover").unwrap();
         let archive_path =
             build_archive_with(&pool, media_dir.path(), &publications_selection()).await;
 
@@ -1816,7 +1832,11 @@ mod roundtrip {
     async fn import_recognises_publications_known_under_another_id(pool: sqlx::SqlitePool) {
         seed_publications(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
-        std::fs::write(media_dir.path().join("trn_publication_steam.png"), b"cover").unwrap();
+        std::fs::write(
+            image_path(media_dir.path(), "trn_publication_steam.png"),
+            b"cover",
+        )
+        .unwrap();
         let archive_path =
             build_archive_with(&pool, media_dir.path(), &publications_selection()).await;
 
@@ -1872,8 +1892,16 @@ mod roundtrip {
         .execute(pool)
         .await
         .expect("seed track");
-        std::fs::write(media_dir.join(format!("{TRACK_IMAGE}.jpg")), b"track").unwrap();
-        std::fs::write(media_dir.join(format!("{STATION_IMAGE}.png")), b"station").unwrap();
+        std::fs::write(
+            image_path(media_dir, &format!("{TRACK_IMAGE}.jpg")),
+            b"track",
+        )
+        .unwrap();
+        std::fs::write(
+            image_path(media_dir, &format!("{STATION_IMAGE}.webp")),
+            b"station",
+        )
+        .unwrap();
         let selection = ExportEntitySelection {
             include_track_inventory: true,
             ..scenery_selection()
@@ -1882,7 +1910,7 @@ mod roundtrip {
     }
 
     fn read(dir: &Path, name: &str) -> Option<String> {
-        std::fs::read_to_string(dir.join(name)).ok()
+        std::fs::read_to_string(image_path(dir, name)).ok()
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -1893,22 +1921,26 @@ mod roundtrip {
         let import_pool = fresh_import_pool().await;
         let target = tempfile::tempdir().expect("target tempdir");
         // Left behind by a product that is no longer there
-        std::fs::write(target.path().join(format!("{TRACK_IMAGE}.png")), b"stale").unwrap();
+        std::fs::write(
+            image_path(target.path(), &format!("{TRACK_IMAGE}.png")),
+            b"stale",
+        )
+        .unwrap();
         let result = run_import(&import_pool, &archive_path, target.path()).await;
 
         assert_eq!(result.images_imported, 2);
         assert!(result.images_failed.is_empty());
         let track = format!("{TRACK_IMAGE}.jpg");
-        let station = format!("{STATION_IMAGE}.png");
+        let station = format!("{STATION_IMAGE}.webp");
         assert_eq!(read(target.path(), &track).as_deref(), Some("track"));
         assert_eq!(read(target.path(), &format!("{TRACK_IMAGE}.png")), None);
         assert_eq!(read(target.path(), &station).as_deref(), Some("station"));
 
         // Later imports fill in what is missing and replace nothing
-        std::fs::remove_file(target.path().join(&track)).unwrap();
-        std::fs::remove_file(target.path().join(&station)).unwrap();
+        std::fs::remove_file(image_path(target.path(), &track)).unwrap();
+        std::fs::remove_file(image_path(target.path(), &station)).unwrap();
         let own = format!("{STATION_IMAGE}.jpg");
-        std::fs::write(target.path().join(&own), b"own").unwrap();
+        std::fs::write(image_path(target.path(), &own), b"own").unwrap();
         let result = run_import(&import_pool, &archive_path, target.path()).await;
 
         assert_eq!(result.images_imported, 1);
@@ -1937,10 +1969,10 @@ mod roundtrip {
         run_import(&import_pool, &archive_path, target.path()).await;
 
         assert_eq!(
-            read(target.path(), "trn_scenery_local.png").as_deref(),
+            read(target.path(), "trn_scenery_local.webp").as_deref(),
             Some("station")
         );
-        assert_eq!(read(target.path(), &format!("{STATION_IMAGE}.png")), None);
+        assert_eq!(read(target.path(), &format!("{STATION_IMAGE}.webp")), None);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
