@@ -39,7 +39,7 @@ async function addVehicle() {
     args: {
       manufacturerId: manufacturer.id,
       productCode: 'E2E-1',
-      description: 'Test locomotive',
+      description: { en: 'Test locomotive' },
       powerMethod: 'DC',
       scale: 'H0',
       epoch: 'IV',
