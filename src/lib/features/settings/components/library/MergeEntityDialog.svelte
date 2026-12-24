@@ -31,7 +31,13 @@
 </script>
 
 <AlertDialog.Root {open} {onOpenChange}>
-  <AlertDialog.Content>
+  <AlertDialog.Content
+    onEscapeKeydown={(event) => {
+      if (merging) {
+        event.preventDefault();
+      }
+    }}
+  >
     <AlertDialog.Header>
       <AlertDialog.Title>{m.settings_library_merge_title()}</AlertDialog.Title>
       <AlertDialog.Description>
