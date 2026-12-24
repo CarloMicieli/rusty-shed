@@ -195,7 +195,7 @@ async fn run_execute_import_use_case(
 ) -> Result<crate::backup::domain::ImportResult, CommandError> {
     let repo = Arc::new(SqliteImportRepository::new(state.db_pool()));
     let use_case = ExecuteImportUseCase::new(repo);
-    let media_dir = state.models_dir();
+    let media_dir = state.media_root();
 
     use_case
         .execute(session, manifest, &session.source_path, media_dir)

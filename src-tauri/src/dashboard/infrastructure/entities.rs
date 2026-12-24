@@ -73,7 +73,6 @@ pub struct ModelCardRow {
     pub manufacturer_name: String,
     pub product_code: String,
     pub description: String,
-    pub image_path: Option<String>,
     pub purchase_condition: Option<String>,
     pub category: Category,
     pub power_method: PowerMethod,
@@ -100,7 +99,8 @@ impl From<ModelCardRow> for ModelCard {
 
         Self {
             id: row.collection_item_id,
-            thumbnail_path: row.image_path,
+            railway_model_id: row.railway_model_id,
+            thumbnail_path: None,
             manufacturer: row.manufacturer_name,
             product_code: row.product_code,
             condition,

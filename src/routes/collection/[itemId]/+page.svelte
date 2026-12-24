@@ -19,7 +19,6 @@
   import * as Popover from '$lib/components/ui/popover';
   import type {
     RailwayModelView,
-    RailwayModelImageResponse,
     SellerView,
     CollectionItemView,
     MaintenanceCardView
@@ -29,15 +28,13 @@
 
   let collectionItem = $state<CollectionItemView | null>(null);
   let model = $state<RailwayModelView | null>(null);
-  let imageResponse = $state<RailwayModelImageResponse | null>(null);
+  let imagePath = $state<string | null>(null);
   let seller = $state<SellerView | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
   let notFound = $state(false);
 
-  const displayModel = $derived(
-    model ? toRailwayModel(model, collectionItem, imageResponse) : null
-  );
+  const displayModel = $derived(model ? toRailwayModel(model, collectionItem, imagePath) : null);
 
   const dashboard = getDashboardContext();
   const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
@@ -131,7 +128,7 @@
     );
 
     model = result.model;
-    imageResponse = result.image;
+    imagePath = result.image_path;
     seller = result.seller;
   }
 

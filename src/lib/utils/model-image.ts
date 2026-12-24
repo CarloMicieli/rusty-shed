@@ -1,6 +1,6 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { commands } from '$lib/bindings';
-import type { ProductImageOwner } from '$lib/bindings';
+import type { ImageKind } from '$lib/bindings';
 import { getCachedImage, imageVersion, setCachedImage } from '$lib/state/image-cache';
 import { log } from '$lib/tauri-logger';
 
@@ -11,16 +11,33 @@ const MIME_TYPES: Record<string, string> = {
   webp: 'image/webp'
 };
 
-async function loadImage(
-  id: string,
-  findPath: () => Promise<string | null>
-): Promise<string | null> {
+/** Returns the path of an image, or null when there is none. */
+export function getImage(image: ImageKind): Promise<string | null> {
+  return commands.getImage(image);
+}
+
+/** Adds an image, or replaces the one there is. */
+export async function uploadImage(
+  image: ImageKind,
+  fileName: string,
+  fileData: number[]
+): Promise<void> {
+  await commands.uploadImageBytes({ image, fileName, fileData });
+}
+
+/** Deletes an image; does nothing when there is none. */
+export async function deleteImage(image: ImageKind): Promise<void> {
+  await commands.deleteImage(image);
+}
+
+async function loadImage(image: ImageKind): Promise<string | null> {
+  const { id } = image;
   const cached = getCachedImage(id);
   if (cached) return cached;
 
   const version = imageVersion(id);
   try {
-    const path = await findPath();
+    const path = await getImage(image);
     if (!path) return null;
 
     const bytes = await readFile(path);
@@ -41,28 +58,21 @@ async function loadImage(
 }
 
 /** Returns a blob URL for the model's photo, or null when it has none or it can't be read. */
-export function loadModelImage(modelId: string): Promise<string | null> {
-  return loadImage(modelId, async () => {
-    const image = await commands.getRailwayModelImage(modelId);
-    return image?.hasImage ? image.imagePath : null;
-  });
-}
-
-function loadProductImage(owner: ProductImageOwner): Promise<string | null> {
-  return loadImage(owner.id, () => commands.getProductImage(owner));
+export function loadModelImage(id: string): Promise<string | null> {
+  return loadImage({ kind: 'railwayModel', id });
 }
 
 /** Returns a blob URL for the photo of a track product, if it has one. */
 export function loadTrackImage(id: string): Promise<string | null> {
-  return loadProductImage({ type: 'track', id });
+  return loadImage({ kind: 'track', id });
 }
 
 /** Returns a blob URL for the photo of a scenery product, if it has one. */
 export function loadSceneryImage(id: string): Promise<string | null> {
-  return loadProductImage({ type: 'scenery', id });
+  return loadImage({ kind: 'accessory', id });
 }
 
 /** Returns a blob URL for the cover of a publication, if it has one. */
 export function loadPublicationImage(id: string): Promise<string | null> {
-  return loadProductImage({ type: 'publication', id });
+  return loadImage({ kind: 'publication', id });
 }

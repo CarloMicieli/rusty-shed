@@ -8,6 +8,7 @@
   import { Button } from '$lib/components/ui/button';
   import ModelTextsDrawer from '$lib/components/model-details/ModelTextsDrawer.svelte';
   import { LANGUAGES, type ReferenceText } from '$lib/utils/localized-text';
+  import { deleteImage, uploadImage } from '$lib/utils/model-image';
   import ImageEditor from '$lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from '$lib/components/model-details/RailwayModelCardHeader.svelte';
   import RollingStockSection from '$lib/components/model-details/RollingStockSection.svelte';
@@ -64,13 +65,7 @@
   // Image handling
   // ─────────────────────────────────────────────────────────────────────────
 
-  async function uploadImage(fileName: string, fileData: number[]) {
-    await commands.uploadModelImageBytes({ modelId: model.id, fileName, fileData });
-  }
-
-  async function deleteImage() {
-    await commands.deleteModelImage({ modelId: model.id });
-  }
+  const image = $derived({ kind: 'railwayModel', id: model.id } as const);
 
   async function handleImageChanged(change: 'saved' | 'deleted') {
     if (change === 'saved') {
@@ -152,8 +147,8 @@
           label={m.railway_model_image_alt()}
           {editable}
           compact
-          onSave={uploadImage}
-          onDelete={deleteImage}
+          onSave={(fileName, fileData) => uploadImage(image, fileName, fileData)}
+          onDelete={() => deleteImage(image)}
           onChanged={handleImageChanged}
           {onError}
         />

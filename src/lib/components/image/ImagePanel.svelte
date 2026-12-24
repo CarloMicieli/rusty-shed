@@ -4,11 +4,11 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Box from '@lucide/svelte/icons/box';
   import { listen } from '@tauri-apps/api/event';
   import { readFile } from '@tauri-apps/plugin-fs';
   import * as m from '$lib/paraglide/messages';
   import { toaster } from '$lib/toaster';
+  import ImagePlaceholder from './ImagePlaceholder.svelte';
 
   interface Props {
     imagePath: string | null;
@@ -252,27 +252,17 @@
       </div>
     {/if}
   {:else}
-    <div class="flex h-full w-full items-center justify-center">
+    <ImagePlaceholder
+      text={dragState ? m.drag_drop_image_here() : undefined}
+      compact={compact && editable && !dragState}
+    >
       {#if editable}
-        <div class="flex flex-col items-center gap-3 px-2 text-center text-muted-foreground">
-          <Box class={compact ? 'size-6' : 'size-8'} />
-          {#if !compact || dragState}
-            <p class="text-sm text-muted-foreground">
-              {dragState ? m.drag_drop_image_here() : m.railway_model_no_image()}
-            </p>
-          {/if}
-          <Button variant="secondary" size="sm" onclick={onBrowseImage}>
-            <Upload class="mr-2 h-4 w-4" />
-            {m.upload_image()}
-          </Button>
-        </div>
-      {:else}
-        <div class="flex flex-col items-center gap-2 text-muted-foreground">
-          <Box class="size-8" />
-          <p class="text-sm text-muted-foreground">{m.railway_model_no_image()}</p>
-        </div>
+        <Button variant="secondary" size="sm" onclick={onBrowseImage}>
+          <Upload class="mr-2 h-4 w-4" />
+          {m.upload_image()}
+        </Button>
       {/if}
-    </div>
+    </ImagePlaceholder>
   {/if}
 </div>
 

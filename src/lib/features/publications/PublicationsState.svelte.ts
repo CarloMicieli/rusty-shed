@@ -9,6 +9,7 @@ import type {
 import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 import { getErrorMessage, normalizeError } from '$lib/services';
 import { clearCachedImage } from '$lib/state/image-cache';
+import { uploadImage } from '$lib/utils/model-image';
 import {
   filterPublications,
   groupBySeries,
@@ -96,8 +97,7 @@ export class PublicationsState {
 
   async #uploadCover(id: string, { fileName, fileData }: CoverFile): Promise<boolean> {
     try {
-      const owner = { type: 'publication', id } as const;
-      await commands.uploadProductImageBytes({ owner, fileName, fileData });
+      await uploadImage({ kind: 'publication', id }, fileName, fileData);
       return true;
     } catch (err) {
       console.error('[Publications] Failed to save the cover:', err);

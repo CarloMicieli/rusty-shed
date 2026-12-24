@@ -46,7 +46,7 @@ impl MediaStorage {
     /// Create a new media storage instance.
     ///
     /// The `storage_dir` should be the application's data directory
-    /// (typically `state.models_dir()`).
+    /// (typically the folder of the images).
     pub fn new(storage_dir: PathBuf) -> Self {
         Self { storage_dir }
     }

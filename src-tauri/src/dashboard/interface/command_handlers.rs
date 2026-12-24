@@ -41,7 +41,7 @@ pub async fn get_dashboard_summary_inner(
         &mut session,
         number_of_recent_items,
         lang,
-        state.models_dir().to_path_buf(),
+        state.image_storage(),
     )
     .await?;
     Ok(dashboard_summary)
@@ -94,10 +94,7 @@ mod tests {
         let mut repo = MockDashboardRepository::new();
         repo.expect_find_summary()
             .once()
-            .withf(|params| {
-                params.number_of_recent_items == DEFAULT_RECENT_ITEMS
-                    && params.models_dir.as_os_str().is_empty()
-            })
+            .withf(|params| params.number_of_recent_items == DEFAULT_RECENT_ITEMS)
             .returning(|_| Ok(empty_summary()));
 
         let state = state_with_repo(repo).await;

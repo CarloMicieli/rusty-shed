@@ -9,8 +9,8 @@ const commands = vi.hoisted(() => ({
   deletePublication: vi.fn(),
   setPublicationOwnership: vi.fn(),
   renameMagazineSeries: vi.fn(),
-  getProductImage: vi.fn(),
-  uploadProductImageBytes: vi.fn()
+  getImage: vi.fn(),
+  uploadImageBytes: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -93,8 +93,8 @@ describe('routes/publications/+page.svelte', () => {
       }
     ]);
     commands.createPublication.mockResolvedValue('trn:publication:new');
-    commands.getProductImage.mockResolvedValue(null);
-    commands.uploadProductImageBytes.mockResolvedValue(null);
+    commands.getImage.mockResolvedValue(null);
+    commands.uploadImageBytes.mockResolvedValue(null);
     for (const command of [
       'updatePublication',
       'deletePublication',
@@ -199,11 +199,11 @@ describe('routes/publications/+page.svelte', () => {
 
     it('is stored once the publication is saved', async () => {
       const form = await fillFormWithCover();
-      expect(commands.uploadProductImageBytes).not.toHaveBeenCalled();
+      expect(commands.uploadImageBytes).not.toHaveBeenCalled();
       await fireEvent.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() =>
-        expect(commands.uploadProductImageBytes).toHaveBeenCalledExactlyOnceWith({
-          owner: { type: 'publication', id: 'trn:publication:new' },
+        expect(commands.uploadImageBytes).toHaveBeenCalledExactlyOnceWith({
+          image: { kind: 'publication', id: 'trn:publication:new' },
           fileName: 'front.jpg',
           fileData: [7]
         })
@@ -219,11 +219,11 @@ describe('routes/publications/+page.svelte', () => {
       await fireEvent.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(commands.createPublication).toHaveBeenCalledOnce());
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(commands.uploadProductImageBytes).not.toHaveBeenCalled();
+      expect(commands.uploadImageBytes).not.toHaveBeenCalled();
     });
 
     it('does not lose the publication when only the cover fails', async () => {
-      commands.uploadProductImageBytes.mockRejectedValue(new Error('Disk full'));
+      commands.uploadImageBytes.mockRejectedValue(new Error('Disk full'));
       const form = await fillFormWithCover();
       await fireEvent.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

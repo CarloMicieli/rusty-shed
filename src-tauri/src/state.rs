@@ -3,6 +3,9 @@ use crate::backup::application::ImportSessionStore;
 use crate::core::infrastructure::db::Database;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::unit_of_work::SqliteUowFactory;
+use crate::media::application::MediaStoragePort;
+use crate::media::domain::StorageError;
+use crate::media::infrastructure::FileStoragePortImpl;
 use parking_lot::RwLock;
 use sqlx::sqlite::SqlitePool;
 use std::path::{Path, PathBuf};
@@ -47,7 +50,9 @@ pub struct AppState {
     read_pool: SqlitePool,
     /// Factory for creating Units of Work and read sessions in command handlers.
     uow_factory: Arc<dyn AppUowFactory>,
-    models_dir: PathBuf,
+    /// Folder that contains the folders of the images.
+    media_root: PathBuf,
+    image_storage: FileStoragePortImpl,
     /// Resolved path to the SQLite database file.
     db_path: PathBuf,
     /// Resolved path to the application log directory.
@@ -66,7 +71,7 @@ impl AppState {
     /// Create a new `AppState` wrapping an existing `SqlitePool`.
     pub fn new(
         db_pool: SqlitePool,
-        models_dir: PathBuf,
+        media_root: PathBuf,
         db_path: PathBuf,
         log_dir: PathBuf,
     ) -> Self {
@@ -78,7 +83,8 @@ impl AppState {
             db_pool,
             read_pool,
             uow_factory,
-            models_dir,
+            image_storage: FileStoragePortImpl::new(media_root.clone()),
+            media_root,
             db_path,
             log_dir,
             connected_email: RwLock::new(None),
@@ -103,7 +109,8 @@ impl AppState {
             db_pool,
             read_pool,
             uow_factory,
-            models_dir: PathBuf::new(),
+            image_storage: FileStoragePortImpl::new(PathBuf::new()),
+            media_root: PathBuf::new(),
             db_path: PathBuf::new(),
             log_dir: PathBuf::new(),
             connected_email: RwLock::new(None),
@@ -148,9 +155,19 @@ impl AppState {
         self.db_pool.clone()
     }
 
-    /// Return a reference to the configured models directory path.
-    pub fn models_dir(&self) -> &Path {
-        &self.models_dir
+    /// Return the folder that contains the folders of the images, for the backups.
+    pub fn media_root(&self) -> &Path {
+        &self.media_root
+    }
+
+    /// Return the storage of the images.
+    pub fn image_storage(&self) -> &dyn MediaStoragePort {
+        &self.image_storage
+    }
+
+    /// Create the folders of the images. Call it once, at startup.
+    pub async fn prepare_image_storage(&self) -> Result<(), StorageError> {
+        self.image_storage.prepare().await
     }
 
     /// Return a reference to the resolved database file path.
@@ -254,7 +271,7 @@ impl AppState {
         *self.last_sync_at.write() = timestamp;
     }
 
-    /// Create an `AppState` backed by the given pool with no models directory.
+    /// Create an `AppState` backed by the given pool with no image folders.
     ///
     /// Intended for use in `#[sqlx::test]` tests where the pool is provided by
     /// the test harness and no real filesystem paths are needed.

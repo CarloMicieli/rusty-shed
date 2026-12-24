@@ -18,7 +18,7 @@ use crate::backup::infrastructure::schema_mapper::{
 };
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::maintenance::domain::SpareMovementId;
-use crate::media::domain::{ImageFormat, ModelImagePath};
+use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
 use chrono::Datelike;
@@ -82,60 +82,62 @@ impl PersistAccumulator {
 struct PendingImage {
     /// The name in the `images/` folder of the archive
     source: String,
-    target: ImageTarget,
+    target: ImportTarget,
 }
 
 #[derive(Debug)]
-enum ImageTarget {
-    /// Keeps the name it has in the archive
+enum ImportTarget {
+    /// The image of a railway model, which keeps the name it has in the archive
     SameName,
-    /// The image of a product: the archive may name it after an id that is not in use here
-    Product { id: String, is_new: bool },
+    /// The archive may name the image after an id that is not in use here
+    Owner {
+        folder: ImageFolder,
+        id: String,
+        is_new: bool,
+    },
 }
 
-/// The image files a product has in any supported format.
-fn stored_product_images(media_dir: &Path, id: &str) -> Vec<PathBuf> {
-    [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP]
+/// The image files there are for an id, in any supported format.
+fn stored_images(media_root: &Path, folder: ImageFolder, id: &str) -> Vec<PathBuf> {
+    folder
+        .candidates(media_root, id)
         .into_iter()
-        .map(|format| ModelImagePath::new(media_dir, id, format))
-        .filter(ModelImagePath::exists)
-        .map(|path| path.full_path().to_path_buf())
-        .chain(
-            Some(media_dir.join(format!("{}.jpeg", id.replace(':', "_"))))
-                .filter(|path| path.exists()),
-        )
+        .filter(|path| path.exists())
         .collect()
 }
 
 async fn save_image(
-    media_dir: &Path,
+    media_root: &Path,
     image: &PendingImage,
     bytes: &[u8],
 ) -> Result<(), BackupError> {
     let io_error = |e: std::io::Error| BackupError::IoError(e.to_string());
-    let ImageTarget::Product { id, .. } = &image.target else {
-        return tokio::fs::write(media_dir.join(&image.source), bytes)
-            .await
-            .map_err(io_error);
+    let (folder, name, previous) = match &image.target {
+        ImportTarget::SameName => (ImageFolder::Models, image.source.clone(), vec![]),
+        ImportTarget::Owner { folder, id, .. } => {
+            if !ArchiveExtractor::is_valid_image_extension(&image.source) {
+                return Err(BackupError::IoError(
+                    "Only .png, .jpg, .jpeg and .webp images are supported".to_string(),
+                ));
+            }
+            let extension = Path::new(&image.source)
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("jpg")
+                .to_lowercase();
+            let name = file_name(id, &extension);
+            if !is_plain_file_name(&name) {
+                return Err(BackupError::IoError(format!("Invalid image name: {name}")));
+            }
+            (*folder, name, stored_images(media_root, *folder, id))
+        }
     };
-    if !ArchiveExtractor::is_valid_image_extension(&image.source) {
-        return Err(BackupError::IoError(
-            "Only .png, .jpg and .jpeg images are supported".to_string(),
-        ));
-    }
-    let extension = Path::new(&image.source)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("jpg")
-        .to_lowercase();
-    let name = format!("{}.{extension}", id.replace(':', "_"));
-    if !is_plain_file_name(&name) {
-        return Err(BackupError::IoError(format!("Invalid image name: {name}")));
-    }
-    for old in stored_product_images(media_dir, id) {
+    let folder = folder.path(media_root);
+    tokio::fs::create_dir_all(&folder).await.map_err(io_error)?;
+    for old in previous {
         tokio::fs::remove_file(old).await.map_err(io_error)?;
     }
-    tokio::fs::write(media_dir.join(name), bytes)
+    tokio::fs::write(folder.join(name), bytes)
         .await
         .map_err(io_error)
 }
@@ -496,11 +498,12 @@ impl SqliteImportRepository {
                 pending_images.push(PendingImage {
                     source: image_filename.clone(),
                     target: match renamed_model_ids.contains(&item.railway_model_id) {
-                        true => ImageTarget::Product {
+                        true => ImportTarget::Owner {
+                            folder: ImageFolder::Models,
                             id: item.railway_model_id.clone(),
                             is_new: false,
                         },
-                        false => ImageTarget::SameName,
+                        false => ImportTarget::SameName,
                     },
                 });
             }
@@ -1283,7 +1286,8 @@ impl SqliteImportRepository {
         let tracks = data.track_products.iter().filter_map(|product| {
             Some(PendingImage {
                 source: product.image.clone()?,
-                target: ImageTarget::Product {
+                target: ImportTarget::Owner {
+                    folder: ImageFolder::Tracks,
                     id: product.track_id.clone(),
                     is_new: new_ids.track_product_ids.contains(&product.track_id),
                 },
@@ -1293,7 +1297,8 @@ impl SqliteImportRepository {
         let scenery = data.scenery_products.iter().filter_map(|product| {
             Some(PendingImage {
                 source: product.image.clone()?,
-                target: ImageTarget::Product {
+                target: ImportTarget::Owner {
+                    folder: ImageFolder::Accessories,
                     id: local_ids.get(product.id.as_str())?.clone(),
                     is_new: new_ids.scenery_product_ids.contains(&product.id),
                 },
@@ -1303,7 +1308,8 @@ impl SqliteImportRepository {
         let publications = data.publications.iter().filter_map(|publication| {
             Some(PendingImage {
                 source: publication.image.clone()?,
-                target: ImageTarget::Product {
+                target: ImportTarget::Owner {
+                    folder: ImageFolder::Publications,
                     id: local_ids.get(publication.id.as_str())?.to_string(),
                     is_new: new_ids.publication_ids.contains(&publication.id),
                 },
@@ -2327,14 +2333,16 @@ impl SqliteImportRepository {
 
     async fn import_pending_images(
         archive_path: &Path,
-        media_dir: &Path,
+        media_root: &Path,
         mut pending_images: Vec<PendingImage>,
     ) -> Result<(u32, Vec<ImageFailure>), BackupError> {
         // The image of a product already present is never replaced
         pending_images.retain(|image| match &image.target {
-            ImageTarget::Product { id, is_new: false } => {
-                stored_product_images(media_dir, id).is_empty()
-            }
+            ImportTarget::Owner {
+                folder,
+                id,
+                is_new: false,
+            } => stored_images(media_root, *folder, id).is_empty(),
             _ => true,
         });
         let entry_paths: Vec<String> = pending_images
@@ -2351,7 +2359,7 @@ impl SqliteImportRepository {
 
         for (image, (_, extracted)) in pending_images.iter().zip(extracted) {
             let result = match extracted {
-                Ok(bytes) => save_image(media_dir, image, &bytes)
+                Ok(bytes) => save_image(media_root, image, &bytes)
                     .await
                     .map_err(|e| e.to_string()),
                 Err(e) => Err(e.to_string()),
@@ -2472,7 +2480,7 @@ impl ImportRepository for SqliteImportRepository {
         data: &DataContainerDto,
         duplicates: &AllDuplicates,
         archive_path: &Path,
-        media_dir: &Path,
+        media_root: &Path,
     ) -> Result<PersistResult, BackupError> {
         let new_ids = build_new_id_sets(duplicates);
         let mut tx = begin_write(&self.pool)
@@ -2511,7 +2519,7 @@ impl ImportRepository for SqliteImportRepository {
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         let (images_imported, images_failed) =
-            Self::import_pending_images(archive_path, media_dir, acc.pending_images).await?;
+            Self::import_pending_images(archive_path, media_root, acc.pending_images).await?;
 
         Ok(PersistResult {
             added: acc.added,

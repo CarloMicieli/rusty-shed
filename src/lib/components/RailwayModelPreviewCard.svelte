@@ -96,9 +96,9 @@
   import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import { readFile } from '@tauri-apps/plugin-fs';
-  import { commands } from '$lib/bindings';
   import PreviewCardActions from '$lib/components/model-details/components/PreviewCardActions.svelte';
   import { getCachedImage, setCachedImage } from '$lib/state/image-cache';
+  import { getImage } from '$lib/utils/model-image';
 
   const displayManufacturer = $derived(model.manufacturer ?? m.components_unknownManufacturer());
 
@@ -222,10 +222,8 @@
               ? await pathToBlobUrl(photoUrl)
               : photoUrl;
         } else {
-          const imageData = await commands.getRailwayModelImage(modelId);
-          if (imageData?.hasImage && imageData.imagePath) {
-            newUrl = await pathToBlobUrl(imageData.imagePath);
-          }
+          const path = await getImage({ kind: 'railwayModel', id: modelId });
+          if (path) newUrl = await pathToBlobUrl(path);
         }
       } catch (e) {
         console.warn(`Failed to load image for model ${modelId}:`, e);

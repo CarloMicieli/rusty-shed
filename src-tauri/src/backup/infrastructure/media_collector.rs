@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use std::path::PathBuf;
 
 use crate::backup::domain::{ExportEntitySelection, ExportError};
+use crate::media::infrastructure::image_layout::{ImageFolder, has_image_extension};
 
 /// Represents a media file to be included in export
 #[derive(Debug, Clone)]
@@ -11,50 +12,34 @@ pub struct MediaFile {
     pub size_bytes: u64,
 }
 
-const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
-
 /// Collect media files for export.
 ///
-/// Scans the `media_dir` for image files referenced by the selected entities.
-/// For MVP: returns all image files in the media directory.
+/// For MVP: returns every image in the folders of the images. Their names start with the kind
+/// of what they belong to, so that they stay unique in the archive.
 ///
 /// # Arguments
 /// * `_pool` - Database connection pool (reserved for future FK-based filtering)
 /// * `_selection` - Selected entity types (reserved for future selective collection)
-/// * `media_dir` - The app's media/models directory where images are stored
+/// * `media_root` - The folder that contains the folders of the images
 pub async fn collect_media_files(
     _pool: &SqlitePool,
     _selection: &ExportEntitySelection,
-    media_dir: &std::path::Path,
+    media_root: &std::path::Path,
 ) -> Result<Vec<PathBuf>, ExportError> {
-    if !media_dir.exists() {
-        return Ok(Vec::new());
-    }
-
     let mut image_files = Vec::new();
-
-    let mut read_dir = tokio::fs::read_dir(media_dir)
-        .await
-        .map_err(ExportError::IoError)?;
-
-    while let Some(entry) = read_dir.next_entry().await.map_err(ExportError::IoError)? {
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-
-        let extension = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_lowercase());
-
-        if let Some(ext) = extension
-            && IMAGE_EXTENSIONS.contains(&ext.as_str())
-        {
-            image_files.push(path);
+    for folder in ImageFolder::ALL {
+        let mut entries = match tokio::fs::read_dir(folder.path(media_root)).await {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(ExportError::IoError(e)),
+        };
+        while let Some(entry) = entries.next_entry().await.map_err(ExportError::IoError)? {
+            let path = entry.path();
+            if has_image_extension(&path) && path.is_file() {
+                image_files.push(path);
+            }
         }
     }
-
     Ok(image_files)
 }
 
@@ -99,10 +84,23 @@ mod tests {
         pool
     }
 
+    /// Creates the folders of the images, and a file in one of them for each name.
+    fn media_root(names: &[&str]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().expect("tempdir");
+        let folders = ImageFolder::ALL.map(|folder| folder.path(root.path()));
+        for folder in &folders {
+            std::fs::create_dir(folder).expect("create folder");
+        }
+        for (name, folder) in names.iter().zip(folders.iter().cycle()) {
+            std::fs::write(folder.join(name), b"content").expect("write");
+        }
+        root
+    }
+
     #[tokio::test]
     async fn test_empty_media_dir_returns_empty_vec() {
         let pool = make_pool().await;
-        let dir = tempfile::tempdir().expect("tempdir");
+        let dir = media_root(&[]);
         let selection = all_selection();
 
         let files = collect_media_files(&pool, &selection, dir.path())
@@ -113,14 +111,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_collects_png_jpg_jpeg_files() {
+    async fn test_collects_images_from_every_folder() {
         let pool = make_pool().await;
-        let dir = tempfile::tempdir().expect("tempdir");
+        let dir = media_root(&["a.png", "b.jpg", "c.jpeg", "d.webp"]);
         let selection = all_selection();
-
-        std::fs::write(dir.path().join("a.png"), b"PNG").expect("write");
-        std::fs::write(dir.path().join("b.jpg"), b"JPG").expect("write");
-        std::fs::write(dir.path().join("c.jpeg"), b"JPEG").expect("write");
 
         let mut files = collect_media_files(&pool, &selection, dir.path())
             .await
@@ -131,21 +125,19 @@ mod tests {
             .iter()
             .filter_map(|p| p.file_name()?.to_str())
             .collect();
-        assert!(names.contains(&"a.png"));
-        assert!(names.contains(&"b.jpg"));
-        assert!(names.contains(&"c.jpeg"));
-        assert_eq!(files.len(), 3);
+        for name in ["a.png", "b.jpg", "c.jpeg", "d.webp"] {
+            assert!(names.contains(&name), "{name}");
+        }
+        assert_eq!(files.len(), 4);
     }
 
     #[tokio::test]
     async fn test_ignores_non_image_files() {
         let pool = make_pool().await;
-        let dir = tempfile::tempdir().expect("tempdir");
+        let dir = media_root(&["readme.txt", "data.json", "image.png"]);
+        // The folder of the images also contains other data of the app
+        std::fs::write(dir.path().join("other.png"), b"PNG").expect("write");
         let selection = all_selection();
-
-        std::fs::write(dir.path().join("readme.txt"), b"text").expect("write");
-        std::fs::write(dir.path().join("data.json"), b"{}").expect("write");
-        std::fs::write(dir.path().join("image.png"), b"PNG").expect("write");
 
         let files = collect_media_files(&pool, &selection, dir.path())
             .await

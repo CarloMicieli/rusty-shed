@@ -8,6 +8,7 @@
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import type { Currency } from '$lib/bindings';
   import { toRailwayModel } from '$lib/features/collection/utils/modelViewMapper';
+  import { getImage } from '$lib/utils/model-image';
   import DetailBackLink from '$lib/components/DetailBackLink.svelte';
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import WishlistItemSidebar from '$lib/features/wishlists/components/WishlistItemSidebar.svelte';
@@ -17,7 +18,6 @@
   import { toaster } from '$lib/toaster';
   import type {
     RailwayModelView,
-    RailwayModelImageResponse,
     Seller,
     SellerView,
     WishlistItem,
@@ -31,7 +31,7 @@
   let wishlistName = $state('');
   let wishlistItem = $state<WishlistItem | null>(null);
   let model = $state<RailwayModelView | null>(null);
-  let imageResponse = $state<RailwayModelImageResponse | null>(null);
+  let imagePath = $state<string | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
   let notFound = $state(false);
@@ -52,7 +52,7 @@
   // after the name and main facts, before the rolling stock
   const isWide = new MediaQuery('min-width: 1024px');
 
-  const displayModel = $derived(model ? toRailwayModel(model, null, imageResponse) : null);
+  const displayModel = $derived(model ? toRailwayModel(model, null, imagePath) : null);
 
   async function loadData() {
     const wishlistView = await commands.getWishlistById(wishlistId);
@@ -74,11 +74,11 @@
 
     const [modelResult, imageResult] = await Promise.all([
       commands.getRailwayModelById(wishlistItem.railwayModelId, getLocale()),
-      commands.getRailwayModelImage(wishlistItem.railwayModelId)
+      getImage({ kind: 'railwayModel', id: wishlistItem.railwayModelId })
     ]);
 
     model = modelResult;
-    imageResponse = imageResult;
+    imagePath = imageResult;
   }
 
   async function handleModelUpdated() {

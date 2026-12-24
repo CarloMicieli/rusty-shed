@@ -24,7 +24,7 @@ vi.mock('$lib/toaster', () => ({
 const mockCommands = vi.hoisted(() => ({
   getWishlistById: vi.fn(),
   getRailwayModelById: vi.fn(),
-  getRailwayModelImage: vi.fn(),
+  getImage: vi.fn(),
   getSellers: vi.fn().mockResolvedValue([])
 }));
 
@@ -153,7 +153,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   it('renders the back button after a successful data load', async () => {
     mockCommands.getWishlistById.mockResolvedValue({ status: 'ok', data: mockWishlistView });
     mockCommands.getRailwayModelById.mockResolvedValue({ status: 'ok', data: null });
-    mockCommands.getRailwayModelImage.mockResolvedValue({ status: 'ok', data: null });
+    mockCommands.getImage.mockResolvedValue(null);
     render(WishlistItemPage);
     await waitFor(
       () => expect(screen.getByRole('link', { name: 'wishlist_item_back' })).toBeInTheDocument(),
@@ -164,7 +164,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   it('uses the wishlistId param from the $page store when loading', async () => {
     mockCommands.getWishlistById.mockResolvedValue({ status: 'ok', data: mockWishlistView });
     mockCommands.getRailwayModelById.mockResolvedValue({ status: 'ok', data: null });
-    mockCommands.getRailwayModelImage.mockResolvedValue({ status: 'ok', data: null });
+    mockCommands.getImage.mockResolvedValue(null);
     render(WishlistItemPage);
     await waitFor(() => expect(mockCommands.getWishlistById).toHaveBeenCalledWith(WISHLIST_ID), {
       timeout: 2000

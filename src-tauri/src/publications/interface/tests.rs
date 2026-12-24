@@ -4,9 +4,9 @@ use super::command_args::*;
 use super::command_handlers::*;
 use super::query_handlers::*;
 use crate::core::infrastructure::error::CommandError;
-use crate::media::domain::ProductImageOwner;
-use crate::media::interface::product_image_handlers::{
-    UploadProductImageBytesArgs, get_product_image_inner, upload_product_image_bytes_inner,
+use crate::media::domain::ImageKind;
+use crate::media::interface::command_handlers::{
+    UploadImageBytesArgs, get_image_inner, upload_image_bytes_inner,
 };
 use crate::publications::domain::{
     MagazineSeriesView, Ownership, PublicationDetails, PublicationId, PublicationPeriod,
@@ -242,10 +242,6 @@ async fn it_should_find_missing_issues_and_rename_magazines(pool: SqlitePool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
-    const JPEG: &[u8] = &[
-        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00,
-        0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xD9,
-    ];
     let dir = tempfile::tempdir().unwrap();
     let state = AppState::new(
         pool.clone(),
@@ -255,20 +251,20 @@ async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
     );
     for publication in [book("Steam", None), issue("Modeller", "1", 2025)] {
         let id = add(&state, publication, wanted()).await.unwrap();
-        let owner = ProductImageOwner::Publication(id.clone());
-        let cover = UploadProductImageBytesArgs {
-            owner: owner.clone(),
+        let image = ImageKind::Publication(id.clone());
+        let cover = UploadImageBytesArgs {
+            image: image.clone(),
             file_name: "cover.jpg".to_string(),
-            file_data: JPEG.to_vec(),
+            file_data: crate::media::test_images::jpeg(),
         };
-        upload_product_image_bytes_inner(&state, cover)
-            .await
-            .unwrap();
+        upload_image_bytes_inner(&state, cover).await.unwrap();
+
+        let stored = get_image_inner(&state, image.clone()).await.unwrap();
+        assert!(stored.is_some());
 
         delete_publication_inner(&state, id.clone()).await.unwrap();
 
-        let image = get_product_image_inner(&state, owner).await.unwrap();
-        assert_eq!(image, None);
+        assert_eq!(get_image_inner(&state, image).await.unwrap(), None);
         let result = delete_publication_inner(&state, id).await;
         assert!(matches!(result, Err(CommandError::NotFound { .. })));
     }

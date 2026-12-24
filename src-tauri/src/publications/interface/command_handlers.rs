@@ -1,6 +1,6 @@
 use crate::core::infrastructure::error::CommandError;
-use crate::media::domain::ProductImageOwner;
-use crate::media::interface::product_image_handlers::discard_product_image;
+use crate::media::domain::ImageKind;
+use crate::media::interface::command_handlers::discard_product_image;
 use crate::publications::application::{
     CreatePublicationUseCase, DeletePublicationUseCase, RenameMagazineSeriesUseCase,
     SetPublicationOwnershipUseCase, UpdatePublicationUseCase,
@@ -69,7 +69,7 @@ pub async fn delete_publication_inner(
     let mut unit_of_work = state.unit_of_work().await?;
     DeletePublicationUseCase::execute(&mut unit_of_work, &id).await?;
     unit_of_work.commit().await?;
-    discard_product_image(state, &ProductImageOwner::Publication(id)).await;
+    discard_product_image(state, &ImageKind::Publication(id)).await;
     Ok(())
 }
 

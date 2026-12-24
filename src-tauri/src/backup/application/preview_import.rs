@@ -214,7 +214,7 @@ fn build_image_warnings(
                 Some(ImportWarning {
                     code: "invalid_image_extension".to_string(),
                     message: format!(
-                        "Image has invalid extension (only .png, .jpg, .jpeg allowed): {image_filename}"
+                        "Image has invalid extension (only .png, .jpg, .jpeg, .webp allowed): {image_filename}"
                     ),
                     context: Some(image_filename),
                 })

@@ -82,7 +82,7 @@
       <section class="space-y-1">
         <h3 class="text-sm text-muted-foreground">{m.publications_cover()}</h3>
         {#key publication.id}
-          <ProductImage owner={{ type: 'publication', id: publication.id }} {title} />
+          <ProductImage image={{ kind: 'publication', id: publication.id }} {title} />
         {/key}
       </section>
 
