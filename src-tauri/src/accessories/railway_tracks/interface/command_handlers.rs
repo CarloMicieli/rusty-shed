@@ -20,6 +20,8 @@ use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::discard_product_image;
+use crate::purchases::application::ValuePurchase;
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
 use std::convert::TryInto;
 use tracing::info;
@@ -99,12 +101,17 @@ pub async fn add_railway_track_purchase_inner(
 ) -> Result<TrackPurchaseId, CommandError> {
     info!("Adding track purchase: {:?}", input);
 
+    let input: AddTrackPurchaseInput = input.try_into()?;
+    let quote = state
+        .pricing()
+        .quote([input.price.currency], input.purchase_date)
+        .await?;
+
     let mut unit_of_work = state.unit_of_work().await?;
     let id_provider = RuntimeIdProvider::new();
 
-    let input: AddTrackPurchaseInput = input.try_into()?;
-
     let id = AddTrackPurchaseUseCase::execute(&mut unit_of_work, id_provider, input).await?;
+    ValuePurchase::execute(&mut unit_of_work, PurchaseKind::Track, id.as_ref(), &quote).await?;
 
     unit_of_work.commit().await?;
 
@@ -134,11 +141,29 @@ pub async fn update_railway_track_purchase_inner(
 ) -> Result<(), CommandError> {
     info!("Updating track purchase: {:?}", input);
 
+    let input: UpdateTrackPurchaseInput = input.try_into()?;
+    let purchase_id = input.purchase_id.clone();
+    let current = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find(PurchaseKind::Track, purchase_id.as_ref())
+        .await?;
+    let quote = state
+        .pricing()
+        .quote_change(current.as_ref(), input.price.currency, input.purchase_date)
+        .await?;
+
     let mut unit_of_work = state.unit_of_work().await?;
 
-    let input: UpdateTrackPurchaseInput = input.try_into()?;
-
     UpdateTrackPurchaseUseCase::execute(&mut unit_of_work, input).await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::Track,
+        purchase_id.as_ref(),
+        &quote,
+    )
+    .await?;
 
     unit_of_work.commit().await?;
 
@@ -475,7 +500,9 @@ mod tests {
     use crate::core::domain::Language;
     use crate::core::domain::currency::Currency;
     use crate::core::domain::monetary_amount::MonetaryAmount;
+    use crate::purchases::application::pricing_testing::pricing_with;
     use chrono::NaiveDate;
+    use rust_decimal_macros::dec;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -860,7 +887,7 @@ mod tests {
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
     async fn update_purchase_overwrites_the_row_and_moves_the_difference(pool: SqlitePool) {
-        let state = app_state(pool.clone());
+        let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         let id = add(&state, 4).await;
 
         update_railway_track_purchase_inner(&state, change(&id, "60100", 6))
@@ -883,7 +910,7 @@ mod tests {
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
     async fn update_purchase_applies_the_floor_to_the_net_change(pool: SqlitePool) {
-        let state = app_state(pool.clone());
+        let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         let id = add(&state, 10).await;
         set_stock(&state, 3).await;
 
@@ -899,7 +926,7 @@ mod tests {
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
     async fn update_purchase_moves_stock_to_another_product(pool: SqlitePool) {
-        let state = app_state(pool.clone());
+        let state = app_state(pool.clone()).with_pricing(pricing_with(Some(dec!(0.5))).0);
         add_second_product(&pool).await;
         let id = add(&state, 4).await;
 

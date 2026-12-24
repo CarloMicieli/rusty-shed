@@ -11,6 +11,7 @@ use crate::backup::interface::types::{
     ImportOutcome, ImportPreviewResponse, ImportResultResponse, ValidationStatus,
 };
 use crate::core::infrastructure::error::CommandError;
+use crate::purchases::interface::command_handlers::sync_collection_currency;
 use crate::state::AppState;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -245,6 +246,8 @@ pub async fn execute_import_inner(
     let session = get_import_session_or_error(state, &args.session_id).await?;
     let manifest = resolve_manifest_for_session(&session).await?;
     let result = run_execute_import_use_case(state, &session, &manifest).await?;
+    // The archive may come from somebody with another currency
+    sync_collection_currency(state).await?;
 
     // Update session state
     state

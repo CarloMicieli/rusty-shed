@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 
 // The test setup stubs form submission, so the drawer's save handler is captured
 // and called with the form values instead
@@ -41,6 +41,7 @@ vi.mock('$lib/features/track-inventory/services/TrackInventoryService.svelte', (
 }));
 
 import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
 import { makeTrackPurchase } from './fixtures';
 
 describe('AddTracksPurchaseDrawer', () => {
@@ -70,6 +71,22 @@ describe('AddTracksPurchaseDrawer', () => {
     });
     expect(service.addPurchase).not.toHaveBeenCalled();
     await waitFor(() => expect(onPurchaseSaved).toHaveBeenCalled());
+  });
+
+  it('starts in the currency of the settings and explains a missing exchange rate', async () => {
+    settingsState.settings.currency = 'CHF';
+    service.addPurchase.mockRejectedValue({
+      ExchangeRateUnavailable: { reason: 'NO_RATE', message: '', error_id: 'ERR-1' }
+    });
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+
+    await captured.onUpdate?.({ form: { valid: true } });
+
+    expect(service.addPurchase).toHaveBeenCalledWith(
+      expect.objectContaining({ price: expect.objectContaining({ currency: 'CHF' }) })
+    );
+    expect(await screen.findByText(/There is no exchange rate/)).toBeInTheDocument();
+    settingsState.settings.currency = 'EUR';
   });
 
   it('adds nothing and updates nothing while the form is invalid', async () => {

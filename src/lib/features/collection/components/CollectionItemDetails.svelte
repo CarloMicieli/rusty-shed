@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { currencyOptions } from '$lib/utils/enum-options';
   import { onMount } from 'svelte';
   import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
   import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
@@ -10,7 +13,12 @@
   import CollectionItemConditions from './CollectionItemConditions.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import type { CollectionItemView, CollectionItemUpdateArgs, SellerView } from '$lib/bindings';
+  import type {
+    Currency,
+    CollectionItemView,
+    CollectionItemUpdateArgs,
+    SellerView
+  } from '$lib/bindings';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
 
   interface Props {
@@ -28,7 +36,9 @@
   let isSavingPrice = $state(false);
   let priceError = $state<string | null>(null);
   let priceDraftCents = $state<number | null>(null);
-  let priceCurrencyDraft = $state('EUR');
+  let priceCurrencyDraft = $state<Currency>(preferredCurrency());
+  let dateError = $state<string | null>(null);
+  let dateAttempt = $state(0);
   let showSellDialog = $state(false);
 
   let sellers = $state<SellerView[]>([]);
@@ -54,6 +64,11 @@
     if (soldInfo?.purchasePrice) return soldInfo.purchasePrice;
     return null;
   });
+  /** What was paid, in the currency of the user when it is known */
+  const purchaseValue = $derived(item.conversion?.value ?? acquisitionPrice);
+  const isLeftOut = $derived(
+    purchaseValue !== null && purchaseValue.currency !== preferredCurrency()
+  );
   const acquisitionDate = $derived.by(() => {
     if (purchasedInfo?.purchaseDate) return purchasedInfo.purchaseDate;
     if (soldInfo?.purchaseDate) return soldInfo.purchaseDate;
@@ -93,6 +108,17 @@
     }
   }
 
+  async function savePurchaseDate(purchaseDate: string | null): Promise<void> {
+    dateError = null;
+    try {
+      await saveUpdate({ kind: 'purchaseDate', data: { purchase_date: purchaseDate } });
+    } catch (e) {
+      dateError = purchaseErrorMessage(e, m.collection_item_error());
+      // The picker shows the day that was chosen: it goes back to the one that is saved
+      dateAttempt += 1;
+    }
+  }
+
   async function saveNotes(value: string): Promise<void> {
     const notes = value.trim();
     await saveUpdate({
@@ -106,7 +132,7 @@
     priceError = null;
     const currentPrice = acquisitionPrice;
     priceDraftCents = currentPrice ? Number(currentPrice.amount) : null;
-    priceCurrencyDraft = currentPrice?.currency ?? 'EUR';
+    priceCurrencyDraft = currentPrice?.currency ?? preferredCurrency();
     isPriceEditing = true;
   }
 
@@ -151,7 +177,7 @@
       priceDraftCents = null;
     } catch (e) {
       console.error('[CollectionItemDetails] Error in savePrice:', e);
-      priceError = m.collection_item_error();
+      priceError = purchaseErrorMessage(e, m.collection_item_error());
     } finally {
       isSavingPrice = false;
     }
@@ -235,18 +261,38 @@
       <div class="min-w-0">
         <span class="text-xs text-muted-foreground">{m.collection_item_price()}</span>
         {#if isPriceEditing && !isSold}
-          <div>
+          <div
+            class="space-y-1"
+            onfocusout={(event) => {
+              const next = event.relatedTarget;
+              // Moving between the amount and its currency is still the same change
+              if (!(next instanceof Node && event.currentTarget.contains(next))) void savePrice();
+            }}
+          >
             <CurrencyInput
               bind:value={priceDraftCents}
               symbol={regionalManager.getCurrencySymbol(priceCurrencyDraft)}
               disabled={isSavingPrice}
-              onblur={savePrice}
               onkeydown={handlePriceKeydown}
               class="w-full"
               inputClass="border-primary ring-primary/30"
               label={m.collection_item_price()}
               autofocus
             />
+            <!-- Some browsers do not focus a list that is clicked, which would look like leaving -->
+            <select
+              aria-label={m.currency_label()}
+              value={priceCurrencyDraft}
+              onchange={(event) => (priceCurrencyDraft = event.currentTarget.value as Currency)}
+              disabled={isSavingPrice}
+              onpointerdown={(event) => event.currentTarget.focus()}
+              onkeydown={handlePriceKeydown}
+              class="h-8 w-full rounded-sm border border-border bg-background px-2 text-xs text-foreground focus:border-primary focus:outline-none"
+            >
+              {#each currencyOptions() as option (option.value)}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
             {#if priceError}
               <p class="mt-1 text-xs text-destructive" role="alert">{priceError}</p>
             {/if}
@@ -284,16 +330,39 @@
             {acquisitionDate ? regionalManager.formatDate(acquisitionDate) : '—'}
           </p>
         {:else}
-          <DatePickerInput
-            value={acquisitionDate}
-            onSelect={(iso: string | null) =>
-              saveUpdate({ kind: 'purchaseDate', data: { purchase_date: iso } })}
-            placeholder="—"
-            class="h-8 w-full min-w-0 [&>span]:text-xs"
-          />
+          {#key dateAttempt}
+            <DatePickerInput
+              value={acquisitionDate}
+              onSelect={(iso: string | null) => void savePurchaseDate(iso)}
+              placeholder="—"
+              class="h-8 w-full min-w-0 [&>span]:text-xs"
+            />
+          {/key}
+          {#if dateError}
+            <p class="mt-1 text-xs text-destructive" role="alert">{dateError}</p>
+          {/if}
         {/if}
       </div>
     </div>
+    {#if item.conversion && acquisitionPrice}
+      {@const { value, rate, rateDate } = item.conversion}
+      <p class="pb-3 text-xs text-muted-foreground">
+        <span class="font-semibold text-foreground">
+          {m.collection_item_conversion({ value: formatPrice(value.amount, value.currency) })}
+        </span>
+        {m.collection_item_conversion_rate({
+          from: acquisitionPrice.currency,
+          rate,
+          to: value.currency,
+          date: regionalManager.formatDate(rateDate)
+        })}
+      </p>
+    {/if}
+    {#if isLeftOut}
+      <p class="pb-3 text-xs text-muted-foreground">
+        {m.collection_item_not_converted({ currency: preferredCurrency() })}
+      </p>
+    {/if}
   {/if}
 
   {#if isSold}
@@ -309,9 +378,8 @@
           ? formatPrice(soldInfo.salePrice.amount, soldInfo.salePrice.currency)
           : '—'
       )}
-      {#if soldInfo?.salePrice && soldInfo.purchasePrice}
-        {@const profitLoss =
-          Number(soldInfo.salePrice.amount) - Number(soldInfo.purchasePrice.amount)}
+      {#if soldInfo?.salePrice && purchaseValue?.currency === soldInfo.salePrice.currency}
+        {@const profitLoss = Number(soldInfo.salePrice.amount) - Number(purchaseValue.amount)}
         {@render row(
           m.collection_item_profit_loss_title(),
           `${profitLoss > 0 ? '+' : ''}${formatPrice(profitLoss, soldInfo.salePrice.currency)}`,
@@ -371,7 +439,7 @@
 <SellCollectionItemDialog
   open={showSellDialog}
   itemId={item.id}
-  defaultCurrency={acquisitionPrice?.currency ?? 'EUR'}
+  defaultCurrency={preferredCurrency()}
   buyers={sellers}
   onClose={() => (showSellDialog = false)}
   onSold={onItemUpdated}

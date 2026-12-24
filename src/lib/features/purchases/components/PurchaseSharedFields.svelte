@@ -2,7 +2,7 @@
   import { getLocalTimeZone, today } from '@internationalized/date';
   import type { PowerMethod, Scale } from '$lib/bindings';
   import { DatePickerInput } from '$lib/components';
-  import { FormSelect } from '$lib/components/drawer';
+  import { FormCurrency, FormSelect } from '$lib/components/drawer';
   import * as m from '$lib/paraglide/messages.js';
   import type { PurchaseErrors, PurchaseForm } from '$lib/schemas/purchase-form';
   import { powerMethodOptions, scaleOptions } from '$lib/utils/enum-options';
@@ -46,6 +46,9 @@
     {#if errors.purchaseDate}
       <p class="text-xs text-destructive">{errors.purchaseDate}</p>
     {/if}
+  </div>
+  <div class="col-span-2">
+    <FormCurrency id="purchase-currency" bind:value={values.currency} {disabled} />
   </div>
   {#if hasModels}
     <FormSelect

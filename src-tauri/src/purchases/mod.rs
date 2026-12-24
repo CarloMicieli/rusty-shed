@@ -7,6 +7,12 @@
 //!
 //! It is apart from `collecting` because `maintenance` and other modules used
 //! here already depend on the collection.
+//!
+//! It also values every purchase in the currency of the user, whatever it was
+//! paid in: the rate is asked for before the unit of work is opened, and the value
+//! is saved in it, right after the purchase.
 
 pub mod application;
+pub mod domain;
+pub mod infrastructure;
 pub mod interface;

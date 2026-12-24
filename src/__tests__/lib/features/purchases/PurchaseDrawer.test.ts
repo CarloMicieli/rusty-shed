@@ -175,6 +175,33 @@ describe('PurchaseDrawer', () => {
     );
   });
 
+  it('sends another currency, and keeps the form when there is no exchange rate', async () => {
+    commands.recordPurchase.mockRejectedValueOnce({
+      ExchangeRateUnavailable: { reason: 'UNREACHABLE', message: 'offline', error_id: 'ERR-1' }
+    });
+    await open();
+    expect(screen.queryByText(/Converted to EUR/)).not.toBeInTheDocument();
+    await select('Currency', 'USD ($)');
+    expect(screen.getByText(/Converted to EUR/)).toBeInTheDocument();
+    await fillModel();
+    await type('Price', '200.00');
+
+    await click('Save purchase');
+    expect(
+      await screen.findByText(/^The exchange rate could not be downloaded/)
+    ).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Product Code *')).toHaveValue('37858');
+
+    await click('Save purchase');
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(commands.recordPurchase).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        items: [expect.objectContaining({ priceAmount: 20000, priceCurrency: 'USD' })]
+      })
+    );
+  });
+
   it('duplicates and removes items, but never the last one', async () => {
     await open();
     expect(screen.queryByRole('button', { name: 'Remove item' })).not.toBeInTheDocument();

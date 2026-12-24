@@ -20,6 +20,8 @@ use crate::dcc_management::interface::command_args::{
     DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
     ResponseNewDigitalRollingStock,
 };
+use crate::purchases::application::ValuePurchase;
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
 use tracing::info;
 use uuid::Uuid;
@@ -228,11 +230,22 @@ pub async fn add_decoder_purchase_inner(
     state: &AppState,
     args: DecoderPurchaseArgs,
 ) -> Result<DecoderPurchaseId, CommandError> {
+    let quote = state
+        .pricing()
+        .quote([args.unit_price.currency], args.purchase_date)
+        .await?;
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddDecoderPurchaseUseCase::execute(
         &mut unit_of_work,
         RuntimeIdProvider::new(),
         args.into(),
+    )
+    .await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::Decoder,
+        result.as_ref(),
+        &quote,
     )
     .await?;
     unit_of_work.commit().await?;
@@ -255,8 +268,30 @@ pub async fn update_decoder_purchase_inner(
     purchase_id: DecoderPurchaseId,
     args: DecoderPurchaseArgs,
 ) -> Result<(), CommandError> {
+    let current = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find(PurchaseKind::Decoder, purchase_id.as_ref())
+        .await?;
+    let quote = state
+        .pricing()
+        .quote_change(
+            current.as_ref(),
+            args.unit_price.currency,
+            args.purchase_date,
+        )
+        .await?;
     let mut unit_of_work = state.unit_of_work().await?;
-    UpdateDecoderPurchaseUseCase::execute(&mut unit_of_work, purchase_id, args.into()).await?;
+    UpdateDecoderPurchaseUseCase::execute(&mut unit_of_work, purchase_id.clone(), args.into())
+        .await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::Decoder,
+        purchase_id.as_ref(),
+        &quote,
+    )
+    .await?;
     unit_of_work.commit().await?;
     Ok(())
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
   import * as m from '$lib/paraglide/messages';
   import type {
     TrackProductView,
@@ -65,7 +67,7 @@
       selectedProductId: '',
       quantity: 1,
       priceAmount: null as number | null,
-      priceCurrency: 'EUR' as Currency,
+      priceCurrency: preferredCurrency(),
       selectedSellerId: '',
       purchaseDate: today(getLocalTimeZone()).toString()
     };
@@ -117,7 +119,7 @@
         const fallback = purchase
           ? m.track_purchase_update_failed()
           : m.track_purchase_toast_error();
-        asyncError = err instanceof Error ? err.message : fallback;
+        asyncError = purchaseErrorMessage(err, err instanceof Error ? err.message : fallback);
       } finally {
         isSubmitting = false;
       }

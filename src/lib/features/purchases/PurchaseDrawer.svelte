@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
   import { commands } from '$lib/bindings';
-  import type { Currency, Manufacturer, PowerMethod, Scale, Seller } from '$lib/bindings';
+  import type { Manufacturer, PowerMethod, Scale, Seller } from '$lib/bindings';
   import { Button } from '$lib/components';
   import { DrawerFooter, DrawerHeader, DrawerShell, QuickAddShell } from '$lib/components/drawer';
   import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
@@ -61,6 +63,7 @@
   const form = createDrawerForm<ReturnType<typeof newPurchaseForm>, PurchaseErrors>({
     initial: () =>
       newPurchaseForm({
+        currency: preferredCurrency(),
         scale: (settingsState.settings.favouriteScale as Scale) || '',
         powerMethod: (settingsState.settings.powerMethod as PowerMethod) || ''
       }),
@@ -79,7 +82,7 @@
   let sellerOpen = $state(false);
   let quickAddDirty = $state(false);
 
-  const currency = $derived((settingsState.settings.currency ?? 'EUR') as Currency);
+  const currency = $derived(form.values.currency);
   const total = $derived(form.values.items.reduce((sum, item) => sum + itemAmount(item), 0));
   const takenPublications = $derived(
     form.values.items.filter(({ kind }) => kind === 'PUBLICATION').map(({ productId }) => productId)
@@ -193,16 +196,17 @@
     }
     isSaving = true;
     try {
-      await commands.recordPurchase(
-        toRecordPurchaseArgs(form.values, currency, localeState.activeLocale)
-      );
+      await commands.recordPurchase(toRecordPurchaseArgs(form.values, localeState.activeLocale));
       toaster.success({ title: m.purchase_saved() });
       onSaved();
       onClose();
     } catch (err) {
       console.error('[Purchases] Failed to save:', err);
       // What was entered stays, so that it can be corrected and saved again
-      error = m.purchase_error_save({ reason: getErrorMessage(normalizeError(err)) });
+      error = purchaseErrorMessage(
+        err,
+        m.purchase_error_save({ reason: getErrorMessage(normalizeError(err)) })
+      );
     } finally {
       isSaving = false;
     }

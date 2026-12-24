@@ -1,3 +1,4 @@
+use crate::app_uow::AppUnitOfWork;
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
 use crate::catalog::domain::railway_model::Category;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
@@ -25,6 +26,8 @@ use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::get_image_inner;
+use crate::purchases::application::{PurchaseQuote, ValuePurchase};
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use chrono::NaiveDate;
@@ -268,15 +271,70 @@ pub async fn update_collection_item_inner(
         }
     };
 
+    // A new price or date needs another value
+    let quote = match &update {
+        CollectionItemUpdate::Price(_) | CollectionItemUpdate::PurchaseDate(_) => {
+            Some(quote_item_change(state, &collection_item_id, &update).await?)
+        }
+        _ => None,
+    };
+
     let mut unit_of_work = state.unit_of_work().await?;
     let input = UpdateCollectionItemInput {
-        collection_item_id,
+        collection_item_id: collection_item_id.clone(),
         update,
     };
 
     UpdateCollectionItem::execute(&mut unit_of_work, input).await?;
+    if let Some(quote) = quote {
+        value_item(&mut unit_of_work, &collection_item_id, &quote).await?;
+    }
     unit_of_work.commit().await?;
 
+    Ok(())
+}
+
+/// Prepares the value of an item whose price or purchase date changes.
+async fn quote_item_change(
+    state: &AppState,
+    id: &CollectionItemId,
+    update: &CollectionItemUpdate,
+) -> Result<PurchaseQuote, CommandError> {
+    let current = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find(PurchaseKind::RailwayModel, id.as_ref())
+        .await?;
+    let mut currency = current
+        .as_ref()
+        .and_then(|current| Some(current.paid.as_ref()?.currency));
+    let mut date = current.as_ref().map(|current| current.purchase_date);
+    match update {
+        CollectionItemUpdate::Price(price) => {
+            currency = price.as_ref().map(|price| price.currency);
+        }
+        CollectionItemUpdate::PurchaseDate(purchase_date) => date = purchase_date.or(date),
+        _ => {}
+    }
+    let pricing = state.pricing();
+    Ok(match (currency, date) {
+        (Some(currency), Some(date)) => {
+            pricing
+                .quote_change(current.as_ref(), currency, date)
+                .await?
+        }
+        // Without a price there is nothing to convert
+        _ => pricing.quote([], NaiveDate::default()).await?,
+    })
+}
+
+async fn value_item(
+    unit_of_work: &mut Box<dyn AppUnitOfWork>,
+    id: &CollectionItemId,
+    quote: &PurchaseQuote,
+) -> Result<(), CommandError> {
+    ValuePurchase::execute(unit_of_work, PurchaseKind::RailwayModel, id.as_ref(), quote).await?;
     Ok(())
 }
 
@@ -302,6 +360,13 @@ pub async fn add_collection_item_inner(
         Ok(v) => v,
         Err(e) => return Err(CommandError::from(e)),
     };
+    let quote = state
+        .pricing()
+        .quote(
+            (domain_cmd.price.amount > 0).then_some(domain_cmd.price.currency),
+            domain_cmd.purchase_date,
+        )
+        .await?;
     let mut unit_of_work = state.unit_of_work().await?;
 
     let id_provider = RuntimeIdProvider::new();
@@ -314,6 +379,7 @@ pub async fn add_collection_item_inner(
         domain_cmd,
     )
     .await?;
+    value_item(&mut unit_of_work, &item_id, &quote).await?;
 
     unit_of_work.commit().await?;
 
@@ -351,13 +417,21 @@ pub async fn add_railway_model_to_collection_inner(
 
     args.validate().map_err(CommandError::from)?;
 
+    let price = parse_price(&args.price_currency, args.price_amount)?;
+    // A pre-order is converted when it is received, and an unknown price never
+    let is_preorder = args.purchase_type.as_deref() == Some("PREORDER");
+    let to_convert = (!is_preorder && price.amount > 0).then_some(price.currency);
+    let quote = state
+        .pricing()
+        .quote(to_convert, args.purchase_date)
+        .await?;
+
     let mut unit_of_work = state.unit_of_work().await?;
 
     let save_input: SaveRailwayModelInput = args.railway_model.try_into()?;
 
     let railway_model_id = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
 
-    let price = parse_price(&args.price_currency, args.price_amount)?;
     let seller_id = parse_optional_seller_id(args.seller_id.clone())?;
     let purchase_condition = parse_optional_purchase_condition(args.purchase_condition.clone())?;
     let model_condition = parse_optional_model_condition(args.model_condition.clone())?;
@@ -387,8 +461,7 @@ pub async fn add_railway_model_to_collection_inner(
     .await?;
 
     // If the user added a preorder, patch the purchase_info row with preorder details
-    let purchase_type = args.purchase_type.as_deref().unwrap_or("STANDARD");
-    if purchase_type == "PREORDER" {
+    if is_preorder {
         let deposit_amount = args.deposit_amount.unwrap_or(0);
         let deposit_currency = args
             .deposit_currency
@@ -412,6 +485,7 @@ pub async fn add_railway_model_to_collection_inner(
             )
             .await?;
     }
+    value_item(&mut unit_of_work, &item_id, &quote).await?;
 
     unit_of_work.commit().await?;
 
@@ -534,15 +608,24 @@ pub async fn receive_preorder_inner(
     let received_date = NaiveDate::parse_from_str(&args.received_date, "%Y-%m-%d")
         .map_err(|_| CommandError::validation_field("received_date", "invalid date format"))?;
 
+    let currency = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find_preorder_currency(item_id.as_ref())
+        .await?;
+    let quote = state.pricing().quote(currency, received_date).await?;
+
     let mut uow = state.unit_of_work().await?;
     ReceivePreorder::execute(
         &mut uow,
         ReceivePreorderInput {
-            collection_item_id: item_id,
+            collection_item_id: item_id.clone(),
             received_date,
         },
     )
     .await?;
+    value_item(&mut uow, &item_id, &quote).await?;
     uow.commit().await?;
     Ok(())
 }

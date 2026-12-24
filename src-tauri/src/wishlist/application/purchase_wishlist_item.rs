@@ -48,13 +48,15 @@ impl PurchaseWishlistItemService {
     /// 1. Load the wishlist aggregate and call `purchase_item()` to validate and emit the event.
     /// 2. Create an `AddCollectionItemInput` (with condition data) and call `AddCollectionItem::execute`.
     /// 3. Persist the modified wishlist via the wishlist repository.
+    ///
+    /// Returns the id of the new collection item.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U, P, Q>(
         unit_of_work: &mut U,
         collection_item_id_provider: P,
         purchase_info_id_provider: Q,
         cmd: PurchaseWishlistItemCommand,
-    ) -> Result<(), DomainError>
+    ) -> Result<CollectionItemId, DomainError>
     where
         U: WishlistUowExt + CollectionUowExt + RailwayModelUowExt + Send,
         P: IdProvider<CollectionItemId>,
@@ -104,7 +106,7 @@ impl PurchaseWishlistItemService {
         };
 
         // 4. Execute the collecting use-case to add the item to the collection
-        let _collection_item_id = AddCollectionItem::execute(
+        let collection_item_id = AddCollectionItem::execute(
             unit_of_work,
             collection_item_id_provider,
             purchase_info_id_provider,
@@ -116,7 +118,7 @@ impl PurchaseWishlistItemService {
         let mut wishlist_repo = unit_of_work.wishlist_repository();
         wishlist_repo.save_wishlist(&mut wishlist).await?;
 
-        Ok(())
+        Ok(collection_item_id)
     }
 }
 

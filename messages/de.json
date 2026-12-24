@@ -1892,5 +1892,19 @@
   "purchase_validation_seller": "Decoder und Ersatzteile brauchen einen Verkäufer",
   "purchase_validation_future_date": "Das Datum darf nicht in der Zukunft liegen",
   "app_add_purchase": "Kauf",
-  "app_add_purchase_hint": "Modelle, Decoder, Publikationen und mehr"
+  "app_add_purchase_hint": "Modelle, Decoder, Publikationen und mehr",
+  "purchase_currency_hint": "Wird zum Wechselkurs des Kaufdatums in {currency} umgerechnet.",
+  "purchase_currency_hint_preorder": "Wird zum Wechselkurs des Tages der Ankunft in {currency} umgerechnet.",
+  "error_exchange_rate_unreachable": "Der Wechselkurs konnte nicht geladen werden, daher wurde nichts gespeichert. Prüfe die Verbindung und versuche es erneut.",
+  "error_exchange_rate_missing": "Für diese Währung gibt es an diesem Datum keinen Wechselkurs, daher wurde nichts gespeichert.",
+  "error_exchange_rate_invalid": "Der empfangene Wechselkurs ist ungültig, daher wurde nichts gespeichert. Versuche es später erneut.",
+  "collection_item_conversion": "Wert {value}",
+  "collection_item_conversion_rate": "1 {from} = {rate} {to}, {date}",
+  "collection_item_not_converted": "Nicht in {currency}: Die Summen enthalten ihn nicht. Du kannst ihn in den Einstellungen umrechnen.",
+  "settings_currency_locked": "Die Währung lässt sich nicht ändern, solange es Käufe gibt, da ihr Wert in {currency} gespeichert ist.",
+  "settings_currency_unconverted": "Käufe in einer anderen Währung, nicht in den Summen enthalten: {count}",
+  "settings_currency_convert": "In {currency} umrechnen",
+  "settings_currency_converting": "Wird umgerechnet…",
+  "settings_currency_converted": "Umgerechnete Käufe: {count}",
+  "settings_currency_convert_failed": "Noch umzurechnende Käufe, da ihr Wechselkurs nicht verfügbar war: {count}"
 }

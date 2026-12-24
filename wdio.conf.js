@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import net from 'node:net';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -19,6 +20,26 @@ const nativeDriverPath =
 
 let tauriDriverProcess;
 let dataFolder;
+let exchangeRates;
+
+/**
+ * Stands in for the service of the exchange rates, so that the tests need no network: everything is
+ * worth half, except for the pounds, which have no rate.
+ */
+async function startExchangeRates() {
+  const server = http.createServer(({ url }, response) => {
+    const { pathname, searchParams } = new URL(url, 'http://127.0.0.1');
+    const [, base, quote] = /^\/v2\/rate\/(\w+)\/(\w+)$/.exec(pathname) ?? [];
+    const found = base !== undefined && base !== 'GBP';
+    const answer = found
+      ? { date: searchParams.get('date'), base, quote, rate: 0.5 }
+      : { status: 404, message: 'not found' };
+    response.writeHead(found ? 200 : 404, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(answer));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return server;
+}
 
 function waitForDriverReady(driverProcess, host, port, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -131,10 +152,12 @@ export const config = {
   onPrepare: async () => {
     // The tests start from an empty collection and never touch the one of whoever runs them
     dataFolder = mkdtempSync(path.join(os.tmpdir(), 'rusty-shed-e2e-'));
+    exchangeRates = await startExchangeRates();
     tauriDriverProcess = spawn('tauri-driver', tauriDriverArgs(), {
       stdio: 'inherit',
       env: {
         ...process.env,
+        RUSTY_SHED_EXCHANGE_RATE_URL: `http://127.0.0.1:${exchangeRates.address().port}`,
         XDG_DATA_HOME: path.join(dataFolder, 'data'),
         XDG_CONFIG_HOME: path.join(dataFolder, 'config'),
         XDG_CACHE_HOME: path.join(dataFolder, 'cache')
@@ -145,6 +168,7 @@ export const config = {
   },
   onComplete: () => {
     tauriDriverProcess?.kill();
+    exchangeRates?.close();
     if (dataFolder) rmSync(dataFolder, { recursive: true, force: true, maxRetries: 5 });
   }
 };

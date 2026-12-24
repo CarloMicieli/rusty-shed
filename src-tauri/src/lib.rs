@@ -58,10 +58,13 @@ use crate::prototypes::interface::liveries as liveries_command_handlers;
 use crate::prototypes::interface::prototypes as prototypes_command_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
 use crate::publications::interface::query_handlers as publications_query_handlers;
+use crate::purchases::application::PurchasePricing;
+use crate::purchases::infrastructure::FrankfurterRates;
 use crate::purchases::interface::command_handlers as purchases_command_handlers;
 use crate::search::interface::command_handlers as search_command_handlers;
 use crate::sellers::interface::command_handlers as sellers_command_handlers;
 use crate::settings::domain::user_settings::DEFAULT_CATALOGUE_BASE_URL;
+use crate::settings::infrastructure::TauriSettingsAdapter;
 use crate::settings::interface::commands::{
     get_locale, get_settings, initialize_settings, update_settings,
 };
@@ -70,6 +73,7 @@ use crate::trains::interface::command_handlers as trains_command_handlers;
 use crate::wishlist::interface::command_handlers as wishlist_command_handlers;
 use specta_typescript::Typescript;
 use std::fs;
+use std::sync::Arc;
 #[cfg(not(target_os = "android"))]
 use tauri::Emitter;
 use tauri::Manager;
@@ -101,6 +105,8 @@ pub async fn init_database_inner(state: &AppState) -> Result<(), CommandError> {
                     tracing::error!(error = %e, "database seeding failed");
                     CommandError::database(e.to_string())
                 })?;
+
+            purchases_command_handlers::sync_collection_currency(state).await?;
 
             tracing::info!("database initialized");
             Ok(())
@@ -282,6 +288,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             scenery_kits_query_handlers::get_scenery_kit_products,
             scenery_kits_query_handlers::get_scenery_kit_product,
             scenery_kits_query_handlers::search_scenery_kit_products,
+            purchases_command_handlers::convert_purchases,
+            purchases_command_handlers::get_purchase_currency_status,
             purchases_command_handlers::record_purchase,
             publications_command_handlers::create_publication,
             publications_command_handlers::update_publication,
@@ -431,7 +439,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .map_err(|e| anyhow::anyhow!("Failed to resolve log dir: {e}"))?;
 
             // Initial management of state
-            let state = AppState::new(pool.clone(), media_root, db_path, log_dir);
+            let pricing = PurchasePricing::new(
+                Arc::new(TauriSettingsAdapter::create_port(app.handle())),
+                Arc::new(
+                    FrankfurterRates::new()
+                        .map_err(|e| anyhow::anyhow!("Failed to prepare exchange rates: {e}"))?,
+                ),
+            );
+            let state = AppState::new(pool.clone(), media_root, db_path, log_dir, pricing);
             tauri::async_runtime::block_on(state.prepare_image_storage())?;
             app.manage(state);
 

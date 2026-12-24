@@ -7,6 +7,8 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
+import type { ExchangeRateFailure } from '$lib/bindings';
+import * as m from '$lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '../domain/errors';
 
 /**
@@ -20,7 +22,21 @@ type CommandError =
   | { PermissionDenied: { message: string; error_id: string } }
   | { Unknown: { message: string; error_id: string } }
   | { BusinessRule: { message: string; error_id: string } }
-  | { Conflict: { message: string; error_id: string } };
+  | { Conflict: { message: string; error_id: string } }
+  | {
+      ExchangeRateUnavailable: { reason: ExchangeRateFailure; message: string; error_id: string };
+    };
+
+function exchangeRateMessage(reason: unknown): string {
+  switch (reason as ExchangeRateFailure) {
+    case 'NO_RATE':
+      return m.error_exchange_rate_missing();
+    case 'INVALID_RESPONSE':
+      return m.error_exchange_rate_invalid();
+    default:
+      return m.error_exchange_rate_unreachable();
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -187,6 +203,16 @@ export function normalizeError(error: unknown): NormalizedError {
             : 'Business rule violation',
         errorId:
           typeof err.BusinessRule.error_id === 'string' ? err.BusinessRule.error_id : undefined,
+        retryable: false
+      };
+    }
+
+    if ('ExchangeRateUnavailable' in err && isRecord(err.ExchangeRateUnavailable)) {
+      const { reason, error_id: errorId } = err.ExchangeRateUnavailable;
+      return {
+        kind: 'exchange_rate',
+        message: exchangeRateMessage(reason),
+        errorId: typeof errorId === 'string' ? errorId : undefined,
         retryable: false
       };
     }

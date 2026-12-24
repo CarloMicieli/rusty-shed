@@ -1954,5 +1954,19 @@
   "purchase_validation_seller": "Decoder e ricambi richiedono un venditore",
   "purchase_validation_future_date": "La data non può essere futura",
   "app_add_purchase": "Acquisto",
-  "app_add_purchase_hint": "Modelli, decoder, pubblicazioni e altro"
+  "app_add_purchase_hint": "Modelli, decoder, pubblicazioni e altro",
+  "purchase_currency_hint": "Convertito in {currency} al tasso di cambio della data di acquisto.",
+  "purchase_currency_hint_preorder": "Convertito in {currency} al tasso di cambio del giorno di arrivo.",
+  "error_exchange_rate_unreachable": "Non è stato possibile scaricare il tasso di cambio, quindi non è stato salvato nulla. Controlla la connessione e riprova.",
+  "error_exchange_rate_missing": "Non c’è un tasso di cambio per questa valuta in quella data, quindi non è stato salvato nulla.",
+  "error_exchange_rate_invalid": "Il tasso di cambio ricevuto non è valido, quindi non è stato salvato nulla. Riprova più tardi.",
+  "collection_item_conversion": "Valore {value}",
+  "collection_item_conversion_rate": "1 {from} = {rate} {to}, {date}",
+  "collection_item_not_converted": "Non è in {currency}: i totali non lo includono. Puoi convertirlo nelle impostazioni.",
+  "settings_currency_locked": "La valuta non può cambiare finché ci sono acquisti, perché il loro valore è salvato in {currency}.",
+  "settings_currency_unconverted": "Acquisti in un’altra valuta, esclusi dai totali: {count}",
+  "settings_currency_convert": "Converti in {currency}",
+  "settings_currency_converting": "Conversione in corso…",
+  "settings_currency_converted": "Acquisti convertiti: {count}",
+  "settings_currency_convert_failed": "Acquisti ancora da convertire, perché non è stato possibile ottenere il tasso di cambio: {count}"
 }

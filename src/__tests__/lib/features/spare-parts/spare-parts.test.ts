@@ -24,6 +24,7 @@ const purchase = {
   spareProductId: 'close',
   quantity: 2,
   unitPrice: 800,
+  currency: 'EUR',
   sellerId: 'shop',
   purchaseDate: '2026-01-10'
 };
@@ -81,7 +82,7 @@ describe('spare parts forms', () => {
 
   it('sends the price of one package', () => {
     const { data } = sparePurchaseSchema().safeParse(purchase);
-    expect(toSparePurchaseArgs(data!, 'EUR')).toEqual({
+    expect(toSparePurchaseArgs(data!)).toEqual({
       sellerId: 'shop',
       quantity: 2,
       unitPrice: { amount: 800, currency: 'EUR' },

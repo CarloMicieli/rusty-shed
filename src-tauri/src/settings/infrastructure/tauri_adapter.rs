@@ -7,30 +7,30 @@ pub struct TauriSettingsAdapter;
 
 impl TauriSettingsAdapter {
     /// Create a settings port for the given AppHandle
-    pub fn create_port(app: &AppHandle) -> impl SettingsPort + '_ {
+    pub fn create_port(app: &AppHandle) -> impl SettingsPort + use<> {
         TauriSettingsPortImpl {
-            app,
+            app: app.clone(),
             repository: StoreSettingsRepository::new(),
         }
     }
 }
 
 /// Internal implementation of SettingsPort using Tauri AppHandle
-struct TauriSettingsPortImpl<'a> {
-    app: &'a AppHandle,
+struct TauriSettingsPortImpl {
+    app: AppHandle,
     repository: StoreSettingsRepository,
 }
 
 #[async_trait::async_trait]
-impl<'a> SettingsPort for TauriSettingsPortImpl<'a> {
+impl SettingsPort for TauriSettingsPortImpl {
     async fn load(&self) -> Result<crate::settings::domain::user_settings::UserSettings, String> {
-        self.repository.load(self.app)
+        self.repository.load(&self.app)
     }
 
     async fn save(
         &self,
         settings: &crate::settings::domain::user_settings::UserSettings,
     ) -> Result<(), String> {
-        self.repository.save(self.app, settings)
+        self.repository.save(&self.app, settings)
     }
 }

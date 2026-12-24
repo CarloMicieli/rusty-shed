@@ -5,8 +5,10 @@ use crate::catalog::domain::railway_model::{
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::PurchaseConversionView;
 use crate::collecting::domain::PurchaseInfoId;
 use crate::collecting::domain::{BoxCondition, CollectionId, ModelCondition, PurchaseCondition};
+use crate::core::domain::{Currency, MonetaryAmount};
 use crate::dcc_management::domain::{DecoderId, DecoderType, DigitalProtocol};
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::{NaiveDate, NaiveDateTime};
@@ -137,4 +139,27 @@ pub struct PurchaseInfoRow {
     pub preorder_total_amount: Option<i64>,
     pub preorder_total_currency: Option<String>,
     pub expected_date: Option<NaiveDate>,
+    #[sqlx(flatten)]
+    pub conversion: PurchaseConversionRow,
+}
+
+/// The value of a purchase in the currency of the user: all the columns are set, or none.
+#[derive(Debug, Clone, Default, sqlx::FromRow)]
+pub struct PurchaseConversionRow {
+    pub normalized_amount: Option<i64>,
+    pub normalized_currency: Option<Currency>,
+    pub exchange_rate: Option<String>,
+    pub exchange_rate_date: Option<NaiveDate>,
+    pub exchange_rate_provider: Option<String>,
+}
+
+impl From<PurchaseConversionRow> for Option<PurchaseConversionView> {
+    fn from(row: PurchaseConversionRow) -> Self {
+        Some(PurchaseConversionView {
+            value: MonetaryAmount::new(row.normalized_amount?, row.normalized_currency?),
+            rate: row.exchange_rate?,
+            rate_date: row.exchange_rate_date?,
+            provider: row.exchange_rate_provider?,
+        })
+    }
 }

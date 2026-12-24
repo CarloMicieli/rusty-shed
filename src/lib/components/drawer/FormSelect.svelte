@@ -25,6 +25,8 @@
     onQuickAdd?: () => void;
     /** Accessible label for the quick-add action */
     quickAddLabel?: string;
+    /** Classes of the list, such as its layer over a dialog */
+    contentClass?: string;
   }
 
   let {
@@ -42,7 +44,8 @@
     item,
     trigger,
     onQuickAdd,
-    quickAddLabel
+    quickAddLabel,
+    contentClass
   }: Props = $props();
 
   const selectedOption = $derived(options.find((o) => o.value === value));
@@ -91,7 +94,7 @@
               <span class="text-muted-foreground">{placeholder}</span>
             {/if}
           </Select.Trigger>
-          <Select.Content>
+          <Select.Content class={contentClass}>
             {#each options as opt (opt.value)}
               <Select.Item value={opt.value} label={opt.label}>
                 {#if item}

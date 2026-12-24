@@ -547,6 +547,10 @@ export const commands = {
 	 * `lang`, the manufacturer name or the product code.
 	 */
 	searchSceneryKitProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_kit_products", { query, lang }, options),
+	/** Convert the purchases that are not valued in the currency of the user. */
+	convertPurchases: (options?: InvokeOptions) => __TAURI_INVOKE<PurchaseConversionReport>("convert_purchases", undefined, options),
+	/** Tell how many purchases there are, and how many are not valued in the currency of the user. */
+	getPurchaseCurrencyStatus: (options?: InvokeOptions) => __TAURI_INVOKE<PurchaseCurrencyStatus>("get_purchase_currency_status", undefined, options),
 	/** Record products of different kinds bought together: all of them, or none when one fails. */
 	recordPurchase: (args: RecordPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("record_purchase", { args }, options),
 	/** Add a book or a magazine issue and return its id. */
@@ -1900,6 +1904,8 @@ export type CollectionItemView_Deserialize = {
 	rollingStocks: OwnedRollingStockView_Deserialize[],
 	/**  Optional purchase information associated with this collection item. */
 	purchaseInfo?: PurchaseInfo_Deserialize | null,
+	/**  What the purchase is worth in the currency of the user, when it was paid in another one. */
+	conversion?: PurchaseConversionView | null,
 };
 
 /**
@@ -1933,6 +1939,8 @@ export type CollectionItemView_Serialize = {
 	rollingStocks: OwnedRollingStockView_Serialize[],
 	/**  Optional purchase information associated with this collection item. */
 	purchaseInfo: PurchaseInfo_Serialize | null,
+	/**  What the purchase is worth in the currency of the user, when it was paid in another one. */
+	conversion: PurchaseConversionView | null,
 };
 
 /**
@@ -2140,7 +2148,7 @@ export type CommandError_Deserialize =
 ({ DatabaseError: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  Indicates a requested resource was not found.
  *
@@ -2150,7 +2158,7 @@ export type CommandError_Deserialize =
 ({ NotFound: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  Validation error with field-specific messages.
  *
@@ -2161,7 +2169,7 @@ export type CommandError_Deserialize =
 ({ ValidationError: {
 	fields: { [key in string]: ValidationError_Deserialize[] },
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never } |
 /**
  *  Permission denied for the requested operation.
  *
@@ -2170,7 +2178,7 @@ export type CommandError_Deserialize =
 ({ PermissionDenied: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  A catch-all for unexpected errors that don't map to a specific variant.
  *
@@ -2180,7 +2188,7 @@ export type CommandError_Deserialize =
 ({ Unknown: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; ValidationError?: never } |
 /**
  *  Indicates a violation of a specific business invariant.
  *
@@ -2190,12 +2198,18 @@ export type CommandError_Deserialize =
 ({ BusinessRule: {
 	message: string,
 	error_id: ErrorId,
-} }) & { Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**  Indicates a conflict with existing data (e.g., a unique constraint violation). */
 ({ Conflict: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never };
+} }) & { BusinessRule?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+/**  The exchange rate needed to value a purchase could not be obtained: nothing was saved. */
+({ ExchangeRateUnavailable: {
+	reason: ExchangeRateFailure,
+	message: string,
+	error_id: ErrorId,
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never };
 
 /**
  *  Application-level error returned by command handlers in the core infrastructure.
@@ -2214,7 +2228,7 @@ export type CommandError_Serialize =
 ({ DatabaseError: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  Indicates a requested resource was not found.
  *
@@ -2224,7 +2238,7 @@ export type CommandError_Serialize =
 ({ NotFound: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  Validation error with field-specific messages.
  *
@@ -2235,7 +2249,7 @@ export type CommandError_Serialize =
 ({ ValidationError: {
 	fields: { [key in string]: ValidationError_Serialize[] },
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never } |
 /**
  *  Permission denied for the requested operation.
  *
@@ -2244,7 +2258,7 @@ export type CommandError_Serialize =
 ({ PermissionDenied: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; Unknown?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; Unknown?: never; ValidationError?: never } |
 /**
  *  A catch-all for unexpected errors that don't map to a specific variant.
  *
@@ -2254,7 +2268,7 @@ export type CommandError_Serialize =
 ({ Unknown: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; ValidationError?: never } |
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; ValidationError?: never } |
 /**
  *  Indicates a violation of a specific business invariant.
  *
@@ -2264,12 +2278,18 @@ export type CommandError_Serialize =
 ({ BusinessRule: {
 	message: string,
 	error_id: ErrorId,
-} }) & { Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+} }) & { Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**  Indicates a conflict with existing data (e.g., a unique constraint violation). */
 ({ Conflict: {
 	message: string,
 	error_id: ErrorId,
-} }) & { BusinessRule?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never };
+} }) & { BusinessRule?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
+/**  The exchange rate needed to value a purchase could not be obtained: nothing was saved. */
+({ ExchangeRateUnavailable: {
+	reason: ExchangeRateFailure,
+	message: string,
+	error_id: ErrorId,
+} }) & { BusinessRule?: never; Conflict?: never; DatabaseError?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never };
 
 /**  Connection status response */
 export type ConnectionStatusResponse = ConnectionStatusResponse_Serialize | ConnectionStatusResponse_Deserialize;
@@ -2629,7 +2649,9 @@ export type Currency =
 /**  Great Britain Pound */
 "GBP" |
 /**  Japanese Yen */
-"JPY";
+"JPY" |
+/**  Swiss Franc */
+"CHF";
 
 export type DashboardRecentItem = DashboardRecentItem_Serialize | DashboardRecentItem_Deserialize;
 
@@ -3305,6 +3327,15 @@ export type Epoch = string;
  *  The wire and display format is `ERR-NNNN-X`.
  */
 export type ErrorId = string;
+
+/**  Why an exchange rate could not be obtained. */
+export type ExchangeRateFailure =
+/**  The provider did not answer, e.g. because there is no connection. */
+"UNREACHABLE" |
+/**  The provider has no rate for the currencies on that day. */
+"NO_RATE" |
+/**  The answer of the provider could not be used. */
+"INVALID_RESPONSE";
 
 /**  Arguments for execute_import command */
 export type ExecuteImportArgs = {
@@ -5315,6 +5346,30 @@ export type PurchaseCondition =
 "NEW" |
 /**  The item was purchased second-hand from another collector or seller. */
 "PRE_OWNED";
+
+/**  How many purchases got a value in the currency of the user. */
+export type PurchaseConversionReport = {
+	convertedCount: number,
+	failedCount: number,
+};
+
+/**  The value of a purchase, and the exchange rate it was obtained with. */
+export type PurchaseConversionView = {
+	value: MonetaryAmount,
+	/**  What one unit of the currency paid was worth, as a decimal number. */
+	rate: string,
+	/**  The day of the rate, which can come before the purchase. */
+	rateDate: string,
+	provider: string,
+};
+
+/**  How the purchases relate to the currency of the user. */
+export type PurchaseCurrencyStatus = {
+	/**  Purchases with an amount: while there are any, the currency cannot change. */
+	purchaseCount: number,
+	/**  Purchases that no total counts, as their value is in another currency. */
+	unconvertedCount: number,
+};
 
 /**  A group of models acquired together (same purchase date + seller) */
 export type PurchaseGroup = PurchaseGroup_Serialize | PurchaseGroup_Deserialize;

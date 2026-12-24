@@ -5,6 +5,7 @@ export { default as DrawerFooter } from './DrawerFooter.svelte';
 export { default as DrawerInput } from './DrawerInput.svelte';
 export { default as FormInput } from './FormInput.svelte';
 export { default as FormSelect } from './FormSelect.svelte';
+export { default as FormCurrency } from './FormCurrency.svelte';
 export { default as FormPrice } from './FormPrice.svelte';
 export { default as DrawerSectionCard } from './DrawerSectionCard.svelte';
 export { default as PriorityToggle } from './PriorityToggle.svelte';

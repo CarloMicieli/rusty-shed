@@ -1,13 +1,14 @@
 <script lang="ts">
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
   import { onMount, untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { commands } from '$lib/bindings';
-  import type { Currency, PublicationPurchase, PublicationView } from '$lib/bindings';
+  import type { PublicationPurchase, PublicationView } from '$lib/bindings';
   import { Button, DatePickerInput } from '$lib/components';
-  import { FormPrice, FormSelect } from '$lib/components/drawer';
+  import { FormCurrency, FormPrice, FormSelect } from '$lib/components/drawer';
   import * as Dialog from '$lib/components/ui/dialog';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { publicationPurchaseSchema } from '$lib/schemas/publication-forms';
   import { publicationTitle } from '../utils/publications';
@@ -23,7 +24,7 @@
 
   const id = $props.id();
   const current = untrack(() => item.purchase);
-  const currency = current?.price.currency ?? (settingsState.settings.currency as Currency);
+  let currency = $state(current?.price.currency ?? preferredCurrency());
 
   let price = $state(current?.price.amount ?? null);
   let sellerId = $state(current?.sellerId ?? '');
@@ -69,7 +70,7 @@
       onClose();
     } catch (err) {
       console.error('[Publications] Failed to save the purchase:', err);
-      error = m.scenery_error_save_purchase();
+      error = purchaseErrorMessage(err, m.scenery_error_save_purchase());
     } finally {
       isSaving = false;
     }
@@ -95,6 +96,7 @@
         disabled={isSaving}
         required
       />
+      <FormCurrency id={`${id}-currency`} bind:value={currency} disabled={isSaving} />
       <FormSelect
         id={`${id}-seller`}
         label={m.track_purchase_field_seller()}

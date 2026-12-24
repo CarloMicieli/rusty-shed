@@ -1954,5 +1954,19 @@
   "purchase_validation_seller": "Decoders and spare parts need a seller",
   "purchase_validation_future_date": "The date cannot be in the future",
   "app_add_purchase": "Purchase",
-  "app_add_purchase_hint": "Models, decoders, publications and more"
+  "app_add_purchase_hint": "Models, decoders, publications and more",
+  "purchase_currency_hint": "Converted to {currency} at the exchange rate of the purchase date.",
+  "purchase_currency_hint_preorder": "Converted to {currency} at the exchange rate of the day it arrives.",
+  "error_exchange_rate_unreachable": "The exchange rate could not be downloaded, so nothing was saved. Check your connection and try again.",
+  "error_exchange_rate_missing": "There is no exchange rate for this currency on that date, so nothing was saved.",
+  "error_exchange_rate_invalid": "The exchange rate received is not valid, so nothing was saved. Try again later.",
+  "collection_item_conversion": "Worth {value}",
+  "collection_item_conversion_rate": "1 {from} = {rate} {to}, {date}",
+  "collection_item_not_converted": "Not in {currency}: the totals leave it out. You can convert it in the settings.",
+  "settings_currency_locked": "The currency cannot change while there are purchases, as their value is saved in {currency}.",
+  "settings_currency_unconverted": "Purchases in another currency, left out of the totals: {count}",
+  "settings_currency_convert": "Convert to {currency}",
+  "settings_currency_converting": "Converting…",
+  "settings_currency_converted": "Purchases converted: {count}",
+  "settings_currency_convert_failed": "Purchases still to convert, as their exchange rate could not be obtained: {count}"
 }

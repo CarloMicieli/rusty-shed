@@ -38,6 +38,7 @@ function form(items: PurchaseItemForm[], overrides: Partial<PurchaseForm> = {}):
   return {
     sellerId: 'trn:seller:shop',
     purchaseDate: '2026-01-15',
+    currency: 'EUR',
     scale: 'H0',
     powerMethod: 'DC',
     items,
@@ -136,13 +137,13 @@ describe('purchaseErrors', () => {
 
 describe('toRecordPurchaseArgs', () => {
   it('sends what the items share once', () => {
-    const args = toRecordPurchaseArgs(form([model()], { sellerId: '' }), 'EUR', 'it');
+    const args = toRecordPurchaseArgs(form([model()], { sellerId: '' }), 'it');
     expect(args).toMatchObject({ sellerId: null, purchaseDate: '2026-01-15', lang: 'it' });
   });
 
   it('sends the models with the shared scale and power method', () => {
     const items = [model({ productCode: ' 1 ', price: 20000 }), model({ price: null })];
-    const args = toRecordPurchaseArgs(form(items), 'GBP', 'en');
+    const args = toRecordPurchaseArgs(form(items, { currency: 'GBP' }), 'en');
     expect(args.items).toEqual([
       {
         type: 'RAILWAY_MODEL',
@@ -167,7 +168,7 @@ describe('toRecordPurchaseArgs', () => {
     );
     const unit = { amount: 500, currency: 'EUR' };
     const total = { amount: 1500, currency: 'EUR' };
-    expect(toRecordPurchaseArgs(form(items), 'EUR', 'en').items).toEqual([
+    expect(toRecordPurchaseArgs(form(items), 'en').items).toEqual([
       { type: 'DECODER', decoderId: 'product', quantity: 3, unitPrice: unit },
       { type: 'PUBLICATION', publicationId: 'product', price: unit },
       { type: 'TRACK', inventoryId: 'inventory', trackId: 'product', quantity: 3, price: total },

@@ -181,7 +181,12 @@ pub async fn get_purchase_infos_including_removed(
              pi.deposit_currency,
              pi.preorder_total_amount,
              pi.preorder_total_currency,
-             pi.expected_date
+             pi.expected_date,
+             pi.normalized_amount,
+             pi.normalized_currency,
+             pi.exchange_rate,
+             pi.exchange_rate_date,
+             pi.exchange_rate_provider
    FROM purchase_infos pi
    JOIN collection_items ci ON ci.id = pi.collection_item_id
    WHERE ci.collection_id = ?1"#;

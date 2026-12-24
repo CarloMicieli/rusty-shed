@@ -336,13 +336,28 @@ pub struct PurchaseRecord {
     /// Who bought the item, among the sellers
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buyer_id: Option<String>,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MoneyRecord {
     pub amount: u64,
     pub currency: String,
+}
+
+/// What a whole purchase is worth in the currency of the user.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PurchaseConversionRecord {
+    pub value: MoneyRecord,
+    /// What one unit of the currency paid was worth, as a decimal number
+    pub rate: String,
+    /// The day of the rate, which can come before the purchase
+    pub rate_date: String,
+    pub provider: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -485,6 +500,9 @@ pub struct TrackPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -543,6 +561,9 @@ pub struct SceneryPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -575,6 +596,9 @@ pub struct SparePurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
 /// Pieces used by a service.
@@ -629,6 +653,9 @@ pub struct PublicationPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: chrono::NaiveDate,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
 /// Like [`Ownership`], but without the empty fields, which the schema refuses.
@@ -818,6 +845,9 @@ pub struct DecoderPurchaseRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seller_id: Option<String>,
     pub purchase_date: String,
+    /// Its value in the currency of the user, when it was paid in another one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversion: Option<PurchaseConversionRecord>,
 }
 
 /// A digital roster entry linking a collection item to its DCC address and decoder.

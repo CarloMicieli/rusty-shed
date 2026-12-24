@@ -17,6 +17,7 @@ use crate::core::domain::Language;
 use crate::core::domain::{MonetaryAmount, domain_error::DomainError};
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use itertools::Itertools;
@@ -175,8 +176,7 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         collection_id: &CollectionId,
     ) -> Result<(), DomainError> {
         self.recalculate_collection_summary(collection_id).await?;
-        self.recalculate_collection_total_value(collection_id)
-            .await?;
+        self.recalculate_collection_total_value().await?;
         self.update_collection_metadata(collection_id).await?;
         Ok(())
     }
@@ -391,56 +391,8 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         Ok(())
     }
 
-    async fn recalculate_collection_total_value(
-        &mut self,
-        collection_id: &CollectionId,
-    ) -> Result<(), DomainError> {
-        let currency_count = sqlx::query_scalar::<_, i64>(
-            r#"
-            SELECT COUNT(DISTINCT pi.purchased_price_currency)
-              FROM purchase_infos pi
-              JOIN collection_items ci ON ci.id = pi.collection_item_id
-             WHERE ci.collection_id = ?1
-               AND ci.removed_date IS NULL
-               AND pi.purchase_type = 'PURCHASED'
-               AND pi.purchased_price_currency IS NOT NULL
-            "#,
-        )
-        .bind(collection_id)
-        .fetch_one(&mut *self.executor)
-        .await
-        .with_domain_context("Error checking collection value currencies")?;
-
-        if currency_count > 1 {
-            return Err(DomainError::business_rule(
-                "Collection value cannot be aggregated across different currencies".to_string(),
-            ));
-        }
-
-        let sql = r#"
-            UPDATE collections
-               SET total_value_amount = COALESCE((
-                       SELECT SUM(COALESCE(pi.purchased_price_amount, 0))
-                         FROM purchase_infos pi
-                         JOIN collection_items ci ON ci.id = pi.collection_item_id
-                        WHERE ci.collection_id = ?1
-                          AND ci.removed_date IS NULL
-                          AND pi.purchase_type = 'PURCHASED'
-                   ), 0),
-                   total_value_currency = COALESCE((
-                       SELECT MAX(pi.purchased_price_currency)
-                         FROM purchase_infos pi
-                         JOIN collection_items ci ON ci.id = pi.collection_item_id
-                        WHERE ci.collection_id = ?1
-                          AND ci.removed_date IS NULL
-                          AND pi.purchase_type = 'PURCHASED'
-                          AND pi.purchased_price_currency IS NOT NULL
-                   ), total_value_currency)
-             WHERE id = ?1;
-        "#;
-
-        sqlx::query(sql)
-            .bind(collection_id)
+    async fn recalculate_collection_total_value(&mut self) -> Result<(), DomainError> {
+        sqlx::query(REFRESH_COLLECTION_TOTALS)
             .execute(&mut *self.executor)
             .await
             .with_domain_context("Error recalculating collection total value")?;
@@ -697,8 +649,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             CollectionItemUpdate::Price(price) => {
                 self.update_purchase_info_price(&input.collection_item_id, price.as_ref())
                     .await?;
-                self.recalculate_collection_total_value(&CollectionId::default())
-                    .await?;
+                self.recalculate_collection_total_value().await?;
             }
             CollectionItemUpdate::PurchaseDate(purchase_date) => {
                 self.update_purchase_info_date(&input.collection_item_id, *purchase_date)
@@ -1000,75 +951,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
         &mut self,
         collection_id: &CollectionId,
     ) -> Result<CollectionStats, DomainError> {
-        let investment_currency_count = sqlx::query_scalar::<_, i64>(
-            r#"
-            SELECT COUNT(DISTINCT pi.deposit_currency)
-              FROM purchase_infos pi
-              JOIN collection_items ci ON ci.id = pi.collection_item_id
-             WHERE ci.collection_id = ?1
-               AND ci.removed_date IS NULL
-               AND pi.purchase_type = 'PREORDER'
-               AND pi.deposit_currency IS NOT NULL
-            "#,
-        )
-        .bind(collection_id)
-        .fetch_one(&mut *self.executor)
-        .await
-        .with_domain_context("Error checking preorder currencies")?;
-
-        if investment_currency_count > 1 {
-            return Err(DomainError::business_rule(
-                "Investment at risk cannot be aggregated across different currencies".to_string(),
-            ));
-        }
-
-        let incompatible_sale_count = sqlx::query_scalar::<_, i64>(
-            r#"
-            SELECT COUNT(*)
-              FROM purchase_infos pi
-              JOIN collection_items ci ON ci.id = pi.collection_item_id
-             WHERE ci.collection_id = ?1
-               AND ci.removed_date IS NOT NULL
-               AND pi.purchase_type = 'SOLD'
-               AND pi.purchased_price_currency IS NOT NULL
-               AND pi.sale_price_currency IS NOT NULL
-               AND pi.purchased_price_currency <> pi.sale_price_currency
-            "#,
-        )
-        .bind(collection_id)
-        .fetch_one(&mut *self.executor)
-        .await
-        .with_domain_context("Error checking sold item currencies")?;
-
-        if incompatible_sale_count > 0 {
-            return Err(DomainError::business_rule(
-                "Realized profit cannot be calculated when purchase and sale currencies differ"
-                    .to_string(),
-            ));
-        }
-
-        let profit_currency_count = sqlx::query_scalar::<_, i64>(
-            r#"
-            SELECT COUNT(DISTINCT pi.sale_price_currency)
-              FROM purchase_infos pi
-              JOIN collection_items ci ON ci.id = pi.collection_item_id
-             WHERE ci.collection_id = ?1
-               AND ci.removed_date IS NOT NULL
-               AND pi.purchase_type = 'SOLD'
-               AND pi.sale_price_currency IS NOT NULL
-            "#,
-        )
-        .bind(collection_id)
-        .fetch_one(&mut *self.executor)
-        .await
-        .with_domain_context("Error checking realized profit currencies")?;
-
-        if profit_currency_count > 1 {
-            return Err(DomainError::business_rule(
-                "Realized profit cannot be aggregated across different currencies".to_string(),
-            ));
-        }
-
+        // Amounts in other currencies than that of the collection are left out
         let sql = r#"
             SELECT
                 COALESCE(SUM(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN 1 ELSE 0 END), 0)
@@ -1077,16 +960,18 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     AS active_count,
                 COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN 1 ELSE 0 END), 0)
                     AS sold_count,
-                COALESCE(SUM(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN COALESCE(pi.deposit_amount, 0) ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL AND pi.deposit_currency = c.total_value_currency THEN COALESCE(pi.deposit_amount, 0) ELSE 0 END), 0)
                     AS investment_at_risk_amount,
-                MAX(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL THEN pi.deposit_currency ELSE NULL END)
+                MAX(CASE WHEN pi.purchase_type = 'PREORDER' AND ci.removed_date IS NULL AND pi.deposit_currency = c.total_value_currency THEN pi.deposit_currency ELSE NULL END)
                     AS investment_at_risk_currency,
-                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN (COALESCE(pi.sale_price_amount, 0) - COALESCE(pi.purchased_price_amount, 0)) ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL AND pi.sale_price_currency = c.total_value_currency AND COALESCE(v.collection_currency, c.total_value_currency) = c.total_value_currency THEN (COALESCE(pi.sale_price_amount, 0) - COALESCE(v.collection_value, 0)) ELSE 0 END), 0)
                     AS realized_profit_amount,
-                MAX(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL THEN pi.sale_price_currency ELSE NULL END)
+                MAX(CASE WHEN pi.purchase_type = 'SOLD' AND ci.removed_date IS NOT NULL AND pi.sale_price_currency = c.total_value_currency THEN pi.sale_price_currency ELSE NULL END)
                     AS realized_profit_currency
             FROM collection_items ci
+            JOIN collections c ON c.id = ci.collection_id
             LEFT JOIN purchase_infos pi ON pi.collection_item_id = ci.id
+            LEFT JOIN purchase_values v ON v.kind = 'RAILWAY_MODEL' AND v.purchase_id = pi.id
             WHERE ci.collection_id = ?1
         "#;
 
@@ -1680,7 +1565,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn update_price_rejects_mixed_collection_currencies(conn: sqlx::SqlitePool) {
+    async fn update_price_leaves_out_values_in_another_currency(conn: sqlx::SqlitePool) {
         let existing_item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
         let mixed_item_id = "trn:collection-item:00000000-0000-0000-0000-000000000001";
 
@@ -1723,9 +1608,18 @@ mod tests {
             update: CollectionItemUpdate::Price(Some(MonetaryAmount::new(20_000, Currency::EUR))),
         };
 
-        let result = uow.collections_repository().update_item(&input).await;
+        uow.collections_repository()
+            .update_item(&input)
+            .await
+            .expect("the price should change");
+        uow.commit().await.expect("commit");
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        let total: (i64, String) =
+            sqlx::query_as("SELECT total_value_amount, total_value_currency FROM collections")
+                .fetch_one(&conn)
+                .await
+                .expect("total");
+        assert_eq!(total, (20_000, "EUR".to_string()));
     }
 
     #[sqlx::test(

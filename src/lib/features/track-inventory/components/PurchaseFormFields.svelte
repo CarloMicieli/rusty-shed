@@ -8,7 +8,7 @@
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { Input, Button } from '$lib/components';
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
-  import { FormPrice } from '$lib/components/drawer';
+  import { FormCurrency, FormPrice } from '$lib/components/drawer';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
 
@@ -146,6 +146,8 @@
       {/if}
     </div>
   </div>
+
+  <FormCurrency id="purchase-currency" bind:value={priceCurrency} disabled={submitting} />
 
   <!-- ── Row 2: Seller (full width) ────────────────────────────────── -->
   <div class="space-y-2">

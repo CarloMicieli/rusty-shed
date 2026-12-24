@@ -180,6 +180,25 @@ describe('SettingsForm.svelte', () => {
     });
   });
 
+  it('keeps the currency while there are purchases', async () => {
+    const onconvert = vi.fn();
+    const props = { settings: baseSettings, onsubmit: vi.fn(), onconvert };
+    const { rerender } = render(SettingsForm, {
+      ...props,
+      currencyStatus: { purchaseCount: 0, unconvertedCount: 0 }
+    });
+    expect(screen.queryByText(m.settings_currency_locked({ currency: 'EUR' }))).toBeNull();
+
+    await rerender({ currencyStatus: { purchaseCount: 3, unconvertedCount: 0 } });
+    expect(screen.getByText(m.settings_currency_locked({ currency: 'EUR' }))).toBeInTheDocument();
+    const convert = m.settings_currency_convert({ currency: 'EUR' });
+    expect(screen.queryByRole('button', { name: convert })).toBeNull();
+
+    await rerender({ currencyStatus: { purchaseCount: 3, unconvertedCount: 2 } });
+    await fireEvent.click(screen.getByRole('button', { name: convert }));
+    expect(onconvert).toHaveBeenCalledOnce();
+  });
+
   it('restores the default address of the catalogue', async () => {
     render(SettingsForm, { settings: baseSettings, onsubmit: vi.fn() });
     expect(screen.getByRole('textbox', { name: m.settings_catalogue_url_label() })).toHaveValue(

@@ -4,7 +4,7 @@
   import ReceiptText from '@lucide/svelte/icons/receipt-text';
   import { Textarea, CurrencyInput } from '$lib/components';
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
-  import { FormSelect } from '$lib/components/drawer';
+  import { FormCurrency, FormSelect } from '$lib/components/drawer';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import type { SellerView } from '$lib/bindings';
   import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
@@ -171,6 +171,11 @@
           </label>
           <DatePickerInput id="purchase-date" bind:value={purchase.purchaseDate} />
         </div>
+        <FormCurrency
+          id="price-currency"
+          bind:value={purchase.priceCurrency}
+          isPreorder={purchase.purchaseType === 'PREORDER'}
+        />
       </div>
 
       {#if purchase.purchaseType === 'STANDARD'}

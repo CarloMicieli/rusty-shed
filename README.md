@@ -12,6 +12,7 @@ Rusty Shed helps model railway enthusiasts manage their collections, their wish 
 
 - Frontend: SvelteKit (Vite)
 - Backend: Tauri (Rust) — IPC via `invoke` between frontend and Rust
+- Exchange rates: a purchase in another currency than the preferred one is converted when it is saved, with a rate from [Frankfurter](https://frankfurter.dev). Only the two currencies and the date are sent.
 
 ## Running on Ubuntu (prerequisites)
 

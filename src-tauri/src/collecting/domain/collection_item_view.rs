@@ -4,6 +4,7 @@ use crate::collecting::domain::PurchaseInfo;
 use crate::collecting::domain::{
     BoxCondition, CollectionItemId, ModelCondition, PurchaseCondition,
 };
+use crate::core::domain::MonetaryAmount;
 use chrono::NaiveDate;
 use serde::Serialize;
 
@@ -47,4 +48,19 @@ pub struct CollectionItemView {
 
     /// Optional purchase information associated with this collection item.
     pub purchase_info: Option<PurchaseInfo>,
+
+    /// What the purchase is worth in the currency of the user, when it was paid in another one.
+    pub conversion: Option<PurchaseConversionView>,
+}
+
+/// The value of a purchase, and the exchange rate it was obtained with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PurchaseConversionView {
+    pub value: MonetaryAmount,
+    /// What one unit of the currency paid was worth, as a decimal number.
+    pub rate: String,
+    /// The day of the rate, which can come before the purchase.
+    pub rate_date: NaiveDate,
+    pub provider: String,
 }

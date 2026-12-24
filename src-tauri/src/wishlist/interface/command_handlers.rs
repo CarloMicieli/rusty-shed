@@ -1,7 +1,10 @@
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
+use crate::collecting::domain::CollectionItemId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
+use crate::purchases::application::ValuePurchase;
+use crate::purchases::domain::PurchaseKind;
 use crate::state::AppState;
 use crate::wishlist::application::CreateWishlistUseCase;
 use crate::wishlist::application::DeleteWishlistUseCase;
@@ -152,7 +155,7 @@ fn build_purchase_wishlist_command(
 async fn execute_purchase_wishlist_command(
     unit_of_work: &mut Box<dyn crate::app_uow::AppUnitOfWork>,
     cmd: PurchaseWishlistItemCommand,
-) -> Result<(), CommandError> {
+) -> Result<CollectionItemId, CommandError> {
     let collection_item_id_provider = RuntimeIdProvider::new();
     let purchase_info_id_provider = RuntimeIdProvider::new();
 
@@ -173,8 +176,19 @@ pub async fn purchase_wishlist_item_inner(
     info!("Purchasing wishlist item: {:?}", input);
 
     let cmd = build_purchase_wishlist_command(input)?;
+    let quote = state
+        .pricing()
+        .quote([cmd.purchase_price.currency], cmd.purchase_date)
+        .await?;
     let mut unit_of_work = state.unit_of_work().await?;
-    execute_purchase_wishlist_command(&mut unit_of_work, cmd).await?;
+    let item_id = execute_purchase_wishlist_command(&mut unit_of_work, cmd).await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::RailwayModel,
+        item_id.as_ref(),
+        &quote,
+    )
+    .await?;
     unit_of_work.commit().await?;
     Ok(())
 }

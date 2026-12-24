@@ -1,16 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { commands } from '$lib/bindings';
+  import type { PurchaseCurrencyStatus } from '$lib/bindings';
   import { Button, PageHeader, Skeleton } from '$lib/components';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import SettingsForm from '$lib/components/SettingsForm.svelte';
   import CloudBackupSection from '$lib/features/cloud-backup/components/CloudBackupSection.svelte';
   import ExportArchiveSection from '$lib/features/backup/export/components/ExportArchiveSection.svelte';
   import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { isMobilePlatform } from '$lib/platform';
   import {
     fetchSettings,
+    getErrorMessage,
+    normalizeError,
     saveSettings,
     type SettingsDto,
     type UpdateSettingsPayload
@@ -24,6 +29,8 @@
   let loading = $state(true);
   let saving = $state(false);
   let error = $state<string | null>(null);
+  let currencyStatus = $state.raw<PurchaseCurrencyStatus | null>(null);
+  let converting = $state(false);
   let activeTab = $state('preferences');
 
   const tabs = [
@@ -32,7 +39,44 @@
     { value: 'data', label: m.settings_tab_backup() }
   ];
 
-  onMount(() => void loadSettings());
+  onMount(() => {
+    void loadSettings();
+    void loadCurrencyStatus();
+  });
+
+  async function loadCurrencyStatus() {
+    try {
+      currencyStatus = await commands.getPurchaseCurrencyStatus();
+    } catch (err) {
+      // The currency can still not be changed by mistake: saving checks it again
+      console.error('[Settings] Failed to count the purchases:', err);
+    }
+  }
+
+  async function handleConvert() {
+    if (converting) return;
+    converting = true;
+    try {
+      const { convertedCount, failedCount } = await commands.convertPurchases();
+      if (convertedCount > 0) {
+        toaster.success({ title: m.settings_currency_converted({ count: convertedCount }) });
+        void collectionState.forceRefresh();
+      }
+      if (failedCount > 0) {
+        toaster.signal(m.signal_toast_title(), {
+          description: m.settings_currency_convert_failed({ count: failedCount })
+        });
+      }
+      await loadCurrencyStatus();
+    } catch (err) {
+      console.error('[Settings] Failed to convert the purchases:', err);
+      toaster.signal(m.signal_toast_title(), {
+        description: getErrorMessage(normalizeError(err))
+      });
+    } finally {
+      converting = false;
+    }
+  }
 
   async function loadSettings() {
     loading = true;
@@ -116,7 +160,14 @@
         {:else if settings}
           <!-- Starts over from the saved values, so nothing is left marked as changed -->
           {#key settings}
-            <SettingsForm {settings} {saving} onsubmit={handleSubmit} />
+            <SettingsForm
+              {settings}
+              {saving}
+              {currencyStatus}
+              {converting}
+              onconvert={() => void handleConvert()}
+              onsubmit={handleSubmit}
+            />
           {/key}
         {/if}
       </TabsContent>

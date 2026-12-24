@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
   import { onMount } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
@@ -9,12 +11,12 @@
     DrawerHeader,
     DrawerShell,
     FormInput,
+    FormCurrency,
     FormPrice,
     FormSelect
   } from '$lib/components/drawer';
   import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import {
     decoderPurchaseSchema,
@@ -36,6 +38,7 @@
   type FormValues = Omit<DecoderPurchaseFormData, 'quantity' | 'unitPrice'> & {
     quantity: number | null;
     unitPrice: number | null;
+    currency: Currency;
   };
 
   interface Option {
@@ -55,6 +58,7 @@
       decoderId: purchase?.decoder.id ?? '',
       quantity: purchase?.quantity ?? 1,
       unitPrice: purchase?.unitPrice.amount ?? null,
+      currency: purchase?.unitPrice.currency ?? preferredCurrency(),
       sellerId: purchase?.sellerId ?? '',
       purchaseDate: purchase?.purchaseDate ?? today(getLocalTimeZone()).toString()
     }),
@@ -72,9 +76,7 @@
     }
   });
 
-  const currency = $derived(
-    purchase?.unitPrice.currency ?? (settingsState.settings.currency as Currency)
-  );
+  const currency = $derived(form.values.currency);
   const total = $derived((form.values.unitPrice ?? 0) * (form.values.quantity ?? 0));
 
   /** A purchase can't lose the units that are already in the vehicles */
@@ -130,7 +132,7 @@
       toaster.success({ title: m.decoder_purchase_saved(), duration: 3000 });
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = purchaseErrorMessage(err, err instanceof Error ? err.message : String(err));
     } finally {
       isSubmitting = false;
     }
@@ -210,6 +212,11 @@
         {/if}
       </div>
     </div>
+    <FormCurrency
+      id="decoder-purchase-currency"
+      bind:value={form.values.currency}
+      disabled={isSubmitting}
+    />
     <FormSelect
       id="decoder-purchase-seller"
       label={m.track_purchase_field_seller()}

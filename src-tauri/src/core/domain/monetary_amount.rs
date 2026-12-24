@@ -126,6 +126,12 @@ impl fmt::Display for MonetaryAmount {
                 let minor = self.amount % 100;
                 write!(f, "{}.{:02} {}", major, minor, self.currency.symbol())
             }
+            Currency::CHF => {
+                // The code before, with a space (e.g. "CHF 10.50")
+                let major = self.amount / 100;
+                let minor = self.amount % 100;
+                write!(f, "{} {}.{:02}", self.currency.symbol(), major, minor)
+            }
             Currency::USD | Currency::GBP => {
                 // symbol before, two decimals
                 let major = self.amount / 100;
@@ -167,6 +173,7 @@ mod tests {
     #[case(1234, Currency::USD, "$12.34")]
     #[case(500, Currency::GBP, "£5.00")]
     #[case(1000, Currency::JPY, "¥1000")]
+    #[case(1050, Currency::CHF, "CHF 10.50")]
     fn it_should_display_monetary_values(
         #[case] amount: i64,
         #[case] currency: Currency,

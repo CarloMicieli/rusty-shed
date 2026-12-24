@@ -4,6 +4,18 @@ use crate::core::domain::validation::ValidationError;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+/// Why an exchange rate could not be obtained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ExchangeRateFailure {
+    /// The provider did not answer, e.g. because there is no connection.
+    Unreachable,
+    /// The provider has no rate for the currencies on that day.
+    NoRate,
+    /// The answer of the provider could not be used.
+    InvalidResponse,
+}
+
 /// This enum categorizes errors to help the Interface layer decide
 /// how to present failures to the user.
 #[derive(thiserror::Error, Debug)]
@@ -72,6 +84,14 @@ pub enum DomainError {
     /// **Source:** Triggered when an operation would produce a duplicate entry.
     #[error("Conflict: {message}")]
     Conflict { id: ErrorId, message: String },
+
+    /// The exchange rate needed to value a purchase could not be obtained.
+    #[error("Exchange rate unavailable: {message}")]
+    ExchangeRateUnavailable {
+        id: ErrorId,
+        reason: ExchangeRateFailure,
+        message: String,
+    },
 }
 
 impl DomainError {
@@ -84,7 +104,8 @@ impl DomainError {
             | Self::BusinessRule { id, .. }
             | Self::ValidationError { id, .. }
             | Self::InvalidIdentifier { id, .. }
-            | Self::Conflict { id, .. } => id.clone(),
+            | Self::Conflict { id, .. }
+            | Self::ExchangeRateUnavailable { id, .. } => id.clone(),
         }
     }
 
@@ -125,6 +146,15 @@ impl DomainError {
     pub fn conflict(message: impl Into<String>) -> Self {
         Self::Conflict {
             id: ErrorId::generate(),
+            message: message.into(),
+        }
+    }
+
+    /// Create an error for an exchange rate that could not be obtained.
+    pub fn exchange_rate(reason: ExchangeRateFailure, message: impl Into<String>) -> Self {
+        Self::ExchangeRateUnavailable {
+            id: ErrorId::generate(),
+            reason,
             message: message.into(),
         }
     }

@@ -36,7 +36,9 @@ impl AsTraceKind for CommandError {
             CommandError::NotFound { .. } => "not_found",
             CommandError::PermissionDenied { .. } => "unauthorized",
             CommandError::BusinessRule { .. } | CommandError::Conflict { .. } => "domain",
-            CommandError::DatabaseError { .. } => "infrastructure",
+            CommandError::DatabaseError { .. } | CommandError::ExchangeRateUnavailable { .. } => {
+                "infrastructure"
+            }
             CommandError::Unknown { .. } => "internal",
         }
     }
@@ -48,7 +50,9 @@ impl AsTraceKind for DomainError {
             DomainError::Validation { .. } | DomainError::ValidationError { .. } => "validation",
             DomainError::NotFound { .. } => "not_found",
             DomainError::BusinessRule { .. } | DomainError::Conflict { .. } => "domain",
-            DomainError::Infrastructure { .. } => "infrastructure",
+            DomainError::Infrastructure { .. } | DomainError::ExchangeRateUnavailable { .. } => {
+                "infrastructure"
+            }
             DomainError::InvalidIdentifier { .. } => "validation",
         }
     }

@@ -413,7 +413,7 @@ mod tests {
             "UPDATE railway_models SET scale = 'H1'",
             "UPDATE railway_models SET category = 'BUS'",
             "UPDATE manufacturers SET status = 'GONE'",
-            "UPDATE purchase_infos SET purchased_price_currency = 'CHF'",
+            "UPDATE purchase_infos SET purchased_price_currency = 'XYZ'",
             "UPDATE purchase_infos SET buyer_id = 'nobody'",
             "UPDATE maintenance_cards SET next_maintenance_date = 'soon'",
             "INSERT INTO purchase_infos (id, collection_item_id, purchase_date) VALUES ('x', 'i1', '2026-01-01')",
@@ -423,6 +423,126 @@ mod tests {
                 "{refused}"
             );
         }
+    }
+
+    /// Ten tables are built again: their rows, and those that refer to them, must all stay.
+    #[sqlx::test(migrations = false)]
+    async fn conversions_migration_keeps_the_data(pool: SqlitePool) {
+        const TABLES: [&str; 12] = [
+            "collections",
+            "collection_items",
+            "purchase_infos",
+            "wishlist_items",
+            "budget_config",
+            "extra_budgets",
+            "track_purchases",
+            "scenery_purchases",
+            "decoder_purchases",
+            "spare_purchases",
+            "spare_stock_movements",
+            "publication_purchases",
+        ];
+        async fn rows(pool: &SqlitePool, columns: &[String]) -> Vec<String> {
+            let mut rows = Vec::new();
+            for (table, columns) in TABLES.iter().zip(columns) {
+                let sql = format!("SELECT json_array({columns}) FROM {table} ORDER BY rowid");
+                let found: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                    .fetch_all(pool)
+                    .await
+                    .expect("rows");
+                assert!(!found.is_empty(), "{table}");
+                rows.extend(found.into_iter().map(|row| format!("{table}{row}")));
+            }
+            rows
+        }
+
+        MIGRATOR
+            .run_to(24, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(include_str!("../../../fixtures/test_purchases.sql"))
+            .execute(&pool)
+            .await
+            .expect("products");
+        sqlx::raw_sql(
+            "INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('m', 'trn:manufacturer:acme', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO collections (id, name, total_value_amount) VALUES ('c', 'C', 100);
+             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date) VALUES ('i', 'c', 'm', '2026-01-01');
+             INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date, seller_id, purchased_price_amount, purchased_price_currency)
+             VALUES ('p', 'i', 'PURCHASED', '2026-01-01', 'trn:seller:shop', 100, 'USD');
+             INSERT INTO wishlists (id, name) VALUES ('w', 'W');
+             INSERT INTO wishlist_items (id, wishlist_id, railway_model_id, added_date, desired_price_amount, desired_price_currency)
+             VALUES ('wi', 'w', 'm', '2026-01-01', 5, 'EUR');
+             INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) VALUES (1, 'MONTHLY', 100, 'EUR', 2026);
+             INSERT INTO extra_budgets (id, year, month, amount, currency, reason) VALUES ('e', 2026, 1, 50, 'EUR', 'Gift');
+             INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date)
+             VALUES ('t', 'trn:track-inventory:00000000-0000-0000-0000-000000000001', 'trn:track:acme:60100', 1, 10, 'EUR', '2026-01-01');
+             INSERT INTO scenery_purchases (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date)
+             VALUES ('s', 'trn:scenery-inventory:layout', 'trn:scenery:acme:110113', 1, 20, 'EUR', '2026-01-01');
+             INSERT INTO decoder_purchases (id, decoder_id, quantity, unit_price_amount, price_currency, purchase_date)
+             VALUES ('d', 'trn:decoder:acme:d-100', 2, 30, 'EUR', '2026-01-01');
+             INSERT INTO spare_purchases (id, spare_product_id, quantity, package_size, unit_price_amount, price_currency, purchase_date)
+             VALUES ('sp', 'trn:spare-product:couplers', 3, 10, 40, 'EUR', '2026-01-01');
+             INSERT INTO spare_stock_movements (id, spare_product_id, kind, quantity, movement_date, purchase_id)
+             VALUES ('sm', 'trn:spare-product:couplers', 'PURCHASE', 30, '2026-01-01', 'sp');
+             INSERT INTO publication_purchases (publication_id, price_amount, price_currency, purchase_date)
+             VALUES ('trn:publication:freight-cars', 50, 'EUR', '2026-01-01');",
+        )
+        .execute(&pool)
+        .await
+        .expect("data should be inserted");
+        let mut columns = Vec::new();
+        for table in TABLES {
+            let names: String =
+                sqlx::query_scalar("SELECT group_concat(name, ', ') FROM pragma_table_info(?1)")
+                    .bind(table)
+                    .fetch_one(&pool)
+                    .await
+                    .expect("columns");
+            columns.push(names);
+        }
+        let before = rows(&pool, &columns).await;
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the conversions migration should apply");
+
+        assert_eq!(rows(&pool, &columns).await, before);
+        assert!(
+            super::fk_violations(&pool)
+                .await
+                .expect("fk check")
+                .is_empty()
+        );
+        let foreign_keys: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(&pool)
+            .await
+            .expect("query pragma");
+        assert_eq!(foreign_keys, 1);
+        let values: Vec<String> = sqlx::query_scalar(
+            "SELECT kind || collection_value || collection_currency FROM purchase_values ORDER BY 1",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("values");
+        assert_eq!(
+            values,
+            [
+                "DECODER60EUR",
+                "PUBLICATION50EUR",
+                "RAILWAY_MODEL100USD",
+                "SCENERY20EUR",
+                "SPARE_PART120EUR",
+                "TRACK10EUR",
+            ]
+        );
+        sqlx::query("UPDATE track_purchases SET price_currency = 'CHF'")
+            .execute(&pool)
+            .await
+            .expect("francs are allowed");
+        let partial = "UPDATE track_purchases SET exchange_rate = '0.5'";
+        assert!(sqlx::query(partial).execute(&pool).await.is_err());
     }
 
     /// The migration writes the same rows as the application, and only for the missing models.

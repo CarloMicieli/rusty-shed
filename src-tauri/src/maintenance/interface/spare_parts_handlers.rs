@@ -10,6 +10,8 @@ use crate::maintenance::application::spare_parts::{
 };
 use crate::maintenance::domain::spare_parts_views::{SpareProductHistoryView, SpareProductView};
 use crate::maintenance::domain::{SpareProductId, SparePurchaseId};
+use crate::purchases::application::ValuePurchase;
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
 use garde::Validate;
 
@@ -81,13 +83,27 @@ pub async fn add_spare_purchase_inner(
     state: &AppState,
     input: NewSparePurchaseArgs,
 ) -> Result<SparePurchaseId, CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
     input.validate()?;
+    let quote = state
+        .pricing()
+        .quote(
+            [input.purchase.unit_price.currency],
+            input.purchase.purchase_date,
+        )
+        .await?;
+    let mut unit_of_work = state.unit_of_work().await?;
     let result = AddSparePurchase::execute(
         &mut unit_of_work,
         RuntimeIdProvider::new(),
         &input.spare_product_id,
         input.purchase.into(),
+    )
+    .await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::SparePart,
+        result.as_ref(),
+        &quote,
     )
     .await?;
     unit_of_work.commit().await?;
@@ -108,13 +124,34 @@ pub async fn update_spare_purchase_inner(
     state: &AppState,
     input: UpdateSparePurchaseArgs,
 ) -> Result<(), CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
     input.validate()?;
+    let current = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find(PurchaseKind::SparePart, input.purchase_id.as_ref())
+        .await?;
+    let quote = state
+        .pricing()
+        .quote_change(
+            current.as_ref(),
+            input.purchase.unit_price.currency,
+            input.purchase.purchase_date,
+        )
+        .await?;
+    let mut unit_of_work = state.unit_of_work().await?;
     UpdateSparePurchase::execute(
         &mut unit_of_work,
         &input.spare_product_id,
         &input.purchase_id,
         input.purchase.into(),
+    )
+    .await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::SparePart,
+        input.purchase_id.as_ref(),
+        &quote,
     )
     .await?;
     unit_of_work.commit().await?;

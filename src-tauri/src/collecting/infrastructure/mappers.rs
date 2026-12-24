@@ -186,6 +186,10 @@ impl CollectionMapper {
             .transpose()?
             .unwrap_or_default();
 
+        let conversion = purchase_info_map
+            .get(&collection_item_id)
+            .and_then(|rows| rows.first())
+            .and_then(|row| row.conversion.clone().into());
         let purchase_info = purchase_info_map
             .get(&collection_item_id)
             .and_then(|pi_list| pi_list.first())
@@ -213,6 +217,7 @@ impl CollectionMapper {
             notes: row.notes,
             rolling_stocks: owned_rolling_stocks,
             purchase_info,
+            conversion,
         })
     }
 
@@ -467,6 +472,7 @@ mod tests {
         let seller_id = SellerId::new_from_parts(&["shop-1"]);
         let collection_item_id = item_id.clone();
         let purchase_info = PurchaseInfoRow {
+            conversion: Default::default(),
             id: purchase_id,
             collection_item_id: collection_item_id.clone(),
             purchase_type: Some("purchased".to_string()),
@@ -554,6 +560,7 @@ mod tests {
     #[test]
     fn it_should_map_row_null_type() {
         let row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: PurchaseInfoId::try_from("trn:purchase:1").unwrap(),
             collection_item_id: CollectionItemId::try_from("trn:collection-item:1").unwrap(),
             purchase_type: None,
@@ -584,6 +591,7 @@ mod tests {
     #[test]
     fn it_should_map_row_to_purchase_info_purchased() {
         let pi_row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: PurchaseInfoId::from_string_unchecked(
                 "59adc26d-0274-4d6b-8c14-61e598d3fe0e".to_string(),
             ),
@@ -638,6 +646,7 @@ mod tests {
             CollectionItemId::try_from("trn:collection-item:1d1ad112-6080-4d3c-8c03-d694d30e2786")
                 .expect("should parse collection item id");
         let pi_row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: purchase_info_id.clone(),
             collection_item_id: collection_item_id.clone(),
             purchase_type: Some("sold".to_string()),
@@ -685,6 +694,7 @@ mod tests {
             CollectionItemId::try_from("trn:collection-item:1d1ad112-6080-4d3c-8c03-d694d30e2786")
                 .expect("should parse collection item id");
         let pi_row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: purchase_info_id.clone(),
             collection_item_id: collection_item_id.clone(),
             purchase_type: Some("preorder".to_string()),
@@ -1002,6 +1012,7 @@ mod tests {
     #[test]
     fn it_should_fail_mapping_purchase_info_with_invalid_type() {
         let pi_row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: PurchaseInfoId::try_from("trn:purchase:59adc26d-0274-4d6b-8c14-61e598d3fe0e")
                 .unwrap(),
             collection_item_id: CollectionItemId::try_from(
@@ -1032,6 +1043,7 @@ mod tests {
     #[test]
     fn it_should_fail_mapping_purchase_info_with_invalid_currency() {
         let pi_row = PurchaseInfoRow {
+            conversion: Default::default(),
             id: PurchaseInfoId::try_from("trn:purchase:59adc26d-0274-4d6b-8c14-61e598d3fe0e")
                 .unwrap(),
             collection_item_id: CollectionItemId::try_from(

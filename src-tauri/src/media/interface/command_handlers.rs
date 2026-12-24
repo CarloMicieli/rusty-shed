@@ -181,12 +181,7 @@ mod tests {
         ] {
             sqlx::query(sql).execute(pool).await.expect("seed");
         }
-        AppState::new(
-            pool.clone(),
-            dir.to_path_buf(),
-            PathBuf::new(),
-            PathBuf::new(),
-        )
+        AppState::for_test_with(pool.clone(), dir.to_path_buf())
     }
 
     fn kind(kind: &str, id: &str) -> ImageKind {

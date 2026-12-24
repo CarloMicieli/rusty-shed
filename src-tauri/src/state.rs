@@ -6,6 +6,9 @@ use crate::core::infrastructure::unit_of_work::SqliteUowFactory;
 use crate::media::application::MediaStoragePort;
 use crate::media::domain::StorageError;
 use crate::media::infrastructure::FileStoragePortImpl;
+use crate::purchases::application::PurchasePricing;
+#[cfg(test)]
+use crate::purchases::application::pricing_testing as testing;
 use parking_lot::RwLock;
 use sqlx::sqlite::SqlitePool;
 use std::path::{Path, PathBuf};
@@ -65,6 +68,8 @@ pub struct AppState {
     last_sync_at: RwLock<Option<String>>,
     /// Active import sessions.
     pub import_session_store: ImportSessionStore,
+    /// Values the purchases in the currency of the user.
+    pricing: PurchasePricing,
 }
 
 impl AppState {
@@ -74,6 +79,7 @@ impl AppState {
         media_root: PathBuf,
         db_path: PathBuf,
         log_dir: PathBuf,
+        pricing: PurchasePricing,
     ) -> Self {
         let read_pool = Database::read_only_pool(&db_pool);
         let uow_factory = Arc::new(SqliteUowFactory::new(db_pool.clone(), read_pool.clone()));
@@ -96,11 +102,13 @@ impl AppState {
             }),
             last_sync_at: RwLock::new(None),
             import_session_store: ImportSessionStore::new(),
+            pricing,
         }
     }
 
     /// Create an `AppState` with a custom `AppUowFactory` – used in tests to
     /// inject a mock Unit of Work without a real SQLite database.
+    #[cfg(test)]
     pub fn new_with_factory(db_pool: SqlitePool, uow_factory: Arc<dyn AppUowFactory>) -> Self {
         let read_pool = Database::read_only_pool(&db_pool);
         Self {
@@ -122,6 +130,7 @@ impl AppState {
             }),
             last_sync_at: RwLock::new(None),
             import_session_store: ImportSessionStore::new(),
+            pricing: testing::pricing_with(None).0,
         }
     }
 
@@ -148,6 +157,11 @@ impl AppState {
             self.set_initialized();
         }
         Ok(())
+    }
+
+    /// Return the service that values purchases in the currency of the user.
+    pub fn pricing(&self) -> &PurchasePricing {
+        &self.pricing
     }
 
     /// Return a cloned `SqlitePool` handle for use by callers.
@@ -277,7 +291,23 @@ impl AppState {
     /// the test harness and no real filesystem paths are needed.
     #[cfg(test)]
     pub fn for_test(pool: SqlitePool) -> Self {
-        Self::new(pool, PathBuf::new(), PathBuf::new(), PathBuf::new())
+        Self::for_test_with(pool, PathBuf::new())
+    }
+
+    /// Like [`Self::for_test`], with a folder for the images.
+    ///
+    /// Purchases are valued in euros, and there is no connection to obtain exchange rates.
+    #[cfg(test)]
+    pub fn for_test_with(pool: SqlitePool, media_root: PathBuf) -> Self {
+        let pricing = testing::pricing_with(None).0;
+        Self::new(pool, media_root, PathBuf::new(), PathBuf::new(), pricing)
+    }
+
+    /// Replace how purchases are valued.
+    #[cfg(test)]
+    pub fn with_pricing(mut self, pricing: PurchasePricing) -> Self {
+        self.pricing = pricing;
+        self
     }
 }
 

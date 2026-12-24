@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::publication_records::export_publications;
+use super::purchase_conversions::export_conversions;
 use crate::backup::domain::{ExportEntitySelection, ExportError, MANIFEST_VERSION};
 use crate::media::infrastructure::ImageFolder;
 
@@ -1693,6 +1694,12 @@ pub async fn build_manifest(
     export_dcc_roster_if_needed(&mut data, pool, inclusions.include_dcc_roster).await?;
 
     export_budget_if_needed(&mut data, pool, selection.include_budget).await?;
+
+    let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
+    let mut connection = pool.acquire().await.map_err(db_error)?;
+    export_conversions(&mut data, &mut connection)
+        .await
+        .map_err(db_error)?;
 
     // Build final manifest — "data" key matches ManifestDto.data in the import feature
     let manifest = json!({

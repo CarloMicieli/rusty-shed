@@ -1892,5 +1892,19 @@
   "purchase_validation_seller": "Les décodeurs et pièces détachées nécessitent un vendeur",
   "purchase_validation_future_date": "La date ne peut pas être dans le futur",
   "app_add_purchase": "Achat",
-  "app_add_purchase_hint": "Modèles, décodeurs, publications et plus"
+  "app_add_purchase_hint": "Modèles, décodeurs, publications et plus",
+  "purchase_currency_hint": "Converti en {currency} au taux de change de la date d’achat.",
+  "purchase_currency_hint_preorder": "Converti en {currency} au taux de change du jour de réception.",
+  "error_exchange_rate_unreachable": "Le taux de change n’a pas pu être téléchargé : rien n’a été enregistré. Vérifiez votre connexion et réessayez.",
+  "error_exchange_rate_missing": "Il n’y a pas de taux de change pour cette devise à cette date : rien n’a été enregistré.",
+  "error_exchange_rate_invalid": "Le taux de change reçu n’est pas valide : rien n’a été enregistré. Réessayez plus tard.",
+  "collection_item_conversion": "Valeur {value}",
+  "collection_item_conversion_rate": "1 {from} = {rate} {to}, {date}",
+  "collection_item_not_converted": "Pas en {currency} : les totaux ne l’incluent pas. Vous pouvez le convertir dans les paramètres.",
+  "settings_currency_locked": "La devise ne peut pas changer tant qu’il y a des achats, car leur valeur est enregistrée en {currency}.",
+  "settings_currency_unconverted": "Achats dans une autre devise, exclus des totaux : {count}",
+  "settings_currency_convert": "Convertir en {currency}",
+  "settings_currency_converting": "Conversion en cours…",
+  "settings_currency_converted": "Achats convertis : {count}",
+  "settings_currency_convert_failed": "Achats restant à convertir, faute de taux de change : {count}"
 }
