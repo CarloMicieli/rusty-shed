@@ -72,7 +72,7 @@
     <thead>
       <tr>
         <th scope="col" class="{headClass} text-left">{m.budget_table_month_header()}</th>
-        <th scope="col" class="{headClass} hidden w-1/3 @2xl:table-cell">
+        <th scope="col" class="{headClass} hidden w-1/4 @2xl:table-cell @4xl:w-1/3">
           <span class="sr-only">{m.budget_table_spent_header()}</span>
         </th>
         <th scope="col" class={[headClass, 'text-right', hasBudget && 'hidden @2xl:table-cell']}>
@@ -112,14 +112,9 @@
             </div>
           </th>
           <td class="{cellClass} hidden @2xl:table-cell">{@render bar(month)}</td>
-          <td
-            class={[
-              cellClass,
-              'text-right whitespace-nowrap tabular-nums',
-              hasBudget && 'hidden @2xl:table-cell'
-            ]}
-          >
-            {format(month.spent)}
+          <td class={[cellClass, 'text-right tabular-nums', hasBudget && 'hidden @2xl:table-cell']}>
+            <!-- Only the amount stays on one line: the sources wrap, or the table outgrows the page -->
+            <span class="whitespace-nowrap">{format(month.spent)}</span>
             {@render sources(month)}
           </td>
           {#if month.budget}

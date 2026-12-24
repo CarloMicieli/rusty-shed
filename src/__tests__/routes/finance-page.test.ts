@@ -83,6 +83,19 @@ describe('routes/finance/+page.svelte', () => {
     );
   });
 
+  it('lets the sources of a month wrap, so that the table fits the page', async () => {
+    const split = [...records];
+    split[month - 1] = makeRecord({ year, month, actualSpend: 2500, accessoriesSpend: 1000 });
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), split));
+    await renderPage();
+    const row = within(document.querySelector<HTMLElement>('tr[aria-current="date"]')!);
+    const sources = row.getAllByText(/^Accessories €10\.00/);
+    expect(sources).toHaveLength(2);
+    for (const source of sources) expect(source.closest('.whitespace-nowrap')).toBeNull();
+    // The amounts still stay on one line
+    expect(row.getByText('€25.00')).toHaveClass('whitespace-nowrap');
+  });
+
   it('shows the spare parts apart, leaving out what nothing was spent on', async () => {
     const split = [...records];
     split[month - 1] = makeRecord({ year, month, actualSpend: 1600, sparePartsSpend: 1600 });
