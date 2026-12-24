@@ -293,3 +293,420 @@ impl DecoderStockRepository for SqliteDecoderStockRepository<'_> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use sqlx::SqlitePool;
+
+    const VEHICLE: &str = "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111";
+    const D_100: &str = "trn:decoder:acme:d-100";
+    const D_200: &str = "trn:decoder:acme:d-200";
+    const FIRST: &str = "trn:decoder-purchase:first";
+
+    fn vehicle(value: &str) -> OwnedRollingStockId {
+        OwnedRollingStockId::try_from(value).expect("valid id")
+    }
+
+    fn decoder(value: &str) -> DecoderId {
+        DecoderId::try_from(value).expect("valid id")
+    }
+
+    fn id(value: &str) -> DecoderPurchaseId {
+        DecoderPurchaseId::try_from(value).expect("valid id")
+    }
+
+    fn purchase(value: &str) -> DecoderPurchase {
+        DecoderPurchase {
+            id: id(value),
+            decoder_id: decoder(D_200),
+            quantity: 4,
+            unit_price: MonetaryAmount::new(8_000, Currency::GBP),
+            seller_id: None,
+            purchase_date: NaiveDate::from_ymd_opt(2026, 4, 1).expect("valid date"),
+        }
+    }
+
+    async fn execute(pool: &SqlitePool, sql: &'static str) {
+        sqlx::query(sql).execute(pool).await.expect("should change");
+    }
+
+    /// Product code, available, installed and total units of every decoder in the stock.
+    async fn stock(pool: &SqlitePool) -> Vec<(String, i64, i64, i64)> {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        SqliteDecoderStockRepository::new(&mut conn)
+            .find_all_stock()
+            .await
+            .expect("should run query without errors")
+            .into_iter()
+            .map(|view| {
+                (
+                    view.decoder.product_code,
+                    view.available,
+                    view.installed,
+                    view.total,
+                )
+            })
+            .collect()
+    }
+
+    fn row(code: &str, available: i64, installed: i64, total: i64) -> (String, i64, i64, i64) {
+        (code.to_string(), available, installed, total)
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_slot(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let slot = repository.find_slot(&vehicle(VEHICLE)).await.expect("slot");
+        assert_eq!(
+            slot,
+            Some(DecoderSlot {
+                control: Some(Control::DccReady),
+                dcc_interface: None,
+                decoder_id: Some(decoder(D_100)),
+                from_stock: false,
+            })
+        );
+
+        let missing = vehicle("trn:owned-rolling-stock:22222222-2222-2222-2222-222222222222");
+        assert_eq!(repository.find_slot(&missing).await.expect("slot"), None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_slot_with_decoder_from_stock(pool: SqlitePool) {
+        execute(&pool, "UPDATE rolling_stocks SET dcc_interface = 'PLUX_22'").await;
+        execute(
+            &pool,
+            "UPDATE owned_rolling_stocks SET decoder_from_stock = 1",
+        )
+        .await;
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let slot = repository.find_slot(&vehicle(VEHICLE)).await.expect("slot");
+
+        assert_eq!(
+            slot,
+            Some(DecoderSlot {
+                control: Some(Control::DccReady),
+                dcc_interface: Some(DccInterface::Plux22),
+                decoder_id: Some(decoder(D_100)),
+                from_stock: true,
+            })
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_slot_of_vehicle_without_rolling_stock(pool: SqlitePool) {
+        execute(
+            &pool,
+            "UPDATE owned_rolling_stocks SET rolling_stock_id = NULL, installed_decoder_id = NULL",
+        )
+        .await;
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let slot = repository.find_slot(&vehicle(VEHICLE)).await.expect("slot");
+
+        assert_eq!(
+            slot,
+            Some(DecoderSlot {
+                control: None,
+                dcc_interface: None,
+                decoder_id: None,
+                from_stock: false,
+            })
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_stock_of_decoder(pool: SqlitePool) {
+        for (from_stock, used) in [(false, 0), (true, 1)] {
+            sqlx::query("UPDATE owned_rolling_stocks SET decoder_from_stock = ?1")
+                .bind(from_stock)
+                .execute(&pool)
+                .await
+                .expect("should change");
+            let mut conn = pool.acquire().await.expect("should acquire connection");
+            let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+            let found = repository.find_stock(&decoder(D_100)).await.expect("stock");
+            assert_eq!(
+                found,
+                Some(DecoderStock {
+                    decoder_id: decoder(D_100),
+                    decoder_interface: DccInterface::Plux22,
+                    purchased: 5,
+                    used,
+                })
+            );
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_stock_of_decoder_never_bought(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+        let never_bought = decoder("trn:decoder:acme:d-300");
+
+        let found = repository.find_stock(&never_bought).await.expect("stock");
+        assert_eq!(
+            found,
+            Some(DecoderStock {
+                decoder_id: never_bought,
+                decoder_interface: DccInterface::Nem651,
+                purchased: 0,
+                used: 0,
+            })
+        );
+
+        let unknown = decoder("trn:decoder:acme:unknown");
+        assert_eq!(repository.find_stock(&unknown).await.expect("stock"), None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_all_stock(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let views = repository.find_all_stock().await.expect("stock");
+
+        let second = &views[1].decoder;
+        assert_eq!(second.id, decoder(D_200));
+        assert_eq!(second.manufacturer, "ACME");
+        assert_eq!(second.decoder_type, DecoderType::Sound);
+        assert_eq!(second.protocol, DigitalProtocol::Mfx);
+        assert_eq!(second.decoder_interface, DccInterface::Nem652);
+        // The decoder in the vehicle was not taken from the stock
+        assert_eq!(
+            stock(&pool).await,
+            [row("D-100", 5, 0, 5), row("D-200", 1, 0, 1)]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_count_installed_units_only_in_vehicles_at_home(pool: SqlitePool) {
+        execute(
+            &pool,
+            "UPDATE owned_rolling_stocks SET decoder_from_stock = 1",
+        )
+        .await;
+        assert_eq!(
+            stock(&pool).await,
+            [row("D-100", 4, 1, 5), row("D-200", 1, 0, 1)]
+        );
+
+        execute(
+            &pool,
+            "UPDATE collection_items SET removed_date = '2026-04-01'",
+        )
+        .await;
+        assert_eq!(
+            stock(&pool).await,
+            [row("D-100", 4, 0, 4), row("D-200", 1, 0, 1)]
+        );
+
+        // In use without any purchase left
+        execute(&pool, "UPDATE collection_items SET removed_date = NULL").await;
+        execute(&pool, "DELETE FROM decoder_purchases").await;
+        assert_eq!(stock(&pool).await, [row("D-100", 0, 1, 1)]);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_find_nothing_in_empty_tables(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        assert!(repository.find_all_stock().await.expect("stock").is_empty());
+        let purchases = repository.find_all_purchases().await.expect("purchases");
+        assert!(purchases.is_empty());
+        let found = repository.find_purchase(&id(FIRST)).await.expect("find");
+        assert_eq!(found, None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_purchase_by_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let found = repository.find_purchase(&id(FIRST)).await.expect("find");
+
+        assert_eq!(
+            found,
+            Some(DecoderPurchase {
+                id: id(FIRST),
+                decoder_id: decoder(D_100),
+                quantity: 3,
+                unit_price: MonetaryAmount::new(2_500, Currency::EUR),
+                seller_id: Some(SellerId::try_from("trn:seller:shop").expect("valid id")),
+                purchase_date: NaiveDate::from_ymd_opt(2026, 1, 5).expect("valid date"),
+            })
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_find_all_purchases_most_recent_first(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+
+        let views = repository.find_all_purchases().await.expect("purchases");
+
+        let found: Vec<_> = views
+            .iter()
+            .map(|view| {
+                (
+                    view.id.as_ref(),
+                    view.decoder.product_code.as_str(),
+                    view.quantity,
+                    view.unit_price.clone(),
+                    view.total.clone(),
+                    view.seller_name.as_deref(),
+                )
+            })
+            .collect();
+        let eur = |amount| MonetaryAmount::new(amount, Currency::EUR);
+        let usd = |amount| MonetaryAmount::new(amount, Currency::USD);
+        assert_eq!(
+            found,
+            [
+                (
+                    "trn:decoder-purchase:third",
+                    "D-100",
+                    2,
+                    eur(2_600),
+                    eur(5_200),
+                    Some("Shop")
+                ),
+                (
+                    "trn:decoder-purchase:second",
+                    "D-200",
+                    1,
+                    usd(9_900),
+                    usd(9_900),
+                    None
+                ),
+                (FIRST, "D-100", 3, eur(2_500), eur(7_500), Some("Shop")),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_insert_update_and_delete_purchase(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+        let new = purchase("trn:decoder-purchase:new");
+
+        repository.insert_purchase(&new).await.expect("insert");
+        let found = repository.find_purchase(&new.id).await.expect("find");
+        assert_eq!(found, Some(new.clone()));
+
+        let changed = DecoderPurchase {
+            decoder_id: decoder(D_100),
+            quantity: 1,
+            unit_price: MonetaryAmount::new(300, Currency::JPY),
+            seller_id: Some(SellerId::try_from("trn:seller:shop").expect("valid id")),
+            purchase_date: NaiveDate::from_ymd_opt(2026, 4, 2).expect("valid date"),
+            ..new
+        };
+        repository.update_purchase(&changed).await.expect("update");
+        let found = repository.find_purchase(&changed.id).await.expect("find");
+        assert_eq!(found, Some(changed.clone()));
+
+        repository
+            .delete_purchase(&changed.id)
+            .await
+            .expect("delete");
+        let found = repository.find_purchase(&changed.id).await.expect("find");
+        assert_eq!(found, None);
+        let left = repository.find_all_purchases().await.expect("purchases");
+        assert_eq!(left.len(), 3, "the others stay");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_inventory.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_refuse_invalid_purchases(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteDecoderStockRepository::new(&mut conn);
+        let unknown_decoder = DecoderPurchase {
+            decoder_id: decoder("trn:decoder:acme:unknown"),
+            ..purchase("trn:decoder-purchase:unknown-decoder")
+        };
+        let no_units = DecoderPurchase {
+            quantity: 0,
+            ..purchase("trn:decoder-purchase:no-units")
+        };
+
+        for invalid in [purchase(FIRST), unknown_decoder, no_units] {
+            let result = repository.insert_purchase(&invalid).await;
+            assert!(result.is_err(), "{}", invalid.id);
+        }
+    }
+}
