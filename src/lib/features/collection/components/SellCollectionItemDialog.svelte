@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import * as Dialog from '$lib/components/ui/dialog';
   import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
@@ -26,16 +27,18 @@
   let errorMessage = $state<string | null>(null);
 
   $effect(() => {
-    if (!open) {
-      currency = defaultCurrency;
-    }
+    // On opening and not on closing: whatever closed the dialog, the price field can still write
+    // its text back when it loses the focus
+    if (sellingItemId !== null) untrack(resetForm);
   });
 
+  /** The item being sold, null while the dialog is closed */
+  const sellingItemId = $derived(open ? itemId : null);
+
   function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) {
-      resetForm();
-      onClose();
-    }
+    // Like Cancel, no other way to close works while the sale is being recorded
+    if (nextOpen || isSubmitting) return;
+    onClose();
   }
 
   function resetForm() {
@@ -60,6 +63,11 @@
       return;
     }
 
+    if (amountCents < 0) {
+      errorMessage = m.collection_item_sell_error_amount_negative();
+      return;
+    }
+
     errorMessage = null;
     isSubmitting = true;
 
@@ -76,7 +84,6 @@
         await onSold();
       }
 
-      resetForm();
       onClose();
     } catch {
       errorMessage = m.collection_item_sell_error_generic();
@@ -86,7 +93,7 @@
   }
 </script>
 
-<Dialog.Root {open} onOpenChange={handleOpenChange}>
+<Dialog.Root bind:open={() => open, handleOpenChange}>
   <Dialog.Content aria-labelledby="sell-dialog-title" aria-describedby="sell-dialog-description">
     <div class="space-y-4 p-6">
       <div class="space-y-1">
