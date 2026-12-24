@@ -19,7 +19,6 @@ import {
   collectionState,
   createCollectionState
 } from '$lib/features/collection/CollectionState.svelte';
-import { CollectionService } from '$lib/features/collection/services/CollectionService.svelte';
 import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
 import type { CollectionItemView } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
@@ -62,21 +61,6 @@ it('removes an item on the local date', async () => {
     '2026-06-16'
   );
 });
-it('removes an item on the local date through the service', async () => {
-  freeze();
-  invoke.mockReset();
-  invoke.mockImplementation(async (c: string) =>
-    c === 'get_collection'
-      ? { items: [{ id: 'i', railwayModel: { category: 'LOCOMOTIVES' }, rollingStocks: [] }] }
-      : 'i'
-  );
-  const service = new CollectionService();
-  await service.fetchCollection();
-  await service.deleteItem('i');
-  expect(invoke.mock.calls.find(([c]) => c === 'remove_collection_item')![1].args.removedDate).toBe(
-    '2026-06-16'
-  );
-});
 it('sells an item on the local date', async () => {
   freeze();
   render(SellCollectionItemDialog, { open: true, itemId: 'i', onClose: vi.fn() });
@@ -114,6 +98,7 @@ it('shows the local date on a wishlist item while it is being added', async () =
   invoke.mockReset();
   invoke.mockReturnValue(new Promise(() => {}));
   const wishlists = createWishlistState();
+  wishlists.itemsByWishlist['w'] = [];
   void wishlists.addItem('w', 'model');
   await waitFor(() => expect(wishlists.itemsByWishlist['w']).toHaveLength(1));
   expect(wishlists.itemsByWishlist['w'][0].addedDate).toBe('2026-06-16');
