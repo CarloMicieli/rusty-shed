@@ -31,6 +31,9 @@ src-tauri/gen/android/app/build/
 src-tauri/gen/android/.gradle/
 src-tauri/gen/android/local.properties
 
+# Data of development instances (RUSTY_SHED_DATA_DIR)
+.dev-data/
+
 # Test export archives
 src-tauri/test_exports/
 

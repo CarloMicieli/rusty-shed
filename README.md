@@ -55,6 +55,35 @@ pnpm dev
 pnpm tauri dev
 ```
 
+### Isolated development instances
+
+Debug builds keep their data where the installed app does, unless `RUSTY_SHED_DATA_DIR` says
+otherwise. Set it to give each instance (for example each AI agent or Git worktree) its own
+database, settings, images, logs and caches:
+
+```bash
+RUSTY_SHED_DATA_DIR=.dev-data/agent-1 pnpm tauri dev
+```
+
+A relative path starts from the root of the project (of the worktree), and `.dev-data/` is ignored
+by git. An absolute path is used as it is. The app logs the folder it uses when it starts. Nothing is
+copied from the default folder, so a new instance starts empty. Release builds ignore the variable.
+
+`pnpm tauri dev` also starts the frontend dev server on port 1420. To run a second one at the same
+time, give it another port:
+
+```bash
+RUSTY_SHED_DATA_DIR=.dev-data/agent-2 RUSTY_SHED_DEV_PORT=1430 \
+  pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1430"}}'
+```
+
+Some things are still shared between instances:
+
+- The Google Drive sign-in is kept in the keyring of the system, so an instance with its own folder
+  still backs up to, and restores from, the same account.
+- A global shortcut (Ctrl+N, Ctrl+L) can belong to one instance only. The others log a warning and
+  start without it.
+
 ## Build (production)
 
 ```bash

@@ -42,6 +42,7 @@ use crate::catalog::interface::railway_companies as railway_companies_command_ha
 use crate::cloud_backup::commands as cloud_backup_command_handlers;
 use crate::cloud_backup::infrastructure::start_connectivity_monitor;
 use crate::collecting::interface::command_handlers as collecting_command_handlers;
+use crate::core::infrastructure::data_dir::{self, DATA_DIR_VARIABLE};
 use crate::core::infrastructure::db::Database;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::logging::init_tracing;
@@ -77,7 +78,6 @@ use std::sync::Arc;
 #[cfg(not(target_os = "android"))]
 use tauri::Emitter;
 use tauri::Manager;
-use tauri::path::BaseDirectory;
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_specta::{Builder, collect_commands};
 use tracing::Instrument;
@@ -363,6 +363,31 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
         ])
 }
 
+/// Registers the shortcuts which open a drawer from anywhere (desktop only).
+///
+/// A shortcut taken by another program, or by another instance of this one, is not available.
+/// The application starts without it.
+#[cfg(not(target_os = "android"))]
+fn register_global_shortcuts(app: &tauri::AppHandle) {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+    for (shortcut, event_name) in [
+        ("CommandOrControl+N", "open-purchase-drawer"),
+        ("CommandOrControl+L", "open-maintenance-drawer"),
+    ] {
+        let registered =
+            app.global_shortcut()
+                .on_shortcut(shortcut, move |app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        app.emit(event_name, ()).ok();
+                    }
+                });
+        if let Err(error) = registered {
+            tracing::warn!(shortcut, error = %error, "failed to register global shortcut");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = create_specta_builder();
@@ -411,27 +436,22 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             tracing::info!("{}", LOGO);
             println!("  Crate v{}", version);
 
-            // Compute DB path using tauri path helpers and init the pool
-            let pool = tauri::async_runtime::block_on(async {
-                let handle = app.handle();
-                let db_path = handle
-                    .path()
-                    .resolve("database.sqlite", BaseDirectory::AppData)?;
+            let data_dir = app.path().app_data_dir()?;
+            tracing::info!(
+                data_dir = %data_dir.display(),
+                overridden = app.config().app.app_directories_override.is_some(),
+                variable = DATA_DIR_VARIABLE,
+                "application data folder resolved"
+            );
 
-                Database::new_sqlite_pool(&db_path)
-                    .await
-                    .map_err(|e| anyhow::anyhow!(e))
-            })?;
+            let db_path = data_dir::database_path(app)
+                .map_err(|e| anyhow::anyhow!("Failed to resolve db path: {e}"))?;
+            let pool = tauri::async_runtime::block_on(Database::new_sqlite_pool(&db_path))
+                .map_err(|e| anyhow::anyhow!(e))?;
 
             // The folders of the images are created below
             let media_root = app.path().app_local_data_dir()?;
             tracing::info!(media_root = %media_root.display(), "media folder resolved");
-
-            let db_path = app
-                .handle()
-                .path()
-                .resolve("database.sqlite", BaseDirectory::AppData)
-                .map_err(|e| anyhow::anyhow!("Failed to resolve db path: {e}"))?;
 
             let log_dir = app
                 .path()
@@ -482,29 +502,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 spawn_show_window_fallback(window);
             }
 
-            // Register global shortcuts (desktop only)
             #[cfg(not(target_os = "android"))]
-            {
-                use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-
-                // Register Ctrl+N global shortcut to open the purchase drawer
-                app.global_shortcut()
-                    .on_shortcut("CommandOrControl+N", |app, _shortcut, event| {
-                        if event.state == ShortcutState::Pressed {
-                            app.emit("open-purchase-drawer", ()).ok();
-                        }
-                    })
-                    .map_err(|e| anyhow::anyhow!("Failed to register global shortcut: {e}"))?;
-
-                // Register Ctrl+L global shortcut to open the maintenance drawer
-                app.global_shortcut()
-                    .on_shortcut("CommandOrControl+L", |app, _shortcut, event| {
-                        if event.state == ShortcutState::Pressed {
-                            app.emit("open-maintenance-drawer", ()).ok();
-                        }
-                    })
-                    .map_err(|e| anyhow::anyhow!("Failed to register global shortcut: {e}"))?;
-            }
+            register_global_shortcuts(app.handle());
 
             Ok(())
         });
@@ -537,7 +536,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    builder.run(tauri::generate_context!()).map_err(|error| {
+    let mut context = tauri::generate_context!();
+    data_dir::apply_data_dir_override(context.config_mut());
+
+    builder.run(context).map_err(|error| {
         std::io::Error::other(format!("error while running Tauri application: {error}"))
     })?;
 

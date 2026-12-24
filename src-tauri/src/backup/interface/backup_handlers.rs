@@ -3,10 +3,11 @@
 //! These commands provide the IPC interface between the frontend
 //! and the database backup/restore functionality.
 
+use crate::core::infrastructure::data_dir::database_path;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 /// Arguments for the export database command.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -99,11 +100,8 @@ pub async fn import_database(
     app: AppHandle,
     args: ImportDatabaseArgs,
 ) -> std::result::Result<ImportDatabaseResponse, CommandError> {
-    let db_path = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| CommandError::unknown(format!("Failed to resolve app data dir: {}", e)))?
-        .join("database.sqlite");
+    let db_path = database_path(&app)
+        .map_err(|e| CommandError::unknown(format!("Failed to resolve app data dir: {}", e)))?;
 
     import_database_inner(&args, &db_path).await
 }

@@ -1,22 +1,10 @@
-import { spawn } from 'node:child_process';
 import http from 'node:http';
-import net from 'node:net';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { appBinary, startTauriDriver } from './test/e2e/driver.js';
 
-const repoRoot = path.dirname(fileURLToPath(import.meta.url));
-const binaryName = process.platform === 'win32' ? 'rusty-shed.exe' : 'rusty-shed';
-const defaultAppBinary = path.resolve(repoRoot, 'src-tauri', 'target', 'debug', binaryName);
-const appBinary = process.env.TAURI_APP_BINARY_PATH
-  ? path.resolve(process.env.TAURI_APP_BINARY_PATH)
-  : defaultAppBinary;
 const tauriDriverPort = Number(process.env.TAURI_DRIVER_PORT ?? 4444);
-const nativeDriverPath =
-  process.platform === 'linux'
-    ? (process.env.TAURI_NATIVE_DRIVER_PATH ?? '/usr/bin/WebKitWebDriver')
-    : undefined;
 
 let tauriDriverProcess;
 let dataFolder;
@@ -39,81 +27,6 @@ async function startExchangeRates() {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return server;
-}
-
-function waitForDriverReady(driverProcess, host, port, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const startedAt = Date.now();
-    let settled = false;
-
-    const cleanup = () => {
-      driverProcess.off('error', onDriverError);
-      driverProcess.off('exit', onDriverExit);
-    };
-
-    const finish = (error) => {
-      if (settled) {
-        return;
-      }
-
-      settled = true;
-      cleanup();
-      reject(error);
-    };
-
-    const onDriverError = (error) => {
-      finish(error);
-    };
-
-    const onDriverExit = (code, signal) => {
-      finish(
-        new Error(
-          `tauri-driver exited before it became ready (code=${code}, signal=${signal ?? 'none'})`
-        )
-      );
-    };
-
-    driverProcess.once('error', onDriverError);
-    driverProcess.once('exit', onDriverExit);
-
-    const tryConnect = () => {
-      if (settled) {
-        return;
-      }
-
-      const socket = net.createConnection({ host, port });
-
-      socket.once('connect', () => {
-        socket.end();
-        settled = true;
-        cleanup();
-        resolve();
-      });
-
-      socket.once('error', (error) => {
-        socket.destroy();
-
-        if (Date.now() - startedAt >= timeoutMs) {
-          finish(error);
-          return;
-        }
-
-        setTimeout(tryConnect, 500);
-      });
-    };
-
-    tryConnect();
-  });
-}
-
-function tauriDriverArgs() {
-  const args = ['--port', String(tauriDriverPort)];
-
-  if (nativeDriverPath && existsSync(nativeDriverPath)) {
-    args.push('--native-driver', nativeDriverPath);
-  }
-
-  return args;
 }
 
 export const config = {
@@ -153,18 +66,14 @@ export const config = {
     // The tests start from an empty collection and never touch the one of whoever runs them
     dataFolder = mkdtempSync(path.join(os.tmpdir(), 'rusty-shed-e2e-'));
     exchangeRates = await startExchangeRates();
-    tauriDriverProcess = spawn('tauri-driver', tauriDriverArgs(), {
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        RUSTY_SHED_EXCHANGE_RATE_URL: `http://127.0.0.1:${exchangeRates.address().port}`,
-        XDG_DATA_HOME: path.join(dataFolder, 'data'),
-        XDG_CONFIG_HOME: path.join(dataFolder, 'config'),
-        XDG_CACHE_HOME: path.join(dataFolder, 'cache')
-      }
+    tauriDriverProcess = await startTauriDriver(tauriDriverPort, {
+      RUSTY_SHED_EXCHANGE_RATE_URL: `http://127.0.0.1:${exchangeRates.address().port}`,
+      // Whoever runs the tests may have set it for their own instance
+      RUSTY_SHED_DATA_DIR: '',
+      XDG_DATA_HOME: path.join(dataFolder, 'data'),
+      XDG_CONFIG_HOME: path.join(dataFolder, 'config'),
+      XDG_CACHE_HOME: path.join(dataFolder, 'cache')
     });
-
-    await waitForDriverReady(tauriDriverProcess, '127.0.0.1', tauriDriverPort, 60_000);
   },
   onComplete: () => {
     tauriDriverProcess?.kill();

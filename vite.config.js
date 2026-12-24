@@ -5,6 +5,8 @@ import { playwright } from '@vitest/browser-playwright';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 const host = typeof process !== 'undefined' ? process.env?.TAURI_DEV_HOST : undefined;
+// A second development instance needs its own port
+const port = Number(process.env.RUSTY_SHED_DEV_PORT || 1420);
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -42,7 +44,7 @@ export default defineConfig({
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
-    port: 1420,
+    port,
     strictPort: true,
     host: host || false,
     hmr: host

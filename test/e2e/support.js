@@ -1,8 +1,8 @@
 import { $, browser, expect } from '@wdio/globals';
 
 /** Calls a backend command, for the data the test needs but is not about */
-export async function invoke(command, args = {}) {
-  const answer = await browser.executeAsync(
+export async function invoke(command, args = {}, session = browser) {
+  const answer = await session.executeAsync(
     (name, input, done) => {
       window.__TAURI_INTERNALS__.invoke(name, input).then(
         (value) => done({ value }),
@@ -23,15 +23,14 @@ export function today() {
 }
 
 /** Waits for the app and gives it settings and a database */
-export async function startApp() {
-  await browser.waitUntil(
-    () => browser.execute(() => typeof window.__TAURI_INTERNALS__?.invoke === 'function'),
+export async function startApp(session = browser) {
+  await session.waitUntil(
+    () => session.execute(() => typeof window.__TAURI_INTERNALS__?.invoke === 'function'),
     { timeout: 120_000, timeoutMsg: 'The Tauri bridge did not become ready' }
   );
-  await invoke('update_settings', {
-    input: { language: 'en', currency: 'EUR', hasCompletedOnboarding: true }
-  });
-  await invoke('init_database');
+  const settings = { language: 'en', currency: 'EUR', hasCompletedOnboarding: true };
+  await invoke('update_settings', { input: settings }, session);
+  await invoke('init_database', {}, session);
 }
 
 export const dialog = (title) =>

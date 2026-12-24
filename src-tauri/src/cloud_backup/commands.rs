@@ -8,12 +8,13 @@ use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
     create_platform_storage,
 };
+use crate::core::infrastructure::data_dir::database_path;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::state::AppState;
 use async_trait::async_trait;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 /// Google OAuth Client ID — loaded from the `GOOGLE_CLIENT_ID` build-time
 /// environment variable. See "Google Drive backup" in `CONTRIBUTING.md`.
@@ -491,11 +492,8 @@ pub async fn cloud_backup_restore(
     state: State<'_, AppState>,
     args: RestoreBackupArgs,
 ) -> std::result::Result<(), CommandError> {
-    let db_path = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| CommandError::unknown(format!("Failed to resolve app data dir: {}", e)))?
-        .join("database.sqlite");
+    let db_path = database_path(&app)
+        .map_err(|e| CommandError::unknown(format!("Failed to resolve app data dir: {}", e)))?;
 
     cloud_backup_restore_inner(app, &state, args, db_path)
         .await
