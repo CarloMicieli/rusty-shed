@@ -346,7 +346,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             update_settings,
             get_locale,
             database_backup_command_handlers::export_database,
-            database_backup_command_handlers::import_database,
             search_command_handlers::global_search,
             trains_command_handlers::create_train_formation,
             trains_command_handlers::update_train_formation,

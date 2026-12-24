@@ -96,28 +96,6 @@ pub trait DatabaseExportAccessPort: Send + Sync {
     ) -> Result<(String, u64, u64), BackupError>;
 }
 
-/// Port for file-based database import operations.
-///
-/// Abstracts file system operations for importing databases.
-#[async_trait]
-pub trait DatabaseImportAccessPort: Send + Sync {
-    /// Import (restore) a database from a backup file.
-    ///
-    /// # Arguments
-    /// * `source_path` - Path to the backup file to import
-    /// * `destination_path` - Path to overwrite with the backup
-    /// * `confirmation` - Confirmation token (must match expected value)
-    ///
-    /// # Returns
-    /// A tuple of (file_path, file_size_bytes, duration_ms, requires_restart)
-    async fn import_database(
-        &self,
-        source_path: &Path,
-        destination_path: &Path,
-        confirmation: &str,
-    ) -> Result<(String, u64, u64, bool), BackupError>;
-}
-
 /// Port for archive and package manipulation operations.
 ///
 /// Abstracts low-level archive I/O, schema validation, and manifest processing.
