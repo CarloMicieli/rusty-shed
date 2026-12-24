@@ -66,7 +66,7 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
                 Some(addr.city().to_string()),
                 addr.region().map(|s| s.to_string()),
                 Some(addr.postal_code().to_string()),
-                Some(addr.country_code().to_string()),
+                Some(addr.country_code().alpha2().to_string()),
             ),
             None => (None, None, None, None, None, None),
         };
@@ -122,13 +122,14 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
                     metadata,
                 } => {
                     // Preserve the original created_at when the row already exists.
-                    let existing_created_at =
-                        database::get_seller_created_at(&mut *self.executor, &aggregate_id.0)
-                            .await
-                            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+                    let stored = database::find_seller_by_id(&mut *self.executor, &aggregate_id.0)
+                        .await
+                        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-                    let created_at_to_use =
-                        existing_created_at.unwrap_or_else(|| metadata.created_at.to_rfc3339());
+                    let created_at_to_use = stored
+                        .as_ref()
+                        .map(|row| row.created_at.clone())
+                        .unwrap_or_else(|| metadata.created_at.to_rfc3339());
                     let updated_at_to_use = metadata.updated_at.to_rfc3339();
 
                     let (street, extended, city, region, postal, country) = match &address {
@@ -138,9 +139,21 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
                             Some(addr.city().to_string()),
                             addr.region().map(|s| s.to_string()),
                             Some(addr.postal_code().to_string()),
-                            Some(addr.country_code().to_string()),
+                            Some(addr.country_code().alpha2().to_string()),
                         ),
-                        None => (None, None, None, None, None, None),
+                        // An incomplete stored address can't be read as an `Address`, so the
+                        // caller never saw it: keep it instead of erasing it.
+                        None => match stored {
+                            Some(row) if Seller::from(row.clone()).address.is_none() => (
+                                row.street_address,
+                                row.extended_address,
+                                row.city,
+                                row.state_region,
+                                row.postal_code,
+                                row.country_code,
+                            ),
+                            _ => (None, None, None, None, None, None),
+                        },
                     };
 
                     database::upsert_seller(

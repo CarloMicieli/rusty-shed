@@ -1,4 +1,5 @@
 import { commands, type CommandError, type Manufacturer, type SellerView } from '$lib/bindings';
+import { mapSellerToForm, type FormSeller } from './sellerAdapter';
 
 type CmdResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E };
 
@@ -6,8 +7,11 @@ export interface LibraryEntityRow {
   id: string;
   name: string;
   countryCode: string | null;
+  websiteUrl?: string | null;
   usageCount: number;
   isSystemSeeded: boolean;
+  /** All stored values of a seller, so an edit can keep the ones its form doesn't show. */
+  seller?: FormSeller;
 }
 
 function mapManufacturer(row: Manufacturer): LibraryEntityRow {
@@ -15,6 +19,7 @@ function mapManufacturer(row: Manufacturer): LibraryEntityRow {
     id: row.id,
     name: row.name,
     countryCode: row.countryCode ?? null,
+    websiteUrl: row.websiteUrl ?? null,
     usageCount: row.usageCount,
     isSystemSeeded: row.isSystemSeeded
   };
@@ -25,8 +30,10 @@ function mapSeller(row: SellerView): LibraryEntityRow {
     id: row.id,
     name: row.name,
     countryCode: row.address?.country ?? null,
+    websiteUrl: row.websiteUrl ?? null,
     usageCount: row.usageCount,
-    isSystemSeeded: row.isSystemSeeded
+    isSystemSeeded: row.isSystemSeeded,
+    seller: mapSellerToForm(row)
   };
 }
 

@@ -331,6 +331,7 @@ pub async fn merge_sellers(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::address::Address;
     use crate::sellers::domain::seller_type::SellerType;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
@@ -444,6 +445,113 @@ mod tests {
             "Expected BusinessRule, got: {:?}",
             result
         );
+    }
+
+    async fn insert_stored_seller(pool: &SqlitePool, postal_code: Option<&str>) {
+        sqlx::query(
+            r#"
+            INSERT INTO sellers (id, name, type, email, phone, website_url, street_address, city,
+                                 state_region, postal_code, country_code)
+            VALUES ('trn:seller:test-shop', 'Test Shop', 'SHOP', 'shop@example.com', '12345',
+                    'https://example.com', 'Main St 1', 'Turin', 'TO', ?1, 'IT')
+            "#,
+        )
+        .bind(postal_code)
+        .execute(pool)
+        .await
+        .expect("seller should insert");
+    }
+
+    /// The raw address columns of the test seller, as a JSON array.
+    async fn stored_address(pool: &SqlitePool) -> String {
+        sqlx::query_scalar(
+            r#"
+            SELECT json_array(street_address, city, state_region, postal_code, country_code)
+            FROM sellers WHERE id = 'trn:seller:test-shop'
+            "#,
+        )
+        .fetch_one(pool)
+        .await
+        .expect("seller should exist")
+    }
+
+    fn update_payload(address: Option<Address>, country_code: Option<&str>) -> UpdateSellerPayload {
+        UpdateSellerPayload {
+            id: "trn:seller:test-shop".to_string(),
+            name: "Test Shop".to_string(),
+            seller_type: SellerType::Shop,
+            email: None,
+            phone: None,
+            website_url: None,
+            street_address: address.as_ref().map(|a| a.street_address.clone()),
+            extended_address: None,
+            city: address.as_ref().map(|a| a.city.clone()),
+            state_region: address.as_ref().and_then(|a| a.region.clone()),
+            postal_code: address.map(|a| a.postal_code),
+            country_code: country_code.map(str::to_string),
+            created_at: None,
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_address_when_it_is_sent_back_unchanged(pool: SqlitePool) {
+        insert_stored_seller(&pool, Some("10100")).await;
+        let before = stored_address(&pool).await;
+        let state = app_state(pool.clone());
+        let id = SellerId::try_from("trn:seller:test-shop").expect("valid id");
+        let address = get_seller_by_id_inner(&state, id.clone())
+            .await
+            .expect("query should succeed")
+            .expect("seller should exist")
+            .address;
+
+        update_seller_inner(&state, update_payload(address.clone(), Some("IT")))
+            .await
+            .expect("update should succeed");
+
+        assert_eq!(stored_address(&pool).await, before);
+        let reloaded = get_seller_by_id_inner(&state, id)
+            .await
+            .expect("query should succeed")
+            .expect("seller should exist");
+        assert_eq!(reloaded.address, address);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_an_incomplete_stored_address(pool: SqlitePool) {
+        insert_stored_seller(&pool, None).await;
+        let before = stored_address(&pool).await;
+        let state = app_state(pool.clone());
+
+        update_seller_inner(&state, update_payload(None, None))
+            .await
+            .expect("update should succeed");
+
+        assert_eq!(stored_address(&pool).await, before);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_drop_the_address_when_the_country_is_unusable(pool: SqlitePool) {
+        insert_stored_seller(&pool, Some("10100")).await;
+        let before = stored_address(&pool).await;
+        let state = app_state(pool.clone());
+        let address = get_sellers_inner(&state)
+            .await
+            .expect("query should succeed")
+            .into_iter()
+            .find(|seller| seller.id.as_ref() == "trn:seller:test-shop")
+            .and_then(|seller| seller.address);
+
+        for country in [None, Some("ZZ")] {
+            let result =
+                update_seller_inner(&state, update_payload(address.clone(), country)).await;
+
+            assert!(
+                matches!(result, Err(CommandError::ValidationError { .. })),
+                "Expected ValidationError, got: {result:?}"
+            );
+            assert_eq!(stored_address(&pool).await, before);
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]

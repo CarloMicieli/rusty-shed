@@ -66,6 +66,7 @@ const manufacturerRow = {
   id: 'trn:manufacturer:acme',
   name: 'ACME',
   countryCode: 'IT',
+  websiteUrl: 'https://www.acme.example/',
   usageCount: 0,
   isSystemSeeded: false
 };
@@ -74,8 +75,25 @@ const sellerRow = {
   id: 'trn:seller:model-shop',
   name: 'Model Shop',
   countryCode: 'DE',
+  websiteUrl: 'https://www.model-shop.example',
   usageCount: 0,
-  isSystemSeeded: false
+  isSystemSeeded: false,
+  seller: {
+    id: 'trn:seller:model-shop',
+    name: 'Model Shop',
+    sellerType: 'MARKETPLACE',
+    email: 'shop@example.com',
+    phone: '12345',
+    websiteUrl: 'https://www.model-shop.example',
+    streetAddress: 'Hauptstrasse 1',
+    extendedAddress: 'Hof 2',
+    city: 'Berlin',
+    stateRegion: 'BE',
+    postalCode: '10115',
+    countryCode: 'DE',
+    createdAt: null,
+    updatedAt: null
+  }
 };
 
 describe('LibrarySection', () => {
@@ -174,6 +192,12 @@ describe('LibrarySection', () => {
     await waitFor(() => {
       expect(mockUpdateManufacturer).toHaveBeenCalledOnce();
     });
+    expect(mockUpdateManufacturer).toHaveBeenCalledWith({
+      id: manufacturerRow.id,
+      name: 'ACME updated',
+      websiteUrl: 'https://www.acme.example/',
+      countryCode: 'IT'
+    });
 
     expect((await screen.findAllByText('acme updated')).length).toBeGreaterThan(0);
   });
@@ -200,5 +224,35 @@ describe('LibrarySection', () => {
     });
 
     expect(screen.getAllByText('model shop updated').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the stored seller values that the edit form does not show', async () => {
+    settingsState.setLibraryTab('sellers');
+    render(LibrarySection);
+
+    const [editButton] = await screen.findAllByRole('button', {
+      name: 'settings_library_edit_row:Model Shop'
+    });
+    await fireEvent.click(editButton);
+    await fireEvent.click(screen.getByRole('button', { name: 'quick-form-success' }));
+
+    await waitFor(() => {
+      expect(mockUpdateSeller).toHaveBeenCalledOnce();
+    });
+    expect(mockUpdateSeller).toHaveBeenCalledWith({
+      id: sellerRow.id,
+      name: 'Model Shop updated',
+      sellerType: 'MARKETPLACE',
+      email: 'shop@example.com',
+      phone: '12345',
+      websiteUrl: 'https://www.model-shop.example',
+      streetAddress: 'Hauptstrasse 1',
+      extendedAddress: 'Hof 2',
+      city: 'Berlin',
+      stateRegion: 'BE',
+      postalCode: '10115',
+      countryCode: 'DE',
+      createdAt: null
+    });
   });
 });
