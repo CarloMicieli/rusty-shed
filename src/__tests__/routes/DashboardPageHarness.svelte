@@ -3,18 +3,18 @@
   import DashboardPage from '../../routes/dashboard/+page.svelte';
 
   interface Props {
-    openAcquisitionDrawer?: () => void;
+    openPurchaseDrawer?: () => void;
     openWishlistDrawer?: () => void;
     openLogMaintenanceDrawer?: (ownedRollingStockId?: string) => void;
   }
 
   let {
-    openAcquisitionDrawer = () => {},
+    openPurchaseDrawer = () => {},
     openWishlistDrawer = () => {},
     openLogMaintenanceDrawer = () => {}
   }: Props = $props();
 
-  setContext('openAcquisitionDrawer', () => openAcquisitionDrawer());
+  setContext('openPurchaseDrawer', () => openPurchaseDrawer());
   setContext('openWishlistDrawer', () => openWishlistDrawer());
   setContext('openLogMaintenanceDrawer', (id?: string) => openLogMaintenanceDrawer(id));
 </script>

@@ -89,11 +89,11 @@ export class PublicationsState {
     publication: PublicationArgs,
     ownership: Ownership | null,
     cover: CoverFile | null
-  ): Promise<boolean> {
+  ): Promise<{ id: string; isComplete: boolean }> {
     const id = await commands.createPublication({ publication, ownership });
     const isComplete = cover === null || (await this.#uploadCover(id, cover));
     await this.load();
-    return isComplete;
+    return { id, isComplete };
   }
 
   async #uploadCover(id: string, { fileName, fileData }: CoverFile): Promise<boolean> {

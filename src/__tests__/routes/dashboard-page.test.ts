@@ -136,15 +136,15 @@ describe('routes/dashboard/+page.svelte', () => {
     });
   });
 
-  it('opens acquisition drawer from command center action', async () => {
-    const openAcquisitionDrawer = vi.fn();
+  it('opens the purchase drawer from command center action', async () => {
+    const openPurchaseDrawer = vi.fn();
 
-    render(DashboardPageHarness, { openAcquisitionDrawer });
+    render(DashboardPageHarness, { openPurchaseDrawer });
 
-    const buttons = screen.getAllByRole('button', { name: 'dashboard_action_new_acquisition' });
+    const buttons = screen.getAllByRole('button', { name: 'purchase_add' });
     await fireEvent.click(buttons[0]);
 
-    expect(openAcquisitionDrawer).toHaveBeenCalledTimes(1);
+    expect(openPurchaseDrawer).toHaveBeenCalledTimes(1);
   });
 
   it('opens wishlist drawer and preloads wishlists when empty', async () => {

@@ -1,20 +1,21 @@
 <script lang="ts">
-  import TrainFront from '@lucide/svelte/icons/train-front';
+  import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
   import Heart from '@lucide/svelte/icons/heart';
   import Wrench from '@lucide/svelte/icons/wrench';
   import * as m from '$lib/paraglide/messages.js';
   import BottomSheet from '$lib/components/BottomSheet.svelte';
   import type { AddMenuProps } from './types';
 
-  let { open, onClose, onAddModel, onAddWishlistItem, onLogMaintenance }: AddMenuProps = $props();
+  let { open, onClose, onAddPurchase, onAddWishlistItem, onLogMaintenance }: AddMenuProps =
+    $props();
 
   const actions = $derived([
     {
-      id: 'model',
-      icon: TrainFront,
-      label: m.app_add_model(),
-      hint: m.app_add_model_hint(),
-      run: onAddModel
+      id: 'purchase',
+      icon: ShoppingBag,
+      label: m.app_add_purchase(),
+      hint: m.app_add_purchase_hint(),
+      run: onAddPurchase
     },
     {
       id: 'wishlist',

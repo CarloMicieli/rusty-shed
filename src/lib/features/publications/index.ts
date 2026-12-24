@@ -1,3 +1,4 @@
+export { default as PublicationFormDrawer } from './components/PublicationFormDrawer.svelte';
 export {
   PublicationsState,
   getPublicationsContext,
