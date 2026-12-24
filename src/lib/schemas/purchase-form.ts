@@ -48,6 +48,8 @@ export interface PurchaseItemForm {
 export interface PurchaseForm {
   sellerId: string;
   purchaseDate: string;
+  /** What all the items were paid in */
+  currency: Currency;
   /** Shared by all the railway models */
   scale: Scale | '';
   powerMethod: PowerMethod | '';
@@ -71,11 +73,12 @@ export function newPurchaseItem(kind: PurchaseKind = 'RAILWAY_MODEL'): PurchaseI
 }
 
 export function newPurchaseForm(
-  defaults: Partial<Pick<PurchaseForm, 'scale' | 'powerMethod'>> = {}
+  defaults: Partial<Pick<PurchaseForm, 'currency' | 'scale' | 'powerMethod'>> = {}
 ): PurchaseForm {
   return {
     sellerId: '',
     purchaseDate: today(getLocalTimeZone()).toString(),
+    currency: defaults.currency ?? 'EUR',
     scale: defaults.scale ?? '',
     powerMethod: defaults.powerMethod ?? '',
     items: [newPurchaseItem()]
@@ -174,8 +177,7 @@ export function purchaseErrors(form: PurchaseForm): PurchaseErrors {
 
 function toItemArgs(
   item: PurchaseItemForm,
-  { scale, powerMethod }: PurchaseForm,
-  currency: Currency
+  { currency, scale, powerMethod }: PurchaseForm
 ): PurchaseItemArgs {
   const quantity = item.quantity ?? 0;
   const unitPrice = { amount: item.price ?? 0, currency };
@@ -222,15 +224,11 @@ function toItemArgs(
 }
 
 /** The arguments of a valid form */
-export function toRecordPurchaseArgs(
-  form: PurchaseForm,
-  currency: Currency,
-  lang: Language
-): RecordPurchaseArgs {
+export function toRecordPurchaseArgs(form: PurchaseForm, lang: Language): RecordPurchaseArgs {
   return {
     sellerId: form.sellerId || null,
     purchaseDate: form.purchaseDate,
     lang,
-    items: form.items.map((item) => toItemArgs(item, form, currency))
+    items: form.items.map((item) => toItemArgs(item, form))
   };
 }

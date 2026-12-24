@@ -4,6 +4,9 @@ import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.sv
 
 // ── Paraglide messages ───────────────────────────────────────────────────────
 vi.mock('$lib/paraglide/messages.js', () => ({
+  currency_label: () => 'Currency',
+  purchase_currency_hint: () => 'Converted',
+  error_exchange_rate_unreachable: () => 'No exchange rate',
   purchase_dialog_title: () => 'Record Purchase',
   purchase_dialog_price_label: () => 'Price Paid',
   purchase_dialog_price_placeholder: () => '0.00',
@@ -72,6 +75,24 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
+  });
+
+  it('explains that the exchange rate is missing', async () => {
+    mockPurchaseWishlistItem.mockRejectedValue({
+      ExchangeRateUnavailable: { reason: 'UNREACHABLE', message: 'offline', error_id: 'ERR-1' }
+    });
+    render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 1000 } });
+    await fireEvent.click(await screen.findByLabelText('Currency'));
+    await fireEvent.pointerUp(await screen.findByRole('option', { name: 'USD ($)' }));
+    expect(screen.getByText('Converted')).toBeInTheDocument();
+
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+
+    expect(await screen.findByText('No exchange rate')).toBeInTheDocument();
+    expect(mockPurchaseWishlistItem).toHaveBeenCalledWith(
+      expect.objectContaining({ priceAmount: 1000, priceCurrency: 'USD' })
+    );
+    expect(baseProps.onSuccess).not.toHaveBeenCalled();
   });
 
   it('does not render dialog when open=false', () => {

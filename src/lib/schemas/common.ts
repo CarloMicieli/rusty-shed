@@ -8,7 +8,7 @@
 import { z } from 'zod';
 
 /** Currency — bindings.ts `Currency` */
-export const currencySchema = z.enum(['EUR', 'USD', 'GBP', 'JPY']);
+export const currencySchema = z.enum(['EUR', 'USD', 'GBP', 'JPY', 'CHF']);
 
 /** Application language — bindings.ts `Language` */
 export const languageSchema = z.enum(['en', 'it', 'de', 'fr']);

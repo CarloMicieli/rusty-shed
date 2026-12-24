@@ -1,4 +1,5 @@
 use super::publication_records::{local_publication_ids, persist_publications};
+use super::purchase_conversions::{import_conversions, known_purchases};
 use crate::accessories::scenery_kits::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::backup::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::backup::domain::{
@@ -19,6 +20,7 @@ use crate::backup::infrastructure::schema_mapper::{
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::maintenance::domain::SpareMovementId;
 use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
+use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
 use chrono::Datelike;
@@ -725,8 +727,7 @@ impl SqliteImportRepository {
     ) -> Result<(), BackupError> {
         sqlx::query(
             r#"WITH owned AS (
-                SELECT rm.category, pi.purchase_type,
-                       pi.purchased_price_amount AS amount, pi.purchased_price_currency AS currency
+                SELECT rm.category
                 FROM collection_items ci
                 JOIN railway_models rm ON rm.id = ci.railway_model_id
                 LEFT JOIN purchase_infos pi ON pi.collection_item_id = ci.id
@@ -739,10 +740,7 @@ impl SqliteImportRepository {
                        COUNT(*) FILTER (WHERE category = 'RAILCARS') AS railcars,
                        COUNT(*) FILTER (WHERE category = 'TRAIN_SETS') AS train_sets,
                        COUNT(*) FILTER (WHERE category = 'STARTER_SETS') AS starter_sets,
-                       COUNT(*) FILTER (WHERE category = 'ELECTRIC_MULTIPLE_UNITS') AS units,
-                       COALESCE(SUM(amount) FILTER (WHERE purchase_type = 'PURCHASED'), 0)
-                           AS total,
-                       MAX(currency) FILTER (WHERE purchase_type = 'PURCHASED') AS currency
+                       COUNT(*) FILTER (WHERE category = 'ELECTRIC_MULTIPLE_UNITS') AS units
                 FROM owned
             )
             UPDATE collections SET
@@ -752,9 +750,7 @@ impl SqliteImportRepository {
                 railcars_count = summary.railcars,
                 train_sets_count = summary.train_sets,
                 starter_sets_count = summary.starter_sets,
-                electric_multiple_units_count = summary.units,
-                total_value_amount = summary.total,
-                total_value_currency = COALESCE(summary.currency, total_value_currency)
+                electric_multiple_units_count = summary.units
             FROM summary
             WHERE id = ?1"#,
         )
@@ -762,6 +758,11 @@ impl SqliteImportRepository {
         .execute(&mut **tx)
         .await
         .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+
+        sqlx::query(REFRESH_COLLECTION_TOTALS)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         Ok(())
     }
@@ -2488,6 +2489,9 @@ impl ImportRepository for SqliteImportRepository {
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         Self::ensure_default_collection(&mut tx).await?;
+        let known_purchases = known_purchases(&mut tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         let LocalizedData {
             data,
@@ -2512,6 +2516,7 @@ impl ImportRepository for SqliteImportRepository {
 
         acc.skipped.railway_models += repeated_model_ids.len() as u32;
 
+        import_conversions(&mut tx, data, &known_purchases).await?;
         Self::refresh_collection_summary(&mut tx).await?;
 
         tx.commit()
@@ -2862,6 +2867,7 @@ mod tests {
             notes: None,
             image: None,
             purchase: Some(PurchaseRecord {
+                conversion: None,
                 r#type: "PURCHASED".to_string(),
                 purchase_date: Some("2025-02-10".to_string()),
                 price: Some(MoneyRecord {
@@ -3057,6 +3063,7 @@ mod tests {
                     required: 2,
                 }],
                 purchases: vec![crate::backup::domain::TrackPurchaseRecord {
+                    conversion: None,
                     id: "trn:track-purchase:001".to_string(),
                     track_id: "trn:track:001".to_string(),
                     quantity: 1,
@@ -3246,6 +3253,7 @@ mod tests {
             notes: Some("Main item".to_string()),
             image: None,
             purchase: Some(PurchaseRecord {
+                conversion: None,
                 r#type: "PURCHASED".to_string(),
                 purchase_date: Some("2025-04-01".to_string()),
                 price: Some(MoneyRecord {
@@ -3303,6 +3311,7 @@ mod tests {
                     required: 2,
                 }],
                 purchases: vec![crate::backup::domain::TrackPurchaseRecord {
+                    conversion: None,
                     id: "trn:track-purchase:e2e:001".to_string(),
                     track_id: "trn:track:e2e:001".to_string(),
                     quantity: 3,

@@ -731,6 +731,7 @@
           "enum": ["purchased", "sold", "preOrdered"],
           "description": "Business event represented by this purchase record"
         },
+        "conversion": { "$ref": "#/$defs/PurchaseConversion" },
         "purchaseDate": {
           "type": "string",
           "format": "date",
@@ -789,6 +790,35 @@
           }
         }
       ],
+      "additionalProperties": false
+    },
+    "PurchaseConversion": {
+      "type": "object",
+      "required": ["value", "rate", "rateDate", "provider"],
+      "description": "What the whole purchase is worth in the preferred currency, when it was paid in another one",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Money",
+          "properties": { "amount": { "minimum": 1 } },
+          "description": "Converted value of the purchase"
+        },
+        "rate": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?$",
+          "description": "Value of one unit of the currency paid, as a decimal number"
+        },
+        "rateDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Day the rate was published, on or before the purchase"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Who published the rate"
+        }
+      },
       "additionalProperties": false
     },
     "Money": {
@@ -1068,6 +1098,7 @@
           "$ref": "#/$defs/SellerId",
           "description": "References sellers[].id"
         },
+        "conversion": { "$ref": "#/$defs/PurchaseConversion" },
         "purchaseDate": {
           "type": "string",
           "format": "date",
@@ -1219,6 +1250,7 @@
               "$ref": "#/$defs/SellerId",
               "description": "References sellers[].id"
             },
+            "conversion": { "$ref": "#/$defs/PurchaseConversion" },
             "purchaseDate": {
               "type": "string",
               "format": "date",
@@ -1369,6 +1401,7 @@
           "$ref": "#/$defs/SellerId",
           "description": "References sellers[].id"
         },
+        "conversion": { "$ref": "#/$defs/PurchaseConversion" },
         "purchaseDate": {
           "type": "string",
           "format": "date",
@@ -1454,6 +1487,7 @@
           "$ref": "#/$defs/SellerId",
           "description": "References sellers[].id"
         },
+        "conversion": { "$ref": "#/$defs/PurchaseConversion" },
         "purchaseDate": {
           "type": "string",
           "format": "date",
@@ -1940,6 +1974,7 @@
           "$ref": "#/$defs/SellerId",
           "description": "References sellers[].id"
         },
+        "conversion": { "$ref": "#/$defs/PurchaseConversion" },
         "purchaseDate": {
           "type": "string",
           "format": "date",

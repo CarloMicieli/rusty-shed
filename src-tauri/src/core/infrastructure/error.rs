@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use super::db::SqliteDbError;
 use crate::backup::domain::BackupError;
 use crate::core::domain::ErrorId;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, ExchangeRateFailure};
 use crate::core::domain::validation::ValidationError;
 use garde::Report;
 use serde::Serialize;
@@ -70,6 +70,14 @@ pub enum CommandError {
     /// Indicates a conflict with existing data (e.g., a unique constraint violation).
     #[error("Conflict: {message}")]
     Conflict { message: String, error_id: ErrorId },
+
+    /// The exchange rate needed to value a purchase could not be obtained: nothing was saved.
+    #[error("Exchange rate unavailable: {message}")]
+    ExchangeRateUnavailable {
+        reason: ExchangeRateFailure,
+        message: String,
+        error_id: ErrorId,
+    },
 }
 
 impl From<DomainError> for CommandError {
@@ -126,6 +134,15 @@ impl From<DomainError> for CommandError {
                 }
             }
             DomainError::Conflict { id, message } => CommandError::Conflict {
+                message,
+                error_id: id,
+            },
+            DomainError::ExchangeRateUnavailable {
+                id,
+                reason,
+                message,
+            } => CommandError::ExchangeRateUnavailable {
+                reason,
                 message,
                 error_id: id,
             },
@@ -233,7 +250,8 @@ impl CommandError {
             | Self::PermissionDenied { error_id, .. }
             | Self::Unknown { error_id, .. }
             | Self::BusinessRule { error_id, .. }
-            | Self::Conflict { error_id, .. } => error_id.clone(),
+            | Self::Conflict { error_id, .. }
+            | Self::ExchangeRateUnavailable { error_id, .. } => error_id.clone(),
         }
     }
 

@@ -20,7 +20,6 @@ use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use pretty_assertions::assert_eq;
 use sqlx::SqlitePool;
-use std::path::PathBuf;
 
 fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {
     PublicationArgs {
@@ -248,12 +247,7 @@ async fn it_should_find_missing_issues_and_rename_magazines(pool: SqlitePool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
     let dir = tempfile::tempdir().unwrap();
-    let state = AppState::new(
-        pool.clone(),
-        dir.path().to_path_buf(),
-        PathBuf::new(),
-        PathBuf::new(),
-    );
+    let state = AppState::for_test_with(pool.clone(), dir.path().to_path_buf());
     for publication in [book("Steam", None), issue("Modeller", "1", 2025)] {
         let id = add(&state, publication, wanted()).await.unwrap();
         buy(&state, &id, purchase(1_500)).await.unwrap();

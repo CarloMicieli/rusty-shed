@@ -1,3 +1,5 @@
+use super::pricing::PurchaseQuote;
+use super::value_purchase::ValuePurchase;
 use crate::accessories::railway_tracks::application::{
     AddTrackPurchaseInput, AddTrackPurchaseUseCase,
 };
@@ -16,7 +18,7 @@ use crate::collecting::application::{
 };
 use crate::collecting::domain::{CollectionItemId, CollectionUowExt, PurchaseInfoId};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::{IdProvider, Language, MonetaryAmount};
+use crate::core::domain::{Currency, IdProvider, Language, MonetaryAmount};
 use crate::dcc_management::application::{AddDecoderPurchaseUseCase, DecoderPurchaseInput};
 use crate::dcc_management::domain::{DccManagementUowExt, DecoderId, DecoderPurchaseId};
 use crate::maintenance::application::spare_parts::AddSparePurchase;
@@ -25,6 +27,7 @@ use crate::maintenance::domain::{
 };
 use crate::publications::application::PurchasePublicationUseCase;
 use crate::publications::domain::{PublicationId, PublicationPurchase, PublicationsUowExt};
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 
@@ -75,6 +78,34 @@ pub enum PurchaseItem {
     },
 }
 
+impl PurchaseItem {
+    /// The currency the item was paid in, if its price is known.
+    fn currency(&self) -> Option<Currency> {
+        match self {
+            Self::RailwayModel(AcquisitionItemInput { price, .. })
+            | Self::Publication { price, .. }
+            | Self::Track { price, .. }
+            | Self::Scenery { price, .. }
+            | Self::Decoder {
+                unit_price: price, ..
+            }
+            | Self::SparePart {
+                unit_price: price, ..
+            } => (price.amount > 0).then_some(price.currency),
+        }
+    }
+}
+
+impl RecordPurchaseInput {
+    /// The currencies of the items, for the quote the purchase is recorded with.
+    pub fn currencies(&self) -> Vec<Currency> {
+        self.items
+            .iter()
+            .filter_map(PurchaseItem::currency)
+            .collect()
+    }
+}
+
 /// Records a purchase by running the use case of each kind of product.
 pub struct RecordPurchase;
 
@@ -85,6 +116,7 @@ impl RecordPurchase {
         unit_of_work: &mut U,
         id_provider: P,
         input: RecordPurchaseInput,
+        quote: &PurchaseQuote,
     ) -> Result<(), DomainError>
     where
         U: CollectionUowExt
@@ -94,6 +126,7 @@ impl RecordPurchase {
             + TracksInventoryUowExt
             + SceneryInventoryUowExt
             + SparePartsUowExt
+            + PurchaseValuesUowExt
             + Send,
         P: IdProvider<DecoderPurchaseId>
             + IdProvider<TrackPurchaseId>
@@ -114,6 +147,7 @@ impl RecordPurchase {
         }
 
         let mut models = Vec::new();
+        let mut recorded = Vec::new();
         for item in items {
             match item {
                 // The collection is saved once for all of them
@@ -130,8 +164,13 @@ impl RecordPurchase {
                         seller_id: required(&seller_id)?,
                         purchase_date,
                     };
-                    AddDecoderPurchaseUseCase::execute(unit_of_work, id_provider.clone(), input)
-                        .await?;
+                    let id = AddDecoderPurchaseUseCase::execute(
+                        unit_of_work,
+                        id_provider.clone(),
+                        input,
+                    )
+                    .await?;
+                    recorded.push((PurchaseKind::Decoder, id.to_string()));
                 }
                 PurchaseItem::Publication {
                     publication_id,
@@ -144,6 +183,7 @@ impl RecordPurchase {
                     };
                     PurchasePublicationUseCase::execute(unit_of_work, &publication_id, purchase)
                         .await?;
+                    recorded.push((PurchaseKind::Publication, publication_id.to_string()));
                 }
                 PurchaseItem::Track {
                     inventory_id,
@@ -159,8 +199,10 @@ impl RecordPurchase {
                         seller_id: seller_id.clone(),
                         purchase_date,
                     };
-                    AddTrackPurchaseUseCase::execute(unit_of_work, id_provider.clone(), input)
-                        .await?;
+                    let id =
+                        AddTrackPurchaseUseCase::execute(unit_of_work, id_provider.clone(), input)
+                            .await?;
+                    recorded.push((PurchaseKind::Track, id.to_string()));
                 }
                 PurchaseItem::Scenery {
                     inventory_id,
@@ -175,13 +217,14 @@ impl RecordPurchase {
                         seller_id: seller_id.clone(),
                         purchase_date,
                     };
-                    AddSceneryPurchaseUseCase::execute(
+                    let id = AddSceneryPurchaseUseCase::execute(
                         unit_of_work,
                         id_provider.clone(),
                         &inventory_id,
                         input,
                     )
                     .await?;
+                    recorded.push((PurchaseKind::Scenery, id.to_string()));
                 }
                 PurchaseItem::SparePart {
                     spare_product_id,
@@ -194,13 +237,14 @@ impl RecordPurchase {
                         unit_price,
                         purchase_date,
                     };
-                    AddSparePurchase::execute(
+                    let id = AddSparePurchase::execute(
                         unit_of_work,
                         id_provider.clone(),
                         &spare_product_id,
                         details,
                     )
                     .await?;
+                    recorded.push((PurchaseKind::SparePart, id.to_string()));
                 }
             }
         }
@@ -212,13 +256,21 @@ impl RecordPurchase {
                 lang,
                 items: models,
             };
-            RecordAcquisition::execute(
+            let ids = RecordAcquisition::execute(
                 unit_of_work,
                 id_provider.clone(),
                 id_provider.clone(),
                 input,
             )
             .await?;
+            recorded.extend(
+                ids.iter()
+                    .map(|id| (PurchaseKind::RailwayModel, id.to_string())),
+            );
+        }
+
+        for (kind, id) in recorded {
+            ValuePurchase::execute(unit_of_work, kind, &id, quote).await?;
         }
         Ok(())
     }

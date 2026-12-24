@@ -54,7 +54,8 @@ function makeItem(id: string) {
     boxCondition: null,
     notes: null,
     rollingStocks: [],
-    purchaseInfo: null
+    purchaseInfo: null,
+    conversion: null
   };
 }
 

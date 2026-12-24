@@ -90,4 +90,33 @@ describe('Mixed purchase', () => {
     await expect($('main')).toHaveText(expect.stringContaining('Publications €15.00'));
     await expect($('main')).toHaveText(expect.stringContaining('Decoders €16.00'));
   });
+
+  it('converts what was paid in another currency', async () => {
+    // The menu has no link to the home page
+    await browser.execute(() => window.location.assign('/'));
+    await press($('//main//button[normalize-space()="Add purchase"]'));
+    const drawer = dialog('Add purchase');
+    await pick('purchase-seller', 'E2E Fair');
+    await select('purchase-item-1-kind', 'Decoder');
+    await pick('purchase-item-1-product', decoder);
+    await $('#purchase-item-1-price').setValue('20.00');
+
+    // Without an exchange rate nothing is saved, and the form stays as it is
+    await select('purchase-currency', 'GBP (£)');
+    await press(buttonIn(drawer, 'Save purchase'));
+    await expect(drawer).toHaveText(expect.stringContaining('There is no exchange rate'));
+    expect(await invoke('get_decoder_purchases')).toHaveLength(1);
+
+    await select('purchase-currency', 'USD ($)');
+    await press(buttonIn(drawer, 'Save purchase'));
+    await drawer.waitForExist({ reverse: true });
+    const purchases = await invoke('get_decoder_purchases');
+    expect(purchases.map(({ unitPrice }) => unitPrice)).toContainEqual({
+      amount: 2000,
+      currency: 'USD'
+    });
+
+    await goTo('/finance');
+    await expect($('main')).toHaveText(expect.stringContaining('Decoders €26.00'));
+  });
 });

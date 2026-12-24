@@ -146,6 +146,19 @@ The relevant entity groups are:
 
   The integer amount is treated as the minor currency unit, as used by the exporter.
 
+- A purchase paid in another currency than the preferred one can have a `conversion`, whatever its kind. The price stays what was paid, and `value` is what the whole purchase is worth, including its quantity:
+
+  ```json
+  {
+    "value": { "amount": 8612, "currency": "EUR" },
+    "rate": "0.8612",
+    "rateDate": "2026-01-16",
+    "provider": "FRANKFURTER"
+  }
+  ```
+
+  `rate` is the value of one unit of the currency paid, as text to keep it exact. `rateDate` can come before the purchase, as no rates are published on some days. Optional: archives made before it existed still import, but versions of the application from before it refuse an archive that has one. Importing never downloads a rate: purchases that are not in the preferred currency are left out of the totals until they are converted in the settings.
+
 - Railway-model categories, power methods, conditions, purchase types, priorities, statuses, and other enum fields are constrained by the JSON Schema.
 - `ownedRollingStockId` and `rollingStockId` relationships must point to the corresponding manifest records. Formation elements refer explicitly to both a prototype and an owned rolling stock.
 

@@ -5,11 +5,30 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { safeInvoke, invokeOrThrow, safeInvokeWithRetry } from '$lib/shared/services/TauriAdapter';
+import {
+  safeInvoke,
+  invokeOrThrow,
+  safeInvokeWithRetry,
+  normalizeError
+} from '$lib/shared/services/TauriAdapter';
 
 const mockInvoke = vi.mocked(invoke);
 
 // ─── tests ────────────────────────────────────────────────────────────────
+
+describe('normalizeError with exchange rates', () => {
+  it.each([
+    ['UNREACHABLE', /Check your connection/],
+    ['NO_RATE', /no exchange rate for this currency/],
+    ['INVALID_RESPONSE', /not valid/]
+  ])('explains %s', (reason, message) => {
+    const error = normalizeError({
+      ExchangeRateUnavailable: { reason, message: 'internal', error_id: 'ERR-1' }
+    });
+    expect(error).toMatchObject({ kind: 'exchange_rate', errorId: 'ERR-1' });
+    expect(error.message).toMatch(message);
+  });
+});
 
 describe('TauriAdapter', () => {
   beforeEach(() => {

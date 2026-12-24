@@ -8,7 +8,8 @@
 /**
  * Error kinds that map to Rust CommandError variants.
  */
-export type ErrorKind = 'database' | 'not_found' | 'validation' | 'permission_denied' | 'unknown';
+export type ErrorKind =
+  'database' | 'not_found' | 'validation' | 'permission_denied' | 'exchange_rate' | 'unknown';
 
 /**
  * Normalized error structure used throughout the application.
@@ -79,6 +80,9 @@ export function getToastMessage(error: NormalizedError): string {
       return 'Permission denied';
     case 'database':
       return 'Database error occurred';
+    case 'exchange_rate':
+      // Already in the language of the user
+      return error.message;
     case 'unknown':
     default:
       return 'An unexpected error occurred';

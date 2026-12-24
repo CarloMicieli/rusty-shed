@@ -57,6 +57,7 @@ The system maintains a consistent identity while optimizing for the user's devic
 
 - **Global Search:** A single search bar to find items across both the collection and wishlist.
 - **Categorized Browsing:** Filter the "Depot" by category with collapsible technical rows.
+- **Purchases in Any Currency:** A purchase keeps the price and currency that were paid. When that is not the preferred currency, it is converted once, on saving, at the exchange rate of the purchase date (or the last one published before it), and every total uses the converted value. Pre-orders are converted when they are received. Without an exchange rate the purchase is not saved. The preferred currency cannot change while there are purchases; those left in another one can be converted in the settings.
 - **Localization:** Support for custom currencies, units (scale/power), and multi-language descriptions.
 
 ---
@@ -73,6 +74,7 @@ The system maintains a consistent identity while optimizing for the user's devic
 ## 5. Data Privacy & Trust
 
 - **Local First:** Core collection data stays on the user's device by default.
+- **Exchange Rates:** Saving a purchase in another currency asks [Frankfurter](https://frankfurter.dev) for a rate, sending only the two currencies and the date. Nothing is asked for purchases in the preferred currency, or to show totals.
 - **Cloud Sync:** Optional cloud backup only triggers after explicit account connection.
 - **Portability:** Users can export their entire collection (including images) into a single archive for migration or safekeeping.
 - **Data Integrity:** The system automatically prevents "orphaned" records (e.g., a maintenance log existing without a model).

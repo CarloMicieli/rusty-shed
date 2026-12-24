@@ -77,6 +77,7 @@ fn to_record(
             },
             seller_id: purchase.seller_id.map(|id| id.to_string()),
             purchase_date: purchase.purchase_date,
+            conversion: None,
         }),
         image: None,
     }

@@ -62,9 +62,13 @@ describe('settingsSchema', () => {
       expect(settingsSchema.parse({ ...validSettings, currency: 'JPY' }).currency).toBe('JPY');
     });
 
+    it('accepts CHF', () => {
+      expect(settingsSchema.parse({ ...validSettings, currency: 'CHF' }).currency).toBe('CHF');
+    });
+
     it('rejects an unknown currency', () => {
       expect(() =>
-        settingsSchema.parse({ ...validSettings, currency: 'CHF' as unknown })
+        settingsSchema.parse({ ...validSettings, currency: 'XYZ' as unknown })
       ).toThrow();
     });
 

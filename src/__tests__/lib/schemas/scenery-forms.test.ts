@@ -61,6 +61,7 @@ describe('scenery purchase form', () => {
     sceneryId: 'kit',
     quantity: 1,
     price: 100,
+    currency: 'EUR',
     sellerId: '',
     purchaseDate: '2026-01-31'
   };

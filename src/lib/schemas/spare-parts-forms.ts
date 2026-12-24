@@ -1,6 +1,6 @@
+import { currencySchema } from './common';
 import { z } from 'zod';
 import type {
-  Currency,
   SparePartType,
   SpareProductArgs,
   SpareProductView,
@@ -70,6 +70,7 @@ export function sparePurchaseSchema() {
       .number()
       .nullable()
       .refine((price) => price !== null && price > 0, m.track_purchase_validation_price()),
+    currency: currencySchema,
     sellerId: z.string().min(1, m.spare_parts_validation_seller()),
     purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m.scenery_validation_date())
   });
@@ -78,15 +79,12 @@ export function sparePurchaseSchema() {
 export type SparePurchaseForm = z.infer<ReturnType<typeof sparePurchaseSchema>>;
 
 /** The arguments of a valid form; null while a number is missing */
-export function toSparePurchaseArgs(
-  form: SparePurchaseForm,
-  currency: Currency
-): SparePurchaseArgs | null {
+export function toSparePurchaseArgs(form: SparePurchaseForm): SparePurchaseArgs | null {
   if (form.quantity === null || form.unitPrice === null) return null;
   return {
     sellerId: form.sellerId,
     quantity: form.quantity,
-    unitPrice: { amount: form.unitPrice, currency },
+    unitPrice: { amount: form.unitPrice, currency: form.currency },
     purchaseDate: form.purchaseDate
   };
 }

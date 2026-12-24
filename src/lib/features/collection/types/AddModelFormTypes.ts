@@ -5,6 +5,7 @@
 
 import type {
   AvailabilityStatus,
+  Currency,
   LocalizedText_Serialize,
   RollingStockCategory,
   RollingStockDetails_Serialize,
@@ -108,7 +109,7 @@ export interface PurchaseFormState {
   priceAmount: number | null;
 
   /** Currency code (default: user preference or "EUR") */
-  priceCurrency: string;
+  priceCurrency: Currency;
 
   /** Purchase condition (NEW, PRE_OWNED) */
   purchaseCondition: string | null;

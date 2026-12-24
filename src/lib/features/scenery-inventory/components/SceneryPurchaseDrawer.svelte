@@ -1,22 +1,24 @@
 <script lang="ts">
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import Pencil from '@lucide/svelte/icons/pencil';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Currency, SceneryPurchaseView } from '$lib/bindings';
+  import type { SceneryPurchaseView } from '$lib/bindings';
   import { Button, DatePickerInput } from '$lib/components';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
+    FormCurrency,
     FormPrice,
     FormSelect
   } from '$lib/components/drawer';
   import { PurchaseLoadingState } from '$lib/features/accessories';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { sceneryPurchaseSchema } from '$lib/schemas/scenery-forms';
   import type { SceneryPurchaseForm } from '$lib/schemas/scenery-forms';
@@ -70,9 +72,6 @@
     { id: formId, SPA: true, dataType: 'json', validators }
   );
 
-  const currency = $derived(
-    purchase?.price.currency ?? (settingsState.settings.currency as Currency)
-  );
   const total = $derived(($form.price ?? 0) * ($form.quantity ?? 0));
 
   /** When editing, the price is the total: it is what gets stored */
@@ -81,6 +80,7 @@
       sceneryId: purchase?.product.id ?? productId,
       quantity: purchase?.quantity ?? 1,
       price: purchase?.price.amount ?? null,
+      currency: purchase?.price.currency ?? preferredCurrency(),
       sellerId: purchase?.sellerId ?? '',
       purchaseDate: purchase?.purchaseDate ?? today(getLocalTimeZone()).toString()
     };
@@ -147,7 +147,10 @@
         inventoryId,
         sceneryId: data.sceneryId,
         quantity: data.quantity,
-        price: { amount: purchase ? data.price : data.price * data.quantity, currency },
+        price: {
+          amount: purchase ? data.price : data.price * data.quantity,
+          currency: data.currency
+        },
         sellerId: data.sellerId || null,
         purchaseDate: data.purchaseDate
       });
@@ -155,7 +158,10 @@
       onSaved();
     } catch (err) {
       console.error('[Scenery] Failed to save the purchase:', err);
-      error = `${m.scenery_error_save_purchase()}: ${getErrorMessage(normalizeError(err))}`;
+      error = purchaseErrorMessage(
+        err,
+        `${m.scenery_error_save_purchase()}: ${getErrorMessage(normalizeError(err))}`
+      );
     } finally {
       isSaving = false;
     }
@@ -231,7 +237,7 @@
               ? m.track_purchase_field_total_price()
               : m.track_purchase_field_market_price()}
             bind:value={$form.price}
-            symbol={regionalManager.getCurrencySymbol(currency)}
+            symbol={regionalManager.getCurrencySymbol($form.currency)}
             placeholder={m.placeholder_amount()}
             error={$errors.price?.[0]}
             disabled={isSaving}
@@ -239,11 +245,19 @@
           />
           {#if !purchase && ($form.quantity ?? 0) > 1 && $form.price}
             <p class="mt-1 text-xs text-muted-foreground">
-              {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(total, currency)}
+              {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(
+                total,
+                $form.currency
+              )}
             </p>
           {/if}
         </div>
       </div>
+      <FormCurrency
+        id="scenery-purchase-currency"
+        bind:value={$form.currency}
+        disabled={isSaving}
+      />
       <FormSelect
         id="scenery-purchase-seller"
         label={m.track_purchase_field_seller()}

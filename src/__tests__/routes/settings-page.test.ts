@@ -30,6 +30,7 @@ vi.mock('$lib/services', () => ({
   fetchSettings: mockFetchSettings,
   saveSettings: mockSaveSettings,
   getErrorMessage: vi.fn((e: unknown) => String(e)),
+  normalizeError: vi.fn((e: unknown) => e),
   safeInvoke: vi.fn()
 }));
 
@@ -45,6 +46,11 @@ vi.mock('$lib/stores/themeStore.svelte', () => ({
     setTheme: vi.fn().mockResolvedValue(undefined),
     initializeFromSettings: vi.fn().mockResolvedValue(undefined)
   }
+}));
+
+const mockForceRefresh = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: { forceRefresh: mockForceRefresh }
 }));
 
 // Stub complex child components
@@ -69,6 +75,7 @@ vi.mock('$lib/components/PageHeader.svelte', () => ({
 
 // ── Test target ───────────────────────────────────────────────
 
+import { invoke } from '@tauri-apps/api/core';
 import SettingsPage from '../../routes/settings/+page.svelte';
 import { settingsState } from '$lib/features/settings/SettingsState.svelte';
 import { toaster } from '$lib/toaster';
@@ -133,6 +140,26 @@ describe('routes/settings/+page.svelte', () => {
     await waitFor(() => expect(mockApplyLanguage).toHaveBeenCalledWith('de'));
     expect(settingsState.settings.currency).toBe('USD');
     expect(toaster.success).toHaveBeenCalledWith({ title: 'settings_saved_toast' });
+  });
+
+  it('converts the purchases in another currency and counts them again', async () => {
+    mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
+    vi.mocked(invoke).mockImplementation(async (command) =>
+      command === 'convert_purchases'
+        ? { convertedCount: 2, failedCount: 1 }
+        : { purchaseCount: 3, unconvertedCount: 1 }
+    );
+    render(SettingsPage);
+    await fireEvent.click(await screen.findByRole('button', { name: 'convert-purchases' }));
+
+    await waitFor(() => expect(toaster.signal).toHaveBeenCalled());
+    expect(toaster.success).toHaveBeenCalledWith({ title: 'settings_currency_converted' });
+    const counted = () =>
+      vi
+        .mocked(invoke)
+        .mock.calls.filter(([command]) => command === 'get_purchase_currency_status');
+    await waitFor(() => expect(counted()).toHaveLength(2));
+    expect(mockForceRefresh).toHaveBeenCalledOnce();
   });
 
   it.each([

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
@@ -8,8 +8,8 @@
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import * as Select from '$lib/components/ui/select';
-  import { scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
-  import type { Language } from '$lib/bindings';
+  import { currencyOptions, scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
+  import type { Language, PurchaseCurrencyStatus } from '$lib/bindings';
   import type {
     SettingsDto,
     UpdateSettingsPayload,
@@ -23,10 +23,25 @@
   interface Props {
     settings: SettingsDto;
     saving?: boolean;
+    /** How many purchases depend on the currency; unknown until it is loaded */
+    currencyStatus?: PurchaseCurrencyStatus | null;
+    converting?: boolean;
+    onconvert?: () => void;
     onsubmit: (payload: UpdateSettingsPayload) => void;
   }
 
-  const { settings: initialSettings, saving = false, onsubmit }: Props = $props();
+  const {
+    settings: initialSettings,
+    saving = false,
+    currencyStatus = null,
+    converting = false,
+    onconvert,
+    onsubmit
+  }: Props = $props();
+
+  /** The purchases keep their value in the currency of the settings */
+  const isCurrencyLocked = $derived((currencyStatus?.purchaseCount ?? 0) > 0);
+  const unconvertedCount = $derived(currencyStatus?.unconvertedCount ?? 0);
 
   // Capture initial values as snapshot to avoid Svelte 5 reactivity warnings
   const settingsSnapshot = untrack(() => $state.snapshot(initialSettings));
@@ -64,13 +79,6 @@
   const hasUnsavedChanges = $derived(
     typeof $tainted === 'boolean' ? $tainted : Object.keys($tainted ?? {}).length > 0
   );
-
-  const currencyOptions: { label: string; value: Currency }[] = [
-    { label: 'EUR (€)', value: 'EUR' },
-    { label: 'USD ($)', value: 'USD' },
-    { label: 'GBP (£)', value: 'GBP' },
-    { label: 'JPY (¥)', value: 'JPY' }
-  ];
 
   const lengthUnitOptions: { label: string; value: MeasureUnit }[] = [
     { label: m.settings_unit_metric(), value: 'Metric' },
@@ -110,16 +118,19 @@
   value: string,
   options: { label: string; value: string }[],
   error: string[] | undefined,
-  onChange: (value: string) => void
+  onChange: (value: string) => void,
+  disabled: boolean = false,
+  description?: Snippet
 )}
   <div class="grid gap-2 py-4 sm:grid-cols-2 sm:items-center sm:gap-6">
     <label class="text-sm font-medium" for={id}>{label}</label>
     <div>
-      <Select.Root type="single" {value} onValueChange={onChange}>
+      <Select.Root type="single" {value} {disabled} onValueChange={onChange}>
         <Select.Trigger
           {id}
           class="w-full data-[size=default]:h-11 md:data-[size=default]:h-9"
           aria-invalid={!!error}
+          aria-describedby={description ? `${id}-description` : undefined}
         >
           {options.find((option) => option.value === value)?.label ?? ''}
         </Select.Trigger>
@@ -130,8 +141,31 @@
         </Select.Content>
       </Select.Root>
       {#if error}<p class="mt-1 text-xs text-destructive">{error}</p>{/if}
+      {#if description}
+        <div id={`${id}-description`} class="mt-2 text-xs text-muted-foreground">
+          {@render description()}
+        </div>
+      {/if}
     </div>
   </div>
+{/snippet}
+
+{#snippet currencyLock()}
+  <p>{m.settings_currency_locked({ currency: initialSettings.currency })}</p>
+  {#if unconvertedCount > 0}
+    <p class="mt-2">{m.settings_currency_unconverted({ count: unconvertedCount })}</p>
+    <Button
+      type="button"
+      variant="outline"
+      class="mt-2 h-11 md:h-9"
+      disabled={converting}
+      onclick={onconvert}
+    >
+      {converting
+        ? m.settings_currency_converting()
+        : m.settings_currency_convert({ currency: initialSettings.currency })}
+    </Button>
+  {/if}
 {/snippet}
 
 <form class="max-w-4xl space-y-4" method="POST" use:enhance>
@@ -155,9 +189,11 @@
         'currency',
         m.currency_label(),
         $form.currency,
-        currencyOptions,
+        currencyOptions(),
         $errors.currency,
-        (value) => ($form.currency = value as Currency)
+        (value) => ($form.currency = value as Currency),
+        isCurrencyLocked,
+        isCurrencyLocked ? currencyLock : undefined
       )}
       {@render Field(
         'length-unit',

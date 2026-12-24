@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { preferredCurrency } from '$lib/utils/preferred-currency';
   import * as m from '$lib/paraglide/messages.js';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { superForm } from 'sveltekit-superforms';
@@ -26,7 +27,6 @@
   } from '$lib/bindings';
   import { commands, type Seller } from '$lib/bindings';
   import { toaster } from '$lib/toaster';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import { prototypeLibrary } from '$lib/features/prototypes';
   import ModelSearchSection from './ModelSearchSection.svelte';
   import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
@@ -61,7 +61,7 @@
     return {
       sellerId: null,
       priceAmount: null,
-      priceCurrency: settingsState.settings.currency ?? 'EUR',
+      priceCurrency: preferredCurrency(),
       purchaseCondition: null,
       modelCondition: null,
       boxCondition: null,

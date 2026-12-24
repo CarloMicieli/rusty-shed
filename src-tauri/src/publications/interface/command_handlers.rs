@@ -10,6 +10,8 @@ use crate::publications::interface::command_args::{
     CreatePublicationArgs, PublicationArgs, RenameMagazineSeriesArgs, SetPublicationOwnershipArgs,
     SetPublicationPurchaseArgs,
 };
+use crate::purchases::application::ValuePurchase;
+use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
 use tracing::info;
 
@@ -110,8 +112,35 @@ pub async fn set_publication_purchase_inner(
     input: SetPublicationPurchaseArgs,
 ) -> Result<(), CommandError> {
     info!("set_publication_purchase");
+    let Some(purchase) = input.purchase else {
+        let mut unit_of_work = state.unit_of_work().await?;
+        SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, None).await?;
+        unit_of_work.commit().await?;
+        return Ok(());
+    };
+    let current = state
+        .read_session()
+        .await?
+        .purchase_values_repo()
+        .find(PurchaseKind::Publication, input.id.as_ref())
+        .await?;
+    let quote = state
+        .pricing()
+        .quote_change(
+            current.as_ref(),
+            purchase.price.currency,
+            purchase.purchase_date,
+        )
+        .await?;
     let mut unit_of_work = state.unit_of_work().await?;
-    SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, input.purchase).await?;
+    SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, Some(purchase)).await?;
+    ValuePurchase::execute(
+        &mut unit_of_work,
+        PurchaseKind::Publication,
+        input.id.as_ref(),
+        &quote,
+    )
+    .await?;
     unit_of_work.commit().await?;
     Ok(())
 }

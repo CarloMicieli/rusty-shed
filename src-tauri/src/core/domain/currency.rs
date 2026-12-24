@@ -18,19 +18,22 @@ pub enum Currency {
     GBP,
     /// Japanese Yen
     JPY,
+    /// Swiss Franc
+    CHF,
 }
 
 impl Currency {
     /// Parse an ISO-style currency code (case-insensitive) into a `Currency`.
     ///
     /// Returns `Ok(Currency)` for known codes (`"EUR"`, `"USD"`, `"GBP"`,
-    /// `"JPY"`) or an error for unsupported/unknown codes.
+    /// `"JPY"`, `"CHF"`) or an error for unsupported/unknown codes.
     pub fn from_code(code: &str) -> Result<Currency, CurrencyError> {
         match code.to_uppercase().as_str() {
             "EUR" => Ok(Currency::EUR),
             "USD" => Ok(Currency::USD),
             "GBP" => Ok(Currency::GBP),
             "JPY" => Ok(Currency::JPY),
+            "CHF" => Ok(Currency::CHF),
             other => Err(CurrencyError::UnsupportedCurrency(other.to_string())),
         }
     }
@@ -45,6 +48,7 @@ impl Currency {
             Currency::USD => "$",
             Currency::GBP => "£",
             Currency::JPY => "¥",
+            Currency::CHF => "CHF",
         }
     }
 
@@ -55,6 +59,7 @@ impl Currency {
             Currency::USD => "USD",
             Currency::GBP => "GBP",
             Currency::JPY => "JPY",
+            Currency::CHF => "CHF",
         }
     }
 }
@@ -92,6 +97,7 @@ mod tests {
         assert_eq!(Currency::from_code("usd").unwrap(), Currency::USD);
         assert_eq!(Currency::from_code("Gbp").unwrap(), Currency::GBP);
         assert_eq!(Currency::from_code("JPY").unwrap(), Currency::JPY);
+        assert_eq!(Currency::from_code("chf").unwrap(), Currency::CHF);
     }
 
     #[test]

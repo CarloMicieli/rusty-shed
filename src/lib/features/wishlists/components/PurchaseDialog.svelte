@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { currencySchema } from '$lib/schemas/common';
   import { onMount, untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { commands } from '$lib/bindings';
-  import type { SellerView } from '$lib/bindings';
+  import type { Currency, SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
 
@@ -30,7 +32,7 @@
 
   // ── Form state ───────────────────────────────────────────────────────────────
   let priceAmount = $state<number | null>(untrack(() => initialPriceAmount));
-  let priceCurrency = $state('EUR');
+  let priceCurrency = $state<Currency>('EUR');
   let purchaseDate = $state(new Date().toISOString().split('T')[0]);
   let selectedSellerId = $state('');
   let selectedPurchaseCondition = $state('');
@@ -76,7 +78,7 @@
         'data' in settingsResult
           ? (settingsResult.data as { currency?: string })
           : (settingsResult as { currency?: string });
-      priceCurrency = settings.currency ?? 'EUR';
+      priceCurrency = currencySchema.catch('EUR').parse(settings.currency);
     } catch (e) {
       console.warn('Failed to load purchase dialog data', e);
     } finally {
@@ -152,7 +154,7 @@
       onSuccess();
     } catch (e) {
       console.error('Purchase failed:', e);
-      error = m.purchase_dialog_error_save_failed();
+      error = purchaseErrorMessage(e, m.purchase_dialog_error_save_failed());
     } finally {
       isSubmitting = false;
     }

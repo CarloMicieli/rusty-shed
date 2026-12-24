@@ -162,11 +162,10 @@ pub async fn remove_extra_budget(
 /// Get monthly spending for a range of years in a single query.
 ///
 /// Returns `(year, month, spending)` triples for all months in `[start_year, end_year]`
-/// that have at least one purchase in the given `currency`.  Months with no spending are omitted.
+/// that have at least one purchase valued in the given `currency`, whatever it was paid in.
+/// Months with no spending are omitted.
 ///
-/// Accessories are the track and scenery purchases. Their price is the total paid for the
-/// purchase, whatever its quantity. Decoders are bought at a price for each unit, and the price of
-/// spare parts is that of one package.
+/// Accessories are the track and scenery purchases.
 ///
 /// Prefer this over calling [`get_monthly_spending`] in a loop when multiple years of data
 /// are needed at once (e.g., the 5-year heatmap in the budget dashboard).
@@ -177,41 +176,19 @@ pub async fn get_multi_year_monthly_spending(
     currency: &str,
 ) -> Result<Vec<(i32, i32, Spending)>, DomainError> {
     let sql = r#"
-        WITH purchases AS (
-            SELECT pi.purchase_date,
-                   pi.purchased_price_currency AS currency,
-                   pi.purchased_price_amount AS models,
-                   0 AS accessories,
-                   0 AS decoders,
-                   0 AS spare_parts,
-                   0 AS publications
-            FROM collection_items ci
-            JOIN purchase_infos pi ON ci.id = pi.collection_item_id
-            UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount, 0, 0, 0 FROM track_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, 0, price_amount, 0, 0, 0 FROM scenery_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, 0, 0, quantity * unit_price_amount, 0, 0
-            FROM decoder_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, 0, 0, 0, unit_price_amount * quantity, 0
-            FROM spare_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, 0, 0, 0, 0, price_amount
-            FROM publication_purchases
-        )
         SELECT
             CAST(strftime('%Y', purchase_date) AS INTEGER) AS year,
             CAST(strftime('%m', purchase_date) AS INTEGER) AS month,
-            COALESCE(SUM(models), 0) AS models,
-            SUM(accessories) AS accessories,
-            SUM(decoders) AS decoders,
-            SUM(spare_parts) AS spare_parts,
-            SUM(publications) AS publications
-        FROM purchases
+            COALESCE(SUM(collection_value) FILTER (WHERE kind = 'RAILWAY_MODEL'), 0) AS models,
+            COALESCE(SUM(collection_value) FILTER (WHERE kind IN ('TRACK', 'SCENERY')), 0)
+                AS accessories,
+            COALESCE(SUM(collection_value) FILTER (WHERE kind = 'DECODER'), 0) AS decoders,
+            COALESCE(SUM(collection_value) FILTER (WHERE kind = 'SPARE_PART'), 0) AS spare_parts,
+            COALESCE(SUM(collection_value) FILTER (WHERE kind = 'PUBLICATION'), 0)
+                AS publications
+        FROM purchase_values
         WHERE CAST(strftime('%Y', purchase_date) AS INTEGER) BETWEEN ?1 AND ?2
-            AND currency = ?3
+            AND collection_currency = ?3
         GROUP BY year, month
         ORDER BY year ASC, month ASC
     "#;
@@ -263,26 +240,20 @@ pub async fn get_quarterly_spending_by_category(
 ) -> Result<Vec<(i32, String, i64)>, DomainError> {
     let sql = r#"
         WITH purchases AS (
-            SELECT pi.purchase_date,
-                   pi.purchased_price_currency AS currency,
-                   pi.purchased_price_amount AS amount,
-                   rm.category
-            FROM collection_items ci
-            JOIN purchase_infos pi ON ci.id = pi.collection_item_id
-            JOIN railway_models rm ON ci.railway_model_id = rm.id
-            UNION ALL
-            SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM track_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, price_amount, 'ACCESSORIES' FROM scenery_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, quantity * unit_price_amount, 'DECODERS'
-            FROM decoder_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, unit_price_amount * quantity, 'SPARE_PARTS'
-            FROM spare_purchases
-            UNION ALL
-            SELECT purchase_date, price_currency, price_amount, 'PUBLICATIONS'
-            FROM publication_purchases
+            SELECT v.purchase_date,
+                   v.collection_value AS amount,
+                   v.collection_currency AS currency,
+                   CASE v.kind
+                       WHEN 'RAILWAY_MODEL' THEN rm.category
+                       WHEN 'TRACK' THEN 'ACCESSORIES'
+                       WHEN 'SCENERY' THEN 'ACCESSORIES'
+                       WHEN 'DECODER' THEN 'DECODERS'
+                       WHEN 'SPARE_PART' THEN 'SPARE_PARTS'
+                       WHEN 'PUBLICATION' THEN 'PUBLICATIONS'
+                   END AS category
+            FROM purchase_values v
+            LEFT JOIN collection_items ci ON ci.id = v.collection_item_id
+            LEFT JOIN railway_models rm ON rm.id = ci.railway_model_id
         )
         SELECT
             (CAST(strftime('%m', purchase_date) AS INTEGER) + 2) / 3 AS quarter,

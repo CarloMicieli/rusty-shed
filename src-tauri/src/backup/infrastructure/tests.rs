@@ -1164,6 +1164,116 @@ mod roundtrip {
         );
     }
 
+    /// What was paid, its value and its rate are the same after a round trip.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_purchases.sql")
+    )]
+    async fn roundtrip_purchases_in_another_currency(pool: sqlx::SqlitePool) {
+        for sql in [
+            "INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
+             VALUES ('trn:railway-model:acme:1', 'trn:manufacturer:acme', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES')",
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description) \
+             VALUES ('trn:railway-model:acme:1', 'en', 'Model')",
+            "INSERT INTO collections (id, name) VALUES ('trn:collection:1', 'Mine')",
+            "INSERT INTO collection_items (id, collection_id, railway_model_id, added_date) \
+             VALUES ('trn:collection-item:1', 'trn:collection:1', 'trn:railway-model:acme:1', '2025-06-01')",
+            "INSERT INTO user_publications (publication_id, status, acquired_at) \
+             VALUES ('trn:publication:freight-cars', 'OWNED', '2025-06-01')",
+            "INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date, \
+                 purchased_price_amount, purchased_price_currency, normalized_amount, \
+                 normalized_currency, exchange_rate, exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:purchase:1', 'trn:collection-item:1', 'PURCHASED', '2025-06-01', 100, 'USD', \
+                 86, 'EUR', '0.8612', '2025-05-30', 'FRANKFURTER')",
+            "INSERT INTO decoder_purchases (id, decoder_id, quantity, unit_price_amount, price_currency, \
+                 seller_id, purchase_date, normalized_amount, normalized_currency, exchange_rate, \
+                 exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:decoder-purchase:1', 'trn:decoder:acme:d-100', 2, 100, 'USD', 'trn:seller:shop', \
+                 '2025-06-01', 172, 'EUR', '0.8612', '2025-05-30', 'FRANKFURTER')",
+            "INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, \
+                 price_currency, purchase_date, normalized_amount, normalized_currency, exchange_rate, \
+                 exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:track-purchase:1', 'trn:track-inventory:00000000-0000-0000-0000-000000000001', \
+                 'trn:track:acme:60100', 1, 300, 'USD', '2025-06-01', 258, 'EUR', '0.8612', \
+                 '2025-05-30', 'FRANKFURTER')",
+            "INSERT INTO scenery_purchases (id, inventory_id, scenery_id, quantity, price_amount, \
+                 price_currency, purchase_date, normalized_amount, normalized_currency, exchange_rate, \
+                 exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:layout', 'trn:scenery:acme:110113', \
+                 1, 400, 'USD', '2025-06-01', 344, 'EUR', '0.8612', '2025-05-30', 'FRANKFURTER')",
+            "INSERT INTO spare_purchases (id, spare_product_id, seller_id, quantity, package_size, \
+                 unit_price_amount, price_currency, purchase_date, normalized_amount, \
+                 normalized_currency, exchange_rate, exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:spare-purchase:1', 'trn:spare-product:couplers', 'trn:seller:shop', 1, 10, 500, \
+                 'USD', '2025-06-01', 431, 'EUR', '0.8612', '2025-05-30', 'FRANKFURTER')",
+            "INSERT INTO publication_purchases (publication_id, price_amount, price_currency, \
+                 purchase_date, normalized_amount, normalized_currency, exchange_rate, \
+                 exchange_rate_date, exchange_rate_provider) \
+             VALUES ('trn:publication:freight-cars', 600, 'USD', '2025-06-01', 517, 'EUR', '0.8612', \
+                 '2025-05-30', 'FRANKFURTER')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect(sql);
+        }
+        let selection = ExportEntitySelection {
+            include_dcc_roster: true,
+            include_track_inventory: true,
+            include_scenery_inventory: true,
+            include_spare_parts: true,
+            include_publications: true,
+            ..test_selection()
+        };
+        type Row = (
+            String,
+            String,
+            i64,
+            String,
+            i64,
+            String,
+            String,
+            String,
+            String,
+        );
+        async fn values(pool: &sqlx::SqlitePool) -> Vec<Row> {
+            sqlx::query_as(
+                "SELECT kind, COALESCE(collection_item_id, purchase_id), purchase_amount, \
+                        purchase_currency, collection_value, collection_currency, exchange_rate, \
+                        exchange_rate_date, exchange_rate_provider \
+                 FROM purchase_values ORDER BY kind",
+            )
+            .fetch_all(pool)
+            .await
+            .expect("values")
+        }
+        let exported = values(&pool).await;
+        assert_eq!(exported.len(), 6);
+
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive_with(&pool, media.path(), &selection).await;
+        let import_pool = fresh_import_pool().await;
+        let import_media = tempfile::tempdir().expect("import media");
+        run_import(&import_pool, &archive, import_media.path()).await;
+
+        assert_eq!(values(&import_pool).await, exported);
+        let total: i64 = sqlx::query_scalar("SELECT total_value_amount FROM collections")
+            .fetch_one(&import_pool)
+            .await
+            .expect("total");
+        assert_eq!(total, 86);
+
+        // What is already here stays as it is
+        sqlx::query("UPDATE track_purchases SET normalized_amount = 1")
+            .execute(&import_pool)
+            .await
+            .expect("update");
+        run_import(&import_pool, &archive, import_media.path()).await;
+        let kept: i64 = sqlx::query_scalar("SELECT normalized_amount FROM track_purchases")
+            .fetch_one(&import_pool)
+            .await
+            .expect("value");
+        assert_eq!(kept, 1);
+        tokio::fs::remove_file(&archive).await.ok();
+    }
+
     /// The purchases of decoders and the vehicles that use them keep the same stock.
     #[sqlx::test(migrations = "./migrations")]
     async fn roundtrip_decoder_stock(pool: sqlx::SqlitePool) {

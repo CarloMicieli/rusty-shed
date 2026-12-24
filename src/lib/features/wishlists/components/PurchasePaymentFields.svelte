@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { FormCurrency } from '$lib/components/drawer';
   import * as m from '$lib/paraglide/messages.js';
   import * as Select from '$lib/components/ui/select';
   import { CurrencyInput } from '$lib/components';
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import { CalendarDate } from '@internationalized/date';
-  import type { SellerView } from '$lib/bindings';
+  import type { Currency, SellerView } from '$lib/bindings';
 
   interface Props {
     priceAmount: number | null;
-    priceCurrency: string;
+    priceCurrency: Currency;
     purchaseDate: string;
     selectedSellerId: string;
     selectedPurchaseCondition: string;
@@ -99,6 +100,13 @@
     />
   </div>
 </div>
+
+<FormCurrency
+  id="purchase-currency"
+  bind:value={priceCurrency}
+  disabled={isSubmitting}
+  contentClass="z-[200]"
+/>
 
 <!-- Purchase Date -->
 <div class="space-y-2">

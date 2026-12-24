@@ -178,4 +178,73 @@ describe('CollectionItemDetails', () => {
       .find((button) => button.textContent?.includes('€25.00'));
     expect(priceButton).toBeDefined();
   });
+
+  const conversion = {
+    value: { amount: 2580, currency: 'EUR' },
+    rate: '0.86',
+    rateDate: '2026-01-14',
+    provider: 'FRANKFURTER'
+  };
+  const price = { amount: 3000, currency: 'USD' };
+
+  function renderItem(item: object) {
+    render(CollectionItemDetails, {
+      props: { item: { ...ownedItem, ...item } as unknown as CollectionItemView, seller: null }
+    });
+  }
+
+  it('shows what a price in another currency is worth', () => {
+    renderItem({
+      conversion,
+      purchaseInfo: { kind: 'purchased', data: { purchaseDate: '2026-01-15', price } }
+    });
+    expect(screen.getByText('$30.00')).toBeInTheDocument();
+    expect(screen.getByText('collection_item_conversion')).toBeInTheDocument();
+    expect(screen.queryByText('collection_item_not_converted')).not.toBeInTheDocument();
+  });
+
+  it('warns about a price that no total includes', () => {
+    renderItem({
+      purchaseInfo: { kind: 'purchased', data: { purchaseDate: '2026-01-15', price } }
+    });
+    expect(screen.getByText('collection_item_not_converted')).toBeInTheDocument();
+  });
+
+  it('compares the sale with the converted value, and only in the same currency', () => {
+    const data = {
+      purchaseDate: '2026-01-15',
+      purchasePrice: price,
+      saleDate: '2026-11-20',
+      salePrice: { amount: 4500, currency: 'EUR' }
+    };
+    renderItem({ conversion, removedDate: '2026-11-20', purchaseInfo: { kind: 'sold', data } });
+    expect(screen.getByText('+€19.20')).toBeInTheDocument();
+    cleanup();
+
+    renderItem({ removedDate: '2026-11-20', purchaseInfo: { kind: 'sold', data } });
+    expect(screen.queryByText('collection_item_profit_loss_title')).not.toBeInTheDocument();
+  });
+
+  it('changes the currency, and explains why it could not be saved', async () => {
+    mockCommands.updateCollectionItem.mockRejectedValue({
+      ExchangeRateUnavailable: { reason: 'NO_RATE', message: '', error_id: 'ERR-1' }
+    });
+    renderItem({
+      purchaseInfo: {
+        kind: 'purchased',
+        data: { purchaseDate: '2026-01-15', price: { amount: 2500, currency: 'EUR' } }
+      }
+    });
+    await fireEvent.click(screen.getByRole('button', { name: '€25.00' }));
+    const currency = screen.getByRole('combobox', { name: 'currency_label' });
+    await fireEvent.change(currency, { target: { value: 'USD' } });
+    await fireEvent.keyDown(currency, { key: 'Enter' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('error_exchange_rate_missing');
+    expect(mockCommands.updateCollectionItem).toHaveBeenCalledExactlyOnceWith({
+      collectionItemId: 'item-1',
+      update: { kind: 'price', data: { amount: 2500, currency: 'USD' } }
+    });
+    expect(currency).toBeInTheDocument();
+  });
 });

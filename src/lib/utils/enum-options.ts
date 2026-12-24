@@ -1,4 +1,4 @@
-import type { Category, Control, PowerMethod, Scale } from '$lib/bindings';
+import type { Category, Control, Currency, PowerMethod, Scale } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
 
 // ── Localized Sort ────────────────────────────────────────────────────────────
@@ -37,6 +37,23 @@ export function scaleOptions(): { value: Scale; label: string }[] {
   return [...SCALES]
     .sort((a, b) => scaleRatioDenominator(a) - scaleRatioDenominator(b))
     .map((s) => ({ value: s, label: SCALE_DISPLAY_MAP[s] }));
+}
+
+// ── Currencies ────────────────────────────────────────────────────────────────
+// Codes and symbols, the same in every language.
+const CURRENCY_DISPLAY_MAP: Record<Currency, string> = {
+  EUR: 'EUR (€)',
+  USD: 'USD ($)',
+  GBP: 'GBP (£)',
+  JPY: 'JPY (¥)',
+  CHF: 'CHF'
+};
+
+export function currencyOptions(): { value: Currency; label: string }[] {
+  return (Object.keys(CURRENCY_DISPLAY_MAP) as Currency[]).map((currency) => ({
+    value: currency,
+    label: CURRENCY_DISPLAY_MAP[currency]
+  }));
 }
 
 // ── Power Methods ─────────────────────────────────────────────────────────────
