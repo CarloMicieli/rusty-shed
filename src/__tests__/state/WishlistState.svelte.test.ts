@@ -277,6 +277,7 @@ describe('WishlistState', () => {
       mockInvoke.mockResolvedValueOnce(realItem);
 
       const state = createWishlistState();
+      state.itemsByWishlist['w1'] = [];
       const result = await state.addItem('w1', 'model-42');
 
       expect(state.itemsByWishlist['w1']).toHaveLength(1);
