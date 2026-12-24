@@ -1444,6 +1444,7 @@
   "quick_add_country_placeholder": "IT",
   "quick_add_country_unknown": "Codice paese sconosciuto. Usa un codice di due lettere, come IT o DE.",
   "quick_add_name_required": "Il nome e obbligatorio.",
+  "quick_add_name_symbols_only": "Il nome deve contenere almeno una lettera o una cifra.",
   "quick_add_cancel": "Annulla",
   "quick_add_save": "Salva",
   "quick_add_entity_manufacturer": "produttore",
