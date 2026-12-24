@@ -21,7 +21,7 @@ if ! command -v cargo >/dev/null 2>&1 || ! cargo llvm-cov --version >/dev/null 2
 fi
 
 if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
-    die "The Rust llvm-tools-preview component is required. Install it with: rustup component add llvm-tools-preview"
+    die "The Rust llvm-tools component is required. It is listed in rust-toolchain.toml; install it with: rustup component add llvm-tools"
 fi
 
 mkdir -p "$REPORT_DIR"

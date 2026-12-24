@@ -371,8 +371,9 @@ installation instructions when its required tools are unavailable:
 
 ```bash
 cargo install cargo-llvm-cov --locked
-rustup component add llvm-tools-preview
 ```
+
+`rust-toolchain.toml` lists the `llvm-tools` component, so `rustup` installs it with the toolchain.
 
 Run backend coverage independently with:
 
