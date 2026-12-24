@@ -159,17 +159,11 @@ export const commands = {
 	 */
 	getCollection: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<CollectionView_Serialize>("get_collection", { lang }, options),
 	/**
-	 * Tauri command to retrieve the current depot view: which is the list
-	 * of rolling stocks part of the collection.
-	 *
-	 * This handler constructs the repository and query handler, executes the query
-	 * asynchronously and returns the `DepotView` on success. On failure, it
-	 * converts the error into a `CommandError` preserving the error
-	 * message for logging/debugging.
+	 * Tauri command to retrieve the depot: the vehicles the user has at home.
 	 *
 	 * Parameters:
 	 * * `state`: Tauri-managed application state which provides a database pool.
-	 * * `lang`: the language of liveries and series.
+	 * * `lang`: the language of descriptions, liveries and series.
 	 *
 	 * Returns:
 	 * - `Ok(DepotView)` when retrieval succeeds.

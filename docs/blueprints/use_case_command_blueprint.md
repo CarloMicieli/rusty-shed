@@ -4,7 +4,7 @@
 
 Files:
 
-- `src-tauri/src/collecting/infrastructure/database.rs` — contains lower-level SQLx query helpers used by the repository (e.g., `get_collection`, `get_collection_items`, `get_purchase_infos`, `get_owned_rolling_stocks`).
+- `src-tauri/src/collecting/infrastructure/database.rs` — contains lower-level SQLx query helpers used by the repository (e.g., `get_collection`, `get_collection_items_including_removed`).
 - `src-tauri/src/collecting/infrastructure/mappers.rs` — contains `CollectionMapper::row_to_collection_item` and `CollectionMapper::row_to_collection` which perform validation and turn DB rows into domain view objects.
 
 Patterns:

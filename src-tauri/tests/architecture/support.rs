@@ -145,6 +145,40 @@ pub fn observed_outward_dependencies(sources: &[RustSource]) -> BTreeSet<Depende
     dependencies
 }
 
+/// Names a feature imports from the `domain` of another one, outside its tests.
+///
+/// Anything it takes from the other layers is returned with its whole path.
+pub fn imports_between_features(
+    sources: &[RustSource],
+    feature: &str,
+    other: &str,
+) -> BTreeSet<String> {
+    let mut imports = BTreeSet::new();
+
+    for source in sources
+        .iter()
+        .filter(|source| source.path.starts_with(Path::new("src").join(feature)))
+    {
+        let mut visitor = DependencyVisitor::default();
+        visitor.visit_file(&source.syntax);
+
+        for path in visitor.paths {
+            let path: Vec<_> = path.iter().map(String::as_str).collect();
+            match path.as_slice() {
+                ["crate", module, "domain", name, ..] if *module == other => {
+                    imports.insert((*name).to_string());
+                }
+                ["crate", module, ..] if *module == other => {
+                    imports.insert(path.join("::"));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    imports
+}
+
 fn classify_dependency(source_layer: &str, path: &[String]) -> Option<String> {
     if path
         .first()

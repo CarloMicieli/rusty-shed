@@ -48,15 +48,3 @@ pub struct CollectionItemView {
     /// Optional purchase information associated with this collection item.
     pub purchase_info: Option<PurchaseInfo>,
 }
-
-impl CollectionItemView {
-    /// Whether the user has this model at home: not sold or removed, and not a
-    /// preorder that has yet to arrive.
-    pub fn is_owned(&self) -> bool {
-        self.removed_date.is_none()
-            && !matches!(
-                self.purchase_info,
-                Some(PurchaseInfo::Sold(_) | PurchaseInfo::PreOrdered(_))
-            )
-    }
-}

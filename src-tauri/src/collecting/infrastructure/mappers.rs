@@ -306,53 +306,6 @@ impl CollectionMapper {
             _ => Err(anyhow!("Invalid purchase type")),
         }
     }
-
-    /// Build a `DepotRollingStockView` from a `CollectionItemView` and an
-    /// `OwnedRollingStockView` instance. This extracts the minimal display
-    /// information required by the depot UI.
-    pub fn collection_item_owned_to_depot(
-        collection_item: &CollectionItemView,
-        owned: &OwnedRollingStockView,
-    ) -> Result<crate::collecting::domain::DepotRollingStockView, DomainError> {
-        use crate::catalog::domain::railway_model::{Category, ProductCode, RollingStockCategory};
-
-        // Sets mix vehicles of different kinds, so the vehicle's own category comes first
-        let category = owned
-            .category
-            .unwrap_or(match collection_item.railway_model.category {
-                Category::Locomotives => RollingStockCategory::Locomotive,
-                Category::FreightCars => RollingStockCategory::FreightCar,
-                Category::PassengerCars => RollingStockCategory::PassengerCar,
-                Category::ElectricMultipleUnits => RollingStockCategory::ElectricMultipleUnit,
-                Category::Railcars => RollingStockCategory::Railcar,
-                // Fallback mapping for TrainSets/StarterSets
-                Category::TrainSets | Category::StarterSets => RollingStockCategory::PassengerCar,
-            });
-
-        // Convert product_code string into ProductCode newtype
-        let product_code =
-            ProductCode::try_from(collection_item.railway_model.product_code.clone())
-                .map_err(|e| DomainError::validation(e.to_string()))?;
-
-        Ok(crate::collecting::domain::DepotRollingStockView {
-            id: owned.id.clone(),
-            collection_item_id: collection_item.id.clone(),
-            railway_model_id: collection_item.railway_model.railway_model_id.clone(),
-            description: collection_item.railway_model.description.clone(),
-            series_code: owned.series.clone(),
-            series: owned.series_name.clone(),
-            road_number: owned.road_number.clone(),
-            depot: owned.depot.clone(),
-            category,
-            manufacturer_name: collection_item.railway_model.manufacturer.clone(),
-            product_code,
-            control: owned.control,
-            livery: owned.livery.clone(),
-            railway_company_name: owned.railway_company_name.clone(),
-            epoch: Some(collection_item.railway_model.epoch.clone()),
-            dcc_address: owned.digital.as_ref().map(|d| d.dcc_address),
-        })
-    }
 }
 
 #[cfg(test)]

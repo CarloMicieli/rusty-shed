@@ -5,14 +5,9 @@
   import { Button, Input, Skeleton } from '$lib/components';
   import { DrawerHeader, DrawerShell } from '$lib/components/drawer';
   import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import {
-    matchesQuery,
-    toDepotVehicle,
-    type DepotVehicle
-  } from '$lib/features/depot/utils/depot-vehicles';
+  import { getDepot, matchesQuery, toDepotVehicle, type DepotVehicle } from '$lib/features/depot';
   import * as m from '$lib/paraglide/messages.js';
   import { getErrorMessage } from '$lib/services';
-  import { getOwnedVehicles } from '../services/formations.service';
   import { assignableVehicles } from '../utils/formation-vehicles';
 
   interface Props {
@@ -50,7 +45,7 @@
 
   async function load() {
     error = null;
-    const result = await getOwnedVehicles();
+    const result = await getDepot();
     if (result.ok) vehicles = result.data.rollingStocks.map(toDepotVehicle);
     else error = getErrorMessage(result.error);
   }

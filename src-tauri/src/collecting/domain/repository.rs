@@ -6,7 +6,6 @@ use crate::collecting::domain::CollectionStats;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::UpdateCollectionItemInput;
 use crate::collecting::domain::collection_view::CollectionView;
-use crate::collecting::domain::depot_view::DepotView;
 use crate::core::domain::Language;
 use crate::core::domain::MonetaryAmount;
 use crate::core::domain::domain_error::DomainError;
@@ -40,12 +39,6 @@ pub trait CollectionRepository: Send + Sync {
     ///
     /// If the save operation fails, a `DomainError` is returned.
     async fn save(&mut self, collection: &mut Collection) -> Result<(), DomainError>;
-
-    /// Retrieves a `DepotView` representation listing owned rolling stocks
-    /// suitable for the UI depot listing.
-    ///
-    /// Returns a `DepotView` on success or a `DomainError` on failure.
-    async fn find_depot_view(&mut self, lang: Language) -> Result<DepotView, DomainError>;
 
     /// Applies a mutable field update to a single collection item.
     ///

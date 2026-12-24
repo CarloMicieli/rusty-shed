@@ -32,6 +32,7 @@ use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::dcc_management::domain::{
     DccManagementUowExt, DecoderStockRepository, DigitalRollingStockRepository,
 };
+use crate::depot::application::{DepotReader, DepotUowExt};
 use crate::maintenance::domain::{
     MaintenanceRepository, MaintenanceUowExt, SparePartsRepository, SparePartsUowExt,
 };
@@ -55,6 +56,7 @@ pub trait AppUnitOfWork:
     + DashboardUowExt
     + ExportUowExt
     + DccManagementUowExt
+    + DepotUowExt
     + GlobalSearchUowExt
     + LiveryUowExt
     + MaintenanceUowExt
@@ -126,6 +128,7 @@ macro_rules! forward_every_uow_ext {
             CouplerUowExt :: coupler_repository -> CouplerRepository,
             CollectionUowExt :: collections_repository -> CollectionRepository,
             DashboardUowExt :: dashboard_repository -> DashboardRepository,
+            DepotUowExt :: depot_reader -> DepotReader,
             ExportUowExt :: export_repo -> ExportRepository,
             GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
             LiveryUowExt :: livery_repository -> LiveryRepository,
@@ -224,6 +227,7 @@ pub mod testing {
         collection: Option<RepoFactory<dyn CollectionRepository>>,
         coupler: Option<RepoFactory<dyn CouplerRepository>>,
         dashboard: Option<RepoFactory<dyn DashboardRepository>>,
+        depot: Option<RepoFactory<dyn DepotReader>>,
         export: Option<RepoFactory<dyn ExportRepository>>,
         dcc_management: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
         decoder_stock: Option<RepoFactory<dyn DecoderStockRepository>>,
@@ -255,6 +259,15 @@ pub mod testing {
             self.dashboard = Some(Box::new(move || {
                 opt.take()
                     .unwrap_or_else(|| panic!("MockAppUow::dashboard_repository already accessed"))
+            }));
+            self
+        }
+
+        pub fn with_depot(mut self, r: impl DepotReader + 'static) -> Self {
+            let mut opt = Some(Box::new(r) as Box<dyn DepotReader>);
+            self.depot = Some(Box::new(move || {
+                opt.take()
+                    .unwrap_or_else(|| panic!("MockAppUow::depot_reader already accessed"))
             }));
             self
         }
@@ -383,6 +396,11 @@ pub mod testing {
     impl DashboardUowExt for MockAppUow {
         fn dashboard_repository(&mut self) -> Box<dyn DashboardRepository + '_> {
             get_or_panic!(self.dashboard, "MockAppUow::dashboard_repository")
+        }
+    }
+    impl DepotUowExt for MockAppUow {
+        fn depot_reader(&mut self) -> Box<dyn DepotReader + '_> {
+            get_or_panic!(self.depot, "MockAppUow::depot_reader")
         }
     }
     impl ExportUowExt for MockAppUow {
