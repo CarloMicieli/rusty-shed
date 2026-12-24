@@ -1,5 +1,5 @@
-import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
-import { isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
+import type { CollectionItemView, MaintenanceCardView, OwnedRollingStockView } from '$lib/bindings';
+import { isOwnedItem, isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
 import { vehicleName } from '$lib/utils/vehicle-name';
 
 /** A maintenance card together with what is needed to recognise its vehicle */
@@ -56,6 +56,19 @@ export function findVehicleItem(
 ): CollectionItemView | null {
   return (
     items.find((item) => item.rollingStocks.some((rs) => rs.id === ownedRollingStockId)) ?? null
+  );
+}
+
+/**
+ * The vehicles that can be chosen for a service: those on the shelf, plus the one already
+ * selected, whose card can outlive the model.
+ */
+export function serviceableVehicles(
+  items: CollectionItemView[],
+  selectedId: string | null = null
+): OwnedRollingStockView[] {
+  return items.flatMap((item) =>
+    isOwnedItem(item) ? item.rollingStocks : item.rollingStocks.filter((rs) => rs.id === selectedId)
   );
 }
 
