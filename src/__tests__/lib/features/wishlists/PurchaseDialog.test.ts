@@ -8,6 +8,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   purchase_currency_hint: () => 'Converted',
   error_exchange_rate_unreachable: () => 'No exchange rate',
   purchase_dialog_title: () => 'Record Purchase',
+  input_invalid_amount: () => 'This is not a valid amount',
   purchase_dialog_price_label: () => 'Price Paid',
   purchase_dialog_price_placeholder: () => '0.00',
   purchase_dialog_date_label: () => 'Purchase Date',
@@ -213,6 +214,18 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(mockPurchaseWishlistItem).toHaveBeenCalled();
     });
+  });
+
+  it('does not save a price that cannot be read', async () => {
+    render(PurchaseDialog, { props: baseProps });
+
+    const priceInput = (await screen.findByLabelText('Price Paid')) as HTMLInputElement;
+    await fireEvent.input(priceInput, { target: { value: '1.23.45' } });
+    await fireEvent.blur(priceInput);
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+
+    expect(priceInput).toHaveAttribute('aria-invalid', 'true');
+    expect(mockPurchaseWishlistItem).not.toHaveBeenCalled();
   });
 
   it('shows error message when save fails', async () => {

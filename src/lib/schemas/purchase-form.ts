@@ -99,7 +99,8 @@ export function needsSeller(kind: PurchaseKind): boolean {
 }
 
 export function itemAmount({ kind, price, quantity }: PurchaseItemForm): number {
-  return (price ?? 0) * (hasQuantity(kind) ? (quantity ?? 0) : 1);
+  // Also zero for a price that can't be read
+  return (price || 0) * (hasQuantity(kind) ? (quantity ?? 0) : 1);
 }
 
 const isBlank = (text: string | null) => !text?.trim();
@@ -117,7 +118,7 @@ const purchaseItemSchema = z.custom<PurchaseItemForm>().superRefine((item, conte
     if (isBlank(item.description)) issue('description', m.purchase_validation_description());
     if (!item.category) issue('category', m.purchase_validation_category());
     if (!item.epoch) issue('epoch', m.purchase_validation_epoch());
-    if (item.price !== null && item.price < 0) {
+    if (item.price !== null && !(item.price >= 0)) {
       issue('price', m.track_purchase_validation_price());
     }
     return;
@@ -126,7 +127,7 @@ const purchaseItemSchema = z.custom<PurchaseItemForm>().superRefine((item, conte
   if (needsInventory(item.kind) && !item.inventoryId) {
     issue('inventoryId', m.purchase_validation_inventory());
   }
-  if (item.price === null || item.price <= 0) {
+  if (item.price === null || !(item.price > 0)) {
     issue('price', m.track_purchase_validation_price());
   }
   const { quantity } = item;

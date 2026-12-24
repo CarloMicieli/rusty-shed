@@ -59,7 +59,6 @@
   let priceInputCents = $state<number | null>(null);
   let priceError = $state<string | null>(null);
   let priceDisplayValue = $state<string>('');
-  let priceHasInvalidInput = $state<boolean>(false);
 
   // ── Date popover state ───────────────────────────────────────────────────
   let datePopoverOpen = $state(false);
@@ -213,11 +212,8 @@
 
     const trimmedDisplay = priceDisplayValue.trim();
 
-    // Check if invalid characters were filtered out
-    if (priceHasInvalidInput) {
-      priceError = m.wishlist_item_price_invalid_format();
-      return;
-    }
+    // The field tells that the text can't be read
+    if (Number.isNaN(priceInputCents)) return;
 
     // If empty, clear the price
     if (trimmedDisplay === '') {
@@ -317,7 +313,6 @@
       <CurrencyInput
         bind:value={priceInputCents}
         bind:displayValue={priceDisplayValue}
-        bind:hasInvalidInput={priceHasInvalidInput}
         symbol={regionalManager.getCurrencySymbol(item.desiredPrice?.currency ?? defaultCurrency)}
         onblur={commitPrice}
         onkeydown={handlePriceKeydown}

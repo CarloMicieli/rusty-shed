@@ -120,6 +120,9 @@
       return;
     }
 
+    // The field tells that the text can't be read
+    if (Number.isNaN(priceAmount)) return;
+
     const amountCents = priceAmount;
 
     if (purchaseDate > today) {

@@ -119,6 +119,9 @@
           } finally {
             isSubmitting = false;
           }
+        } else if (fd.errors.purchase) {
+          // The wrong field may be in the closed section
+          showPurchaseSection = true;
         }
       }
     }

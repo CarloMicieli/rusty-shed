@@ -61,6 +61,9 @@
     }
 
     errorMessage = null;
+    // The field tells that the text can't be read
+    if (Number.isNaN(amountCents)) return;
+
     isSubmitting = true;
 
     try {

@@ -9,7 +9,7 @@ export const trackPurchaseSchema = z.object({
   selectedProductId: z.string().min(1, m.track_purchase_validation_product()),
   quantity: z.number().min(1, m.track_purchase_validation_quantity()),
   priceAmount: z
-    .number()
+    .number(m.track_purchase_validation_price())
     .nullable()
     .refine((v) => v !== null && v > 0, m.track_purchase_validation_price()),
   priceCurrency: z.string().default('EUR'),

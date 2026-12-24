@@ -26,7 +26,8 @@
     >{label}{required ? ' *' : ''}</label
   >
   <CurrencyInput bind:value {label} id={fieldId} {...rest} />
-  {#if error}
+  <!-- The input has its own message for a text that can't be read -->
+  {#if error && !Number.isNaN(value)}
     <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
   {/if}
 </div>
