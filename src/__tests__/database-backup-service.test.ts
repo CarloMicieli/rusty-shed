@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const safeInvokeMock = vi.hoisted(() => vi.fn());
 vi.mock('$lib/services/tauri', () => ({ safeInvoke: safeInvokeMock }));
 
-import { exportDatabase, importDatabase } from '$lib/services/database-backup';
+import { exportDatabase } from '$lib/services/database-backup';
 
 describe('database backup services', () => {
   beforeEach(() => {
@@ -28,25 +28,5 @@ describe('database backup services', () => {
     safeInvokeMock.mockResolvedValue(response);
 
     await expect(exportDatabase('/backups/rusty.sqlite')).resolves.toEqual(response);
-  });
-
-  it('imports with RESTORE confirmation and source path', async () => {
-    const response = { ok: true as const, data: { restored: true } };
-    safeInvokeMock.mockResolvedValue(response);
-
-    await expect(importDatabase('/backups/source.sqlite', 'RESTORE')).resolves.toEqual(response);
-    expect(safeInvokeMock).toHaveBeenCalledWith('import_database', {
-      args: { source_path: '/backups/source.sqlite', confirmation: 'RESTORE' }
-    });
-  });
-
-  it('preserves structured import failures', async () => {
-    const response = {
-      ok: false as const,
-      error: { kind: 'validation' as const, message: 'Wrong confirmation' }
-    };
-    safeInvokeMock.mockResolvedValue(response);
-
-    await expect(importDatabase('/backups/source.sqlite', 'WRONG')).resolves.toEqual(response);
   });
 });

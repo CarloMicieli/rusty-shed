@@ -189,14 +189,14 @@ export function normalizeError(error: unknown): NormalizedError {
 
     if ('BusinessRule' in err && typeof err.BusinessRule === 'string') {
       return {
-        kind: 'unknown',
+        kind: 'business_rule',
         message: err.BusinessRule,
         retryable: false
       };
     }
     if ('BusinessRule' in err && isRecord(err.BusinessRule)) {
       return {
-        kind: 'unknown',
+        kind: 'business_rule',
         message:
           typeof err.BusinessRule.message === 'string'
             ? err.BusinessRule.message
@@ -219,14 +219,14 @@ export function normalizeError(error: unknown): NormalizedError {
 
     if ('Conflict' in err && typeof err.Conflict === 'string') {
       return {
-        kind: 'unknown',
+        kind: 'conflict',
         message: err.Conflict,
         retryable: false
       };
     }
     if ('Conflict' in err && isRecord(err.Conflict)) {
       return {
-        kind: 'unknown',
+        kind: 'conflict',
         message: typeof err.Conflict.message === 'string' ? err.Conflict.message : 'Data conflict',
         errorId: typeof err.Conflict.error_id === 'string' ? err.Conflict.error_id : undefined,
         retryable: false

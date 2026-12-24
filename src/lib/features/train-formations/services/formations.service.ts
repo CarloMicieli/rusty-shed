@@ -7,7 +7,6 @@
 
 import { commands } from '$lib/bindings';
 import type {
-  CommandError,
   RailwayCompany,
   TrainFormationSummary,
   TrainFormationDetail,
@@ -25,36 +24,13 @@ import type {
   CreateFormationCategoryArgs
 } from '$lib/bindings';
 import { getLocale } from '$lib/paraglide/runtime.js';
-import type { NormalizedError, SafeResult } from '$lib/services';
-
-function fromCommandError(err: CommandError): NormalizedError {
-  if ('DatabaseError' in err && err.DatabaseError)
-    return { kind: 'database', message: err.DatabaseError.message };
-  if ('NotFound' in err && err.NotFound)
-    return { kind: 'not_found', message: err.NotFound.message };
-  if ('ValidationError' in err) return { kind: 'validation', message: 'Validation failed' };
-  if ('PermissionDenied' in err && err.PermissionDenied)
-    return { kind: 'permission_denied', message: err.PermissionDenied.message };
-  if ('Conflict' in err && err.Conflict) return { kind: 'unknown', message: err.Conflict.message };
-  if ('BusinessRule' in err && err.BusinessRule)
-    return { kind: 'unknown', message: err.BusinessRule.message };
-  if ('Unknown' in err && err.Unknown)
-    return { kind: 'unknown', message: err.Unknown.message ?? 'Unknown error' };
-  return { kind: 'unknown', message: 'Unknown error' };
-}
+import { normalizeError, type SafeResult } from '$lib/services';
 
 async function safeCmd<T>(fn: () => Promise<T>): Promise<SafeResult<T>> {
   try {
-    const result = await fn();
-    return { ok: true, data: result };
-  } catch (e) {
-    if (e !== null && typeof e === 'object') {
-      return { ok: false, error: fromCommandError(e as CommandError) };
-    }
-    return {
-      ok: false,
-      error: { kind: 'unknown', message: e instanceof Error ? e.message : String(e) }
-    };
+    return { ok: true, data: await fn() };
+  } catch (error) {
+    return { ok: false, error: normalizeError(error) };
   }
 }
 

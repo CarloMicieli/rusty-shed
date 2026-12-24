@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const dialogMocks = vi.hoisted(() => ({
-  save: vi.fn(),
-  open: vi.fn()
+  save: vi.fn()
 }));
 
 const serviceMocks = vi.hoisted(() => ({
-  exportDatabase: vi.fn(),
-  importDatabase: vi.fn()
+  exportDatabase: vi.fn()
 }));
 
 const toasterMocks = vi.hoisted(() => ({
@@ -20,11 +18,8 @@ vi.mock('$lib/services', () => serviceMocks);
 vi.mock('$lib/toaster', () => ({ toaster: toasterMocks }));
 vi.mock('$lib/paraglide/messages.js', () => ({
   backup_file_picker_export_title: () => 'Export database',
-  backup_file_picker_import_title: () => 'Import database',
   backup_export_success: ({ path }: { path: string }) => `Exported ${path}`,
-  backup_export_error: ({ error }: { error: string }) => `Export failed: ${error}`,
-  backup_import_success: () => 'Import complete',
-  backup_import_error: ({ error }: { error: string }) => `Import failed: ${error}`
+  backup_export_error: ({ error }: { error: string }) => `Export failed: ${error}`
 }));
 
 import { DatabaseBackupController } from '$lib/features/backup/database/DatabaseBackupController.svelte';
@@ -104,37 +99,11 @@ describe('DatabaseBackupController', () => {
 
     const firstExport = controller.handleExport();
     await vi.waitFor(() => expect(controller.isOperationInProgress).toBe(true));
-    await controller.handleImport();
+    await controller.handleExport();
 
-    expect(dialogMocks.open).not.toHaveBeenCalled();
+    expect(dialogMocks.save).toHaveBeenCalledTimes(1);
     resolveExport({ ok: true, data: { file_path: '/backups/rusty.sqlite' } });
     await firstExport;
-  });
-
-  it('imports the selected file with the RESTORE confirmation', async () => {
-    dialogMocks.open.mockResolvedValue('/backups/source.sqlite');
-    serviceMocks.importDatabase.mockResolvedValue({
-      ok: true,
-      data: { restored: true }
-    });
-    const controller = new DatabaseBackupController();
-
-    await controller.handleImport();
-
-    expect(serviceMocks.importDatabase).toHaveBeenCalledWith('/backups/source.sqlite', 'RESTORE');
-    expect(toasterMocks.success).toHaveBeenCalledWith({ title: 'Import complete' });
-    expect(controller.isImporting).toBe(false);
-    expect(controller.isOperationInProgress).toBe(false);
-  });
-
-  it('handles import cancellation and array-shaped dialog results safely', async () => {
-    dialogMocks.open.mockResolvedValueOnce(null).mockResolvedValueOnce([]);
-    const controller = new DatabaseBackupController();
-
-    await controller.handleImport();
-    await controller.handleImport();
-
-    expect(serviceMocks.importDatabase).not.toHaveBeenCalled();
   });
 
   it('clears an existing error', async () => {

@@ -71,11 +71,11 @@ const contract: Record<Variant, [CommandError_Serialize, Partial<NormalizedError
   ],
   BusinessRule: [
     { BusinessRule: detail },
-    { kind: 'unknown', message: 'from the backend', retryable: false }
+    { kind: 'business_rule', message: 'from the backend', retryable: false }
   ],
   Conflict: [
     { Conflict: detail },
-    { kind: 'unknown', message: 'from the backend', retryable: false }
+    { kind: 'conflict', message: 'from the backend', retryable: false }
   ],
   ExchangeRateUnavailable: [
     { ExchangeRateUnavailable: { ...detail, reason: 'NO_RATE' } },
