@@ -31,7 +31,7 @@ jobs:
 
       - name: 📂 Checkout
         if: steps.schedule.outputs.run == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -41,7 +41,7 @@ jobs:
 
       - name: 🟢 Setup Node.js
         if: steps.schedule.outputs.run == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: '26'
           cache: 'pnpm'
@@ -75,7 +75,7 @@ jobs:
 
       - name: Create Pull Request
         if: steps.schedule.outputs.run == 'true'
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: 'chore: biweekly pnpm and cargo update'
