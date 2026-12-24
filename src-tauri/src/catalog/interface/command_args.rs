@@ -119,6 +119,14 @@ pub struct SimplifiedRailwayModelArgs {
     pub availability_status: Option<AvailabilityStatus>,
 }
 
+/// Result returned by `add_railway_model_to_collection` and `add_railway_model_to_wish_list`.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AddRailwayModelResult {
+    /// The catalog already had this model: it was added as stored, ignoring the submitted details.
+    pub model_already_existed: bool,
+}
+
 fn validate_opt_delivery_date_text(value: &Option<String>, _: &()) -> garde::Result {
     match value {
         Some(text) if DeliveryDate::parse(text).is_err() => {

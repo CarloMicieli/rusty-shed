@@ -8,6 +8,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import type {
   CollectionItemView,
   CollectionView,
+  AddRailwayModelResult,
   AddRailwayModelToCollectionArgs,
   ReceivePreorderArgs
 } from '$lib/bindings';
@@ -369,10 +370,18 @@ export class CollectionState {
    * @returns true if successful, false otherwise
    */
   addRailwayModel = async (args: AddRailwayModelToCollectionArgs): Promise<boolean> => {
-    const result = await safeInvoke('add_railway_model_to_collection', { args });
+    const result = await safeInvoke<AddRailwayModelResult>('add_railway_model_to_collection', {
+      args
+    });
 
     if (result.ok) {
-      toaster.success(m.add_model_success(), { duration: 3000 });
+      if (result.data.modelAlreadyExisted) {
+        toaster.info(m.add_model_already_exists({ code: args.railwayModel.productCode }), {
+          duration: 8000
+        });
+      } else {
+        toaster.success(m.add_model_success(), { duration: 3000 });
+      }
       await this.forceRefresh();
       return true;
     }

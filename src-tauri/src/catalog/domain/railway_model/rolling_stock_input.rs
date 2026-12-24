@@ -1,13 +1,13 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
-    Control, DccInterface, LengthOverBuffers, RollingStock, TechnicalSpecifications,
+    Control, DccInterface, LengthOverBuffers, TechnicalSpecifications,
 };
 use crate::core::domain::Language;
 #[cfg(test)]
 use crate::core::domain::identifiers::Identifier;
 use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
 use crate::prototypes::domain::livery::LiveryId;
-use crate::prototypes::domain::prototype::{PrototypeId, comparable};
+use crate::prototypes::domain::prototype::PrototypeId;
 use serde::{Deserialize, Serialize};
 
 /// The data of a new rolling stock, the same wherever it is created from.
@@ -67,14 +67,6 @@ pub enum LiverySelection {
         name: String,
         language: Language,
     },
-}
-
-impl PrototypeDescription {
-    /// Whether the prototype of the rolling stock has the described company and class.
-    pub fn describes(&self, rolling_stock: &RollingStock) -> bool {
-        rolling_stock.prototype.railway_company_id == self.railway_company_id
-            && comparable(&rolling_stock.prototype.series_code) == comparable(&self.series_code)
-    }
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ vi.mock('$lib/toaster', () => ({
   toaster: {
     loading: vi.fn().mockReturnValue('toast-id'),
     success: vi.fn(),
+    info: vi.fn(),
     error: vi.fn(),
     dismiss: vi.fn()
   }
@@ -18,10 +19,12 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_success: () => 'Success',
   collection_toast_error: () => 'Error',
   collection_toast_retry: () => 'Retry',
+  add_model_already_exists: ({ code }: { code: string }) => `${code} already exists`,
   purchase_dialog_success: () => 'Purchase recorded'
 }));
 
 import { invoke } from '@tauri-apps/api/core';
+import { toaster } from '$lib/toaster';
 import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
 import type { WishlistItem, WishlistPreview } from '$lib/bindings';
 
@@ -414,7 +417,7 @@ describe('WishlistState', () => {
       mockInvoke
         .mockResolvedValueOnce(previews) // fetch wishlists
         .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [] }) // load selected list
-        .mockResolvedValueOnce(null) // add_railway_model_to_wish_list
+        .mockResolvedValueOnce({ modelAlreadyExisted: false }) // add_railway_model_to_wish_list
         .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeItem('i1')] }) // refresh active items
         .mockResolvedValueOnce(previews); // refresh wishlists
 
@@ -471,6 +474,37 @@ describe('WishlistState', () => {
 
       expect(ok).toBe(false);
       expect(mockInvoke).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the user when the model was already in the catalogue', async () => {
+      mockInvoke
+        .mockResolvedValueOnce({ modelAlreadyExisted: true }) // add_railway_model_to_wish_list
+        .mockResolvedValueOnce([makePreview('w1', true)]); // refresh wishlists
+      const state = createWishlistState();
+
+      const ok = await state.addRailwayModelToWishlist({
+        railwayModel: {
+          manufacturerId: 'm-1',
+          productCode: 'P1',
+          description: { en: 'Model' },
+          category: 'LOCOMOTIVE',
+          scale: 'H0',
+          epoch: 'IV',
+          powerMethod: 'DC',
+          rollingStocks: []
+        },
+        wishlistId: 'w1',
+        priority: 'NORMAL',
+        status: null,
+        desiredPriceAmount: null,
+        desiredPriceCurrency: null,
+        notes: null,
+        addedDate: null
+      });
+
+      expect(ok).toBe(true);
+      expect(toaster.info).toHaveBeenCalledWith('P1 already exists', { duration: 8000 });
+      expect(toaster.success).not.toHaveBeenCalled();
     });
   });
 

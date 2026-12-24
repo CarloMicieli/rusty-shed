@@ -530,6 +530,7 @@
   "add_model_submit": "Aggiungi alla Collezione",
   "add_model_submitting": "Aggiunta in corso...",
   "add_model_success": "Modello ferroviario aggiunto alla collezione",
+  "add_model_already_exists": "{code} è già nel catalogo. Il modello esistente è stato aggiunto senza modifiche: i dettagli del modello inseriti non sono stati salvati.",
   "add_model_error": "Impossibile aggiungere il modello ferroviario",
   "add_model_validation_manufacturer": "Seleziona un produttore",
   "add_model_validation_product_code": "Il codice prodotto è obbligatorio",

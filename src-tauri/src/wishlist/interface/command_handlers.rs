@@ -1,4 +1,5 @@
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
+use crate::catalog::interface::AddRailwayModelResult;
 use crate::collecting::domain::CollectionItemId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::error::CommandError;
@@ -196,11 +197,11 @@ pub async fn purchase_wishlist_item_inner(
 pub async fn add_railway_model_to_wish_list_inner(
     state: &AppState,
     args: AddRailwayModelToWishListArgs,
-) -> Result<(), CommandError> {
+) -> Result<AddRailwayModelResult, CommandError> {
     info!("add_railway_model_to_wish_list (wishlist): {:?}", args);
     let mut unit_of_work = state.unit_of_work().await?;
     let save_input: SaveRailwayModelInput = args.railway_model.try_into()?;
-    let railway_model_id = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
+    let railway_model = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
     let target_wishlist_id = WishlistId::try_from(args.wishlist_id.as_str())
         .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
     let id_provider = RuntimeIdProvider::new();
@@ -210,7 +211,7 @@ pub async fn add_railway_model_to_wish_list_inner(
     )?;
     let add_input = AddToWishlistInput {
         wishlist_id: target_wishlist_id,
-        railway_model_id,
+        railway_model_id: railway_model.id,
         priority: args.priority.unwrap_or_default(),
         status: args.status.unwrap_or_default(),
         desired_price,
@@ -219,7 +220,9 @@ pub async fn add_railway_model_to_wish_list_inner(
     };
     AddToWishlistUseCase::execute(&mut unit_of_work, id_provider, add_input).await?;
     unit_of_work.commit().await?;
-    Ok(())
+    Ok(AddRailwayModelResult {
+        model_already_existed: railway_model.already_existed,
+    })
 }
 
 fn parse_optional_desired_price(
@@ -380,13 +383,13 @@ pub async fn purchase_wishlist_item(
     purchase_wishlist_item_inner(&state, input).await
 }
 
-/// Simplified flow: save (merge) the railway model and add it to the default wishlist.
+/// Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default wishlist.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn add_railway_model_to_wish_list(
     state: tauri::State<'_, AppState>,
     args: AddRailwayModelToWishListArgs,
-) -> Result<(), CommandError> {
+) -> Result<AddRailwayModelResult, CommandError> {
     add_railway_model_to_wish_list_inner(&state, args).await
 }
 
@@ -759,6 +762,49 @@ mod tests {
         let items = updated.items.expect("wishlist items should be present");
         assert_eq!(items.len(), 2);
 
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_wishlist.sql",
+            "../../../fixtures/test_railway_company.sql"
+        )
+    )]
+    async fn it_should_not_change_a_model_that_is_already_stored(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool.clone());
+        let args = |scale: &str, epoch: &str, category: &str, power_method: &str| {
+            serde_json::from_value::<AddRailwayModelToWishListArgs>(serde_json::json!({
+                "railwayModel": {
+                    "manufacturerId": "trn:manufacturer:acme",
+                    "productCode": "QA-1001",
+                    "description": { "en": category },
+                    "category": category,
+                    "scale": scale,
+                    "epoch": epoch,
+                    "powerMethod": power_method,
+                    "rollingStocks": []
+                },
+                "wishlistId": "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9"
+            }))
+        };
+
+        let first = args("H0", "IV", "LOCOMOTIVES", "DC")?;
+        let result = add_railway_model_to_wish_list_inner(&state, first).await?;
+        assert!(!result.model_already_existed);
+        let second = args("N", "VI", "FREIGHT_CARS", "AC")?;
+        let result = add_railway_model_to_wish_list_inner(&state, second).await?;
+        assert!(result.model_already_existed);
+
+        let stored: (String, String, String, String) = sqlx::query_as(
+            "SELECT scale, epoch, category, power_method FROM railway_models
+             WHERE product_code = 'QA-1001'",
+        )
+        .fetch_one(&pool)
+        .await?;
+        let expected = ("H0", "IV", "LOCOMOTIVES", "DC");
+        assert_eq!((&*stored.0, &*stored.1, &*stored.2, &*stored.3), expected);
         Ok(())
     }
 

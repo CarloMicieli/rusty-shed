@@ -523,6 +523,7 @@
   "add_model_submit": "Ajouter à la collection",
   "add_model_submitting": "Ajout en cours...",
   "add_model_success": "Modèle ajouté à la collection",
+  "add_model_already_exists": "{code} est déjà dans le catalogue. Le modèle existant a été ajouté sans modification : les détails du modèle saisis n’ont pas été enregistrés.",
   "add_model_error": "Impossible d'ajouter le modèle",
   "add_model_validation_manufacturer": "Veuillez sélectionner un fabricant",
   "add_model_validation_product_code": "La référence est obligatoire",
