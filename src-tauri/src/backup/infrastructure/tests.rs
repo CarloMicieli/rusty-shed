@@ -2307,6 +2307,32 @@ mod roundtrip {
         }
     }
 
+    /// The country of a seller used to be stored and exported by its name.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_an_archive_with_the_name_of_a_seller_country(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type, street_address, city, postal_code, country_code) \
+             VALUES ('trn:seller:old', 'Old', 'SHOP', 'Via Roma 1', 'Milano', '20100', 'Italy')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed seller");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+        let imported: (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT city, country_code FROM sellers WHERE id = 'trn:seller:old'")
+                .fetch_one(&import_pool)
+                .await
+                .expect("seller should be imported");
+        assert_eq!(
+            imported,
+            (Some("Milano".to_string()), Some("IT".to_string()))
+        );
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_a_seller_country_without_an_address(pool: sqlx::SqlitePool) {
         sqlx::query(

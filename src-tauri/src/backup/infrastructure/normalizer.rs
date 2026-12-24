@@ -1,3 +1,4 @@
+use isocountry::CountryCode;
 use serde_json::Value;
 
 /// Manifest normalization utilities.
@@ -40,6 +41,9 @@ impl Normalizer {
         if let Some(sellers) = data.get_mut("sellers").and_then(|v| v.as_array_mut()) {
             for item in sellers.iter_mut() {
                 normalize_field(item, "sellerType", normalize_seller_type);
+                if let Some(address) = item.get_mut("address") {
+                    normalize_field(address, "countryCode", normalize_country_name);
+                }
             }
         }
 
@@ -157,6 +161,13 @@ fn normalize_seller_type(s: &str) -> Option<&'static str> {
         "distributor" => Some("DISTRIBUTOR"),
         _ => None,
     }
+}
+
+/// The country of a seller used to be stored, and exported, by its name.
+fn normalize_country_name(s: &str) -> Option<&'static str> {
+    CountryCode::iter()
+        .find(|country| country.name() == s)
+        .map(|country| country.alpha2())
 }
 
 fn normalize_category(s: &str) -> Option<&'static str> {
@@ -288,6 +299,22 @@ mod tests {
         });
         Normalizer::normalize_manifest(&mut m);
         assert_eq!(m["data"]["manufacturers"][0]["status"], "ACTIVE");
+    }
+
+    #[test]
+    fn it_should_normalize_only_the_known_country_names_of_the_sellers() {
+        for (stored, expected) in [
+            ("Italy", "IT"),
+            ("Côte d'Ivoire", "CI"),
+            ("DE", "DE"),
+            ("Atlantis", "Atlantis"),
+        ] {
+            let mut m = json!({
+                "data": { "sellers": [{ "id": "s1", "address": { "countryCode": stored } }] }
+            });
+            Normalizer::normalize_manifest(&mut m);
+            assert_eq!(m["data"]["sellers"][0]["address"]["countryCode"], expected);
+        }
     }
 
     #[test]

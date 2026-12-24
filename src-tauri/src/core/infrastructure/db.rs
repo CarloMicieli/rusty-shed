@@ -142,6 +142,7 @@ pub async fn fk_violations(pool: &SqlitePool) -> Result<Vec<String>, anyhow::Err
 mod tests {
     use super::{Database, MIGRATOR};
     use crate::search::infrastructure::rebuild_search_index;
+    use isocountry::CountryCode;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
@@ -739,5 +740,50 @@ mod tests {
                     .is_empty()
             );
         }
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn it_should_convert_the_country_names_of_the_sellers(pool: SqlitePool) {
+        MIGRATOR
+            .run_to(25, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        // What the old code wrote, then what must stay as it is
+        let mut countries: Vec<(Option<String>, Option<String>)> = CountryCode::iter()
+            .map(|c| (Some(c.to_string()), Some(c.alpha2().to_string())))
+            .collect();
+        countries.extend(CountryCode::iter().map(|c| {
+            let code = Some(c.alpha2().to_string());
+            (code.clone(), code)
+        }));
+        for kept in [None, Some(""), Some("ZZ"), Some("it"), Some("Atlantis")] {
+            let kept = kept.map(str::to_string);
+            countries.push((kept.clone(), kept));
+        }
+        for (id, (stored, _)) in countries.iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO sellers (id, name, type, city, country_code, updated_at, version)
+                 VALUES (?1, 'Shop', 'SHOP', 'Milano', ?2, '2026-01-31', 3)",
+            )
+            .bind(id.to_string())
+            .bind(stored)
+            .execute(&pool)
+            .await
+            .expect("the seller should be inserted");
+        }
+        Database::run_migrations(&pool)
+            .await
+            .expect("the migration should apply");
+
+        let converted: Vec<Option<String>> = sqlx::query_scalar(
+            "SELECT country_code FROM sellers
+             WHERE city = 'Milano' AND updated_at = '2026-01-31' AND version = 3
+             ORDER BY CAST(id AS INTEGER)",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("the sellers should be readable");
+        let expected: Vec<Option<String>> = countries.into_iter().map(|(_, code)| code).collect();
+        assert_eq!(converted, expected);
     }
 }
