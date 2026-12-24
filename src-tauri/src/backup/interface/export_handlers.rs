@@ -14,12 +14,9 @@ use tracing::info;
 // Inner (testable) implementations – take &AppState directly
 // ---------------------------------------------------------------------------
 
-/// Inner implementation for [`get_export_preview`].
-pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview, CommandError> {
-    info!("get_export_preview");
-
-    // Select all entity types for the default full-collection preview
-    let selection = ExportEntitySelection {
+/// Everything the user has: what the preview counts, and what the export saves.
+const fn whole_collection() -> ExportEntitySelection {
+    ExportEntitySelection {
         include_railway_models: true,
         include_collection_items: true,
         include_sellers: true,
@@ -33,10 +30,15 @@ pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview,
         include_train_formations: true,
         include_wishlists: true,
         include_budget: true,
-    };
+    }
+}
+
+/// Inner implementation for [`get_export_preview`].
+pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview, CommandError> {
+    info!("get_export_preview");
 
     let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
-    preview_export::get_export_preview(&access_port, &selection)
+    preview_export::get_export_preview(&access_port, &whole_collection())
         .await
         .map_err(|e| CommandError::unknown(e.to_string()))
 }
@@ -97,26 +99,9 @@ pub async fn execute_export_inner(
     let archive_path = std::path::Path::new(&destination_path);
     let media_dir = state.media_root();
 
-    // Export all entity types (DCC excluded in MVP — uses different schema)
-    let selection = ExportEntitySelection {
-        include_railway_models: true,
-        include_collection_items: true,
-        include_sellers: true,
-        include_maintenance_logs: true,
-        include_dcc_roster: false,
-        include_orphaned_images: false,
-        include_track_inventory: true,
-        include_scenery_inventory: true,
-        include_spare_parts: true,
-        include_publications: true,
-        include_train_formations: true,
-        include_wishlists: true,
-        include_budget: true,
-    };
-
     let mut session = state.read_session().await?;
 
-    execute_export::export_to_archive(&mut session, archive_path, media_dir, &selection)
+    execute_export::export_to_archive(&mut session, archive_path, media_dir, &whole_collection())
         .await
         .map_err(|e| CommandError::unknown(e.to_string()))
 }
@@ -139,8 +124,23 @@ pub async fn execute_export(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::interface::import_handlers::{
+        analyze_import_package_inner, execute_import_inner, get_import_preview_inner,
+    };
+    use crate::backup::interface::types::{
+        AnalyzeImportPackageArgs, ExecuteImportArgs, GetImportPreviewArgs, ImportResultResponse,
+    };
+    use crate::budget::interface::command_args::GetMonthlyBudgetRecordsArgs;
+    use crate::budget::interface::command_handlers::get_monthly_budget_records_inner;
+    use crate::core::domain::{Language, Year};
+    use crate::dcc_management::interface::command_handlers::{
+        get_decoder_inventory_inner, get_decoder_purchases_inner, get_digital_rolling_stocks_inner,
+    };
     use pretty_assertions::assert_eq;
+    use serde_json::json;
     use sqlx::SqlitePool;
+    use sqlx::sqlite::SqliteConnectOptions;
+    use std::path::Path;
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
@@ -175,6 +175,179 @@ mod tests {
         assert_eq!(preview.seller_count, 1);
         assert_eq!(preview.train_formation_count, 0);
         assert_eq!(preview.collection_item_count, 0);
+    }
+
+    /// The app with the decoders of the fixtures, whose vehicle is changed as asked.
+    async fn installation(pool: SqlitePool, vehicle: &'static str) -> AppState {
+        for sql in [
+            "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
+             VALUES (1, 'MONTHLY', 10000, 'EUR', 2026)",
+            vehicle,
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect(sql);
+        }
+        app_state(pool)
+    }
+
+    /// The app with an empty database, as on another computer.
+    async fn new_installation(dir: &Path) -> AppState {
+        let options = SqliteConnectOptions::new()
+            .filename(dir.join("rusty-shed.db"))
+            .create_if_missing(true)
+            .foreign_keys(true);
+        let pool = SqlitePool::connect_with(options).await.expect("connect");
+        sqlx::migrate!("./migrations")
+            .run(&pool)
+            .await
+            .expect("migrate");
+        AppState::for_test_with(pool, dir.to_path_buf())
+    }
+
+    async fn export(state: &AppState, dir: &Path) -> String {
+        let archive = dir.join("export.zip").to_string_lossy().to_string();
+        execute_export_inner(state, archive.clone())
+            .await
+            .expect("export");
+        archive
+    }
+
+    /// Goes through the same steps as the import screen.
+    async fn import(state: &AppState, archive: &str) -> ImportResultResponse {
+        let args = AnalyzeImportPackageArgs {
+            file_path: archive.to_string(),
+        };
+        let session_id = analyze_import_package_inner(state, args)
+            .await
+            .expect("analyze")
+            .session_id;
+        let args = GetImportPreviewArgs {
+            session_id: session_id.clone(),
+        };
+        let preview = get_import_preview_inner(state, args)
+            .await
+            .expect("preview");
+        assert!(preview.can_import, "{:?}", preview.errors);
+        execute_import_inner(state, ExecuteImportArgs { session_id })
+            .await
+            .expect("import")
+    }
+
+    /// The decoders in stock, their purchases, the digital vehicles and the monthly spending.
+    async fn decoders_and_finance(state: &AppState) -> [serde_json::Value; 4] {
+        let year = GetMonthlyBudgetRecordsArgs {
+            year: Some(Year::try_from(2026).expect("year")),
+        };
+        [
+            json!(get_decoder_inventory_inner(state).await.expect("stock")),
+            json!(get_decoder_purchases_inner(state).await.expect("purchases")),
+            json!(
+                get_digital_rolling_stocks_inner(state, Language::English)
+                    .await
+                    .expect("vehicles")
+            ),
+            json!(
+                get_monthly_budget_records_inner(state, year)
+                    .await
+                    .expect("finance")
+            ),
+        ]
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_management.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_keep_the_decoders_and_finance_in_a_new_installation(pool: SqlitePool) {
+        let state = installation(
+            pool,
+            "UPDATE owned_rolling_stocks SET dcc_address = 42, decoder_from_stock = 1",
+        )
+        .await;
+        let before = decoders_and_finance(&state).await;
+        let [stock, purchases, vehicles, finance] = &before;
+        assert_eq!(stock[0]["available"], 4);
+        assert_eq!(stock[0]["installed"], 1);
+        assert_eq!(purchases.as_array().map(Vec::len), Some(3));
+        assert_eq!(vehicles[0]["dcc_address"], 42);
+        assert_eq!(finance[0]["decodersSpend"], 7_500);
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive = export(&state, dir.path()).await;
+
+        let other = new_installation(dir.path()).await;
+        let result = import(&other, &archive).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.decoder_purchases, 3);
+        assert_eq!(decoders_and_finance(&other).await, before);
+    }
+
+    /// Such a vehicle has to be left out of the DCC roster, whose entries need an address.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_management.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_export_an_installed_decoder_without_an_address(pool: SqlitePool) {
+        let state = installation(
+            pool,
+            "UPDATE owned_rolling_stocks SET dcc_address = NULL, decoder_from_stock = 1",
+        )
+        .await;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive = export(&state, dir.path()).await;
+
+        let other = new_installation(dir.path()).await;
+        let result = import(&other, &archive).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.digital_rolling_stocks, 0);
+        let vehicle: (Option<i64>, Option<String>, bool) = sqlx::query_as(
+            "SELECT dcc_address, installed_decoder_id, decoder_from_stock FROM owned_rolling_stocks",
+        )
+        .fetch_one(&other.db_pool())
+        .await
+        .expect("vehicle");
+        assert_eq!(
+            vehicle,
+            (None, Some("trn:decoder:acme:d-100".to_string()), true)
+        );
+    }
+
+    /// The decoder may have been sold, or be in another vehicle.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_management.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_not_put_a_removed_decoder_back_on_import(pool: SqlitePool) {
+        let state = installation(
+            pool,
+            "UPDATE owned_rolling_stocks SET decoder_from_stock = 1",
+        )
+        .await;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive = export(&state, dir.path()).await;
+        sqlx::query(
+            "UPDATE owned_rolling_stocks \
+             SET dcc_address = NULL, installed_decoder_id = NULL, decoder_from_stock = 0",
+        )
+        .execute(&state.db_pool())
+        .await
+        .expect("remove the decoder");
+        let before = decoders_and_finance(&state).await;
+
+        let result = import(&state, &archive).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.skipped.digital_rolling_stocks, 1);
+        assert_eq!(decoders_and_finance(&state).await, before);
     }
 
     #[test]

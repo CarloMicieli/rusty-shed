@@ -1525,6 +1525,7 @@ async fn export_dcc_roster_if_needed(
     data["decoders"] = json!(decoders);
     export_decoder_purchases(data, pool).await?;
 
+    // An entry needs an address: without one, the decoder is only in the owned rolling stock
     let roster_rows = sqlx::query(
         "SELECT \
             REPLACE(id, 'trn:owned-rolling-stock:', 'trn:digital-rolling-stock:') AS id, \
@@ -1533,7 +1534,7 @@ async fn export_dcc_roster_if_needed(
             installed_decoder_id, \
             decoder_from_stock \
          FROM owned_rolling_stocks \
-         WHERE dcc_address IS NOT NULL OR installed_decoder_id IS NOT NULL \
+         WHERE dcc_address IS NOT NULL \
          ORDER BY id",
     )
     .fetch_all(pool)
