@@ -18,7 +18,7 @@ The main desktop routes currently implemented in the application are:
 - **Wish lists** - named wish lists, priorities, moving items, and purchase
   conversion.
 - **Maintenance** - maintenance cards, service events, status, and dashboards.
-- **Digital / DCC** - decoder roster, digital rolling-stock inventory, DCC
+- **DCC management** - decoder stock and purchases, digital rolling stock, DCC
   addresses, and install/remove workflows.
 - **Train formations** - formation definitions, categories, prototypes, traction
   assignments, and ordered rolling-stock elements.

@@ -4,7 +4,7 @@ use crate::collecting::domain::{
     PurchaseCondition, PurchaseInfoId,
 };
 use crate::core::domain::MonetaryAmount;
-use crate::dcc_inventory::domain::DecoderId;
+use crate::dcc_management::domain::DecoderId;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 

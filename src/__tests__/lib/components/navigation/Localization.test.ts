@@ -22,7 +22,7 @@ describe('User Story 5: Localized Navigation', () => {
       expect(typeof m.app_wishlists).toBe('function');
       expect(typeof m.app_maintenance).toBe('function');
       expect(typeof m.app_depot).toBe('function');
-      expect(typeof m.app_digital_dcc).toBe('function');
+      expect(typeof m.app_dcc_management).toBe('function');
       expect(typeof m.app_accessories).toBe('function');
       expect(typeof m.app_more).toBe('function');
       expect(typeof m.app_more_aria).toBe('function');
@@ -34,7 +34,7 @@ describe('User Story 5: Localized Navigation', () => {
       expect(m.app_wishlists()).toBeTruthy();
       expect(m.app_maintenance()).toBeTruthy();
       expect(m.app_depot()).toBeTruthy();
-      expect(m.app_digital_dcc()).toBeTruthy();
+      expect(m.app_dcc_management()).toBeTruthy();
       expect(m.app_accessories()).toBeTruthy();
       expect(m.app_more()).toBeTruthy();
       expect(m.app_more_aria()).toBeTruthy();
@@ -49,7 +49,7 @@ describe('User Story 5: Localized Navigation', () => {
         m.app_wishlists(),
         m.app_maintenance(),
         m.app_depot(),
-        m.app_digital_dcc(),
+        m.app_dcc_management(),
         m.app_accessories(),
         m.app_more(),
         m.app_more_aria()
@@ -66,7 +66,7 @@ describe('User Story 5: Localized Navigation', () => {
       const englishLabels = [
         m.app_home(),
         m.app_finance(),
-        m.app_digital_dcc(),
+        m.app_dcc_management(),
         m.app_accessories()
       ];
 
@@ -129,7 +129,7 @@ describe('User Story 5: Localized Navigation', () => {
       // Secondary items use label functions from config:
       expect(typeof m.app_maintenance).toBe('function');
       expect(typeof m.app_depot).toBe('function');
-      expect(typeof m.app_digital_dcc).toBe('function');
+      expect(typeof m.app_dcc_management).toBe('function');
       expect(typeof m.app_accessories).toBe('function');
     });
   });
@@ -205,7 +205,7 @@ describe('User Story 5: Localized Navigation', () => {
         'app_wishlists',
         'app_maintenance',
         'app_depot',
-        'app_digital_dcc',
+        'app_dcc_management',
         'app_accessories',
         'app_more',
         'app_more_aria'

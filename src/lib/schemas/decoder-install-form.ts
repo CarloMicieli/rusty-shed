@@ -2,11 +2,11 @@ import { z } from 'zod';
 import * as m from '$lib/paraglide/messages.js';
 
 // Messages are functions, so that they follow the language in use when the form is checked
-const addressRange = { error: () => m.digital_roster_address_range() };
+const addressRange = { error: () => m.dcc_management_address_range() };
 
 export const decoderInstallSchema = z.object({
-  vehicleId: z.string({ error: () => m.digital_roster_validation_rolling_stock() }),
-  decoderId: z.string({ error: () => m.digital_roster_validation_decoder() }),
+  vehicleId: z.string({ error: () => m.dcc_management_validation_rolling_stock() }),
+  decoderId: z.string({ error: () => m.dcc_management_validation_decoder() }),
   address: z.number(addressRange).int(addressRange).min(1, addressRange).max(9999, addressRange)
 });
 

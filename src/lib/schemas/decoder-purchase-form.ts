@@ -6,7 +6,7 @@ const quantity = { error: () => m.track_purchase_validation_quantity() };
 const unitPrice = { error: () => m.track_purchase_validation_price() };
 
 export const decoderPurchaseSchema = z.object({
-  decoderId: z.string().min(1, { error: () => m.digital_roster_validation_decoder() }),
+  decoderId: z.string().min(1, { error: () => m.dcc_management_validation_decoder() }),
   quantity: z.number(quantity).int(quantity).positive(quantity),
   /** Minor units, for each decoder */
   unitPrice: z.number(unitPrice).int(unitPrice).positive(unitPrice),

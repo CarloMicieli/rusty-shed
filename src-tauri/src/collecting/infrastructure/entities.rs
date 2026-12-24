@@ -7,7 +7,7 @@ use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::PurchaseInfoId;
 use crate::collecting::domain::{BoxCondition, CollectionId, ModelCondition, PurchaseCondition};
-use crate::dcc_inventory::domain::{DecoderId, DecoderType, DigitalProtocol};
+use crate::dcc_management::domain::{DecoderId, DecoderType, DigitalProtocol};
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::{NaiveDate, NaiveDateTime};
 

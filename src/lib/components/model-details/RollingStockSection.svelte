@@ -5,9 +5,9 @@
   import { resolve } from '$app/paths';
   import { commands, type RollingStockId } from '$lib/bindings';
   import { Button } from '$lib/components/ui/button';
-  import DecoderDrawer from '$lib/features/digital-roster/components/DecoderDrawer.svelte';
-  import { DigitalRosterState } from '$lib/features/digital-roster/DigitalRosterState.svelte';
-  import type { DigitalVehicle } from '$lib/features/digital-roster/utils/digital-vehicles';
+  import DecoderDrawer from '$lib/features/dcc-management/components/DecoderDrawer.svelte';
+  import { DccManagementState } from '$lib/features/dcc-management/DccManagementState.svelte';
+  import type { DigitalVehicle } from '$lib/features/dcc-management/utils/digital-vehicles';
   import { prototypeLibrary } from '$lib/features/prototypes';
   import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
   import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
@@ -113,13 +113,13 @@
     isSpecsOpen = true;
   }
 
-  const roster = new DigitalRosterState();
+  const roster = new DccManagementState();
   let decoderVehicle = $state.raw<DigitalVehicle | null>(null);
 
   async function openDecoder(unit: RollingStock) {
     await roster.load();
     const vehicle = roster.vehicles.find(({ id }) => id === unit.ownedRollingStockId);
-    if (roster.error || !vehicle) toaster.error(m.digital_roster_error_load());
+    if (roster.error || !vehicle) toaster.error(m.dcc_management_error_load());
     else decoderVehicle = vehicle;
   }
 
@@ -322,6 +322,6 @@
     {roster}
     vehicle={decoderVehicle}
     onClose={() => void closeDecoder()}
-    onRecordPurchase={() => void goto(resolve('/digital-dcc'))}
+    onRecordPurchase={() => void goto(resolve('/dcc-management'))}
   />
 {/if}

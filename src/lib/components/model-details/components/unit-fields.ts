@@ -285,13 +285,13 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
   recorded.push(
     {
       id: 'dccAddress',
-      label: m.digital_roster_table_address(),
+      label: m.dcc_management_table_address(),
       value: installed.dccAddress !== null ? String(installed.dccAddress) : null,
       edit: decoderEdit
     },
     {
       id: 'decoder',
-      label: m.digital_roster_decoder_label(),
+      label: m.dcc_management_decoder_label(),
       value: installed.decoder,
       edit: decoderEdit
     },

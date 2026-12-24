@@ -1,0 +1,281 @@
+//! The decoder stock from the commands down to the database.
+
+use super::command_args::{
+    ChangeDecoderArgs, DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+};
+use super::command_handlers::*;
+use crate::core::domain::Language;
+use crate::core::domain::currency::Currency;
+use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::infrastructure::error::CommandError;
+use crate::dcc_management::domain::{DecoderId, DecoderPurchaseId};
+use crate::sellers::domain::seller_id::SellerId;
+use crate::state::AppState;
+use chrono::NaiveDate;
+use sqlx::SqlitePool;
+
+/// From the fixture: a DCC-ready vehicle with a decoder that was never bought.
+const VEHICLE: &str = "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111";
+const DECODER: &str = "trn:decoder:acme:d-100";
+const OTHER_DECODER: &str = "trn:decoder:acme:d-200";
+
+async fn state(pool: &SqlitePool) -> AppState {
+    for sql in [
+        "INSERT INTO sellers (id, name, type) VALUES ('trn:seller:shop', 'Shop', 'SHOP')",
+        "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+         VALUES ('trn:decoder:acme:d-200', 'trn:manufacturer:acme', 'D-200', 'SOUND', 'DCC', 'NEM_652')",
+        "UPDATE rolling_stocks SET dcc_interface = 'PLUX_22'",
+    ] {
+        sqlx::query(sql).execute(pool).await.expect("seed");
+    }
+    AppState::for_test(pool.clone())
+}
+
+fn purchase(decoder: &str, quantity: i64) -> DecoderPurchaseArgs {
+    DecoderPurchaseArgs {
+        decoder_id: DecoderId::try_from(decoder).expect("valid id"),
+        quantity,
+        unit_price: MonetaryAmount::new(2_500, Currency::EUR),
+        seller_id: SellerId::try_from("trn:seller:shop").expect("valid id"),
+        purchase_date: NaiveDate::from_ymd_opt(2026, 3, 1).expect("valid date"),
+    }
+}
+
+async fn buy(state: &AppState, decoder: &str, quantity: i64) -> DecoderPurchaseId {
+    add_decoder_purchase_inner(state, purchase(decoder, quantity))
+        .await
+        .expect("purchase")
+}
+
+async fn install(state: &AppState, decoder: &str) -> Result<(), CommandError> {
+    let args = NewDigitalRollingStockArgs {
+        owned_rolling_stock_id: VEHICLE.to_string(),
+        dcc_address: 3,
+        decoder_id: decoder.to_string(),
+    };
+    new_digital_rolling_stock_inner(state, args)
+        .await
+        .map(|_| ())
+}
+
+async fn change(state: &AppState, decoder: &str) -> Result<(), CommandError> {
+    let args = ChangeDecoderArgs {
+        id: VEHICLE.to_string(),
+        decoder_id: decoder.to_string(),
+    };
+    change_decoder_inner(state, args).await
+}
+
+async fn remove(state: &AppState) {
+    let args = RemoveDecoderArgs {
+        id: VEHICLE.to_string(),
+    };
+    remove_decoder_inner(state, args).await.expect("remove");
+}
+
+/// `(product code, available, installed, total)` of every decoder in the inventory.
+async fn stock(state: &AppState) -> Vec<(String, i64, i64, i64)> {
+    get_decoder_inventory_inner(state)
+        .await
+        .expect("inventory")
+        .into_iter()
+        .map(|row| {
+            (
+                row.decoder.product_code,
+                row.available,
+                row.installed,
+                row.total,
+            )
+        })
+        .collect()
+}
+
+fn row(code: &str, available: i64, installed: i64, total: i64) -> (String, i64, i64, i64) {
+    (code.to_string(), available, installed, total)
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn installing_and_removing_moves_one_unit(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+    buy(&state, DECODER, 2).await;
+    buy(&state, DECODER, 1).await;
+    assert_eq!(stock(&state).await, [row("D-100", 3, 0, 3)]);
+
+    install(&state, DECODER).await.expect("install");
+    assert_eq!(stock(&state).await, [row("D-100", 2, 1, 3)]);
+    let views = get_digital_rolling_stocks_inner(&state, Language::English)
+        .await
+        .expect("views");
+    assert!(views[0].decoder_from_stock);
+
+    remove(&state).await;
+    assert_eq!(stock(&state).await, [row("D-100", 3, 0, 3)]);
+    assert_eq!(
+        get_decoder_purchases_inner(&state)
+            .await
+            .expect("purchases")
+            .len(),
+        2
+    );
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn decoders_installed_without_a_purchase_stay_out_of_the_stock(pool: SqlitePool) {
+    let state = state(&pool).await;
+    assert!(stock(&state).await.is_empty());
+
+    buy(&state, DECODER, 1).await;
+    change(&state, DECODER).await.expect("same decoder");
+    assert_eq!(stock(&state).await, [row("D-100", 1, 0, 1)]);
+
+    remove(&state).await;
+    assert_eq!(stock(&state).await, [row("D-100", 1, 0, 1)]);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn refuses_decoders_that_do_not_fit_or_are_out_of_stock(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+
+    let none_left = install(&state, DECODER).await;
+    assert!(matches!(none_left, Err(CommandError::Conflict { .. })));
+
+    buy(&state, OTHER_DECODER, 1).await;
+    let wrong_socket = install(&state, OTHER_DECODER).await;
+    assert!(matches!(wrong_socket, Err(CommandError::Conflict { .. })));
+    assert_eq!(stock(&state).await, [row("D-200", 1, 0, 1)]);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn replacing_a_decoder_puts_the_old_one_back(pool: SqlitePool) {
+    let state = state(&pool).await;
+    sqlx::query("UPDATE rolling_stocks SET dcc_interface = NULL")
+        .execute(&pool)
+        .await
+        .expect("forget the socket");
+    remove(&state).await;
+    buy(&state, DECODER, 1).await;
+    buy(&state, OTHER_DECODER, 1).await;
+
+    install(&state, DECODER).await.expect("install");
+    change(&state, OTHER_DECODER).await.expect("change");
+    assert_eq!(
+        stock(&state).await,
+        [row("D-100", 1, 0, 1), row("D-200", 0, 1, 1)]
+    );
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn factory_fitted_vehicles_do_not_use_the_stock(pool: SqlitePool) {
+    let state = state(&pool).await;
+    sqlx::query("UPDATE rolling_stocks SET control = 'DCC_SOUND'")
+        .execute(&pool)
+        .await
+        .expect("factory-fitted");
+    remove(&state).await;
+
+    install(&state, OTHER_DECODER).await.expect("install");
+    assert!(stock(&state).await.is_empty());
+    remove(&state).await;
+    assert!(stock(&state).await.is_empty());
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn a_sold_or_removed_model_takes_its_decoder_with_it(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+    buy(&state, DECODER, 3).await;
+    install(&state, DECODER).await.expect("install");
+
+    sqlx::query(
+        "INSERT INTO purchase_infos (id, collection_item_id, purchase_type, purchase_date) \
+         VALUES ('trn:purchase-info:test', 'trn:collection-item:test', 'SOLD', '2026-04-01')",
+    )
+    .execute(&pool)
+    .await
+    .expect("sell");
+    assert_eq!(stock(&state).await, [row("D-100", 2, 0, 2)]);
+
+    sqlx::query("DELETE FROM purchase_infos")
+        .execute(&pool)
+        .await
+        .expect("undo the sale");
+    sqlx::query("UPDATE collection_items SET removed_date = '2026-04-01'")
+        .execute(&pool)
+        .await
+        .expect("remove");
+    assert_eq!(stock(&state).await, [row("D-100", 2, 0, 2)]);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn purchases_keep_covering_the_decoders_in_use(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+    let id = buy(&state, DECODER, 3).await;
+    install(&state, DECODER).await.expect("install");
+
+    let refused = [
+        update_decoder_purchase_inner(&state, id.clone(), purchase(OTHER_DECODER, 3)).await,
+        delete_decoder_purchase_inner(&state, id.clone()).await,
+    ];
+    for result in refused {
+        assert!(matches!(result, Err(CommandError::Conflict { .. })));
+    }
+
+    update_decoder_purchase_inner(&state, id.clone(), purchase(DECODER, 1))
+        .await
+        .expect("one unit is enough");
+    assert_eq!(stock(&state).await, [row("D-100", 0, 1, 1)]);
+
+    remove(&state).await;
+    delete_decoder_purchase_inner(&state, id.clone())
+        .await
+        .expect("no longer in use");
+    assert!(stock(&state).await.is_empty());
+    let missing = delete_decoder_purchase_inner(&state, id).await;
+    assert!(matches!(missing, Err(CommandError::NotFound { .. })));
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn the_history_shows_what_was_paid(pool: SqlitePool) {
+    let state = state(&pool).await;
+    buy(&state, DECODER, 3).await;
+
+    let purchases = get_decoder_purchases_inner(&state).await.expect("history");
+    assert_eq!(purchases.len(), 1);
+    assert_eq!(purchases[0].decoder.manufacturer, "ACME");
+    assert_eq!(purchases[0].seller_name.as_deref(), Some("Shop"));
+    assert_eq!(purchases[0].unit_price.amount, 2_500);
+    assert_eq!(purchases[0].total.amount, 7_500);
+
+    assert!(
+        add_decoder_purchase_inner(&state, purchase(DECODER, 0))
+            .await
+            .is_err()
+    );
+}

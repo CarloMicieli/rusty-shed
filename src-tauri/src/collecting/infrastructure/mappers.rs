@@ -14,7 +14,7 @@ use crate::core::domain::MonetaryAmount;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::length::Length;
-use crate::dcc_inventory::domain::DecoderId;
+use crate::dcc_management::domain::DecoderId;
 use anyhow::anyhow;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;

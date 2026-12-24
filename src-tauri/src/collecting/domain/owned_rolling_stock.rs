@@ -1,6 +1,6 @@
 use crate::catalog::domain::railway_model::{DccInterface, RollingStockId};
 use crate::collecting::domain::OwnedRollingStockId;
-use crate::dcc_inventory::domain::{Decoder, DecoderId};
+use crate::dcc_management::domain::{Decoder, DecoderId};
 
 #[derive(Debug, Clone)]
 pub struct OwnedRollingStock {
@@ -68,7 +68,7 @@ mod tests {
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::collecting::domain::owned_rolling_stock_id::OwnedRollingStockId;
     use crate::core::domain::identifiers::Identifier;
-    use crate::dcc_inventory::domain::{Decoder, DecoderId, DecoderType, DigitalProtocol};
+    use crate::dcc_management::domain::{Decoder, DecoderId, DecoderType, DigitalProtocol};
     use uuid::Uuid;
 
     #[test]
