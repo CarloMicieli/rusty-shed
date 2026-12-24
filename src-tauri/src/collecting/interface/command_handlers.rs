@@ -10,8 +10,8 @@ use crate::collecting::application::{
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
-    BoxCondition, CollectionItemUpdate, CollectionStats, ModelCondition, PurchaseCondition,
-    UpdateCollectionItemInput,
+    BoxCondition, CollectionItemUpdate, CollectionStats, ModelCondition, PreOrderInfo,
+    PurchaseCondition, UpdateCollectionItemInput,
 };
 use crate::collecting::domain::{CollectionItemId, CollectionView};
 use crate::collecting::interface::command_args::{
@@ -421,6 +421,9 @@ pub async fn add_railway_model_to_collection_inner(
     let price = parse_price(&args.price_currency, args.price_amount)?;
     // A pre-order is converted when it is received, and an unknown price never
     let is_preorder = args.purchase_type.as_deref() == Some("PREORDER");
+    let preorder = is_preorder
+        .then(|| parse_preorder_amounts(&args))
+        .transpose()?;
     let to_convert = (!is_preorder && price.amount > 0).then_some(price.currency);
     let quote = state
         .pricing()
@@ -462,26 +465,15 @@ pub async fn add_railway_model_to_collection_inner(
     .await?;
 
     // If the user added a preorder, patch the purchase_info row with preorder details
-    if is_preorder {
-        let deposit_amount = args.deposit_amount.unwrap_or(0);
-        let deposit_currency = args
-            .deposit_currency
-            .as_deref()
-            .unwrap_or(args.price_currency.as_str());
-        let preorder_total_amount = args.preorder_total_amount.unwrap_or(args.price_amount);
-        let preorder_total_currency = args
-            .preorder_total_currency
-            .as_deref()
-            .unwrap_or(args.price_currency.as_str());
-
+    if let Some((deposit, total_price)) = preorder {
         unit_of_work
             .collections_repository()
             .convert_to_preorder(
                 &item_id,
-                deposit_amount,
-                deposit_currency,
-                preorder_total_amount,
-                preorder_total_currency,
+                deposit.amount,
+                deposit.currency.to_code(),
+                total_price.amount,
+                total_price.currency.to_code(),
                 args.expected_date,
             )
             .await?;
@@ -513,6 +505,26 @@ fn parse_price(price_currency: &str, price_amount: i64) -> Result<MonetaryAmount
     let currency = Currency::from_code(price_currency)
         .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?;
     Ok(MonetaryAmount::new(price_amount, currency))
+}
+
+/// The deposit and the total price of a new pre-order.
+fn parse_preorder_amounts(
+    args: &AddRailwayModelToCollectionArgs,
+) -> Result<(MonetaryAmount, MonetaryAmount), CommandError> {
+    let deposit = parse_price(
+        args.deposit_currency
+            .as_deref()
+            .unwrap_or(&args.price_currency),
+        args.deposit_amount.unwrap_or(0),
+    )?;
+    let total_price = parse_price(
+        args.preorder_total_currency
+            .as_deref()
+            .unwrap_or(&args.price_currency),
+        args.preorder_total_amount.unwrap_or(args.price_amount),
+    )?;
+    PreOrderInfo::validate_deposit(&deposit, &total_price)?;
+    Ok((deposit, total_price))
 }
 
 fn parse_optional_price(
@@ -647,6 +659,7 @@ mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::RollingStockInput;
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
+    use crate::collecting::domain::PurchaseInfo;
     use crate::core::domain::{Language, LocalizedText};
     use crate::prototypes::domain::classification::RollingStockCategory;
     use chrono::NaiveDate;
@@ -1356,6 +1369,88 @@ mod tests {
         assert_eq!(
             last_purchase(&pool).await,
             ("PURCHASED".to_string(), None, None)
+        );
+    }
+
+    fn preorder_args(deposit: i64, total: i64) -> AddRailwayModelToCollectionArgs {
+        AddRailwayModelToCollectionArgs {
+            purchase_type: Some("PREORDER".to_string()),
+            deposit_amount: Some(deposit),
+            preorder_total_amount: Some(total),
+            ..args_without_price()
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_refuse_a_deposit_higher_than_the_total(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let count = || async {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT (SELECT COUNT(*) FROM collection_items) \
+                 + (SELECT COUNT(*) FROM railway_models)",
+            )
+            .fetch_one(&pool)
+            .await
+            .expect("the tables should be queryable")
+        };
+        let before = count().await;
+
+        let result = add_railway_model_to_collection_inner(&state, preorder_args(400, 150)).await;
+
+        assert!(
+            matches!(result, Err(CommandError::BusinessRule { .. })),
+            "Expected BusinessRule, got: {result:?}"
+        );
+        assert_eq!(count().await, before);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_load_and_receive_a_stored_preorder_with_a_higher_deposit(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        add_railway_model_to_collection_inner(&state, preorder_args(150, 150))
+            .await
+            .expect("a deposit equal to the total is valid");
+        sqlx::query(
+            "UPDATE purchase_infos SET deposit_amount = 400 WHERE purchase_type = 'PREORDER'",
+        )
+        .execute(&pool)
+        .await
+        .expect("store a deposit higher than the total");
+
+        let collection = get_collection_inner(&state, Language::English)
+            .await
+            .expect("the collection should load");
+        let (item_id, preorder) = collection
+            .items
+            .iter()
+            .find_map(|item| match &item.purchase_info {
+                Some(PurchaseInfo::PreOrdered(preorder)) => Some((item.id.to_string(), preorder)),
+                _ => None,
+            })
+            .expect("the pre-order should be in the collection");
+        assert_eq!(
+            (preorder.deposit.amount, preorder.total_price.amount),
+            (400, 150)
+        );
+
+        receive_preorder_inner(
+            &state,
+            ReceivePreorderArgs {
+                item_id,
+                received_date: "2025-03-01".to_string(),
+            },
+        )
+        .await
+        .expect("the pre-order should be received");
+        assert_eq!(
+            last_purchase(&pool).await,
+            ("PURCHASED".to_string(), Some(150), Some("EUR".to_string()))
         );
     }
 

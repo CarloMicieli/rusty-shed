@@ -2723,6 +2723,36 @@ mod roundtrip {
         assert_eq!(count(&pool, "owned_rolling_stocks").await, 2);
     }
 
+    /// They could be saved before the deposit was limited to the total.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_a_preorder_with_a_deposit_higher_than_the_total(
+        pool: sqlx::SqlitePool,
+    ) {
+        let mut preorder = item("1", "a");
+        preorder["purchase"] = serde_json::json!({
+            "type": "preOrdered", "purchaseDate": "2026-01-10",
+            "depositAmount": { "amount": 40000, "currency": "EUR" },
+            "preorderTotal": { "amount": 15000, "currency": "EUR" }
+        });
+
+        let result = import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [model("a", "1", "LOCOMOTIVES", &["E 656"])],
+                "collectionItems": [preorder]
+            })),
+        )
+        .await;
+
+        assert_eq!(reasons(&result), []);
+        let amounts: (i64, i64) =
+            sqlx::query_as("SELECT deposit_amount, preorder_total_amount FROM purchase_infos")
+                .fetch_one(&pool)
+                .await
+                .expect("the pre-order should be imported");
+        assert_eq!(amounts, (40000, 15000));
+    }
+
     /// Texts, pre-orders and the budget come back as they were, and no language is made up.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_languages_preorders_and_budget_on_roundtrip(

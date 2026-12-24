@@ -1400,6 +1400,7 @@
   "add_model_purchase_type_standard": "Normaler Kauf",
   "add_model_purchase_type_preorder": "Vorbestellung",
   "add_model_deposit_amount": "Anzahlungsbetrag",
+  "add_model_deposit_above_total": "Die Anzahlung darf nicht höher als der Gesamtpreis sein.",
   "add_model_preorder_total": "Gesamtpreis der Vorbestellung",
   "add_model_expected_date": "Voraussichtliches Lieferdatum",
   "add_model_remaining_balance": "Restbetrag",

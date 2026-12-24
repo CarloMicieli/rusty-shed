@@ -70,6 +70,11 @@
 <button type="button" aria-label="prepare-valid-form" onclick={prepareValidForm}></button>
 <button
   type="button"
+  aria-label="clear-preorder-total"
+  onclick={() => (form.purchase.preorderTotalAmount = null)}
+></button>
+<button
+  type="button"
   aria-label="open-quick-add-manufacturer"
   onclick={() => onQuickAddManufacturer?.()}
 ></button>
