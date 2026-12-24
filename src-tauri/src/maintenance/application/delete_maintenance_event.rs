@@ -38,7 +38,7 @@ mod tests {
     use uuid::Uuid;
 
     #[tokio::test]
-    async fn it_calls_delete_event_with_correct_id() {
+    async fn it_should_delete_the_event_with_the_correct_id() {
         let mut mock = MockMaintenanceRepository::new();
         let event_uuid = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").unwrap();
         let event_id = MaintenanceEventId::from_uuid(&event_uuid);

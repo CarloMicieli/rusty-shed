@@ -1,9 +1,10 @@
+//! Tauri command handlers for the export feature.
+
 use crate::backup::application::execute_export;
 use crate::backup::application::preview_export;
 use crate::backup::domain::ExportPreview;
 use crate::backup::domain::{ExportEntitySelection, ExportResult};
 use crate::backup::infrastructure::{SqliteDatabaseExportAccess, file_picker};
-/// Tauri command handlers for the export feature.
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use tauri::{Manager, State};
@@ -138,6 +139,7 @@ pub async fn execute_export(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -145,7 +147,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_export_preview_inner_maps_sql_errors_to_unknown() {
+    async fn it_should_map_sql_errors_to_unknown() {
         let pool = SqlitePool::connect("sqlite::memory:")
             .await
             .expect("in-memory sqlite should connect");
@@ -163,7 +165,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn get_export_preview_inner_returns_counts_with_default_selection(pool: SqlitePool) {
+    async fn it_should_return_counts_for_the_default_selection(pool: SqlitePool) {
         let state = app_state(pool);
 
         let preview = get_export_preview_inner(&state)
@@ -176,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn open_export_file_dialog_inner_returns_selected_path() {
+    fn it_should_return_the_selected_path() {
         let result = open_export_file_dialog_inner("backup.zip".to_string(), None, |_, _| {
             Ok::<Option<std::path::PathBuf>, std::io::Error>(Some(std::path::PathBuf::from(
                 "/tmp/backup.zip",
@@ -188,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn open_export_file_dialog_inner_maps_dialog_error_to_unknown() {
+    fn it_should_map_a_dialog_error_to_unknown() {
         let result = open_export_file_dialog_inner("backup.zip".to_string(), None, |_, _| {
             Err::<Option<std::path::PathBuf>, std::io::Error>(std::io::Error::other(
                 "dialog backend failed",
@@ -202,7 +204,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn execute_export_inner_maps_invalid_destination_to_unknown(pool: SqlitePool) {
+    async fn it_should_map_an_invalid_destination_to_unknown(pool: SqlitePool) {
         let state = app_state(pool);
         let invalid_destination =
             "/definitely-not-existing-rusty-shed/export/backup.zip".to_string();

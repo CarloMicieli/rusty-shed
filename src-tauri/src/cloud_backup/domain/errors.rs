@@ -135,19 +135,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_token_expired_requires_reauth() {
+    fn it_should_require_reauth_on_token_expiry() {
         let error = CloudBackupError::TokenExpired;
         assert!(error.requires_reauth());
     }
 
     #[test]
-    fn test_network_error_is_retryable() {
+    fn it_should_retry_a_network_error() {
         let error = CloudBackupError::NetworkError("timeout".to_string());
         assert!(error.is_retryable());
     }
 
     #[test]
-    fn test_oauth_cancelled_not_retryable() {
+    fn it_should_not_retry_a_cancelled_oauth() {
         let error = CloudBackupError::OAuthCancelled;
         assert!(!error.is_retryable());
     }

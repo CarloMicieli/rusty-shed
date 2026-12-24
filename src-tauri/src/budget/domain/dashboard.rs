@@ -129,9 +129,10 @@ pub struct BudgetDashboardSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_quarter_from_month() {
+    fn it_should_get_the_quarter_from_a_month() {
         assert_eq!(BudgetQuarter::from_month(1), BudgetQuarter::Q1);
         assert_eq!(BudgetQuarter::from_month(3), BudgetQuarter::Q1);
         assert_eq!(BudgetQuarter::from_month(4), BudgetQuarter::Q2);
@@ -143,13 +144,13 @@ mod tests {
     }
 
     #[test]
-    fn test_quarter_from_month_falls_back_to_q1_for_invalid_values() {
+    fn it_should_fall_back_to_q1_for_an_invalid_month() {
         assert_eq!(BudgetQuarter::from_month(0), BudgetQuarter::Q1);
         assert_eq!(BudgetQuarter::from_month(13), BudgetQuarter::Q1);
     }
 
     #[test]
-    fn test_quarter_number_maps_all_variants() {
+    fn it_should_map_every_quarter_number_variant() {
         assert_eq!(BudgetQuarter::Q1.number(), 1);
         assert_eq!(BudgetQuarter::Q2.number(), 2);
         assert_eq!(BudgetQuarter::Q3.number(), 3);
@@ -157,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn test_spending_level_from_percentage() {
+    fn it_should_derive_the_spending_level_from_a_percentage() {
         assert_eq!(SpendingLevel::from_percentage(0.0), SpendingLevel::None);
         assert_eq!(SpendingLevel::from_percentage(20.0), SpendingLevel::Low);
         assert_eq!(SpendingLevel::from_percentage(50.0), SpendingLevel::Medium);
@@ -165,7 +166,7 @@ mod tests {
     }
 
     #[test]
-    fn test_spending_level_from_percentage_boundaries() {
+    fn it_should_derive_the_spending_level_at_the_boundaries() {
         assert_eq!(SpendingLevel::from_percentage(33.0), SpendingLevel::Low);
         assert_eq!(SpendingLevel::from_percentage(33.1), SpendingLevel::Medium);
         assert_eq!(SpendingLevel::from_percentage(66.0), SpendingLevel::Medium);

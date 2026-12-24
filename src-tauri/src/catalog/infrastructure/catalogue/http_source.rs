@@ -87,6 +87,7 @@ fn unreachable(error: reqwest::Error) -> CatalogueLookupError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::thread::JoinHandle;
@@ -138,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn model_url_appends_encoded_segments() {
+    fn it_should_append_encoded_segments_to_the_model_url() {
         let product_code = ProductCode::try_from("a/b?c#d %").expect("product code");
         for base in ["https://example.com/models", "https://example.com/models/"] {
             let url = HttpCatalogueSource::new(base)
@@ -153,7 +154,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fetches_a_model() {
+    async fn it_should_fetch_a_model() {
         let (base_url, server) = serve("200 OK", MODEL.to_string());
 
         let model = fetch(&base_url).await.expect("model should be found");
@@ -167,14 +168,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn missing_model_is_not_found() {
+    async fn it_should_report_a_missing_model_as_not_found() {
         let (base_url, _server) = serve("404 Not Found", "<html></html>".to_string());
 
         assert_eq!(fetch(&base_url).await, Err(CatalogueLookupError::NotFound));
     }
 
     #[tokio::test]
-    async fn server_failure_is_unreachable() {
+    async fn it_should_report_a_server_failure_as_unreachable() {
         let (base_url, _server) = serve("500 Internal Server Error", String::new());
 
         assert!(matches!(
@@ -184,7 +185,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn refused_connection_is_unreachable() {
+    async fn it_should_report_a_refused_connection_as_unreachable() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let base_url = format!("http://{}", listener.local_addr().expect("address"));
         drop(listener);
@@ -196,7 +197,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn malformed_and_oversized_responses_are_invalid() {
+    async fn it_should_report_malformed_and_oversized_responses_as_invalid() {
         for body in ["{ nope".to_string(), " ".repeat(MAX_RESPONSE_BYTES + 1)] {
             let (base_url, _server) = serve("200 OK", body);
 

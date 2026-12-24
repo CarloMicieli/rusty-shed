@@ -251,7 +251,7 @@ mod tests {
     #[case("III/IV", EpochKind::Range { start: BaseEpoch::III, end: BaseEpoch::IV })]
     #[case("IV/V", EpochKind::Range { start: BaseEpoch::IV, end: BaseEpoch::V })]
     #[case("V/VI", EpochKind::Range { start: BaseEpoch::V, end: BaseEpoch::VI })]
-    fn parse_valid(#[case] s: &str, #[case] expected: EpochKind) {
+    fn it_should_parse_a_valid_epoch(#[case] s: &str, #[case] expected: EpochKind) {
         let parsed = EpochKind::try_from(s).expect("should parse");
         assert_eq!(parsed, expected);
         // ensure symmetry between parsing and display

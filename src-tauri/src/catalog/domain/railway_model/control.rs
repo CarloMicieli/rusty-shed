@@ -69,7 +69,10 @@ mod tests {
     #[case(Control::DccSound, true)]
     #[case(Control::DccReady, false)]
     #[case(Control::NoDcc, false)]
-    fn has_decoder_cases(#[case] input: Control, #[case] expected: bool) {
+    fn it_should_tell_which_controls_have_a_decoder(
+        #[case] input: Control,
+        #[case] expected: bool,
+    ) {
         assert_eq!(expected, input.has_decoder());
     }
 
@@ -80,7 +83,10 @@ mod tests {
     #[case("NO_DCC", Ok(Control::NoDcc))]
     // verify ascii case-insensitive parsing
     #[case("dcc_sound", Ok(Control::DccSound))]
-    fn parse_control(#[case] input: &str, #[case] expected: Result<Control, ParseError>) {
+    fn it_should_parse_a_control(
+        #[case] input: &str,
+        #[case] expected: Result<Control, ParseError>,
+    ) {
         let result = input.parse::<Control>();
         assert_eq!(expected, result);
     }
@@ -90,7 +96,7 @@ mod tests {
     #[case(Control::DccFitted, "DCC_FITTED")]
     #[case(Control::DccSound, "DCC_SOUND")]
     #[case(Control::NoDcc, "NO_DCC")]
-    fn display_control(#[case] input: Control, #[case] expected: &str) {
+    fn it_should_display_a_control(#[case] input: Control, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
     }
 }
@@ -128,13 +134,13 @@ mod validator_tests {
     #[rstest]
     #[case("DCC_FITTED")]
     #[case("DCC_SOUND")]
-    fn validate_control_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_control(#[case] s: &str) {
         assert!(validate_control(s, &()).is_ok());
         assert!(validate_control(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_control_rejects_invalid() {
+    fn it_should_reject_an_invalid_control() {
         let err = validate_control("ZZZ", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_control"));
     }

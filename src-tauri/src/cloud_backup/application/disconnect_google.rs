@@ -19,7 +19,7 @@ pub async fn disconnect_google<P: GoogleOAuthPort>(oauth_port: Arc<P>) -> Result
 mod tests {
     // Tests would require mocking OAuth port
     #[test]
-    fn test_disconnect_placeholder() {
+    fn it_should_disconnect_google_placeholder() {
         // Placeholder for future integration tests
     }
 }

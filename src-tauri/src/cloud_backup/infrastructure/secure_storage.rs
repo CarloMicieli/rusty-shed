@@ -214,6 +214,7 @@ impl SecureStorage for StrongholdStorage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     #[cfg(not(target_os = "android"))]
     use std::cell::RefCell;
 
@@ -241,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn test_token_expiry() {
+    fn it_should_detect_token_expiry() {
         let future_time = chrono::Utc::now().timestamp() + 3600;
         let tokens = OAuthTokens::new(
             "access".to_string(),
@@ -258,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn test_token_access() {
+    fn it_should_give_access_to_the_token() {
         let tokens = OAuthTokens::new(
             "my_access_token".to_string(),
             Some("my_refresh_token".to_string()),
@@ -272,7 +273,7 @@ mod tests {
 
     #[cfg(not(target_os = "android"))]
     #[test]
-    fn test_decode_stored_tokens_success() {
+    fn it_should_decode_stored_tokens() {
         let json = r#"{"access_token":"abc","refresh_token":"ref","expires_at":123,"token_type":"Bearer"}"#;
         let parsed = KeyringStorage::decode_stored_tokens(json).expect("decode should succeed");
 
@@ -284,7 +285,7 @@ mod tests {
 
     #[cfg(not(target_os = "android"))]
     #[test]
-    fn test_decode_stored_tokens_invalid_json() {
+    fn it_should_fail_to_decode_invalid_json() {
         let err = KeyringStorage::decode_stored_tokens("not-json").expect_err("should fail");
 
         match err {
@@ -297,7 +298,7 @@ mod tests {
 
     #[cfg(not(target_os = "android"))]
     #[test]
-    fn test_read_tokens_from_entry_success() {
+    fn it_should_read_tokens_from_an_entry() {
         let tokens_json = serde_json::to_string(&OAuthTokens::new(
             "abc".to_string(),
             Some("ref".to_string()),
@@ -321,7 +322,7 @@ mod tests {
 
     #[cfg(not(target_os = "android"))]
     #[test]
-    fn test_delete_tokens_from_entry_ignores_missing_entry() {
+    fn it_should_ignore_a_missing_entry_when_deleting_tokens() {
         let entry = FakeEntry {
             get_password_result: RefCell::new(Some(Err(keyring::Error::NoEntry))),
             delete_result: RefCell::new(Some(Err(keyring::Error::NoEntry))),

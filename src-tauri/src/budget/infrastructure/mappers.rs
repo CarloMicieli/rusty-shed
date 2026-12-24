@@ -87,9 +87,10 @@ pub fn row_to_extra_budget(row: ExtraBudgetRow) -> Result<ExtraBudgetEntry, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_row_to_budget_config() {
+    fn it_should_convert_a_row_to_a_budget_config() {
         let row = BudgetConfigRow {
             id: 1,
             mode: "YEARLY".to_string(),
@@ -108,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn test_row_to_budget_config_falls_back_when_updated_at_is_invalid() {
+    fn it_should_fall_back_when_updated_at_is_invalid() {
         let row = BudgetConfigRow {
             id: 1,
             mode: "MONTHLY".to_string(),
@@ -125,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn test_row_to_extra_budget_fails_on_invalid_currency() {
+    fn it_should_fail_on_an_invalid_currency_in_an_extra_budget_row() {
         let row = ExtraBudgetRow {
             id: "trn:extra-budget:11111111-1111-1111-1111-111111111111".to_string(),
             year: 2026,
@@ -143,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn test_row_to_extra_budget_fails_on_invalid_month() {
+    fn it_should_fail_on_an_invalid_month_in_an_extra_budget_row() {
         let row = ExtraBudgetRow {
             id: "trn:extra-budget:11111111-1111-1111-1111-111111111111".to_string(),
             year: 2026,

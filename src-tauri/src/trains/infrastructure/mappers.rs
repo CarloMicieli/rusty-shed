@@ -121,42 +121,42 @@ mod tests {
     use super::is_traction_slot;
 
     #[test]
-    fn coach_only_does_not_count_as_traction() {
+    fn it_should_not_count_a_coach_as_traction() {
         assert!(!is_traction_slot(false, false, 0));
     }
 
     #[test]
-    fn locomotive_counts_as_traction_by_default() {
+    fn it_should_count_a_locomotive_as_traction_by_default() {
         assert!(is_traction_slot(true, false, 0));
     }
 
     #[test]
-    fn power_car_counts_as_traction_by_default() {
+    fn it_should_count_a_power_car_as_traction_by_default() {
         assert!(is_traction_slot(true, false, 0));
     }
 
     #[test]
-    fn dummy_motorized_unit_is_excluded_by_default() {
+    fn it_should_exclude_a_dummy_motorized_unit_by_default() {
         assert!(!is_traction_slot(true, true, 0));
     }
 
     #[test]
-    fn override_can_force_include_a_non_motorized_unit() {
+    fn it_should_force_include_a_non_motorized_unit_by_override() {
         assert!(is_traction_slot(false, false, 1));
     }
 
     #[test]
-    fn override_can_force_exclude_a_locomotive() {
+    fn it_should_force_exclude_a_locomotive_by_override() {
         assert!(!is_traction_slot(true, false, -1));
     }
 
     #[test]
-    fn override_can_force_exclude_a_dummy_unit() {
+    fn it_should_force_exclude_a_dummy_unit_by_override() {
         assert!(!is_traction_slot(true, true, -1));
     }
 
     #[test]
-    fn empty_like_slot_configuration_stays_without_traction() {
+    fn it_should_have_no_traction_with_an_empty_slot_configuration() {
         assert!(!is_traction_slot(false, false, 0));
     }
 }

@@ -100,13 +100,13 @@ mod tests {
         #[rstest]
         #[case("YES")]
         #[case("NO")]
-        fn validate_feature_flag_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_feature_flag(#[case] s: &str) {
             assert!(validate_feature_flag(s, &()).is_ok());
             assert!(validate_feature_flag(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_feature_flag_rejects_invalid() {
+        fn it_should_reject_an_invalid_feature_flag() {
             let err = validate_feature_flag("BAD", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_feature_flag"));
         }

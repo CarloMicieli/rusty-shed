@@ -504,6 +504,7 @@ mod tests {
     };
     use crate::budget::domain::repository::MockBudgetRepository;
     use crate::core::domain::calendar::Year;
+    use pretty_assertions::assert_eq;
 
     /// Helper: a mock that returns empty spending and empty extra budget.
     fn mock_empty_spending() -> MockBudgetRepository {
@@ -710,7 +711,7 @@ mod tests {
     }
 
     #[test]
-    fn accessories_and_decoders_are_part_of_the_chart_and_the_heatmap() {
+    fn it_should_include_accessories_and_decoders_in_chart_and_heatmap() {
         let spending = [
             (2026, 1, Spending::new(100, 40, 0)),
             (2026, 3, Spending::new(0, 35, 25)),
@@ -726,7 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn yearly_spending_covers_the_five_years_before_the_current_one() {
+    fn it_should_cover_the_five_years_before_the_current_one() {
         let spending = [
             (2020, 12, Spending::new(999, 0, 0)),
             (2021, 1, Spending::new(100, 0, 0)),
@@ -1032,7 +1033,7 @@ mod tests {
         use pretty_assertions::assert_eq;
 
         #[tokio::test]
-        async fn test_get_dashboard_calculates_correct_remaining_values() {
+        async fn it_should_calculate_the_remaining_values() {
             let mut mock_repo = MockBudgetRepository::new();
             mock_repo
                 .expect_get_multi_year_monthly_spending()
@@ -1082,7 +1083,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn test_fails_when_current_month_missing() {
+        async fn it_should_fail_when_the_current_month_is_missing() {
             let mut mock_repo = MockBudgetRepository::new();
             mock_repo
                 .expect_get_multi_year_monthly_spending()
@@ -1120,7 +1121,7 @@ mod tests {
         use pretty_assertions::assert_eq;
 
         #[test]
-        fn test_quarterly_mapping_and_relative_spending() {
+        fn it_should_map_quarters_and_relative_spending() {
             let start_year = 2024;
             let current_year = 2025;
 
@@ -1157,7 +1158,7 @@ mod tests {
         }
 
         #[test]
-        fn test_ignores_out_of_range_years() {
+        fn it_should_ignore_out_of_range_years() {
             let start_year = 2025;
             let current_year = 2025;
 
@@ -1176,7 +1177,7 @@ mod tests {
         }
 
         #[test]
-        fn test_handles_zero_spending_gracefully() {
+        fn it_should_handle_zero_spending() {
             let start_year = 2026;
             let current_year = 2026;
             let spending = vec![];
@@ -1191,7 +1192,7 @@ mod tests {
         }
 
         #[test]
-        fn test_aggregates_months_into_quarters() {
+        fn it_should_aggregate_months_into_quarters() {
             let start_year = 2026;
             let current_year = 2026;
             let spending = vec![
@@ -1232,7 +1233,7 @@ mod tests {
         }
 
         #[test]
-        fn test_uses_records_when_provided() {
+        fn it_should_use_records_when_provided() {
             let currency = Currency::USD;
             let current_year = 2026;
 
@@ -1262,7 +1263,7 @@ mod tests {
         }
 
         #[test]
-        fn test_falls_back_to_all_spending() {
+        fn it_should_fall_back_to_all_spending() {
             let currency = Currency::USD;
             let current_year = 2026;
 
@@ -1285,7 +1286,7 @@ mod tests {
         }
 
         #[test]
-        fn test_month_index_safety() {
+        fn it_should_index_months_safely() {
             let currency = Currency::USD;
             let current_year = 2026;
 
@@ -1306,7 +1307,7 @@ mod tests {
         }
 
         #[test]
-        fn test_empty_data_returns_twelve_zeros() {
+        fn it_should_return_twelve_zeros_for_empty_data() {
             let result = build_monthly_spending_points(Currency::USD, 2026, &[], None);
 
             assert_eq!(result.len(), 12);

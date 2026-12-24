@@ -35,13 +35,14 @@ mod tests {
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::railway_model::MockRailwayModelRepository;
     use crate::core::domain::{Language, LocalizedText};
+    use pretty_assertions::assert_eq;
 
     fn model_id() -> RailwayModelId {
         RailwayModelId::try_from("trn:railway-model:acme:1234").unwrap()
     }
 
     #[tokio::test]
-    async fn it_returns_translations_when_found() {
+    async fn it_should_return_translations_when_found() {
         let id = model_id();
         let translations = RailwayModelTranslations {
             railway_model_id: id.clone(),
@@ -65,7 +66,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_none_when_model_not_found() {
+    async fn it_should_return_none_when_the_model_is_not_found() {
         let id = model_id();
 
         let mut mock = MockRailwayModelRepository::new();

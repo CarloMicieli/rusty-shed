@@ -97,7 +97,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn updates_specifications_successfully() {
+    async fn it_should_update_the_specifications() {
         let model_id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",

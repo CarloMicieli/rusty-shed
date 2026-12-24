@@ -2543,6 +2543,7 @@ mod tests {
         CollectionItemRecord, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
         PurchaseRecord, RailwayCompanyRecord, RailwayModelRecord,
     };
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn empty_duplicates() -> AllDuplicates {
@@ -2596,7 +2597,7 @@ mod tests {
     }
 
     #[test]
-    fn synthesize_rolling_stock_id_includes_optional_road_number() {
+    fn it_should_include_the_optional_road_number_in_a_rolling_stock_id() {
         let with_road = synthesize_rolling_stock_id("m1", "p1", Some("r1"), 3);
         let without_road = synthesize_rolling_stock_id("m1", "p1", None, 3);
 
@@ -2605,7 +2606,7 @@ mod tests {
     }
 
     #[test]
-    fn build_new_id_sets_maps_every_duplicate_bucket() {
+    fn it_should_map_every_duplicate_bucket_to_new_ids() {
         let mut duplicates = empty_duplicates();
         duplicates.manufacturer_dupes.new_ids = vec!["m1".to_string()];
         duplicates.railway_model_dupes.new_ids = vec!["rm1".to_string()];
@@ -2639,7 +2640,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_empty_payload_creates_default_collection(pool: SqlitePool) {
+    async fn it_should_create_a_default_collection_for_an_empty_payload(pool: SqlitePool) {
         let repo = app_repo(pool.clone());
         let data = DataContainerDto::default();
         let duplicates = empty_duplicates();
@@ -2672,7 +2673,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_skips_digital_roster_without_owned_stock(pool: SqlitePool) {
+    async fn it_should_skip_the_digital_roster_without_owned_stock(pool: SqlitePool) {
         let repo = app_repo(pool);
         let mut data = DataContainerDto::default();
         data.digital_rolling_stocks
@@ -2706,7 +2707,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_skips_owned_rolling_stock_when_collection_item_missing(pool: SqlitePool) {
+    async fn it_should_skip_owned_rolling_stock_without_its_collection_item(pool: SqlitePool) {
         let repo = app_repo(pool.clone());
         let mut data = DataContainerDto::default();
         data.owned_rolling_stocks
@@ -2745,7 +2746,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_creates_minimal_ors_for_maintenance_card_when_missing(pool: SqlitePool) {
+    async fn it_should_create_a_minimal_owned_rolling_stock_for_a_maintenance_card(
+        pool: SqlitePool,
+    ) {
         seed_minimal_catalog(&pool).await;
         sqlx::query("INSERT INTO collections (id, name) VALUES (?, ?)")
             .bind(DEFAULT_COLLECTION_ID)
@@ -2808,7 +2811,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_recomputes_collection_summary_from_imported_rows(pool: SqlitePool) {
+    async fn it_should_recompute_the_collection_summary_from_imported_rows(pool: SqlitePool) {
         let repo = app_repo(pool.clone());
         let mut data = DataContainerDto::default();
 
@@ -2917,7 +2920,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_inserts_rolling_stocks_for_confirmed_duplicate_model_ids(pool: SqlitePool) {
+    async fn it_should_insert_rolling_stocks_for_confirmed_duplicate_model_ids(pool: SqlitePool) {
         seed_minimal_catalog(&pool).await;
 
         let repo = app_repo(pool.clone());
@@ -2969,7 +2972,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_rolling_stock_added_to_an_existing_model_is_found_by_the_search(pool: SqlitePool) {
+    async fn it_should_find_by_search_a_rolling_stock_added_to_an_existing_model(pool: SqlitePool) {
         const MODEL_ID: &str = "trn:railway-model:test:001";
         const MATCHES: &str = "SELECT DISTINCT railway_model_id FROM railway_model_search_idx \
              WHERE railway_model_search_idx MATCH ?";
@@ -3028,7 +3031,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_inserts_track_inventory_and_wishlist_rows(pool: SqlitePool) {
+    async fn it_should_insert_track_inventory_and_wishlist_rows(pool: SqlitePool) {
         seed_minimal_catalog(&pool).await;
 
         let repo = app_repo(pool.clone());
@@ -3167,7 +3170,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn persist_inserts_all_major_sections_in_one_transaction(pool: SqlitePool) {
+    async fn it_should_insert_all_major_sections_in_one_transaction(pool: SqlitePool) {
         let repo = app_repo(pool.clone());
         let mut data = DataContainerDto::default();
 

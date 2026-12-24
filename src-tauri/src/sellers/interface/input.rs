@@ -161,12 +161,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_seller_valid_passes() {
+    fn it_should_accept_a_valid_seller() {
         assert!(valid_create().validate().is_ok());
     }
 
     #[test]
-    fn create_seller_empty_name_fails() {
+    fn it_should_reject_an_empty_seller_name() {
         let payload = CreateSellerPayload {
             name: String::new(),
             ..valid_create()
@@ -180,7 +180,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_seller_name_too_long_fails() {
+    fn it_should_reject_a_too_long_seller_name() {
         let payload = CreateSellerPayload {
             name: "x".repeat(201),
             ..valid_create()
@@ -194,7 +194,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_seller_country_code_wrong_length_fails() {
+    fn it_should_reject_a_country_code_of_the_wrong_length() {
         let payload = CreateSellerPayload {
             country_code: Some("DEU".to_string()),
             ..valid_create()
@@ -208,7 +208,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_seller_phone_too_long_fails() {
+    fn it_should_reject_a_too_long_phone() {
         let payload = CreateSellerPayload {
             phone: Some("1".repeat(31)),
             ..valid_create()
@@ -227,6 +227,7 @@ mod update_seller_payload_conversion_tests {
     use super::*;
     use crate::core::infrastructure::error::CommandError;
     use crate::sellers::domain::seller_type::SellerType;
+    use pretty_assertions::assert_eq;
 
     fn valid_update() -> UpdateSellerPayload {
         UpdateSellerPayload {
@@ -247,7 +248,7 @@ mod update_seller_payload_conversion_tests {
     }
 
     #[test]
-    fn update_payload_try_from_success_with_created_at_none() {
+    fn it_should_convert_an_update_payload_without_created_at() {
         let payload = valid_update();
 
         let converted = UpdateSellerInput::try_from(payload).expect("conversion should succeed");
@@ -271,7 +272,7 @@ mod update_seller_payload_conversion_tests {
     }
 
     #[test]
-    fn update_payload_try_from_success_with_valid_rfc3339_created_at() {
+    fn it_should_convert_an_update_payload_with_an_rfc3339_created_at() {
         let mut payload = valid_update();
         payload.created_at = Some("2024-05-28T14:30:00+00:00".to_string());
 
@@ -284,7 +285,7 @@ mod update_seller_payload_conversion_tests {
     }
 
     #[test]
-    fn update_payload_try_from_fails_on_invalid_id() {
+    fn it_should_fail_to_convert_an_invalid_id() {
         let mut payload = valid_update();
         payload.id = String::new();
 
@@ -299,7 +300,7 @@ mod update_seller_payload_conversion_tests {
     }
 
     #[test]
-    fn update_payload_try_from_fails_on_invalid_created_at() {
+    fn it_should_fail_to_convert_an_invalid_created_at() {
         let mut payload = valid_update();
         payload.created_at = Some("invalid-datetime".to_string());
 

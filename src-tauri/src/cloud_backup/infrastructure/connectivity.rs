@@ -73,7 +73,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn test_check_connectivity() {
+    async fn it_should_check_connectivity() {
         let status = check_connectivity().await.unwrap();
         // We can't assert the value since it depends on actual network
         // but we can verify the structure is correct
@@ -81,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn test_has_connectivity_changed() {
+    fn it_should_detect_a_connectivity_change() {
         assert!(has_connectivity_changed(None, true));
         assert!(has_connectivity_changed(Some(false), true));
         assert!(!has_connectivity_changed(Some(true), true));

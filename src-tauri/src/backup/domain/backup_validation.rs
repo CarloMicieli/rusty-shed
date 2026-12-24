@@ -92,25 +92,25 @@ mod tests {
     use tokio::fs;
 
     #[test]
-    fn validate_confirmation_with_restore_succeeds() {
+    fn it_should_accept_a_restore_confirmation() {
         assert!(validate_confirmation("RESTORE").is_ok());
     }
 
     #[test]
-    fn validate_confirmation_with_wrong_string_fails() {
+    fn it_should_reject_a_wrong_confirmation_string() {
         let err = validate_confirmation("restore").unwrap_err();
         assert!(matches!(err, DatabaseBackupError::ConfirmationFailed(_)));
     }
 
     #[test]
-    fn validate_export_destination_with_nonexistent_parent_fails() {
+    fn it_should_reject_an_export_destination_with_a_nonexistent_parent() {
         let path = Path::new("/nonexistent_directory_abc123/output.sqlite");
         let err = validate_export_destination(path).unwrap_err();
         assert!(matches!(err, DatabaseBackupError::InvalidPath(_)));
     }
 
     #[tokio::test]
-    async fn validate_sqlite_file_with_missing_path_fails() {
+    async fn it_should_reject_a_missing_sqlite_file() {
         let dir = tempdir().expect("tempdir");
         let missing = dir.path().join("missing.sqlite");
 
@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn validate_sqlite_file_with_directory_path_fails() {
+    async fn it_should_reject_a_directory_as_sqlite_file() {
         let dir = tempdir().expect("tempdir");
 
         let err = validate_sqlite_file(dir.path())
@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn validate_sqlite_file_with_short_file_fails() {
+    async fn it_should_reject_a_too_short_sqlite_file() {
         let dir = tempdir().expect("tempdir");
         let file_path = dir.path().join("short.sqlite");
         fs::write(&file_path, b"SQLite").await.expect("write file");
@@ -146,7 +146,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn validate_sqlite_file_with_wrong_magic_fails() {
+    async fn it_should_reject_a_sqlite_file_with_wrong_magic() {
         let dir = tempdir().expect("tempdir");
         let file_path = dir.path().join("invalid.sqlite");
 
@@ -162,7 +162,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn validate_sqlite_file_with_valid_magic_succeeds() {
+    async fn it_should_accept_a_sqlite_file_with_valid_magic() {
         let dir = tempdir().expect("tempdir");
         let file_path = dir.path().join("valid.sqlite");
 

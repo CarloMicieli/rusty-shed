@@ -75,14 +75,14 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
 
     #[test]
-    fn returns_value_when_result_is_ok() {
+    fn it_should_return_the_value_of_an_ok_result() {
         let result = Ok::<_, sqlx::Error>(42).with_domain_context("read ok");
 
         assert!(matches!(result, Ok(42)));
     }
 
     #[test]
-    fn maps_sqlx_error_to_infrastructure_error() {
+    fn it_should_map_a_sqlx_error_to_an_infrastructure_error() {
         let result = Err::<(), _>(sqlx::Error::RowNotFound).with_domain_context("load row");
 
         assert!(
@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_io_error_to_infrastructure_error() {
+    fn it_should_map_an_io_error_to_an_infrastructure_error() {
         let result = Err::<(), _>(std::io::Error::other("disk unavailable"))
             .with_domain_context("read file");
 
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_json_error_to_infrastructure_error() {
+    fn it_should_map_a_json_error_to_an_infrastructure_error() {
         let result =
             serde_json::from_str::<serde_json::Value>("{").with_domain_context("parse payload");
 
@@ -113,7 +113,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_anyhow_error_to_infrastructure_error() {
+    fn it_should_map_an_anyhow_error_to_an_infrastructure_error() {
         let result = Err::<(), _>(anyhow::anyhow!("boom")).with_domain_context("generic failure");
 
         assert!(

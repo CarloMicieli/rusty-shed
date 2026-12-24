@@ -155,9 +155,10 @@ impl UserSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_default_values() {
+    fn it_should_have_default_values() {
         let settings = UserSettings::default();
         assert_eq!(settings.currency, "EUR");
         assert_eq!(settings.language, Language::English);
@@ -170,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_saved_before_the_catalogue_use_the_default_url() {
+    fn it_should_use_the_default_url_for_settings_saved_before_the_catalogue() {
         let settings: UserSettings =
             serde_json::from_str(r#"{"currency": "USD", "has_completed_onboarding": true}"#)
                 .expect("older settings should load");
@@ -180,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn catalogue_base_url_is_normalized() {
+    fn it_should_normalize_the_catalogue_base_url() {
         for (input, expected) in [
             (DEFAULT_CATALOGUE_BASE_URL, DEFAULT_CATALOGUE_BASE_URL),
             (
@@ -197,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn catalogue_base_url_rejects_unusable_urls() {
+    fn it_should_reject_unusable_catalogue_base_urls() {
         for input in [
             "",
             "example.com/models",
@@ -216,42 +217,42 @@ mod tests {
     }
 
     #[test]
-    fn test_currency_validation_empty() {
+    fn it_should_reject_an_empty_currency() {
         let result = UserSettings::validate_currency("");
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("must not be empty"));
     }
 
     #[test]
-    fn test_currency_validation_too_long() {
+    fn it_should_reject_a_too_long_currency() {
         let result = UserSettings::validate_currency("12345678901"); // 11 chars
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("at most 10 characters"));
     }
 
     #[test]
-    fn test_currency_validation_valid() {
+    fn it_should_accept_a_valid_currency() {
         assert!(UserSettings::validate_currency("EUR").is_ok());
         assert!(UserSettings::validate_currency("USD").is_ok());
         assert!(UserSettings::validate_currency("1234567890").is_ok()); // Exactly 10
     }
 
     #[test]
-    fn test_favourite_scale_validation_valid() {
+    fn it_should_accept_a_valid_favourite_scale() {
         assert!(UserSettings::validate_favourite_scale("").is_ok()); // Empty allowed
         assert!(UserSettings::validate_favourite_scale("HO").is_ok());
         assert!(UserSettings::validate_favourite_scale("12345678901234567890").is_ok()); // 20 chars
     }
 
     #[test]
-    fn test_favourite_scale_validation_too_long() {
+    fn it_should_reject_a_too_long_favourite_scale() {
         let result = UserSettings::validate_favourite_scale("123456789012345678901"); // 21 chars
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("at most 20 characters"));
     }
 
     #[test]
-    fn test_validate_all_fields() {
+    fn it_should_validate_all_fields() {
         let mut settings = UserSettings::default();
         assert!(settings.validate().is_ok());
 

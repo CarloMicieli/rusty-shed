@@ -135,7 +135,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn renaming_a_livery_reaches_the_models_in_every_language(pool: SqlitePool) {
+    async fn it_should_reach_the_models_in_every_language_on_livery_rename(pool: SqlitePool) {
         let state = AppState::for_test(pool);
         let names = LocalizedText {
             it: Some("Verde vagone".to_string()),
@@ -164,7 +164,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn liveries_in_use_or_seeded_cannot_be_deleted(pool: SqlitePool) {
+    async fn it_should_not_delete_liveries_in_use_or_seeded(pool: SqlitePool) {
         let used = id("trn:livery:fs-grigio-nebbia-blu-orientale");
         let state = AppState::for_test(pool.clone());
         let created = create_livery_inner(

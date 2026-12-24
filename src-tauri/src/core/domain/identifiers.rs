@@ -224,25 +224,25 @@ mod tests {
     impl_identifier_traits!(TestId);
 
     #[test]
-    fn test_new_from_parts_single_part() {
+    fn it_should_build_an_id_from_a_single_part() {
         let id = TestId::new_from_parts(&["hello"]);
         assert_eq!(id.as_ref(), "trn:test:hello");
     }
 
     #[test]
-    fn test_new_from_parts_multiple_parts() {
+    fn it_should_build_an_id_from_multiple_parts() {
         let id = TestId::new_from_parts(&["hello", "world"]);
         assert_eq!(id.as_ref(), "trn:test:hello:world");
     }
 
     #[test]
-    fn test_new_from_parts_slugifies() {
+    fn it_should_slugify_the_parts() {
         let id = TestId::new_from_parts(&["Hello World", "Test 123"]);
         assert_eq!(id.as_ref(), "trn:test:hello-world:test-123");
     }
 
     #[test]
-    fn test_new_from_parts_with_special_chars() {
+    fn it_should_handle_special_chars_in_parts() {
         let id = TestId::new_from_parts(&["ACME Corp!", "Model #456"]);
         assert_eq!(id.as_ref(), "trn:test:acme-corp:model-456");
     }
@@ -250,80 +250,80 @@ mod tests {
     // --- slugify_entity_name ---
 
     #[test]
-    fn test_slugify_entity_name_abbreviation() {
+    fn it_should_slugify_an_abbreviation() {
         // Periods are stripped, result is slugified
         assert_eq!(slugify_entity_name("A.C.M.E."), "acme");
     }
 
     #[test]
-    fn test_slugify_entity_name_trims_whitespace() {
+    fn it_should_trim_whitespace_when_slugifying() {
         assert_eq!(slugify_entity_name("  A.C.M.E.  "), "acme");
     }
 
     #[test]
-    fn test_slugify_entity_name_plain_words() {
+    fn it_should_slugify_plain_words() {
         // No periods: behaves exactly like slug::slugify
         assert_eq!(slugify_entity_name("Deutsche Bahn"), "deutsche-bahn");
     }
 
     #[test]
-    fn test_slugify_entity_name_mixed() {
+    fn it_should_slugify_mixed_names() {
         // Abbreviation with a trailing word
         assert_eq!(slugify_entity_name("A.C.M.E. Ltd."), "acme-ltd");
     }
 
     #[test]
-    fn test_slugify_entity_name_empty() {
+    fn it_should_slugify_an_empty_name() {
         assert_eq!(slugify_entity_name(""), "");
     }
 
     #[test]
-    fn test_new_from_parts_abbreviation_end_to_end() {
+    fn it_should_build_an_id_from_an_abbreviation() {
         // Verify the trait method uses slugify_entity_name
         let id = TestId::new_from_parts(&["A.C.M.E."]);
         assert_eq!(id.as_ref(), "trn:test:acme");
     }
 
     #[test]
-    fn test_is_valid_accepts_correct_format() {
+    fn it_should_accept_the_correct_format() {
         assert!(TestId::is_valid("trn:test:foo"));
         assert!(TestId::is_valid("trn:test:foo:bar"));
         assert!(TestId::is_valid("trn:test:a-b-c"));
     }
 
     #[test]
-    fn test_is_valid_rejects_wrong_prefix() {
+    fn it_should_reject_a_wrong_prefix() {
         assert!(!TestId::is_valid("trn:other:foo"));
         assert!(!TestId::is_valid("invalid:test:foo"));
     }
 
     #[test]
-    fn test_is_valid_rejects_empty() {
+    fn it_should_reject_an_empty_id() {
         assert!(!TestId::is_valid(""));
     }
 
     #[test]
-    fn test_is_valid_rejects_prefix_only() {
+    fn it_should_reject_a_prefix_only_id() {
         assert!(!TestId::is_valid("trn:test"));
         assert!(!TestId::is_valid("trn:test:"));
     }
 
     #[test]
-    fn test_try_from_str_success() {
+    fn it_should_convert_from_a_str() {
         let result = TestId::try_from("trn:test:valid");
         assert!(result.is_ok());
         assert_eq!(result.unwrap().as_ref(), "trn:test:valid");
     }
 
     #[test]
-    fn test_try_from_string_success() {
+    fn it_should_convert_from_a_string() {
         let result = TestId::try_from("trn:test:valid".to_string());
         assert!(result.is_ok());
         assert_eq!(result.unwrap().as_ref(), "trn:test:valid");
     }
 
     #[test]
-    fn test_try_from_string_ref_success() {
+    fn it_should_convert_from_a_string_ref() {
         let s = "trn:test:valid".to_string();
         let result = TestId::try_from(&s);
         assert!(result.is_ok());
@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn test_try_from_invalid_prefix() {
+    fn it_should_fail_to_convert_an_invalid_prefix() {
         let result = TestId::try_from("trn:other:invalid");
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn test_try_from_empty_string() {
+    fn it_should_fail_to_convert_an_empty_string() {
         let result = TestId::try_from("");
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -354,20 +354,20 @@ mod tests {
     }
 
     #[test]
-    fn test_display() {
+    fn it_should_display_the_id() {
         let id = TestId::new_from_parts(&["display", "test"]);
         assert_eq!(format!("{}", id), "trn:test:display:test");
     }
 
     #[test]
-    fn test_clone() {
+    fn it_should_clone_the_id() {
         let id1 = TestId::new_from_parts(&["clone", "test"]);
         let id2 = id1.clone();
         assert_eq!(id1, id2);
     }
 
     #[test]
-    fn test_partial_eq() {
+    fn it_should_compare_ids_for_equality() {
         let id1 = TestId::new_from_parts(&["eq", "test"]);
         let id2 = TestId::new_from_parts(&["eq", "test"]);
         let id3 = TestId::new_from_parts(&["different"]);
@@ -382,7 +382,7 @@ mod validator_tests {
     use crate::core::domain::identifiers::tests::TestId;
 
     #[test]
-    fn validate_id_rejects_invalid() {
+    fn it_should_reject_an_invalid_id() {
         // empty string
         let res = validate_id::<TestId>("", &());
         assert!(res.is_err());
@@ -398,7 +398,7 @@ mod validator_tests {
     }
 
     #[test]
-    fn validate_id_accepts_valid() {
+    fn it_should_accept_a_valid_id() {
         let id = TestId::new_from_parts(&["my", "item"]);
         let res = validate_id::<TestId>(id.as_ref(), &());
         assert!(res.is_ok());

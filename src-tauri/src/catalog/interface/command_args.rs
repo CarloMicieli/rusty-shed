@@ -658,6 +658,7 @@ pub struct AddRollingStockResult {
 mod garde_tests {
     use super::*;
     use garde::Validate;
+    use pretty_assertions::assert_eq;
 
     fn one_locomotive() -> RollingStockInput {
         serde_json::from_value(serde_json::json!({
@@ -685,12 +686,12 @@ mod garde_tests {
     // --- CreateRailwayModelArgs ---
 
     #[test]
-    fn create_railway_model_valid_passes() {
+    fn it_should_accept_valid_create_railway_model_args() {
         assert!(valid_create_railway_model().validate().is_ok());
     }
 
     #[test]
-    fn create_railway_model_empty_manufacturer_id_fails() {
+    fn it_should_fail_with_an_empty_manufacturer_id() {
         let args = CreateRailwayModelArgs {
             manufacturer_id: "".to_string(),
             ..valid_create_railway_model()
@@ -705,7 +706,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_product_code_too_long_fails() {
+    fn it_should_fail_with_a_too_long_product_code() {
         let args = CreateRailwayModelArgs {
             product_code: "X".repeat(21),
             ..valid_create_railway_model()
@@ -720,7 +721,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_empty_description_fails() {
+    fn it_should_fail_with_an_empty_description() {
         let args = CreateRailwayModelArgs {
             description: LocalizedText::default(),
             ..valid_create_railway_model()
@@ -729,7 +730,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_invalid_power_method_fails() {
+    fn it_should_fail_with_an_invalid_power_method() {
         let args = CreateRailwayModelArgs {
             power_method: "STEAM".to_string(),
             ..valid_create_railway_model()
@@ -744,7 +745,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_invalid_scale_fails() {
+    fn it_should_fail_with_an_invalid_scale() {
         let args = CreateRailwayModelArgs {
             scale: "HO".to_string(), // correct is "H0" (zero, not letter O)
             ..valid_create_railway_model()
@@ -761,7 +762,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_invalid_category_fails() {
+    fn it_should_fail_with_an_invalid_category() {
         let args = CreateRailwayModelArgs {
             category: "TRAINS".to_string(),
             ..valid_create_railway_model()
@@ -776,7 +777,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_invalid_availability_status_fails() {
+    fn it_should_fail_with_an_invalid_availability_status() {
         let args = CreateRailwayModelArgs {
             availability_status: Some("SOLD_OUT".to_string()),
             ..valid_create_railway_model()
@@ -793,7 +794,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn create_railway_model_empty_rolling_stocks_fails() {
+    fn it_should_fail_with_no_rolling_stocks() {
         let args = CreateRailwayModelArgs {
             rolling_stocks: vec![],
             ..valid_create_railway_model()
@@ -826,12 +827,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn simplified_model_valid_passes() {
+    fn it_should_accept_a_valid_simplified_model() {
         assert!(valid_simplified_model().validate().is_ok());
     }
 
     #[test]
-    fn simplified_model_invalid_scale_fails() {
+    fn it_should_reject_a_simplified_model_with_an_invalid_scale() {
         let args = SimplifiedRailwayModelArgs {
             scale: "HO".to_string(),
             ..valid_simplified_model()
@@ -848,7 +849,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn simplified_model_invalid_power_method_fails() {
+    fn it_should_reject_a_simplified_model_with_an_invalid_power_method() {
         let args = SimplifiedRailwayModelArgs {
             power_method: "DIESEL".to_string(),
             ..valid_simplified_model()
@@ -863,7 +864,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_rolling_stock_specifications_try_from_maps_booleans_and_optionals() {
+    fn it_should_map_booleans_and_optionals_of_specifications() {
         let args = UpdateRollingStockSpecificationsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:rm-1")
                 .expect("valid railway model id"),
@@ -904,7 +905,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_rolling_stock_specifications_try_from_rejects_invalid_coupling_socket() {
+    fn it_should_reject_an_invalid_coupling_socket() {
         let args = UpdateRollingStockSpecificationsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:rm-1")
                 .expect("valid railway model id"),
@@ -941,7 +942,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn update_rolling_stock_specifications_rejects_negative_minimum_radius() {
+    fn it_should_reject_a_negative_minimum_radius() {
         let args = UpdateRollingStockSpecificationsArgs {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:rm-1")
                 .expect("valid railway model id"),

@@ -59,6 +59,7 @@ mod tests {
     use crate::budget::application::testing::{FakeBudgetUow, sample_budget_config};
     use crate::budget::domain::repository::MockBudgetRepository;
     use crate::core::domain::Currency;
+    use pretty_assertions::assert_eq;
 
     fn valid_input() -> SetBudgetInput {
         SetBudgetInput {

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 const KNOWN_OUTWARD_DEPENDENCIES: &[(&str, &str)] = &[];
 
 #[test]
-fn inner_layer_dependency_debt_cannot_grow() {
+fn it_should_not_let_inner_layer_dependency_debt_grow() {
     let expected: BTreeSet<_> = KNOWN_OUTWARD_DEPENDENCIES
         .iter()
         .map(|(source, dependency)| DependencyDebt {

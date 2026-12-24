@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn railway_model_view_eq_same_id() {
+    fn it_should_treat_views_with_the_same_id_as_equal() {
         let id = sample_rm_id("trn:railway-model:mn-1:ACME-100");
         let a = RailwayModelView {
             id: id.clone(),
@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn railway_model_view_eq_different_id() {
+    fn it_should_treat_views_with_different_ids_as_unequal() {
         let a = RailwayModelView {
             id: sample_rm_id("trn:railway-model:mn-1:ACME-101"),
             manufacturer: sample_manufacturer(),

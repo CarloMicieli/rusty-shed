@@ -59,7 +59,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_forwards_translation_payload_to_repository() {
+    async fn it_should_forward_the_translation_payload_to_the_repository() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
         let expected_track_id = track_id.clone();
 
@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_maps_repository_upsert_error_to_domain_error() {
+    async fn it_should_map_a_repository_upsert_error_to_a_domain_error() {
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
         let mut repo = MockTrackProductRepository::new();

@@ -127,13 +127,13 @@ mod tests {
         #[rstest]
         #[case("NONE")]
         #[case("NEM_355")]
-        fn validate_coupling_socket_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_coupling_socket(#[case] s: &str) {
             assert!(validate_coupling_socket(s, &()).is_ok());
             assert!(validate_coupling_socket(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_coupling_socket_rejects_invalid() {
+        fn it_should_reject_an_invalid_coupling_socket() {
             let err = validate_coupling_socket("BAD", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_coupling_socket"));
         }

@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_manufacturer_happy_path() -> Result<(), DomainError> {
+    async fn it_should_delete_a_manufacturer() -> Result<(), DomainError> {
         let id = ManufacturerId::new_from_parts(&["m1"]);
         let mut repo = MockManufacturerRepository::new();
 
@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_manufacturer_returns_not_found_when_missing() {
+    async fn it_should_return_not_found_when_the_manufacturer_is_missing() {
         let id = ManufacturerId::new_from_parts(&["missing"]);
         let mut repo = MockManufacturerRepository::new();
 
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_manufacturer_rejects_seeded_entity() {
+    async fn it_should_reject_deleting_a_seeded_manufacturer() {
         let id = ManufacturerId::new_from_parts(&["seeded"]);
         let mut repo = MockManufacturerRepository::new();
 
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_manufacturer_rejects_in_use_entity() {
+    async fn it_should_reject_deleting_a_manufacturer_in_use() {
         let id = ManufacturerId::new_from_parts(&["in-use"]);
         let mut repo = MockManufacturerRepository::new();
 
@@ -153,7 +153,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delete_manufacturer_returns_not_found_when_delete_affects_zero_rows() {
+    async fn it_should_return_not_found_when_the_delete_affects_no_rows() {
         let id = ManufacturerId::new_from_parts(&["gone"]);
         let mut repo = MockManufacturerRepository::new();
 

@@ -84,13 +84,13 @@ mod tests {
         #[case("ACTIVE")]
         #[case("MERGED")]
         #[case("OUT_OF_BUSINESS")]
-        fn validate_manufacturer_status_accepts_all(#[case] input: &str) {
+        fn it_should_accept_every_valid_manufacturer_status(#[case] input: &str) {
             assert!(validate_manufacturer_status(input, &()).is_ok());
             assert!(validate_manufacturer_status(&input.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_manufacturer_status_rejects_invalid() {
+        fn it_should_reject_an_invalid_manufacturer_status() {
             let err = validate_manufacturer_status("INVALID", &()).unwrap_err();
             assert!(
                 err.to_string()

@@ -268,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn texts_are_trimmed_and_blank_ones_dropped() {
+    fn it_should_trim_texts_and_drop_blank_ones() {
         let product = SpareProduct::new(SpareProductId::default(), details(50)).expect("valid");
         assert_eq!(product.details.name, "Close couplers");
         assert_eq!(product.details.description, None);
@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn packages_become_pieces_and_the_total_counts_every_package() {
+    fn it_should_count_every_package_in_pieces_and_total() {
         let (product, _) = with_purchase(2);
         assert_eq!(product.stock(), 100);
         assert_eq!(
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_package_size_leaves_past_purchases_alone() {
+    fn it_should_leave_past_purchases_alone_on_a_new_package_size() {
         let (mut product, id) = with_purchase(2);
         product.change_details(details(10)).expect("valid");
         assert_eq!(product.stock(), 100);
@@ -304,7 +304,7 @@ mod tests {
     #[case(0, 800)]
     #[case(1, 0)]
     #[case(2, i64::MAX)]
-    fn invalid_purchases_are_refused(#[case] quantity: u32, #[case] price: i64) {
+    fn it_should_refuse_invalid_purchases(#[case] quantity: u32, #[case] price: i64) {
         let (mut product, _) = with_purchase(1);
         let mut purchase = packages(quantity);
         purchase.unit_price.amount = price;
@@ -317,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn a_service_cannot_use_more_than_there_is() {
+    fn it_should_not_use_more_pieces_than_there_are() {
         let (mut product, _) = with_purchase(1);
         product
             .consume(MaintenanceEventId::default(), 47, date())
@@ -343,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn used_pieces_cannot_be_taken_back_from_their_purchase() {
+    fn it_should_not_take_back_used_pieces_from_their_purchase() {
         let (mut product, id) = with_purchase(2);
         product
             .consume(MaintenanceEventId::default(), 60, date())

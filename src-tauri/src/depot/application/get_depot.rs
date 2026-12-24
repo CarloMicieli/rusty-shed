@@ -30,6 +30,7 @@ mod tests {
     use super::*;
     use crate::depot::application::{DepotReader, MockDepotReader};
     use mockall::predicate::eq;
+    use pretty_assertions::assert_eq;
 
     struct FakeDepotUow(Option<MockDepotReader>);
 

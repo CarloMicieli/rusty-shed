@@ -106,7 +106,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn update_description_saves_new_value() {
+    async fn it_should_save_a_new_description() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn update_description_empty_value_returns_validation_error() {
+    async fn it_should_return_a_validation_error_for_an_empty_description() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -184,7 +184,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn update_details_empty_value_clears_to_none() {
+    async fn it_should_clear_details_given_an_empty_value() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -218,7 +218,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P999",

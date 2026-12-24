@@ -140,9 +140,10 @@ impl Prototype {
 mod tests {
     use super::*;
     use crate::prototypes::domain::classification::LocomotiveType;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn identifier_comes_from_company_class_and_sub_series() {
+    fn it_should_derive_the_identifier_from_company_class_and_sub_series() {
         let fs = RailwayCompanyId::new_from_parts(&["fs"]);
         assert_eq!(
             Prototype::id_for(&fs, "E.646", Some("1")).as_ref(),
@@ -155,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_type_of_another_category_is_refused() {
+    fn it_should_refuse_a_type_of_another_category() {
         let mut prototype = Prototype::for_test("x", RollingStockCategory::Railcar, "ALn 668");
         prototype.rolling_stock_type = Some(RollingStockType::Locomotive(
             LocomotiveType::DieselLocomotive,
@@ -164,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn a_blank_class_is_refused_and_a_blank_sub_series_is_dropped() {
+    fn it_should_refuse_a_blank_class_and_drop_a_blank_sub_series() {
         assert!(
             Prototype::for_test("x", RollingStockCategory::Railcar, "  ")
                 .validated()
@@ -178,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn identifiers_do_not_clash() {
+    fn it_should_keep_identifiers_from_clashing() {
         let e656 = Prototype::for_test("fs-e656", RollingStockCategory::Locomotive, "E.656");
         let known = Prototype {
             id: PrototypeId::new_from_parts(&["fs e656"]),

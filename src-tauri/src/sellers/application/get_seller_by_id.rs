@@ -34,7 +34,7 @@ mod tests {
     use crate::sellers::domain::seller_type::SellerType;
 
     #[tokio::test]
-    async fn returns_some_when_found() -> Result<(), DomainError> {
+    async fn it_should_return_some_when_found() -> Result<(), DomainError> {
         let id = SellerId::new_from_parts(&["found"]);
 
         let view = SellerView {
@@ -62,7 +62,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_none_when_not_found() -> Result<(), DomainError> {
+    async fn it_should_return_none_when_not_found() -> Result<(), DomainError> {
         let id = SellerId::new_from_parts(&["missing"]);
 
         let mut mock = MockSellersRepository::new();

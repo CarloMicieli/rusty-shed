@@ -6,6 +6,7 @@ mod create_track_inventory {
     use crate::accessories::railway_tracks::domain::{TrackInventoryId, TracksInventoryUowExt};
     use crate::core::domain::test_utils::MockIdProvider;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_create_inventory(pool: sqlx::SqlitePool) {
@@ -52,6 +53,7 @@ mod rename_track_inventory {
     use crate::core::domain::domain_error::DomainError;
     use crate::core::domain::test_utils::{DefaultMockIdProvider, MockIdProvider};
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(
         migrations = "./migrations",
@@ -337,7 +339,7 @@ mod get_track_inventories {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_inventories_empty(pool: sqlx::SqlitePool) {
+    async fn it_should_list_no_inventories_when_there_are_none(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
         let result = GetTrackInventoriesQuery::execute(&mut uow).await.unwrap();
         assert!(result.is_empty());
@@ -351,7 +353,7 @@ mod get_track_products {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_products_empty(pool: sqlx::SqlitePool) {
+    async fn it_should_list_no_products_when_there_are_none(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
         let result = GetTrackProductsQuery::execute(&mut uow, Language::English)
             .await
@@ -365,9 +367,10 @@ mod find_track_inventory_view {
     use crate::accessories::railway_tracks::domain::{TrackInventoryId, TracksInventoryUowExt};
     use crate::core::domain::Language;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn returns_none_for_missing_inventory(pool: sqlx::SqlitePool) {
+    async fn it_should_return_none_for_a_missing_inventory(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
         let mut repo = uow.track_inventories_repo();
 
@@ -384,7 +387,7 @@ mod find_track_inventory_view {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn returns_populated_view_for_seeded_inventory(pool: sqlx::SqlitePool) {
+    async fn it_should_return_a_populated_view_for_a_seeded_inventory(pool: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.unwrap();
         let mut repo = uow.track_inventories_repo();
 
@@ -413,7 +416,7 @@ mod find_track_inventory_view {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn describes_the_pieces_in_the_requested_language(pool: sqlx::SqlitePool) {
+    async fn it_should_describe_the_pieces_in_the_requested_language(pool: sqlx::SqlitePool) {
         sqlx::query(
             "INSERT INTO track_product_translations (track_id, language_code, description)
              VALUES ('trn:track:acme:60100', 'de', 'Gerades Gleis')",

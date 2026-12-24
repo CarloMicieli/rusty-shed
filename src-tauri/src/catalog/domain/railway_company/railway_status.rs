@@ -76,13 +76,13 @@ mod tests {
         #[case("ACTIVE")]
         #[case("INACTIVE")]
         #[case("MERGED")]
-        fn validate_railway_status_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_railway_status(#[case] s: &str) {
             assert!(validate_railway_status(s, &()).is_ok());
             assert!(validate_railway_status(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_railway_status_rejects_invalid() {
+        fn it_should_reject_an_invalid_railway_status() {
             let err = validate_railway_status("XYZ", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_railway_status"));
         }

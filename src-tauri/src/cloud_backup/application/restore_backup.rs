@@ -210,6 +210,7 @@ mod tests {
     use crate::cloud_backup::domain::UploadedFile;
     use crate::cloud_backup::domain::dtos::RestoreBackupArgs;
     use async_trait::async_trait;
+    use pretty_assertions::assert_eq;
     use std::io::Write;
     use std::sync::Arc;
     use tempfile::tempdir;
@@ -255,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn test_decompress_backup() {
+    fn it_should_decompress_a_backup() {
         // Create test data and compress it
         let original = b"test database content";
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -268,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_sqlite_integrity_valid() {
+    fn it_should_accept_a_valid_sqlite_database() {
         let mut data = Vec::new();
         data.extend_from_slice(SQLITE_MAGIC);
         data.extend_from_slice(&[0u8; 100]);
@@ -276,21 +277,21 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_sqlite_integrity_invalid() {
+    fn it_should_reject_an_invalid_sqlite_database() {
         let data = b"not a sqlite file at all";
         let err = validate_sqlite_integrity(data).unwrap_err();
         assert!(matches!(err, CloudBackupError::IntegrityCheckFailed(_)));
     }
 
     #[test]
-    fn test_validate_sqlite_integrity_too_small() {
+    fn it_should_reject_a_too_small_sqlite_database() {
         let data = b"small";
         let err = validate_sqlite_integrity(data).unwrap_err();
         assert!(matches!(err, CloudBackupError::IntegrityCheckFailed(_)));
     }
 
     #[tokio::test]
-    async fn restore_backup_core_replaces_db_with_downloaded_sqlite() {
+    async fn it_should_replace_the_db_with_the_downloaded_sqlite() {
         let tmp = tempdir().expect("tempdir should be created");
         let db_path = tmp.path().join("app.sqlite");
         std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
@@ -328,7 +329,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn restore_backup_core_keeps_the_database_open_when_the_backup_is_bad() {
+    async fn it_should_keep_the_database_open_when_the_backup_is_bad() {
         let tmp = tempdir().expect("tempdir should be created");
         let db_path = tmp.path().join("app.sqlite");
         std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
@@ -356,7 +357,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn remove_wal_files_refuses_a_wal_with_content() {
+    async fn it_should_refuse_to_remove_a_wal_with_content() {
         let tmp = tempdir().expect("tempdir should be created");
         let db_path = tmp.path().join("app.sqlite");
         let wal_path = tmp.path().join("app.sqlite-wal");
@@ -371,24 +372,24 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_confirmation_success() {
+    fn it_should_accept_a_valid_confirmation() {
         assert!(validate_confirmation("RESTORE").is_ok());
     }
 
     #[test]
-    fn test_validate_confirmation_failure() {
+    fn it_should_reject_an_invalid_confirmation() {
         let err = validate_confirmation("restore").unwrap_err();
         assert!(matches!(err, CloudBackupError::InvalidConfirmation));
     }
 
     #[tokio::test]
-    async fn test_ensure_online_success() {
+    async fn it_should_succeed_when_online() {
         let result = ensure_online_with(&|| async { true }).await;
         assert!(result.is_ok());
     }
 
     #[tokio::test]
-    async fn test_ensure_online_failure() {
+    async fn it_should_fail_when_offline() {
         let err = ensure_online_with(&|| async { false }).await.unwrap_err();
         assert!(matches!(err, CloudBackupError::OfflineError));
     }

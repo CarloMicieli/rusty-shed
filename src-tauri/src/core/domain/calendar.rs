@@ -149,39 +149,40 @@ impl garde::Validate for Month {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     // --- Year ---
 
     #[test]
-    fn year_accepts_lower_bound() {
+    fn it_should_accept_the_lower_bound_year() {
         assert!(Year::try_from(1900).is_ok());
     }
 
     #[test]
-    fn year_accepts_upper_bound() {
+    fn it_should_accept_the_upper_bound_year() {
         assert!(Year::try_from(2100).is_ok());
     }
 
     #[test]
-    fn year_accepts_mid_range() {
+    fn it_should_accept_a_mid_range_year() {
         let y = Year::try_from(2026).unwrap();
         assert_eq!(y.value(), 2026);
     }
 
     #[test]
-    fn year_rejects_below_min() {
+    fn it_should_reject_a_year_below_the_minimum() {
         let err = Year::try_from(1899).unwrap_err();
         assert_eq!(err.0, 1899);
     }
 
     #[test]
-    fn year_rejects_above_max() {
+    fn it_should_reject_a_year_above_the_maximum() {
         let err = Year::try_from(2101).unwrap_err();
         assert_eq!(err.0, 2101);
     }
 
     #[test]
-    fn year_round_trips_serde() {
+    fn it_should_roundtrip_a_year_through_serde() {
         let y = Year::try_from(2026).unwrap();
         let json = serde_json::to_string(&y).unwrap();
         assert_eq!(json, "2026");
@@ -192,36 +193,36 @@ mod tests {
     // --- Month ---
 
     #[test]
-    fn month_accepts_lower_bound() {
+    fn it_should_accept_the_lower_bound_month() {
         assert!(Month::try_from(1).is_ok());
     }
 
     #[test]
-    fn month_accepts_upper_bound() {
+    fn it_should_accept_the_upper_bound_month() {
         assert!(Month::try_from(12).is_ok());
     }
 
     #[test]
-    fn month_accepts_mid_range() {
+    fn it_should_accept_a_mid_range_month() {
         let m = Month::try_from(6).unwrap();
         assert_eq!(m.value(), 6);
         assert_eq!(m.name(), "June");
     }
 
     #[test]
-    fn month_rejects_zero() {
+    fn it_should_reject_month_zero() {
         let err = Month::try_from(0).unwrap_err();
         assert_eq!(err.0, 0);
     }
 
     #[test]
-    fn month_rejects_above_max() {
+    fn it_should_reject_a_month_above_the_maximum() {
         let err = Month::try_from(13).unwrap_err();
         assert_eq!(err.0, 13);
     }
 
     #[test]
-    fn month_round_trips_serde() {
+    fn it_should_roundtrip_a_month_through_serde() {
         let m = Month::try_from(3).unwrap();
         let json = serde_json::to_string(&m).unwrap();
         assert_eq!(json, "3");
@@ -230,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn month_names_are_correct() {
+    fn it_should_name_the_months_correctly() {
         let names = [
             "January",
             "February",

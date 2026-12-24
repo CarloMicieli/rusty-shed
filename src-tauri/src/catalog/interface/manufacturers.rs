@@ -301,6 +301,7 @@ pub async fn merge_manufacturers(
 mod tests {
     use super::*;
     use crate::core::domain::identifiers::Identifier;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -316,7 +317,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_manufacturer_empty_name_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_manufacturer_name(pool: SqlitePool) {
         let state = app_state(pool);
         let result = create_manufacturer_inner(&state, minimal_args(" ")).await;
         assert!(
@@ -327,7 +328,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_manufacturer_duplicate_name_returns_conflict(pool: SqlitePool) {
+    async fn it_should_return_a_conflict_for_a_duplicate_manufacturer_name(pool: SqlitePool) {
         let state = app_state(pool);
         let first = create_manufacturer_inner(&state, minimal_args("ACME")).await;
         assert!(
@@ -344,7 +345,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_manufacturer_success_returns_inserted_row(pool: SqlitePool) {
+    async fn it_should_return_the_inserted_manufacturer(pool: SqlitePool) {
         let state = app_state(pool);
         let result = create_manufacturer_inner(
             &state,
@@ -367,7 +368,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_manufacturer_blocks_name_change_for_system_seeded(pool: SqlitePool) {
+    async fn it_should_block_renaming_a_system_seeded_manufacturer(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let manufacturer_id = ManufacturerId::new_from_parts(&["seeded-maker"]);
 
@@ -412,7 +413,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_manufacturers_inner_enriches_seeded_and_usage_metadata(pool: SqlitePool) {
+    async fn it_should_enrich_manufacturers_with_seeded_and_usage_metadata(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let manufacturer_id = ManufacturerId::new_from_parts(&["seeded-maker"]);
 
@@ -452,7 +453,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_manufacturer_by_id_inner_returns_none_when_missing(pool: SqlitePool) {
+    async fn it_should_return_none_when_the_manufacturer_is_missing(pool: SqlitePool) {
         let state = app_state(pool);
         let missing_id = ManufacturerId::new_from_parts(&["missing-maker"]);
 
@@ -464,7 +465,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_manufacturer_by_id_inner_enriches_seeded_and_usage_metadata(pool: SqlitePool) {
+    async fn it_should_enrich_a_manufacturer_with_seeded_and_usage_metadata(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let manufacturer_id = ManufacturerId::new_from_parts(&["seeded-maker"]);
 

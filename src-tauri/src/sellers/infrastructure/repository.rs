@@ -196,12 +196,13 @@ mod tests {
     use super::*;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::sellers::domain::seller_type::SellerType;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(
         migrations = "./migrations",
         fixtures("../../../fixtures/test_seller.sql")
     )]
-    async fn list_returns_seeded(pool: sqlx::SqlitePool) {
+    async fn it_should_list_the_seeded_sellers(pool: sqlx::SqlitePool) {
         let mut unit_of_work = SqliteUnitOfWork::new(&pool)
             .await
             .expect("Couldn't create database connection");

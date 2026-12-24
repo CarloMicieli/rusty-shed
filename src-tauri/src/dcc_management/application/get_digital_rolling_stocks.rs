@@ -42,6 +42,7 @@ mod tests {
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
     use crate::dcc_management::domain::{DccAddress, DecoderId};
     use crate::prototypes::domain::classification::RollingStockCategory;
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     use crate::dcc_management::application::testing::FakeUow;

@@ -35,9 +35,10 @@ mod tests {
     use crate::sellers::application::testing::FakeUow;
     use crate::sellers::domain::MockSellersRepository;
     use crate::sellers::domain::seller_id::SellerId;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn delete_delegates_to_repo() -> Result<(), DomainError> {
+    async fn it_should_delegate_the_delete_to_the_repository() -> Result<(), DomainError> {
         let id = SellerId::new_from_parts(&["test"]);
 
         let mut mock = MockSellersRepository::new();

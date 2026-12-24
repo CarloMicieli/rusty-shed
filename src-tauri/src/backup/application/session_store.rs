@@ -67,7 +67,7 @@ mod tests {
     use std::path::PathBuf;
 
     #[tokio::test]
-    async fn insert_get_update_and_remove_session() {
+    async fn it_should_insert_get_update_and_remove_a_session() {
         let store = ImportSessionStore::new();
         let mut session = ImportSession::new(PathBuf::from("/tmp/import.zip"), ArchiveFormat::Zip);
         let session_id = session.id.clone();
@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn any_returns_true_only_when_predicate_matches() {
+    async fn it_should_return_true_from_any_only_when_the_predicate_matches() {
         let store = ImportSessionStore::new();
         let session = ImportSession::new(PathBuf::from("/tmp/import.tar.gz"), ArchiveFormat::TarGz);
         let session_id = session.id.clone();

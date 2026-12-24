@@ -215,7 +215,7 @@ mod tests {
     #[case(Scale::Scale1, "1 (1:32)")]
     #[case(Scale::Scale0, "0 (1:43.5)")]
     #[case(Scale::Scale00, "00 (1:76.2)")]
-    fn display_variants(#[case] scale: Scale, #[case] expected: &str) {
+    fn it_should_display_variants(#[case] scale: Scale, #[case] expected: &str) {
         assert_eq!(scale.to_string(), expected);
     }
 
@@ -241,7 +241,7 @@ mod tests {
     #[case("1 (1:32)", Scale::Scale1)]
     #[case("0 (1:43.5)", Scale::Scale0)]
     #[case("00 (1:76.2)", Scale::Scale00)]
-    fn try_from_valid_values(#[case] input: &str, #[case] expected: Scale) {
+    fn it_should_convert_from_valid_values(#[case] input: &str, #[case] expected: Scale) {
         let parsed = Scale::try_from(input).expect("should parse");
         assert_eq!(parsed, expected);
     }
@@ -266,7 +266,7 @@ mod tests {
     #[case(Scale::Scale1, Gauge::ONE)]
     #[case(Scale::Scale0, Gauge::ZERO)]
     #[case(Scale::Scale00, Gauge::DOUBLE_ZERO)]
-    fn gauge_mappings(#[case] scale: Scale, #[case] expected: Gauge) {
+    fn it_should_map_gauges(#[case] scale: Scale, #[case] expected: Gauge) {
         assert_eq!(scale.gauge(), expected);
     }
 
@@ -281,7 +281,7 @@ mod tests {
     #[case(Scale::Scale1, "1")]
     #[case(Scale::Scale0, "0")]
     #[case(Scale::Scale00, "00")]
-    fn as_code_returns_expected_codes(#[case] scale: Scale, #[case] expected: &str) {
+    fn it_should_return_the_expected_codes(#[case] scale: Scale, #[case] expected: &str) {
         assert_eq!(scale.as_code(), expected);
     }
 
@@ -296,7 +296,7 @@ mod tests {
     #[case(Scale::Scale1)]
     #[case(Scale::Scale0)]
     #[case(Scale::Scale00)]
-    fn as_code_roundtrips_through_try_from(#[case] scale: Scale) {
+    fn it_should_roundtrip_codes_through_try_from(#[case] scale: Scale) {
         let parsed = Scale::try_from(scale.as_code()).expect("as_code output should parse");
         assert_eq!(parsed, scale);
     }
@@ -306,7 +306,7 @@ mod tests {
     #[case(Scale::Scale1, "\"1\"")]
     #[case(Scale::Scale0, "\"0\"")]
     #[case(Scale::Scale00, "\"00\"")]
-    fn serde_serializes_to_codes(#[case] scale: Scale, #[case] expected_json: &str) {
+    fn it_should_serialize_to_codes(#[case] scale: Scale, #[case] expected_json: &str) {
         let serialized = serde_json::to_string(&scale).expect("serialization should succeed");
         assert_eq!(serialized, expected_json);
     }
@@ -316,7 +316,7 @@ mod tests {
     #[case("\"1\"", Scale::Scale1)]
     #[case("\"0\"", Scale::Scale0)]
     #[case("\"00\"", Scale::Scale00)]
-    fn serde_deserializes_from_codes(#[case] input_json: &str, #[case] expected: Scale) {
+    fn it_should_deserialize_from_codes(#[case] input_json: &str, #[case] expected: Scale) {
         let parsed: Scale =
             serde_json::from_str(input_json).expect("deserialization should succeed");
         assert_eq!(parsed, expected);

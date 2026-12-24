@@ -102,10 +102,11 @@ impl FromStr for SpendingCategory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[test]
-    fn total_adds_everything_bought() {
+    fn it_should_total_everything_bought() {
         assert_eq!(Spending::new(1_000, 250, 30).total(), 1_280);
         assert_eq!(
             Spending::new(1_000, 250, 30).with_spare_parts(16).total(),
@@ -122,7 +123,7 @@ mod tests {
     #[case(Category::PassengerCars)]
     #[case(Category::ElectricMultipleUnits)]
     #[case(Category::Railcars)]
-    fn model_categories_keep_their_code(#[case] category: Category) {
+    fn it_should_keep_the_code_of_model_categories(#[case] category: Category) {
         let code = category.to_string();
         let parsed = SpendingCategory::from_str(&code).expect("known category");
 
@@ -135,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_the_other_categories_and_rejects_unknown_codes() {
+    fn it_should_parse_other_categories_and_reject_unknown_codes() {
         assert_eq!(
             SpendingCategory::from_str("ACCESSORIES").expect("known category"),
             SpendingCategory::Accessories

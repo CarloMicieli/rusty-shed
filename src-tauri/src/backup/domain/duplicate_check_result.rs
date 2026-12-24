@@ -30,9 +30,10 @@ impl DuplicateCheckResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_duplicate_count() {
+    fn it_should_count_duplicates() {
         let result = DuplicateCheckResult {
             duplicate_ids: vec!["id1".to_string(), "id2".to_string()],
             new_ids: vec!["id3".to_string()],
@@ -43,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn test_default_is_empty() {
+    fn it_should_have_no_duplicates_by_default() {
         let result = DuplicateCheckResult::default();
         assert_eq!(result.duplicate_count(), 0);
         assert_eq!(result.new_count(), 0);

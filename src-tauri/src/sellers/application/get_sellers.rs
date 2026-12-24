@@ -38,9 +38,10 @@ mod tests {
     use crate::sellers::domain::seller::Seller;
     use crate::sellers::domain::seller_id::SellerId;
     use crate::sellers::domain::seller_type::SellerType;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn returns_empty_when_none() -> Result<(), DomainError> {
+    async fn it_should_return_nothing_when_there_are_no_sellers() -> Result<(), DomainError> {
         let mut mock = MockSellersRepository::new();
         mock.expect_list().returning(|| Ok(vec![]));
 
@@ -51,7 +52,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_views_when_found() -> Result<(), DomainError> {
+    async fn it_should_return_the_views_when_found() -> Result<(), DomainError> {
         let id = SellerId::new_from_parts(&["s1"]);
         let seller = Seller {
             id: id.clone(),

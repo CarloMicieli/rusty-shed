@@ -57,6 +57,7 @@ mod tests {
     use crate::collecting::domain::{
         CollectionId, CollectionItemId, CollectionSummary, MockCollectionRepository,
     };
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
     async fn it_should_return_collection_view() {

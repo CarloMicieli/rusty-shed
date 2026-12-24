@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_returns_element_view() {
+    async fn it_should_return_the_element_view() {
         let formation = empty_formation("f-1");
         let element_view = make_element_view("el-new");
 

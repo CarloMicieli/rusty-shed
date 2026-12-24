@@ -43,13 +43,14 @@ pub fn validate_decoder_type(value: &str, _ctx: &()) -> garde::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]
     #[case(DecoderType::Plain, "PLAIN")]
     #[case(DecoderType::Sound, "SOUND")]
     #[case(DecoderType::Function, "FUNCTION")]
-    fn display_and_parse_case(#[case] variant: DecoderType, #[case] expected: &str) {
+    fn it_should_display_and_parse_case(#[case] variant: DecoderType, #[case] expected: &str) {
         // Display -> expected SCREAMING_SNAKE_CASE
         let s = variant.to_string();
         assert_eq!(s, expected);
@@ -70,13 +71,13 @@ mod tests {
         #[rstest]
         #[case("SOUND")]
         #[case("PLAIN")]
-        fn validate_decoder_type_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_decoder_type(#[case] s: &str) {
             assert!(validate_decoder_type(s, &()).is_ok());
             assert!(validate_decoder_type(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_decoder_type_rejects_invalid() {
+        fn it_should_reject_an_invalid_decoder_type() {
             let err = validate_decoder_type("BAD", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_decoder_type"));
         }

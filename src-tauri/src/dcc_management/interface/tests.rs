@@ -12,6 +12,7 @@ use crate::dcc_management::domain::{DecoderId, DecoderPurchaseId};
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use chrono::NaiveDate;
+use pretty_assertions::assert_eq;
 use sqlx::SqlitePool;
 
 /// From the fixture: a DCC-ready vehicle with a decoder that was never bought.
@@ -98,7 +99,7 @@ fn row(code: &str, available: i64, installed: i64, total: i64) -> (String, i64, 
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn installing_and_removing_moves_one_unit(pool: SqlitePool) {
+async fn it_should_move_one_unit_on_install_and_removal(pool: SqlitePool) {
     let state = state(&pool).await;
     remove(&state).await;
     buy(&state, DECODER, 2).await;
@@ -127,7 +128,7 @@ async fn installing_and_removing_moves_one_unit(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn decoders_installed_without_a_purchase_stay_out_of_the_stock(pool: SqlitePool) {
+async fn it_should_keep_decoders_installed_without_a_purchase_out_of_stock(pool: SqlitePool) {
     let state = state(&pool).await;
     assert!(stock(&state).await.is_empty());
 
@@ -143,7 +144,7 @@ async fn decoders_installed_without_a_purchase_stay_out_of_the_stock(pool: Sqlit
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn refuses_decoders_that_do_not_fit_or_are_out_of_stock(pool: SqlitePool) {
+async fn it_should_refuse_decoders_that_do_not_fit_or_are_out_of_stock(pool: SqlitePool) {
     let state = state(&pool).await;
     remove(&state).await;
 
@@ -160,7 +161,7 @@ async fn refuses_decoders_that_do_not_fit_or_are_out_of_stock(pool: SqlitePool) 
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn replacing_a_decoder_puts_the_old_one_back(pool: SqlitePool) {
+async fn it_should_put_the_old_decoder_back_on_replacement(pool: SqlitePool) {
     let state = state(&pool).await;
     sqlx::query("UPDATE rolling_stocks SET dcc_interface = NULL")
         .execute(&pool)
@@ -182,7 +183,7 @@ async fn replacing_a_decoder_puts_the_old_one_back(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn factory_fitted_vehicles_do_not_use_the_stock(pool: SqlitePool) {
+async fn it_should_not_use_the_stock_for_factory_fitted_vehicles(pool: SqlitePool) {
     let state = state(&pool).await;
     sqlx::query("UPDATE rolling_stocks SET control = 'DCC_SOUND'")
         .execute(&pool)
@@ -200,7 +201,7 @@ async fn factory_fitted_vehicles_do_not_use_the_stock(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn a_sold_or_removed_model_takes_its_decoder_with_it(pool: SqlitePool) {
+async fn it_should_remove_the_decoder_with_a_sold_or_removed_model(pool: SqlitePool) {
     let state = state(&pool).await;
     remove(&state).await;
     buy(&state, DECODER, 3).await;
@@ -230,7 +231,7 @@ async fn a_sold_or_removed_model_takes_its_decoder_with_it(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn purchases_keep_covering_the_decoders_in_use(pool: SqlitePool) {
+async fn it_should_keep_decoders_in_use_covered_by_purchases(pool: SqlitePool) {
     let state = state(&pool).await;
     remove(&state).await;
     let id = buy(&state, DECODER, 3).await;
@@ -262,7 +263,7 @@ async fn purchases_keep_covering_the_decoders_in_use(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_dcc_management.sql")
 )]
-async fn the_history_shows_what_was_paid(pool: SqlitePool) {
+async fn it_should_show_what_was_paid_in_the_history(pool: SqlitePool) {
     let state = state(&pool).await;
     buy(&state, DECODER, 3).await;
 

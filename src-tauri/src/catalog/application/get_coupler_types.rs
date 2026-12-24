@@ -32,6 +32,7 @@ mod tests {
         CouplerTypeId, CouplingSocket, MockCouplerRepository,
     };
     use crate::core::domain::identifiers::Identifier;
+    use pretty_assertions::assert_eq;
 
     fn make_coupler(socket: CouplingSocket) -> CouplerType {
         CouplerType {
@@ -43,7 +44,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_all_coupler_types_when_no_filter() {
+    async fn it_should_return_all_coupler_types_without_a_filter() {
         let mut mock = MockCouplerRepository::new();
         mock.expect_find_all()
             .times(1)
@@ -58,7 +59,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_passes_socket_filter_to_repository() {
+    async fn it_should_pass_the_socket_filter_to_the_repository() {
         let socket = CouplingSocket::Nem362;
         let mut mock = MockCouplerRepository::new();
         mock.expect_find_all()
@@ -81,7 +82,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_empty_vec_when_none_found() {
+    async fn it_should_return_an_empty_vec_when_no_couplers_are_found() {
         let mut mock = MockCouplerRepository::new();
         mock.expect_find_all().times(1).returning(|_| Ok(vec![]));
 

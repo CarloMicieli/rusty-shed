@@ -80,9 +80,10 @@ pub type ValidationError = ImportValidationError;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_create_validation_error() {
+    fn it_should_create_a_validation_error() {
         let err = ValidationError::new("data.models[0]", "test_code", "Test message");
         assert_eq!(err.path, "data.models[0]");
         assert_eq!(err.code, "test_code");
@@ -90,21 +91,21 @@ mod tests {
     }
 
     #[test]
-    fn test_missing_field_error() {
+    fn it_should_create_a_missing_field_error() {
         let err = ValidationError::missing_field("data.models[0]", "productCode");
         assert_eq!(err.path, "data.models[0].productCode");
         assert_eq!(err.code, "missing_required_field");
     }
 
     #[test]
-    fn test_invalid_enum_error() {
+    fn it_should_create_an_invalid_enum_error() {
         let err = ValidationError::invalid_enum("data.models[0].scale", "XL", &["H0", "N", "TT"]);
         assert!(err.message.contains("XL"));
         assert!(err.message.contains("H0"));
     }
 
     #[test]
-    fn test_orphaned_reference_error() {
+    fn it_should_create_an_orphaned_reference_error() {
         let err = ValidationError::orphaned_reference("data.models[0].manufacturerId", "mfr-999");
         assert_eq!(err.code, "orphaned_reference");
         assert!(err.message.contains("mfr-999"));

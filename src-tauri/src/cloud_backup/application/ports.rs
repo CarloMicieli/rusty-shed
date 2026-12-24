@@ -1,11 +1,12 @@
+//! Port definitions for Cloud Backup application layer.
+//!
+//! These traits define the abstraction boundaries between application and infrastructure.
+//! All infrastructure dependencies are injected via these traits, enforcing Clean
+//! Architecture isolation.
+
 use crate::cloud_backup::domain::{
     CloudBackupError, DriveFile, GoogleConnection, OAuthTokens, UploadedFile,
 };
-/// Port definitions for Cloud Backup application layer.
-///
-/// These traits define the abstraction boundaries between application and infrastructure.
-/// All infrastructure dependencies are injected via these traits, enforcing Clean
-/// Architecture isolation.
 use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::Arc;

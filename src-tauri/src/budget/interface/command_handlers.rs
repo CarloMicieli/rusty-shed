@@ -552,6 +552,7 @@ mod tests {
     use crate::budget::domain::monthly_budget_record::{MonthStatus, MonthlyBudgetRecord};
     use crate::core::domain::Currency;
     use crate::core::domain::calendar::{Month, Year};
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -572,7 +573,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_config_inner_returns_none_when_config_is_missing(pool: SqlitePool) {
+    async fn it_should_return_no_budget_config_when_it_is_missing(pool: SqlitePool) {
         let state = app_state(pool);
 
         let config = get_budget_config_inner(&state)
@@ -583,7 +584,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_config_inner_returns_mapped_config_when_present(pool: SqlitePool) {
+    async fn it_should_return_the_mapped_budget_config_when_present(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
@@ -601,9 +602,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_monthly_budget_records_inner_returns_empty_for_year_without_data(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_no_monthly_records_for_a_year_without_data(pool: SqlitePool) {
         let state = app_state(pool);
         let year = Year::try_from(2025).expect("valid year");
         seed_budget_config(&state).await;
@@ -619,9 +618,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_bootstrap_inner_returns_none_fields_without_budget_config(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_empty_bootstrap_fields_without_a_budget_config(pool: SqlitePool) {
         let state = app_state(pool);
         let year = Year::try_from(2025).expect("valid year");
 
@@ -639,7 +636,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_bootstrap_inner_returns_empty_monthly_records_without_data(
+    async fn it_should_return_empty_monthly_records_in_the_bootstrap_without_data(
         pool: SqlitePool,
     ) {
         let state = app_state(pool);
@@ -656,7 +653,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_dashboard_inner_returns_summary_without_budget_config(pool: SqlitePool) {
+    async fn it_should_return_a_dashboard_summary_without_a_budget_config(pool: SqlitePool) {
         let state = app_state(pool);
 
         let summary = get_budget_dashboard_inner(&state, "EUR")
@@ -672,7 +669,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_budget_dashboard_inner_returns_budget_values_when_configured(pool: SqlitePool) {
+    async fn it_should_return_budget_values_in_the_dashboard_when_configured(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
@@ -687,7 +684,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn every_kind_of_purchase_counts_in_the_dashboard_and_the_bootstrap(pool: SqlitePool) {
+    async fn it_should_count_every_kind_of_purchase_in_dashboard_and_bootstrap(pool: SqlitePool) {
         for sql in [
             "INSERT INTO manufacturers (id, name, status) \
              VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
@@ -760,7 +757,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn a_purchase_of_last_year_counts_in_the_yearly_spending_only(pool: SqlitePool) {
+    async fn it_should_count_a_purchase_of_last_year_in_yearly_spending_only(pool: SqlitePool) {
         let last_year = chrono::Utc::now().year() - 1;
         for sql in [
             "INSERT INTO manufacturers (id, name, status) \
@@ -796,7 +793,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_monthly_budget_records_inner_defaults_to_current_year(pool: SqlitePool) {
+    async fn it_should_default_monthly_records_to_the_current_year(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
@@ -814,7 +811,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_extra_budgets_inner_returns_entries_for_requested_year(pool: SqlitePool) {
+    async fn it_should_return_the_extra_budgets_of_the_requested_year(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
         let currency = Currency::from_code("EUR").expect("valid currency");
@@ -850,7 +847,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_quarterly_summaries_inner_returns_empty_for_year_without_data(pool: SqlitePool) {
+    async fn it_should_return_no_quarterly_summaries_for_a_year_without_data(pool: SqlitePool) {
         let state = app_state(pool);
         let year = Year::try_from(2025).expect("valid year");
         seed_budget_config(&state).await;
@@ -863,7 +860,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn remove_extra_budget_inner_rejects_invalid_id(pool: SqlitePool) {
+    async fn it_should_reject_an_invalid_extra_budget_id(pool: SqlitePool) {
         let state = app_state(pool);
 
         let result = remove_extra_budget_inner(
@@ -878,7 +875,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn remove_extra_budget_inner_removes_existing_entry(pool: SqlitePool) {
+    async fn it_should_remove_an_existing_extra_budget(pool: SqlitePool) {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
@@ -919,20 +916,20 @@ mod tests {
     }
 
     #[test]
-    fn resolve_quarterly_year_prefers_explicit_value() {
+    fn it_should_prefer_an_explicit_quarterly_year() {
         let year = Year::try_from(2024).expect("valid year");
         let resolved = resolve_quarterly_year(Some(year)).expect("resolution should succeed");
         assert_eq!(resolved.value(), 2024);
     }
 
     #[test]
-    fn resolve_quarterly_year_defaults_to_current_year() {
+    fn it_should_default_the_quarterly_year_to_the_current_year() {
         let resolved = resolve_quarterly_year(None).expect("resolution should succeed");
         assert_eq!(resolved.value(), chrono::Utc::now().year());
     }
 
     #[test]
-    fn map_monthly_budget_record_dto_maps_valid_record() {
+    fn it_should_map_a_valid_monthly_budget_record() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 4,
@@ -959,7 +956,7 @@ mod tests {
     }
 
     #[test]
-    fn map_monthly_budget_record_dto_returns_validation_error_for_invalid_year() {
+    fn it_should_return_a_validation_error_for_an_invalid_record_year() {
         let record = MonthlyBudgetRecord {
             year: 99999,
             month: 1,
@@ -981,7 +978,7 @@ mod tests {
     }
 
     #[test]
-    fn map_monthly_budget_record_dto_returns_validation_error_for_invalid_month() {
+    fn it_should_return_a_validation_error_for_an_invalid_record_month() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 13,
@@ -1003,7 +1000,7 @@ mod tests {
     }
 
     #[test]
-    fn map_quarterly_summary_dto_maps_total_and_category_breakdown() {
+    fn it_should_map_the_total_and_category_breakdown_of_a_quarter() {
         use crate::budget::domain::SpendingCategory;
         use crate::budget::domain::dashboard::BudgetQuarter;
 

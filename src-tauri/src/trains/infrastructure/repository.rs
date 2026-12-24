@@ -942,6 +942,7 @@ mod tests {
     use crate::trains::domain::formation::formation_element::FormationElement;
     use crate::trains::domain::formation::train_formation::TrainFormation;
     use chrono::Utc;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     // ── Test helpers ──────────────────────────────────────────────────────────
@@ -1096,7 +1097,7 @@ mod tests {
 
     /// Insert a record and fetch it back; all fields must round-trip correctly.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_create_formation_roundtrip(pool: SqlitePool) {
+    async fn it_should_roundtrip_a_created_formation(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
@@ -1112,7 +1113,7 @@ mod tests {
 
     /// Inserting two formations with the same name must return a `BusinessRule` error.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_create_formation_duplicate_name(pool: SqlitePool) {
+    async fn it_should_handle_a_duplicate_formation_name(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
@@ -1132,7 +1133,7 @@ mod tests {
 
     /// Updating metadata must persist changed fields and increment `version`.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_update_formation_metadata(pool: SqlitePool) {
+    async fn it_should_update_the_formation_metadata(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         {
             let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
@@ -1180,7 +1181,7 @@ mod tests {
 
     /// Saving with a stale optimistic version must return a `Conflict` error.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_save_with_stale_version_returns_conflict(pool: SqlitePool) {
+    async fn it_should_return_a_conflict_on_a_stale_version(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
@@ -1197,7 +1198,7 @@ mod tests {
 
     /// Deleting a formation must cascade-delete all its elements.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_delete_formation_cascades_elements(pool: SqlitePool) {
+    async fn it_should_cascade_formation_deletion_to_elements(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "proto-del-loco", "trn:railway-company:fs", "E.444").await;
 
@@ -1240,7 +1241,7 @@ mod tests {
 
     /// A formation summary must report `has_traction = true` when it has a locomotive element.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_list_formations_returns_traction_flag(pool: SqlitePool) {
+    async fn it_should_return_the_traction_flag_when_listing(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "proto-trac-loco", "trn:railway-company:fs", "E.646").await;
 
@@ -1276,7 +1277,7 @@ mod tests {
 
     /// Removing a middle element must close the gap by shifting later elements left.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_remove_element_and_shift_compacts_positions(pool: SqlitePool) {
+    async fn it_should_compact_positions_after_removing_an_element(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "proto-shift-loco", "trn:railway-company:fs", "E.646").await;
 
@@ -1335,7 +1336,7 @@ mod tests {
 
     /// Removing the first element must shift every remaining element down by one.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_remove_element_and_shift_first_element_compacts_positions(pool: SqlitePool) {
+    async fn it_should_compact_positions_after_removing_the_first_element(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,
@@ -1391,7 +1392,7 @@ mod tests {
 
     /// Bulk reorder must reject duplicate element IDs.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_bulk_reorder_rejects_duplicate_ids(pool: SqlitePool) {
+    async fn it_should_reject_duplicate_ids_on_bulk_reorder(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,
@@ -1432,7 +1433,7 @@ mod tests {
 
     /// Bulk reorder must reject incomplete element lists.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_bulk_reorder_rejects_missing_ids(pool: SqlitePool) {
+    async fn it_should_reject_missing_ids_on_bulk_reorder(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,
@@ -1470,7 +1471,7 @@ mod tests {
 
     /// Bulk reorder must reject IDs that do not belong to the target formation.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_bulk_reorder_rejects_foreign_formation_ids(pool: SqlitePool) {
+    async fn it_should_reject_foreign_formation_ids_on_bulk_reorder(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,
@@ -1518,7 +1519,7 @@ mod tests {
 
     /// Assigning stock to a missing element must return `NotFound`.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_assign_rolling_stock_missing_element_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_assigning_to_a_missing_element(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
@@ -1530,7 +1531,7 @@ mod tests {
 
     /// Assigning an incompatible owned stock must be rejected.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_assign_rolling_stock_incompatible_owned_stock_rejected(pool: SqlitePool) {
+    async fn it_should_reject_an_incompatible_owned_stock(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_prototype(&pool, "proto-assign-a", "PASSENGER_CAR").await;
         insert_locomotive(&pool, "proto-assign-b", "trn:railway-company:fs", "E.428").await;
@@ -1566,7 +1567,7 @@ mod tests {
 
     /// The vehicle may be of another class than the slot asks for: the same kind is enough.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_assign_rolling_stock_of_the_same_kind(pool: SqlitePool) {
+    async fn it_should_assign_rolling_stock_of_the_same_kind(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
         insert_locomotive(&pool, "other-loco", "trn:railway-company:fs", "E.636").await;
@@ -1602,7 +1603,7 @@ mod tests {
 
     /// A vehicle that was sold is no longer there to assign, nor to count as owned.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_sold_vehicle_is_missing_from_the_formation(pool: SqlitePool) {
+    async fn it_should_miss_a_sold_vehicle_from_the_formation(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
         insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco").await;
@@ -1638,7 +1639,7 @@ mod tests {
 
     /// The database used to refuse the value that excludes a vehicle from traction.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_exclude_a_locomotive_from_traction(pool: SqlitePool) {
+    async fn it_should_exclude_a_locomotive_from_traction(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
@@ -1662,7 +1663,7 @@ mod tests {
 
     /// Positions are unique, so closing the gap must work in any storage order.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_remove_element_after_reordering(pool: SqlitePool) {
+    async fn it_should_remove_an_element_after_reordering(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
@@ -1687,7 +1688,7 @@ mod tests {
 
     /// Assigning a non-existing owned stock must return `NotFound`.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_assign_rolling_stock_missing_owned_stock_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_assigning_a_missing_owned_stock(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,
@@ -1725,7 +1726,7 @@ mod tests {
 
     /// Removing a missing element must return a `NotFound` error.
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_remove_element_and_shift_missing_element_returns_not_found(pool: SqlitePool) {
+    async fn it_should_return_not_found_when_removing_a_missing_element(pool: SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
@@ -1742,7 +1743,7 @@ mod tests {
 
     /// Running the prototype seed twice must not change the row count (`INSERT OR IGNORE`).
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_seed_prototypes_idempotent(pool: SqlitePool) {
+    async fn it_should_seed_prototypes_idempotently(pool: SqlitePool) {
         crate::core::infrastructure::seeder::seed_railway_companies(&pool)
             .await
             .expect("seed railway companies");
@@ -1773,7 +1774,7 @@ mod tests {
     /// Attempting to delete a prototype referenced by a formation element must fail
     /// with a FOREIGN KEY constraint error (`ON DELETE RESTRICT`).
     #[sqlx::test(migrations = "./migrations")]
-    async fn test_prototype_delete_restricted_when_in_use(pool: SqlitePool) {
+    async fn it_should_restrict_deleting_a_prototype_in_use(pool: SqlitePool) {
         insert_test_companies(&pool).await;
         insert_locomotive(
             &pool,

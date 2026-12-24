@@ -365,6 +365,7 @@ pub async fn create_formation_category(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     /// A locomotive of a company that is not in the seeds; returns its id.
@@ -388,7 +389,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_train_formation_empty_name_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_formation_name(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateTrainFormationArgs {
             name: String::new(),
@@ -407,7 +408,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_train_formation_valid_args_does_not_return_validation_error(pool: SqlitePool) {
+    async fn it_should_not_return_a_validation_error_for_valid_args(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateTrainFormationArgs {
             name: "IC 700".to_string(),
@@ -426,7 +427,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn update_train_formation_inner_updates_existing_formation(pool: SqlitePool) {
+    async fn it_should_update_an_existing_formation(pool: SqlitePool) {
         let state = app_state(pool);
 
         let created = create_train_formation_inner(
@@ -464,7 +465,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn add_formation_element_inner_adds_element_to_existing_formation(pool: SqlitePool) {
+    async fn it_should_add_an_element_to_an_existing_formation(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         let formation = create_train_formation_inner(
@@ -505,7 +506,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn assign_rolling_stock_to_element_inner_updates_existing_element(pool: SqlitePool) {
+    async fn it_should_update_an_existing_element_on_assignment(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
         let prototype_id = insert_prototype(&pool).await;
@@ -552,7 +553,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn reorder_formation_elements_empty_list_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_reorder_list(pool: SqlitePool) {
         let state = app_state(pool);
         let args = ReorderFormationElementsArgs {
             element_ids: vec![],
@@ -572,7 +573,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn set_traction_override_out_of_range_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_out_of_range_override(pool: SqlitePool) {
         let state = app_state(pool);
         let args = SetTractionOverrideArgs {
             traction_override: 2, // Valid range: -1..=1
@@ -592,9 +593,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn set_traction_override_negative_out_of_range_returns_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_a_validation_error_for_a_negative_override(pool: SqlitePool) {
         let state = app_state(pool);
         let args = SetTractionOverrideArgs {
             traction_override: -2, // Valid range: -1..=1
@@ -614,7 +613,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_formation_category_empty_name_returns_validation_error(pool: SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_empty_category_name(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateFormationCategoryArgs {
             name: String::new(),
@@ -628,9 +627,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn create_formation_category_valid_name_does_not_return_validation_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_not_return_a_validation_error_for_a_valid_category_name(pool: SqlitePool) {
         let state = app_state(pool);
         let args = CreateFormationCategoryArgs {
             name: "Intercity".to_string(),

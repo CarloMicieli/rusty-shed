@@ -58,7 +58,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_saves_the_texts_without_requiring_english() {
+    async fn it_should_save_the_texts_without_requiring_english() {
         let mut mock = MockRailwayModelRepository::new();
         mock.expect_find_by_id()
             .returning(|_, _| Ok(Some(Faker.fake::<RailwayModel>())));
@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_refuses_a_model_without_description() {
+    async fn it_should_refuse_a_model_without_a_description() {
         let mut mock = MockRailwayModelRepository::new();
         mock.expect_find_by_id()
             .returning(|_, _| Ok(Some(Faker.fake::<RailwayModel>())));
@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let mut mock = MockRailwayModelRepository::new();
         mock.expect_find_by_id().returning(|_, _| Ok(None));
 

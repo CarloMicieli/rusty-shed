@@ -6,7 +6,7 @@ use crate::support::{
 // ADR 0001, ADR 0002, and ADR 0004 confine Tauri transport concerns to the
 // interface/bootstrap edge.
 #[test]
-fn command_surface_is_present() {
+fn it_should_have_a_command_surface() {
     assert!(
         !command_functions(&production_sources()).is_empty(),
         "no Tauri commands were discovered; update the architecture source traversal before disabling the suite"
@@ -14,7 +14,7 @@ fn command_surface_is_present() {
 }
 
 #[test]
-fn tauri_commands_are_declared_at_the_interface_edge() {
+fn it_should_declare_tauri_commands_at_the_interface_edge() {
     let sources = production_sources();
     let violations: Vec<_> = command_functions(&sources)
         .into_iter()
@@ -49,7 +49,7 @@ fn tauri_commands_are_declared_at_the_interface_edge() {
 // binding generation, which `collect_commands!` drives. IPC names are global, so
 // each name must be declared once and registered once.
 #[test]
-fn tauri_commands_participate_in_specta_type_generation() {
+fn it_should_include_tauri_commands_in_specta_type_generation() {
     let sources = production_sources();
     let registered = registered_command_names(&sources);
     let commands = command_functions(&sources);
@@ -81,7 +81,7 @@ fn tauri_commands_participate_in_specta_type_generation() {
 
 // ADR 0012 requires redacted, structured tracing at the command boundary.
 #[test]
-fn tauri_commands_redact_payloads_and_record_trace_context() {
+fn it_should_redact_payloads_and_record_trace_context_in_commands() {
     let sources = production_sources();
     let violations: Vec<_> = command_functions(&sources)
         .into_iter()

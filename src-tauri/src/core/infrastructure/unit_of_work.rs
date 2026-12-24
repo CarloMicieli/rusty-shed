@@ -110,8 +110,9 @@ impl AppUowFactory for SqliteUowFactory {
 
 #[cfg(test)]
 mod tests {
+    use pretty_assertions::assert_eq;
     #[tokio::test]
-    async fn test_migrations_compile_and_run() {
+    async fn it_should_compile_and_run_the_migrations() {
         // 1. Create a pristine, isolated in-memory database connection pool
         let pool = sqlx::SqlitePool::connect("sqlite::memory:")
             .await

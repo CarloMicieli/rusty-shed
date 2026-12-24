@@ -71,6 +71,7 @@ fn gaps(sorted: impl IntoIterator<Item = u32>, year: Option<i32>) -> Vec<Missing
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]

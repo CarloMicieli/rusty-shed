@@ -155,6 +155,7 @@ mod tests {
     use crate::core::domain::currency::Currency;
     use crate::core::domain::monetary_amount::MonetaryAmount;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
 
     fn purchase(quantity: i64, amount: i64) -> SceneryPurchase {
         SceneryPurchase {

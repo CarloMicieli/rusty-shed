@@ -57,7 +57,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_deletes_existing_inventory() {
+    async fn it_should_delete_an_existing_inventory() {
         let id = TrackInventoryId::default();
         let id_clone = id.clone();
         let inventory = make_inventory(id.clone());
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_inventory_missing() {
+    async fn it_should_return_not_found_when_deleting_a_missing_inventory() {
         let id = TrackInventoryId::default();
         let id_clone = id.clone();
 

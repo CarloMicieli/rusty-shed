@@ -262,7 +262,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn links_the_known_prototype_however_it_is_spelled() {
+    async fn it_should_link_the_known_prototype_however_it_is_spelled() {
         let mut input = described(RollingStockCategory::Locomotive, "e 656", None);
         input.rolling_stock_type = Some("ELECTRIC_LOCOMOTIVE".to_string());
         input.friendly_name = Some("CAIMANO".to_string());
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn creates_a_custom_prototype_when_it_is_missing() {
+    async fn it_should_create_a_custom_prototype_when_it_is_missing() {
         let mut repository = knowing(e656());
         repository
             .expect_insert()
@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn links_or_creates_the_livery() {
+    async fn it_should_link_or_create_the_livery() {
         let company = RailwayCompanyId::new_from_parts(&["fs"]);
         let known = Livery::create(
             company,
@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_picked_prototype_must_exist_and_fit_the_type() {
+    async fn it_should_require_a_picked_prototype_to_exist_and_fit_the_type() {
         let mut input = described(RollingStockCategory::Locomotive, "", None);
         input.prototype = PrototypeSelection::Existing { id: e656().id };
         let mut missing = MockPrototypeRepository::new();
@@ -368,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn a_nickname_of_its_own_is_kept() {
+    fn it_should_keep_a_nickname_of_its_own() {
         assert_eq!(
             own_nickname(&e656(), Some("Camilla".to_string())).as_deref(),
             Some("Camilla")

@@ -38,7 +38,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_updates_item() {
+    async fn it_should_update_an_item() {
         let mut collection_repo = MockCollectionRepository::new();
         collection_repo
             .expect_update_item()
@@ -53,7 +53,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_error_propagates() {
+    async fn it_should_propagate_a_repository_error() {
         let mut collection_repo = MockCollectionRepository::new();
         collection_repo
             .expect_update_item()

@@ -106,12 +106,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_event_valid_passes() {
+    fn it_should_accept_a_valid_maintenance_event() {
         assert!(valid_add_event().validate().is_ok());
     }
 
     #[test]
-    fn add_maintenance_event_empty_card_id_fails() {
+    fn it_should_reject_an_event_with_an_empty_card_id() {
         let args = AddMaintenanceEventArgs {
             maintenance_card_id: String::new(),
             ..valid_add_event()
@@ -127,7 +127,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_event_invalid_card_id_format_fails() {
+    fn it_should_reject_an_event_with_an_invalid_card_id_format() {
         let args = AddMaintenanceEventArgs {
             maintenance_card_id: "not-a-trn".to_string(),
             ..valid_add_event()
@@ -143,7 +143,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_event_notes_too_long_fails() {
+    fn it_should_reject_event_notes_that_are_too_long() {
         let args = AddMaintenanceEventArgs {
             notes: Some("x".repeat(2001)),
             ..valid_add_event()
@@ -168,12 +168,12 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_valid_passes() {
+    fn it_should_accept_a_valid_maintenance() {
         assert!(valid_add_maintenance().validate().is_ok());
     }
 
     #[test]
-    fn add_maintenance_empty_card_id_fails() {
+    fn it_should_reject_an_empty_card_id() {
         let args = AddMaintenanceArgs {
             maintenance_card_id: String::new(),
             ..valid_add_maintenance()
@@ -189,7 +189,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_invalid_card_id_format_fails() {
+    fn it_should_reject_an_invalid_card_id_format() {
         let args = AddMaintenanceArgs {
             maintenance_card_id: "not-a-trn".to_string(),
             ..valid_add_maintenance()
@@ -205,7 +205,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_invalid_type_string_fails() {
+    fn it_should_reject_an_invalid_type_string() {
         let args = AddMaintenanceArgs {
             maintenance_type: Some("unknown-type".to_string()),
             ..valid_add_maintenance()
@@ -221,7 +221,7 @@ mod garde_tests {
     }
 
     #[test]
-    fn add_maintenance_notes_too_long_fails() {
+    fn it_should_reject_notes_that_are_too_long() {
         let args = AddMaintenanceArgs {
             notes: Some("y".repeat(2001)),
             ..valid_add_maintenance()
@@ -240,10 +240,11 @@ mod tests {
     use super::*;
     use crate::maintenance::domain::MaintenanceCardId;
     use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     #[test]
-    fn add_maintenance_event_args_converts_to_input() {
+    fn it_should_convert_event_args_to_input() {
         let id = Uuid::new_v4();
         let trn = MaintenanceCardId::from_uuid(&id).to_string();
         let args = AddMaintenanceEventArgs {

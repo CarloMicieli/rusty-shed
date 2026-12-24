@@ -146,6 +146,7 @@ mod tests {
     use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
     use crate::wishlist::domain::wishlist_priority::WishlistPriority;
     use crate::wishlist::domain::wishlist_status::WishlistStatus;
+    use pretty_assertions::assert_eq;
 
     fn make_wishlist(wid: WishlistId, item_id: WishlistItemId, status: WishlistStatus) -> Wishlist {
         let wishlist_item = WishlistItem {

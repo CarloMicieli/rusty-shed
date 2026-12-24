@@ -41,6 +41,7 @@ mod tests {
     use crate::catalog::domain::railway_model::MockRailwayModelRepository;
     use crate::collecting::application::testing::FakeUow;
     use crate::collecting::domain::{CollectionId, CollectionSummary, MockCollectionRepository};
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
     async fn it_should_return_collection_view() {

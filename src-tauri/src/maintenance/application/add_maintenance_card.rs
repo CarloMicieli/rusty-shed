@@ -64,7 +64,7 @@ mod tests {
     use uuid::Uuid;
 
     #[tokio::test]
-    async fn it_creates_card_and_persists() {
+    async fn it_should_create_and_persist_a_card() {
         let mut mock = MockMaintenanceRepository::new();
 
         // Expect save to be called once and verify the owned_rolling_stock_id matches

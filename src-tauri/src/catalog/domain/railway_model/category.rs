@@ -88,7 +88,10 @@ mod tests {
         #[case("PASSENGER_CARS", Ok(Category::PassengerCars))]
         #[case("ELECTRIC_MULTIPLE_UNITS", Ok(Category::ElectricMultipleUnits))]
         #[case("RAILCARS", Ok(Category::Railcars))]
-        fn parse_category(#[case] input: &str, #[case] expected: Result<Category, ParseError>) {
+        fn it_should_parse_a_category(
+            #[case] input: &str,
+            #[case] expected: Result<Category, ParseError>,
+        ) {
             let result = input.parse::<Category>();
             assert_eq!(expected, result);
         }
@@ -107,7 +110,7 @@ mod tests {
         #[case(Category::PassengerCars, "PASSENGER_CARS")]
         #[case(Category::ElectricMultipleUnits, "ELECTRIC_MULTIPLE_UNITS")]
         #[case(Category::Railcars, "RAILCARS")]
-        fn display_category(#[case] input: Category, #[case] expected: &str) {
+        fn it_should_display_a_category(#[case] input: Category, #[case] expected: &str) {
             assert_eq!(expected, input.to_string());
         }
 

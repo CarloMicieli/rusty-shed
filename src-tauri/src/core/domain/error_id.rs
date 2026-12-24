@@ -45,11 +45,12 @@ impl AsRef<str> for ErrorId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json;
     use std::collections::HashSet;
 
     #[test]
-    fn format_is_stable() {
+    fn it_should_keep_a_stable_format() {
         let id = ErrorId::generate();
         let binding = id.to_string();
         let parts: Vec<&str> = binding.split('-').collect();
@@ -66,13 +67,13 @@ mod tests {
     }
 
     #[test]
-    fn generated_ids_are_unique() {
+    fn it_should_generate_unique_ids() {
         let ids: HashSet<ErrorId> = (0..500).map(|_| ErrorId::generate()).collect();
         assert_eq!(ids.len(), 500);
     }
 
     #[test]
-    fn serializes_as_a_string() {
+    fn it_should_serialize_as_a_string() {
         let id = ErrorId::generate();
         let json = serde_json::to_string(&id).expect("error id should serialize");
         assert_eq!(json, format!("\"{id}\""));

@@ -404,6 +404,7 @@ mod test {
     mod lengths {
         use super::*;
         use pretty_assertions::assert_eq;
+        use pretty_assertions::assert_ne;
         use rstest::rstest;
         use rust_decimal::prelude::FromPrimitive;
         use rust_decimal_macros::dec;

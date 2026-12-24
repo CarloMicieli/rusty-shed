@@ -436,6 +436,7 @@ pub fn validate_rolling_stock_category(value: &str, _ctx: &()) -> garde::Result 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::{assert_eq, assert_ne};
     use rstest::rstest;
     use strum::ParseError;
 
@@ -452,7 +453,7 @@ mod tests {
             Ok(RollingStockCategory::ElectricMultipleUnit)
         )]
         #[case("RAILCAR", Ok(RollingStockCategory::Railcar))]
-        fn parse_rolling_stock_category(
+        fn it_should_parse_a_rolling_stock_category(
             #[case] input: &str,
             #[case] expected: Result<RollingStockCategory, ParseError>,
         ) {
@@ -472,7 +473,7 @@ mod tests {
         #[case(RollingStockCategory::PassengerCar, "PASSENGER_CAR")]
         #[case(RollingStockCategory::ElectricMultipleUnit, "ELECTRIC_MULTIPLE_UNIT")]
         #[case(RollingStockCategory::Railcar, "RAILCAR")]
-        fn display_rolling_stock_category(
+        fn it_should_display_a_rolling_stock_category(
             #[case] input: RollingStockCategory,
             #[case] expected: &str,
         ) {
@@ -511,7 +512,7 @@ mod tests {
         #[case("SWING_ROOF_WAGON", Ok(FreightCarType::SwingRoofWagon))]
         #[case("TANK_CARS", Ok(FreightCarType::TankCars))]
         #[case("TELESCOPE_HOOD_WAGONS", Ok(FreightCarType::TelescopeHoodWagons))]
-        fn parse_freight_car_type(
+        fn it_should_parse_a_freight_car_type(
             #[case] input: &str,
             #[case] expected: Result<FreightCarType, ParseError>,
         ) {
@@ -546,7 +547,10 @@ mod tests {
         #[case(FreightCarType::SwingRoofWagon, "SWING_ROOF_WAGON")]
         #[case(FreightCarType::TankCars, "TANK_CARS")]
         #[case(FreightCarType::TelescopeHoodWagons, "TELESCOPE_HOOD_WAGONS")]
-        fn display_freight_car_type(#[case] input: FreightCarType, #[case] expected: &str) {
+        fn it_should_display_a_freight_car_type(
+            #[case] input: FreightCarType,
+            #[case] expected: &str,
+        ) {
             assert_eq!(expected, input.to_string());
         }
 
@@ -565,7 +569,7 @@ mod tests {
         #[case("STEAM_LOCOMOTIVE", Ok(LocomotiveType::SteamLocomotive))]
         #[case("DIESEL_LOCOMOTIVE", Ok(LocomotiveType::DieselLocomotive))]
         #[case("ELECTRIC_LOCOMOTIVE", Ok(LocomotiveType::ElectricLocomotive))]
-        fn parse_locomotive_type(
+        fn it_should_parse_a_locomotive_type(
             #[case] input: &str,
             #[case] expected: Result<LocomotiveType, ParseError>,
         ) {
@@ -583,7 +587,10 @@ mod tests {
         #[case(LocomotiveType::SteamLocomotive, "STEAM_LOCOMOTIVE")]
         #[case(LocomotiveType::DieselLocomotive, "DIESEL_LOCOMOTIVE")]
         #[case(LocomotiveType::ElectricLocomotive, "ELECTRIC_LOCOMOTIVE")]
-        fn display_locomotive_type(#[case] input: LocomotiveType, #[case] expected: &str) {
+        fn it_should_display_a_locomotive_type(
+            #[case] input: LocomotiveType,
+            #[case] expected: &str,
+        ) {
             assert_eq!(expected, input.to_string());
         }
 
@@ -613,7 +620,7 @@ mod tests {
         #[case("RAILWAY_POST_OFFICE", Ok(PassengerCarType::RailwayPostOffice))]
         #[case("SLEEPING_CAR", Ok(PassengerCarType::SleepingCar))]
         #[case("SLEEPERETTE", Ok(PassengerCarType::Sleeperette))]
-        fn parse_passenger_car_type(
+        fn it_should_parse_a_passenger_car_type(
             #[case] input: &str,
             #[case] expected: Result<PassengerCarType, ParseError>,
         ) {
@@ -639,7 +646,10 @@ mod tests {
         #[case(PassengerCarType::OpenCoach, "OPEN_COACH")]
         #[case(PassengerCarType::RailwayPostOffice, "RAILWAY_POST_OFFICE")]
         #[case(PassengerCarType::SleepingCar, "SLEEPING_CAR")]
-        fn display_passenger_car_type(#[case] input: PassengerCarType, #[case] expected: &str) {
+        fn it_should_display_a_passenger_car_type(
+            #[case] input: PassengerCarType,
+            #[case] expected: &str,
+        ) {
             assert_eq!(expected, input.to_string());
         }
 
@@ -661,7 +671,7 @@ mod tests {
         #[case("POWER_CAR", Ok(ElectricMultipleUnitType::PowerCar))]
         #[case("TRAILER_CAR", Ok(ElectricMultipleUnitType::TrailerCar))]
         #[case("TRAIN_SET", Ok(ElectricMultipleUnitType::TrainSet))]
-        fn parse_electric_multiple_unit_type(
+        fn it_should_parse_an_electric_multiple_unit_type(
             #[case] input: &str,
             #[case] expected: Result<ElectricMultipleUnitType, ParseError>,
         ) {
@@ -682,7 +692,7 @@ mod tests {
         #[case(ElectricMultipleUnitType::PowerCar, "POWER_CAR")]
         #[case(ElectricMultipleUnitType::TrailerCar, "TRAILER_CAR")]
         #[case(ElectricMultipleUnitType::TrainSet, "TRAIN_SET")]
-        fn display_electric_multiple_unit_type(
+        fn it_should_display_an_electric_multiple_unit_type(
             #[case] input: ElectricMultipleUnitType,
             #[case] expected: &str,
         ) {
@@ -703,7 +713,7 @@ mod tests {
         #[rstest]
         #[case("POWER_CAR", Ok(RailcarType::PowerCar))]
         #[case("TRAILER_CAR", Ok(RailcarType::TrailerCar))]
-        fn parse_railcar_type(
+        fn it_should_parse_a_railcar_type(
             #[case] input: &str,
             #[case] expected: Result<RailcarType, ParseError>,
         ) {
@@ -720,7 +730,7 @@ mod tests {
         #[rstest]
         #[case(RailcarType::PowerCar, "POWER_CAR")]
         #[case(RailcarType::TrailerCar, "TRAILER_CAR")]
-        fn display_railcar_type(#[case] input: RailcarType, #[case] expected: &str) {
+        fn it_should_display_a_railcar_type(#[case] input: RailcarType, #[case] expected: &str) {
             assert_eq!(expected, input.to_string());
         }
 
@@ -732,7 +742,7 @@ mod tests {
     }
 
     #[test]
-    fn rolling_stock_type_depends_on_the_category() {
+    fn it_should_pick_the_rolling_stock_type_by_category() {
         let railcar = RollingStockType::parse(RollingStockCategory::Railcar, "TRAILER_CAR");
         let emu =
             RollingStockType::parse(RollingStockCategory::ElectricMultipleUnit, "TRAILER_CAR");

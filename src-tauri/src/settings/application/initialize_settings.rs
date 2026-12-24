@@ -36,9 +36,10 @@ fn bootstrap_settings_language(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn bootstrap_settings_language_updates_first_run_english() {
+    fn it_should_set_english_on_first_run() {
         let settings = UserSettings::default();
         assert!(!settings.has_completed_onboarding);
 
@@ -51,7 +52,7 @@ mod tests {
     }
 
     #[test]
-    fn bootstrap_settings_language_leaves_completed_settings_unchanged() {
+    fn it_should_leave_completed_settings_unchanged() {
         let settings = UserSettings {
             has_completed_onboarding: true,
             ..UserSettings::default()

@@ -134,15 +134,16 @@ impl Default for ImportPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_import_preview_can_import_no_errors() {
+    fn it_should_allow_the_import_without_errors() {
         let preview = ImportPreview::new();
         assert!(preview.can_import());
     }
 
     #[test]
-    fn test_import_preview_cannot_import_with_errors() {
+    fn it_should_block_the_import_when_there_are_errors() {
         let mut preview = ImportPreview::new();
         preview
             .errors
@@ -151,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn test_import_preview_warning_count() {
+    fn it_should_count_preview_warnings() {
         let mut preview = ImportPreview::new();
         preview
             .warnings

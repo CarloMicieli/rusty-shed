@@ -114,6 +114,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::sellers::application::testing::FakeUow;
     use crate::sellers::domain::MockSellersRepository;
+    use pretty_assertions::assert_eq;
 
     fn base_input() -> UpdateSellerInput {
         UpdateSellerInput {
@@ -134,7 +135,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn update_saves_seller_when_id_matches_slug() {
+    async fn it_should_save_the_seller_when_the_id_matches_the_slug() {
         let mut repo = MockSellersRepository::new();
         repo.expect_save().times(1).returning(|_| Ok(()));
 
@@ -146,7 +147,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn update_rejects_when_id_is_mutated() {
+    async fn it_should_reject_an_update_that_changes_the_id() {
         let mut repo = MockSellersRepository::new();
         repo.expect_save().times(0);
 

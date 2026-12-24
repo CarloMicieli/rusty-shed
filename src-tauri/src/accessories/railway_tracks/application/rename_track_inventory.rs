@@ -57,7 +57,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_renames_existing_inventory() {
+    async fn it_should_rename_an_existing_inventory() {
         let id = TrackInventoryId::default();
         let inventory = make_inventory(id.clone());
 
@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_inventory_missing() {
+    async fn it_should_return_not_found_when_renaming_a_missing_inventory() {
         let mut repo = MockTrackInventoryRepository::new();
         repo.expect_find_by_id().times(1).returning(|_| Ok(None));
 

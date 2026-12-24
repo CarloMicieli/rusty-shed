@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn updates_identification_fields() {
+    async fn it_should_update_the_identification_fields() {
         let model_id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P100",
@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let model_id = RailwayModelId::new(
             &ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             "P999",

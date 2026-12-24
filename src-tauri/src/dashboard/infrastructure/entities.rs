@@ -142,6 +142,7 @@ impl From<(PurchaseGroupRow, Vec<ModelCardRow>)> for PurchaseGroup {
 mod tests {
     use super::*;
     use crate::core::domain::Currency;
+    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_convert_row_to_dashboard_recent_item() {

@@ -36,13 +36,13 @@ mod tests {
     use crate::core::domain::Language;
 
     #[test]
-    fn a_description_in_any_language_is_enough() {
+    fn it_should_accept_a_description_in_any_language() {
         let text = LocalizedText::in_language(Language::French, "Locomotive");
         assert!(validate_description(&text, &()).is_ok());
     }
 
     #[test]
-    fn blank_and_long_descriptions_are_refused() {
+    fn it_should_refuse_blank_and_long_descriptions() {
         let blank = LocalizedText::in_language(Language::English, "  ");
         assert!(validate_description(&blank, &()).is_err());
 

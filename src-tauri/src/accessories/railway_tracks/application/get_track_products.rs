@@ -43,6 +43,7 @@ mod tests {
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
     use crate::core::domain::Language;
+    use pretty_assertions::assert_eq;
 
     fn make_product_view(id: TrackId) -> TrackProductView {
         TrackProductView {
@@ -59,7 +60,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_all_track_products() {
+    async fn it_should_return_all_track_products() {
         let track_id = TrackId::try_from("trn:track:acme:r1").unwrap();
         let view = make_product_view(track_id);
         let view_clone = view.clone();
@@ -80,7 +81,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_empty_list_when_no_products() {
+    async fn it_should_return_an_empty_list_when_there_are_no_products() {
         let mut repo = MockTrackProductRepository::new();
         repo.expect_find_all_views()
             .times(1)

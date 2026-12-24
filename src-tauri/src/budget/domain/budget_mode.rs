@@ -18,9 +18,10 @@ pub enum BudgetMode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_budget_mode_serialization() {
+    fn it_should_serialize_the_budget_mode() {
         assert_eq!(
             serde_json::to_string(&BudgetMode::Yearly).unwrap(),
             "\"YEARLY\""

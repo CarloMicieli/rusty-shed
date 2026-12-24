@@ -45,9 +45,10 @@ impl ImportWarning {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_missing_image_warning() {
+    fn it_should_create_a_missing_image_warning() {
         let warning = ImportWarning::missing_image("test.jpg");
         assert_eq!(warning.code, "missing_image");
         assert_eq!(warning.message, "Image not found: test.jpg");

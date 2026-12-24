@@ -256,9 +256,10 @@ impl ExportProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_validation_empty() {
+    fn it_should_reject_an_empty_selection() {
         let selection = ExportEntitySelection {
             include_railway_models: false,
             include_collection_items: false,
@@ -278,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn test_validation_with_selection() {
+    fn it_should_accept_a_non_empty_selection() {
         let selection = ExportEntitySelection {
             include_railway_models: true,
             include_collection_items: false,
@@ -318,7 +319,7 @@ mod tests {
     // ─── ExportSession state transitions ──────────────────────────────────────
 
     #[test]
-    fn test_export_session_new_starts_in_selecting_state() {
+    fn it_should_start_a_new_export_session_in_the_selecting_state() {
         let session = ExportSession::new();
         assert_eq!(session.state, ExportSessionState::Selecting);
         assert!(session.entity_selection.is_none());
@@ -326,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_session_to_previewing() {
+    fn it_should_move_an_export_session_to_previewing() {
         let mut session = ExportSession::new();
         let selection = ExportEntitySelection {
             include_railway_models: true,
@@ -345,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_session_to_exporting() {
+    fn it_should_move_an_export_session_to_exporting() {
         let mut session = ExportSession::new();
         session.to_exporting("/tmp/export.zip".to_string(), 1024);
         assert_eq!(session.state, ExportSessionState::Exporting);
@@ -354,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_session_to_completed() {
+    fn it_should_move_an_export_session_to_completed() {
         let mut session = ExportSession::new();
         session.to_completed();
         assert_eq!(session.state, ExportSessionState::Completed);
@@ -363,7 +364,7 @@ mod tests {
     // ─── ExportConfig builder ─────────────────────────────────────────────────
 
     #[test]
-    fn test_export_config_with_filename() {
+    fn it_should_configure_an_export_with_a_filename() {
         let config =
             ExportConfig::new("/tmp".to_string()).with_filename("my-export.zip".to_string());
         assert_eq!(config.custom_filename.as_deref(), Some("my-export.zip"));
@@ -371,7 +372,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_config_with_orphaned_images() {
+    fn it_should_configure_an_export_with_orphaned_images() {
         let config = ExportConfig::new("/tmp".to_string()).with_orphaned_images(true);
         assert!(config.include_orphaned_images);
 
@@ -380,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_config_defaults() {
+    fn it_should_provide_export_config_defaults() {
         let config = ExportConfig::new("/some/path".to_string());
         assert!(config.custom_filename.is_none());
         assert!(!config.include_orphaned_images);
@@ -389,7 +390,7 @@ mod tests {
     // ─── ExportProgress ───────────────────────────────────────────────────────
 
     #[test]
-    fn test_export_progress_update() {
+    fn it_should_update_the_export_progress() {
         let mut progress = ExportProgress::new(ExportPhase::Collecting);
         assert_eq!(progress.percentage, 0);
         assert!(progress.current_item.is_none());
@@ -401,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn test_export_progress_clamps_percentage_at_100() {
+    fn it_should_clamp_the_export_progress_at_100_percent() {
         let mut progress = ExportProgress::new(ExportPhase::Compressing);
         progress.update(150, None, 0);
         assert_eq!(progress.percentage, 100, "percentage must not exceed 100");
@@ -410,7 +411,7 @@ mod tests {
     // ─── ExportEntitySelection::get_entity_count ──────────────────────────────
 
     #[test]
-    fn test_get_entity_count_all_selected() {
+    fn it_should_count_entities_when_all_are_selected() {
         let selection = ExportEntitySelection {
             include_railway_models: true,
             include_collection_items: true,
@@ -430,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_entity_count_none_selected() {
+    fn it_should_count_no_entities_when_none_are_selected() {
         assert_eq!(empty_selection().get_entity_count(), 0);
     }
 }

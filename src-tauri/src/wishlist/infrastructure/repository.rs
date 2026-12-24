@@ -639,7 +639,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn get_wishlist_repo_returns_none(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_no_wishlist(conn: SqlitePool) -> Result<()> {
         let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
         let mut repo = unit_of_work.wishlist_repository();
 
@@ -654,7 +654,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn get_wishlist_repo_returns_some(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_the_wishlist(conn: SqlitePool) -> Result<()> {
         let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
         let mut repo = unit_of_work.wishlist_repository();
 
@@ -698,7 +698,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn list_wishlist_previews_returns_empty(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_no_wishlist_previews(conn: SqlitePool) -> Result<()> {
         let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
         let mut repo = unit_of_work.wishlist_repository();
 
@@ -712,7 +712,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn list_wishlist_previews_returns_preview(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_a_wishlist_preview(conn: SqlitePool) -> Result<()> {
         let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
         let mut repo = unit_of_work.wishlist_repository();
 
@@ -775,7 +775,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn item_updated_event_persists_changed_columns(conn: SqlitePool) -> Result<()> {
+    async fn it_should_persist_the_changed_columns_on_item_update(conn: SqlitePool) -> Result<()> {
         use crate::wishlist::domain::wishlist_event::WishlistEvent;
 
         let wishlist_id =
@@ -832,7 +832,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn item_updated_event_leaves_unchanged_columns_intact(conn: SqlitePool) -> Result<()> {
+    async fn it_should_leave_unchanged_columns_intact_on_item_update(
+        conn: SqlitePool,
+    ) -> Result<()> {
         use crate::wishlist::domain::wishlist_event::WishlistEvent;
 
         let wishlist_id =
@@ -891,7 +893,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn save_wishlist_replays_root_events_only(conn: SqlitePool) -> Result<()> {
+    async fn it_should_replay_only_root_events_on_save(conn: SqlitePool) -> Result<()> {
         use crate::wishlist::domain::wishlist_event::WishlistEvent;
 
         let first_id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
@@ -932,7 +934,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn move_item_not_found_does_not_touch_wishlist_timestamps(
+    async fn it_should_not_touch_timestamps_when_the_moved_item_is_not_found(
         conn: SqlitePool,
     ) -> Result<()> {
         let destination =
@@ -976,7 +978,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlists.sql")
     )]
-    async fn handle_event_created_with_non_default_unsets_only_target(
+    async fn it_should_unset_only_the_target_on_a_non_default_created_event(
         conn: SqlitePool,
     ) -> Result<()> {
         let first_id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
@@ -1007,7 +1009,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn handle_event_renamed_not_found_returns_not_found(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_not_found_when_renaming_a_missing_wishlist(
+        conn: SqlitePool,
+    ) -> Result<()> {
         let missing = WishlistId::try_from("trn:wishlist:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
 
         let mut connection = conn.acquire().await?;
@@ -1035,7 +1039,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn handle_event_item_purchased_updates_status_and_price(conn: SqlitePool) -> Result<()> {
+    async fn it_should_update_status_and_price_on_item_purchase(conn: SqlitePool) -> Result<()> {
         let wishlist_id =
             WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
         let item_id =
@@ -1079,7 +1083,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn handle_event_item_purchased_not_found_returns_not_found(
+    async fn it_should_return_not_found_when_purchasing_a_missing_item(
         conn: SqlitePool,
     ) -> Result<()> {
         let wishlist_id =
@@ -1113,7 +1117,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn handle_event_marked_default_false_clears_default_flag(conn: SqlitePool) -> Result<()> {
+    async fn it_should_clear_the_default_flag(conn: SqlitePool) -> Result<()> {
         let wishlist_id =
             WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
 
@@ -1139,7 +1143,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn handle_event_item_updated_multi_field_and_price_set(conn: SqlitePool) -> Result<()> {
+    async fn it_should_update_multiple_item_fields_and_set_the_price(
+        conn: SqlitePool,
+    ) -> Result<()> {
         let wishlist_id =
             WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
         let item_id =
@@ -1185,9 +1191,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn save_wishlist_clears_events_and_second_save_does_not_replay(
-        conn: SqlitePool,
-    ) -> Result<()> {
+    async fn it_should_not_replay_events_on_a_second_save(conn: SqlitePool) -> Result<()> {
         let wishlist_id =
             WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
 
@@ -1229,7 +1233,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_wishlist.sql")
     )]
-    async fn failed_save_preserves_pending_events(conn: SqlitePool) -> Result<()> {
+    async fn it_should_preserve_pending_events_when_a_save_fails(conn: SqlitePool) -> Result<()> {
         let wishlist_id =
             WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
         let missing_item =
@@ -1259,7 +1263,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn set_default_wishlist_missing_target_returns_not_found(conn: SqlitePool) -> Result<()> {
+    async fn it_should_return_not_found_for_a_missing_default_target(
+        conn: SqlitePool,
+    ) -> Result<()> {
         let missing = WishlistId::try_from("trn:wishlist:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
         let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
         let mut repo = unit_of_work.wishlist_repository();
@@ -1274,7 +1280,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_totals_rejects_malformed_entries() {
+    fn it_should_reject_malformed_totals_entries() {
         for raw in [
             Some(""),
             Some("EUR"),

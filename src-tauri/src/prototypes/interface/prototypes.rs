@@ -228,7 +228,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn prototypes_are_created_changed_and_deleted(pool: SqlitePool) {
+    async fn it_should_create_change_and_delete_prototypes(pool: SqlitePool) {
         let state = AppState::for_test(pool);
         let mut created = create_prototype_inner(&state, uic_z(), Language::Italian)
             .await
@@ -269,7 +269,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_command_waits_for_another_writer(pool: SqlitePool) {
+    async fn it_should_make_a_command_wait_for_another_writer(pool: SqlitePool) {
         use_wal(&pool).await;
         let state = AppState::for_test(pool.clone());
         let created = create_prototype_inner(&state, uic_z(), Language::Italian)
@@ -296,7 +296,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_query_neither_waits_for_a_writer_nor_misses_its_changes(pool: SqlitePool) {
+    async fn it_should_let_a_query_see_changes_without_waiting_for_a_writer(pool: SqlitePool) {
         use_wal(&pool).await;
         let state = AppState::for_test(pool.clone());
         let count = async || {
@@ -325,7 +325,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_read_session_sees_one_state_and_cannot_write(pool: SqlitePool) {
+    async fn it_should_show_one_state_and_refuse_writes_in_a_read_session(pool: SqlitePool) {
         use_wal(&pool).await;
         let state = AppState::for_test(pool);
         let mut session = state.read_session().await.expect("session");
@@ -351,7 +351,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn a_prototype_in_use_or_seeded_cannot_be_deleted(pool: SqlitePool) {
+    async fn it_should_not_delete_a_prototype_in_use_or_seeded(pool: SqlitePool) {
         let state = AppState::for_test(pool.clone());
         let refused = |result| matches!(result, Err(CommandError::BusinessRule { .. }));
 
@@ -376,7 +376,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
-    async fn rolling_stocks_follow_their_prototype(pool: SqlitePool) {
+    async fn it_should_make_rolling_stocks_follow_their_prototype(pool: SqlitePool) {
         let state = AppState::for_test(pool);
         let stock = rolling_stock(&state).await;
         let mut args = update(stock.id.clone(), LOCOMOTIVE);

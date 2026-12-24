@@ -9,6 +9,10 @@
   - **No Hardcoded Strings**: All user-facing text must use **Paraglide-JS**.
   - **Dual-Language**: Every new key **must** be defined in both English (`en`) and Italian (`it`) before a task is considered complete.
 - **Error Handling**: No `unwrap()` in Rust. Use `Result` mapping with custom serializable error enums for the frontend.
+- **Rust Tests**:
+  - Name every test `it_should_<behaviour>`.
+  - Import `assert_eq` / `assert_ne` from `pretty_assertions`.
+- **Rustdoc**: No hanging doc comments. `///` goes directly above the item it documents, never above a `use`; use `//!` to document a module.
 
 # 🛑 Hard Constraints
 

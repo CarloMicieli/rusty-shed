@@ -171,9 +171,10 @@ impl BudgetConfiguration {
 mod tests {
     use super::*;
     use crate::core::domain::currency::Currency;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_monthly_amount_calculation() {
+    fn it_should_calculate_the_monthly_amount() {
         let config = BudgetConfiguration::new(
             BudgetMode::Yearly,
             MonetaryAmount::new(120_000, Currency::USD), // $1,200/year
@@ -183,7 +184,7 @@ mod tests {
     }
 
     #[test]
-    fn test_yearly_amount_calculation() {
+    fn it_should_calculate_the_yearly_amount() {
         let config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD), // $100/month
@@ -193,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn test_event_recording() {
+    fn it_should_record_events() {
         let config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),
@@ -204,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn test_update_emits_configured_event() {
+    fn it_should_emit_a_configured_event_on_update() {
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),
@@ -222,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn test_drain_events_clears_pending_events() {
+    fn it_should_clear_pending_events_when_draining() {
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),
@@ -240,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn test_perform_annual_reset_adds_event_when_year_is_older() {
+    fn it_should_add_an_event_on_annual_reset_of_an_older_year() {
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),
@@ -267,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn test_needs_annual_reset_returns_true_when_last_reset_is_previous_year() {
+    fn it_should_need_an_annual_reset_after_a_reset_last_year() {
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),
@@ -285,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn test_needs_annual_reset_returns_false_when_last_reset_is_current_year() {
+    fn it_should_not_need_an_annual_reset_after_a_reset_this_year() {
         let mut config = BudgetConfiguration::new(
             BudgetMode::Monthly,
             MonetaryAmount::new(10_000, Currency::USD),

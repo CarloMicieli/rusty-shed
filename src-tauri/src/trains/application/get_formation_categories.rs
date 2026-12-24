@@ -18,6 +18,7 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::FormationCategoryView;
+    use pretty_assertions::assert_eq;
 
     fn make_category(id: &str, name: &str) -> FormationCategoryView {
         FormationCategoryView {
@@ -28,7 +29,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_categories() {
+    async fn it_should_return_the_categories() {
         let cat = make_category("cat-1", "EMU Trains");
         let mut repo = MockTrainsRepository::new();
         repo.expect_get_all_categories()

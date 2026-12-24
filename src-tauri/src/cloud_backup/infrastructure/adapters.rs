@@ -1,9 +1,10 @@
+//! Infrastructure adapters that implement application ports.
+//!
+//! These adapters wrap the existing infrastructure implementations
+//! to provide clean port-based dependencies for the application layer.
+
 use crate::backup::application::session_store::ImportSessionStore;
 use crate::backup::domain::ImportState;
-/// Infrastructure adapters that implement application ports.
-///
-/// These adapters wrap the existing infrastructure implementations
-/// to provide clean port-based dependencies for the application layer.
 use crate::cloud_backup::application::ports::*;
 use crate::cloud_backup::domain::{CloudBackupError, GoogleConnection};
 use crate::cloud_backup::infrastructure::{DriveClient, OAuthService, OAuthTokens, SecureStorage};
@@ -334,6 +335,7 @@ impl ImportStatusPort for ImportStatusAdapter<'_> {
 mod tests {
     use super::*;
     use crate::core::infrastructure::db::Database;
+    use pretty_assertions::assert_eq;
     use std::collections::HashMap;
 
     #[derive(Default)]
@@ -408,7 +410,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn finds_the_tokens_of_the_connected_account() {
+    async fn it_should_find_the_tokens_of_the_connected_account() {
         let adapter = adapter_with(None, 3600).await;
 
         assert!(adapter.has_valid_tokens().await.expect("should read"));
@@ -419,7 +421,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_expired_token_counts_as_connected_only_if_it_can_be_refreshed() {
+    async fn it_should_count_an_expired_token_as_connected_only_if_refreshable() {
         let refreshable = adapter_with(Some("refresh"), -10).await;
         let dead = adapter_with(None, -10).await;
 
@@ -428,7 +430,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn snapshot_includes_changes_still_in_the_wal() {
+    async fn it_should_include_changes_still_in_the_wal_in_the_snapshot() {
         let dir = tempfile::tempdir().expect("tempdir should be created");
         let db_path = dir.path().join("live.sqlite");
         let pool = Database::new_sqlite_pool(&db_path)

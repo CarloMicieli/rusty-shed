@@ -88,10 +88,11 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use serde_json::json;
 
     #[test]
-    fn test_format_bytes() {
+    fn it_should_format_bytes() {
         assert_eq!(format_bytes(0), "0 B");
         assert_eq!(format_bytes(500), "500.0 B");
         assert_eq!(format_bytes(1024), "1.0 KB");
@@ -100,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_bytes_coverage() {
+    fn it_should_format_bytes_of_every_magnitude() {
         assert_eq!(format_bytes(0), "0 B");
         assert_eq!(format_bytes(1), "1.0 B");
         assert_eq!(format_bytes(1024), "1.0 KB");
@@ -108,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn map_drive_file_uses_app_properties_when_present() {
+    fn it_should_use_app_properties_when_present() {
         let mut props = serde_json::Map::new();
         props.insert("recordCount".to_string(), json!("17"));
         props.insert("isInitial".to_string(), json!("true"));
@@ -132,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn map_drive_file_falls_back_to_modified_time_and_defaults() {
+    fn it_should_fall_back_to_modified_time_and_defaults() {
         let mut props = serde_json::Map::new();
         props.insert("recordCount".to_string(), json!("invalid"));
         props.insert("isInitial".to_string(), json!("false"));
@@ -152,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn map_drive_file_uses_now_when_no_timestamp_is_available() {
+    fn it_should_use_now_when_no_timestamp_is_available() {
         let item = map_drive_file(DriveFile {
             id: "file-3".to_string(),
             name: "Backup #3".to_string(),

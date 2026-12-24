@@ -177,7 +177,10 @@ mod tests {
         "trn:railway-model:acme:1252 116",
         RailwayModelIdError::InvalidProductCode
     )]
-    fn try_from_str_empty_fails(#[case] input: &str, #[case] expected_error: RailwayModelIdError) {
+    fn it_should_fail_to_parse_an_empty_id(
+        #[case] input: &str,
+        #[case] expected_error: RailwayModelIdError,
+    ) {
         let err = RailwayModelId::try_from(input).expect_err("empty id should fail");
         assert_eq!(err, expected_error);
     }
@@ -190,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn serde_roundtrip_as_string() {
+    fn it_should_roundtrip_the_id_as_a_string_through_serde() {
         let id = RailwayModelId::try_from(RAILWAY_MODEL_TRN).unwrap();
         let s = serde_json::to_string(&id).expect("serialize");
         assert_eq!(s, "\"trn:railway-model:acme:123456\"");

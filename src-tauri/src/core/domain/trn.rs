@@ -208,6 +208,7 @@ mod test {
 
     mod serde_tests {
         use super::*;
+        use pretty_assertions::assert_eq;
         use serde::Serialize;
 
         #[test]
@@ -239,6 +240,7 @@ mod test {
 
     mod trn_values {
         use super::*;
+        use pretty_assertions::assert_eq;
         use rstest::rstest;
 
         #[test]

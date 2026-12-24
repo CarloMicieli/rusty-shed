@@ -47,6 +47,7 @@ pub async fn get_connection_status<P: GoogleOAuthPort>(
 mod tests {
     use super::*;
     use async_trait::async_trait;
+    use pretty_assertions::assert_eq;
     use std::sync::Arc;
 
     struct MockOAuthPort {
@@ -103,7 +104,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_not_connected_status() {
+    async fn it_should_report_a_not_connected_status() {
         let port = Arc::new(MockOAuthPort {
             has_valid: false,
             stored_email: None,
@@ -115,7 +116,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_connection_is_found_again_after_a_restart() {
+    async fn it_should_find_the_connection_again_after_a_restart() {
         let port = Arc::new(MockOAuthPort {
             has_valid: true,
             stored_email: Some("user@example.com".to_string()),
@@ -127,7 +128,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_connected_status() {
+    async fn it_should_report_a_connected_status() {
         let port = Arc::new(MockOAuthPort {
             has_valid: true,
             stored_email: None,

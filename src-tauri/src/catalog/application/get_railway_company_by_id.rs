@@ -43,7 +43,7 @@ mod tests {
     use mockall::predicate::eq;
 
     #[tokio::test]
-    async fn it_returns_railway_company_by_id() -> Result<(), DomainError> {
+    async fn it_should_return_a_railway_company_by_id() -> Result<(), DomainError> {
         let mut mock = MockRailwayCompanyRepository::new();
 
         let id = RailwayCompanyId::from_string_unchecked("trn:railway-company:test".to_string());

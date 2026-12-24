@@ -375,6 +375,7 @@ mod tests {
     use crate::dcc_management::application::testing::stock_of;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
     use crate::dcc_management::domain::{DecoderId, DigitalRollingStock};
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::sync::Arc;
     use uuid::Uuid;
@@ -393,7 +394,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_decoders_returns_empty_list() {
+    async fn it_should_return_an_empty_decoder_list() {
         let mut repo = MockDigitalRollingStockRepository::new();
         repo.expect_find_all_decoders()
             .times(1)
@@ -407,7 +408,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_decoders_propagates_repository_error() {
+    async fn it_should_propagate_a_repository_error() {
         let mut repo = MockDigitalRollingStockRepository::new();
         repo.expect_find_all_decoders().times(1).returning(|| {
             Err(
@@ -425,7 +426,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn new_digital_rolling_stock_inner_returns_created_id() {
+    async fn it_should_return_the_created_id() {
         let mut repo = MockDigitalRollingStockRepository::new();
         repo.expect_check_address_exists()
             .times(1)
@@ -460,7 +461,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn change_dcc_address_inner_updates_existing_rolling_stock() {
+    async fn it_should_change_the_dcc_address_of_an_existing_rolling_stock() {
         let id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
         let existing = DigitalRollingStock::reconstitute(
             id.clone(),
@@ -504,7 +505,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn change_decoder_inner_updates_existing_rolling_stock() {
+    async fn it_should_change_the_decoder_of_an_existing_rolling_stock() {
         let id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
         let existing = DigitalRollingStock::reconstitute(
             id.clone(),
@@ -543,9 +544,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn check_dcc_address_duplicate_invalid_exclude_id_returns_unknown_error(
-        pool: SqlitePool,
-    ) {
+    async fn it_should_return_an_unknown_error_for_an_invalid_exclude_id(pool: SqlitePool) {
         let state = AppState::for_test(pool);
         let args = CheckDccAddressDuplicateArgs {
             dcc_address: 3,

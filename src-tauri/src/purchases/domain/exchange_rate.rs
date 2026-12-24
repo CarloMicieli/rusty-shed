@@ -80,6 +80,7 @@ pub trait ExchangeRateProvider: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
     use rust_decimal_macros::dec;
 

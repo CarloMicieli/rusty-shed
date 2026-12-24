@@ -350,6 +350,7 @@ mod tests {
     use super::*;
     use flate2::Compression;
     use flate2::write::GzEncoder;
+    use pretty_assertions::assert_eq;
     use std::fs;
     use std::io::Write;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -389,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_valid_image_extension_png() {
+    fn it_should_accept_the_png_extension() {
         assert!(ArchiveExtractor::is_valid_image_extension("image.png"));
         assert!(ArchiveExtractor::is_valid_image_extension(
             "path/to/image.PNG"
@@ -400,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_valid_image_extension_jpg() {
+    fn it_should_accept_the_jpg_extension() {
         assert!(ArchiveExtractor::is_valid_image_extension("image.jpg"));
         assert!(ArchiveExtractor::is_valid_image_extension(
             "path/to/image.JPG"
@@ -411,7 +412,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_valid_image_extension_jpeg() {
+    fn it_should_accept_the_jpeg_extension() {
         assert!(ArchiveExtractor::is_valid_image_extension("image.jpeg"));
         assert!(ArchiveExtractor::is_valid_image_extension(
             "path/to/image.JPEG"
@@ -422,12 +423,12 @@ mod tests {
     }
 
     #[test]
-    fn test_is_valid_image_extension_webp() {
+    fn it_should_accept_the_webp_extension() {
         assert!(ArchiveExtractor::is_valid_image_extension("image.webp"));
     }
 
     #[test]
-    fn test_is_valid_image_extension_invalid() {
+    fn it_should_reject_an_invalid_image_extension() {
         assert!(!ArchiveExtractor::is_valid_image_extension("image.gif"));
         assert!(!ArchiveExtractor::is_valid_image_extension("image.bmp"));
         assert!(!ArchiveExtractor::is_valid_image_extension("image.svg"));
@@ -437,28 +438,28 @@ mod tests {
     }
 
     #[test]
-    fn test_detect_format_zip() {
+    fn it_should_detect_the_zip_format() {
         let path = Path::new("test.zip");
         let format = ArchiveExtractor::detect_format(path).unwrap();
         assert!(matches!(format, ArchiveFormat::Zip));
     }
 
     #[test]
-    fn test_detect_format_targz() {
+    fn it_should_detect_the_targz_format() {
         let path = Path::new("test.tar.gz");
         let format = ArchiveExtractor::detect_format(path).unwrap();
         assert!(matches!(format, ArchiveFormat::TarGz));
     }
 
     #[test]
-    fn test_detect_format_gz() {
+    fn it_should_detect_the_gz_format() {
         let path = Path::new("test.gz");
         let format = ArchiveExtractor::detect_format(path).unwrap();
         assert!(matches!(format, ArchiveFormat::TarGz));
     }
 
     #[test]
-    fn test_detect_format_invalid() {
+    fn it_should_detect_no_format_for_an_unknown_extension() {
         let path = Path::new("test.rar");
         let result = ArchiveExtractor::detect_format(path);
         assert!(result.is_err());
@@ -469,7 +470,7 @@ mod tests {
     }
 
     #[test]
-    fn test_detect_format_no_extension() {
+    fn it_should_detect_no_format_without_an_extension() {
         let path = Path::new("test");
         let result = ArchiveExtractor::detect_format(path);
         assert!(result.is_err());
@@ -480,7 +481,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_safe_archive_path_normal() {
+    fn it_should_treat_a_normal_archive_path_as_safe() {
         assert!(ArchiveExtractor::is_safe_archive_path("manifest.json"));
         assert!(ArchiveExtractor::is_safe_archive_path("images/model.png"));
         assert!(ArchiveExtractor::is_safe_archive_path(
@@ -489,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_safe_archive_path_traversal() {
+    fn it_should_treat_a_traversal_archive_path_as_unsafe() {
         assert!(!ArchiveExtractor::is_safe_archive_path("../evil.txt"));
         assert!(!ArchiveExtractor::is_safe_archive_path(
             "images/../../etc/passwd"
@@ -500,7 +501,7 @@ mod tests {
     }
 
     #[test]
-    fn test_is_safe_archive_path_absolute() {
+    fn it_should_treat_an_absolute_archive_path_as_unsafe() {
         assert!(!ArchiveExtractor::is_safe_archive_path("/etc/passwd"));
         assert!(!ArchiveExtractor::is_safe_archive_path(
             "/absolute/path.txt"
@@ -508,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_manifest_from_targz_success() {
+    fn it_should_extract_the_manifest_from_a_targz() {
         let archive_path = create_targz(&[
             ("manifest.json", br#"{"version":1}"#),
             ("images/model.png", b"PNG"),
@@ -519,7 +520,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_manifest_from_targz_not_found() {
+    fn it_should_fail_when_the_targz_has_no_manifest() {
         let archive_path = create_targz(&[("images/model.png", b"PNG")]);
 
         let err = ArchiveExtractor::extract_manifest(&archive_path)
@@ -528,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn test_list_files_from_targz_success() {
+    fn it_should_list_the_files_of_a_targz() {
         let archive_path = create_targz(&[
             ("manifest.json", b"{}"),
             ("images/model.png", b"PNG"),
@@ -549,7 +550,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_file_from_targz_success() {
+    fn it_should_extract_a_file_from_a_targz() {
         let archive_path = create_targz(&[("images/model.png", b"PNGDATA")]);
 
         let content = ArchiveExtractor::extract_file(&archive_path, "images/model.png")
@@ -558,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_file_from_targz_not_found() {
+    fn it_should_fail_when_the_file_is_not_in_the_targz() {
         let archive_path = create_targz(&[("images/model.png", b"PNGDATA")]);
 
         let err = ArchiveExtractor::extract_file(&archive_path, "images/absent.png")
@@ -567,7 +568,7 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_file_from_targz_rejects_unsafe_requested_path() {
+    fn it_should_reject_an_unsafe_requested_path() {
         let archive_path = create_targz(&[("images/model.png", b"PNGDATA")]);
 
         let err = ArchiveExtractor::extract_file(&archive_path, "../evil.txt")

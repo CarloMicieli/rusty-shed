@@ -67,14 +67,14 @@ mod tests {
 
     #[test]
     #[serial]
-    fn test_acquire_lock_succeeds() {
+    fn it_should_acquire_the_lock() {
         let guard = try_acquire_lock(OperationType::Backup);
         assert!(guard.is_ok());
     }
 
     #[test]
     #[serial]
-    fn test_lock_prevents_concurrent_operations() {
+    fn it_should_prevent_concurrent_operations() {
         let _guard1 = try_acquire_lock(OperationType::Backup).unwrap();
         let result = try_acquire_lock(OperationType::Restore);
         assert!(result.is_err());
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     #[serial]
-    fn test_lock_released_on_drop() {
+    fn it_should_release_the_lock_on_drop() {
         {
             let _guard = try_acquire_lock(OperationType::Backup).unwrap();
             // Lock is held here

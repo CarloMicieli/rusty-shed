@@ -233,7 +233,7 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
-    fn new_digital_rolling_stock_args_try_from_ok() {
+    fn it_should_convert_new_digital_rolling_stock_args() {
         let args = NewDigitalRollingStockArgs {
             owned_rolling_stock_id: format!("trn:owned-rolling-stock:{}", Uuid::new_v4()),
             dcc_address: 123,
@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn change_dcc_address_args_try_from_ok() {
+    fn it_should_convert_change_dcc_address_args() {
         let args = ChangeDccAddressArgs {
             id: format!("trn:owned-rolling-stock:{}", Uuid::new_v4()),
             new_dcc_address: 500,
@@ -255,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn change_decoder_args_try_from_ok() {
+    fn it_should_convert_change_decoder_args() {
         let args = ChangeDecoderArgs {
             id: format!("trn:owned-rolling-stock:{}", Uuid::new_v4()),
             decoder_id: "trn:decoder:acme:d-100".to_string(),

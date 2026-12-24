@@ -53,6 +53,7 @@ pub async fn detect_orphaned_images() -> Result<Vec<MediaFile>, ExportError> {
 mod tests {
     use super::*;
     use crate::backup::domain::ExportEntitySelection;
+    use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
     fn all_selection() -> ExportEntitySelection {
@@ -98,7 +99,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_empty_media_dir_returns_empty_vec() {
+    async fn it_should_return_no_images_for_an_empty_media_dir() {
         let pool = make_pool().await;
         let dir = media_root(&[]);
         let selection = all_selection();
@@ -111,7 +112,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_collects_images_from_every_folder() {
+    async fn it_should_collect_images_from_every_folder() {
         let pool = make_pool().await;
         let dir = media_root(&["a.png", "b.jpg", "c.jpeg", "d.webp"]);
         let selection = all_selection();
@@ -132,7 +133,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_ignores_non_image_files() {
+    async fn it_should_ignore_non_image_files() {
         let pool = make_pool().await;
         let dir = media_root(&["readme.txt", "data.json", "image.png"]);
         // The folder of the images also contains other data of the app
@@ -151,7 +152,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_nonexistent_media_dir_returns_empty() {
+    async fn it_should_return_no_images_for_a_nonexistent_media_dir() {
         let pool = make_pool().await;
         let dir = tempfile::tempdir().expect("tempdir");
         let selection = all_selection();

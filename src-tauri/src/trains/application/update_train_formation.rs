@@ -39,6 +39,7 @@ mod tests {
     use crate::trains::domain::formation::train_formation::TrainFormation;
     use crate::trains::domain::repository::MockTrainsRepository;
     use crate::trains::domain::views::TrainFormationView;
+    use pretty_assertions::assert_eq;
 
     fn empty_formation(id: &str) -> TrainFormation {
         TrainFormation {
@@ -70,7 +71,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn not_found_propagates() {
+    async fn it_should_propagate_not_found() {
         let mut repo = MockTrainsRepository::new();
         repo.expect_find_formation_by_id().times(1).returning(|id| {
             Err(DomainError::NotFound {
@@ -100,7 +101,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn happy_path_returns_updated_view() {
+    async fn it_should_return_the_updated_view() {
         let formation = empty_formation("f-1");
 
         let mut repo = MockTrainsRepository::new();

@@ -172,7 +172,7 @@ mod tests {
     use std::cell::RefCell;
 
     #[test]
-    fn test_calculate_min_size_4k() {
+    fn it_should_calculate_the_min_size_on_4k() {
         // Test 4K threshold (> 3000px)
         let (width, height) = calculate_min_size(3840);
         assert_eq!(width, 1600.0);
@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn test_calculate_min_size_qhd() {
+    fn it_should_calculate_the_min_size_on_qhd() {
         // Test QHD threshold (> 2000px, <= 3000px)
         let (width, height) = calculate_min_size(2560);
         assert_eq!(width, 1280.0);
@@ -202,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn test_calculate_min_size_hd() {
+    fn it_should_calculate_the_min_size_on_hd() {
         // Test HD/Default threshold (<= 2000px)
         let (width, height) = calculate_min_size(1920);
         assert_eq!(width, 1024.0);
@@ -246,7 +246,7 @@ mod tests {
 
     #[cfg(not(mobile))]
     #[test]
-    fn test_setup_viewport_for_window_sets_expected_dimensions() {
+    fn it_should_set_the_expected_window_dimensions() {
         let window = FakeWindow {
             monitor_width: Some(2560),
             ..Default::default()
@@ -260,7 +260,7 @@ mod tests {
 
     #[cfg(not(mobile))]
     #[test]
-    fn test_dev_build_can_shrink_to_phone_size_but_starts_at_desktop_size() {
+    fn it_should_start_a_dev_build_at_desktop_size_but_allow_phone_size() {
         let window = FakeWindow {
             monitor_width: Some(2560),
             ..Default::default()
@@ -274,7 +274,7 @@ mod tests {
 
     #[cfg(not(mobile))]
     #[test]
-    fn test_setup_viewport_for_window_uses_fallback_size_without_monitor() {
+    fn it_should_use_the_fallback_size_without_a_monitor() {
         let window = FakeWindow::default();
 
         setup_viewport_for_window(&window, false).expect("setup should succeed");

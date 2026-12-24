@@ -333,6 +333,7 @@ export const commands = {
 	 * converts the error into a `CommandError` preserving the error
 	 * message for logging/debugging.
 	 *
+	 * Parameters:
 	 * * `state`: Tauri-managed application state which provides a database pool.
 	 * * `payload`: The payload containing new seller information.
 	 *

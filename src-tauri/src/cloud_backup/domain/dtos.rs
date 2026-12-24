@@ -236,7 +236,7 @@ mod tests {
     use garde::Validate;
 
     #[test]
-    fn test_restore_confirmation_validation() {
+    fn it_should_validate_the_restore_confirmation() {
         let valid = RestoreBackupArgs {
             backup_id: "test-id".to_string(),
             confirmation: "RESTORE".to_string(),

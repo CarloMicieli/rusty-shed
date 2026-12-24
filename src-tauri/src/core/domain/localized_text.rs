@@ -80,9 +80,10 @@ impl LocalizedText {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn falls_back_to_english_and_then_to_any_language() {
+    fn it_should_fall_back_to_english_and_then_to_any_language() {
         let mut text = LocalizedText::in_language(Language::Italian, "Castano");
         assert_eq!(text.resolve(Language::Italian), Some("Castano"));
         assert_eq!(text.resolve(Language::French), Some("Castano"));
@@ -93,7 +94,7 @@ mod tests {
     }
 
     #[test]
-    fn trimming_drops_blank_texts() {
+    fn it_should_drop_blank_texts_when_trimming() {
         let text = LocalizedText {
             en: Some("  Red ".to_string()),
             it: Some("  ".to_string()),

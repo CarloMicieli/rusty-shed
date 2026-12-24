@@ -171,6 +171,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::prototypes::application::testing::FakeUow;
     use crate::prototypes::domain::prototype::MockPrototypeRepository;
+    use pretty_assertions::assert_eq;
 
     fn input() -> PrototypeInput {
         PrototypeInput {
@@ -189,7 +190,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_code_of_the_sub_series_comes_from_its_name() {
+    async fn it_should_take_the_sub_series_code_from_its_name() {
         let mut repository = MockPrototypeRepository::new();
         repository
             .expect_find_by_company()
@@ -213,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    fn a_locomotive_has_no_service_level() {
+    fn it_should_give_a_locomotive_no_service_level() {
         let mut input = input();
         input.service_level = Some(ServiceLevel::First);
         assert!(matches!(
@@ -223,7 +224,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_category_of_a_prototype_in_use_cannot_change() {
+    async fn it_should_not_change_the_category_of_a_prototype_in_use() {
         let current = Prototype::for_test("fs-e646", RollingStockCategory::Railcar, "E.646");
         let id = current.id.clone();
         let mut repository = MockPrototypeRepository::new();
@@ -240,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn only_unused_custom_entities_can_be_deleted() {
+    fn it_should_delete_only_unused_custom_entities() {
         assert!(check_deletable(true, 0).is_ok());
         assert!(check_deletable(true, 1).is_err());
         assert!(check_deletable(false, 0).is_err());

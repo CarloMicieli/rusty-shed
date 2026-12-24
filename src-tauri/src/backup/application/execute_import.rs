@@ -55,6 +55,7 @@ mod tests {
     use crate::backup::application::ports::{AllDuplicates, PersistResult};
     use crate::backup::domain::{ArchiveFormat, DataContainerDto, RecordCounts};
     use async_trait::async_trait;
+    use pretty_assertions::assert_eq;
 
     struct FakeImportRepository;
 
@@ -85,7 +86,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_execute_import_delegates_to_repository() {
+    async fn it_should_delegate_the_import_to_the_repository() {
         let repo = Arc::new(FakeImportRepository);
         let use_case = ExecuteImportUseCase::new(repo);
 

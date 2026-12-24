@@ -102,13 +102,13 @@ mod tests {
         #[rstest]
         #[case("AVAILABLE")]
         #[case("ANNOUNCED")]
-        fn validate_availability_status_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_availability_status(#[case] s: &str) {
             assert!(validate_availability_status(s, &()).is_ok());
             assert!(validate_availability_status(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_availability_status_rejects_invalid() {
+        fn it_should_reject_an_invalid_availability_status() {
             let err = validate_availability_status("NONE", &()).unwrap_err();
             assert!(
                 err.to_string()

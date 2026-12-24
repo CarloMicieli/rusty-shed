@@ -19,6 +19,7 @@ use crate::publications::domain::{
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use pretty_assertions::assert_eq;
+use pretty_assertions::assert_ne;
 use sqlx::SqlitePool;
 
 fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {

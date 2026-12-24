@@ -288,6 +288,7 @@ mod tests {
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::{Currency, MonetaryAmount};
     use chrono::Utc;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_none_when_budget_configuration_is_missing(conn: sqlx::SqlitePool) {
@@ -718,7 +719,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn failed_save_preserves_events_and_rolls_back_partial_changes(conn: sqlx::SqlitePool) {
+    async fn it_should_preserve_events_and_roll_back_when_a_save_fails(conn: sqlx::SqlitePool) {
         sqlx::query("DROP TABLE extra_budgets")
             .execute(&conn)
             .await
@@ -759,7 +760,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn annual_reset_without_configuration_returns_not_found(conn: sqlx::SqlitePool) {
+    async fn it_should_return_not_found_on_annual_reset_without_configuration(
+        conn: sqlx::SqlitePool,
+    ) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -795,7 +798,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn duplicate_extra_budget_returns_conflict(conn: sqlx::SqlitePool) {
+    async fn it_should_return_a_conflict_for_a_duplicate_extra_budget(conn: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -821,7 +824,9 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn extra_budget_version_overflow_returns_validation(conn: sqlx::SqlitePool) {
+    async fn it_should_return_a_validation_error_on_extra_budget_version_overflow(
+        conn: sqlx::SqlitePool,
+    ) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");

@@ -763,6 +763,7 @@ pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
     use std::collections::HashSet;
 
     fn csv_record_count(csv_content: &str, flexible: bool) -> i64 {
@@ -792,7 +793,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_railway_companies(pool: SqlitePool) {
+    async fn it_should_seed_railway_companies(pool: SqlitePool) {
         seed_railway_companies(&pool)
             .await
             .expect("seeder should run without errors");
@@ -813,7 +814,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_manufacturers(pool: SqlitePool) {
+    async fn it_should_seed_manufacturers(pool: SqlitePool) {
         // Run the manufacturers seeder
         seed_manufacturers(&pool)
             .await
@@ -835,7 +836,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_decoders(pool: SqlitePool) {
+    async fn it_should_seed_decoders(pool: SqlitePool) {
         // Ensure manufacturers exist (decoders have FK -> manufacturers)
         seed_manufacturers(&pool)
             .await
@@ -862,7 +863,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_track_products(pool: SqlitePool) {
+    async fn it_should_seed_track_products(pool: SqlitePool) {
         seed_manufacturers(&pool)
             .await
             .expect("seed manufacturers first");
@@ -887,7 +888,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_sellers(pool: SqlitePool) {
+    async fn it_should_seed_sellers(pool: SqlitePool) {
         seed_sellers(&pool)
             .await
             .expect("seed_sellers should run without errors");
@@ -907,7 +908,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeds_prototypes_and_liveries_with_translations(pool: SqlitePool) {
+    async fn it_should_seed_prototypes_and_liveries_with_translations(pool: SqlitePool) {
         seed_railway_companies(&pool).await.expect("companies");
         seed_prototypes(&pool).await.expect("prototypes");
         seed_liveries(&pool).await.expect("liveries");
@@ -934,7 +935,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn seeding_again_keeps_the_edits_of_the_user(pool: SqlitePool) {
+    async fn it_should_keep_user_edits_when_seeding_again(pool: SqlitePool) {
         seed_railway_companies(&pool).await.expect("companies");
         seed_prototypes(&pool).await.expect("prototypes");
         seed_liveries(&pool).await.expect("liveries");

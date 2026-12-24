@@ -109,30 +109,31 @@ impl ExportResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_image_failure_creation() {
+    fn it_should_create_an_image_failure() {
         let failure = ImageFailure::new("test.jpg", "Not found");
         assert_eq!(failure.filename, "test.jpg");
         assert_eq!(failure.reason, "Not found");
     }
 
     #[test]
-    fn test_import_result_creation() {
+    fn it_should_create_an_import_result() {
         let result = ImportResult::new("session-1");
         assert_eq!(result.session_id, "session-1");
         assert_eq!(result.added.total(), 0);
     }
 
     #[test]
-    fn test_import_result_with_duration() {
+    fn it_should_create_an_import_result_with_a_duration() {
         let duration = Duration::from_secs(5);
         let result = ImportResult::new("session-1").with_duration(duration);
         assert_eq!(result.duration_ms, 5000);
     }
 
     #[test]
-    fn test_import_result_add_failures() {
+    fn it_should_add_failures_to_an_import_result() {
         let mut result = ImportResult::new("session-1");
         result.add_image_failure("test.jpg", "Not found");
         result.add_image_failure("test2.jpg", "Corrupted");

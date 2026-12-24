@@ -64,7 +64,7 @@ mod tests {
     #[case("PRIVATE", SellerType::Private)]
     #[case("MARKETPLACE", SellerType::Marketplace)]
     #[case("DISTRIBUTOR", SellerType::Distributor)]
-    fn parse_from_str(#[case] s: &str, #[case] expected: SellerType) {
+    fn it_should_parse_from_str(#[case] s: &str, #[case] expected: SellerType) {
         let parsed = SellerType::from_str(s).unwrap();
         assert_eq!(parsed, expected);
     }
@@ -72,7 +72,7 @@ mod tests {
     #[rstest]
     #[case(SellerType::Shop, "\"SHOP\"")]
     #[case(SellerType::Private, "\"PRIVATE\"")]
-    fn serde_serialization(#[case] v: SellerType, #[case] expected_json: &str) {
+    fn it_should_serialize_through_serde(#[case] v: SellerType, #[case] expected_json: &str) {
         let json = serde_json::to_string(&v).unwrap();
         assert_eq!(json, expected_json);
         let de: SellerType = serde_json::from_str(&json).unwrap();
@@ -94,13 +94,13 @@ mod validator_tests {
     #[rstest]
     #[case("PRIVATE")]
     #[case("SHOP")]
-    fn validate_seller_type_accepts_all(#[case] s: &str) {
+    fn it_should_accept_every_valid_seller_type(#[case] s: &str) {
         assert!(validate_seller_type(s, &()).is_ok());
         assert!(validate_seller_type(&s.to_lowercase(), &()).is_ok());
     }
 
     #[test]
-    fn validate_seller_type_rejects_invalid() {
+    fn it_should_reject_an_invalid_seller_type() {
         let err = validate_seller_type("NONE", &()).unwrap_err();
         assert!(err.to_string().contains("error_invalid_seller_type"));
     }

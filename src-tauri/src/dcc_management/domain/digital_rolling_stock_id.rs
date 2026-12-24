@@ -56,7 +56,7 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
-    fn digital_rolling_stock_id_from_uuid_and_parse() {
+    fn it_should_create_an_id_from_a_uuid_and_parse_it() {
         let u = Uuid::new_v4();
         let id = DigitalRollingStockId::from_uuid(u);
         assert_eq!(

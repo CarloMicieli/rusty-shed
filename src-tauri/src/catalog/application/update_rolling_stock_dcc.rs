@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_updates_dcc_fields_successfully() {
+    async fn it_should_update_the_dcc_fields() {
         let mid = model_id();
         let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
         let model = make_model_with_locomotive(mid.clone(), rs_id.clone());
@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_model_is_missing() {
+    async fn it_should_return_not_found_when_the_model_is_missing() {
         let mid = model_id();
         let rs_id = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
 
@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_rolling_stock_is_missing() {
+    async fn it_should_return_not_found_when_the_rolling_stock_is_missing() {
         let mid = model_id();
         let rs_id_in_model = RollingStockId::from_uuid(&uuid::Uuid::new_v4());
         let rs_id_unknown = RollingStockId::from_uuid(&uuid::Uuid::new_v4());

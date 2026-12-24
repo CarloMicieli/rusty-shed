@@ -51,9 +51,10 @@ mod tests {
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
     use crate::core::domain::test_utils::MockIdProvider;
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
-    async fn it_creates_inventory_and_returns_id() {
+    async fn it_should_create_an_inventory_and_return_its_id() {
         let fixed_id = TrackInventoryId::default();
         let fixed_id_clone = fixed_id.clone();
 

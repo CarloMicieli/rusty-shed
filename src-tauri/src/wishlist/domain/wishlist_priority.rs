@@ -49,7 +49,7 @@ mod tests {
     #[case(WishlistPriority::Low, "\"LOW\"")]
     #[case(WishlistPriority::Normal, "\"NORMAL\"")]
     #[case(WishlistPriority::High, "\"HIGH\"")]
-    fn test_serde_serialization_tokens(#[case] input: WishlistPriority, #[case] expected: &str) {
+    fn it_should_serialize_to_tokens(#[case] input: WishlistPriority, #[case] expected: &str) {
         assert_eq!(serde_json::to_string(&input).unwrap(), expected);
     }
 
@@ -57,7 +57,7 @@ mod tests {
     #[case("\"LOW\"", WishlistPriority::Low)]
     #[case("\"NORMAL\"", WishlistPriority::Normal)]
     #[case("\"HIGH\"", WishlistPriority::High)]
-    fn test_serde_deserialization_tokens(#[case] input: &str, #[case] expected: WishlistPriority) {
+    fn it_should_deserialize_from_tokens(#[case] input: &str, #[case] expected: WishlistPriority) {
         assert_eq!(
             serde_json::from_str::<WishlistPriority>(input).unwrap(),
             expected
@@ -72,7 +72,7 @@ mod tests {
     #[case("normal", WishlistPriority::Normal)]
     #[case("HIGH", WishlistPriority::High)]
     #[case("high", WishlistPriority::High)]
-    fn test_fromstr_ascii_case_insensitive(
+    fn it_should_parse_ignoring_ascii_case(
         #[case] input: &str,
         #[case] expected: WishlistPriority,
     ) {
@@ -82,7 +82,7 @@ mod tests {
     #[rstest]
     #[case("NOT_A_PRIORITY")]
     #[case("medium")]
-    fn test_fromstr_invalid(#[case] input: &str) {
+    fn it_should_fail_to_parse_an_invalid_value(#[case] input: &str) {
         assert!(WishlistPriority::from_str(input).is_err());
     }
 }

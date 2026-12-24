@@ -97,6 +97,7 @@ impl PublicationPeriod {
 mod tests {
     use super::PublicationPeriod::*;
     use super::*;
+    use pretty_assertions::assert_eq;
     use rstest::rstest;
 
     #[rstest]

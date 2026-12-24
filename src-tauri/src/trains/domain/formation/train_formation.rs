@@ -318,54 +318,55 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     fn make_formation() -> TrainFormation {
         TrainFormation::create("trn:formation:test".into(), "Test Formation".into()).unwrap()
     }
 
     #[test]
-    fn test_formation_name_must_not_be_empty() {
+    fn it_should_require_a_formation_name() {
         let result = TrainFormation::create("id".into(), "  ".into());
         assert!(result.is_err(), "expected Err for empty name");
     }
 
     #[test]
-    fn test_formation_start_after_end_rejected() {
+    fn it_should_reject_a_start_year_after_the_end_year() {
         let mut f = make_formation();
         let result = f.update_metadata(None, Some(1985), Some(1980), None, None);
         assert!(result.is_err(), "expected Err for start_year > end_year");
     }
 
     #[test]
-    fn test_formation_same_year_allowed() {
+    fn it_should_allow_the_same_start_and_end_year() {
         let mut f = make_formation();
         let result = f.update_metadata(None, Some(1975), Some(1975), None, None);
         assert!(result.is_ok(), "same start/end year should be allowed");
     }
 
     #[test]
-    fn test_formation_null_years_allowed() {
+    fn it_should_allow_missing_years() {
         let mut f = make_formation();
         let result = f.update_metadata(None, None, None, None, None);
         assert!(result.is_ok(), "null years should be allowed");
     }
 
     #[test]
-    fn test_formation_open_ended_allowed() {
+    fn it_should_allow_an_open_ended_formation() {
         let mut f = make_formation();
         let result = f.update_metadata(None, Some(1975), None, None, None);
         assert!(result.is_ok(), "open-ended year should be allowed");
     }
 
     #[test]
-    fn test_traction_coach_only() {
+    fn it_should_report_traction_for_a_coach_only_formation() {
         let f = make_formation();
         // No elements → no traction (also covers empty case)
         assert!(f.elements.is_empty());
     }
 
     #[test]
-    fn test_reorder_mismatched_ids_rejected() {
+    fn it_should_reject_a_reorder_with_mismatched_ids() {
         let mut f = make_formation();
         let el = FormationElement {
             id: "el-1".into(),
@@ -380,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn test_traction_override_invalid_value_rejected() {
+    fn it_should_reject_an_invalid_traction_override() {
         let mut f = make_formation();
         let el = FormationElement {
             id: "el-1".into(),
@@ -395,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn test_rename_updates_name() {
+    fn it_should_update_the_name_on_rename() {
         let mut f = make_formation();
         f.rename("Renamed Formation".into())
             .expect("rename should succeed");
@@ -403,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn test_add_remove_assign_unassign_and_override_update_element_state() {
+    fn it_should_update_the_element_state_on_every_change() {
         let mut f = make_formation();
         let el = FormationElement {
             id: "el-1".into(),
@@ -435,7 +436,7 @@ mod tests {
     }
 
     #[test]
-    fn test_reorder_updates_element_order() {
+    fn it_should_update_the_element_order_on_reorder() {
         let mut f = make_formation();
         f.add_element(FormationElement {
             id: "el-1".into(),
@@ -464,7 +465,7 @@ mod tests {
     }
 
     #[test]
-    fn test_apply_event_created_and_deleted_variants_do_not_break_state() {
+    fn it_should_keep_the_state_on_created_and_deleted_events() {
         let mut f = make_formation();
         f.name = "Old Name".into();
 

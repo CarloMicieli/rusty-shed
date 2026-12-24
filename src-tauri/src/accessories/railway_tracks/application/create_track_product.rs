@@ -78,6 +78,7 @@ mod tests {
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::core::domain::identifiers::Identifier;
+    use pretty_assertions::assert_eq;
 
     fn input() -> CreateTrackProductInput {
         CreateTrackProductInput {
@@ -116,7 +117,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_creates_track_product_and_returns_id() {
+    async fn it_should_create_a_track_product_and_return_its_id() {
         let mut repo = MockTrackProductRepository::new();
         repo.expect_find_by_product_code()
             .returning(|_, _| Ok(None));
@@ -136,7 +137,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_adds_a_number_when_the_id_is_in_use() {
+    async fn it_should_add_a_number_when_the_id_is_in_use() {
         let mut repo = MockTrackProductRepository::new();
         repo.expect_find_by_product_code()
             .returning(|_, _| Ok(None));
@@ -154,7 +155,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_rejects_a_product_code_already_in_use() {
+    async fn it_should_reject_a_product_code_already_in_use() {
         let mut repo = MockTrackProductRepository::new();
         repo.expect_find_by_product_code()
             .returning(|_, _| Ok(Some(product("trn:track:acme:r1", "R1"))));

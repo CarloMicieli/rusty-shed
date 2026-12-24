@@ -115,7 +115,7 @@ mod tests {
     use uuid::Uuid;
 
     #[tokio::test]
-    async fn it_saves_maintenance_recorded_event() {
+    async fn it_should_save_a_maintenance_recorded_event() {
         let mut mock = MockMaintenanceRepository::new();
         let fixed_event_uuid = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").unwrap();
         let fixed_event_id = MaintenanceEventId::from_uuid(&fixed_event_uuid);
@@ -162,7 +162,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_returns_not_found_when_card_is_missing() {
+    async fn it_should_return_not_found_when_the_card_is_missing() {
         let mut mock = MockMaintenanceRepository::new();
         let card_id = MaintenanceCardId::from_uuid(
             &Uuid::parse_str("dddddddd-dddd-dddd-dddd-dddddddddddd").unwrap(),
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn event_id_is_not_nil() {
+    async fn it_should_assign_a_non_nil_event_id() {
         // Regression: previously IdProvider<Uuid> was used, causing Uuid::default()
         // (nil UUID) to be inserted every time — violating the UNIQUE constraint on
         // maintenance_events.id on the second call.

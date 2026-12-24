@@ -150,7 +150,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn find_all_returns_all_couplers_sorted(pool: sqlx::SqlitePool) {
+    async fn it_should_return_all_couplers_sorted(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
 
@@ -178,7 +178,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn find_all_filters_by_socket(pool: sqlx::SqlitePool) {
+    async fn it_should_filter_couplers_by_socket(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
 
@@ -205,7 +205,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn find_all_returns_validation_error_for_invalid_coupler_id(pool: sqlx::SqlitePool) {
+    async fn it_should_return_a_validation_error_for_an_invalid_coupler_id(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
 
         sqlx::query(
@@ -229,7 +229,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn get_current_coupler_returns_assigned_coupler(pool: sqlx::SqlitePool) {
+    async fn it_should_return_the_assigned_coupler(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITH_COUPLER_ID);
@@ -246,7 +246,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn get_current_coupler_returns_none_when_assignment_is_null(pool: sqlx::SqlitePool) {
+    async fn it_should_return_no_coupler_when_the_assignment_is_null(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
@@ -263,7 +263,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn get_current_coupler_returns_not_found_for_missing_owned_stock(pool: sqlx::SqlitePool) {
+    async fn it_should_return_not_found_when_getting_the_coupler_of_missing_stock(
+        pool: sqlx::SqlitePool,
+    ) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id("trn:owned-rolling-stock:missing");
@@ -277,7 +279,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn get_current_coupler_returns_validation_error_for_invalid_persisted_id(
+    async fn it_should_return_a_validation_error_for_an_invalid_persisted_id(
         pool: sqlx::SqlitePool,
     ) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
@@ -308,7 +310,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn set_current_coupler_assigns_coupler(pool: sqlx::SqlitePool) {
+    async fn it_should_assign_a_coupler(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
@@ -333,7 +335,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn set_current_coupler_clears_assignment(pool: sqlx::SqlitePool) {
+    async fn it_should_clear_the_coupler_assignment(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITH_COUPLER_ID);
@@ -357,7 +359,9 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn set_current_coupler_returns_not_found_for_missing_owned_stock(pool: sqlx::SqlitePool) {
+    async fn it_should_return_not_found_when_setting_the_coupler_of_missing_stock(
+        pool: sqlx::SqlitePool,
+    ) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id("trn:owned-rolling-stock:missing");
@@ -374,7 +378,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn set_current_coupler_rejects_nonexistent_coupler_type(pool: sqlx::SqlitePool) {
+    async fn it_should_reject_a_nonexistent_coupler_type(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);
@@ -391,7 +395,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_coupler_repository.sql")
     )]
-    async fn set_current_then_get_current_roundtrips(pool: sqlx::SqlitePool) {
+    async fn it_should_roundtrip_the_current_coupler(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqliteCouplerRepository::new(&mut conn);
         let owned_id = owned_rs_id(ORS_WITHOUT_COUPLER_ID);

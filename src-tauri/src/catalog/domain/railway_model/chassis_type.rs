@@ -69,7 +69,10 @@ mod tests {
     #[case("METAL_DIE_CAST", Ok(ChassisType::MetalDieCast))]
     // verify ascii case-insensitive parsing
     #[case("metal_die_cast", Ok(ChassisType::MetalDieCast))]
-    fn parse_chassis_type(#[case] input: &str, #[case] expected: Result<ChassisType, ParseError>) {
+    fn it_should_parse_a_chassis_type(
+        #[case] input: &str,
+        #[case] expected: Result<ChassisType, ParseError>,
+    ) {
         let result = input.parse::<ChassisType>();
         assert_eq!(expected, result);
     }
@@ -83,7 +86,7 @@ mod tests {
     #[rstest]
     #[case(ChassisType::Plastic, "PLASTIC")]
     #[case(ChassisType::MetalDieCast, "METAL_DIE_CAST")]
-    fn display_chassis_type(#[case] input: ChassisType, #[case] expected: &str) {
+    fn it_should_display_a_chassis_type(#[case] input: ChassisType, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
     }
 
@@ -94,13 +97,13 @@ mod tests {
         #[rstest]
         #[case("PLASTIC")]
         #[case("METAL_DIE_CAST")]
-        fn validate_chassis_type_accepts_all(#[case] s: &str) {
+        fn it_should_accept_every_valid_chassis_type(#[case] s: &str) {
             assert!(validate_chassis_type(s, &()).is_ok());
             assert!(validate_chassis_type(&s.to_lowercase(), &()).is_ok());
         }
 
         #[test]
-        fn validate_chassis_type_rejects_invalid() {
+        fn it_should_reject_an_invalid_chassis_type() {
             let err = validate_chassis_type("NOPE", &()).unwrap_err();
             assert!(err.to_string().contains("error_invalid_chassis_type"));
         }

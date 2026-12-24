@@ -35,6 +35,7 @@ mod tests {
     use crate::dcc_management::domain::{
         DecoderId, DecoderType, DigitalProtocol, MockDigitalRollingStockRepository,
     };
+    use pretty_assertions::assert_eq;
 
     #[tokio::test]
     async fn it_should_return_all_decoders() {

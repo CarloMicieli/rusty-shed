@@ -78,9 +78,10 @@ impl Default for IdMapperService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_new_is_empty() {
+    fn it_should_create_an_empty_id_mapper() {
         let mapper = IdMapperService::new();
         assert!(mapper.resolve_manufacturer("any").is_none());
         assert!(mapper.resolve_railway_company("any").is_none());
@@ -89,42 +90,42 @@ mod tests {
     }
 
     #[test]
-    fn test_map_and_resolve_manufacturer() {
+    fn it_should_map_and_resolve_a_manufacturer() {
         let mut mapper = IdMapperService::new();
         mapper.map_manufacturer("ext-1".to_string(), "int-abc".to_string());
         assert_eq!(mapper.resolve_manufacturer("ext-1"), Some("int-abc"));
     }
 
     #[test]
-    fn test_map_and_resolve_railway_company() {
+    fn it_should_map_and_resolve_a_railway_company() {
         let mut mapper = IdMapperService::new();
         mapper.map_railway_company("rc-ext".to_string(), "rc-int".to_string());
         assert_eq!(mapper.resolve_railway_company("rc-ext"), Some("rc-int"));
     }
 
     #[test]
-    fn test_map_and_resolve_railway_model() {
+    fn it_should_map_and_resolve_a_railway_model() {
         let mut mapper = IdMapperService::new();
         mapper.map_railway_model("rm-ext".to_string(), "rm-int".to_string());
         assert_eq!(mapper.resolve_railway_model("rm-ext"), Some("rm-int"));
     }
 
     #[test]
-    fn test_map_and_resolve_seller() {
+    fn it_should_map_and_resolve_a_seller() {
         let mut mapper = IdMapperService::new();
         mapper.map_seller("s-ext".to_string(), "s-int".to_string());
         assert_eq!(mapper.resolve_seller("s-ext"), Some("s-int"));
     }
 
     #[test]
-    fn test_resolve_returns_none_for_unmapped() {
+    fn it_should_resolve_none_for_an_unmapped_id() {
         let mut mapper = IdMapperService::new();
         mapper.map_manufacturer("ext-1".to_string(), "int-1".to_string());
         assert!(mapper.resolve_manufacturer("ext-999").is_none());
     }
 
     #[test]
-    fn test_remapping_overwrites_prior_value() {
+    fn it_should_overwrite_a_prior_mapping_when_remapping() {
         let mut mapper = IdMapperService::new();
         mapper.map_manufacturer("ext-1".to_string(), "int-first".to_string());
         mapper.map_manufacturer("ext-1".to_string(), "int-second".to_string());
@@ -132,13 +133,13 @@ mod tests {
     }
 
     #[test]
-    fn test_default_equals_new() {
+    fn it_should_create_an_empty_id_mapper_by_default() {
         let mapper = IdMapperService::default();
         assert!(mapper.resolve_manufacturer("any").is_none());
     }
 
     #[test]
-    fn test_multiple_entities_independent() {
+    fn it_should_keep_multiple_entities_independent() {
         let mut mapper = IdMapperService::new();
         mapper.map_manufacturer("id-1".to_string(), "mfr-int".to_string());
         mapper.map_seller("id-1".to_string(), "sel-int".to_string());

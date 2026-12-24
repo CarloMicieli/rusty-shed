@@ -254,9 +254,10 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_backup_creation() {
+    fn it_should_create_a_backup() {
         let metadata = BackupMetadata::new(
             "1.0.0".to_string(),
             100,
@@ -277,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn test_format_bytes() {
+    fn it_should_format_bytes() {
         assert_eq!(format_bytes(500), "500.0 B");
         assert_eq!(format_bytes(1024), "1.0 KB");
         assert_eq!(format_bytes(1024 * 1024), "1.0 MB");
@@ -285,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn test_sync_operation_progress() {
+    fn it_should_track_sync_operation_progress() {
         let mut op = SyncOperation::new(OperationType::Backup);
         assert_eq!(op.progress_percent, 0.0);
 
@@ -298,7 +299,7 @@ mod tests {
     }
 
     #[test]
-    fn test_backup_label_display() {
+    fn it_should_display_the_backup_label() {
         let initial = BackupLabel::initial();
         assert_eq!(initial.display(), "Initial Backup");
 
