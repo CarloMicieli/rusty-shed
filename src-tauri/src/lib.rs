@@ -450,6 +450,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             tauri::async_runtime::block_on(state.prepare_image_storage())?;
             app.manage(state);
 
+            // Without this the bridge cannot send results back from the page. Granted at
+            // runtime because files in `capabilities/` also apply to release builds.
+            #[cfg(debug_assertions)]
+            app.add_capability(
+                tauri::ipc::CapabilityBuilder::new("mcp-bridge-debug")
+                    .window("main")
+                    .permission("mcp-bridge:default"),
+            )?;
+
             start_connectivity_monitor(app.handle().clone());
 
             // Setup viewport and icon for main window
@@ -520,7 +529,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Only enable the bridge in debug mode for safety
     #[cfg(debug_assertions)]
     {
-        builder = builder.plugin(tauri_plugin_mcp_bridge::init());
+        // The bridge has no authentication, so it must not listen beyond this machine.
+        builder = builder.plugin(
+            tauri_plugin_mcp_bridge::Builder::new()
+                .bind_address("127.0.0.1")
+                .build(),
+        );
     }
 
     builder.run(tauri::generate_context!()).map_err(|error| {
