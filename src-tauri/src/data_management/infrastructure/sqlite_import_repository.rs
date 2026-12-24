@@ -286,11 +286,14 @@ impl SqliteImportRepository {
             .map_err(|e| DataManagementError::DatabaseError(e.to_string()))
     }
 
+    /// Adds the rolling stocks that are not in the model yet, and returns how many they are.
     async fn insert_rolling_stocks_for_model(
         tx: &mut Transaction<'_, Sqlite>,
         model: &RailwayModelRecord,
         log: &mut IssueLog,
-    ) -> Result<(), DataManagementError> {
+    ) -> Result<u32, DataManagementError> {
+        let mut added = 0u32;
+
         for (index, rs) in model.rolling_stocks.iter().enumerate() {
             let rs_id = rs.id.clone().unwrap_or_else(|| {
                 synthesize_rolling_stock_id(
@@ -364,10 +367,12 @@ impl SqliteImportRepository {
             .bind(rs.is_dummy.unwrap_or(false) as i64)
             .execute(&mut **tx)
             .await;
-            log.saved(ImportRecordType::RollingStocks, label.trim_end(), result)?;
+            if log.saved(ImportRecordType::RollingStocks, label.trim_end(), result)? {
+                added += 1;
+            }
         }
 
-        Ok(())
+        Ok(added)
     }
 
     /// The owned rolling stock of a card, added when it is not here yet.
@@ -977,7 +982,12 @@ impl SqliteImportRepository {
             .iter()
             .filter(|m| confirmed_duplicate_ids.contains(&m.id))
         {
-            Self::insert_rolling_stocks_for_model(tx, model, log).await?;
+            let added = Self::insert_rolling_stocks_for_model(tx, model, log).await?;
+            if added > 0 {
+                rebuild_search_index(&model.id, tx)
+                    .await
+                    .map_err(|e| DataManagementError::DatabaseError(e.to_string()))?;
+            }
         }
 
         Ok(())
@@ -2751,6 +2761,64 @@ mod tests {
             .await
             .expect("rolling_stocks should be queryable");
         assert_eq!(rs_count, 1);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_rolling_stock_added_to_an_existing_model_is_found_by_the_search(pool: SqlitePool) {
+        const MODEL_ID: &str = "trn:railway-model:test:001";
+        const MATCHES: &str = "SELECT DISTINCT railway_model_id FROM railway_model_search_idx \
+             WHERE railway_model_search_idx MATCH ?";
+
+        seed_minimal_catalog(&pool).await;
+        let mut conn = pool.acquire().await.expect("connection");
+        rebuild_search_index(MODEL_ID, &mut conn)
+            .await
+            .expect("the model should be indexed");
+        drop(conn);
+
+        let mut data = DataContainerDto::default();
+        data.railway_models.push(RailwayModelRecord {
+            id: MODEL_ID.to_string(),
+            manufacturer_id: "trn:manufacturer:test".to_string(),
+            product_code: "T-001".to_string(),
+            description: LocalizedTextRecord::default(),
+            scale: "H0".to_string(),
+            epoch: "VI".to_string(),
+            category: "LOCOMOTIVES".to_string(),
+            power_method: "DC".to_string(),
+            details: None,
+            delivery_date: None,
+            availability_status: None,
+            image: None,
+            rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
+                id: Some("trn:rolling-stock:dup:202".to_string()),
+                prototype_id: "trn:prototype:test:e464".to_string(),
+                road_number: Some("464202".to_string()),
+                friendly_name: Some("Vivalto".to_string()),
+                depot: Some("Trastevere".to_string()),
+                ..Default::default()
+            }],
+        });
+
+        let media_dir = tempfile::tempdir().expect("temp dir should be created");
+        app_repo(pool.clone())
+            .persist(
+                &data,
+                &empty_duplicates(),
+                Path::new("unused.zip"),
+                media_dir.path(),
+            )
+            .await
+            .expect("persist should succeed");
+
+        for text in ["464202", "e464", "vivalto", "trastevere"] {
+            let found: Vec<String> = sqlx::query_scalar(MATCHES)
+                .bind(text)
+                .fetch_all(&pool)
+                .await
+                .expect("the index should be readable");
+            assert_eq!(found, [MODEL_ID], "{text}");
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]
