@@ -1,4 +1,15 @@
 /**
+ * What tells one state of a form from another. A cleared field may hold null or an empty text,
+ * whatever it started with. NaN is a text that can't be read, not an empty field.
+ */
+function fingerprint(values: object): string {
+  return JSON.stringify(values, (_key, value: unknown) => {
+    if (value === '') return null;
+    return Number.isNaN(value) ? 'NaN' : value;
+  });
+}
+
+/**
  * Svelte 5 Runes-based form utility for drawers.
  *
  * Creates a reactive form object with:
@@ -14,13 +25,15 @@ export function createDrawerForm<
   T extends object,
   E extends Record<string, unknown> = Record<string, string>
 >(opts: { initial: () => T; validate?: (values: T) => E }) {
-  let values = $state<T>(opts.initial());
+  // Called only once: two results may differ, as with random ids
+  const start = opts.initial();
+  let values = $state<T>(start);
   let touched = $state(false);
-  let _initial = $state<T>(opts.initial());
+  let baseline = $state(fingerprint(start));
 
   const errors = $derived(opts.validate ? opts.validate(values) : ({} as E));
   const isValid = $derived(Object.values(errors as Record<string, unknown>).every((e) => !e));
-  const isDirty = $derived(JSON.stringify(values) !== JSON.stringify(_initial));
+  const isDirty = $derived(fingerprint(values) !== baseline);
 
   return {
     get values() {
@@ -44,11 +57,11 @@ export function createDrawerForm<
     reset(next?: T) {
       const v = next ?? opts.initial();
       values = v;
-      _initial = structuredClone(v) as T;
+      baseline = fingerprint(v);
       touched = false;
     },
     syncInitial() {
-      _initial = JSON.parse(JSON.stringify(values)) as T;
+      baseline = fingerprint(values);
     }
   };
 }
