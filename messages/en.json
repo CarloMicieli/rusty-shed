@@ -833,7 +833,7 @@
   "budget_months_title": "Month by month",
   "budget_month_extra": "{amount} extra",
   "budget_month_carried": "{amount} carried over",
-  "budget_note_currency": "Counts the models, accessories, decoders and spare parts you bought in {currency}.",
+  "budget_note_currency": "Counts the models, accessories, decoders, spare parts and publications you bought in {currency}.",
   "budget_source_models": "Models {amount}",
   "budget_source_accessories": "Accessories {amount}",
   "budget_source_decoders": "Decoders {amount}",
@@ -1934,5 +1934,14 @@
   "railway_model_notes": "Notes",
   "rolling_stock_add_technical_details": "Add technical details",
   "rolling_stock_more_actions": "More actions: {name}",
-  "rolling_stock_specs_load_error": "The specifications could not be loaded, so they can't be edited."
+  "rolling_stock_specs_load_error": "The specifications could not be loaded, so they can't be edited.",
+  "budget_source_publications": "Publications {amount}",
+  "publications_purchase": "Purchase",
+  "publications_purchase_add": "Add purchase details",
+  "publications_purchase_edit": "Edit purchase",
+  "publications_purchase_remove": "Remove purchase",
+  "publications_purchase_price": "Price",
+  "publications_purchase_remove_confirm": "The price, seller and date of {title} will be lost, and it will no longer count in your spending.",
+  "publications_error_remove_purchase": "Could not remove the purchase",
+  "publications_remove_purchase_confirm_message": "{title} stays among your publications, but its purchase, date and notes will be lost."
 }

@@ -285,6 +285,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             publications_command_handlers::update_publication,
             publications_command_handlers::delete_publication,
             publications_command_handlers::set_publication_ownership,
+            publications_command_handlers::set_publication_purchase,
             publications_command_handlers::rename_magazine_series,
             publications_query_handlers::get_publications,
             publications_query_handlers::get_magazine_series,

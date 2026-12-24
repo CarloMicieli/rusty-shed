@@ -3,15 +3,20 @@
 use super::command_args::*;
 use super::command_handlers::*;
 use super::query_handlers::*;
+use crate::core::domain::currency::Currency;
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::error::CommandError;
 use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::{
     UploadImageBytesArgs, get_image_inner, upload_image_bytes_inner,
 };
+use crate::publications::application::PurchasePublicationUseCase;
 use crate::publications::domain::{
     MagazineSeriesView, Ownership, PublicationDetails, PublicationId, PublicationPeriod,
-    PublicationStatus, PublicationView,
+    PublicationPurchase, PublicationStatus, PublicationView,
 };
+use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use pretty_assertions::assert_eq;
 use sqlx::SqlitePool;
@@ -251,6 +256,7 @@ async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
     );
     for publication in [book("Steam", None), issue("Modeller", "1", 2025)] {
         let id = add(&state, publication, wanted()).await.unwrap();
+        buy(&state, &id, purchase(1_500)).await.unwrap();
         let image = ImageKind::Publication(id.clone());
         let cover = UploadImageBytesArgs {
             image: image.clone(),
@@ -273,10 +279,129 @@ async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
         "SELECT (SELECT COUNT(1) FROM publications) + (SELECT COUNT(1) FROM books) \
               + (SELECT COUNT(1) FROM book_authors) + (SELECT COUNT(1) FROM magazine_issues) \
               + (SELECT COUNT(1) FROM magazine_series) \
-              + (SELECT COUNT(1) FROM user_publications)",
+              + (SELECT COUNT(1) FROM user_publications) \
+              + (SELECT COUNT(1) FROM publication_purchases)",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
     assert_eq!(left, 0);
+}
+
+fn purchase(amount: i64) -> PublicationPurchase {
+    PublicationPurchase {
+        price: MonetaryAmount::new(amount, Currency::EUR),
+        seller_id: None,
+        purchase_date: "2026-01-31".parse().unwrap(),
+    }
+}
+
+async fn buy(
+    state: &AppState,
+    id: &PublicationId,
+    purchase: PublicationPurchase,
+) -> Result<(), DomainError> {
+    let mut unit_of_work = state.unit_of_work().await.unwrap();
+    PurchasePublicationUseCase::execute(&mut unit_of_work, id, purchase).await?;
+    unit_of_work.commit().await.unwrap();
+    Ok(())
+}
+
+async fn correct(
+    state: &AppState,
+    id: &PublicationId,
+    purchase: Option<PublicationPurchase>,
+) -> Result<(), CommandError> {
+    let id = id.clone();
+    set_publication_purchase_inner(state, SetPublicationPurchaseArgs { id, purchase }).await
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_own_what_is_bought(pool: SqlitePool) {
+    sqlx::query("INSERT INTO sellers (id, name, type) VALUES ('trn:seller:shop', 'Shop', 'SHOP')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), wanted()).await.unwrap();
+    let bought = PublicationPurchase {
+        seller_id: SellerId::try_from("trn:seller:shop").ok(),
+        ..purchase(1_500)
+    };
+
+    buy(&state, &id, bought.clone()).await.unwrap();
+
+    let view = find(&state, &id).await;
+    let ownership = view.ownership.expect("owned");
+    assert_eq!(ownership.status, PublicationStatus::Owned);
+    assert_eq!(ownership.acquired_at, Some(bought.purchase_date));
+    assert_eq!(ownership.notes.as_deref(), Some("Ask at the fair"));
+    let found = view.purchase.expect("purchase");
+    assert_eq!(found.price, bought.price);
+    assert_eq!(found.seller_id, bought.seller_id);
+    assert_eq!(found.seller_name.as_deref(), Some("Shop"));
+
+    // It is bought once
+    let again = buy(&state, &id, purchase(900)).await;
+    assert!(matches!(again, Err(DomainError::Conflict { .. })));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_keep_the_acquisition_date_of_an_owned_publication(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let owned = Ownership {
+        status: PublicationStatus::Owned,
+        acquired_at: "2020-05-01".parse().ok(),
+        notes: None,
+    };
+    let id = add(&state, book("Steam", None), Some(owned.clone()))
+        .await
+        .unwrap();
+
+    buy(&state, &id, purchase(1_500)).await.unwrap();
+
+    assert_eq!(find(&state, &id).await.ownership, Some(owned));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_correct_and_remove_a_purchase(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), wanted()).await.unwrap();
+
+    let not_owned = correct(&state, &id, Some(purchase(900))).await;
+    assert!(matches!(not_owned, Err(CommandError::BusinessRule { .. })));
+
+    buy(&state, &id, purchase(1_500)).await.unwrap();
+    correct(&state, &id, Some(purchase(900))).await.unwrap();
+    let price = find(&state, &id).await.purchase.expect("purchase").price;
+    assert_eq!(price.amount, 900);
+    assert!(correct(&state, &id, Some(purchase(0))).await.is_err());
+
+    correct(&state, &id, None).await.unwrap();
+    let view = find(&state, &id).await;
+    assert_eq!(view.purchase, None);
+    assert!(view.ownership.is_some());
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_remove_the_purchase_with_the_ownership(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    for ownership in [wanted(), None] {
+        let id = add(&state, book("Steam", None), None).await.unwrap();
+        buy(&state, &id, purchase(1_500)).await.unwrap();
+        // Changing the notes keeps it
+        let owned = Ownership {
+            status: PublicationStatus::Owned,
+            acquired_at: None,
+            notes: Some("Signed".to_string()),
+        };
+        for (ownership, is_kept) in [(Some(owned), true), (ownership, false)] {
+            let args = SetPublicationOwnershipArgs {
+                id: id.clone(),
+                ownership,
+            };
+            set_publication_ownership_inner(&state, args).await.unwrap();
+            assert_eq!(find(&state, &id).await.purchase.is_some(), is_kept);
+        }
+    }
 }

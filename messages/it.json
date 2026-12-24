@@ -822,7 +822,7 @@
   "budget_months_title": "Mese per mese",
   "budget_month_extra": "{amount} extra",
   "budget_month_carried": "{amount} riportati",
-  "budget_note_currency": "Conta i modelli, gli accessori, i decoder e i ricambi acquistati in {currency}.",
+  "budget_note_currency": "Conta i modelli, gli accessori, i decoder, i ricambi e le pubblicazioni acquistati in {currency}.",
   "budget_source_models": "Modelli {amount}",
   "budget_source_accessories": "Accessori {amount}",
   "budget_source_decoders": "Decoder {amount}",
@@ -1934,5 +1934,14 @@
   "railway_model_notes": "Note",
   "rolling_stock_add_technical_details": "Aggiungi dettagli tecnici",
   "rolling_stock_more_actions": "Altre azioni: {name}",
-  "rolling_stock_specs_load_error": "Impossibile caricare le specifiche: non possono essere modificate."
+  "rolling_stock_specs_load_error": "Impossibile caricare le specifiche: non possono essere modificate.",
+  "budget_source_publications": "Pubblicazioni {amount}",
+  "publications_purchase": "Acquisto",
+  "publications_purchase_add": "Aggiungi i dati di acquisto",
+  "publications_purchase_edit": "Modifica acquisto",
+  "publications_purchase_remove": "Rimuovi acquisto",
+  "publications_purchase_price": "Prezzo",
+  "publications_purchase_remove_confirm": "Il prezzo, il venditore e la data di {title} andranno persi e l'acquisto non conterà più nelle tue spese.",
+  "publications_error_remove_purchase": "Impossibile rimuovere l'acquisto",
+  "publications_remove_purchase_confirm_message": "{title} resta tra le tue pubblicazioni, ma l'acquisto, la data e le note andranno persi."
 }

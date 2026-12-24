@@ -4,6 +4,7 @@ import type {
   MagazineSeriesView,
   Ownership,
   PublicationArgs,
+  PublicationPurchase,
   PublicationView
 } from '$lib/bindings';
 import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
@@ -112,6 +113,12 @@ export class PublicationsState {
 
   async setOwnership(id: string, ownership: Ownership | null): Promise<void> {
     await commands.setPublicationOwnership({ id, ownership });
+    await this.load();
+  }
+
+  /** Corrects the purchase of an owned publication, or removes it */
+  async setPurchase(id: string, purchase: PublicationPurchase | null): Promise<void> {
+    await commands.setPublicationPurchase({ id, purchase });
     await this.load();
   }
 

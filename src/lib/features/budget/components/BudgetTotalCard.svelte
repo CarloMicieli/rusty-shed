@@ -45,6 +45,7 @@
       accessories={total.accessories}
       decoders={total.decoders}
       spareParts={total.spareParts}
+      publications={total.publications}
       {currency}
     />
   </div>

@@ -128,6 +128,8 @@ pub struct MonthlyBudgetRecordDto {
     pub decoders_spend: i64,
     /// The part of `actual_spend` that went on spare parts
     pub spare_parts_spend: i64,
+    /// The part of `actual_spend` that went on publications
+    pub publications_spend: i64,
     pub rollover_in: i64,
     pub rollover_out: i64,
     pub available: i64,
@@ -214,6 +216,8 @@ pub struct MonthlySpendingPoint {
     pub decoders_amount: i64,
     /// The part of `amount` that went on spare parts
     pub spare_parts_amount: i64,
+    /// The part of `amount` that went on publications
+    pub publications_amount: i64,
     pub currency: Currency,
 }
 

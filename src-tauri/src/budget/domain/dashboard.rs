@@ -71,6 +71,8 @@ pub struct MonthlySpendingPoint {
     pub decoders_amount: i64,
     /// The part of `amount` that went on spare parts
     pub spare_parts_amount: i64,
+    /// The part of `amount` that went on publications
+    pub publications_amount: i64,
     pub currency: Currency,
 }
 

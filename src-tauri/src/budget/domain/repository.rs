@@ -58,7 +58,8 @@ pub trait BudgetRepository: Send + Sync {
     /// Get quarterly spending broken down by category.
     ///
     /// Track and scenery purchases are reported under the `ACCESSORIES` category, decoder
-    /// purchases under `DECODERS` and spare parts under `SPARE_PARTS`.
+    /// purchases under `DECODERS`, spare parts under `SPARE_PARTS` and publications under
+    /// `PUBLICATIONS`.
     ///
     /// Returns `(quarter_number, category_code, total_amount)` triples.
     async fn get_quarterly_spending_by_category(

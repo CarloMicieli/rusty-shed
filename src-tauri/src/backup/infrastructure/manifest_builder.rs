@@ -1078,8 +1078,14 @@ async fn export_publications_if_needed(
         publication.image = probe_image(media_root, ImageFolder::Publications, &publication.id);
     }
     data["magazineSeries"] = json!(series);
+    let referenced_seller_ids = publications
+        .iter()
+        .filter_map(|publication| publication.purchase.as_ref()?.seller_id.clone())
+        .collect();
     data["publications"] = strip_null_fields(json!(publications));
-    Ok(())
+    // The pool may have no other connection to give
+    drop(connection);
+    add_referenced_sellers(data, pool, &referenced_seller_ids).await
 }
 
 /// Adds the prototypes and liveries that are custom, or that the exported records refer to.

@@ -19,6 +19,7 @@
   import PublicationFilters from '$lib/features/publications/components/PublicationFilters.svelte';
   import PublicationFormDrawer from '$lib/features/publications/components/PublicationFormDrawer.svelte';
   import PublicationsTable from '$lib/features/publications/components/PublicationsTable.svelte';
+  import PurchaseDialog from '$lib/features/publications/components/PurchaseDialog.svelte';
   import SeriesHeader from '$lib/features/publications/components/SeriesHeader.svelte';
   import { publicationTitle } from '$lib/features/publications/utils/publications';
   import * as m from '$lib/paraglide/messages.js';
@@ -40,6 +41,7 @@
   let edited = $state.raw<Publication | null>(null);
   let initial = $state.raw<Partial<PublicationForm>>({});
   let statusChange = $state.raw<{ item: PublicationView; status: PublicationStatus } | null>(null);
+  let purchased = $state.raw<PublicationView | null>(null);
   let renameOpen = $state(false);
   let renamed = $state.raw<MagazineSeriesView | null>(null);
   let confirmation = $state.raw<Confirmation | null>(null);
@@ -113,8 +115,8 @@
     }
   }
 
-  function removeOwnership({ publication, ownership }: PublicationView) {
-    if (!ownership?.acquiredAt && !ownership?.notes) {
+  function removeOwnership({ publication, ownership, purchase }: PublicationView) {
+    if (!ownership || (!ownership.acquiredAt && !ownership.notes && !purchase)) {
       void setOwnership(publication.id, null);
       return;
     }
@@ -122,10 +124,22 @@
       ownership.status === 'OWNED' ? m.publications_remove_owned() : m.publications_remove_wanted();
     confirmation = {
       title: action,
-      message: m.publications_remove_confirm_message({ title: publicationTitle(publication) }),
+      message: purchase
+        ? m.publications_remove_purchase_confirm_message({ title: publicationTitle(publication) })
+        : m.publications_remove_confirm_message({ title: publicationTitle(publication) }),
       action,
       failure: m.publications_error_status(),
       run: () => publications.setOwnership(publication.id, null)
+    };
+  }
+
+  function removePurchase({ publication }: PublicationView) {
+    confirmation = {
+      title: m.publications_purchase_remove(),
+      message: m.publications_purchase_remove_confirm({ title: publicationTitle(publication) }),
+      action: m.publications_purchase_remove(),
+      failure: m.publications_error_remove_purchase(),
+      run: () => publications.setPurchase(publication.id, null)
     };
   }
 
@@ -260,6 +274,8 @@
   onEditOwnership={() =>
     shown?.ownership && (statusChange = { item: shown, status: shown.ownership.status })}
   onRemoveOwnership={() => shown && removeOwnership(shown)}
+  onEditPurchase={() => (purchased = shown)}
+  onRemovePurchase={() => shown && removePurchase(shown)}
 />
 <PublicationFormDrawer bind:open={formOpen} publication={edited} {initial} />
 <RenameInventoryDialog
@@ -276,6 +292,15 @@
     {status}
     onSave={(ownership) => publications.setOwnership(item.publication.id, ownership)}
     onClose={() => (statusChange = null)}
+  />
+{/if}
+
+{#if purchased}
+  {@const { id } = purchased.publication}
+  <PurchaseDialog
+    item={purchased}
+    onSave={(purchase) => publications.setPurchase(id, purchase)}
+    onClose={() => (purchased = null)}
   />
 {/if}
 

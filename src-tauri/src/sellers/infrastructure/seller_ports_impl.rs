@@ -199,6 +199,15 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
                 .map_err(|e| DomainError::infrastructure(e.to_string()))?
                 .rows_affected() as i64;
 
+        let publication_purchases_relinked =
+            sqlx::query("UPDATE publication_purchases SET seller_id = ?2 WHERE seller_id = ?1")
+                .bind(source_id.as_ref())
+                .bind(target_id.as_ref())
+                .execute(&mut *self.executor)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .rows_affected() as i64;
+
         let deleted = sqlx::query(
             r#"
             DELETE FROM sellers
@@ -225,7 +234,8 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
             + scenery_purchases_relinked
             + tracked_prices_relinked
             + decoder_purchases_relinked
-            + spare_purchases_relinked)
+            + spare_purchases_relinked
+            + publication_purchases_relinked)
     }
 }
 
@@ -296,7 +306,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn sqlite_merge_port_relinks_track_scenery_decoder_and_spare_purchases(pool: SqlitePool) {
+    async fn sqlite_merge_port_relinks_every_kind_of_purchase(pool: SqlitePool) {
         for sql in [
             "INSERT INTO sellers (id, name, type) VALUES \
              ('trn:seller:source', 'Source', 'SHOP'), ('trn:seller:target', 'Target', 'SHOP')",
@@ -329,6 +339,10 @@ mod tests {
               price_currency, purchase_date) \
              VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 'trn:seller:source', 1, 50, 800, \
                      'EUR', '2025-01-01')",
+            "INSERT INTO publications (id, type, language) VALUES ('trn:publication:1', 'BOOK', 'en')",
+            "INSERT INTO publication_purchases \
+             (publication_id, price_amount, price_currency, seller_id, purchase_date) \
+             VALUES ('trn:publication:1', 100, 'EUR', 'trn:seller:source', '2025-01-01')",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -345,13 +359,14 @@ mod tests {
             .merge_sellers(&source, &target)
             .await
             .expect("merge should succeed");
-        assert_eq!(relinked, 4);
+        assert_eq!(relinked, 5);
 
         for sql in [
             "SELECT seller_id FROM track_purchases",
             "SELECT seller_id FROM scenery_purchases",
             "SELECT seller_id FROM decoder_purchases",
             "SELECT seller_id FROM spare_purchases",
+            "SELECT seller_id FROM publication_purchases",
         ] {
             let seller: Option<String> =
                 sqlx::query_scalar(sql).fetch_one(&mut *conn).await.unwrap();

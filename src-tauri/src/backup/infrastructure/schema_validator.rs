@@ -144,7 +144,7 @@ impl SchemaValidator {
         );
         Self::validate_wishlist_references(data, &seller_ids, &mut errors);
         Self::validate_decoder_purchase_references(data, &seller_ids, &mut errors);
-        Self::validate_magazine_references(data, &mut errors);
+        Self::validate_publication_references(data, &seller_ids, &mut errors);
 
         if errors.is_empty() {
             Ok(())
@@ -470,7 +470,11 @@ impl SchemaValidator {
         }
     }
 
-    fn validate_magazine_references(data: &Value, errors: &mut Vec<ValidationError>) {
+    fn validate_publication_references(
+        data: &Value,
+        seller_ids: &HashSet<String>,
+        errors: &mut Vec<ValidationError>,
+    ) {
         let series_ids = Self::extract_ids(data, "magazineSeries");
         let publications = data.get("publications").and_then(|v| v.as_array());
         for (idx, publication) in publications.into_iter().flatten().enumerate() {
@@ -479,6 +483,15 @@ impl SchemaValidator {
             {
                 errors.push(ValidationError::new(
                     format!("data.publications[{idx}].issue.seriesId"),
+                    "referential_integrity",
+                    format!("'{id}' not found in the package"),
+                ));
+            }
+            if let Some(id) = publication["purchase"]["sellerId"].as_str()
+                && !seller_ids.contains(id)
+            {
+                errors.push(ValidationError::new(
+                    format!("data.publications[{idx}].purchase.sellerId"),
                     "referential_integrity",
                     format!("'{id}' not found in the package"),
                 ));
@@ -893,20 +906,29 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_referential_integrity_checks_magazines() {
+    fn test_validate_referential_integrity_checks_publications() {
         let manifest = json!({ "data": {
+            "sellers": [{ "id": "shop" }],
             "magazineSeries": [{ "id": "s" }],
             "publications": [
                 { "book": {} },
                 { "issue": { "seriesId": "s" } },
                 { "issue": { "seriesId": "missing" } },
+                { "book": {}, "purchase": { "sellerId": "shop" } },
+                { "book": {}, "purchase": { "sellerId": "missing" } },
             ],
         }});
 
         let errors = SchemaValidator::validate_referential_integrity(&manifest)
             .expect_err("expected referential integrity errors");
         let paths: Vec<&str> = errors.iter().map(|error| error.path.as_str()).collect();
-        assert_eq!(paths, ["data.publications[2].issue.seriesId"]);
+        assert_eq!(
+            paths,
+            [
+                "data.publications[2].issue.seriesId",
+                "data.publications[4].purchase.sellerId",
+            ]
+        );
     }
 
     #[test]

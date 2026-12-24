@@ -106,7 +106,7 @@ The relevant entity groups are:
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
 - `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.
 - `spareProducts`: spare parts with their `partType` and `packageSize`, and nested `purchases` and `consumptions`. A purchase has its own `packageSize` and the price of one package. A consumption is a number of pieces, with the `maintenanceEventId` of the service that used them when it still exists. The stock is not in the archive: it is what was bought minus what was used.
-- `magazineSeries` and `publications`: magazines, and the books and magazine issues with their cover. A publication the user owns or wants also has a `status` (`OWNED` or `WANTED`), notes and, when owned, the date it was acquired.
+- `magazineSeries` and `publications`: magazines, and the books and magazine issues with their cover. A publication the user owns or wants also has a `status` (`OWNED` or `WANTED`), notes and, when owned, the date it was acquired. An owned publication can have a `purchase` with its price, seller and date. Optional: archives made before it existed still import.
 - `prototypes`: the real vehicles, one for each class and sub-series of a railway company, with their type, service level and localized series, nickname and notes. A rolling stock refers to its prototype with `prototypeId`, and states a type, a service level or a nickname only when they differ from the prototype.
 - `liveries`: the liveries of each railway company, with a localized name. A rolling stock refers to its livery with `liveryId`.
 - `formationCategories` and `trainFormations`: formation categories and composition.
@@ -177,7 +177,7 @@ Records that are already present are skipped. Manufacturers and railway companie
 
 A spare product is already present when one has the same id, or the same manufacturer and name. It keeps its data, and gains the purchases and consumptions that are missing. A consumption is left out, and reported, when it needs more pieces than there are. When its service is not in this installation, it is left out of a product that was already present, as its pieces may have been returned, and imported without the service for a new product.
 
-A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status of a publication that is already present is never changed, and its cover is imported only when it has none.
+A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status and purchase of a publication that is already present are never changed, and its cover is imported only when it has none.
 
 Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.
 

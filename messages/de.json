@@ -811,7 +811,7 @@
   "budget_months_title": "Monat für Monat",
   "budget_month_extra": "{amount} extra",
   "budget_month_carried": "{amount} übertragen",
-  "budget_note_currency": "Zählt die in {currency} gekauften Modelle, das Zubehör, die Decoder und die Ersatzteile.",
+  "budget_note_currency": "Zählt die in {currency} gekauften Modelle, das Zubehör, die Decoder, die Ersatzteile und die Publikationen.",
   "budget_source_models": "Modelle {amount}",
   "budget_source_accessories": "Zubehör {amount}",
   "budget_source_decoders": "Decoder {amount}",
@@ -1872,5 +1872,14 @@
   "railway_model_notes": "Notizen",
   "rolling_stock_add_technical_details": "Technische Details hinzufügen",
   "rolling_stock_more_actions": "Weitere Aktionen: {name}",
-  "rolling_stock_specs_load_error": "Die technischen Daten konnten nicht geladen werden und sind daher nicht bearbeitbar."
+  "rolling_stock_specs_load_error": "Die technischen Daten konnten nicht geladen werden und sind daher nicht bearbeitbar.",
+  "budget_source_publications": "Publikationen {amount}",
+  "publications_purchase": "Kauf",
+  "publications_purchase_add": "Kaufdaten hinzufügen",
+  "publications_purchase_edit": "Kauf bearbeiten",
+  "publications_purchase_remove": "Kauf entfernen",
+  "publications_purchase_price": "Preis",
+  "publications_purchase_remove_confirm": "Preis, Verkäufer und Datum von {title} gehen verloren, und der Kauf zählt nicht mehr zu deinen Ausgaben.",
+  "publications_error_remove_purchase": "Der Kauf konnte nicht entfernt werden",
+  "publications_remove_purchase_confirm_message": "{title} bleibt bei deinen Publikationen, aber Kauf, Datum und Notizen gehen verloren."
 }

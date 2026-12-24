@@ -2,15 +2,19 @@
 
 use crate::backup::domain::{
     BackupError, BookRecord, DataContainerDto, ImportRecordType, MagazineIssueRecord,
-    MagazineSeriesRecord, PublicationRecord,
+    MagazineSeriesRecord, MoneyRecord, PublicationPurchaseRecord, PublicationRecord,
 };
 use crate::backup::infrastructure::import_issues::IssueLog;
+use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::publications::domain::{
     Book, Isbn, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationRepository, PublicationView,
+    PublicationDetails, PublicationId, PublicationPurchase, PublicationRepository,
+    PublicationStatus, PublicationView,
 };
 use crate::publications::infrastructure::SqlitePublicationRepository;
+use crate::sellers::domain::seller_id::SellerId;
 use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
@@ -36,6 +40,7 @@ fn to_record(
     PublicationView {
         publication,
         ownership,
+        purchase,
     }: PublicationView,
 ) -> PublicationRecord {
     let (book, issue) = match publication.details {
@@ -65,6 +70,14 @@ fn to_record(
         book,
         issue,
         ownership: ownership.map(Into::into),
+        purchase: purchase.map(|purchase| PublicationPurchaseRecord {
+            price: MoneyRecord {
+                amount: purchase.price.amount.unsigned_abs(),
+                currency: purchase.price.currency.to_code().to_string(),
+            },
+            seller_id: purchase.seller_id.map(|id| id.to_string()),
+            purchase_date: purchase.purchase_date,
+        }),
         image: None,
     }
 }
@@ -136,7 +149,7 @@ pub async fn persist_publications(
             (None, None) => record.id.clone(),
         };
         let publication = publication(&mut repo, data, record, &mut series).await;
-        let (publication, ownership) = match publication {
+        let (publication, ownership, purchase) = match publication {
             Err(error @ BackupError::DatabaseError(_)) => return Err(error),
             publication => {
                 match log.known(ImportRecordType::Publications, label.trim(), publication) {
@@ -152,9 +165,17 @@ pub async fn persist_publications(
                 .await
                 .map_err(database_error)?;
         }
+        if purchase.is_some() {
+            repo.set_purchase(&publication.id, purchase.as_ref())
+                .await
+                .map_err(database_error)?;
+        }
     }
     Ok(added)
 }
+
+/// A publication, whether it is owned or wanted, and how it was bought
+type ArchivedPublication = (Publication, Option<Ownership>, Option<PublicationPurchase>);
 
 /// The publication of a record, whose magazine is added if it is not here.
 async fn publication<'d>(
@@ -162,7 +183,7 @@ async fn publication<'d>(
     data: &DataContainerDto,
     record: &'d PublicationRecord,
     series: &mut HashMap<&'d str, MagazineSeries>,
-) -> Result<(Publication, Option<Ownership>), BackupError> {
+) -> Result<ArchivedPublication, BackupError> {
     let details = match (&record.book, &record.issue) {
         (Some(book), None) => Book::new(
             &book.title,
@@ -196,10 +217,40 @@ async fn publication<'d>(
         .map(|record| Ownership::from(record).validated())
         .transpose()
         .map_err(|e| invalid(&record.id, e))?;
+    let purchase = purchase(record, ownership.as_ref()).map_err(|e| invalid(&record.id, e))?;
     let id = publication_id(record)?;
     let publication = Publication::new(id, &record.language, record.pages, details)
         .map_err(|e| invalid(&record.id, e))?;
-    Ok((publication, ownership))
+    Ok((publication, ownership, purchase))
+}
+
+fn purchase(
+    record: &PublicationRecord,
+    ownership: Option<&Ownership>,
+) -> Result<Option<PublicationPurchase>, DomainError> {
+    let Some(purchase) = &record.purchase else {
+        return Ok(None);
+    };
+    if ownership.is_none_or(|ownership| ownership.status != PublicationStatus::Owned) {
+        return Err(DomainError::validation(
+            "Only owned publications have a purchase",
+        ));
+    }
+    let currency = Currency::from_code(&purchase.price.currency)
+        .map_err(|e| DomainError::validation(e.to_string()))?;
+    let seller_id = purchase
+        .seller_id
+        .as_deref()
+        .map(SellerId::try_from)
+        .transpose()
+        .map_err(|e| DomainError::validation(e.to_string()))?;
+    PublicationPurchase {
+        price: MonetaryAmount::new(purchase.price.amount as i64, currency),
+        seller_id,
+        purchase_date: purchase.purchase_date,
+    }
+    .validated()
+    .map(Some)
 }
 
 /// The magazines of the archive that are already here, by their id in the archive.

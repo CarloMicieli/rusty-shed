@@ -4,7 +4,7 @@ import type { BudgetBootstrapDto, BudgetConfigDto, Currency, ExtraBudgetDto } fr
 export interface BudgetMonth {
   /** 1 to 12 */
   month: number;
-  /** Models, accessories, decoders and spare parts together */
+  /** Models, accessories, decoders, spare parts and publications together */
   spent: number;
   /** The part of `spent` that went on accessories */
   accessories: number;
@@ -12,6 +12,8 @@ export interface BudgetMonth {
   decoders: number;
   /** The part of `spent` that went on spare parts */
   spareParts: number;
+  /** The part of `spent` that went on publications */
+  publications: number;
   /** Null when no budget is set */
   budget: {
     available: number;
@@ -38,6 +40,8 @@ export interface BudgetTotal {
   decoders: number;
   /** The part of `spent` that went on spare parts */
   spareParts: number;
+  /** The part of `spent` that went on publications */
+  publications: number;
   budget: number;
   /** Negative when over budget */
   remaining: number;
@@ -59,6 +63,7 @@ export function toBudgetYear(
         accessories: record.accessoriesSpend,
         decoders: record.decodersSpend,
         spareParts: record.sparePartsSpend,
+        publications: record.publicationsSpend,
         budget: {
           available: record.available,
           remaining: record.remaining,
@@ -66,16 +71,15 @@ export function toBudgetYear(
           carriedOver: record.rolloverIn
         }
       }))
-    : dashboardSummary.monthlySpending.map(
-        ({ month, amount, accessoriesAmount, decodersAmount, sparePartsAmount }) => ({
-          month,
-          spent: amount,
-          accessories: accessoriesAmount,
-          decoders: decodersAmount,
-          spareParts: sparePartsAmount,
-          budget: null
-        })
-      );
+    : dashboardSummary.monthlySpending.map((point) => ({
+        month: point.month,
+        spent: point.amount,
+        accessories: point.accessoriesAmount,
+        decoders: point.decodersAmount,
+        spareParts: point.sparePartsAmount,
+        publications: point.publicationsAmount,
+        budget: null
+      }));
   return {
     year,
     currency: config?.currency ?? dashboardSummary.currency,
@@ -101,6 +105,10 @@ export function sparePartsInYear({ months }: BudgetYear): number {
   return months.reduce((total, { spareParts }) => total + spareParts, 0);
 }
 
+export function publicationsInYear({ months }: BudgetYear): number {
+  return months.reduce((total, { publications }) => total + publications, 0);
+}
+
 /** The whole year against its budget, or null when no budget is set */
 export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
   if (!budgetYear.config) return null;
@@ -112,19 +120,21 @@ export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
     accessories: accessoriesInYear(budgetYear),
     decoders: decodersInYear(budgetYear),
     spareParts: sparePartsInYear(budgetYear),
+    publications: publicationsInYear(budgetYear),
     budget,
     remaining: budget - spent
   };
 }
 
 export function monthTotal({ budget, ...month }: BudgetMonth): BudgetTotal | null {
-  const { spent, accessories, decoders, spareParts } = month;
+  const { spent, accessories, decoders, spareParts, publications } = month;
   return (
     budget && {
       spent,
       accessories,
       decoders,
       spareParts,
+      publications,
       budget: budget.available,
       remaining: budget.remaining
     }

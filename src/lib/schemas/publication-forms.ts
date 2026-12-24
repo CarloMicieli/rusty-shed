@@ -194,3 +194,14 @@ export function toOwnership({
     notes: notes.trim() || null
   };
 }
+
+export function publicationPurchaseSchema() {
+  return z.object({
+    /** Minor units; empty while it is being typed */
+    price: z
+      .number()
+      .nullable()
+      .refine((price) => price !== null && price > 0, m.track_purchase_validation_price()),
+    purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m.scenery_validation_date())
+  });
+}

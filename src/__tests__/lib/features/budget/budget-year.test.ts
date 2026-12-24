@@ -4,6 +4,7 @@ import {
   decodersInYear,
   monthNames,
   monthTotal,
+  publicationsInYear,
   share,
   sparePartsInYear,
   spentInYear,
@@ -31,6 +32,7 @@ describe('budget-year', () => {
       accessories: 0,
       decoders: 0,
       spareParts: 0,
+      publications: 0,
       budget: 125000,
       remaining: 120000
     });
@@ -80,6 +82,20 @@ describe('budget-year', () => {
 
     const without = toBudgetYear(2026, makeBootstrap(null, [], [100, 250], [], [], [0, 50]), []);
     expect(sparePartsInYear(without)).toBe(50);
+  });
+
+  it('knows how much of the spending went on publications', () => {
+    const records = [makeRecord({ month: 1, actualSpend: 4000, publicationsSpend: 700 })];
+    const withBudget = toBudgetYear(2026, makeBootstrap(makeConfig(), records), []);
+    expect(yearTotal(withBudget)).toMatchObject({ spent: 4000, publications: 700 });
+    expect(monthTotal(withBudget.months[0])).toMatchObject({ spent: 4000, publications: 700 });
+
+    const without = toBudgetYear(
+      2026,
+      makeBootstrap(null, [], [100, 250], [], [], [], [0, 50]),
+      []
+    );
+    expect(publicationsInYear(without)).toBe(50);
   });
 
   it('keeps the bars between empty and full', () => {

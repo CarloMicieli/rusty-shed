@@ -25,7 +25,8 @@ export function makeBook(
         edition: null
       }
     },
-    ownership
+    ownership,
+    purchase: null
   };
 }
 
@@ -48,6 +49,7 @@ export function makeIssue(
         period
       }
     },
-    ownership
+    ownership,
+    purchase: null
   };
 }

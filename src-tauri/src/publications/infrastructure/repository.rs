@@ -1,10 +1,14 @@
+use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::publications::domain::{
     Book, Isbn, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationPeriod, PublicationRepository, PublicationStatus,
-    PublicationView, PublicationsUowExt,
+    PublicationDetails, PublicationId, PublicationPeriod, PublicationPurchase,
+    PublicationPurchaseView, PublicationRepository, PublicationStatus, PublicationView,
+    PublicationsUowExt,
 };
+use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
@@ -17,12 +21,16 @@ macro_rules! select_publications {
                     b.title, b.publisher, b.isbn, b.edition, \
                     s.id AS series_id, s.name AS series_name, i.number, i.period_kind, \
                     i.period_year, i.start_month, i.end_month, \
-                    u.status, u.acquired_at, u.notes \
+                    u.status, u.acquired_at, u.notes, \
+                    pp.price_amount, pp.price_currency, pp.seller_id, pp.purchase_date, \
+                    sl.name AS seller_name \
              FROM publications p \
              LEFT JOIN books b ON b.publication_id = p.id \
              LEFT JOIN magazine_issues i ON i.publication_id = p.id \
              LEFT JOIN magazine_series s ON s.id = i.series_id \
-             LEFT JOIN user_publications u ON u.publication_id = p.id ",
+             LEFT JOIN user_publications u ON u.publication_id = p.id \
+             LEFT JOIN publication_purchases pp ON pp.publication_id = p.id \
+             LEFT JOIN sellers sl ON sl.id = pp.seller_id ",
             $condition
         )
     };
@@ -47,6 +55,11 @@ struct PublicationRow {
     status: Option<String>,
     acquired_at: Option<NaiveDate>,
     notes: Option<String>,
+    price_amount: Option<i64>,
+    price_currency: Option<String>,
+    seller_id: Option<SellerId>,
+    purchase_date: Option<NaiveDate>,
+    seller_name: Option<String>,
 }
 
 impl PublicationRow {
@@ -89,9 +102,23 @@ impl PublicationRow {
             }),
             None => None,
         };
+        let purchase = match (self.price_amount, self.price_currency, self.purchase_date) {
+            (Some(amount), Some(currency), Some(purchase_date)) => Some(PublicationPurchaseView {
+                price: MonetaryAmount::new(
+                    amount,
+                    Currency::from_code(&currency)
+                        .map_err(|e| DomainError::infrastructure(e.to_string()))?,
+                ),
+                seller_id: self.seller_id,
+                seller_name: self.seller_name,
+                purchase_date,
+            }),
+            _ => None,
+        };
         Ok(PublicationView {
             publication: Publication::new(self.id, &self.language, self.pages, details)?,
             ownership,
+            purchase,
         })
     }
 }
@@ -316,6 +343,36 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         Ok(())
     }
 
+    async fn set_purchase<'a>(
+        &mut self,
+        id: &PublicationId,
+        purchase: Option<&'a PublicationPurchase>,
+    ) -> Result<(), DomainError> {
+        let Some(purchase) = purchase else {
+            sqlx::query("DELETE FROM publication_purchases WHERE publication_id = ?1")
+                .bind(id)
+                .execute(&mut *self.executor)
+                .await?;
+            return Ok(());
+        };
+        sqlx::query(
+            "INSERT INTO publication_purchases \
+             (publication_id, price_amount, price_currency, seller_id, purchase_date) \
+             VALUES (?1, ?2, ?3, ?4, ?5) \
+             ON CONFLICT (publication_id) DO UPDATE SET price_amount = excluded.price_amount, \
+                 price_currency = excluded.price_currency, seller_id = excluded.seller_id, \
+                 purchase_date = excluded.purchase_date",
+        )
+        .bind(id)
+        .bind(purchase.price.amount)
+        .bind(purchase.price.currency.to_code())
+        .bind(&purchase.seller_id)
+        .bind(purchase.purchase_date)
+        .execute(&mut *self.executor)
+        .await?;
+        Ok(())
+    }
+
     async fn find_all_series(&mut self) -> Result<Vec<MagazineSeries>, DomainError> {
         let rows: Vec<(MagazineSeriesId, String)> =
             sqlx::query_as("SELECT id, name FROM magazine_series ORDER BY name")
@@ -478,6 +535,7 @@ mod tests {
                     acquired_at: NaiveDate::from_ymd_opt(2025, 1, 10),
                     notes: Some("Signed copy".to_string()),
                 }),
+                purchase: None,
             })
         );
     }
@@ -665,6 +723,7 @@ mod tests {
                 Some(PublicationView {
                     publication,
                     ownership: None,
+                    purchase: None,
                 })
             );
         }
@@ -720,6 +779,7 @@ mod tests {
                 Some(PublicationView {
                     publication,
                     ownership: before.ownership,
+                    purchase: before.purchase,
                 })
             );
         }

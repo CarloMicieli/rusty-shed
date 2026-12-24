@@ -1205,6 +1205,29 @@
           },
           "additionalProperties": false
         },
+        "purchase": {
+          "type": "object",
+          "description": "Only for owned publications, when what was paid is known",
+          "required": ["price", "purchaseDate"],
+          "properties": {
+            "price": {
+              "$ref": "#/$defs/Money",
+              "properties": { "amount": { "minimum": 1 } },
+              "description": "Price paid"
+            },
+            "sellerId": {
+              "$ref": "#/$defs/SellerId",
+              "description": "References sellers[].id"
+            },
+            "purchaseDate": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Date of the purchase in YYYY-MM-DD format"
+            }
+          },
+          "additionalProperties": false
+        },
         "image": {
           "type": "string",
           "minLength": 1,

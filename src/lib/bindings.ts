@@ -557,6 +557,8 @@ export const commands = {
 	deletePublication: (id: PublicationId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_publication", { id }, options),
 	/** Mark a publication as owned, wanted or neither. */
 	setPublicationOwnership: (input: SetPublicationOwnershipArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_ownership", { input }, options),
+	/** Correct the purchase of an owned publication, or remove it. */
+	setPublicationPurchase: (input: SetPublicationPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_purchase", { input }, options),
 	/** Rename a magazine. */
 	renameMagazineSeries: (input: RenameMagazineSeriesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_magazine_series", { input }, options),
 	/** Return all the books and magazine issues. */
@@ -4570,6 +4572,8 @@ export type MonthlyBudgetRecordDto = {
 	decodersSpend: number,
 	/**  The part of `actual_spend` that went on spare parts */
 	sparePartsSpend: number,
+	/**  The part of `actual_spend` that went on publications */
+	publicationsSpend: number,
 	rolloverIn: number,
 	rolloverOut: number,
 	available: number,
@@ -4590,6 +4594,8 @@ export type MonthlySpendingPoint = {
 	decodersAmount: number,
 	/**  The part of `amount` that went on spare parts */
 	sparePartsAmount: number,
+	/**  The part of `amount` that went on publications */
+	publicationsAmount: number,
 	currency: Currency,
 };
 
@@ -5228,6 +5234,42 @@ export type PublicationPeriod = { kind: "month"; year: number; month: number } |
 /**  Two or more months of the same year; both ends are included. */
 { kind: "monthRange"; year: number; start: number; end: number } | { kind: "quarter"; year: number; quarter: number } | { kind: "year"; year: number };
 
+/**  How the user bought a publication they own. */
+export type PublicationPurchase = PublicationPurchase_Serialize | PublicationPurchase_Deserialize;
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView = PublicationPurchaseView_Serialize | PublicationPurchaseView_Deserialize;
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView_Deserialize = {
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	sellerName?: string | null,
+	purchaseDate: string,
+};
+
+/**  A purchase with the name of its seller. */
+export type PublicationPurchaseView_Serialize = {
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	sellerName: string | null,
+	purchaseDate: string,
+};
+
+/**  How the user bought a publication they own. */
+export type PublicationPurchase_Deserialize = {
+	price: MonetaryAmount,
+	sellerId?: SellerId | null,
+	purchaseDate: string,
+};
+
+/**  How the user bought a publication they own. */
+export type PublicationPurchase_Serialize = {
+	price: MonetaryAmount,
+	sellerId: SellerId | null,
+	purchaseDate: string,
+};
+
 /**  Whether the user has a publication or is looking for it. */
 export type PublicationStatus = "OWNED" |
 /**  On the want list. */
@@ -5241,6 +5283,8 @@ export type PublicationView_Deserialize = {
 	publication: Publication_Deserialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership?: Ownership_Deserialize | null,
+	/**  Only for owned publications, when what was paid is known. */
+	purchase?: PublicationPurchaseView_Deserialize | null,
 };
 
 /**  A publication together with what the user has to do with it. */
@@ -5248,6 +5292,8 @@ export type PublicationView_Serialize = {
 	publication: Publication_Serialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership: Ownership_Serialize | null,
+	/**  Only for owned publications, when what was paid is known. */
+	purchase: PublicationPurchaseView_Serialize | null,
 };
 
 /**  A book or a magazine issue, whether or not the user has it. */
@@ -6684,6 +6730,20 @@ export type SetPublicationOwnershipArgs_Serialize = {
 	ownership: Ownership_Serialize | null,
 };
 
+export type SetPublicationPurchaseArgs = SetPublicationPurchaseArgs_Serialize | SetPublicationPurchaseArgs_Deserialize;
+
+export type SetPublicationPurchaseArgs_Deserialize = {
+	id: PublicationId,
+	/**  `None` removes the purchase; the publication stays owned. */
+	purchase?: PublicationPurchase_Deserialize | null,
+};
+
+export type SetPublicationPurchaseArgs_Serialize = {
+	id: PublicationId,
+	/**  `None` removes the purchase; the publication stays owned. */
+	purchase: PublicationPurchase_Serialize | null,
+};
+
 /**  Arguments for setting (or clearing) the installed coupler on an owned rolling stock. */
 export type SetRollingStockCouplerArgs = SetRollingStockCouplerArgs_Serialize | SetRollingStockCouplerArgs_Deserialize;
 
@@ -7025,14 +7085,16 @@ export type SparePurchaseView_Serialize = {
 };
 
 /**
- *  What a purchase was for: one of the railway model categories, accessories, decoders or spare
- *  parts.
+ *  What a purchase was for: one of the railway model categories, accessories, decoders, spare
+ *  parts or publications.
  */
 export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
 /**  Tracks and scenery, which are not railway models. */
 "ACCESSORIES" | "DECODERS" |
 /**  Parts used by the maintenance of the models. */
-"SPARE_PARTS";
+"SPARE_PARTS" |
+/**  Books and magazine issues. */
+"PUBLICATIONS";
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";

@@ -1766,7 +1766,11 @@ mod roundtrip {
                 ('trn:publication:bahn-issue-4', 'trn:magazine-series:bahn', '4', 'YEAR', 2025, 1, 12);
              INSERT INTO user_publications (publication_id, status, acquired_at, notes) VALUES
                 ('trn:publication:steam', 'OWNED', '2025-01-10', 'Signed'),
-                ('trn:publication:bahn-issue-1', 'WANTED', NULL, NULL);",
+                ('trn:publication:bahn-issue-1', 'WANTED', NULL, NULL);
+             INSERT INTO sellers (id, name, type) VALUES ('trn:seller:book-shop', 'Book shop', 'SHOP');
+             INSERT INTO publication_purchases (publication_id, price_amount, price_currency,
+                                                seller_id, purchase_date) VALUES
+                ('trn:publication:steam', 1500, 'EUR', 'trn:seller:book-shop', '2025-01-10');",
         )
         .execute(pool)
         .await
@@ -1799,6 +1803,8 @@ mod roundtrip {
              || start_month || '/' || end_month FROM magazine_issues ORDER BY 1",
             "SELECT publication_id || status || COALESCE(acquired_at, '-') || COALESCE(notes, '-') \
              FROM user_publications ORDER BY 1",
+            "SELECT publication_id || price_amount || price_currency || seller_id || purchase_date \
+             FROM publication_purchases ORDER BY 1",
         ] {
             let before: Vec<String> = sqlx::query_scalar(sql).fetch_all(&pool).await.unwrap();
             let after: Vec<String> = sqlx::query_scalar(sql)

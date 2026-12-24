@@ -50,6 +50,8 @@ pub async fn canonical_party_usage_count(
                 SELECT COUNT(*) FROM decoder_purchases WHERE seller_id = ?1
             ) + (
                 SELECT COUNT(*) FROM spare_purchases WHERE seller_id = ?1
+            ) + (
+                SELECT COUNT(*) FROM publication_purchases WHERE seller_id = ?1
             )
         "#,
     )
