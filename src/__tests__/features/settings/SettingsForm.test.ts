@@ -75,6 +75,7 @@ vi.mock('sveltekit-superforms', () => ({
       options: {
         onUpdate?: (ctx: {
           form: { valid: boolean; data: FormShape; errors: unknown };
+          cancel: () => void;
         }) => Promise<void> | void;
       }
     ) => {
@@ -92,7 +93,8 @@ vi.mock('sveltekit-superforms', () => ({
               valid: mockSuperFormState.getValid(),
               data: get(form),
               errors: mockSuperFormState.getErrors()
-            }
+            },
+            cancel: () => {}
           });
         };
 

@@ -32,7 +32,11 @@ export const rollingStockCreateSchema = z.object({
   interiorLights: featureFlagSchema.default('NOT_APPLICABLE'),
   lights: featureFlagSchema.default('NOT_APPLICABLE'),
   digitalShunting: featureFlagSchema.default('NOT_APPLICABLE'),
-  lengthMm: z.number().nullable().default(null),
+  lengthMm: z
+    .number()
+    .positive({ error: () => m.input_invalid_length() })
+    .nullable()
+    .default(null),
   minimumRadius: z.number().nonnegative().nullable().default(null),
   selectedCouplerTypeId: z.string().nullable().default(null),
   isDummy: featureFlagSchema.default('NOT_APPLICABLE')

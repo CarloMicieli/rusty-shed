@@ -78,13 +78,17 @@
 
   let allCouplers = $state<CouplerType[]>([]);
 
-  const { form, tainted, enhance, reset, isTainted } = superForm(getInitialData(), {
+  const { form, errors, tainted, enhance, reset, isTainted } = superForm(getInitialData(), {
     SPA: true,
     dataType: 'json',
     validators: zod(rollingStockCreateSchema),
-    onUpdate: async ({ form: fd }) => {
+    // The default scrolls the page, not the drawer
+    scrollToError: { behavior: 'smooth', block: 'center' },
+    onUpdate: async ({ form: fd, cancel }) => {
+      inlineError = null;
       if (!fd.valid) return;
-      await handleSave();
+      // Keep what was entered, so that it can be submitted again
+      if (!(await handleSave())) cancel();
     }
   });
 
@@ -181,9 +185,9 @@
   }
 
   // ── Save ─────────────────────────────────────────────────────────────────────
-  async function handleSave() {
+  /** Returns false when nothing was stored */
+  async function handleSave(): Promise<boolean> {
     isSaving = true;
-    inlineError = null;
     try {
       const { rollingStockId: newId, ownedRollingStockId } = await commands.addRollingStockToModel({
         railwayModelId,
@@ -220,19 +224,29 @@
       });
 
       // Save coupler type if selected
+      let couplerSaved = true;
       if ($form.selectedCouplerTypeId && ownedRollingStockId !== null) {
-        await commands.setRollingStockCoupler({
-          ownedRollingStockId,
-          couplerTypeId: $form.selectedCouplerTypeId as string
-        });
+        try {
+          await commands.setRollingStockCoupler({
+            ownedRollingStockId,
+            couplerTypeId: $form.selectedCouplerTypeId as string
+          });
+        } catch (error) {
+          // The rolling stock is stored: submitting the form again would add it twice
+          console.error('[RollingStockCreateDrawer] Failed to save the coupler:', error);
+          couplerSaved = false;
+        }
       }
 
-      toaster.success(m.rolling_stock_create_success());
+      if (couplerSaved) toaster.success(m.rolling_stock_create_success());
+      else toaster.error(m.rolling_stock_create_coupler_error());
       onCreated?.(newId);
       onClose();
+      return true;
     } catch (error) {
       console.error('[RollingStockCreateDrawer] handleSave error:', error);
       inlineError = m.rolling_stock_create_error();
+      return false;
     } finally {
       isSaving = false;
     }
@@ -292,6 +306,7 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        lengthErrors={$errors.lengthMm}
         bind:minimumRadius={$form.minimumRadius}
         {bodyShellOptions}
         {chassisOptions}

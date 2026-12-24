@@ -4,7 +4,8 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 // The test setup stubs form submission, so the drawer's save handler is captured
 // and called with the form values instead
 const captured = vi.hoisted(() => ({
-  onUpdate: undefined as undefined | ((event: { form: { valid: boolean } }) => Promise<void>)
+  onUpdate: undefined as
+    undefined | ((event: { form: { valid: boolean }; cancel: () => void }) => Promise<void>)
 }));
 const service = vi.hoisted(() => ({ addPurchase: vi.fn(), updatePurchase: vi.fn() }));
 
@@ -58,7 +59,7 @@ describe('AddTracksPurchaseDrawer', () => {
       onPurchaseSaved
     });
 
-    await captured.onUpdate?.({ form: { valid: true } });
+    await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
     expect(service.updatePurchase).toHaveBeenCalledExactlyOnceWith({
       inventoryId: 'main',
@@ -80,7 +81,7 @@ describe('AddTracksPurchaseDrawer', () => {
     });
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
 
-    await captured.onUpdate?.({ form: { valid: true } });
+    await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
     expect(service.addPurchase).toHaveBeenCalledWith(
       expect.objectContaining({ price: expect.objectContaining({ currency: 'CHF' }) })
@@ -92,7 +93,7 @@ describe('AddTracksPurchaseDrawer', () => {
   it('adds nothing and updates nothing while the form is invalid', async () => {
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
 
-    await captured.onUpdate?.({ form: { valid: false } });
+    await captured.onUpdate?.({ form: { valid: false }, cancel: () => {} });
 
     expect(service.addPurchase).not.toHaveBeenCalled();
     expect(service.updatePurchase).not.toHaveBeenCalled();

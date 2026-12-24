@@ -79,7 +79,7 @@
     dataType: 'json',
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     validators: zod(trackPurchaseSchema as any),
-    onUpdate: async ({ form: fd }) => {
+    onUpdate: async ({ form: fd, cancel }) => {
       if (!fd.valid) return;
       isSubmitting = true;
       asyncError = null;
@@ -120,6 +120,8 @@
           ? m.track_purchase_update_failed()
           : m.track_purchase_toast_error();
         asyncError = purchaseErrorMessage(err, err instanceof Error ? err.message : fallback);
+        // Keep what was entered, so that it can be submitted again
+        cancel();
       } finally {
         isSubmitting = false;
       }

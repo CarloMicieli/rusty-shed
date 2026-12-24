@@ -30,6 +30,7 @@
     isDummy?: FeatureFlag | null;
     category?: string | null;
     lengthMm?: number | null;
+    lengthErrors?: string[];
     minimumRadius?: number | null;
     bodyShellOptions: SelectOption[];
     chassisOptions: SelectOption[];
@@ -60,6 +61,7 @@
     isDummy = $bindable<FeatureFlag | null>(null),
     category = null,
     lengthMm = $bindable<number | null>(null),
+    lengthErrors,
     minimumRadius = $bindable<number | null>(null),
     bodyShellOptions,
     chassisOptions,
@@ -107,7 +109,8 @@
   const showMotorSpecs = $derived(!isCarCategory(category) || hadMotorSpecs);
 
   $effect(() => {
-    if (expandTechnical) technicalOpen = true;
+    // An error in a folded section would go unnoticed
+    if (lengthErrors || expandTechnical) technicalOpen = true;
   });
 
   const isPoweredUnit = $derived(
@@ -186,6 +189,7 @@
           min={0}
           class="font-mono"
           bind:value={lengthMm}
+          error={lengthErrors?.[0]}
         />
         <FormInput
           id="drawer-minimum-radius"
