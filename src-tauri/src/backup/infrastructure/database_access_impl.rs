@@ -1,4 +1,4 @@
-use crate::backup::application::ports::{DatabaseExportAccessPort, DatabaseImportAccessPort};
+use crate::backup::application::ports::DatabaseExportAccessPort;
 use crate::backup::domain::{BackupError, ExportEntitySelection, ExportPreview};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
@@ -133,52 +133,6 @@ impl DatabaseExportAccessPort for SqliteDatabaseExportAccess {
             destination_path.to_string_lossy().to_string(),
             metadata.len(),
             duration_ms,
-        ))
-    }
-}
-
-/// SQLite implementation of database import operations.
-pub struct SqliteDatabaseImportAccess;
-
-#[async_trait]
-impl DatabaseImportAccessPort for SqliteDatabaseImportAccess {
-    async fn import_database(
-        &self,
-        source_path: &Path,
-        destination_path: &Path,
-        confirmation: &str,
-    ) -> Result<(String, u64, u64, bool), BackupError> {
-        let start = std::time::Instant::now();
-
-        // Validate confirmation first
-        crate::backup::domain::backup_validation::validate_confirmation(confirmation)
-            .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        // Validate source file is a valid SQLite database
-        crate::backup::domain::backup_validation::validate_sqlite_file(source_path)
-            .await
-            .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        let file_size_bytes =
-            crate::backup::infrastructure::backup_file_operations::get_file_size(source_path)
-                .await
-                .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        // Copy backup file over the current database
-        crate::backup::infrastructure::backup_file_operations::copy_file(
-            source_path,
-            destination_path,
-        )
-        .await
-        .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        let duration_ms = start.elapsed().as_millis() as u64;
-
-        Ok((
-            source_path.to_string_lossy().to_string(),
-            file_size_bytes,
-            duration_ms,
-            true,
         ))
     }
 }

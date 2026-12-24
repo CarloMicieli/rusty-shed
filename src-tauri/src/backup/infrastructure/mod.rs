@@ -23,7 +23,7 @@ pub mod sqlite_import_repository;
 
 pub use archive_extractor::*;
 pub use archive_writer::*;
-pub use database_access_impl::{SqliteDatabaseExportAccess, SqliteDatabaseImportAccess};
+pub use database_access_impl::SqliteDatabaseExportAccess;
 pub use disk_space_checker::*;
 pub use duplicate_checker::DuplicateChecker;
 pub use file_picker::*;
@@ -35,6 +35,3 @@ pub use package_manipulation_impl::*;
 pub use schema_validator::*;
 pub use sqlite_export_repository::SqliteExportRepository;
 pub use sqlite_import_repository::SqliteImportRepository;
-
-pub mod backup_file_operations;
-pub use backup_file_operations::{copy_file, get_file_size};

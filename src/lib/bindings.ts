@@ -769,14 +769,6 @@ export const commands = {
 	 */
 	exportDatabase: (args: ExportDatabaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<ExportDatabaseResponse>("export_database", { args }, options),
 	/**
-	 * Import (restore) the database from a user-selected backup file.
-	 *
-	 * # Errors
-	 * Returns [`CommandError`] if the source path is empty, confirmation is wrong,
-	 * the file is not a valid SQLite database, or the copy fails.
-	 */
-	importDatabase: (args: ImportDatabaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<ImportDatabaseResponse>("import_database", { args }, options),
-	/**
 	 * Perform a cross-domain full-text search over the user's collection and wishlist.
 	 *
 	 * # Arguments
@@ -3734,28 +3726,6 @@ export type ImageFailureDto = {
 export type ImageKind = { kind: "railwayModel"; id: RailwayModelId } | { kind: "track"; id: TrackId } |
 /**  A scenery product */
 { kind: "accessory"; id: SceneryId } | { kind: "publication"; id: PublicationId };
-
-/**  Arguments for the import database command. */
-export type ImportDatabaseArgs = {
-	/**  Absolute path of the backup file to restore from. */
-	source_path: string,
-	/**  Confirmation string; must be `"RESTORE"` to proceed. */
-	confirmation: string,
-};
-
-/**  Response returned after a successful database import (restore). */
-export type ImportDatabaseResponse = {
-	/**  Absolute path of the source backup file. */
-	file_path: string,
-	/**  Size of the imported file in bytes. */
-	file_size_bytes: number,
-	/**  Duration of the import operation in milliseconds. */
-	duration_ms: number,
-	/**  Human-readable success message. */
-	message: string,
-	/**  Whether the application must be restarted for the restored database to take effect. */
-	requires_restart: boolean,
-};
 
 /**  A record of the archive that could not be imported as it is. */
 export type ImportIssue = ImportIssue_Serialize | ImportIssue_Deserialize;
