@@ -1,7 +1,5 @@
 use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
-use crate::catalog::domain::livery::LiveryUowExt;
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::PrototypeUowExt;
 use crate::catalog::domain::railway_model::Category;
 use crate::catalog::domain::railway_model::DeliveryDate;
 use crate::catalog::domain::railway_model::Epoch;
@@ -16,6 +14,8 @@ use crate::catalog::domain::railway_model::{
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{LocalizedText, domain_error::DomainError};
+use crate::prototypes::domain::livery::LiveryUowExt;
+use crate::prototypes::domain::prototype::PrototypeUowExt;
 use chrono::Utc;
 use garde::Validate;
 use uuid::Uuid;

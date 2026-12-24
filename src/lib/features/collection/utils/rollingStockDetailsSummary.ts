@@ -5,10 +5,8 @@ import type {
   RollingStockCategory,
   RollingStockDetails_Serialize
 } from '$lib/bindings';
-import {
-  getControlOptions,
-  getServiceLevelOptions
-} from '$lib/components/model-details/components/constants';
+import { getControlOptions } from '$lib/components/model-details/components/constants';
+import { getServiceLevelOptions } from '$lib/features/prototypes/utils/vehicle-options';
 import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
 import * as m from '$lib/paraglide/messages.js';
 

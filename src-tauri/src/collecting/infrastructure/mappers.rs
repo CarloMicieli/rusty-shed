@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_model::{
-    Control, CouplerTypeId, DccInterface, LengthOverBuffers, RollingStockCategory,
+    Control, CouplerTypeId, DccInterface, LengthOverBuffers,
 };
 use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::CollectionRailwayModel;
@@ -15,6 +15,7 @@ use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::length::Length;
 use crate::dcc_management::domain::DecoderId;
+use crate::prototypes::domain::classification::RollingStockCategory;
 use anyhow::anyhow;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;

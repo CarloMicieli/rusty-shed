@@ -1,16 +1,18 @@
-use crate::catalog::domain::livery::{Livery, LiveryUowExt};
-use crate::catalog::domain::prototype::{
-    Prototype, PrototypeId, PrototypeTexts, PrototypeUowExt, comparable, find_matching,
-    variant_code_of,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
-    ElectricMultipleUnitType, LengthOverBuffers, LiverySelection, PrototypeDescription,
-    PrototypeSelection, RailcarType, RollingStock, RollingStockCategory, RollingStockInput,
-    RollingStockOverrides, RollingStockType,
+    LengthOverBuffers, LiverySelection, PrototypeDescription, PrototypeSelection, RollingStock,
+    RollingStockInput, RollingStockOverrides,
 };
 use crate::core::domain::LocalizedText;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::classification::{
+    ElectricMultipleUnitType, RailcarType, RollingStockCategory, RollingStockType, parse_type,
+};
+use crate::prototypes::domain::livery::{Livery, LiveryUowExt};
+use crate::prototypes::domain::prototype::{
+    Prototype, PrototypeId, PrototypeTexts, PrototypeUowExt, comparable, find_matching, free_id,
+    variant_code_of,
+};
 
 /// Creates a rolling stock out of the input, linked to its prototype and livery.
 ///
@@ -73,18 +75,6 @@ pub(super) async fn load_prototype<U: PrototypeUowExt + Send>(
         .ok_or_else(|| DomainError::not_found("Prototype", id.to_string()))
 }
 
-pub(super) fn parse_type(
-    category: RollingStockCategory,
-    value: Option<&str>,
-) -> Result<Option<RollingStockType>, DomainError> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| RollingStockType::parse(category, value))
-        .transpose()
-        .map_err(DomainError::validation)
-}
-
 /// Drops a nickname that the prototype has already, in any language.
 pub(super) fn own_nickname(prototype: &Prototype, nickname: Option<String>) -> Option<String> {
     nickname.filter(|nickname| {
@@ -94,31 +84,6 @@ pub(super) fn own_nickname(prototype: &Prototype, nickname: Option<String>) -> O
             .values()
             .any(|name| comparable(name) == comparable(nickname))
     })
-}
-
-/// Gives a prototype an identifier that no other one of its company has.
-///
-/// Different names may have the same identifier, as `ALn 668.1` and `ALn 6681`.
-pub(super) fn free_id(prototype: &Prototype, others: &[Prototype]) -> PrototypeId {
-    let id = |variant: Option<&str>| {
-        Prototype::id_for(
-            &prototype.railway_company_id,
-            &prototype.series_code,
-            variant,
-        )
-    };
-    let variant = prototype.variant_code.as_deref();
-    let mut free = id(variant);
-    let mut attempt = 2;
-    while others.iter().any(|other| other.id == free) {
-        let suffix = match variant {
-            Some(variant) => format!("{variant} {attempt}"),
-            None => attempt.to_string(),
-        };
-        free = id(Some(&suffix));
-        attempt += 1;
-    }
-    free
 }
 
 async fn find_or_create_prototype<U: PrototypeUowExt + Send>(
@@ -237,11 +202,12 @@ fn validate_length(
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::livery::{LiveryId, MockLiveryRepository};
-    use crate::catalog::domain::prototype::MockPrototypeRepository;
-    use crate::catalog::domain::railway_model::{Control, LocomotiveType, ServiceLevel};
+    use crate::catalog::domain::railway_model::Control;
     use crate::core::domain::Language;
     use crate::core::domain::identifiers::Identifier;
+    use crate::prototypes::domain::classification::{LocomotiveType, ServiceLevel};
+    use crate::prototypes::domain::livery::{LiveryId, MockLiveryRepository};
+    use crate::prototypes::domain::prototype::MockPrototypeRepository;
     use pretty_assertions::assert_eq;
 
     fn e656() -> Prototype {
@@ -399,21 +365,6 @@ mod tests {
         let result =
             resolve_rolling_stock(&mut uow(found, MockLiveryRepository::new()), input).await;
         assert!(matches!(result, Err(DomainError::Validation { .. })));
-    }
-
-    #[test]
-    fn identifiers_do_not_clash() {
-        let known = Prototype {
-            id: PrototypeId::new_from_parts(&["fs e656"]),
-            ..e656()
-        };
-        let mut other = e656();
-        other.series_code = "E656".to_string();
-        assert_eq!(free_id(&other, &[]).as_ref(), "trn:prototype:fs-e656");
-        assert_eq!(
-            free_id(&other, &[known]).as_ref(),
-            "trn:prototype:fs-e656-2"
-        );
     }
 
     #[test]

@@ -6,7 +6,7 @@
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
-  } from '$lib/components/model-details/components/constants';
+  } from '../utils/vehicle-options';
   import * as m from '$lib/paraglide/messages.js';
   import { hasServiceLevel } from '../utils/prototypes';
 

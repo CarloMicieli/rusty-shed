@@ -1,4 +1,4 @@
-use crate::catalog::domain::railway_model::{Control, PowerMethod, RollingStockCategory};
+use crate::catalog::domain::railway_model::{Control, PowerMethod};
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::domain_error::DomainError;
 use crate::dcc_management::application::{
@@ -8,6 +8,7 @@ use crate::dcc_management::domain::{DccAddress, Decoder, DigitalRollingStock};
 use crate::dcc_management::infrastructure::entities::{
     DecoderRow, DigitalRollingStockRow, EnrichedRow, InstallableRow, SummaryRow,
 };
+use crate::prototypes::domain::classification::RollingStockCategory;
 
 impl TryFrom<DigitalRollingStockRow> for DigitalRollingStock {
     type Error = DomainError;

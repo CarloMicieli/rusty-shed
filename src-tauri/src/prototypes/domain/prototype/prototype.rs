@@ -1,9 +1,11 @@
-use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockType, ServiceLevel};
 use crate::core::domain::LocalizedText;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
+use crate::prototypes::domain::prototype::PrototypeId;
 use serde::{Deserialize, Serialize};
 
 /// A real vehicle: a class of a railway company, like the E.656, or a sub-series of it.
@@ -87,6 +89,31 @@ impl Prototype {
     }
 }
 
+/// Gives a prototype an identifier that no other one of its company has.
+///
+/// Different names may have the same identifier, as `ALn 668.1` and `ALn 6681`.
+pub fn free_id(prototype: &Prototype, others: &[Prototype]) -> PrototypeId {
+    let id = |variant: Option<&str>| {
+        Prototype::id_for(
+            &prototype.railway_company_id,
+            &prototype.series_code,
+            variant,
+        )
+    };
+    let variant = prototype.variant_code.as_deref();
+    let mut free = id(variant);
+    let mut attempt = 2;
+    while others.iter().any(|other| other.id == free) {
+        let suffix = match variant {
+            Some(variant) => format!("{variant} {attempt}"),
+            None => attempt.to_string(),
+        };
+        free = id(Some(&suffix));
+        attempt += 1;
+    }
+    free
+}
+
 /// A prototype to use in tests.
 #[cfg(test)]
 impl Prototype {
@@ -112,7 +139,7 @@ impl Prototype {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::LocomotiveType;
+    use crate::prototypes::domain::classification::LocomotiveType;
 
     #[test]
     fn identifier_comes_from_company_class_and_sub_series() {
@@ -148,5 +175,21 @@ mod tests {
         let prototype = prototype.validated().expect("valid");
         assert_eq!(prototype.series_code, "ALn 668");
         assert_eq!(prototype.variant_code, None);
+    }
+
+    #[test]
+    fn identifiers_do_not_clash() {
+        let e656 = Prototype::for_test("fs-e656", RollingStockCategory::Locomotive, "E.656");
+        let known = Prototype {
+            id: PrototypeId::new_from_parts(&["fs e656"]),
+            ..e656.clone()
+        };
+        let mut other = e656;
+        other.series_code = "E656".to_string();
+        assert_eq!(free_id(&other, &[]).as_ref(), "trn:prototype:fs-e656");
+        assert_eq!(
+            free_id(&other, &[known]).as_ref(),
+            "trn:prototype:fs-e656-2"
+        );
     }
 }

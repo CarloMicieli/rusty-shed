@@ -8,7 +8,7 @@
   import {
     getCategoryOptions,
     getSubcategoryOptions
-  } from '$lib/components/model-details/components/constants';
+  } from '$lib/features/prototypes/utils/vehicle-options';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import { prototypeLibrary } from '$lib/features/prototypes';

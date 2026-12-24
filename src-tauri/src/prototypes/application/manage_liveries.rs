@@ -1,8 +1,8 @@
-use crate::catalog::application::manage_prototypes::check_deletable;
-use crate::catalog::domain::livery::{Livery, LiveryId, LiveryUowExt, LiveryView};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::{Language, LocalizedText};
+use crate::prototypes::application::manage_prototypes::check_deletable;
+use crate::prototypes::domain::livery::{Livery, LiveryId, LiveryUowExt, LiveryView};
 
 /// Use case that lists every livery.
 pub struct GetLiveries;
@@ -103,9 +103,9 @@ fn check_names<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::livery::MockLiveryRepository;
     use crate::core::domain::identifiers::Identifier;
+    use crate::prototypes::application::testing::FakeUow;
+    use crate::prototypes::domain::livery::MockLiveryRepository;
 
     fn livery(name: &str) -> Livery {
         Livery::create(RailwayCompanyId::new_from_parts(&["fs"]), italian(name)).expect("valid")
@@ -126,7 +126,7 @@ mod tests {
             .returning(move |_| Ok(liveries.clone()));
         repository.expect_insert().returning(|_| Ok(()));
         repository.expect_update().returning(|_| Ok(()));
-        FakeUow::default().and_liveries(repository)
+        FakeUow::with_liveries(repository)
     }
 
     #[tokio::test]

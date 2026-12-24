@@ -7,15 +7,18 @@ use crate::catalog::domain::catalogue::{
     CatalogueCompany, CatalogueLookupError, CatalogueModel, CatalogueRollingStock, CatalogueText,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::{comparable, is_series_number};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, BodyShellType, Category, ChassisType, Control, Coupling, CouplingSocket,
-    DccInterface, DeliveryDate, ElectricMultipleUnitType, Epoch, FeatureFlag, FreightCarType,
-    LengthOverBuffers, LocomotiveType, PassengerCarType, PowerMethod, ProductCode, Radius,
-    RailcarType, RollingStockCategory, RollingStockDetails, ServiceLevel, TechnicalSpecifications,
+    DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, PowerMethod, ProductCode,
+    Radius, RollingStockDetails, TechnicalSpecifications,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::prototypes::domain::classification::{
+    ElectricMultipleUnitType, FreightCarType, LocomotiveType, PassengerCarType, RailcarType,
+    RollingStockCategory, ServiceLevel,
+};
+use crate::prototypes::domain::prototype::{comparable, is_series_number};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
 use serde::Deserialize;

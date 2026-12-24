@@ -1,7 +1,7 @@
 //! Finds the prototype that a free text describes, however it is spelled.
 
-use crate::catalog::domain::prototype::Prototype;
-use crate::catalog::domain::railway_model::RollingStockCategory;
+use crate::prototypes::domain::classification::RollingStockCategory;
+use crate::prototypes::domain::prototype::Prototype;
 
 /// Reduces a text to what matters to compare it: `ALn 668`, `Aln.668` and `aln-668` are the same.
 pub fn comparable(text: &str) -> String {

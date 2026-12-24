@@ -1,13 +1,13 @@
-use crate::catalog::application::{
-    CreatePrototype, DeletePrototype, GetPrototypes, PrototypeInput, UpdatePrototype,
-};
-use crate::catalog::domain::prototype::{
-    PrototypeId, PrototypeTexts, PrototypeUowExt, PrototypeView,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::domain::railway_model::{RollingStockCategory, ServiceLevel};
 use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
+use crate::prototypes::application::{
+    CreatePrototype, DeletePrototype, GetPrototypes, PrototypeInput, UpdatePrototype,
+};
+use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+use crate::prototypes::domain::prototype::{
+    PrototypeId, PrototypeTexts, PrototypeUowExt, PrototypeView,
+};
 use crate::state::AppState;
 use garde::Validate;
 use serde::Deserialize;
@@ -164,15 +164,11 @@ pub async fn delete_prototype(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{
-        PrototypeDescription, PrototypeSelection, RailwayModelId, RollingStockId,
-        RollingStockInput, RollingStockView,
-    };
+    use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId, RollingStockView};
+    use crate::catalog::interface::UpdateRollingStockPrototypeArgs;
     use crate::catalog::interface::command_handlers::{
-        add_rolling_stock_to_model_inner, get_railway_model_by_id_inner,
-        update_rolling_stock_prototype_inner,
+        get_railway_model_by_id_inner, update_rolling_stock_prototype_inner,
     };
-    use crate::catalog::interface::{AddRollingStockToModelArgs, UpdateRollingStockPrototypeArgs};
     use crate::core::domain::LocalizedText;
     use crate::core::infrastructure::unit_of_work::begin_write;
     use pretty_assertions::assert_eq;
@@ -413,78 +409,5 @@ mod tests {
         let coach = rolling_stock(&state).await;
         assert_eq!(coach.own_values.service_level, None);
         assert_eq!(coach.service_level, Some(ServiceLevel::First));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../fixtures/test_railway_model.sql")
-    )]
-    async fn a_livery_of_another_company_is_refused(pool: SqlitePool) {
-        for sql in [
-            "INSERT INTO railway_companies (id, name) VALUES ('trn:railway-company:db', 'DB')",
-            "INSERT INTO liveries (id, railway_company_id, code) VALUES ('trn:livery:db-red', 'trn:railway-company:db', 'red')",
-        ] {
-            sqlx::query(sql)
-                .execute(&pool)
-                .await
-                .expect("should insert");
-        }
-        let state = AppState::for_test(pool);
-        let mut args = update(rolling_stock(&state).await.id, LOCOMOTIVE);
-        args.livery_id = Some("trn:livery:db-red".try_into().expect("valid id"));
-
-        let result = update_rolling_stock_prototype_inner(&state, args).await;
-
-        assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../fixtures/test_railway_model.sql")
-    )]
-    async fn adding_a_described_rolling_stock_creates_what_is_missing(pool: SqlitePool) {
-        let state = AppState::for_test(pool);
-        let input: RollingStockInput = serde_json::from_value(serde_json::json!({
-            "prototype": {
-                "kind": "described",
-                "railwayCompanyId": "trn:railway-company:fs",
-                "category": "RAILCAR",
-                "seriesCode": "ALn 668",
-                "series": "1a serie",
-                "language": "it"
-            },
-            "livery": { "kind": "described", "name": "Verde lichene", "language": "it" },
-            "roadNumber": "ALn 668.1001"
-        }))
-        .expect("valid input");
-        assert!(matches!(
-            &input.prototype,
-            PrototypeSelection::Described(PrototypeDescription {
-                series: Some(_),
-                ..
-            })
-        ));
-
-        for _ in 0..2 {
-            add_rolling_stock_to_model_inner(
-                &state,
-                AddRollingStockToModelArgs {
-                    railway_model_id: model_id(),
-                    rolling_stock: input.clone(),
-                },
-            )
-            .await
-            .expect("should add");
-        }
-
-        let added = get_prototypes_inner(&state, Language::Italian)
-            .await
-            .expect("should list")
-            .into_iter()
-            .filter(|prototype| prototype.is_custom)
-            .collect::<Vec<_>>();
-        assert_eq!(added.len(), 1, "the second one is linked");
-        assert_eq!(added[0].series_label.as_deref(), Some("1a serie"));
-        assert_eq!(added[0].usage_count, 2);
     }
 }

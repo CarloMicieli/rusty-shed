@@ -1,14 +1,16 @@
-use crate::catalog::domain::livery::LiveryId;
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, LengthOverBuffers,
-    PowerMethod, ProductCode, RailwayModelId, RollingStockCategory, RollingStockId,
-    RollingStockType, ServiceLevel, TechnicalSpecifications, TotalLength,
+    PowerMethod, ProductCode, RailwayModelId, RollingStockId, TechnicalSpecifications, TotalLength,
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, metadata::Metadata};
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
+use crate::prototypes::domain::livery::LiveryId;
+use crate::prototypes::domain::prototype::PrototypeId;
 use serde::Serialize;
 
 /// A UI-focused view of a railway model used by the frontend.

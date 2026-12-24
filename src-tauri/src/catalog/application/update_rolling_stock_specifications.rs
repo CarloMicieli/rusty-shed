@@ -57,14 +57,14 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::prototype::Prototype;
-    use crate::catalog::domain::railway_model::RollingStockCategory;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
         RailwayModelId, RollingStock,
     };
     use crate::catalog::domain::scale::Scale;
+    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::prototype::Prototype;
 
     fn make_model_with_locomotive(model_id: RailwayModelId, rs_id: RollingStockId) -> RailwayModel {
         let manufacturer = ManufacturerId::try_from("trn:manufacturer:acme").unwrap();

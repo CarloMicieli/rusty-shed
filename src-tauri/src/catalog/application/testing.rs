@@ -1,9 +1,5 @@
-use crate::catalog::domain::livery::{LiveryRepository, LiveryUowExt, MockLiveryRepository};
 use crate::catalog::domain::manufacturer::{
     ManufacturerRepository, ManufacturerUowExt, MockManufacturerRepository,
-};
-use crate::catalog::domain::prototype::{
-    MockPrototypeRepository, PrototypeRepository, PrototypeUowExt,
 };
 use crate::catalog::domain::railway_company::{
     MockRailwayCompanyRepository, RailwayCompanyRepository, RailwayCompanyUowExt,
@@ -11,6 +7,10 @@ use crate::catalog::domain::railway_company::{
 use crate::catalog::domain::railway_model::{
     CouplerRepository, CouplerUowExt, MockCouplerRepository, MockRailwayModelRepository,
     RailwayModelRepository, RailwayModelUowExt,
+};
+use crate::prototypes::domain::livery::{LiveryRepository, LiveryUowExt, MockLiveryRepository};
+use crate::prototypes::domain::prototype::{
+    MockPrototypeRepository, PrototypeRepository, PrototypeUowExt,
 };
 use std::collections::VecDeque;
 

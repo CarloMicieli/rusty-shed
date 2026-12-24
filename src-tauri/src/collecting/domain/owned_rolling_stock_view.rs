@@ -1,7 +1,8 @@
 use crate::catalog::domain::railway_model::{
-    Control, CouplerTypeId, DccInterface, LengthOverBuffers, RollingStockCategory, RollingStockId,
+    Control, CouplerTypeId, DccInterface, LengthOverBuffers, RollingStockId,
 };
 use crate::collecting::domain::{DigitalSetup, OwnedRollingStockId};
+use crate::prototypes::domain::classification::RollingStockCategory;
 use serde::Serialize;
 
 /// A lightweight view of rolling stock that references catalog model data.

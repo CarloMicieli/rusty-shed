@@ -27,7 +27,8 @@
   } from '$lib/utils/enum-options';
   import { formatDeliveryDate, parseDeliveryDate, parseMillimeters } from '$lib/utils/user-input';
   import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
-  import { getControlOptions, getDccInterfaceOptions, type LabelledOption } from './constants';
+  import { getControlOptions, getDccInterfaceOptions } from './constants';
+  import type { LabelledOption } from '$lib/features/prototypes/utils/vehicle-options';
   import type { Field, FieldEdit } from './fields';
   import {
     largestMinimumRadius,

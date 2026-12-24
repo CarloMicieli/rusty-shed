@@ -1,11 +1,11 @@
-use crate::catalog::application::resolve_rolling_stock::{free_id, parse_type};
-use crate::catalog::domain::prototype::{
-    Prototype, PrototypeId, PrototypeTexts, PrototypeUowExt, PrototypeView, variant_code_of,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::domain::railway_model::{RollingStockCategory, ServiceLevel};
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel, parse_type};
+use crate::prototypes::domain::prototype::{
+    Prototype, PrototypeId, PrototypeTexts, PrototypeUowExt, PrototypeView, free_id,
+    variant_code_of,
+};
 
 /// The data of a prototype, to create or to replace one.
 #[derive(Debug, Clone)]
@@ -167,10 +167,10 @@ pub(super) fn check_deletable(is_custom: bool, usage_count: i64) -> Result<(), D
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::prototype::MockPrototypeRepository;
     use crate::core::domain::LocalizedText;
     use crate::core::domain::identifiers::Identifier;
+    use crate::prototypes::application::testing::FakeUow;
+    use crate::prototypes::domain::prototype::MockPrototypeRepository;
 
     fn input() -> PrototypeInput {
         PrototypeInput {
@@ -204,7 +204,7 @@ mod tests {
         let mut input = input();
         input.texts.series_label = LocalizedText::in_language(Language::Italian, "2a serie");
 
-        let mut uow = FakeUow::default().and_prototypes(repository);
+        let mut uow = FakeUow::with_prototypes(repository);
         let id = CreatePrototype::execute(&mut uow, input)
             .await
             .expect("valid");
@@ -233,7 +233,7 @@ mod tests {
         repository.expect_find_usage_count().returning(|_| Ok(1));
         repository.expect_update().times(0);
 
-        let mut uow = FakeUow::default().and_prototypes(repository);
+        let mut uow = FakeUow::with_prototypes(repository);
         let result = UpdatePrototype::execute(&mut uow, &id, input()).await;
 
         assert!(matches!(result, Err(DomainError::BusinessRule { .. })));

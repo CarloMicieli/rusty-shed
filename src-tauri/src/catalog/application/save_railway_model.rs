@@ -1,7 +1,5 @@
 use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
-use crate::catalog::domain::livery::LiveryUowExt;
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::prototype::PrototypeUowExt;
 use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode,
@@ -10,6 +8,8 @@ use crate::catalog::domain::railway_model::{
 };
 use crate::catalog::domain::scale::Scale;
 use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
+use crate::prototypes::domain::livery::LiveryUowExt;
+use crate::prototypes::domain::prototype::PrototypeUowExt;
 use chrono::Utc;
 use serde_json::json;
 
@@ -233,14 +233,14 @@ impl SaveRailwayModel {
 mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
-    use crate::catalog::domain::livery::MockLiveryRepository;
-    use crate::catalog::domain::prototype::{MockPrototypeRepository, Prototype};
     use crate::catalog::domain::railway_company::RailwayCompanyId;
     use crate::catalog::domain::railway_model::{
         MockRailwayModelRepository, PrototypeDescription, RailwayModelTranslations, RollingStock,
-        RollingStockCategory,
     };
     use crate::core::domain::identifiers::Identifier;
+    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::livery::MockLiveryRepository;
+    use crate::prototypes::domain::prototype::{MockPrototypeRepository, Prototype};
 
     fn base_input() -> SaveRailwayModelInput {
         SaveRailwayModelInput {

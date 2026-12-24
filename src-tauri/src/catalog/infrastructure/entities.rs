@@ -1,13 +1,13 @@
-use crate::catalog::domain::livery::LiveryId;
 use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerStatus};
-use crate::catalog::domain::prototype::PrototypeId;
 use crate::catalog::domain::railway_company::{RailwayCompanyId, RailwayStatus};
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, BodyShellType, Category, ChassisType, Control, DccInterface, DeliveryDate,
-    Epoch, PowerMethod, ProductCode, RailwayModelId, RollingStockCategory, RollingStockId,
-    ServiceLevel,
+    Epoch, PowerMethod, ProductCode, RailwayModelId, RollingStockId,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+use crate::prototypes::domain::livery::LiveryId;
+use crate::prototypes::domain::prototype::PrototypeId;
 use chrono::{NaiveDate, NaiveDateTime};
 
 /// Row mapping for the `manufacturers` table.

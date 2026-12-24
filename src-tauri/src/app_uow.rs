@@ -20,9 +20,7 @@ use crate::backup::domain::{ExportRepository, ExportUowExt};
 /// Tests inject a custom `AppUowFactory` via `AppState::new_with_factory`, providing
 /// whatever `AppUnitOfWork` implementation they need.
 use crate::budget::domain::{BudgetRepository, BudgetUowExt};
-use crate::catalog::domain::livery::{LiveryRepository, LiveryUowExt};
 use crate::catalog::domain::manufacturer::{ManufacturerRepository, ManufacturerUowExt};
-use crate::catalog::domain::prototype::{PrototypeRepository, PrototypeUowExt};
 use crate::catalog::domain::railway_company::{RailwayCompanyRepository, RailwayCompanyUowExt};
 use crate::catalog::domain::railway_model::coupler_repository::{CouplerRepository, CouplerUowExt};
 use crate::catalog::domain::railway_model::{RailwayModelRepository, RailwayModelUowExt};
@@ -36,6 +34,8 @@ use crate::depot::application::{DepotReader, DepotUowExt};
 use crate::maintenance::domain::{
     MaintenanceRepository, MaintenanceUowExt, SparePartsRepository, SparePartsUowExt,
 };
+use crate::prototypes::domain::livery::{LiveryRepository, LiveryUowExt};
+use crate::prototypes::domain::prototype::{PrototypeRepository, PrototypeUowExt};
 use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
 use crate::search::domain::{GlobalSearchRepository, GlobalSearchUowExt};
 use crate::sellers::domain::{SellersRepository, SellersUowExt};

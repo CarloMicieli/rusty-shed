@@ -34,15 +34,14 @@ impl GetDigitalRollingStocksUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{
-        DccInterface, PowerMethod, RailwayModelId, RollingStockCategory,
-    };
+    use crate::catalog::domain::railway_model::{DccInterface, PowerMethod, RailwayModelId};
     use crate::catalog::domain::scale::Scale;
     use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
     use crate::dcc_management::application::DigitalRollingStockView;
     use crate::dcc_management::domain::DigitalRollingStockId;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
     use crate::dcc_management::domain::{DccAddress, DecoderId};
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use uuid::Uuid;
 
     use crate::dcc_management::application::testing::FakeUow;

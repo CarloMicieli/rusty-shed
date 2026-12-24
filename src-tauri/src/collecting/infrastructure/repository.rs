@@ -1141,10 +1141,9 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::prototype::Prototype;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
-        Category, PowerMethod, ProductCode, RailwayModel, RollingStock, RollingStockCategory,
+        Category, PowerMethod, ProductCode, RailwayModel, RollingStock,
     };
     use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
     use crate::catalog::domain::scale::Scale;
@@ -1155,6 +1154,8 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::{Currency, MonetaryAmount};
     use crate::core::infrastructure::logging;
+    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::prototype::Prototype;
     use crate::sellers::domain::seller_id::SellerId;
 
     #[sqlx::test(migrations = "./migrations")]

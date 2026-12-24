@@ -1,12 +1,14 @@
-use crate::catalog::domain::prototype::{
-    Prototype, PrototypeId, PrototypeRepository, PrototypeTexts, PrototypeUowExt, PrototypeView,
-};
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::catalog::domain::railway_model::{RollingStockCategory, RollingStockType, ServiceLevel};
-use crate::catalog::infrastructure::reindex::reindex_models;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
+use crate::prototypes::domain::prototype::{
+    Prototype, PrototypeId, PrototypeRepository, PrototypeTexts, PrototypeUowExt, PrototypeView,
+};
+use crate::prototypes::infrastructure::reindex::reindex_models;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
 

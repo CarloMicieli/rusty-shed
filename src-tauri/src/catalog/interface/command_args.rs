@@ -16,18 +16,19 @@ use crate::{
         UpdateRollingStockDccInput, UpdateRollingStockIdentificationInput,
         UpdateRollingStockPrototypeInput, UpdateRollingStockSpecificationsInput,
     },
-    catalog::domain::livery::LiveryId,
-    catalog::domain::prototype::PrototypeId,
     catalog::domain::railway_model::{
         AvailabilityStatus, BodyShellType, Category, ChassisType, Control, CouplerTypeId,
         CouplingSocket, DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers,
         PowerMethod, Radius, RailwayModelId, RollingStockId, RollingStockInput,
-        RollingStockSpecPatch, ServiceLevel, TotalLength,
+        RollingStockSpecPatch, TotalLength,
     },
     catalog::domain::scale::Scale,
     collecting::domain::OwnedRollingStockId,
     core::domain::length::Length,
     core::domain::{Language, domain_error::DomainError},
+    prototypes::domain::classification::ServiceLevel,
+    prototypes::domain::livery::LiveryId,
+    prototypes::domain::prototype::PrototypeId,
 };
 
 /// Arguments for creating a new railway model (transport from IPC to application).

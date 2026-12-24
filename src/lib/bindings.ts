@@ -4137,7 +4137,7 @@ export type LengthOverBuffers_Serialize = {
 };
 
 /**
- *  Strongly-typed identifier for a livery in the catalog domain.
+ *  Strongly-typed identifier for a livery.
  *
  *  `LiveryId` wraps a string value and provides a distinct type instead of
  *  using plain strings everywhere. This improves type safety and makes intent
@@ -5140,7 +5140,7 @@ export type PrototypeDescription_Serialize = {
 };
 
 /**
- *  Strongly-typed identifier for a prototype in the catalog domain.
+ *  Strongly-typed identifier for a prototype.
  *
  *  `PrototypeId` wraps a string value and provides a distinct type instead of
  *  using plain strings everywhere. This improves type safety and makes intent

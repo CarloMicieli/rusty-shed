@@ -333,8 +333,8 @@ impl RailwayModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::prototype::Prototype;
-    use crate::catalog::domain::railway_model::RollingStockCategory;
+    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::prototype::Prototype;
     use pretty_assertions::assert_eq;
 
     fn make_test_model() -> RailwayModel {
