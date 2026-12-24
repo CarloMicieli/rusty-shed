@@ -3,7 +3,7 @@ use crate::collecting::domain::CollectionStats;
 use crate::collecting::domain::CollectionView;
 use crate::collecting::domain::{
     BoxCondition, Collection, CollectionEvent, CollectionId, CollectionItem, ModelCondition,
-    OwnedRollingStock, OwnedRollingStockId, PurchaseCondition, PurchaseInfoId,
+    OwnedRollingStock, OwnedRollingStockId, PurchaseCondition, PurchaseDates, PurchaseInfoId,
 };
 use crate::collecting::domain::{CollectionItemId, CollectionSummary};
 use crate::collecting::domain::{
@@ -701,6 +701,24 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             .await?;
 
         Ok(())
+    }
+
+    async fn find_purchase_dates(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Option<PurchaseDates>, DomainError> {
+        let dates = sqlx::query_as::<_, (NaiveDate, Option<NaiveDate>)>(
+            "SELECT purchase_date, sale_date FROM purchase_infos WHERE collection_item_id = ?1",
+        )
+        .bind(collection_item_id)
+        .fetch_optional(&mut *self.executor)
+        .await
+        .with_domain_context("Error reading the purchase dates")?;
+
+        Ok(dates.map(|(purchase_date, sale_date)| PurchaseDates {
+            purchase_date,
+            sale_date,
+        }))
     }
 
     async fn sell_item(

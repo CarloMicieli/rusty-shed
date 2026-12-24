@@ -151,6 +151,13 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
         self.inner.update_item(input).await
     }
 
+    async fn find_purchase_dates(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Option<crate::collecting::domain::PurchaseDates>, DomainError> {
+        self.inner.find_purchase_dates(collection_item_id).await
+    }
+
     async fn sell_item(
         &mut self,
         collection_item_id: &crate::collecting::domain::CollectionItemId,

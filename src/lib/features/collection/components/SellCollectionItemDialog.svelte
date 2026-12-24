@@ -10,13 +10,23 @@
     open: boolean;
     itemId: string;
     defaultCurrency?: string;
+    /** When the item was bought: it can't be sold before that day */
+    purchaseDate?: string | null;
     /** Who the item can be sold to */
     buyers?: SellerView[];
     onClose: () => void;
     onSold?: () => Promise<void>;
   }
 
-  let { open, itemId, defaultCurrency = 'EUR', buyers = [], onClose, onSold }: Props = $props();
+  let {
+    open,
+    itemId,
+    defaultCurrency = 'EUR',
+    purchaseDate = null,
+    buyers = [],
+    onClose,
+    onSold
+  }: Props = $props();
 
   let saleDate = $state<string | null>(new Date().toISOString().split('T')[0]);
   let amountCents = $state<number | null>(null);
@@ -24,6 +34,14 @@
   let buyerId = $state('');
   let isSubmitting = $state(false);
   let errorMessage = $state<string | null>(null);
+
+  const dateError = $derived(
+    saleDate && purchaseDate && saleDate < purchaseDate
+      ? m.collection_item_sell_error_before_purchase({
+          date: regionalManager.formatDate(purchaseDate)
+        })
+      : null
+  );
 
   $effect(() => {
     if (!open) {
@@ -54,6 +72,9 @@
       errorMessage = m.collection_item_sell_error_date_required();
       return;
     }
+
+    // The message is already next to the date
+    if (dateError) return;
 
     if (amountCents === null) {
       errorMessage = m.collection_item_sell_error_amount_required();
@@ -104,6 +125,9 @@
             {m.collection_item_sale_date()}
           </p>
           <DatePickerInput bind:value={saleDate} placeholder="—" />
+          {#if dateError}
+            <p class="text-xs text-destructive" role="alert">{dateError}</p>
+          {/if}
         </div>
 
         <div class="space-y-1">

@@ -44,7 +44,7 @@ pub use owned_rolling_stock_id::OwnedRollingStockId;
 pub use owned_rolling_stock_view::OwnedRollingStockView;
 pub use purchase_condition::PurchaseCondition;
 pub use purchase_info::PurchaseInfo;
-pub use purchase_info::{PreOrderInfo, PurchasedInfo, SoldInfo};
+pub use purchase_info::{PreOrderInfo, PurchaseDates, PurchasedInfo, SoldInfo};
 pub use purchase_info_id::PurchaseInfoId;
 pub use remove_collection_item_input::RemoveCollectionItemInput;
 pub use repository::CollectionRepository;

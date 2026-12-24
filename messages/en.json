@@ -1089,6 +1089,8 @@
   "collection_item_sell_dialog_submit": "Confirm Sale",
   "collection_item_sell_dialog_cancel": "Cancel",
   "collection_item_sell_error_date_required": "Sale date is required",
+  "collection_item_sell_error_before_purchase": "The sale date can't be before the purchase date ({date})",
+  "collection_item_purchase_after_sale": "The purchase date can't be after the sale date ({date})",
   "collection_item_sell_error_amount_required": "Sale price is required",
   "collection_item_sell_error_generic": "Failed to record sale. Please try again.",
   "collection_item_not_recorded": "Not recorded",

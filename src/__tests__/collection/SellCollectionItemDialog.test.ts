@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 
 const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn() }));
 
@@ -8,7 +9,7 @@ vi.mock('$lib/bindings', () => ({ commands }));
 import SellCollectionItemDialog from '$lib/features/collection/components/SellCollectionItemDialog.svelte';
 
 /** Opens the dialog as the app does: mounted closed, then opened */
-async function renderDialog() {
+async function renderDialog(props: { purchaseDate?: string | null } = {}) {
   const onClose = vi.fn();
   const onSold = vi.fn(() => Promise.resolve());
   const { rerender } = render(SellCollectionItemDialog, {
@@ -18,7 +19,8 @@ async function renderDialog() {
       defaultCurrency: 'CHF',
       buyers: [{ id: 'buyer-1', name: 'Model shop' }] as never,
       onClose,
-      onSold
+      onSold,
+      ...props
     }
   });
   await rerender({ open: true });
@@ -98,5 +100,37 @@ describe('SellCollectionItemDialog', () => {
     expect(submit()).toBeEnabled();
     expect(onClose).not.toHaveBeenCalled();
     expect(onSold).not.toHaveBeenCalled();
+  });
+
+  it('should refuse a date before the purchase until it is corrected', async () => {
+    await renderDialog({ purchaseDate: '2026-03-16' });
+    await enterPrice('55');
+
+    await fireEvent.click(submit());
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The sale date can't be before the purchase date"
+    );
+    expect(commands.sellCollectionItem).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: /15/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /March 16/ }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    await fireEvent.click(submit());
+    await waitFor(() =>
+      expect(commands.sellCollectionItem).toHaveBeenCalledWith(
+        expect.objectContaining({ saleDate: '2026-03-16' })
+      )
+    );
+  });
+
+  it.each(['2026-03-15', null])('should accept a sale today when bought on %s', async (date) => {
+    await renderDialog({ purchaseDate: date });
+    await enterPrice('55');
+
+    await fireEvent.click(submit());
+
+    await waitFor(() => expect(commands.sellCollectionItem).toHaveBeenCalledOnce());
   });
 });
