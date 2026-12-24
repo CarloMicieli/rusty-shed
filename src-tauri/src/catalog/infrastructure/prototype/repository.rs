@@ -373,7 +373,9 @@ impl PrototypeUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::LocalizedText;
     use crate::core::infrastructure::db::Database;
+    use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
     async fn every_seeded_prototype_can_be_read(pool: sqlx::SqlitePool) {
@@ -390,5 +392,52 @@ mod tests {
             .await
             .expect("count");
         assert_eq!(views.len() as i64, count);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_seeded_prototype_has_its_data_and_texts(pool: sqlx::SqlitePool) {
+        Database::run_initial_seed(&pool).await.expect("seed");
+        let mut conn = pool.acquire().await.expect("connection");
+        let id = PrototypeId::try_from("trn:prototype:fs-e646-1").expect("valid id");
+
+        let prototype = SqlitePrototypeRepository::new(&mut conn)
+            .find_by_id(&id)
+            .await
+            .expect("should run query without errors");
+
+        let text = |value: &str| Some(value.to_string());
+        assert_eq!(
+            prototype,
+            Some(Prototype {
+                id,
+                railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs")
+                    .expect("valid id"),
+                category: RollingStockCategory::Locomotive,
+                series_code: "E.646".to_string(),
+                variant_code: text("1"),
+                rolling_stock_type: Some(
+                    RollingStockType::parse(
+                        RollingStockCategory::Locomotive,
+                        "ELECTRIC_LOCOMOTIVE"
+                    )
+                    .expect("known type")
+                ),
+                service_level: None,
+                elements_count: None,
+                is_permanently_coupled: None,
+                is_motorized: true,
+                default_is_dummy: false,
+                is_custom: false,
+                texts: PrototypeTexts {
+                    series_label: LocalizedText {
+                        en: text("First series"),
+                        it: text("Prima serie"),
+                        de: text("1. Bauserie"),
+                        fr: text("Première série"),
+                    },
+                    ..PrototypeTexts::default()
+                },
+            })
+        );
     }
 }

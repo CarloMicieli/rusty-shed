@@ -382,3 +382,494 @@ impl PublicationsUowExt for SqliteUnitOfWork {
         Box::new(SqlitePublicationRepository::new(&mut self.tx))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::publications::domain::PublicationLanguage;
+    use pretty_assertions::assert_eq;
+    use sqlx::SqlitePool;
+
+    const BOOK: &str = "trn:publication:freight-cars";
+    const PLAIN_BOOK: &str = "trn:publication:le-locomotive";
+    const ISSUE: &str = "trn:publication:railway-modeller-issue-125a";
+    const SERIES: &str = "trn:magazine-series:railway-modeller";
+
+    fn id(value: &str) -> PublicationId {
+        PublicationId::try_from(value).expect("valid id")
+    }
+
+    fn series_id(value: &str) -> MagazineSeriesId {
+        MagazineSeriesId::try_from(value).expect("valid id")
+    }
+
+    fn railway_modeller() -> MagazineSeries {
+        MagazineSeries {
+            id: series_id(SERIES),
+            name: "Railway Modeller".to_string(),
+        }
+    }
+
+    fn book(value: &str, isbn: Option<&str>) -> Publication {
+        Publication {
+            id: id(value),
+            language: PublicationLanguage::parse("de").expect("valid language"),
+            pages: Some(120),
+            details: PublicationDetails::Book(Book {
+                title: "Güterwagen".to_string(),
+                authors: vec!["Zoe Smith".to_string(), "Hans Müller".to_string()],
+                publisher: "Bahn Verlag".to_string(),
+                isbn: isbn.map(|isbn| Isbn::parse(isbn).expect("valid ISBN")),
+                edition: Some("Third".to_string()),
+            }),
+        }
+    }
+
+    fn issue(value: &str, number: &str, period: PublicationPeriod) -> Publication {
+        Publication {
+            id: id(value),
+            language: PublicationLanguage::parse("en").expect("valid language"),
+            pages: None,
+            details: PublicationDetails::Magazine(MagazineIssue {
+                series: railway_modeller(),
+                number: number.to_string(),
+                period,
+            }),
+        }
+    }
+
+    async fn count(conn: &mut SqliteConnection, table: &str) -> i64 {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+            .fetch_one(conn)
+            .await
+            .expect("should count")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_book_by_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        let view = repository
+            .find_by_id(&id(BOOK))
+            .await
+            .expect("should run query without errors");
+
+        assert_eq!(
+            view,
+            Some(PublicationView {
+                publication: Publication {
+                    id: id(BOOK),
+                    language: PublicationLanguage::parse("en").expect("valid language"),
+                    pages: Some(320),
+                    details: PublicationDetails::Book(Book {
+                        title: "Freight Cars".to_string(),
+                        authors: vec!["Zoe Smith".to_string(), "Adam Brown".to_string()],
+                        publisher: "Rail Press".to_string(),
+                        isbn: Some(Isbn::parse("9780306406157").expect("valid ISBN")),
+                        edition: Some("Second".to_string()),
+                    }),
+                },
+                ownership: Some(Ownership {
+                    status: PublicationStatus::Owned,
+                    acquired_at: NaiveDate::from_ymd_opt(2025, 1, 10),
+                    notes: Some("Signed copy".to_string()),
+                }),
+            })
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_magazine_issue_by_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        let view = repository
+            .find_by_id(&id(ISSUE))
+            .await
+            .expect("should run query without errors")
+            .expect("should find the issue");
+
+        assert_eq!(
+            view.publication.details,
+            PublicationDetails::Magazine(MagazineIssue {
+                series: railway_modeller(),
+                number: "125A".to_string(),
+                period: PublicationPeriod::MonthRange {
+                    year: 2024,
+                    start: 7,
+                    end: 8,
+                },
+            })
+        );
+        assert_eq!(
+            view.ownership,
+            Some(Ownership {
+                status: PublicationStatus::Wanted,
+                acquired_at: None,
+                notes: None,
+            })
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_all_publications_with_their_own_authors(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        let views = repository
+            .find_all()
+            .await
+            .expect("should run query without errors");
+
+        let found: Vec<(&str, Vec<&str>, bool)> = views
+            .iter()
+            .map(|view| {
+                let authors = match &view.publication.details {
+                    PublicationDetails::Book(book) => {
+                        book.authors.iter().map(String::as_str).collect()
+                    }
+                    PublicationDetails::Magazine(_) => Vec::new(),
+                };
+                (
+                    view.publication.id.as_ref(),
+                    authors,
+                    view.ownership.is_some(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (BOOK, vec!["Zoe Smith", "Adam Brown"], true),
+                (PLAIN_BOOK, vec!["Mario Rossi"], false),
+                (ISSUE, vec![], true),
+            ]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_find_nothing_in_empty_tables(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        assert_eq!(repository.find_all().await.expect("all"), []);
+        assert_eq!(repository.find_by_id(&id(BOOK)).await.expect("by id"), None);
+        assert_eq!(repository.find_all_series().await.expect("series"), []);
+        assert_eq!(
+            repository
+                .find_series_by_id(&series_id(SERIES))
+                .await
+                .expect("series by id"),
+            None
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_report_a_publication_without_details(pool: SqlitePool) {
+        sqlx::query("INSERT INTO publications (id, type, language) VALUES (?1, 'BOOK', 'en')")
+            .bind(BOOK)
+            .execute(&pool)
+            .await
+            .expect("should insert");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        let result = repository.find_by_id(&id(BOOK)).await;
+
+        assert!(matches!(result, Err(DomainError::Infrastructure { .. })));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_id_by_isbn(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        for (isbn, expected) in [
+            ("0-306-40615-2", Some(id(BOOK))),
+            ("978-3-16-148410-0", None),
+        ] {
+            let isbn = Isbn::parse(isbn).expect("valid ISBN");
+            let found = repository.find_id_by_isbn(&isbn).await.expect("query");
+            assert_eq!(found, expected, "{isbn}");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_id_by_issue(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        for (series, number, year, expected) in [
+            (SERIES, "125A", 2024, Some(id(ISSUE))),
+            (SERIES, "125a", 2024, Some(id(ISSUE))),
+            (SERIES, "125A", 2023, None),
+            (SERIES, "126", 2024, None),
+            ("trn:magazine-series:tutto-treno", "125A", 2024, None),
+        ] {
+            let found = repository
+                .find_id_by_issue(&series_id(series), number, year)
+                .await
+                .expect("query");
+            assert_eq!(found, expected, "{series} {number} {year}");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_insert_publications_of_every_type(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let month = PublicationPeriod::Month {
+            year: 2024,
+            month: 2,
+        };
+        let quarter = PublicationPeriod::Quarter {
+            year: 2024,
+            quarter: 3,
+        };
+
+        for publication in [
+            book("trn:publication:new-book", Some("9783161484100")),
+            issue("trn:publication:month", "126", month),
+            issue("trn:publication:quarter", "127", quarter),
+            // The number of an issue of another year
+            issue(
+                "trn:publication:year",
+                "125A",
+                PublicationPeriod::Year { year: 2025 },
+            ),
+        ] {
+            repository.insert(&publication).await.expect("insert");
+
+            let found = repository.find_by_id(&publication.id).await.expect("find");
+            assert_eq!(
+                found,
+                Some(PublicationView {
+                    publication,
+                    ownership: None,
+                })
+            );
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_refuse_duplicates_and_unknown_series(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let period = PublicationPeriod::Year { year: 2024 };
+        let mut unknown_series = issue("trn:publication:unknown-series", "1", period);
+        if let PublicationDetails::Magazine(issue) = &mut unknown_series.details {
+            issue.series.id = series_id("trn:magazine-series:unknown");
+        }
+
+        for publication in [
+            book(BOOK, None),
+            book("trn:publication:same-isbn", Some("9780306406157")),
+            issue("trn:publication:same-issue", "125a", period),
+            unknown_series,
+        ] {
+            let result = repository.insert(&publication).await;
+            assert!(result.is_err(), "{}", publication.id);
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_update_metadata_and_keep_the_ownership(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let period = PublicationPeriod::Month {
+            year: 2025,
+            month: 12,
+        };
+
+        for publication in [book(BOOK, None), issue(ISSUE, "130", period)] {
+            let before = repository
+                .find_by_id(&publication.id)
+                .await
+                .expect("find")
+                .expect("should exist");
+            repository.update(&publication).await.expect("update");
+
+            let found = repository.find_by_id(&publication.id).await.expect("find");
+            assert_eq!(
+                found,
+                Some(PublicationView {
+                    publication,
+                    ownership: before.ownership,
+                })
+            );
+        }
+        let versions: Vec<i64> = sqlx::query_scalar("SELECT version FROM publications ORDER BY id")
+            .fetch_all(&mut *conn)
+            .await
+            .expect("versions");
+        assert_eq!(versions, [1, 0, 1]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_not_update_a_missing_publication_or_its_type(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        for value in ["trn:publication:missing", ISSUE] {
+            let result = repository.update(&book(value, None)).await;
+            assert!(
+                matches!(result, Err(DomainError::NotFound { .. })),
+                "{value}"
+            );
+        }
+        assert_eq!(count(&mut conn, "books").await, 2);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_delete_publications_with_everything_about_them(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        assert!(repository.delete(&id(BOOK)).await.expect("delete book"));
+        assert!(repository.delete(&id(ISSUE)).await.expect("delete issue"));
+        assert!(!repository.delete(&id(BOOK)).await.expect("delete again"));
+
+        assert_eq!(repository.find_by_id(&id(BOOK)).await.expect("find"), None);
+        for (table, expected) in [
+            ("publications", 1),
+            ("books", 1),
+            ("book_authors", 1),
+            ("magazine_issues", 0),
+            ("user_publications", 0),
+            ("magazine_series", 3),
+        ] {
+            assert_eq!(count(&mut conn, table).await, expected, "{table}");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_set_replace_and_remove_the_ownership(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let wanted = Ownership {
+            status: PublicationStatus::Wanted,
+            acquired_at: None,
+            notes: Some("Any edition".to_string()),
+        };
+        let owned = Ownership {
+            status: PublicationStatus::Owned,
+            acquired_at: NaiveDate::from_ymd_opt(2026, 2, 3),
+            notes: None,
+        };
+
+        for ownership in [Some(wanted), Some(owned), None] {
+            repository
+                .set_ownership(&id(PLAIN_BOOK), ownership.as_ref())
+                .await
+                .expect("set ownership");
+            let view = repository
+                .find_by_id(&id(PLAIN_BOOK))
+                .await
+                .expect("find")
+                .expect("should exist");
+            assert_eq!(view.ownership, ownership);
+        }
+
+        let missing = id("trn:publication:missing");
+        let ownership = Ownership {
+            status: PublicationStatus::Wanted,
+            acquired_at: None,
+            notes: None,
+        };
+        let result = repository.set_ownership(&missing, Some(&ownership)).await;
+        assert!(result.is_err());
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_find_series(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        let all = repository.find_all_series().await.expect("all series");
+        let names: Vec<&str> = all.iter().map(|series| series.name.as_str()).collect();
+        assert_eq!(names, ["No Issues", "Railway Modeller", "Tutto Treno"]);
+
+        let by_id = repository.find_series_by_id(&series_id(SERIES)).await;
+        assert_eq!(by_id.expect("by id"), Some(railway_modeller()));
+        let by_name = repository.find_series_by_name("RAILWAY modeller").await;
+        assert_eq!(by_name.expect("by name"), Some(railway_modeller()));
+        let missing = repository.find_series_by_name("Railway").await;
+        assert_eq!(missing.expect("by name"), None);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_insert_and_rename_series(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let mut series = MagazineSeries {
+            id: series_id("trn:magazine-series:new"),
+            name: "New".to_string(),
+        };
+
+        repository.insert_series(&series).await.expect("insert");
+        series.name = "Renamed".to_string();
+        repository.rename_series(&series).await.expect("rename");
+        let found = repository.find_series_by_id(&series.id).await;
+        assert_eq!(found.expect("find"), Some(series.clone()));
+
+        // Names are unique, ignoring case
+        series.name = "tutto treno".to_string();
+        assert!(repository.rename_series(&series).await.is_err());
+        series.id = series_id("trn:magazine-series:other");
+        assert!(repository.insert_series(&series).await.is_err());
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_delete_only_the_series_without_issues(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+
+        repository.delete_empty_series().await.expect("delete");
+
+        let left = repository.find_all_series().await.expect("all series");
+        assert_eq!(left, [railway_modeller()]);
+    }
+}
