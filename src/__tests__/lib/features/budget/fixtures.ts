@@ -82,6 +82,7 @@ export function makeBootstrap(
         sparePartsAmount: spareParts[index] ?? 0,
         currency: 'EUR'
       })),
+      yearlySpending: [],
       monthlyGoal: null,
       quarterlyActivity: []
     },

@@ -18,7 +18,7 @@ pub use budget_events::BudgetEvent;
 pub use budget_mode::BudgetMode;
 pub use dashboard::{
     BudgetDashboardSummary, BudgetQuarter, MonthlySpendingPoint, QuarterlyActivityPoint,
-    SpendingLevel,
+    SpendingLevel, YearlySpendingPoint,
 };
 pub use extra_budget_entry::ExtraBudgetEntry;
 pub use extra_budget_id::ExtraBudgetId;

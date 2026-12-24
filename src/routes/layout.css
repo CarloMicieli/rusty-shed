@@ -13,10 +13,7 @@
   --page-content-max-width: 88rem;
   --shell-radius: 1.75rem;
 
-  /* Chart colors (optional, for layerchart) */
-  --chart-1: hsl(30 50% 50%);
-  --chart-2: hsl(25 45% 45%);
-  --chart-3: hsl(20 40% 40%);
+  /* More chart colors: the first three depend on the theme */
   --chart-4: hsl(35 55% 55%);
   --chart-5: hsl(30 35% 35%);
 }

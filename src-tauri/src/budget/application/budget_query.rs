@@ -3,13 +3,16 @@ use crate::budget::domain::BudgetUowExt;
 use crate::budget::domain::Spending;
 use crate::budget::domain::dashboard::{
     BudgetDashboardSummary, BudgetQuarter, MonthlySpendingPoint, QuarterlyActivityPoint,
-    SpendingLevel,
+    SpendingLevel, YearlySpendingPoint,
 };
 use crate::budget::domain::monthly_budget_record::{MonthStatus, MonthlyBudgetRecord};
 use crate::core::domain::calendar::Year;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
 use chrono::{DateTime, Datelike, Utc};
+
+/// How many years before the current one the yearly spending covers.
+const PREVIOUS_YEARS: i32 = 5;
 
 /// Aggregate result for the Finance page bootstrap request.
 #[derive(Debug, Clone)]
@@ -57,6 +60,7 @@ where
 /// This function aggregates:
 /// - Current month remaining budget (donut chart)
 /// - 12-month spending data (bar chart)
+/// - Spending of the previous five years (stacked bar chart)
 /// - 5-year quarterly activity (heatmap)
 ///
 /// # Arguments
@@ -326,6 +330,37 @@ fn build_monthly_spending_points(
         .collect()
 }
 
+/// The spending of the five years before the current one, oldest first. Years without
+/// purchases are included, with nothing spent.
+fn build_yearly_spending_points(
+    currency: Currency,
+    current_year: i32,
+    all_spending: &[(i32, i32, Spending)],
+) -> Vec<YearlySpendingPoint> {
+    (current_year - PREVIOUS_YEARS..current_year)
+        .map(|year| {
+            let spending = all_spending
+                .iter()
+                .filter(|(spending_year, _, _)| *spending_year == year)
+                .fold(Spending::default(), |sum, (_, _, month)| {
+                    Spending::new(
+                        sum.models + month.models,
+                        sum.accessories + month.accessories,
+                        sum.decoders + month.decoders,
+                    )
+                });
+
+            YearlySpendingPoint {
+                year,
+                amount: spending.total(),
+                accessories_amount: spending.accessories,
+                decoders_amount: spending.decoders,
+                currency,
+            }
+        })
+        .collect()
+}
+
 fn build_quarterly_activity_points(
     start_year: i32,
     current_year: i32,
@@ -387,11 +422,15 @@ where
     let current_month = now.month() as u8;
     let (currency, currency_code) = resolve_dashboard_currency(config, user_currency);
 
-    let start_year = current_year - 4;
+    let activity_start_year = current_year - 4;
     let all_spending = {
         let mut repo = unit_of_work.budget_repo();
-        repo.get_multi_year_monthly_spending(start_year, current_year, currency_code)
-            .await?
+        repo.get_multi_year_monthly_spending(
+            current_year - PREVIOUS_YEARS,
+            current_year,
+            currency_code,
+        )
+        .await?
     };
 
     let owned_current_year_records = if current_year_records.is_none() {
@@ -443,9 +482,10 @@ where
             &all_spending,
             current_year_records,
         ),
+        yearly_spending: build_yearly_spending_points(currency, current_year, &all_spending),
         monthly_goal,
         quarterly_activity: build_quarterly_activity_points(
-            start_year,
+            activity_start_year,
             current_year,
             &all_spending,
         ),
@@ -679,6 +719,33 @@ mod tests {
 
         let quarters = build_quarterly_activity_points(2026, 2026, &spending);
         assert_eq!(quarters[0].amount, 200);
+    }
+
+    #[test]
+    fn yearly_spending_covers_the_five_years_before_the_current_one() {
+        let spending = [
+            (2020, 12, Spending::new(999, 0, 0)),
+            (2021, 1, Spending::new(100, 0, 0)),
+            (2024, 2, Spending::new(200, 30, 5)),
+            (2024, 11, Spending::new(50, 10, 15)),
+            (2026, 1, Spending::new(999, 0, 0)),
+        ];
+
+        let points: Vec<_> = build_yearly_spending_points(Currency::EUR, 2026, &spending)
+            .into_iter()
+            .map(|p| (p.year, p.amount, p.accessories_amount, p.decoders_amount))
+            .collect();
+
+        assert_eq!(
+            points,
+            [
+                (2021, 100, 0, 0),
+                (2022, 0, 0, 0),
+                (2023, 0, 0, 0),
+                (2024, 310, 40, 20),
+                (2025, 0, 0, 0),
+            ]
+        );
     }
 
     #[tokio::test]
@@ -965,7 +1032,7 @@ mod tests {
             let mut mock_repo = MockBudgetRepository::new();
             mock_repo
                 .expect_get_multi_year_monthly_spending()
-                .with(eq(2022), eq(2026), eq("USD"))
+                .with(eq(2021), eq(2026), eq("USD"))
                 .times(1)
                 .returning(|_, _, _| Ok(vec![]));
 

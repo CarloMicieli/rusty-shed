@@ -1508,6 +1508,7 @@
   "home_glance": "At a glance",
   "home_models": "Models",
   "home_collection_value": "Collection value",
+  "home_yearly_spending": "Spending by year",
   "home_budget_left": "Budget left",
   "home_budget_of": "of {amount}",
   "home_service_due": "Service was due on {date}",

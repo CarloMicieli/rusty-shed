@@ -210,6 +210,12 @@
   --border: hsl(240 5.9% 20%);
   --input: hsl(240 5.9% 20%);
   --ring: hsl(30 50% 50%);
+
+  /* Chart categories, checked against --card for contrast and color blindness */
+  --chart-1: #c47a35;
+  --chart-2: #3987e5;
+  --chart-3: #199e70;
+
   --surface-elevated: var(--color-surface-700);
   --surface-hover: var(--color-surface-600);
   --border-subtle: var(--color-surface-600);

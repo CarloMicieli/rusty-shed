@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/svelte';
+import type { YearlySpendingPoint } from '$lib/bindings';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+
+import YearlySpendingChart from '$lib/features/dashboard/components/YearlySpendingChart.svelte';
+
+const point = (year: number, amount = 0, accessories = 0, decoders = 0): YearlySpendingPoint => ({
+  year,
+  amount,
+  accessoriesAmount: accessories,
+  decodersAmount: decoders,
+  currency: 'EUR'
+});
+
+const spending = [
+  point(2021, 40_000, 10_000, 5_000),
+  point(2022),
+  point(2023, 20_000, 20_000),
+  point(2024, 10_000),
+  point(2025, 30_000, 0, 10_000)
+];
+
+describe('YearlySpendingChart', () => {
+  it('draws a bar for each year, as high as its total', () => {
+    const { container } = render(YearlySpendingChart, { spending, currency: 'EUR' });
+    const bars = [...container.querySelectorAll<HTMLElement>('[data-year]')];
+    expect(bars.map((bar) => [bar.dataset.year, bar.style.height])).toEqual([
+      ['2021', '100%'],
+      ['2022', '0%'],
+      ['2023', '50%'],
+      ['2024', '25%'],
+      ['2025', '75%']
+    ]);
+  });
+
+  it('splits the bars by category, in the same color every year', () => {
+    render(YearlySpendingChart, { spending, currency: 'EUR' });
+    const models = screen.getByTitle('2021, Models: €250.00');
+    const accessories = screen.getByTitle('2021, Accessories: €100.00');
+    const decoders = screen.getByTitle('2021, Decoders: €50.00');
+    expect([models, accessories, decoders].map((part) => part.style.flexGrow)).toEqual([
+      '25000',
+      '10000',
+      '5000'
+    ]);
+    expect(new Set([models, accessories, decoders].map((part) => part.className)).size).toBe(3);
+
+    expect(screen.getByTitle('2025, Models: €200.00').className).toBe(models.className);
+    expect(screen.getByTitle('2023, Accessories: €200.00').className).toBe(accessories.className);
+    expect(screen.getByTitle('2025, Decoders: €100.00').className).toBe(decoders.className);
+    expect(screen.queryByTitle(/^2023, Models/)).not.toBeInTheDocument();
+  });
+
+  it('has a legend and a table with the same amounts', () => {
+    render(YearlySpendingChart, { spending, currency: 'EUR' });
+    const legend = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(legend.map((item) => item.textContent?.trim())).toEqual([
+      'Models',
+      'Accessories',
+      'Decoders'
+    ]);
+    expect(
+      screen.getByRole('row', { name: '2021 €250.00 €100.00 €50.00 €400.00' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows nothing when nothing was spent', () => {
+    render(YearlySpendingChart, { spending: [point(2024), point(2025)], currency: 'EUR' });
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+});

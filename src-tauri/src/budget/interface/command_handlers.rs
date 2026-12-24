@@ -12,7 +12,7 @@ use crate::budget::interface::command_args::{
     CategorySpending, ExtraBudgetDto, GetBudgetBootstrapArgs, GetExtraBudgetsArgs,
     GetMonthlyBudgetRecordsArgs, GetQuarterlySummariesArgs, MonetaryAmountDto,
     MonthlyBudgetRecordDto, MonthlySpendingPoint, QuarterlyActivityPoint, QuarterlySummary,
-    RemoveExtraBudgetArgs, SetBudgetConfigArgs,
+    RemoveExtraBudgetArgs, SetBudgetConfigArgs, YearlySpendingPoint,
 };
 use crate::core::domain::Currency;
 use crate::core::domain::calendar::{Month, Year};
@@ -88,6 +88,17 @@ fn map_budget_dashboard_summary_dto(
                 accessories_amount: point.accessories_amount,
                 decoders_amount: point.decoders_amount,
                 spare_parts_amount: point.spare_parts_amount,
+                currency: point.currency,
+            })
+            .collect(),
+        yearly_spending: summary
+            .yearly_spending
+            .into_iter()
+            .map(|point| YearlySpendingPoint {
+                year: point.year,
+                amount: point.amount,
+                accessories_amount: point.accessories_amount,
+                decoders_amount: point.decoders_amount,
                 currency: point.currency,
             })
             .collect(),
@@ -732,6 +743,42 @@ mod tests {
         assert_eq!(
             bootstrap.dashboard_summary.remaining_amount,
             Some(record.remaining)
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_purchase_of_last_year_counts_in_the_yearly_spending_only(pool: SqlitePool) {
+        let last_year = chrono::Utc::now().year() - 1;
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:acme:1', 'trn:manufacturer:acme', '1', 'NEUTRAL')",
+            "INSERT INTO scenery_inventories (id, name) VALUES ('trn:scenery-inventory:1', 'Main')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        sqlx::query(
+            "INSERT INTO scenery_purchases \
+             (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
+             VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 2, \
+                     1500, 'EUR', ?1)",
+        )
+        .bind(format!("{last_year}-06-15"))
+        .execute(&pool)
+        .await
+        .expect("seed");
+
+        let summary = get_budget_dashboard_inner(&app_state(pool), "EUR")
+            .await
+            .expect("query should succeed");
+
+        assert!(summary.monthly_spending.iter().all(|p| p.amount == 0));
+        assert_eq!(summary.yearly_spending.len(), 5);
+        let point = summary.yearly_spending.last().expect("five years");
+        assert_eq!(
+            (point.year, point.amount, point.accessories_amount),
+            (last_year, 1_500, 1_500)
         );
     }
 
