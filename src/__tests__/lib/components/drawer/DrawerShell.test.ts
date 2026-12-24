@@ -260,12 +260,26 @@ describe('DrawerShell', () => {
     });
   });
 
+  it('announces the error, outside the scrolling body and above the footer', () => {
+    render(DrawerShellWrapper, {
+      props: { open: true, onClose: vi.fn(), error: 'Something went wrong' }
+    });
+
+    const alert = screen.getByRole('alert');
+    const body = screen.getByText('Drawer body content').closest('.overflow-y-auto');
+    expect(alert).toHaveTextContent('Something went wrong');
+    expect(body).not.toBeNull();
+    expect(body).not.toContainElement(alert);
+    expect(alert.previousElementSibling).toBe(body);
+    expect(alert.nextElementSibling).toContainElement(screen.getByText('Footer'));
+  });
+
   it('does not render error area when error is null', async () => {
     const onClose = vi.fn();
     render(DrawerShellWrapper, { props: { open: true, onClose, error: null } });
 
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
-    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   // ── Scroll lock ──────────────────────────────────────────────────────────────

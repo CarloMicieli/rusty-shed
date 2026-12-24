@@ -188,7 +188,14 @@
   }
 </script>
 
-<DrawerShell {open} onClose={handleClose} size="xl" {hasChanges} labelledby="add-purchase-title">
+<DrawerShell
+  {open}
+  onClose={handleClose}
+  size="xl"
+  {hasChanges}
+  labelledby="add-purchase-title"
+  error={formError}
+>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="add-purchase-title"
@@ -216,7 +223,6 @@
         bind:selectedSellerId={$form.selectedSellerId}
         bind:purchaseDate={$form.purchaseDate}
         submitting={isSubmitting}
-        error={formError}
         onCreateProduct={() => (showCreateProduct = true)}
       />
     </form>
