@@ -33,6 +33,9 @@ static COUPLERS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/
 
 const CHUNK_SIZE: usize = 50;
 
+/// The languages of `prototype_translations.csv`, in the order of its columns.
+const TRANSLATION_LANGUAGES: [&str; 4] = ["it", "en", "de", "fr"];
+
 pub async fn seed_manufacturers(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
@@ -573,6 +576,9 @@ pub async fn seed_train_categories(pool: &SqlitePool) -> anyhow::Result<()> {
 
 /// Seed the prototypes and their translations from the embedded CSV files.
 ///
+/// CSV columns of `prototype_translations.csv`: `prototype_id`, then `series_label`,
+/// `friendly_name` and `notes`, each with one column for every language (`series_label_it`, ...).
+///
 /// `prototypes.csv` has a single `type` column: the value goes to the type column that belongs
 /// to the `specification_type` of the row.
 ///
@@ -580,12 +586,15 @@ pub async fn seed_train_categories(pool: &SqlitePool) -> anyhow::Result<()> {
 /// which is already there keeps its values and its translations. Safe to call on every startup.
 pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
     let prototypes = csv_records(PROTOTYPES).context("Failed to parse prototypes CSV records")?;
-    let mut translations: HashMap<String, Vec<StringRecord>> = HashMap::new();
+    let mut translations: HashMap<String, StringRecord> = HashMap::new();
     for record in csv_records(PROTOTYPE_TRANSLATIONS)
         .context("Failed to parse prototype translations CSV records")?
     {
         let prototype_id = record.get(0).unwrap_or_default().to_string();
-        translations.entry(prototype_id).or_default().push(record);
+        anyhow::ensure!(
+            translations.insert(prototype_id, record).is_none(),
+            "A prototype has two lines of translations"
+        );
     }
 
     let mut tx = pool.begin().await.context("Failed to start transaction")?;
@@ -630,17 +639,17 @@ pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
         if inserted.rows_affected() == 0 {
             continue;
         }
-        for translation in translations.get(id).into_iter().flatten() {
+        for translation in translations.get(id).into_iter().flat_map(translations_of) {
             sqlx::query(
                 r#"INSERT INTO prototype_translations
                        (prototype_id, language_code, series_label, friendly_name, notes)
                    VALUES (?1, ?2, ?3, ?4, ?5)"#,
             )
             .bind(id)
-            .bind(translation.get(1))
-            .bind(optional(translation, 2))
-            .bind(optional(translation, 3))
-            .bind(optional(translation, 4))
+            .bind(translation.language)
+            .bind(translation.series_label)
+            .bind(translation.friendly_name)
+            .bind(translation.notes)
             .execute(&mut *tx)
             .await
             .with_context(|| format!("Failed to insert the translations of {id}"))?;
@@ -649,6 +658,32 @@ pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
 
     tx.commit().await.context("Failed to commit transaction")?;
     Ok(())
+}
+
+/// The texts of a prototype in one language.
+#[derive(Debug, PartialEq)]
+struct PrototypeTexts<'a> {
+    language: &'static str,
+    series_label: Option<&'a str>,
+    friendly_name: Option<&'a str>,
+    notes: Option<&'a str>,
+}
+
+/// The texts of a line of `prototype_translations.csv`, without the languages that have none.
+fn translations_of(record: &StringRecord) -> impl Iterator<Item = PrototypeTexts<'_>> {
+    let languages = TRANSLATION_LANGUAGES.len();
+    TRANSLATION_LANGUAGES
+        .into_iter()
+        .enumerate()
+        .map(move |(index, language)| PrototypeTexts {
+            language,
+            series_label: optional(record, 1 + index),
+            friendly_name: optional(record, 1 + languages + index),
+            notes: optional(record, 1 + 2 * languages + index),
+        })
+        .filter(|texts| {
+            texts.series_label.is_some() || texts.friendly_name.is_some() || texts.notes.is_some()
+        })
 }
 
 /// Seed the liveries and their names from the embedded CSV file.
@@ -980,11 +1015,7 @@ mod tests {
         seed_prototypes(&pool).await.expect("prototypes");
         seed_liveries(&pool).await.expect("liveries");
 
-        for (table, content) in [
-            ("prototypes", PROTOTYPES),
-            ("prototype_translations", PROTOTYPE_TRANSLATIONS),
-            ("liveries", LIVERIES),
-        ] {
+        for (table, content) in [("prototypes", PROTOTYPES), ("liveries", LIVERIES)] {
             let count: i64 =
                 sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
                     .fetch_one(&pool)
@@ -992,6 +1023,17 @@ mod tests {
                     .expect("count");
             assert_eq!(count, csv_record_count(content, false), "{table}");
         }
+        let texts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM prototype_translations")
+            .fetch_one(&pool)
+            .await
+            .expect("count");
+        let expected: usize = csv_records(PROTOTYPE_TRANSLATIONS)
+            .expect("translations")
+            .iter()
+            .map(|record| translations_of(record).count())
+            .sum();
+        assert_eq!(texts, expected as i64);
+
         let without_all_names: Vec<String> = sqlx::query_scalar(
             "SELECT livery_id FROM livery_translations GROUP BY livery_id HAVING COUNT(*) <> 4",
         )
@@ -999,6 +1041,68 @@ mod tests {
         .await
         .expect("names");
         assert_eq!(without_all_names, Vec::<String>::new());
+    }
+
+    #[test]
+    fn it_should_have_a_translation_column_for_every_field_and_language() {
+        let mut reader = ReaderBuilder::new().from_reader(PROTOTYPE_TRANSLATIONS.as_bytes());
+        let header: Vec<String> = reader
+            .headers()
+            .expect("header")
+            .iter()
+            .map(str::to_string)
+            .collect();
+
+        let mut expected = vec!["prototype_id".to_string()];
+        for field in ["series_label", "friendly_name", "notes"] {
+            expected.extend(TRANSLATION_LANGUAGES.map(|language| format!("{field}_{language}")));
+        }
+        assert_eq!(header, expected);
+    }
+
+    #[test]
+    fn it_should_read_only_the_languages_that_have_a_text() {
+        let record = StringRecord::from(vec![
+            "id",
+            "",
+            "First series",
+            "",
+            "",
+            "Tigre",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "Note",
+            "",
+        ]);
+
+        let texts: Vec<_> = translations_of(&record).collect();
+
+        assert_eq!(
+            texts,
+            vec![
+                PrototypeTexts {
+                    language: "it",
+                    series_label: None,
+                    friendly_name: Some("Tigre"),
+                    notes: None,
+                },
+                PrototypeTexts {
+                    language: "en",
+                    series_label: Some("First series"),
+                    friendly_name: None,
+                    notes: None,
+                },
+                PrototypeTexts {
+                    language: "de",
+                    series_label: None,
+                    friendly_name: None,
+                    notes: Some("Note"),
+                },
+            ]
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]
