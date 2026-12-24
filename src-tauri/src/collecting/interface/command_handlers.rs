@@ -4,8 +4,8 @@ use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod};
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
 use crate::collecting::application::{
-    AcquisitionItemInput, AddCollectionItem, GetCollection, GetDepot, ReceivePreorder,
-    ReceivePreorderInput, RecordAcquisition, RecordAcquisitionInput, RemoveCollectionItem,
+    AcquisitionItemInput, AddCollectionItem, GetCollection, ReceivePreorder, ReceivePreorderInput,
+    RecordAcquisition, RecordAcquisitionInput, RemoveCollectionItem,
     RemoveCollectionItemInput as DomainRemoveCollectionItemInput, SellCollectionItem,
     SellCollectionItemInput as DomainSellCollectionItemInput, UpdateCollectionItem,
 };
@@ -14,7 +14,7 @@ use crate::collecting::domain::{
     BoxCondition, CollectionItemUpdate, CollectionStats, ModelCondition, PurchaseCondition,
     UpdateCollectionItemInput,
 };
-use crate::collecting::domain::{CollectionItemId, CollectionView, DepotView};
+use crate::collecting::domain::{CollectionItemId, CollectionView};
 use crate::collecting::interface::command_args::{
     AcquisitionItemArgs, AddRailwayModelToCollectionArgs, ReceivePreorderArgs,
     RecordAcquisitionArgs, SellCollectionItemArgs,
@@ -123,40 +123,6 @@ pub async fn get_collection(
     lang: Language,
 ) -> Result<CollectionView, CommandError> {
     get_collection_inner(&state, lang).await
-}
-
-pub async fn get_depot_inner(state: &AppState, lang: Language) -> Result<DepotView, CommandError> {
-    info!("Fetching depot view");
-
-    let mut session = state.read_session().await?;
-
-    let depot_view = GetDepot::execute(&mut session, lang).await?;
-
-    Ok(depot_view)
-}
-
-/// Tauri command to retrieve the current depot view: which is the list
-/// of rolling stocks part of the collection.
-///
-/// This handler constructs the repository and query handler, executes the query
-/// asynchronously and returns the `DepotView` on success. On failure, it
-/// converts the error into a `CommandError` preserving the error
-/// message for logging/debugging.
-///
-/// Parameters:
-/// * `state`: Tauri-managed application state which provides a database pool.
-/// * `lang`: the language of liveries and series.
-///
-/// Returns:
-/// - `Ok(DepotView)` when retrieval succeeds.
-/// - `Err(CommandError)` when the use-case returns an error.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_depot(
-    state: tauri::State<'_, AppState>,
-    lang: Language,
-) -> Result<DepotView, CommandError> {
-    get_depot_inner(&state, lang).await
 }
 
 fn parse_remove_collection_item_input(

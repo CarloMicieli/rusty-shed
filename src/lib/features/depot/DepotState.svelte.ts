@@ -1,7 +1,7 @@
-import { getLocale } from '$lib/paraglide/runtime.js';
 import { setContext, getContext } from 'svelte';
-import { safeInvoke, getErrorMessage } from '$lib/services';
+import { getErrorMessage } from '$lib/services';
 import type { DepotView } from '$lib/bindings';
+import { getDepot } from './services/DepotService';
 import {
   DEPOT_GROUPS,
   groupVehicles,
@@ -83,7 +83,7 @@ export class DepotState {
     this.#error = null;
 
     try {
-      const result = await safeInvoke<DepotView>('get_depot', { lang: getLocale() });
+      const result = await getDepot();
       if (result.ok) {
         this.#depot = result.data;
       } else {

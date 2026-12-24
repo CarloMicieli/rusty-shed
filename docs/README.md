@@ -13,7 +13,9 @@ The main desktop routes currently implemented in the application are:
 
 - **Dashboard** - collection totals, purchase groups, recent activity, and charts.
 - **Collection** - model and rolling-stock catalogue, acquisition, condition,
-  purchase details, sale information, and depot-style collection views.
+  purchase details, and sale information.
+- **Depot** - every vehicle the user has at home, grouped by kind. It only reads
+  the data of the collection.
 - **Search** - global search across the collection.
 - **Wish lists** - named wish lists, priorities, moving items, and purchase
   conversion.

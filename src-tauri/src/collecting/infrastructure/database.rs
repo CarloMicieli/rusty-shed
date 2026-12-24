@@ -47,54 +47,6 @@ pub async fn get_collection(
     Ok(row)
 }
 
-/// Fetch all collection items belonging to a collection.
-///
-/// Returns a vector of `CollectionItemRow`. The `collection_id` is bound as a
-/// parameter to the query to avoid string concatenation.
-pub async fn get_collection_items(
-    executor: &mut sqlx::SqliteConnection,
-    collection_id: &CollectionId,
-    lang: Language,
-) -> Result<Vec<CollectionItemRow>, DomainError> {
-    let sql = r#"SELECT
-             ci.id,
-             ci.collection_id,
-             ci.railway_model_id,
-             ci.added_date,
-             ci.removed_date,
-             ci.purchase_condition,
-             ci.model_condition,
-             ci.box_condition,
-             ci.notes,
-             rm.category,
-             rm.product_code,
-             rm.scale,
-             rm.epoch,
-             COALESCE(t.description, '') AS description,
-             rm.power_method,
-             m.name AS manufacturer
-   FROM collection_items ci
-   JOIN railway_models rm ON rm.id = ci.railway_model_id
-   JOIN manufacturers m ON m.id = rm.manufacturer_id
-   LEFT JOIN railway_model_translations t ON t.railway_model_id = rm.id AND t.language_code = (
-                    SELECT language_code FROM railway_model_translations
-                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
-                    ORDER BY language_code <> ?2, language_code <> 'en', language_code
-                    LIMIT 1
-                )
-   WHERE ci.collection_id = ?1
-     AND ci.removed_date IS NULL"#;
-
-    let rows = sqlx::query_as::<_, CollectionItemRow>(sql)
-        .bind(collection_id.to_string())
-        .bind(lang.to_string())
-        .fetch_all(executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-    Ok(rows)
-}
-
 /// Fetch all collection items for a collection, including sold/removed ones.
 pub async fn get_collection_items_including_removed(
     executor: &mut sqlx::SqliteConnection,
@@ -194,25 +146,6 @@ pub async fn get_owned_rolling_stock(
         .await?)
 }
 
-/// Fetch all owned rolling stocks that belong to a collection.
-///
-/// This performs a join from `owned_rolling_stocks` to `collection_items` and
-/// filters by `collection_items.collection_id = ?` using parameter binding.
-pub async fn get_owned_rolling_stocks(
-    executor: &mut sqlx::SqliteConnection,
-    collection_id: &CollectionId,
-    lang: Language,
-) -> Result<Vec<OwnedRollingStockRow>, DomainError> {
-    let sql = format!(
-        "{SELECT_OWNED_ROLLING_STOCKS} WHERE ci.collection_id = ?2 AND ci.removed_date IS NULL"
-    );
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(lang.to_string())
-        .bind(collection_id.to_string())
-        .fetch_all(executor)
-        .await?)
-}
-
 /// Fetch all owned rolling stocks belonging to a collection, including sold items.
 pub async fn get_owned_rolling_stocks_including_removed(
     executor: &mut sqlx::SqliteConnection,
@@ -225,45 +158,6 @@ pub async fn get_owned_rolling_stocks_including_removed(
         .bind(collection_id.to_string())
         .fetch_all(executor)
         .await?)
-}
-
-/// Fetch all purchase infos associated to a collection (via collection_items).
-///
-/// Joins `purchase_infos` to `collection_items` and binds the collection id
-/// parameter to prevent SQL injection.
-pub async fn get_purchase_infos(
-    executor: &mut sqlx::SqliteConnection,
-    collection_id: &CollectionId,
-) -> Result<Vec<PurchaseInfoRow>, DomainError> {
-    let sql = r#"SELECT
-             pi.id,
-             pi.collection_item_id,
-             pi.purchase_type,
-             pi.purchase_date,
-             pi.seller_id,
-             pi.buyer_id,
-             pi.sale_date,
-             pi.purchased_price_amount,
-             pi.purchased_price_currency,
-             pi.sale_price_amount,
-             pi.sale_price_currency,
-             pi.deposit_amount,
-             pi.deposit_currency,
-             pi.preorder_total_amount,
-             pi.preorder_total_currency,
-             pi.expected_date
-   FROM purchase_infos pi
-   JOIN collection_items ci ON ci.id = pi.collection_item_id
-   WHERE ci.collection_id = ?1
-     AND ci.removed_date IS NULL"#;
-
-    let rows = sqlx::query_as::<_, PurchaseInfoRow>(sql)
-        .bind(collection_id.to_string())
-        .fetch_all(executor)
-        .await
-        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-    Ok(rows)
 }
 
 /// Fetch purchase infos associated to a collection, including sold items.
@@ -363,9 +257,12 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn get_collection_items(mut conn: PoolConnection<Sqlite>) -> Result<()> {
-        let result =
-            super::get_collection_items(&mut conn, &CollectionId::default(), Language::English)
-                .await?;
+        let result = super::get_collection_items_including_removed(
+            &mut conn,
+            &CollectionId::default(),
+            Language::English,
+        )
+        .await?;
 
         assert_eq!(result.len(), 1);
 
@@ -415,9 +312,12 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn get_owned_rolling_stocks(mut conn: PoolConnection<Sqlite>) -> Result<()> {
-        let result =
-            super::get_owned_rolling_stocks(&mut conn, &CollectionId::default(), Language::Italian)
-                .await?;
+        let result = super::get_owned_rolling_stocks_including_removed(
+            &mut conn,
+            &CollectionId::default(),
+            Language::Italian,
+        )
+        .await?;
 
         assert_eq!(result.len(), 1);
 
@@ -457,7 +357,9 @@ mod tests {
         fixtures("../../../fixtures/test_collection.sql")
     )]
     async fn get_purchase_infos(mut conn: PoolConnection<Sqlite>) -> Result<()> {
-        let result = super::get_purchase_infos(&mut conn, &CollectionId::default()).await?;
+        let result =
+            super::get_purchase_infos_including_removed(&mut conn, &CollectionId::default())
+                .await?;
 
         assert_eq!(result.len(), 1);
 

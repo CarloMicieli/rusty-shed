@@ -147,13 +147,6 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
         self.inner.save(collection).await
     }
 
-    async fn find_depot_view(
-        &mut self,
-        lang: Language,
-    ) -> Result<crate::collecting::domain::DepotView, DomainError> {
-        self.inner.find_depot_view(lang).await
-    }
-
     async fn update_item(&mut self, input: &UpdateCollectionItemInput) -> Result<(), DomainError> {
         self.inner.update_item(input).await
     }

@@ -15,13 +15,14 @@ const commands = vi.hoisted(() => ({
   setTractionOverride: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
-  getRailwayCompanies: vi.fn(),
-  getDepot: vi.fn()
+  getRailwayCompanies: vi.fn()
 }));
+const getDepot = vi.hoisted(() => vi.fn());
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const goto = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('$lib/features/depot/services/DepotService', () => ({ getDepot }));
 vi.mock('$lib/toaster', () => ({ toaster }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/stores', async () => {
@@ -221,8 +222,14 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       manufacturerName: 'ACME',
       productCode: '50001'
     };
-    commands.getDepot.mockResolvedValue({
-      rollingStocks: [owned, { ...owned, id: 'other', category: 'LOCOMOTIVE', seriesCode: 'E.646' }]
+    getDepot.mockResolvedValue({
+      ok: true,
+      data: {
+        rollingStocks: [
+          owned,
+          { ...owned, id: 'other', category: 'LOCOMOTIVE', seriesCode: 'E.646' }
+        ]
+      }
     });
     commands.assignRollingStockToElement.mockResolvedValue(
       makeElement({ ...elements[1], owned_rolling_stock_id: 'owned-coach' })

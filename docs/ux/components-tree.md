@@ -341,7 +341,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
     - **DepotTable**
     - **AddCollectionItemDrawer**
     - **EmptyState**  
-      _(DepotTable is under the depot feature; the filter chips and the drawer come from the collection.)_
+      _(DepotTable is under the depot feature; the drawer comes from the collection, and the filter chips are shared.)_
 
 ---
 

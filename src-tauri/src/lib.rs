@@ -9,6 +9,7 @@ pub mod core;
 pub mod dashboard;
 
 pub mod dcc_management;
+pub mod depot;
 pub mod maintenance;
 pub mod media;
 pub mod publications;
@@ -49,6 +50,7 @@ use crate::core::interface::command_handlers as core_command_handlers;
 use crate::core::interface::debug_command_handlers;
 use crate::dashboard::interface::command_handlers as dashboard_command_handlers;
 use crate::dcc_management::interface::command_handlers as dcc_management_command_handlers;
+use crate::depot::interface::command_handlers as depot_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
@@ -212,7 +214,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             collecting_command_handlers::receive_preorder,
             wishlist_command_handlers::add_railway_model_to_wish_list,
             collecting_command_handlers::get_collection,
-            collecting_command_handlers::get_depot,
+            depot_command_handlers::get_depot,
             dashboard_command_handlers::get_dashboard_summary,
             wishlist_command_handlers::get_wishlists,
             wishlist_command_handlers::get_wishlist_by_id,
