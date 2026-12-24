@@ -857,4 +857,126 @@ mod tests {
             result
         );
     }
+
+    // ── renamed sellers ──────────────────────────────────────────────────
+
+    fn rename_payload(id: &SellerId, name: &str) -> UpdateSellerPayload {
+        UpdateSellerPayload {
+            id: id.to_string(),
+            name: name.to_string(),
+            seller_type: SellerType::Shop,
+            email: None,
+            phone: None,
+            website_url: None,
+            street_address: None,
+            extended_address: None,
+            city: None,
+            state_region: None,
+            postal_code: None,
+            country_code: None,
+            created_at: None,
+        }
+    }
+
+    /// The id and name of all the sellers.
+    async fn stored_sellers(pool: &SqlitePool) -> Vec<(String, String)> {
+        sqlx::query_as("SELECT id, name FROM sellers ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .expect("sellers should be read")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_rename_a_seller(pool: SqlitePool) {
+        let state = app_state(pool);
+        let s = create_seller_inner(&state, minimal_payload("Repro Shop"))
+            .await
+            .unwrap();
+        let r = update_seller_inner(
+            &state,
+            UpdateSellerPayload {
+                id: s.id.to_string(),
+                name: "Repro Shop Milano".into(),
+                seller_type: SellerType::Shop,
+                email: None,
+                phone: None,
+                website_url: None,
+                street_address: None,
+                extended_address: None,
+                city: None,
+                state_region: None,
+                postal_code: None,
+                country_code: None,
+                created_at: None,
+            },
+        )
+        .await;
+        assert!(r.is_ok(), "{r:?}");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_touch_a_renamed_seller_when_its_old_name_is_used_again(
+        pool: SqlitePool,
+    ) {
+        let state = app_state(pool.clone());
+        let renamed = create_seller_inner(&state, minimal_payload("Old Shop"))
+            .await
+            .expect("seller should be created");
+        update_seller_inner(&state, rename_payload(&renamed.id, "New Shop"))
+            .await
+            .expect("seller should be renamed");
+
+        create_seller_inner(&state, minimal_payload("Old Shop"))
+            .await
+            .expect("the old name should be free");
+
+        assert_eq!(
+            stored_sellers(&pool).await,
+            [
+                ("trn:seller:old-shop".to_string(), "New Shop".to_string()),
+                ("trn:seller:old-shop-2".to_string(), "Old Shop".to_string()),
+            ]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_a_new_seller_with_the_name_of_a_renamed_one(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let renamed = create_seller_inner(&state, minimal_payload("Old Shop"))
+            .await
+            .expect("seller should be created");
+        update_seller_inner(&state, rename_payload(&renamed.id, "New Shop"))
+            .await
+            .expect("seller should be renamed");
+
+        let result = create_seller_inner(&state, minimal_payload("New-Shop")).await;
+
+        assert!(
+            matches!(result, Err(CommandError::Conflict { .. })),
+            "Expected Conflict, got: {result:?}"
+        );
+        assert_eq!(
+            stored_sellers(&pool).await,
+            [("trn:seller:old-shop".to_string(), "New Shop".to_string())]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_to_rename_a_seller_to_the_name_of_another(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        create_seller_inner(&state, minimal_payload("First Shop"))
+            .await
+            .expect("first seller should be created");
+        let second = create_seller_inner(&state, minimal_payload("Second Shop"))
+            .await
+            .expect("second seller should be created");
+
+        let result = update_seller_inner(&state, rename_payload(&second.id, "first shop")).await;
+
+        assert!(
+            matches!(result, Err(CommandError::Conflict { .. })),
+            "Expected Conflict, got: {result:?}"
+        );
+        assert_eq!(stored_sellers(&pool).await[1].1, "Second Shop");
+    }
 }

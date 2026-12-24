@@ -2168,6 +2168,34 @@ mod roundtrip {
 
     /// The archive of a real installation, which holds all the seeded records, can be imported.
     #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_a_renamed_seller_on_roundtrip(pool: sqlx::SqlitePool) {
+        // A renamed seller keeps its id, so the id of a new one can have a number
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type) \
+             VALUES ('trn:seller:old-shop', 'New Shop', 'SHOP'), \
+                    ('trn:seller:old-shop-2', 'Old Shop', 'SHOP')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed sellers");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        let sellers = |pool: sqlx::SqlitePool| async move {
+            sqlx::query_as::<_, (String, String)>("SELECT id, name FROM sellers ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .expect("query sellers")
+        };
+        assert_eq!(sellers(import_pool).await, sellers(pool).await);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn it_should_accept_seeded_records_on_roundtrip(pool: sqlx::SqlitePool) {
         crate::core::infrastructure::db::Database::run_initial_seed(&pool)
             .await

@@ -255,7 +255,10 @@
 
   function handleQuickAddError(message: string): void {
     toaster.signal(m.signal_toast_title(), {
-      description: m.settings_library_create_error({ message })
+      description:
+        quickFormIntent === 'edit'
+          ? m.settings_library_update_error({ message })
+          : m.settings_library_create_error({ message })
     });
   }
 
