@@ -1,15 +1,15 @@
 use super::pricing::PurchaseQuote;
 use super::value_purchase::ValuePurchase;
-use crate::accessories::railway_tracks::application::{
+use crate::accessories::application::railway_tracks::{
     AddTrackPurchaseInput, AddTrackPurchaseUseCase,
 };
-use crate::accessories::railway_tracks::domain::{
-    TrackId, TrackInventoryId, TrackPurchaseId, TracksInventoryUowExt,
-};
-use crate::accessories::scenery_kits::application::{
+use crate::accessories::application::scenery_kits::{
     AddSceneryPurchaseUseCase, SceneryPurchaseInput,
 };
-use crate::accessories::scenery_kits::domain::{
+use crate::accessories::domain::railway_tracks::{
+    TrackId, TrackInventoryId, TrackPurchaseId, TracksInventoryUowExt,
+};
+use crate::accessories::domain::scenery_kits::{
     SceneryId, SceneryInventoryId, SceneryInventoryUowExt, SceneryPurchaseId,
 };
 use crate::catalog::domain::railway_model::RailwayModelUowExt;

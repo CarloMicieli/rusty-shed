@@ -1,5 +1,5 @@
-use crate::accessories::railway_tracks::domain::{TrackId, TrackInventoryId};
-use crate::accessories::scenery_kits::domain::{SceneryId, SceneryInventoryId};
+use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId};
+use crate::accessories::domain::scenery_kits::{SceneryId, SceneryInventoryId};
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod};
 use crate::catalog::domain::scale::Scale;

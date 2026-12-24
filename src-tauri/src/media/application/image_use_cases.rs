@@ -1,5 +1,5 @@
-use crate::accessories::railway_tracks::domain::TracksInventoryUowExt;
-use crate::accessories::scenery_kits::domain::SceneryInventoryUowExt;
+use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
+use crate::accessories::domain::scenery_kits::SceneryInventoryUowExt;
 use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::core::domain::domain_error::DomainError;
 use crate::media::application::{ImageSource, MediaStoragePort};

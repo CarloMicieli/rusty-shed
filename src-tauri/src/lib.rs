@@ -26,10 +26,10 @@ pub mod wishlist;
 #[cfg(test)]
 pub mod test_utils;
 
-use crate::accessories::railway_tracks::interface::command_handlers as railway_tracks_command_handlers;
-use crate::accessories::railway_tracks::interface::query_handlers as railway_tracks_query_handlers;
-use crate::accessories::scenery_kits::interface::command_handlers as scenery_kits_command_handlers;
-use crate::accessories::scenery_kits::interface::query_handlers as scenery_kits_query_handlers;
+use crate::accessories::interface::railway_tracks::command_handlers as railway_tracks_command_handlers;
+use crate::accessories::interface::railway_tracks::query_handlers as railway_tracks_query_handlers;
+use crate::accessories::interface::scenery_kits::command_handlers as scenery_kits_command_handlers;
+use crate::accessories::interface::scenery_kits::query_handlers as scenery_kits_query_handlers;
 use crate::backup::interface::backup_handlers as database_backup_command_handlers;
 use crate::backup::interface::export_handlers as export_command_handlers;
 use crate::backup::interface::import_handlers as import_command_handlers;

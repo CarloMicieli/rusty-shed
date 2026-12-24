@@ -157,9 +157,9 @@ pub async fn discard_product_image(state: &AppState, image: &ImageKind) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::accessories::railway_tracks::domain::TrackId;
-    use crate::accessories::railway_tracks::interface::command_args::DeleteTrackProductArgs;
-    use crate::accessories::railway_tracks::interface::command_handlers::delete_railway_track_product_inner;
+    use crate::accessories::domain::railway_tracks::TrackId;
+    use crate::accessories::interface::railway_tracks::command_args::DeleteTrackProductArgs;
+    use crate::accessories::interface::railway_tracks::command_handlers::delete_railway_track_product_inner;
     use crate::media::domain::ValidationError;
     use crate::media::test_images::{jpeg, png};
     use pretty_assertions::assert_eq;
