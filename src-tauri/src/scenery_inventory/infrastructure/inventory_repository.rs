@@ -306,3 +306,382 @@ impl SceneryInventoryRepository for SqliteSceneryInventoryRepository<'_> {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::domain::Currency;
+    use crate::core::domain::monetary_amount::MonetaryAmount;
+    use crate::scenery_inventory::domain::SceneryPurchaseId;
+    use crate::sellers::domain::seller_id::SellerId;
+    use chrono::NaiveDate;
+    use pretty_assertions::assert_eq;
+    use sqlx::SqlitePool;
+
+    const LAYOUT: &str = "trn:scenery-inventory:layout";
+    const EMPTY: &str = "trn:scenery-inventory:empty";
+    const STATION: &str = "trn:scenery:faller:110113";
+    const PLASTER: &str = "trn:scenery:faller:180500";
+    const SIGNAL_BOX: &str = "trn:scenery:auhagen:11331";
+    const FIRST: &str = "trn:scenery-purchase:first";
+
+    fn id(value: &str) -> SceneryInventoryId {
+        SceneryInventoryId::try_from(value).expect("valid id")
+    }
+
+    fn scenery(value: &str) -> SceneryId {
+        SceneryId::try_from(value).expect("valid id")
+    }
+
+    fn purchase(value: &str, scenery_id: &str, quantity: i64) -> SceneryPurchase {
+        SceneryPurchase {
+            id: SceneryPurchaseId::try_from(value).expect("valid id"),
+            scenery_id: scenery(scenery_id),
+            quantity,
+            price: MonetaryAmount::new(1_250, Currency::GBP),
+            seller_id: None,
+            purchase_date: NaiveDate::from_ymd_opt(2026, 5, 20).expect("valid date"),
+        }
+    }
+
+    /// The purchase of the station in the fixture.
+    fn first_purchase() -> SceneryPurchase {
+        SceneryPurchase {
+            price: MonetaryAmount::new(7_999, Currency::EUR),
+            seller_id: Some(SellerId::try_from("trn:seller:shop").expect("valid id")),
+            purchase_date: NaiveDate::from_ymd_opt(2026, 1, 15).expect("valid date"),
+            ..purchase(FIRST, STATION, 2)
+        }
+    }
+
+    async fn load(
+        repository: &mut SqliteSceneryInventoryRepository<'_>,
+        value: &str,
+    ) -> SceneryInventory {
+        repository
+            .find_by_id(&id(value))
+            .await
+            .expect("should run query without errors")
+            .expect("should find the inventory")
+    }
+
+    /// The products in the inventory with their quantities.
+    async fn stock(
+        repository: &mut SqliteSceneryInventoryRepository<'_>,
+        value: &str,
+    ) -> Vec<(String, i64)> {
+        repository
+            .find_view_by_id(&id(value), Language::English)
+            .await
+            .expect("should run query without errors")
+            .expect("should find the inventory")
+            .items
+            .into_iter()
+            .map(|item| (item.product.id.to_string(), item.quantity))
+            .collect()
+    }
+
+    fn row(scenery_id: &str, quantity: i64) -> (String, i64) {
+        (scenery_id.to_string(), quantity)
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_find_inventory_by_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+
+        let inventory = load(&mut repository, LAYOUT).await;
+
+        assert_eq!(inventory.id, id(LAYOUT));
+        assert_eq!(inventory.name, "Layout");
+        assert_eq!(inventory.description.as_deref(), Some("The main layout"));
+        assert_eq!(inventory.pending_events(), []);
+        // Oldest first
+        let second = SceneryPurchase {
+            price: MonetaryAmount::new(4_500, Currency::USD),
+            purchase_date: NaiveDate::from_ymd_opt(2026, 3, 2).expect("valid date"),
+            ..purchase("trn:scenery-purchase:second", SIGNAL_BOX, 3)
+        };
+        assert_eq!(inventory.purchases, [first_purchase(), second]);
+
+        let empty = load(&mut repository, EMPTY).await;
+        assert_eq!(empty.description, None);
+        assert_eq!(empty.purchases, []);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_find_nothing_in_empty_tables(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+
+        let found = repository.find_by_id(&id(LAYOUT)).await.expect("find");
+        assert!(found.is_none());
+        let view = repository
+            .find_view_by_id(&id(LAYOUT), Language::English)
+            .await
+            .expect("view");
+        assert!(view.is_none());
+        let summaries = repository.find_all_summaries().await.expect("summaries");
+        assert!(summaries.is_empty());
+        assert!(!repository.delete(&id(LAYOUT)).await.expect("delete"));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_find_all_summaries_newest_first(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+
+        let summaries = repository.find_all_summaries().await.expect("summaries");
+
+        let found: Vec<(&str, &str, Option<&str>, i64, i64)> = summaries
+            .iter()
+            .map(|item| {
+                (
+                    item.id.as_ref(),
+                    item.name.as_str(),
+                    item.description.as_deref(),
+                    item.total_items,
+                    item.total_quantity,
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (EMPTY, "Empty", None, 0, 0),
+                (LAYOUT, "Layout", Some("The main layout"), 2, 7),
+            ]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_find_view_by_id(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+
+        let view = repository
+            .find_view_by_id(&id(LAYOUT), Language::Italian)
+            .await
+            .expect("view")
+            .expect("should find the inventory");
+
+        assert_eq!(view.id, id(LAYOUT));
+        assert_eq!(view.name, "Layout");
+        assert_eq!(view.description.as_deref(), Some("The main layout"));
+        let items: Vec<(&str, &str, i64)> = view
+            .items
+            .iter()
+            .map(|item| {
+                (
+                    item.product.manufacturer_name.as_str(),
+                    item.product.description.as_str(),
+                    item.quantity,
+                )
+            })
+            .collect();
+        assert_eq!(
+            items,
+            [
+                ("Auhagen", "Stellwerk", 5),
+                ("Faller", "Stazione di campagna", 2),
+            ]
+        );
+
+        // Most recent first
+        let purchases: Vec<&str> = view.purchases.iter().map(|p| p.id.as_ref()).collect();
+        assert_eq!(purchases, ["trn:scenery-purchase:second", FIRST]);
+        assert_eq!(view.purchases[0].seller_id, None);
+        assert_eq!(view.purchases[0].seller_name, None);
+        let expected = first_purchase();
+        let first = &view.purchases[1];
+        assert_eq!(first.product.id, expected.scenery_id);
+        assert_eq!(first.product.description, "Stazione di campagna");
+        assert_eq!(first.quantity, expected.quantity);
+        assert_eq!(first.price, expected.price);
+        assert_eq!(first.seller_id, expected.seller_id);
+        assert_eq!(first.seller_name.as_deref(), Some("Shop"));
+        assert_eq!(first.purchase_date, expected.purchase_date);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_create_and_rename_inventory(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let description = Some("In the loft".to_string());
+        let mut inventory =
+            SceneryInventory::new(id(LAYOUT), "Module", description.clone()).expect("valid");
+
+        repository.save(&mut inventory).await.expect("create");
+        assert_eq!(inventory.pending_events(), []);
+        let found = load(&mut repository, LAYOUT).await;
+        assert_eq!(found.name, "Module");
+        assert_eq!(found.description, description);
+
+        inventory.rename("Station module").expect("valid name");
+        repository.save(&mut inventory).await.expect("rename");
+        let found = load(&mut repository, LAYOUT).await;
+        assert_eq!(found.name, "Station module");
+        assert_eq!(found.description, description);
+
+        // Nothing left to store
+        repository.save(&mut inventory).await.expect("save again");
+        let version: i64 = sqlx::query_scalar("SELECT version FROM scenery_inventories")
+            .fetch_one(&mut *conn)
+            .await
+            .expect("version");
+        assert_eq!(version, 2);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_set_item_quantity(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let mut inventory = load(&mut repository, LAYOUT).await;
+
+        for (scenery_id, quantity) in [(PLASTER, 4), (STATION, 9), (SIGNAL_BOX, 0)] {
+            inventory
+                .set_item_quantity(scenery(scenery_id), quantity)
+                .expect("valid quantity");
+        }
+        repository.save(&mut inventory).await.expect("save");
+
+        assert_eq!(
+            stock(&mut repository, LAYOUT).await,
+            [row(STATION, 9), row(PLASTER, 4)]
+        );
+        assert_eq!(stock(&mut repository, EMPTY).await, []);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_add_purchase_to_the_stock(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let mut inventory = load(&mut repository, LAYOUT).await;
+
+        for new in [
+            purchase("trn:scenery-purchase:third", STATION, 3),
+            purchase("trn:scenery-purchase:fourth", PLASTER, 1),
+        ] {
+            inventory.add_purchase(new).expect("valid purchase");
+        }
+        repository.save(&mut inventory).await.expect("save");
+
+        assert_eq!(
+            load(&mut repository, LAYOUT).await.purchases,
+            inventory.purchases
+        );
+        assert_eq!(
+            stock(&mut repository, LAYOUT).await,
+            [row(SIGNAL_BOX, 5), row(STATION, 5), row(PLASTER, 1)]
+        );
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_update_purchase_and_move_the_stock(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let mut inventory = load(&mut repository, LAYOUT).await;
+
+        // More units, and then another product
+        for (scenery_id, quantity, expected) in [
+            (STATION, 6, vec![row(SIGNAL_BOX, 5), row(STATION, 6)]),
+            (PLASTER, 4, vec![row(SIGNAL_BOX, 5), row(PLASTER, 4)]),
+        ] {
+            let changed = purchase(FIRST, scenery_id, quantity);
+            inventory
+                .update_purchase(changed.clone())
+                .expect("valid purchase");
+            repository.save(&mut inventory).await.expect("save");
+
+            let purchases = load(&mut repository, LAYOUT).await.purchases;
+            assert_eq!(purchases.len(), 2);
+            assert!(purchases.contains(&changed), "{purchases:?}");
+            assert_eq!(stock(&mut repository, LAYOUT).await, expected);
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_remove_purchase_without_going_below_zero(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let mut inventory = load(&mut repository, LAYOUT).await;
+
+        // One of the two units bought is gone already
+        inventory
+            .set_item_quantity(scenery(STATION), 1)
+            .expect("valid quantity");
+        let first = SceneryPurchaseId::try_from(FIRST).expect("valid id");
+        inventory.remove_purchase(&first).expect("known purchase");
+        repository.save(&mut inventory).await.expect("save");
+
+        let purchases = load(&mut repository, LAYOUT).await.purchases;
+        assert_eq!(purchases.len(), 1);
+        assert!(purchases.iter().all(|purchase| purchase.id != first));
+        assert_eq!(stock(&mut repository, LAYOUT).await, [row(SIGNAL_BOX, 5)]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_refuse_purchase_of_unknown_product(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+        let mut inventory = load(&mut repository, LAYOUT).await;
+        inventory
+            .add_purchase(purchase(
+                "trn:scenery-purchase:third",
+                "trn:scenery:faller:0",
+                1,
+            ))
+            .expect("valid purchase");
+
+        assert!(repository.save(&mut inventory).await.is_err());
+        assert_eq!(inventory.pending_events().len(), 1, "still to be stored");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_scenery_inventory.sql")
+    )]
+    async fn it_should_delete_inventory_with_stock_and_purchases(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqliteSceneryInventoryRepository::new(&mut conn);
+
+        assert!(repository.delete(&id(LAYOUT)).await.expect("delete"));
+
+        let found = repository.find_by_id(&id(LAYOUT)).await.expect("find");
+        assert!(found.is_none());
+        let left: (i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM scenery_inventories), \
+                    (SELECT COUNT(*) FROM scenery_inventory_items), \
+                    (SELECT COUNT(*) FROM scenery_purchases), \
+                    (SELECT COUNT(*) FROM scenery_products)",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .expect("should count");
+        assert_eq!(left, (1, 0, 0, 3));
+    }
+}
