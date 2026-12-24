@@ -12,8 +12,11 @@ pub trait GlobalSearchRepository: Send {
     /// Search for railway models matching `query` in the given language.
     ///
     /// # Arguments
-    /// * `query` - FTS5-formatted query string (prefix-transformed by the use case).
-    /// * `lang`  - BCP-47 language tag used for display-name resolution.
+    /// * `query` - FTS5 query, passed to `MATCH` as it is. Text typed by the user must go through
+    ///   [`to_fts_query`](crate::core::domain::full_text::to_fts_query) first, or characters like
+    ///   `/`, `:` and quotes are syntax errors.
+    /// * `lang`  - Language of the texts to search and of the display name. A text missing in this
+    ///   language falls back to English, and then to any other.
     ///
     /// # Returns
     /// An ordered list of at most 50 `GlobalSearchResult` values, ranked by

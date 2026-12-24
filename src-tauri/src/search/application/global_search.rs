@@ -97,7 +97,7 @@ mod tests {
 
     #[tokio::test]
     async fn transforms_query_to_fts_prefix_and_returns_results() {
-        let expected = "\"diesel\"* AND \"loco\"*".to_string();
+        let expected = "\"diesel\"* \"loco\"*".to_string();
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search()
             .times(1)
@@ -122,7 +122,7 @@ mod tests {
     fn quotes_and_prefixes_each_fts_token() {
         assert_eq!(
             to_fts_query("  E636 \"special\"  locomotive  "),
-            "\"E636\"* AND \"\"\"special\"\"\"* AND \"locomotive\"*"
+            "\"E636\"* \"\"\"special\"\"\"* \"locomotive\"*"
         );
     }
 
