@@ -297,7 +297,256 @@ fn format_bytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cloud_backup::domain::{DriveFile, UploadedFile};
+    use async_trait::async_trait;
+    use flate2::read::GzDecoder;
     use pretty_assertions::assert_eq;
+    use serial_test::serial;
+    use std::future::Future;
+    use std::io::Read;
+    use std::pin::Pin;
+    use std::sync::Mutex;
+
+    const DATABASE: &[u8] = b"SQLite format 3\x00 the collection";
+
+    /// A Drive folder that records what happens to it
+    #[derive(Default)]
+    struct FakeDrive {
+        /// Identifiers of the stored files, newest first
+        files: Mutex<Vec<String>>,
+        calls: Mutex<Vec<String>>,
+        upload: Mutex<Option<(Vec<u8>, serde_json::Value)>>,
+        fail_upload: bool,
+        fail_rename: bool,
+    }
+
+    impl FakeDrive {
+        fn holding(ids: &[&str]) -> Self {
+            Self {
+                files: Mutex::new(ids.iter().map(|id| id.to_string()).collect()),
+                ..Self::default()
+            }
+        }
+
+        fn record(&self, call: impl Into<String>) {
+            self.calls.lock().expect("calls").push(call.into());
+        }
+
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().expect("calls").clone()
+        }
+
+        fn deletions(&self) -> Vec<String> {
+            self.calls()
+                .into_iter()
+                .filter(|call| call.starts_with("delete "))
+                .collect()
+        }
+    }
+
+    #[async_trait]
+    impl CloudBackupStoragePort for FakeDrive {
+        async fn get_or_create_backup_folder(&self) -> Result<String> {
+            self.record("folder");
+            Ok("folder-id".to_string())
+        }
+
+        async fn upload_file(
+            &self,
+            _folder_id: &str,
+            file_name: &str,
+            file_data: Vec<u8>,
+            metadata: serde_json::Value,
+        ) -> Result<UploadedFile> {
+            self.record(format!("upload {file_name}"));
+            if self.fail_upload {
+                return Err(CloudBackupError::NetworkError("reset".to_string()));
+            }
+            let size = file_data.len() as u64;
+            *self.upload.lock().expect("upload") = Some((file_data, metadata));
+            self.files
+                .lock()
+                .expect("files")
+                .insert(0, "new".to_string());
+            Ok(UploadedFile {
+                id: "new".to_string(),
+                name: file_name.to_string(),
+                size,
+            })
+        }
+
+        async fn download_file(&self, _file_id: &str) -> Result<Vec<u8>> {
+            Err(CloudBackupError::NotImplemented)
+        }
+
+        async fn list_files(&self, _folder_id: &str) -> Result<Vec<DriveFile>> {
+            self.record("list");
+            Ok(self
+                .files
+                .lock()
+                .expect("files")
+                .iter()
+                .map(|id| DriveFile {
+                    id: id.clone(),
+                    name: id.clone(),
+                    size: 1,
+                    modified_time: None,
+                    app_properties: None,
+                })
+                .collect())
+        }
+
+        async fn delete_file(&self, file_id: &str) -> Result<()> {
+            self.record(format!("delete {file_id}"));
+            Ok(())
+        }
+
+        async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<()> {
+            self.record(format!("rename {file_id} {new_name}"));
+            if self.fail_rename {
+                return Err(CloudBackupError::NetworkError("reset".to_string()));
+            }
+            Ok(())
+        }
+    }
+
+    struct FakeSnapshot;
+
+    #[async_trait]
+    impl DatabaseSnapshotPort for FakeSnapshot {
+        async fn snapshot(&self) -> Result<Vec<u8>> {
+            Ok(DATABASE.to_vec())
+        }
+    }
+
+    struct FakeConnectivity(bool);
+
+    #[async_trait]
+    impl ConnectivityCheckPort for FakeConnectivity {
+        async fn is_online(&self) -> Result<bool> {
+            Ok(self.0)
+        }
+
+        async fn watch_connectivity(&self) -> Result<tokio::sync::broadcast::Receiver<bool>> {
+            Err(CloudBackupError::NotImplemented)
+        }
+    }
+
+    struct FakeImportStatus(bool);
+
+    #[async_trait]
+    impl ImportStatusPort for FakeImportStatus {
+        async fn is_import_in_progress(&self) -> Result<bool> {
+            Ok(self.0)
+        }
+    }
+
+    type Answer<T> = Pin<Box<dyn Future<Output = Result<T>> + Send>>;
+
+    async fn sync(drive: &Arc<FakeDrive>, online: bool, importing: bool) -> Result<BackupListItem> {
+        let record_count = || -> Answer<u64> { Box::pin(async { Ok(42) }) };
+        let schema_version = || -> Answer<i32> { Box::pin(async { Ok(7) }) };
+        sync_backup(
+            Arc::new(FakeSnapshot),
+            drive.clone(),
+            Arc::new(FakeConnectivity(online)),
+            Arc::new(FakeImportStatus(importing)),
+            &record_count,
+            &schema_version,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn it_should_upload_under_a_temporary_name_then_rename() {
+        let drive = Arc::new(FakeDrive::default());
+
+        let item = sync(&drive, true, false).await.expect("sync should work");
+
+        let calls = drive.calls();
+        let uploaded_name = calls[2]
+            .strip_prefix("upload ")
+            .expect("third call should upload");
+        let final_name = uploaded_name
+            .strip_suffix(".tmp")
+            .expect("upload should use a temporary name");
+        assert!(final_name.ends_with("_v7.db.gz"));
+        assert_eq!(calls[3], format!("rename new {final_name}"));
+
+        let (data, metadata) = drive
+            .upload
+            .lock()
+            .expect("upload")
+            .clone()
+            .expect("something should be uploaded");
+        let mut restored = Vec::new();
+        GzDecoder::new(data.as_slice())
+            .read_to_end(&mut restored)
+            .expect("upload should be gzip");
+        assert_eq!(restored, DATABASE);
+        assert_eq!(
+            metadata["appProperties"]["checksum"],
+            calculate_checksum(DATABASE)
+        );
+        assert_eq!(metadata["appProperties"]["recordCount"], "42");
+        assert!(item.is_initial);
+        assert_eq!(item.record_count, 42);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn it_should_delete_only_the_backups_beyond_the_newest_five() {
+        let drive = Arc::new(FakeDrive::holding(&["e", "d", "c", "b", "a"]));
+
+        let item = sync(&drive, true, false).await.expect("sync should work");
+
+        assert!(!item.is_initial);
+        assert_eq!(drive.deletions(), vec!["delete a".to_string()]);
+    }
+
+    #[rstest::rstest]
+    #[case::upload(true, false)]
+    #[case::rename(false, true)]
+    #[tokio::test]
+    #[serial]
+    async fn it_should_delete_nothing_when_the_new_backup_is_not_stored(
+        #[case] fail_upload: bool,
+        #[case] fail_rename: bool,
+    ) {
+        let drive = Arc::new(FakeDrive {
+            fail_upload,
+            fail_rename,
+            ..FakeDrive::holding(&["e", "d", "c", "b", "a"])
+        });
+
+        let result = sync(&drive, true, false).await;
+
+        assert!(matches!(result, Err(CloudBackupError::NetworkError(_))));
+        assert!(drive.deletions().is_empty());
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn it_should_not_upload_while_offline() {
+        let drive = Arc::new(FakeDrive::default());
+
+        let result = sync(&drive, false, false).await;
+
+        assert!(matches!(result, Err(CloudBackupError::OfflineError)));
+        assert!(drive.calls().is_empty());
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn it_should_not_upload_during_an_import() {
+        let drive = Arc::new(FakeDrive::default());
+
+        let result = sync(&drive, true, true).await;
+
+        assert!(matches!(result, Err(CloudBackupError::ImportInProgress)));
+        assert!(drive.calls().is_empty());
+    }
 
     #[test]
     fn it_should_calculate_a_checksum() {

@@ -23,20 +23,23 @@ const SQLITE_MAGIC: &[u8] = b"SQLite format 3\x00";
 /// 5. Validate SQLite integrity (magic bytes)
 /// 6. Close DB connections
 /// 7. Create safety backup of current DB and atomically replace the file
-/// 8. Caller restarts the app, as the closed connections cannot be reopened
+/// 8. Call `restart` with the outcome, as the closed connections cannot be reopened.
+///    It is not called when the restore fails before closing them.
 #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn restore_backup<P: CloudBackupStoragePort, F, Fut, C, CFut>(
+pub async fn restore_backup<P: CloudBackupStoragePort, F, Fut, C, CFut, R>(
     args: RestoreBackupArgs,
     db_path: &Path,
     storage_port: Arc<P>,
     online_check: F,
     close_database: C,
+    restart: R,
 ) -> Result<RestoreCompleteEvent>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,
     C: FnOnce() -> CFut,
     CFut: Future<Output = ()>,
+    R: FnOnce(bool),
 {
     // Acquire operation lock to prevent concurrent restores
     let _lock = try_acquire_lock(OperationType::Restore)?;
@@ -44,7 +47,7 @@ where
     validate_confirmation(&args.confirmation)?;
     ensure_online_with(&online_check).await?;
 
-    restore_backup_core(args, db_path, storage_port, close_database).await
+    restore_backup_core(args, db_path, storage_port, close_database, restart).await
 }
 
 fn validate_confirmation(confirmation: &str) -> Result<()> {
@@ -67,15 +70,17 @@ where
     Ok(())
 }
 
-async fn restore_backup_core<P: CloudBackupStoragePort, C, CFut>(
+async fn restore_backup_core<P: CloudBackupStoragePort, C, CFut, R>(
     args: RestoreBackupArgs,
     db_path: &Path,
     storage_port: Arc<P>,
     close_database: C,
+    restart: R,
 ) -> Result<RestoreCompleteEvent>
 where
     C: FnOnce() -> CFut,
     CFut: Future<Output = ()>,
+    R: FnOnce(bool),
 {
     let backup_id = args.backup_id;
 
@@ -91,18 +96,32 @@ where
     // Only now that the backup is known to be good: a failed download must
     // leave the app with a working database
     close_database().await;
-    remove_wal_files(db_path).await?;
-
-    // Create safety backup before replacing
-    create_safety_backup(db_path).await?;
-
-    // Replace database file
-    replace_database(db_path, &decompressed_data).await?;
+    let replaced = replace_closed_database(db_path, &decompressed_data).await;
+    // The closed connections cannot be reopened, so even a failure needs a restart
+    restart(replaced.is_ok());
+    replaced.map_err(announce_restart)?;
 
     Ok(RestoreCompleteEvent {
         backup_id,
         restored_at: Utc::now().to_rfc3339(),
     })
+}
+
+/// Tell the user why the app is about to restart.
+fn announce_restart(error: CloudBackupError) -> CloudBackupError {
+    match error {
+        CloudBackupError::RestoreError(reason) => CloudBackupError::RestoreError(format!(
+            "{reason} The app will restart, then you can try again."
+        )),
+        other => other,
+    }
+}
+
+/// Replace the file of a closed database, keeping a copy of the current one.
+async fn replace_closed_database(db_path: &Path, data: &[u8]) -> Result<()> {
+    remove_wal_files(db_path).await?;
+    create_safety_backup(db_path).await?;
+    replace_database(db_path, data).await
 }
 
 /// Decompress a gzip-compressed backup
@@ -150,7 +169,7 @@ async fn remove_wal_files(db_path: &Path) -> Result<()> {
         };
         if suffix == "-wal" && metadata.len() > 0 {
             return Err(CloudBackupError::RestoreError(
-                "The database is still in use. Restart the app and try again.".to_string(),
+                "The database is still in use.".to_string(),
             ));
         }
         tokio::fs::remove_file(&path).await.map_err(|e| {
@@ -317,6 +336,7 @@ mod tests {
             &db_path,
             storage,
             || async {},
+            |_| {},
         )
         .await;
 
@@ -334,6 +354,7 @@ mod tests {
         let db_path = tmp.path().join("app.sqlite");
         std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
         let closed = std::sync::atomic::AtomicBool::new(false);
+        let mut restarted = false;
 
         let result = restore_backup_core(
             RestoreBackupArgs {
@@ -345,11 +366,13 @@ mod tests {
                 backup_data: b"not gzip".to_vec(),
             }),
             || async { closed.store(true, std::sync::atomic::Ordering::SeqCst) },
+            |_| restarted = true,
         )
         .await;
 
         assert!(result.is_err());
         assert!(!closed.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(!restarted);
         assert_eq!(
             std::fs::read(&db_path).expect("db should be readable"),
             b"old database bytes"
@@ -369,6 +392,88 @@ mod tests {
         std::fs::write(&wal_path, b"").expect("wal should be writable");
         assert!(remove_wal_files(&db_path).await.is_ok());
         assert!(!wal_path.exists());
+    }
+
+    /// A compressed backup that passes the integrity check
+    fn compressed_sqlite() -> Vec<u8> {
+        let mut bytes = Vec::from(SQLITE_MAGIC);
+        bytes.extend_from_slice(&[1_u8; 256]);
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&bytes).expect("compression should work");
+        encoder.finish().expect("compression should finish")
+    }
+
+    /// Restores a good backup over `db_path`, returning what the restart was told
+    async fn restore_good_backup(db_path: &Path) -> (Result<RestoreCompleteEvent>, Option<bool>) {
+        let mut restarted = None;
+        let result = restore_backup_core(
+            RestoreBackupArgs {
+                backup_id: "backup-123".to_string(),
+                confirmation: "RESTORE".to_string(),
+            },
+            db_path,
+            Arc::new(TestStoragePort {
+                backup_data: compressed_sqlite(),
+            }),
+            || async {},
+            |restored| restarted = Some(restored),
+        )
+        .await;
+        (result, restarted)
+    }
+
+    #[tokio::test]
+    async fn it_should_restart_after_a_restore() {
+        let tmp = tempdir().expect("tempdir should be created");
+        let db_path = tmp.path().join("app.sqlite");
+        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
+
+        let (result, restarted) = restore_good_backup(&db_path).await;
+
+        assert!(result.is_ok());
+        assert_eq!(restarted, Some(true));
+    }
+
+    #[tokio::test]
+    async fn it_should_restart_when_a_restore_fails_after_closing_the_database() {
+        let tmp = tempdir().expect("tempdir should be created");
+        let db_path = tmp.path().join("app.sqlite");
+        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
+        std::fs::write(tmp.path().join("app.sqlite-wal"), b"changes")
+            .expect("wal should be writable");
+
+        let (result, restarted) = restore_good_backup(&db_path).await;
+
+        assert!(matches!(
+            result,
+            Err(CloudBackupError::RestoreError(reason)) if reason.contains("will restart")
+        ));
+        assert_eq!(restarted, Some(false));
+        assert_eq!(
+            std::fs::read(&db_path).expect("db should be readable"),
+            b"old database bytes"
+        );
+    }
+
+    #[tokio::test]
+    async fn it_should_keep_a_safety_copy_of_the_replaced_database() {
+        let tmp = tempdir().expect("tempdir should be created");
+        let db_path = tmp.path().join("app.sqlite");
+        std::fs::write(&db_path, b"old database bytes").expect("seed db should be writable");
+
+        let (result, _) = restore_good_backup(&db_path).await;
+
+        assert!(result.is_ok());
+        let copies: Vec<_> = std::fs::read_dir(tmp.path())
+            .expect("dir should be readable")
+            .map(|entry| entry.expect("entry should be readable").path())
+            .filter(|path| path.to_string_lossy().contains(".backup_"))
+            .collect();
+        assert_eq!(copies.len(), 1);
+        assert_eq!(
+            std::fs::read(&copies[0]).expect("copy should be readable"),
+            b"old database bytes"
+        );
     }
 
     #[test]

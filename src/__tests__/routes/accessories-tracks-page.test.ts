@@ -166,6 +166,38 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     }
   );
 
+  it.each(['getRailwayTrackInventories', 'getRailwayTrackInventory'] as const)(
+    'shows the backend message when %s is rejected by a command',
+    async (command) => {
+      commands[command].mockRejectedValueOnce({
+        DatabaseError: { message: 'disk I/O error', error_id: 'ERR-1' }
+      });
+      render(RailwayTracksPage);
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('disk I/O error');
+      expect(alert).not.toHaveTextContent('[object Object]');
+    }
+  );
+
+  it('ignores a late failure of an inventory no longer selected', async () => {
+    await renderPage();
+    const answer = commands.getRailwayTrackInventory.getMockImplementation()!;
+    let failYard = () => {};
+    commands.getRailwayTrackInventory.mockImplementation((id: string) =>
+      id === 'yard'
+        ? new Promise((_, reject) => (failYard = () => reject(new Error('Yard is broken'))))
+        : answer(id)
+    );
+    await fireEvent.click(screen.getByRole('button', { name: /Yard/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Main layout/ }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    failYard();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
   it('keeps the inventory selected last when an earlier one loads late', async () => {
     await renderPage();
     const answer = commands.getRailwayTrackInventory.getMockImplementation()!;

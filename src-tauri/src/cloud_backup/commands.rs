@@ -32,6 +32,8 @@ const STORAGE_SERVICE: &str = "com.rusty-shed.oauth.google";
 
 /// Time for the frontend to show the outcome of a restore before the restart.
 const RESTART_DELAY: std::time::Duration = std::time::Duration::from_millis(1500);
+/// Longer than [`RESTART_DELAY`], to leave time to read why the restore failed
+const FAILED_RESTORE_RESTART_DELAY: std::time::Duration = std::time::Duration::from_secs(6);
 
 fn create_oauth_service(storage: Arc<dyn SecureStorage>) -> OAuthService {
     OAuthService::new(GOOGLE_CLIENT_ID.to_string(), storage)
@@ -471,15 +473,21 @@ pub async fn cloud_backup_restore_inner(
         storage_port,
         || async { crate::cloud_backup::infrastructure::is_online().await },
         || close_database,
+        // The closed pool cannot be reopened, so the app needs a new process
+        move |restored| {
+            let delay = if restored {
+                RESTART_DELAY
+            } else {
+                FAILED_RESTORE_RESTART_DELAY
+            };
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(delay).await;
+                app.request_restart();
+            });
+        },
     )
     .await
     .map_err(CommandError::from)?;
-
-    // The closed pool cannot be reopened, so the restored data needs a new process
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(RESTART_DELAY).await;
-        app.request_restart();
-    });
 
     Ok(())
 }

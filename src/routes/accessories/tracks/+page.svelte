@@ -27,6 +27,7 @@
     matchesQuery,
     trackTitle
   } from '$lib/features/track-inventory/utils/track-items';
+  import { normalizeError } from '$lib/shared/services/TauriAdapter';
   import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { localeState } from '$lib/stores/locale.svelte';
@@ -92,7 +93,7 @@
       await select(next);
     } catch (err) {
       console.error('[Tracks] Failed to load:', err);
-      error = err instanceof Error ? err.message : String(err);
+      error = normalizeError(err).message;
     }
   }
 
@@ -111,7 +112,7 @@
       if (activeId === id) inventory = view;
     } catch (err) {
       console.error('[Tracks] Failed to load the inventory:', err);
-      if (activeId === id) error = err instanceof Error ? err.message : String(err);
+      if (activeId === id) error = normalizeError(err).message;
     }
   }
 
