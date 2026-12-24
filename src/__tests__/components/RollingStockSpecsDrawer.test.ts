@@ -396,6 +396,53 @@ describe('RollingStockSpecsDrawer', () => {
     });
   });
 
+  describe('Lengths with decimals', () => {
+    it('shows them and saves them unrounded', async () => {
+      vi.mocked(commands.getRailwayModelById).mockResolvedValue({
+        ...mockRailwayModelView,
+        rollingStock: [
+          {
+            ...mockLocomotive,
+            lengthOverBuffer: { millimeters: '172.5', inches: null },
+            technicalSpecifications: {
+              ...mockLocomotive.technicalSpecifications,
+              minimum_radius: '357.5'
+            }
+          }
+        ]
+      } as never);
+      render(RollingStockSpecsDrawer, {
+        props: {
+          open: true,
+          railwayModelId: RAILWAY_MODEL_ID,
+          rollingStockId: ROLLING_STOCK_ID,
+          ownedRollingStockId: 'owned-rs-1',
+          section: 'technical',
+          onClose: vi.fn()
+        }
+      });
+      const length = await screen.findByLabelText<HTMLInputElement>('Length (mm)');
+      const radius = screen.getByLabelText<HTMLInputElement>('Minimum radius (mm)');
+      expect(length).toHaveValue(172.5);
+      expect(radius).toHaveValue(357.5);
+      expect(length).toBeValid();
+      expect(radius).toBeValid();
+
+      await fireEvent.input(length, { target: { value: '172.25' } });
+      await fireEvent.input(radius, { target: { value: '360.75' } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(commands.updateRollingStockDcc).toHaveBeenCalledWith(
+          expect.objectContaining({ lengthMillimeters: 172.25 })
+        )
+      );
+      expect(commands.updateRollingStockSpecifications).toHaveBeenCalledWith(
+        expect.objectContaining({ minimumRadius: 360.75 })
+      );
+    });
+  });
+
   describe('FR-028: Save failure keeps drawer open with values preserved', () => {
     it('shows inline error, keeps drawer open, and preserves values when updateRollingStockSpecifications rejects', async () => {
       vi.mocked(commands.updateRollingStockSpecifications).mockRejectedValue(

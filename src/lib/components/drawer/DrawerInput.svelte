@@ -6,6 +6,7 @@
     type?: string;
     min?: string | number;
     max?: string | number;
+    step?: string | number;
     maxLength?: number;
     value?: string | number | null;
     placeholder?: string;
