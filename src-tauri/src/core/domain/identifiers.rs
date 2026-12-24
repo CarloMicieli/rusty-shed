@@ -154,7 +154,7 @@ pub enum IdParseError {
     },
 }
 
-/// Macro to implement TryFrom and Display for identifier types.
+/// Macro to implement TryFrom, FromStr and Display for identifier types.
 #[macro_export]
 macro_rules! impl_identifier_traits {
     ($type:ty) => {
@@ -163,6 +163,14 @@ macro_rules! impl_identifier_traits {
 
             fn try_from(value: &str) -> Result<Self, Self::Error> {
                 <$type as $crate::core::domain::identifiers::Identifier>::try_from_str(value)
+            }
+        }
+
+        impl std::str::FromStr for $type {
+            type Err = $crate::core::domain::identifiers::IdParseError;
+
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
+                <$type>::try_from(value)
             }
         }
 

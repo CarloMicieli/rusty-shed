@@ -48,6 +48,14 @@ impl TryFrom<&str> for Language {
     }
 }
 
+impl std::str::FromStr for Language {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -4,7 +4,7 @@ Auto-generated from all feature plans. Last updated: 2026-01-30
 
 ## Active Technologies
 
-- Rust 1.95.0 (edition 2024)
+- Rust 1.101.0 (edition 2024)
 - TypeScript 5.9.3 (strict)
 - Svelte 5 (Runes) / SvelteKit 2.x
 - Tauri 2.x
@@ -39,7 +39,7 @@ pnpm vitest
 
 ## Code Style
 
-Rust 1.95.0 (backend), TypeScript 5.9.3 (frontend): Follow standard conventions
+Rust 1.101.0 (backend), TypeScript 5.9.3 (frontend): Follow standard conventions
 
 ## Recent Changes
 

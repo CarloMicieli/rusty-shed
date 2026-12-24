@@ -122,6 +122,14 @@ impl TryFrom<&str> for RailwayModelId {
     }
 }
 
+impl std::str::FromStr for RailwayModelId {
+    type Err = RailwayModelIdError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 impl TryFrom<String> for RailwayModelId {
     type Error = RailwayModelIdError;
 

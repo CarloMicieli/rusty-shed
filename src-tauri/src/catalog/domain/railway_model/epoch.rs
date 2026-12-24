@@ -200,6 +200,14 @@ impl TryFrom<&str> for EpochKind {
     }
 }
 
+impl std::str::FromStr for EpochKind {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 impl From<EpochKind> for Epoch {
     fn from(k: EpochKind) -> Self {
         Epoch(k.to_string())

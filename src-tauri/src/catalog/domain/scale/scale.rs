@@ -190,6 +190,14 @@ impl TryFrom<&str> for Scale {
     }
 }
 
+impl std::str::FromStr for Scale {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

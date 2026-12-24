@@ -52,6 +52,14 @@ impl TryFrom<&str> for SceneryScale {
     }
 }
 
+impl std::str::FromStr for SceneryScale {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
