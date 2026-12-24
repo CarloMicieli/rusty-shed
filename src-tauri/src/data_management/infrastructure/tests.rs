@@ -1969,6 +1969,29 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn roundtrip_preserves_the_total_length_when_there_is_one(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        for total_length in [Some(919.5), None] {
+            sqlx::query("UPDATE railway_models SET total_length_mm = ?")
+                .bind(total_length)
+                .execute(&pool)
+                .await
+                .expect("set total length");
+            let archive_path = build_archive(&pool, media_dir.path()).await;
+            let import_pool = fresh_import_pool().await;
+            run_import(&import_pool, &archive_path, media_dir.path()).await;
+            let imported: Option<f64> =
+                sqlx::query_scalar("SELECT total_length_mm FROM railway_models")
+                    .fetch_one(&import_pool)
+                    .await
+                    .unwrap();
+            assert_eq!(imported, total_length);
+            let _ = tokio::fs::remove_file(&archive_path).await;
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn roundtrip_accepts_every_delivery_date(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");

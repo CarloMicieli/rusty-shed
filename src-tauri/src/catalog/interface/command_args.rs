@@ -12,16 +12,17 @@ use crate::{
         RailwayModelTextField, SaveRailwayModelInput, SearchRailwayModelsInput,
         SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
         UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
-        UpdateRailwayModelTextsInput, UpdateRollingStockDccInput,
-        UpdateRollingStockIdentificationInput, UpdateRollingStockPrototypeInput,
-        UpdateRollingStockSpecificationsInput,
+        UpdateRailwayModelTextsInput, UpdateRailwayModelTotalLengthInput,
+        UpdateRollingStockDccInput, UpdateRollingStockIdentificationInput,
+        UpdateRollingStockPrototypeInput, UpdateRollingStockSpecificationsInput,
     },
     catalog::domain::livery::LiveryId,
     catalog::domain::prototype::PrototypeId,
     catalog::domain::railway_model::{
         AvailabilityStatus, BodyShellType, Category, ChassisType, Control, CouplerTypeId,
-        CouplingSocket, DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers, Radius,
-        RailwayModelId, RollingStockId, RollingStockInput, RollingStockSpecPatch, ServiceLevel,
+        CouplingSocket, DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers,
+        PowerMethod, Radius, RailwayModelId, RollingStockId, RollingStockInput,
+        RollingStockSpecPatch, ServiceLevel, TotalLength,
     },
     catalog::domain::scale::Scale,
     collecting::domain::OwnedRollingStockId,
@@ -229,6 +230,10 @@ pub struct UpdateRailwayModelClassificationArgs {
     pub epoch: Option<Epoch>,
     /// New category value, if being updated.
     pub category: Option<Category>,
+    /// New power method, if being updated.
+    pub power_method: Option<PowerMethod>,
+    /// New availability status, if being updated.
+    pub availability_status: Option<AvailabilityStatus>,
 }
 
 impl From<UpdateRailwayModelClassificationArgs> for UpdateRailwayModelClassificationInput {
@@ -238,6 +243,8 @@ impl From<UpdateRailwayModelClassificationArgs> for UpdateRailwayModelClassifica
             scale: args.scale,
             epoch: args.epoch,
             category: args.category,
+            power_method: args.power_method,
+            availability_status: args.availability_status,
         }
     }
 }
@@ -275,6 +282,57 @@ impl TryFrom<UpdateRailwayModelDeliveryDateArgs> for UpdateRailwayModelDeliveryD
         Ok(Self {
             railway_model_id: args.railway_model_id,
             delivery_date,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UpdateRailwayModelTotalLength args
+// ---------------------------------------------------------------------------
+
+/// Arguments for recording the length of a whole set.
+///
+/// Pass `total_length_millimeters` as `None` to clear the value.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateRailwayModelTotalLengthArgs {
+    /// The railway model to update.
+    pub railway_model_id: RailwayModelId,
+    /// New length in millimeters, which must be positive, or `None` to clear.
+    #[garde(custom(validate_opt_total_length))]
+    pub total_length_millimeters: Option<f64>,
+}
+
+fn validate_opt_total_length(value: &Option<f64>, _: &()) -> garde::Result {
+    match value {
+        Some(millimeters) if parse_total_length(*millimeters).is_none() => {
+            Err(garde::Error::new("error_invalid_total_length"))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn parse_total_length(millimeters: f64) -> Option<TotalLength> {
+    Decimal::from_f64(millimeters).and_then(|value| TotalLength::from_millimeters(value).ok())
+}
+
+impl TryFrom<UpdateRailwayModelTotalLengthArgs> for UpdateRailwayModelTotalLengthInput {
+    type Error = DomainError;
+
+    fn try_from(args: UpdateRailwayModelTotalLengthArgs) -> Result<Self, Self::Error> {
+        let total_length = args
+            .total_length_millimeters
+            .map(|millimeters| {
+                parse_total_length(millimeters).ok_or_else(|| {
+                    DomainError::validation(format!("invalid total length: {millimeters}"))
+                })
+            })
+            .transpose()?;
+
+        Ok(Self {
+            railway_model_id: args.railway_model_id,
+            total_length,
         })
     }
 }

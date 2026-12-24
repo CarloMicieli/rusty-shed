@@ -17,6 +17,7 @@
    * ```
    */
   import * as m from '$lib/paraglide/messages';
+  import { toaster } from '$lib/toaster';
   import Pencil from '@lucide/svelte/icons/pencil';
 
   interface Option {
@@ -29,11 +30,22 @@
     value: string;
     /** Available options to pick from. */
     options: Option[];
+    /** What the value is, for screen readers. */
+    label?: string;
+    /** Id of an element that explains the value. */
+    describedby?: string;
+    /** Shown in place of a missing value. */
+    placeholder?: string;
+    /** How to show the value once chosen, when shorter than in the list. */
+    display?: (id: string) => string;
+    /** Something to know before choosing, shown above the options. */
+    note?: string;
     /** Called with the selected option id when the user picks a value. */
     onSelect: (id: string) => Promise<void>;
   }
 
-  const { value, options, onSelect }: Props = $props();
+  const { value, options, label, describedby, placeholder, display, note, onSelect }: Props =
+    $props();
 
   let isOpen = $state(false);
   let isSaving = $state(false);
@@ -46,6 +58,8 @@
   let listEl = $state<HTMLUListElement | null>(null);
 
   let displayValue = $derived.by(() => {
+    if (display) return display(selectedValue) || (placeholder ?? '');
+    if (placeholder && !selectedValue) return placeholder;
     const option = options.find((o) => o.id === selectedValue || o.label === selectedValue);
     return option?.label ?? selectedValue;
   });
@@ -77,11 +91,14 @@
     const previous = selectedValue;
     selectedValue = id;
     close();
+    triggerEl?.focus();
     isSaving = true;
     try {
       await onSelect(id);
-    } catch {
+    } catch (err) {
+      console.error('Failed to save the choice:', err);
       selectedValue = previous;
+      toaster.error(m.edit_save_error());
     } finally {
       isSaving = false;
     }
@@ -130,16 +147,23 @@
 <!-- Trigger -->
 <div
   bind:this={triggerEl}
-  class="group relative inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-primary/15"
+  class="group relative inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
   role="button"
   tabindex="0"
+  aria-label={label && `${label}: ${displayValue}`}
+  aria-describedby={describedby}
   aria-haspopup="listbox"
   aria-expanded={isOpen}
   onclick={open}
   onkeydown={handleTriggerKeydown}
 >
-  <span class={['text-sm', selectedValue ? 'text-foreground' : 'text-muted-foreground italic']}
-    >{displayValue}</span
+  <span
+    class={[
+      'text-sm',
+      displayValue && displayValue !== placeholder && (selectedValue || display)
+        ? 'text-foreground'
+        : 'text-muted-foreground italic'
+    ]}>{displayValue}</span
   >
   <Pencil
     size={10}
@@ -158,9 +182,13 @@
         >{m.badge_picker_close()}</span
       >
     </div>
+    {#if note}
+      <p class="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">{note}</p>
+    {/if}
     <ul
       bind:this={listEl}
       role="listbox"
+      aria-label={label}
       tabindex="-1"
       class="max-h-48 overflow-y-auto py-1 outline-none"
       onkeydown={handleListKeydown}

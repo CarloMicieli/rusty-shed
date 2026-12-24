@@ -55,6 +55,8 @@ export const commands = {
 	updateRailwayModelClassification: (args: UpdateRailwayModelClassificationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_classification", { args }, options),
 	/** Tauri command to update the delivery date of a railway model. */
 	updateRailwayModelDeliveryDate: (args: UpdateRailwayModelDeliveryDateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_delivery_date", { args }, options),
+	/** Tauri command to record or clear the length of a whole set. */
+	updateRailwayModelTotalLength: (args: UpdateRailwayModelTotalLengthArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_total_length", { args }, options),
 	/** Tauri command to change the prototype and the livery of a rolling stock. */
 	updateRollingStockPrototype: (args: UpdateRollingStockPrototypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_prototype", { args }, options),
 	/** Tauri command to update DCC/length fields of a rolling stock unit. */
@@ -5848,6 +5850,8 @@ export type RailwayModelView_Deserialize = {
 	deliveryDate?: DeliveryDate | null,
 	/**  Optional availability status for the model. */
 	availabilityStatus?: AvailabilityStatus | null,
+	/**  The length of the whole set as stated by the maker, when it was recorded. */
+	totalLength?: TotalLength_Deserialize | null,
 	/**  Metadata for the resource (versioning and timestamps). */
 	metadata: Metadata,
 	/**  Rolling stock instances (UI views) associated with this model. */
@@ -5885,6 +5889,8 @@ export type RailwayModelView_Serialize = {
 	deliveryDate: DeliveryDate | null,
 	/**  Optional availability status for the model. */
 	availabilityStatus: AvailabilityStatus | null,
+	/**  The length of the whole set as stated by the maker, when it was recorded. */
+	totalLength: TotalLength_Serialize | null,
 	/**  Metadata for the resource (versioning and timestamps). */
 	metadata: Metadata,
 	/**  Rolling stock instances (UI views) associated with this model. */
@@ -7225,6 +7231,27 @@ export type TechnicalSpecifications_Serialize = {
 };
 
 /**
+ *  The length of a whole set over its buffers, as its maker states it.
+ *
+ *  It is measured on the coupled set, so it can differ from the sum of the lengths of the vehicles.
+ */
+export type TotalLength = TotalLength_Serialize | TotalLength_Deserialize;
+
+/**
+ *  The length of a whole set over its buffers, as its maker states it.
+ *
+ *  It is measured on the coupled set, so it can differ from the sum of the lengths of the vehicles.
+ */
+export type TotalLength_Deserialize = string;
+
+/**
+ *  The length of a whole set over its buffers, as its maker states it.
+ *
+ *  It is measured on the coupled set, so it can differ from the sum of the lengths of the vehicles.
+ */
+export type TotalLength_Serialize = string;
+
+/**
  *  Rail profile code for a track product.
  *
  *  This enum lists the common model railway rail heights ("Code" values)
@@ -7636,6 +7663,10 @@ export type UpdateRailwayModelClassificationArgs_Deserialize = {
 	epoch?: Epoch | null,
 	/**  New category value, if being updated. */
 	category?: Category | null,
+	/**  New power method, if being updated. */
+	powerMethod?: PowerMethod | null,
+	/**  New availability status, if being updated. */
+	availabilityStatus?: AvailabilityStatus | null,
 };
 
 /**
@@ -7651,6 +7682,10 @@ export type UpdateRailwayModelClassificationArgs_Serialize = {
 	epoch: Epoch | null,
 	/**  New category value, if being updated. */
 	category: Category | null,
+	/**  New power method, if being updated. */
+	powerMethod: PowerMethod | null,
+	/**  New availability status, if being updated. */
+	availabilityStatus: AvailabilityStatus | null,
 };
 
 /**
@@ -7723,6 +7758,37 @@ export type UpdateRailwayModelTextsArgs_Serialize = {
 	description: LocalizedText_Serialize,
 	/**  The details; the languages left blank are removed. */
 	details: LocalizedText_Serialize,
+};
+
+/**
+ *  Arguments for recording the length of a whole set.
+ *
+ *  Pass `total_length_millimeters` as `None` to clear the value.
+ */
+export type UpdateRailwayModelTotalLengthArgs = UpdateRailwayModelTotalLengthArgs_Serialize | UpdateRailwayModelTotalLengthArgs_Deserialize;
+
+/**
+ *  Arguments for recording the length of a whole set.
+ *
+ *  Pass `total_length_millimeters` as `None` to clear the value.
+ */
+export type UpdateRailwayModelTotalLengthArgs_Deserialize = {
+	/**  The railway model to update. */
+	railwayModelId: RailwayModelId,
+	/**  New length in millimeters, which must be positive, or `None` to clear. */
+	totalLengthMillimeters?: number | null,
+};
+
+/**
+ *  Arguments for recording the length of a whole set.
+ *
+ *  Pass `total_length_millimeters` as `None` to clear the value.
+ */
+export type UpdateRailwayModelTotalLengthArgs_Serialize = {
+	/**  The railway model to update. */
+	railwayModelId: RailwayModelId,
+	/**  New length in millimeters, which must be positive, or `None` to clear. */
+	totalLengthMillimeters: number | null,
 };
 
 /**

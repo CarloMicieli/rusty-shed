@@ -1,98 +1,96 @@
 <script lang="ts">
+  import Plus from '@lucide/svelte/icons/plus';
+  import Settings from '@lucide/svelte/icons/settings';
+  import { Button } from '$lib/components/ui/button';
+  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
+  import * as m from '$lib/paraglide/messages';
   import type { RollingStock } from '$lib/types/railway-model';
-  import type { RailwayModelId } from '$lib/bindings';
-  import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-  import type { PrototypeChanges } from '../useRollingStockEditor.svelte';
-  import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
-  import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
-  import type {
-    InstalledParts,
-    RollingStockUnitSpecsFormState
-  } from './rolling-stock-unit-specs-form-state';
+  import { getFlag } from '$lib/utils/flags';
+  import EditableValue from './EditableValue.svelte';
+  import type { UnitFields } from './unit-fields';
+  import UnitActionsMenu from './UnitActionsMenu.svelte';
 
   interface Props {
     unit: RollingStock;
-    installed: InstalledParts;
+    fields: UnitFields;
     editable: boolean;
-    formState: RollingStockUnitSpecsFormState | undefined;
-    specLoaded: boolean;
-    railwayModelId: RailwayModelId;
-    onSaveIdentification: (field: 'roadNumber' | 'depot', value: string) => Promise<void>;
-    onSaveSpec: (field: string, value: string) => Promise<void>;
-    onSaveBoolSpec: (
-      field: 'closeCouplers' | 'digitalShunting',
-      value: boolean | null
-    ) => Promise<void>;
-    onSaveLength: (value: string) => Promise<void>;
-    onSavePrototypeChanges: (changes: PrototypeChanges) => Promise<void>;
-    onDelete?: (unitId: string) => Promise<void>;
+    onOpenSpecs: (section: SpecsSection) => void;
+    onDelete: (unitId: string) => Promise<void>;
     deletePending?: boolean;
-    onSpecsSaved?: () => Promise<void> | void;
   }
 
-  const {
-    unit,
-    installed,
-    editable,
-    formState,
-    specLoaded,
-    railwayModelId,
-    onSaveIdentification,
-    onSaveSpec,
-    onSaveBoolSpec,
-    onSaveLength,
-    onSavePrototypeChanges,
-    onDelete,
-    deletePending = false,
-    onSpecsSaved
-  }: Props = $props();
+  const { unit, fields, editable, onOpenSpecs, onDelete, deletePending = false }: Props = $props();
 
-  let specsDrawerOpen = $state(false);
+  const shown = $derived(
+    [fields.serviceLevel, ...fields.main, ...fields.recorded].filter((field) => field !== null)
+  );
 </script>
 
-<div class="overflow-hidden rounded-lg border border-border bg-card">
-  <div class="border-b border-border bg-card px-3 py-2">
-    <RollingStockListItemHeader
-      {unit}
-      {editable}
-      {formState}
-      {specLoaded}
-      onSaveRoadNumber={(v) => onSaveIdentification('roadNumber', v)}
-      onSaveType={(type) => onSavePrototypeChanges({ rollingStockType: type || null })}
-      onEditSpecs={() => {
-        specsDrawerOpen = true;
-      }}
-      {onDelete}
-      {deletePending}
-    />
+<div class="@container rounded-lg border border-border bg-card" data-testid="unit">
+  <div class="flex items-start justify-between gap-3 border-b border-border px-3 py-2">
+    <div class="min-w-0 space-y-0.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="text-lg leading-none" aria-hidden="true">{getFlag(unit.country_code)}</span>
+        {#if unit.railway_company}
+          <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+        {/if}
+        <div class="min-w-0 font-mono font-bold">
+          <EditableValue
+            field={fields.roadNumber}
+            addLabel={m.spec_add_named({ name: fields.roadNumber.label })}
+          />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-2 text-sm text-foreground">
+        {#if fields.series}
+          <EditableValue field={fields.series} />
+          <span aria-hidden="true" class="text-muted-foreground">·</span>
+        {/if}
+        <EditableValue field={fields.type} />
+      </div>
+    </div>
+
+    {#if editable}
+      <div class="flex shrink-0 items-center gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="text-muted-foreground"
+          aria-label={m.rolling_stock_edit_specs_button()}
+          onclick={() => onOpenSpecs('all')}
+        >
+          <Settings aria-hidden="true" />
+          <span class="hidden @md:inline">{m.rolling_stock_edit_specs_button()}</span>
+        </Button>
+        <UnitActionsMenu
+          {unit}
+          name={unit.road_number || unit.series_code}
+          {onDelete}
+          {deletePending}
+        />
+      </div>
+    {/if}
   </div>
 
-  <div class="px-3 pt-3">
-    <RollingStockUnitSpecsGrid
-      {unit}
-      {installed}
-      {editable}
-      {formState}
-      {specLoaded}
-      {onSaveIdentification}
-      {onSaveSpec}
-      {onSaveBoolSpec}
-      {onSaveLength}
-      {onSavePrototypeChanges}
-    />
+  <div class="space-y-3 p-3">
+    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 @xs:grid-cols-2 @2xl:grid-cols-3">
+      {#each shown as field (field.id)}
+        <div class="min-w-0">
+          <dt class="text-xs text-muted-foreground">{field.label}</dt>
+          <dd class="text-sm break-words text-foreground"><EditableValue {field} /></dd>
+        </div>
+      {/each}
+    </dl>
+    {#if editable}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="-ml-3 text-muted-foreground"
+        onclick={() => onOpenSpecs('all')}
+      >
+        <Plus aria-hidden="true" />
+        {m.rolling_stock_add_technical_details()}
+      </Button>
+    {/if}
   </div>
 </div>
-
-{#if editable}
-  <RollingStockSpecsDrawer
-    open={specsDrawerOpen}
-    {railwayModelId}
-    rollingStockId={unit.id}
-    ownedRollingStockId={unit.ownedRollingStockId}
-    currentCouplerId={unit.currentCouplerId}
-    onClose={() => {
-      specsDrawerOpen = false;
-    }}
-    onSaved={() => onSpecsSaved?.()}
-  />
-{/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { isCarCategory } from '$lib/components/model-details/components/rolling-stock-summary';
   import * as m from '$lib/paraglide/messages.js';
   import type { PrototypeView, ServiceLevel } from '$lib/bindings';
   import { DrawerSectionCard, FormInput } from '$lib/components/drawer';
@@ -36,6 +38,10 @@
 
   const prototype = $derived(prototypeLibrary.findPrototype(prototypeId));
 
+  // Cars have no depot; one recorded for a car anyway can still be corrected
+  const hadDepot = untrack(() => !!depot);
+  const showDepot = $derived(hadDepot || !isCarCategory(prototype?.category ?? null));
+
   function selectPrototype(selected: PrototypeView) {
     if (selected.id === prototypeId) return;
     // Liveries belong to a company, and the rest was different from the previous prototype
@@ -72,13 +78,15 @@
         class="font-mono"
         {disabled}
       />
-      <FormInput
-        id="proto-depot"
-        label={m.rolling_stock_field_depot()}
-        bind:value={depot}
-        placeholder={m.rolling_stock_placeholder_depot()}
-        {disabled}
-      />
+      {#if showDepot}
+        <FormInput
+          id="proto-depot"
+          label={m.rolling_stock_field_depot()}
+          bind:value={depot}
+          placeholder={m.rolling_stock_placeholder_depot()}
+          {disabled}
+        />
+      {/if}
     </div>
     {#if prototype}
       <PrototypeOverrides

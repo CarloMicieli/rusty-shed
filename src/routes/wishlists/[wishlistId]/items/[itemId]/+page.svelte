@@ -203,7 +203,6 @@
             model={displayModel}
             editable={true}
             isWishlist={true}
-            showStatus={false}
             onModelUpdated={handleModelUpdated}
             beforeDetails={isWide.current ? undefined : panel}
           />

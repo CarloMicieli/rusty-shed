@@ -13,6 +13,7 @@
     type RollingStockView
   } from '$lib/bindings';
   import { prototypeLibrary } from '$lib/features/prototypes';
+  import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
@@ -34,6 +35,10 @@
     ownedRollingStockId: string;
     /** The currently installed coupler type ID, if any. */
     currentCouplerId?: string | null;
+    /** The part to start from; the others stay folded. */
+    section?: SpecsSection;
+    /** When false, the coupler fitted by the user is left out (e.g. wishlist context). */
+    showCouplerType?: boolean;
     /** Called after a successful save (to trigger parent refresh). */
     onSaved?: () => void;
     /** Called when the drawer requests to close. */
@@ -46,6 +51,8 @@
     rollingStockId,
     ownedRollingStockId,
     currentCouplerId = null,
+    section = 'prototype',
+    showCouplerType = true,
     onSaved,
     onClose
   }: Props = $props();
@@ -97,12 +104,14 @@
   const filteredCouplers = $derived(
     ($form.couplingSocket as string)
       ? allCouplers.filter((c) => c.compatible_socket === ($form.couplingSocket as string))
-      : []
+      : // Without a socket nothing says that the fitted one is wrong
+        allCouplers.filter((c) => c.id === $form.selectedCouplerTypeId)
   );
 
   // Clear selected coupler when the socket changes and it's no longer compatible
   $effect(() => {
     if (
+      $form.couplingSocket &&
       $form.selectedCouplerTypeId &&
       !filteredCouplers.some((c) => c.id === $form.selectedCouplerTypeId)
     ) {
@@ -373,8 +382,11 @@
         {controlOptions}
         {dccInterfaceOptions}
         {couplingSockeOptions}
+        bind:selectedCouplerTypeId={$form.selectedCouplerTypeId}
+        {showCouplerType}
         {filteredCouplers}
         {expandTechnical}
+        {section}
       />
     </div>
   {/if}

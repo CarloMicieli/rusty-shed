@@ -23,6 +23,7 @@ mod update_railway_model_classification;
 mod update_railway_model_delivery_date;
 mod update_railway_model_text;
 mod update_railway_model_texts;
+mod update_railway_model_total_length;
 mod update_rolling_stock_dcc;
 mod update_rolling_stock_identification;
 mod update_rolling_stock_prototype;
@@ -61,6 +62,9 @@ pub use update_railway_model_delivery_date::UpdateRailwayModelDeliveryDateInput;
 pub use update_railway_model_text::UpdateRailwayModelText;
 pub use update_railway_model_text::{RailwayModelTextField, UpdateRailwayModelTextInput};
 pub use update_railway_model_texts::{UpdateRailwayModelTexts, UpdateRailwayModelTextsInput};
+pub use update_railway_model_total_length::{
+    UpdateRailwayModelTotalLength, UpdateRailwayModelTotalLengthInput,
+};
 pub use update_rolling_stock_dcc::UpdateRollingStockDcc;
 pub use update_rolling_stock_dcc::UpdateRollingStockDccInput;
 pub use update_rolling_stock_identification::UpdateRollingStockIdentification;

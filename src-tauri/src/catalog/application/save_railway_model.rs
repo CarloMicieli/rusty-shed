@@ -206,6 +206,7 @@ impl SaveRailwayModel {
                 category: railway_model_params.category,
                 delivery_date: railway_model_params.delivery_date.clone(),
                 availability_status: railway_model_params.availability_status,
+                total_length: None,
                 rolling_stocks: Vec::new(),
                 pending_events: Vec::new(),
             };
@@ -304,6 +305,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![locomotive],
             pending_events: Vec::new(),
         }

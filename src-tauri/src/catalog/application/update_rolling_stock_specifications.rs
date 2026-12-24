@@ -90,6 +90,7 @@ mod tests {
             category: Category::Locomotives,
             delivery_date: None,
             availability_status: None,
+            total_length: None,
             rolling_stocks: vec![loco],
             pending_events: vec![],
         }

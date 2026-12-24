@@ -12,9 +12,12 @@ export function isCarCategory(category: string | null): boolean {
   return category === 'PASSENGER_CAR' || category === 'FREIGHT_CAR';
 }
 
-/** What enthusiasts call a powered vehicle by, such as "E.645 · II serie" */
+export function poweredUnits(units: RollingStock[]): RollingStock[] {
+  return units.filter(({ category }) => !isCarCategory(category));
+}
+
+/** What enthusiasts call a vehicle by, such as "E.645 · II serie" */
 export function seriesLabel(unit: RollingStock): string | null {
-  if (unit.category === null || isCarCategory(unit.category)) return null;
   return [unit.series_code, unit.series_name].filter(Boolean).join(' · ') || null;
 }
 
@@ -28,7 +31,55 @@ export function totalLengthMm(units: RollingStock[]): number | null {
   return units.length > 0 ? Math.round(total * 10) / 10 : null;
 }
 
-export function sharedLivery(units: RollingStock[]): string | null {
-  const livery = units[0]?.livery ?? null;
-  return units.every((unit) => unit.livery === livery) ? livery : null;
+export interface ModelLength {
+  value: number | null;
+  /** The length of the only vehicle, the total stated by the maker, or the sum of the vehicles */
+  source: 'unit' | 'recorded' | 'sum';
+}
+
+export function modelLength(
+  model: Pick<RailwayModel, 'rolling_stock' | 'total_length_mm'>
+): ModelLength {
+  const units = model.rolling_stock;
+  if (units.length === 1) return { value: units[0].length_mm, source: 'unit' };
+  if (model.total_length_mm) return { value: model.total_length_mm, source: 'recorded' };
+  return { value: totalLengthMm(units), source: 'sum' };
+}
+
+/** The whole set has to get round the curve, so the most demanding vehicle decides */
+export function largestMinimumRadius(units: RollingStock[]): number | null {
+  const radii = units.flatMap(({ minimum_radius_mm }) => minimum_radius_mm ?? []);
+  return radii.length > 0 ? Math.max(...radii) : null;
+}
+
+/** Whether all units have the same value, or all of them have none. False without units. */
+export function isShared(units: RollingStock[], pick: (unit: RollingStock) => unknown): boolean {
+  return (
+    units.length > 0 && units.every((unit) => (pick(unit) ?? null) === (pick(units[0]) ?? null))
+  );
+}
+
+/** What the units have in common, which is shown once for all of them */
+export interface SharedFacts {
+  company: boolean;
+  series: boolean;
+  livery: boolean;
+  /** Of the powered units, the only ones they apply to */
+  control: boolean;
+  dccInterface: boolean;
+  minimumRadius: boolean;
+}
+
+export function sharedFacts(units: RollingStock[]): SharedFacts {
+  const powered = poweredUnits(units);
+  // Classes and liveries belong to a company: the same name can be another one elsewhere
+  const company = isShared(units, (unit) => unit.railway_company);
+  return {
+    company,
+    series: company && isShared(units, seriesLabel),
+    livery: company && isShared(units, (unit) => unit.livery),
+    control: isShared(powered, (unit) => unit.control_type),
+    dccInterface: isShared(powered, (unit) => unit.dcc_interface),
+    minimumRadius: isShared(units, (unit) => unit.minimum_radius_mm)
+  };
 }

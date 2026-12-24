@@ -556,6 +556,64 @@ describe('RollingStockSpecsDrawer', () => {
     });
   });
 
+  describe('Fitted coupler', () => {
+    const coupler = {
+      id: 'coupler-1',
+      manufacturer: 'Roco',
+      name: 'Universal',
+      compatible_socket: 'NEM_362'
+    };
+
+    async function openWith(socket: string | null, props: Record<string, unknown> = {}) {
+      vi.mocked(commands.setRollingStockCoupler).mockClear();
+      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.getCouplerTypes).mockResolvedValue([coupler] as never);
+      vi.mocked(commands.getRailwayModelById).mockResolvedValue({
+        ...mockRailwayModelView,
+        rollingStock: [
+          {
+            ...mockLocomotive,
+            technicalSpecifications: {
+              ...mockLocomotive.technicalSpecifications,
+              coupling: { socket, close_couplers: null, digital_shunting: null }
+            }
+          }
+        ]
+      } as never);
+      render(RollingStockSpecsDrawer, {
+        props: {
+          open: true,
+          railwayModelId: RAILWAY_MODEL_ID,
+          rollingStockId: ROLLING_STOCK_ID,
+          ownedRollingStockId: 'owned-rs-1',
+          currentCouplerId: 'coupler-1',
+          section: 'coupling' as const,
+          onClose: vi.fn(),
+          ...props
+        }
+      });
+      await screen.findByDisplayValue('656 001');
+    }
+
+    it.each(['NEM_362', null])('is shown and kept with the socket %s', async (socket) => {
+      await openWith(socket);
+      expect(await screen.findByText('Roco Universal')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(commands.updateRollingStockSpecifications).toHaveBeenCalledOnce());
+      expect(commands.setRollingStockCoupler).not.toHaveBeenCalled();
+    });
+
+    it('is left out of a wishlist', async () => {
+      await openWith('NEM_362', { showCouplerType: false });
+      expect(screen.getByRole('button', { name: 'Coupling' })).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+      expect(screen.queryByText('Coupler type')).toBeNull();
+    });
+  });
+
   describe('Clean close (no dirty state)', () => {
     it('calls onClose immediately when form is clean and close is triggered', async () => {
       const onClose = vi.fn();

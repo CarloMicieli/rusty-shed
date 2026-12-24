@@ -888,8 +888,8 @@ impl SqliteImportRepository {
             let result = sqlx::query(
                 "INSERT INTO railway_models \
                  (id, manufacturer_id, product_code, power_method, scale, epoch, \
-                  category, delivery_date, availability_status) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  category, delivery_date, availability_status, total_length_mm) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&model.id)
             .bind(&model.manufacturer_id)
@@ -900,6 +900,7 @@ impl SqliteImportRepository {
             .bind(category)
             .bind(&model.delivery_date)
             .bind(&model.availability_status)
+            .bind(model.total_length_millimeters)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::RailwayModels, &label, result)? {
@@ -2840,6 +2841,7 @@ mod tests {
             details: None,
             delivery_date: None,
             availability_status: None,
+            total_length_millimeters: None,
             image: None,
             rolling_stocks: vec![],
         });
@@ -2925,6 +2927,7 @@ mod tests {
             details: None,
             delivery_date: None,
             availability_status: None,
+            total_length_millimeters: None,
             image: None,
             rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:dup:001".to_string()),
@@ -2980,6 +2983,7 @@ mod tests {
             details: None,
             delivery_date: None,
             availability_status: None,
+            total_length_millimeters: None,
             image: None,
             rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:dup:202".to_string()),
@@ -3200,6 +3204,7 @@ mod tests {
             }),
             delivery_date: Some("2025-Q1".to_string()),
             availability_status: Some("AVAILABLE".to_string()),
+            total_length_millimeters: None,
             image: None,
             rolling_stocks: vec![crate::data_management::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:e2e:001".to_string()),

@@ -9,7 +9,7 @@ use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     Coupling, CouplingSocket, FeatureFlag, LengthOverBuffers, OwnValues, Radius,
     RollingStockPrototype, RollingStockRailway, RollingStockType, RollingStockView,
-    TechnicalSpecifications,
+    TechnicalSpecifications, TotalLength,
 };
 use crate::core::domain::{Language, domain_error::DomainError, metadata::Metadata};
 use chrono::{DateTime, Utc};
@@ -107,6 +107,7 @@ impl TryFrom<RailwayModelRow> for RailwayModel {
             category: row.category,
             delivery_date: row.delivery_date,
             availability_status: row.availability_status,
+            total_length: reconstruct_total_length(row.total_length_mm),
             rolling_stocks: Vec::new(),
             pending_events: Vec::new(),
         })
@@ -251,6 +252,13 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
             period_of_activity,
         })
     }
+}
+
+/// Reads the length of a whole set; the database accepts only positive ones.
+pub fn reconstruct_total_length(millimeters: Option<f64>) -> Option<TotalLength> {
+    millimeters
+        .and_then(Decimal::from_f64)
+        .and_then(|value| TotalLength::from_millimeters(value).ok())
 }
 
 /// Helper function to reconstruct `LengthOverBuffers` from database columns.
@@ -493,6 +501,7 @@ mod tests {
                 category: Category::Locomotives,
                 delivery_date: Some(DeliveryDate::Year(2023)),
                 availability_status: Some(AvailabilityStatus::Available),
+                total_length_mm: Some(919.0),
                 created_at: utc_timestamp,
                 updated_at: utc_timestamp,
                 version: 0,

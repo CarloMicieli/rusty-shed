@@ -1,11 +1,14 @@
 import type { RailwayModel } from '$lib/types/railway-model';
 import type {
+  Control,
+  DccInterface,
   FeatureFlag,
   RollingStockView,
   UpdateRollingStockPrototypeArgs_Deserialize
 } from '$lib/bindings';
 import { commands } from '$lib/bindings';
 import { getLocale } from '$lib/paraglide/runtime.js';
+import { parseMillimeters } from '$lib/utils/user-input';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
 
@@ -13,11 +16,22 @@ export interface RsFormState extends RollingStockUnitSpecsFormState {
   isDummy: boolean | null;
 }
 
-/** What a rolling stock has of its own on top of the prototype */
+/** What is changed at once from the page; the rest is in the specifications drawer */
+export type SpecField =
+  | 'control'
+  | 'dccInterface'
+  | 'couplingSocket'
+  | 'closeCouplers'
+  | 'digitalShunting'
+  | 'minimumRadius'
+  | 'bodyShell'
+  | 'chassis';
+
+/** The prototype of a rolling stock, and what the vehicle has of its own on top of it */
 export type PrototypeChanges = Partial<
   Pick<
     UpdateRollingStockPrototypeArgs_Deserialize,
-    'liveryId' | 'rollingStockType' | 'serviceLevel' | 'friendlyName'
+    'prototypeId' | 'liveryId' | 'rollingStockType' | 'serviceLevel' | 'friendlyName'
   >
 >;
 
@@ -93,6 +107,15 @@ export function useRollingStockEditor(
 ) {
   const formState = new SvelteMap<string, RsFormState>();
   const specLoaded = new SvelteSet<string>();
+  let loadFailed = $state(false);
+
+  /** Loads what is missing; a vehicle that can't be read stays without a form, so nothing edits it */
+  async function loadSpecs(unitIds: string[]) {
+    const missing = unitIds.filter((unitId) => !specLoaded.has(unitId));
+    if (missing.length > 0) await fetchSpecs(missing);
+  }
+
+  const loadSpec = (unitId: string) => loadSpecs([unitId]);
 
   async function reloadSpec(unitId: string) {
     specLoaded.delete(unitId);
@@ -100,22 +123,50 @@ export function useRollingStockEditor(
     await loadSpec(unitId);
   }
 
-  async function loadSpec(unitId: string) {
-    if (specLoaded.has(unitId)) return;
-    await fetchSpec(unitId);
-  }
-
-  async function fetchSpec(unitId: string) {
-    let form = getEmptyRsForm();
+  async function fetchSpecs(unitIds: string[]) {
+    loadFailed = false;
     try {
       const model = await commands.getRailwayModelById(getModel().id, getLocale());
-      const view = model?.rollingStock.find(({ id }) => id === unitId);
-      if (view) form = toFormState(view);
+      for (const unitId of unitIds) {
+        const view = model?.rollingStock.find(({ id }) => id === unitId);
+        formState.set(unitId, view ? toFormState(view) : getEmptyRsForm());
+        specLoaded.add(unitId);
+      }
     } catch (error) {
+      // Not an empty form: saving it would clear everything the vehicle has
       console.error('[RollingStockEditor] Failed to load the specifications:', error);
+      for (const unitId of unitIds) {
+        specLoaded.delete(unitId);
+        formState.delete(unitId);
+      }
+      loadFailed = true;
     }
-    formState.set(unitId, form);
-    specLoaded.add(unitId);
+  }
+
+  /**
+   * Makes the same change to each vehicle, one after the other. When one fails the others stay
+   * as they are: the page is refreshed anyway, to show what was saved, and the change can be
+   * repeated.
+   */
+  async function changeEach(
+    unitIds: string | string[],
+    change: (unitId: string, form: RsFormState) => Promise<void>,
+    refresh?: (changedIds: string[]) => Promise<void>
+  ) {
+    const changed: string[] = [];
+    try {
+      for (const unitId of [unitIds].flat()) {
+        const form = formState.get(unitId);
+        if (!form) continue;
+        await change(unitId, form);
+        changed.push(unitId);
+      }
+    } finally {
+      if (changed.length > 0) {
+        await refresh?.(changed);
+        await onModelUpdated();
+      }
+    }
   }
 
   async function saveIdentification(
@@ -141,117 +192,78 @@ export function useRollingStockEditor(
     await onModelUpdated();
   }
 
-  /** Changes the livery, or what differs from the prototype; null means as the prototype */
-  async function savePrototypeChanges(unitId: string, changes: PrototypeChanges) {
-    const form = formState.get(unitId);
-    if (!form?.prototypeId) return;
-
-    await commands.updateRollingStockPrototype({
-      railwayModelId: getModel().id,
-      rollingStockId: unitId,
-      prototypeId: form.prototypeId,
-      liveryId: form.liveryId,
-      ...form.ownValues,
-      ...changes
-    });
-
-    // The backend keeps only what does differ
-    await fetchSpec(unitId);
-    await onModelUpdated();
+  /** Changes the prototype, the livery, or what differs from the prototype; null means as it */
+  async function savePrototypeChanges(
+    unitIds: string | string[],
+    changes: PrototypeChanges | ((form: RsFormState) => PrototypeChanges)
+  ) {
+    await changeEach(
+      unitIds,
+      async (unitId, form) => {
+        if (!form.prototypeId) return;
+        await commands.updateRollingStockPrototype({
+          railwayModelId: getModel().id,
+          rollingStockId: unitId,
+          prototypeId: form.prototypeId,
+          liveryId: form.liveryId,
+          ...form.ownValues,
+          ...(typeof changes === 'function' ? changes(form) : changes)
+        });
+      },
+      // The backend keeps only what does differ
+      fetchSpecs
+    );
   }
 
+  /** Rejects with an `InvalidInputError` when the text is not a length */
   async function saveLength(unitId: string, rawValue: string) {
-    const model = getModel();
+    const lengthMillimeters = parseMillimeters(rawValue);
     const form = formState.get(unitId);
-    const trimmed = rawValue.trim();
-    const lengthMm = trimmed ? parseFloat(trimmed) : null;
+    // The command replaces the control and the interface too, so they have to be known
+    if (!form) return;
 
     await commands.updateRollingStockDcc({
-      railwayModelId: model.id,
+      railwayModelId: getModel().id,
       rollingStockId: unitId,
-      control: (form?.control || null) as Parameters<
-        typeof commands.updateRollingStockDcc
-      >[0]['control'],
-      dccInterface: (form?.dccInterface || null) as Parameters<
-        typeof commands.updateRollingStockDcc
-      >[0]['dccInterface'],
-      lengthMillimeters: Number.isFinite(lengthMm) ? lengthMm : null,
+      control: (form.control || null) as Control | null,
+      dccInterface: (form.dccInterface || null) as DccInterface | null,
+      lengthMillimeters,
       lengthInches: null
     });
 
     await onModelUpdated();
   }
 
-  async function saveBoolSpec(
-    unitId: string,
-    field: 'closeCouplers' | 'digitalShunting',
-    value: boolean | null
+  async function saveSpec(
+    unitIds: string | string[],
+    field: SpecField,
+    value: string | boolean | null
   ) {
-    const model = getModel();
-    const form = formState.get(unitId);
-    if (!form) return;
+    await changeEach(unitIds, async (unitId, current) => {
+      const form = { ...current, [field]: value };
 
-    form[field] = value;
+      await commands.updateRollingStockSpecifications({
+        railwayModelId: getModel().id,
+        rollingStockId: unitId,
+        roadNumber: form.roadNumber || null,
+        depot: form.depot || null,
+        flywheelFitted: form.flywheelFitted,
+        sprungBuffers: form.sprungBuffers,
+        bodyShell: form.bodyShell || null,
+        chassis: form.chassis || null,
+        interiorLights: form.interiorLights || null,
+        lights: form.lights || null,
+        dccInterface: (form.dccInterface || null) as DccInterface | null,
+        control: (form.control || null) as Control | null,
+        couplingSocket: form.couplingSocket || null,
+        closeCouplers: form.closeCouplers,
+        digitalShunting: form.digitalShunting,
+        isDummy: form.isDummy,
+        minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
+      });
 
-    await commands.updateRollingStockSpecifications({
-      railwayModelId: model.id,
-      rollingStockId: unitId,
-      roadNumber: form.roadNumber || null,
-      depot: form.depot || null,
-      flywheelFitted: form.flywheelFitted,
-      sprungBuffers: form.sprungBuffers,
-      bodyShell: form.bodyShell || null,
-      chassis: form.chassis || null,
-      interiorLights: form.interiorLights || null,
-      lights: form.lights || null,
-      dccInterface: (form.dccInterface || null) as Parameters<
-        typeof commands.updateRollingStockSpecifications
-      >[0]['dccInterface'],
-      control: (form.control || null) as Parameters<
-        typeof commands.updateRollingStockSpecifications
-      >[0]['control'],
-      couplingSocket: form.couplingSocket || null,
-      closeCouplers: form.closeCouplers,
-      digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy,
-      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
+      formState.set(unitId, form);
     });
-
-    await onModelUpdated();
-  }
-
-  async function saveSpec(unitId: string, field: string, value: string) {
-    const model = getModel();
-    const form = formState.get(unitId);
-    if (!form) return;
-
-    (form as unknown as Record<string, string | boolean | null>)[field] = value;
-
-    await commands.updateRollingStockSpecifications({
-      railwayModelId: model.id,
-      rollingStockId: unitId,
-      roadNumber: form.roadNumber || null,
-      depot: form.depot || null,
-      flywheelFitted: form.flywheelFitted,
-      sprungBuffers: form.sprungBuffers,
-      bodyShell: form.bodyShell || null,
-      chassis: form.chassis || null,
-      interiorLights: form.interiorLights || null,
-      lights: form.lights || null,
-      dccInterface: (form.dccInterface || null) as Parameters<
-        typeof commands.updateRollingStockSpecifications
-      >[0]['dccInterface'],
-      control: (form.control || null) as Parameters<
-        typeof commands.updateRollingStockSpecifications
-      >[0]['control'],
-      couplingSocket: form.couplingSocket || null,
-      closeCouplers: form.closeCouplers,
-      digitalShunting: form.digitalShunting,
-      isDummy: form.isDummy,
-      minimumRadius: form.minimumRadius ? Number(form.minimumRadius) : null
-    });
-
-    await onModelUpdated();
   }
 
   async function deleteUnit(unitId: string) {
@@ -267,13 +279,19 @@ export function useRollingStockEditor(
   return {
     formState,
     specLoaded,
+    /** Whether the last attempt to load failed, so some vehicles can't be edited */
+    get loadFailed() {
+      return loadFailed;
+    },
     loadSpec,
+    loadSpecs,
     reloadSpec,
     saveIdentification,
     saveSpec,
     saveLength,
-    saveBoolSpec,
     savePrototypeChanges,
     deleteUnit
   };
 }
+
+export type RollingStockEditor = ReturnType<typeof useRollingStockEditor>;

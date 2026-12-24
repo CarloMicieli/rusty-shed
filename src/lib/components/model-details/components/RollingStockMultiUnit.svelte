@@ -1,152 +1,149 @@
 <script lang="ts">
-  import type { RollingStock } from '$lib/types/railway-model';
-  import type { RailwayModelId } from '$lib/bindings';
-  import { Accordion as AccordionPrimitive } from 'bits-ui';
-  import * as Accordion from '$lib/components/ui/accordion';
-  import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
   import * as m from '$lib/paraglide/messages';
-  import { getServiceLevelOptions } from './constants';
-  import { sharedLivery } from './rolling-stock-summary';
-  import type { PrototypeChanges } from '../useRollingStockEditor.svelte';
-  import RollingStockListItemHeader from './RollingStockListItemHeader.svelte';
-  import RollingStockUnitSpecsGrid from './RollingStockUnitSpecsGrid.svelte';
-  import type {
-    InstalledParts,
-    RollingStockUnitSpecsFormState
-  } from './rolling-stock-unit-specs-form-state';
+  import type { RollingStock } from '$lib/types/railway-model';
+  import { getFlag } from '$lib/utils/flags';
+  import EditableValue from './EditableValue.svelte';
+  import type { Field } from './fields';
+  import type { UnitFields } from './unit-fields';
+  import UnitActionsMenu from './UnitActionsMenu.svelte';
 
   interface Props {
-    units: RollingStock[];
-    /** Ids of the units showing their details */
-    expanded?: string[];
-    installedParts: (unit: RollingStock) => InstalledParts;
+    units: { unit: RollingStock; fields: UnitFields }[];
+    /** Whether the header of the section already names the company */
+    isCompanyShared: boolean;
     editable: boolean;
-    railwayModelId: RailwayModelId;
-    rollingStockFormState: Map<string, RollingStockUnitSpecsFormState>;
-    rollingStockSpecLoaded: Set<string>;
-    onSaveIdentification: (
-      unitId: string,
-      field: 'roadNumber' | 'depot',
-      value: string
-    ) => Promise<void>;
-    onSaveSpec: (unitId: string, field: string, value: string) => Promise<void>;
-    onSaveBoolSpec: (
-      unitId: string,
-      field: 'closeCouplers' | 'digitalShunting',
-      value: boolean | null
-    ) => Promise<void>;
-    onSaveLength: (unitId: string, value: string) => Promise<void>;
-    onSavePrototypeChanges: (unitId: string, changes: PrototypeChanges) => Promise<void>;
-    onDelete?: (unitId: string) => Promise<void>;
+    onOpenSpecs: (unitId: string, section: SpecsSection) => void;
+    onDelete: (unitId: string) => Promise<void>;
     deletePendingId?: string | null;
-    onSpecsSaved?: (unitId: string) => Promise<void> | void;
   }
 
-  let {
+  const {
     units,
-    expanded = $bindable([]),
-    installedParts,
+    isCompanyShared,
     editable,
-    railwayModelId,
-    rollingStockFormState,
-    rollingStockSpecLoaded,
-    onSaveIdentification,
-    onSaveSpec,
-    onSaveBoolSpec,
-    onSaveLength,
-    onSavePrototypeChanges,
+    onOpenSpecs,
     onDelete,
-    deletePendingId = null,
-    onSpecsSaved
+    deletePendingId = null
   }: Props = $props();
 
-  let specsDrawerOpenFor = $state<string | null>(null);
-
-  // The section header already names a livery that all units have in common
-  const liveryDiffers = $derived(sharedLivery(units) === null);
-
-  function summaryOf(unit: RollingStock): string[] {
-    const serviceLevel = unit.service_level
-      ? getServiceLevelOptions().find((option) => option.id === unit.service_level)?.label
-      : null;
-    return [
-      serviceLevel,
-      unit.length_mm !== null ? `${unit.length_mm} mm` : null,
-      liveryDiffers ? unit.livery : null
-    ].filter((fact) => fact !== null && fact !== undefined);
+  interface Column {
+    label: string;
+    width: string;
+    pick: (fields: UnitFields) => Field | null;
   }
+
+  /** A column is only there when it says something about some unit */
+  const columns = $derived<Column[]>(
+    [
+      {
+        label: m.prototypes_class(),
+        width: 'minmax(0, 3fr)',
+        pick: (fields: UnitFields) => fields.series
+      },
+      {
+        label: m.rolling_stock_field_type(),
+        width: 'minmax(0, 3fr)',
+        pick: (fields: UnitFields) => fields.type
+      },
+      {
+        label: m.rolling_stock_field_service_level(),
+        width: 'minmax(0, 2fr)',
+        pick: (fields: UnitFields) => fields.serviceLevel
+      },
+      {
+        label: m.rolling_stock_field_length(),
+        width: '6rem',
+        pick: (fields: UnitFields) => fields.length
+      }
+    ].filter(({ pick }) => units.some(({ fields }) => pick(fields) !== null))
+  );
+
+  const template = $derived(
+    ['1.5rem', 'minmax(0, 4fr)', ...columns.map(({ width }) => width), editable && '2rem']
+      .filter(Boolean)
+      .join(' ')
+  );
 </script>
 
-<Accordion.Root type="multiple" bind:value={expanded} class="space-y-2">
-  {#each units as unit (unit.id)}
-    {@const formState = rollingStockFormState.get(unit.id)}
-    {@const specLoaded = rollingStockSpecLoaded.has(unit.id)}
-    <AccordionPrimitive.Item
-      value={unit.id}
-      class="overflow-hidden rounded-lg border border-border bg-card"
-    >
-      <AccordionPrimitive.Header
-        class="border-b border-border bg-card px-3 py-2 data-[state=closed]:rounded-b-lg data-[state=closed]:border-b-transparent"
-      >
-        {@const isOpen = expanded.includes(unit.id)}
-        <RollingStockListItemHeader
-          {unit}
-          {editable}
-          {formState}
-          {specLoaded}
-          onSaveRoadNumber={(v) => onSaveIdentification(unit.id, 'roadNumber', v)}
-          onSaveType={(type) => onSavePrototypeChanges(unit.id, { rollingStockType: type || null })}
-          onEditSpecs={() => {
-            specsDrawerOpenFor = unit.id;
-          }}
-          {onDelete}
-          deletePending={deletePendingId === unit.id}
-          summary={isOpen ? [] : summaryOf(unit)}
+<div
+  class="@container rounded-lg border border-border bg-card"
+  style:--unit-columns={template}
+  data-testid="units"
+>
+  <!-- Every value has its own label for screen readers, and for narrow windows -->
+  <div
+    aria-hidden="true"
+    class="hidden gap-x-3 border-b border-border px-3 py-2 text-xs text-muted-foreground @2xl:grid @2xl:grid-cols-(--unit-columns)"
+  >
+    <span></span>
+    <span>{m.road_number()}</span>
+    {#each columns as { label } (label)}<span>{label}</span>{/each}
+  </div>
+
+  <ol class="divide-y divide-border">
+    {#each units as { unit, fields }, index (unit.id)}
+      {@const details = [...fields.main, ...fields.recorded]}
+      <li class="px-3 py-2" data-testid="unit">
+        <div
+          class="relative grid grid-cols-2 items-center gap-x-3 gap-y-1.5 @2xl:grid-cols-(--unit-columns)"
         >
-          {#snippet extraActions()}
-            <AccordionPrimitive.Trigger
-              class="flex size-8 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors outline-none hover:border-primary hover:text-primary"
-              aria-label={isOpen ? m.vehicle_hide_details() : m.vehicle_show_details()}
-            >
-              <ChevronDown
-                class="h-4 w-4 transition-transform duration-300 {isOpen ? 'rotate-180' : ''}"
+          <span
+            class="absolute top-1 left-0 text-sm text-muted-foreground tabular-nums @2xl:static"
+          >
+            {index + 1}
+          </span>
+          <div
+            class="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 pr-10 pl-6 @2xl:col-span-1 @2xl:p-0"
+          >
+            {#if !isCompanyShared}
+              <span class="text-sm text-muted-foreground">
+                <span aria-hidden="true">{getFlag(unit.country_code)}</span>
+                {unit.railway_company}
+              </span>
+            {/if}
+            <div class="min-w-0 font-mono font-bold">
+              <EditableValue
+                field={fields.roadNumber}
+                addLabel={m.spec_add_named({ name: fields.roadNumber.label })}
               />
-            </AccordionPrimitive.Trigger>
-          {/snippet}
-        </RollingStockListItemHeader>
-      </AccordionPrimitive.Header>
+            </div>
+          </div>
 
-      <Accordion.Content class="px-3 pt-3 pb-0">
-        <RollingStockUnitSpecsGrid
-          {unit}
-          installed={installedParts(unit)}
-          {editable}
-          {formState}
-          {specLoaded}
-          onSaveIdentification={(field, value) => onSaveIdentification(unit.id, field, value)}
-          onSaveSpec={(field, value) => onSaveSpec(unit.id, field, value)}
-          onSaveBoolSpec={(field, value) => onSaveBoolSpec(unit.id, field, value)}
-          onSaveLength={(value) => onSaveLength(unit.id, value)}
-          onSavePrototypeChanges={(changes) => onSavePrototypeChanges(unit.id, changes)}
-        />
-      </Accordion.Content>
-    </AccordionPrimitive.Item>
-  {/each}
-</Accordion.Root>
+          {#each columns as { label, pick } (label)}
+            {@const field = pick(fields)}
+            <div class={['min-w-0 pl-6 @2xl:pl-0', !field && 'hidden @2xl:block']}>
+              {#if field}
+                <span class="block text-xs text-muted-foreground @2xl:sr-only">{label}</span>
+                <EditableValue {field} />
+              {/if}
+            </div>
+          {/each}
 
-{#each units as unit (unit.id)}
-  {#if editable}
-    <RollingStockSpecsDrawer
-      open={specsDrawerOpenFor === unit.id}
-      {railwayModelId}
-      rollingStockId={unit.id}
-      ownedRollingStockId={unit.ownedRollingStockId}
-      currentCouplerId={unit.currentCouplerId}
-      onClose={() => {
-        specsDrawerOpenFor = null;
-      }}
-      onSaved={() => onSpecsSaved?.(unit.id)}
-    />
-  {/if}
-{/each}
+          {#if editable}
+            <div class="absolute top-0 right-0 @2xl:static">
+              <UnitActionsMenu
+                {unit}
+                name={[index + 1, unit.road_number].filter(Boolean).join(' · ')}
+                onEditSpecs={() => onOpenSpecs(unit.id, 'all')}
+                {onDelete}
+                deletePending={deletePendingId === unit.id}
+              />
+            </div>
+          {/if}
+        </div>
+
+        {#if details.length > 0}
+          <dl class="mt-1 flex flex-wrap items-center gap-x-5 gap-y-1 pl-6 @2xl:pl-9">
+            {#each details as field (field.id)}
+              <div class="flex min-w-0 items-center gap-1.5 text-sm">
+                <dt class="text-xs text-muted-foreground">{field.label}</dt>
+                <dd class="min-w-0 text-foreground"><EditableValue {field} /></dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
+      </li>
+    {/each}
+  </ol>
+</div>

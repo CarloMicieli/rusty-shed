@@ -235,7 +235,6 @@
           <RailwayModelCard
             model={displayModel}
             editable={true}
-            showStatus={false}
             onModelUpdated={handleModelUpdated}
           />
         {/if}

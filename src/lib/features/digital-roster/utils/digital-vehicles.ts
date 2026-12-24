@@ -5,7 +5,7 @@ import type {
   DigitalRollingStockView,
   InstallableRollingStockView
 } from '$lib/bindings';
-import { DCC_INTERFACE_OPTIONS } from '$lib/components/model-details/components/constants';
+import { getDccInterfaceOptions } from '$lib/components/model-details/components/constants';
 import * as m from '$lib/paraglide/messages.js';
 import { controlLabel } from '$lib/utils/enum-options';
 import { vehicleName } from '$lib/utils/vehicle-name';
@@ -64,7 +64,8 @@ export function decoderLabel(manufacturer: string, productCode: string, type: De
 
 export function interfaceLabel(value: DccInterface | null | undefined): string | null {
   return (
-    DCC_INTERFACE_OPTIONS.find((option) => option.id !== '' && option.id === value)?.label ?? null
+    getDccInterfaceOptions().find((option) => option.id !== '' && option.id === value)?.label ??
+    null
   );
 }
 

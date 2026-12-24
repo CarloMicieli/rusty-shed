@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { isCarCategory } from '$lib/components/model-details/components/rolling-stock-summary';
+  import type { SpecsSection } from '../specs-sections';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { slide } from 'svelte/transition';
   import * as m from '$lib/paraglide/messages';
@@ -36,6 +39,8 @@
     filteredCouplers?: CouplerType[];
     selectedCouplerTypeId?: string | null;
     expandTechnical?: boolean;
+    /** The part to show first. */
+    section?: SpecsSection;
     /** When false, the Coupler Type selector is hidden (e.g. wishlist context). */
     showCouplerType?: boolean;
   }
@@ -64,6 +69,7 @@
     filteredCouplers = [],
     selectedCouplerTypeId = $bindable<string | null>(null),
     expandTechnical = false,
+    section = 'prototype',
     showCouplerType = true
   }: Props = $props();
 
@@ -73,9 +79,32 @@
 
   const isActive = $derived(filteredCouplers.length > 0);
 
-  let technicalOpen = $state(false);
-  let controlOpen = $state(false);
-  let couplingOpen = $state(false);
+  const startsOpen = (name: SpecsSection) => untrack(() => section === name || section === 'all');
+  let technicalOpen = $state(startsOpen('technical'));
+  let controlOpen = $state(startsOpen('control'));
+  let couplingOpen = $state(startsOpen('coupling'));
+
+  let technicalToggle = $state<HTMLButtonElement | null>(null);
+  let controlToggle = $state<HTMLButtonElement | null>(null);
+  let couplingToggle = $state<HTMLButtonElement | null>(null);
+
+  onMount(() => {
+    const toggles: Partial<Record<SpecsSection, HTMLButtonElement | null>> = {
+      technical: technicalToggle,
+      control: controlToggle,
+      coupling: couplingToggle,
+      all: technicalToggle
+    };
+    const toggle = toggles[section];
+    toggle?.scrollIntoView({ block: 'start' });
+    toggle?.focus({ preventScroll: true });
+  });
+
+  // A car has no motor; what was recorded for one anyway can still be corrected
+  const hadMotorSpecs = untrack(
+    () => !!control || !!dccInterface || (flywheelFitted ?? 'NOT_APPLICABLE') !== 'NOT_APPLICABLE'
+  );
+  const showMotorSpecs = $derived(!isCarCategory(category) || hadMotorSpecs);
 
   $effect(() => {
     if (expandTechnical) technicalOpen = true;
@@ -97,7 +126,9 @@
 <!-- ── Technical section ───────────────────────────────────────── -->
 <div class="overflow-hidden rounded-sm border border-border bg-card">
   <button
+    bind:this={technicalToggle}
     type="button"
+    aria-expanded={technicalOpen}
     onclick={() => (technicalOpen = !technicalOpen)}
     class="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-white/5"
   >
@@ -114,11 +145,13 @@
   {#if technicalOpen}
     <div class="px-4 pb-4" transition:slide={{ duration: 200 }}>
       <div class="grid grid-cols-2 gap-3">
-        <FeatureFlagSwitch
-          id="drawer-flywheel"
-          label={m.specs_drawer_field_flywheel()}
-          bind:value={flywheelFitted}
-        />
+        {#if showMotorSpecs}
+          <FeatureFlagSwitch
+            id="drawer-flywheel"
+            label={m.specs_drawer_field_flywheel()}
+            bind:value={flywheelFitted}
+          />
+        {/if}
         <FormSelect
           id="drawer-body-shell"
           label={m.specs_drawer_field_body_material()}
@@ -168,54 +201,60 @@
 </div>
 
 <!-- ── Control section ────────────────────────────────────────── -->
-<div class="overflow-hidden rounded-sm border border-border bg-card">
-  <button
-    type="button"
-    onclick={() => (controlOpen = !controlOpen)}
-    class="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-white/5"
-  >
-    <span class="font-bebas text-sm tracking-widest text-muted-foreground uppercase">
-      {m.specs_drawer_section_control()}
-    </span>
-    <ChevronDown
-      size={14}
-      class="text-muted-foreground transition-transform duration-200 {controlOpen
-        ? 'rotate-180'
-        : ''}"
-    />
-  </button>
-  {#if controlOpen}
-    <div class="px-4 pb-4" transition:slide={{ duration: 200 }}>
-      <div class="grid grid-cols-2 gap-3">
-        <FormSelect
-          id="drawer-control"
-          label={m.specs_drawer_field_control_type()}
-          options={controlOptions}
-          bind:value={control}
-        />
-        <FormSelect
-          id="drawer-dcc-interface"
-          label={m.specs_drawer_field_dcc_interface()}
-          options={dccInterfaceOptions}
-          bind:value={dccInterface}
-        />
-        <div class="col-span-1 mt-1">
-          <FeatureFlagSwitch
-            id="drawer-is-dummy"
-            label={m.specs_drawer_field_is_dummy()}
-            bind:value={isDummy}
-            disabled={!isPoweredUnit}
+{#if showMotorSpecs}
+  <div class="overflow-hidden rounded-sm border border-border bg-card">
+    <button
+      bind:this={controlToggle}
+      type="button"
+      aria-expanded={controlOpen}
+      onclick={() => (controlOpen = !controlOpen)}
+      class="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-white/5"
+    >
+      <span class="font-bebas text-sm tracking-widest text-muted-foreground uppercase">
+        {m.specs_drawer_section_control()}
+      </span>
+      <ChevronDown
+        size={14}
+        class="text-muted-foreground transition-transform duration-200 {controlOpen
+          ? 'rotate-180'
+          : ''}"
+      />
+    </button>
+    {#if controlOpen}
+      <div class="px-4 pb-4" transition:slide={{ duration: 200 }}>
+        <div class="grid grid-cols-2 gap-3">
+          <FormSelect
+            id="drawer-control"
+            label={m.specs_drawer_field_control_type()}
+            options={controlOptions}
+            bind:value={control}
           />
+          <FormSelect
+            id="drawer-dcc-interface"
+            label={m.specs_drawer_field_dcc_interface()}
+            options={dccInterfaceOptions}
+            bind:value={dccInterface}
+          />
+          <div class="col-span-1 mt-1">
+            <FeatureFlagSwitch
+              id="drawer-is-dummy"
+              label={m.specs_drawer_field_is_dummy()}
+              bind:value={isDummy}
+              disabled={!isPoweredUnit}
+            />
+          </div>
         </div>
       </div>
-    </div>
-  {/if}
-</div>
+    {/if}
+  </div>
+{/if}
 
 <!-- ── Coupling section ───────────────────────────────────────── -->
 <div class="overflow-hidden rounded-sm border border-border bg-card">
   <button
+    bind:this={couplingToggle}
     type="button"
+    aria-expanded={couplingOpen}
     onclick={() => (couplingOpen = !couplingOpen)}
     class="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-white/5"
   >
