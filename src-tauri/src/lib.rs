@@ -522,11 +522,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn generate_types() -> Result<(), String> {
+    // Not relative to the current folder: CI runs this in `src-tauri`, `pnpm` in the root
+    const BINDINGS_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/bindings.ts");
+
     let builder = create_specta_builder();
     builder
-        .export(Typescript::default(), "./src/lib/bindings.ts")
+        .export(Typescript::default(), BINDINGS_PATH)
         .map_err(|error| format!("failed to export TypeScript bindings: {error}"))?;
-    normalize_generated_bindings("./src/lib/bindings.ts")
+    normalize_generated_bindings(BINDINGS_PATH)
 }
 
 fn normalize_generated_bindings(path: &str) -> Result<(), String> {
