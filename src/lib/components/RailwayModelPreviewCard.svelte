@@ -92,7 +92,6 @@
   import Box from '@lucide/svelte/icons/box';
   import Users from '@lucide/svelte/icons/users';
   import Layers from '@lucide/svelte/icons/layers';
-  import { format, isValid } from 'date-fns';
   import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import { readFile } from '@tauri-apps/plugin-fs';
@@ -125,12 +124,9 @@
     }
   });
 
-  const displayPurchaseDate = $derived.by((): string | null => {
-    if (!model.purchaseDate) return null;
-
-    const parsedDate = new Date(model.purchaseDate);
-    return isValid(parsedDate) ? format(parsedDate, 'MMM d, yyyy') : model.purchaseDate;
-  });
+  const displayPurchaseDate = $derived(
+    model.purchaseDate ? regionalManager.formatDate(model.purchaseDate) : null
+  );
 
   const isSold = $derived(model.isSold ?? false);
 
