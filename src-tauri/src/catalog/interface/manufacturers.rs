@@ -367,6 +367,103 @@ mod tests {
         assert_eq!(result.status, ManufacturerStatus::Active);
     }
 
+    async fn stored_manufacturer(
+        pool: &SqlitePool,
+        id: &ManufacturerId,
+    ) -> (String, Option<String>, Option<String>) {
+        sqlx::query_as("SELECT name, website_url, country_code FROM manufacturers WHERE id = ?1")
+            .bind(id.as_ref())
+            .fetch_one(pool)
+            .await
+            .expect("manufacturer should be stored")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_store_the_changed_details_of_a_manufacturer(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let created = create_manufacturer_inner(
+            &state,
+            CreateManufacturerArgs {
+                name: "Test Maker".to_string(),
+                website_url: Some("https://old.example.com".to_string()),
+                country_code: Some("AT".to_string()),
+            },
+        )
+        .await
+        .expect("manufacturer should be created");
+
+        // The name is what models refer to on screen, but they are linked by the id
+        let updated = update_manufacturer_inner(
+            &state,
+            UpdateManufacturerArgs {
+                id: created.id.clone(),
+                name: "  Renamed Maker  ".to_string(),
+                website_url: Some("https://new.example.com".to_string()),
+                country_code: Some("de".to_string()),
+            },
+        )
+        .await
+        .expect("manufacturer should be updated");
+
+        assert_eq!(updated.id, created.id);
+        assert_eq!(updated.name, "Renamed Maker");
+        let (name, website_url, country_code) = stored_manufacturer(&pool, &created.id).await;
+        assert_eq!(name, "Renamed Maker");
+        assert_eq!(
+            website_url.map(|url| url.trim_end_matches('/').to_string()),
+            Some("https://new.example.com".to_string())
+        );
+        assert_eq!(country_code.as_deref(), Some("DE"));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_a_manufacturer_as_it_was_when_an_edit_is_invalid(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let created = create_manufacturer_inner(
+            &state,
+            CreateManufacturerArgs {
+                name: "Test Maker".to_string(),
+                website_url: None,
+                country_code: Some("AT".to_string()),
+            },
+        )
+        .await
+        .expect("manufacturer should be created");
+        let valid = UpdateManufacturerArgs {
+            id: created.id.clone(),
+            name: "Renamed Maker".to_string(),
+            website_url: None,
+            country_code: None,
+        };
+
+        for args in [
+            UpdateManufacturerArgs {
+                name: "   ".to_string(),
+                ..valid.clone()
+            },
+            UpdateManufacturerArgs {
+                website_url: Some("not a url".to_string()),
+                ..valid.clone()
+            },
+            UpdateManufacturerArgs {
+                country_code: Some("ITA".to_string()),
+                ..valid.clone()
+            },
+        ] {
+            let result = update_manufacturer_inner(&state, args).await;
+            assert!(
+                matches!(result, Err(CommandError::ValidationError { .. })),
+                "Expected ValidationError, got: {:?}",
+                result
+            );
+        }
+
+        assert_eq!(
+            stored_manufacturer(&pool, &created.id).await,
+            ("Test Maker".to_string(), None, Some("AT".to_string()))
+        );
+    }
+
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_block_renaming_a_system_seeded_manufacturer(pool: SqlitePool) {
         let state = app_state(pool.clone());

@@ -2166,6 +2166,101 @@ mod roundtrip {
         }
     }
 
+    /// Most details are optional: records without them are exported, pass the validation of the
+    /// archive, and are imported without made-up values.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_roundtrip_records_without_their_optional_details(pool: sqlx::SqlitePool) {
+        let optional = [
+            ("manufacturers", "street_address, city, postal_code"),
+            ("railway_companies", "operating_since"),
+            (
+                "rolling_stocks",
+                "livery_id, service_level_override, length_inches, length_millimeters, \
+                 technical_minimum_radius_mm, technical_coupling_socket, control",
+            ),
+            (
+                "collection_items",
+                "purchase_condition, model_condition, box_condition",
+            ),
+            ("maintenance_cards", "last_maintenance_date"),
+            ("maintenance_events", "notes"),
+            ("train_formations", "epoch, notes"),
+            ("wishlists", "notes"),
+            (
+                "wishlist_items",
+                "desired_price_amount, desired_price_currency",
+            ),
+        ];
+        seed_pool(&pool).await;
+        for (table, columns) in optional {
+            let cleared = columns
+                .split(',')
+                .map(|column| format!("{} = NULL", column.trim()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table} SET {cleared}")))
+                .execute(&pool)
+                .await
+                .expect("clear the optional details");
+        }
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert!(result.issues.is_empty(), "{:?}", result.issues);
+        for (table, columns) in optional {
+            assert_eq!(
+                count(&import_pool, table).await,
+                count(&pool, table).await,
+                "{table} should all be imported"
+            );
+            for column in columns.split(',').map(str::trim) {
+                let filled =
+                    count(&import_pool, &format!("{table} WHERE {column} IS NOT NULL")).await;
+                assert_eq!(filled, 0, "{table}.{column} should stay empty");
+            }
+        }
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    /// Decoders are often bought at fairs, where nobody writes down the seller.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_roundtrip_a_decoder_purchase_without_a_seller(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        for sql in [
+            "INSERT INTO decoders \
+             (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:test-manufacturer:d100', 'trn:manufacturer:test-manufacturer', \
+                     'D-100', 'PLAIN', 'DCC', 'NEM_651')",
+            "INSERT INTO decoder_purchases \
+             (id, decoder_id, quantity, unit_price_amount, price_currency, purchase_date) \
+             VALUES ('trn:decoder-purchase:1', 'trn:decoder:test-manufacturer:d100', 2, 1990, \
+                     'EUR', '2026-03-01')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let selection = ExportEntitySelection {
+            include_dcc_roster: true,
+            ..test_selection()
+        };
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+        let import_pool = fresh_import_pool().await;
+        let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(result.added.decoder_purchases, 1);
+        let imported: (i64, i64, Option<String>) =
+            sqlx::query_as("SELECT quantity, unit_price_amount, seller_id FROM decoder_purchases")
+                .fetch_one(&import_pool)
+                .await
+                .expect("purchase");
+        assert_eq!(imported, (2, 1990, None));
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
     /// The archive of a real installation, which holds all the seeded records, can be imported.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_accept_seeded_records_on_roundtrip(pool: sqlx::SqlitePool) {

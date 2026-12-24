@@ -334,7 +334,7 @@ mod tests {
     use crate::sellers::domain::seller_type::SellerType;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
-    use sqlx::SqlitePool;
+    use sqlx::{Row, SqlitePool};
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
@@ -384,19 +384,141 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_not_return_a_validation_error_for_valid_args(pool: SqlitePool) {
-        let state = app_state(pool);
-        let payload = CreateSellerPayload {
+    fn full_payload(name: &str) -> CreateSellerPayload {
+        CreateSellerPayload {
+            email: Some("info@example.com".to_string()),
+            phone: Some("+39 02 1234567".to_string()),
+            website_url: Some("https://shop.example.com".to_string()),
+            street_address: Some("Via Roma 1".to_string()),
+            extended_address: Some("Interno 2".to_string()),
+            city: Some("Milano".to_string()),
+            state_region: Some("MI".to_string()),
+            postal_code: Some("20121".to_string()),
             country_code: Some("IT".to_string()),
-            ..minimal_payload("Test Shop")
-        };
-        let result = create_seller_inner(&state, payload).await;
+            ..minimal_payload(name)
+        }
+    }
+
+    fn update_payload(id: &str, name: &str) -> UpdateSellerPayload {
+        UpdateSellerPayload {
+            id: id.to_string(),
+            name: name.to_string(),
+            seller_type: SellerType::Shop,
+            email: None,
+            phone: None,
+            website_url: None,
+            street_address: None,
+            extended_address: None,
+            city: None,
+            state_region: None,
+            postal_code: None,
+            country_code: None,
+            created_at: None,
+        }
+    }
+
+    /// The contacts and the address of a seller, as the database has them. The country is left
+    /// out: it is stored by name instead of by code (issue #285).
+    async fn stored_details(pool: &SqlitePool, id: &str) -> Vec<Option<String>> {
+        let row = sqlx::query(
+            "SELECT email, phone, website_url, street_address, extended_address, city, \
+                    state_region, postal_code \
+             FROM sellers WHERE id = ?1",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("seller should be stored");
+        (0..row.len()).map(|column| row.get(column)).collect()
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_store_every_detail_of_a_new_seller(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        let created = create_seller_inner(&state, full_payload("Test Shop"))
+            .await
+            .expect("seller should be created");
+
+        assert_eq!(created.name, "Test Shop");
+        assert_eq!(
+            stored_details(&pool, created.id.as_ref()).await,
+            [
+                "info@example.com",
+                "+39 02 1234567",
+                "https://shop.example.com",
+                "Via Roma 1",
+                "Interno 2",
+                "Milano",
+                "MI",
+                "20121",
+            ]
+            .map(|value| Some(value.to_string()))
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_store_the_changed_details_of_a_seller(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let created = create_seller_inner(&state, full_payload("Test Shop"))
+            .await
+            .expect("seller should be created");
+        let id = created.id.to_string();
+
+        update_seller_inner(
+            &state,
+            UpdateSellerPayload {
+                email: Some("new@example.com".to_string()),
+                street_address: Some("Hauptstrasse 5".to_string()),
+                city: Some("Berlin".to_string()),
+                postal_code: Some("10115".to_string()),
+                country_code: Some("DE".to_string()),
+                ..update_payload(&id, "Test Shop")
+            },
+        )
+        .await
+        .expect("seller should be updated");
+
+        assert_eq!(
+            stored_details(&pool, &id).await,
+            [
+                Some("new@example.com"),
+                None,
+                None,
+                Some("Hauptstrasse 5"),
+                None,
+                Some("Berlin"),
+                None,
+                Some("10115"),
+            ]
+            .map(|value| value.map(str::to_string))
+        );
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sellers WHERE name = ?1")
+            .bind("Test Shop")
+            .fetch_one(&pool)
+            .await
+            .expect("count should succeed");
+        assert_eq!(stored, 1);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_create_a_seller_when_updating_a_missing_one(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        let result =
+            update_seller_inner(&state, update_payload("trn:seller:missing", "Missing")).await;
+
         assert!(
-            !matches!(result, Err(CommandError::ValidationError { .. })),
-            "Did not expect ValidationError, got: {:?}",
+            matches!(result, Err(CommandError::NotFound { .. })),
+            "Expected NotFound, got: {:?}",
             result
         );
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sellers WHERE id = ?1")
+            .bind("trn:seller:missing")
+            .fetch_one(&pool)
+            .await
+            .expect("count should succeed");
+        assert_eq!(stored, 0);
     }
 
     #[sqlx::test(migrations = "./migrations")]

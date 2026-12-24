@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { describeIssue } from '$lib/features/backup/import/utils/import-issues';
+
+describe('describeIssue', () => {
+  it('names a part of a record, which the counts do not list', () => {
+    expect(
+      describeIssue({
+        recordType: 'formationElements',
+        record: 'IC 540 #3',
+        reason: 'missingReference',
+        detail: null
+      })
+    ).toEqual({
+      message: 'Train formation vehicles: IC 540 #3',
+      detail:
+        'Left out: it refers to something that is neither in the archive nor in your collection'
+    });
+  });
+
+  it('names a whole record like the counts do, and adds what the backend said', () => {
+    expect(
+      describeIssue({
+        recordType: 'sellers',
+        record: 'Model Shop',
+        reason: 'invalidValue',
+        detail: 'email'
+      })
+    ).toEqual({
+      message: 'Sellers: Model Shop',
+      detail: 'Left out: a value is not allowed (email)'
+    });
+  });
+});

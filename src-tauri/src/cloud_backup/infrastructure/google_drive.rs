@@ -140,6 +140,28 @@ trait DeleteFileTransport {
     async fn delete_file(&self, file_id: &str) -> Result<DeleteResponse>;
 }
 
+#[derive(Debug, Clone)]
+struct DownloadResponse {
+    status: u16,
+    body: Vec<u8>,
+}
+
+#[async_trait]
+trait DownloadFileTransport {
+    async fn download_file(&self, file_id: &str) -> Result<DownloadResponse>;
+}
+
+#[derive(Debug, Clone)]
+struct RenameResponse {
+    status: u16,
+    body: String,
+}
+
+#[async_trait]
+trait RenameFileTransport {
+    async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<RenameResponse>;
+}
+
 struct ReqwestFolderQueryTransport<'a> {
     http_client: &'a Client,
     access_token: &'a str,
@@ -270,6 +292,67 @@ impl DeleteFileTransport for ReqwestDeleteFileTransport<'_> {
             .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
 
         Ok(DeleteResponse { status, body })
+    }
+}
+
+struct ReqwestDownloadFileTransport<'a> {
+    http_client: &'a Client,
+    access_token: &'a str,
+}
+
+#[async_trait]
+impl DownloadFileTransport for ReqwestDownloadFileTransport<'_> {
+    async fn download_file(&self, file_id: &str) -> Result<DownloadResponse> {
+        let response = self
+            .http_client
+            .get(format!(
+                "https://www.googleapis.com/drive/v3/files/{}?alt=media",
+                file_id
+            ))
+            .bearer_auth(self.access_token)
+            .send()
+            .await
+            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
+
+        let status = response.status().as_u16();
+        let body = response
+            .bytes()
+            .await
+            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?
+            .to_vec();
+
+        Ok(DownloadResponse { status, body })
+    }
+}
+
+struct ReqwestRenameFileTransport<'a> {
+    http_client: &'a Client,
+    access_token: &'a str,
+}
+
+#[async_trait]
+impl RenameFileTransport for ReqwestRenameFileTransport<'_> {
+    async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<RenameResponse> {
+        let response = self
+            .http_client
+            .patch(format!(
+                "https://www.googleapis.com/drive/v3/files/{}",
+                file_id
+            ))
+            .bearer_auth(self.access_token)
+            .query(&[("fields", "id,name")])
+            .json(&json!({ "name": new_name }))
+            .send()
+            .await
+            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
+
+        let status = response.status().as_u16();
+        let body = response
+            .text()
+            .await
+            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
+
+        Ok(RenameResponse { status, body })
     }
 }
 
@@ -517,31 +600,28 @@ impl GoogleDriveClient {
     /// * `Ok(Vec<u8>)` - Raw file contents
     /// * `Err(CloudBackupError)` - If download fails
     pub async fn download_file(&self, file_id: &str) -> Result<Vec<u8>> {
-        let response = self
-            .http_client
-            .get(format!(
-                "https://www.googleapis.com/drive/v3/files/{}?alt=media",
-                file_id
-            ))
-            .bearer_auth(&self.access_token)
-            .send()
-            .await
-            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
+        let transport = ReqwestDownloadFileTransport {
+            http_client: &self.http_client,
+            access_token: &self.access_token,
+        };
+        self.download_file_with_transport(file_id, &transport).await
+    }
 
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            let error_text = response
-                .text()
-                .await
-                .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
-            return Err(extract_drive_error(status, &error_text));
+    async fn download_file_with_transport<T: DownloadFileTransport + Sync>(
+        &self,
+        file_id: &str,
+        transport: &T,
+    ) -> Result<Vec<u8>> {
+        let response = transport.download_file(file_id).await?;
+
+        if !is_success_status(response.status) {
+            return Err(extract_drive_error(
+                response.status,
+                &String::from_utf8_lossy(&response.body),
+            ));
         }
 
-        response
-            .bytes()
-            .await
-            .map(|b| b.to_vec())
-            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))
+        Ok(response.body)
     }
 
     /// List all backup files in a folder
@@ -624,28 +704,24 @@ impl GoogleDriveClient {
     /// * `Ok(())` - File renamed successfully
     /// * `Err(CloudBackupError)` - If rename fails
     pub async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<()> {
-        let body = json!({ "name": new_name });
-
-        let response = self
-            .http_client
-            .patch(format!(
-                "https://www.googleapis.com/drive/v3/files/{}",
-                file_id
-            ))
-            .bearer_auth(&self.access_token)
-            .query(&[("fields", "id,name")])
-            .json(&body)
-            .send()
+        let transport = ReqwestRenameFileTransport {
+            http_client: &self.http_client,
+            access_token: &self.access_token,
+        };
+        self.rename_file_with_transport(file_id, new_name, &transport)
             .await
-            .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
+    }
 
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            let error_text = response
-                .text()
-                .await
-                .map_err(|e| CloudBackupError::NetworkError(e.to_string()))?;
-            return Err(extract_drive_error(status, &error_text));
+    async fn rename_file_with_transport<T: RenameFileTransport + Sync>(
+        &self,
+        file_id: &str,
+        new_name: &str,
+        transport: &T,
+    ) -> Result<()> {
+        let response = transport.rename_file(file_id, new_name).await?;
+
+        if !is_success_status(response.status) {
+            return Err(extract_drive_error(response.status, &response.body));
         }
 
         Ok(())
@@ -1031,6 +1107,51 @@ mod tests {
     impl DeleteFileTransport for FakeDeleteTransport {
         async fn delete_file(&self, file_id: &str) -> Result<DeleteResponse> {
             *self.observed_file_id.lock().expect("file lock") = Some(file_id.to_string());
+            self.response.clone()
+        }
+    }
+
+    struct FakeDownloadTransport {
+        response: Result<DownloadResponse>,
+        observed_file_id: Mutex<Option<String>>,
+    }
+
+    impl FakeDownloadTransport {
+        fn new(response: Result<DownloadResponse>) -> Self {
+            Self {
+                response,
+                observed_file_id: Mutex::new(None),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl DownloadFileTransport for FakeDownloadTransport {
+        async fn download_file(&self, file_id: &str) -> Result<DownloadResponse> {
+            *self.observed_file_id.lock().expect("file lock") = Some(file_id.to_string());
+            self.response.clone()
+        }
+    }
+
+    struct FakeRenameTransport {
+        response: Result<RenameResponse>,
+        observed_input: Mutex<Option<(String, String)>>,
+    }
+
+    impl FakeRenameTransport {
+        fn new(response: Result<RenameResponse>) -> Self {
+            Self {
+                response,
+                observed_input: Mutex::new(None),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl RenameFileTransport for FakeRenameTransport {
+        async fn rename_file(&self, file_id: &str, new_name: &str) -> Result<RenameResponse> {
+            *self.observed_input.lock().expect("rename lock") =
+                Some((file_id.to_string(), new_name.to_string()));
             self.response.clone()
         }
     }
@@ -1505,6 +1626,125 @@ mod tests {
             .expect_err("expected forbidden error");
 
         assert!(matches!(error, CloudBackupError::DriveError(_)));
+    }
+
+    #[tokio::test]
+    async fn it_should_download_the_bytes_of_a_file_unchanged() {
+        let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
+        // Not valid UTF-8, as in any compressed backup
+        let content = vec![0x50, 0x4b, 0x00, 0xff, 0xfe, 0x80];
+        let transport = FakeDownloadTransport::new(Ok(DownloadResponse {
+            status: 200,
+            body: content.clone(),
+        }));
+
+        let downloaded = client
+            .download_file_with_transport("file-1", &transport)
+            .await
+            .expect("download should succeed");
+
+        assert_eq!(downloaded, content);
+        assert_eq!(
+            transport
+                .observed_file_id
+                .lock()
+                .expect("file lock")
+                .as_deref(),
+            Some("file-1")
+        );
+    }
+
+    /// An error page must never be restored as if it was the backup.
+    #[tokio::test]
+    async fn it_should_not_return_an_error_response_as_the_content_of_a_file() {
+        let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
+
+        for (status, body, expected) in [
+            (
+                404,
+                r#"{"error":{"code":404,"message":"File not found: file-1."}}"#,
+                CloudBackupError::DriveError("File or folder not found.".to_string()),
+            ),
+            (
+                401,
+                r#"{"error":{"code":401,"message":"Invalid Credentials"}}"#,
+                CloudBackupError::TokenExpired,
+            ),
+            (
+                503,
+                "<html>Service Unavailable</html>",
+                CloudBackupError::DriveError(
+                    "Google Drive service error. Please try again later.".to_string(),
+                ),
+            ),
+        ] {
+            let transport = FakeDownloadTransport::new(Ok(DownloadResponse {
+                status,
+                body: body.as_bytes().to_vec(),
+            }));
+
+            let error = client
+                .download_file_with_transport("file-1", &transport)
+                .await
+                .expect_err("the download should fail");
+
+            assert_eq!(error.to_string(), expected.to_string(), "status {status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn it_should_report_a_connection_lost_while_downloading() {
+        let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
+        let transport = FakeDownloadTransport::new(Err(CloudBackupError::NetworkError(
+            "connection reset".to_string(),
+        )));
+
+        let error = client
+            .download_file_with_transport("file-1", &transport)
+            .await
+            .expect_err("the download should fail");
+
+        assert!(matches!(error, CloudBackupError::NetworkError(_)));
+    }
+
+    #[tokio::test]
+    async fn it_should_rename_a_file() {
+        let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
+        let transport = FakeRenameTransport::new(Ok(RenameResponse {
+            status: 200,
+            body: r#"{"id":"file-1","name":"backup.zip"}"#.to_string(),
+        }));
+
+        client
+            .rename_file_with_transport("file-1", "backup.zip", &transport)
+            .await
+            .expect("rename should succeed");
+
+        assert_eq!(
+            *transport.observed_input.lock().expect("rename lock"),
+            Some(("file-1".to_string(), "backup.zip".to_string()))
+        );
+    }
+
+    /// Unlike a deletion, a rename has to find its file: a backup that keeps its temporary name
+    /// was not completed.
+    #[tokio::test]
+    async fn it_should_fail_to_rename_a_missing_file() {
+        let client = GoogleDriveClient::new("id".to_string(), "token".to_string());
+        let transport = FakeRenameTransport::new(Ok(RenameResponse {
+            status: 404,
+            body: String::new(),
+        }));
+
+        let error = client
+            .rename_file_with_transport("file-1", "backup.zip", &transport)
+            .await
+            .expect_err("the rename should fail");
+
+        assert_eq!(
+            error.to_string(),
+            CloudBackupError::DriveError("Resource not found.".to_string()).to_string()
+        );
     }
 
     #[tokio::test]
