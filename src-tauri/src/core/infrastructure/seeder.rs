@@ -1,8 +1,9 @@
+use crate::core::infrastructure::unit_of_work::begin_write;
 use anyhow::Context;
 use chrono::Utc;
 use csv::{ReaderBuilder, StringRecord};
-use sqlx::{QueryBuilder, SqlitePool};
-use std::collections::HashMap;
+use sqlx::{QueryBuilder, SqliteConnection, SqlitePool};
+use std::collections::{HashMap, HashSet};
 
 static MANUFACTURES: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -46,8 +47,12 @@ pub async fn seed_manufacturers(pool: &SqlitePool) -> anyhow::Result<()> {
         .context("Failed to parse manufacturers CSV records")?;
 
     // Start a single transaction for the entire operation
-    // This ensures that either all manufacturers are updated/inserted, or none are.
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    // This ensures that either all manufacturers are inserted, or none are.
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    // Only new entries are inserted: the changes made by the user are kept
+    let records = take_new_records(&mut tx, "manufacturers", records).await?;
 
     // Process in chunks of 50 (safe for SQLite's parameter limits)
     for chunk in records.chunks(CHUNK_SIZE) {
@@ -84,22 +89,15 @@ pub async fn seed_manufacturers(pool: &SqlitePool) -> anyhow::Result<()> {
                 .push_bind(&now);
         });
 
-        // Add the UPSERT (ON CONFLICT) logic
-        // If the ID already exists, we update the existing row instead of failing.
-        query_builder.push(" ON CONFLICT(id) DO UPDATE SET ");
-        query_builder.push("name = EXCLUDED.name, ");
-        query_builder.push("registered_company_name = EXCLUDED.registered_company_name, ");
-        query_builder.push("status = EXCLUDED.status, ");
-        query_builder.push("country_code = EXCLUDED.country_code, ");
-        query_builder.push("website_url = EXCLUDED.website_url, ");
-        query_builder.push("updated_at = EXCLUDED.updated_at");
+        // The user may have given the same name to another manufacturer
+        query_builder.push(" ON CONFLICT DO NOTHING");
 
         // Execute this chunk against the transaction
         let query = query_builder.build();
         query
             .execute(&mut *tx)
             .await
-            .context("Failed to execute upsert chunk")?;
+            .context("Failed to execute manufacturer insert chunk")?;
     }
 
     // 6. Commit everything
@@ -232,14 +230,24 @@ pub async fn seed_railway_companies(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Seed the decoders from the embedded CSV file.
+///
+/// The user cannot edit them, but merging manufacturers moves them to another manufacturer, which
+/// is kept.
 pub async fn seed_decoders(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .from_reader(DECODERS.as_bytes());
 
-    let records: Vec<_> = rdr.records().collect::<Result<Vec<_>, _>>()?;
+    let mut records: Vec<_> = rdr.records().collect::<Result<Vec<_>, _>>()?;
 
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    retain_known_manufacturers(&mut tx, &mut records, |record| {
+        format!("trn:manufacturer:{}", record.get(1).unwrap_or_default())
+    })
+    .await?;
 
     let insert_cmd = r#"
         INSERT INTO decoders (
@@ -273,7 +281,6 @@ pub async fn seed_decoders(pool: &SqlitePool) -> anyhow::Result<()> {
 
         // Upsert logic: update fields when id already present
         query_builder.push(" ON CONFLICT(id) DO UPDATE SET ");
-        query_builder.push("manufacturer_id = EXCLUDED.manufacturer_id, ");
         query_builder.push("product_code = EXCLUDED.product_code, ");
         query_builder.push("decoder_type = EXCLUDED.decoder_type, ");
         query_builder.push("protocol = EXCLUDED.protocol, ");
@@ -290,6 +297,9 @@ pub async fn seed_decoders(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Seed the sellers from the embedded CSV file.
+///
+/// Only **new** entries are inserted: the changes made by the user are kept.
 pub async fn seed_sellers(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
@@ -301,7 +311,10 @@ pub async fn seed_sellers(pool: &SqlitePool) -> anyhow::Result<()> {
         .context("Failed to parse sellers CSV records")?;
 
     let now = Utc::now().to_rfc3339();
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    let records = take_new_records(&mut tx, "sellers", records).await?;
 
     let insert_cmd = r#"
         INSERT INTO sellers (
@@ -376,43 +389,40 @@ pub async fn seed_sellers(pool: &SqlitePool) -> anyhow::Result<()> {
                 .push_bind(&now);
         });
 
-        query_builder.push(" ON CONFLICT(id) DO UPDATE SET ");
-        query_builder.push("name = EXCLUDED.name, ");
-        query_builder.push("type = EXCLUDED.type, ");
-        query_builder.push("email = EXCLUDED.email, ");
-        query_builder.push("phone = EXCLUDED.phone, ");
-        query_builder.push("website_url = EXCLUDED.website_url, ");
-        query_builder.push("street_address = EXCLUDED.street_address, ");
-        query_builder.push("city = EXCLUDED.city, ");
-        query_builder.push("state_region = EXCLUDED.state_region, ");
-        query_builder.push("postal_code = EXCLUDED.postal_code, ");
-        query_builder.push("country_code = EXCLUDED.country_code, ");
-        query_builder.push("updated_at = EXCLUDED.updated_at");
-
         let query = query_builder.build();
         query
             .execute(&mut *tx)
             .await
-            .context("Failed to execute seller upsert chunk")?;
+            .context("Failed to execute seller insert chunk")?;
     }
 
     tx.commit().await.context("Failed to commit transaction")?;
     Ok(())
 }
 
+/// Seed the track products and their English descriptions from the embedded CSV file.
+///
+/// Only **new** entries are inserted: the changes made by the user are kept.
 pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .flexible(true)
         .from_reader(TRACK_PRODUCTS.as_bytes());
 
-    let records: Vec<_> = rdr
+    let mut records: Vec<_> = rdr
         .records()
         .collect::<Result<Vec<_>, _>>()
         .context("Failed to parse track_products CSV")?;
 
     let now = Utc::now().to_rfc3339();
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    retain_known_manufacturers(&mut tx, &mut records, |record| {
+        format!("trn:manufacturer:{}", record.get(2).unwrap_or_default())
+    })
+    .await?;
+    let records = take_new_records(&mut tx, "track_products", records).await?;
 
     let insert_cmd = r#"
         INSERT INTO track_products (
@@ -475,6 +485,7 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
                 .push_bind(0i32);
         });
 
+        // Only for the ids that are twice in the CSV file: the last line wins
         qb.push(" ON CONFLICT(track_id) DO UPDATE SET ");
         qb.push("manufacturer_id = EXCLUDED.manufacturer_id, ");
         qb.push("product_code = EXCLUDED.product_code, ");
@@ -685,6 +696,54 @@ pub async fn seed_liveries(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Keep only the records that this database has never received, and remember them.
+///
+/// The user can edit and delete the entries of `table`, and a merge removes them, so each entry is
+/// offered only once. One that is already in the table belongs to the user. The first column of
+/// the records is the id.
+async fn take_new_records(
+    connection: &mut SqliteConnection,
+    table: &'static str,
+    mut records: Vec<StringRecord>,
+) -> anyhow::Result<Vec<StringRecord>> {
+    let known: HashSet<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM {table} UNION SELECT id FROM seeded_entries"
+    )))
+    .fetch_all(&mut *connection)
+    .await
+    .with_context(|| format!("Failed to read the known entries of {table}"))?
+    .into_iter()
+    .collect();
+
+    for id in records.iter().filter_map(|record| record.get(0)) {
+        sqlx::query("INSERT INTO seeded_entries (id) VALUES (?1) ON CONFLICT DO NOTHING")
+            .bind(id)
+            .execute(&mut *connection)
+            .await
+            .with_context(|| format!("Failed to remember the seed entry {id}"))?;
+    }
+
+    records.retain(|record| record.get(0).is_some_and(|id| !known.contains(id)));
+    Ok(records)
+}
+
+/// Drop the records of a manufacturer that is not there: the user can delete it, or merge it
+/// into another one.
+async fn retain_known_manufacturers(
+    connection: &mut SqliteConnection,
+    records: &mut Vec<StringRecord>,
+    manufacturer_id: impl Fn(&StringRecord) -> String,
+) -> anyhow::Result<()> {
+    let manufacturers: HashSet<String> = sqlx::query_scalar("SELECT id FROM manufacturers")
+        .fetch_all(connection)
+        .await
+        .context("Failed to read the manufacturers")?
+        .into_iter()
+        .collect();
+    records.retain(|record| manufacturers.contains(&manufacturer_id(record)));
+    Ok(())
+}
+
 /// Read every record of an embedded CSV file with a header.
 fn csv_records(content: &str) -> Result<Vec<StringRecord>, csv::Error> {
     ReaderBuilder::new()
@@ -713,19 +772,26 @@ fn optional_number(record: &StringRecord, column: usize) -> anyhow::Result<Optio
 /// Seed the coupler type catalogue from the embedded CSV file.
 ///
 /// CSV columns (0-based): id, manufacturer_id, name, compatible_socket
-/// The manufacturers must be there already.
+/// The manufacturers must be there already. The user cannot edit the couplers, but merging
+/// manufacturers moves them to another manufacturer, which is kept.
 /// Uses an `ON CONFLICT(id) DO UPDATE SET` upsert so it is safe to call on every startup.
 pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .from_reader(COUPLERS.as_bytes());
 
-    let records: Vec<_> = rdr
+    let mut records: Vec<_> = rdr
         .records()
         .collect::<Result<Vec<_>, _>>()
         .context("Failed to parse couplers CSV records")?;
 
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    retain_known_manufacturers(&mut tx, &mut records, |record| {
+        record.get(1).unwrap_or_default().to_string()
+    })
+    .await?;
 
     for chunk in records.chunks(CHUNK_SIZE) {
         let mut query_builder: QueryBuilder<sqlx::Sqlite> = QueryBuilder::new(
@@ -745,7 +811,6 @@ pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
         });
 
         query_builder.push(" ON CONFLICT(id) DO UPDATE SET ");
-        query_builder.push("manufacturer_id = EXCLUDED.manufacturer_id, ");
         query_builder.push("name = EXCLUDED.name, ");
         query_builder.push("compatible_socket = EXCLUDED.compatible_socket");
 
@@ -763,8 +828,10 @@ pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerRepository};
+    use crate::catalog::infrastructure::manufacturer::SqliteManufacturerRepository;
+    use crate::core::infrastructure::db::Database;
     use pretty_assertions::assert_eq;
-    use std::collections::HashSet;
 
     fn csv_record_count(csv_content: &str, flexible: bool) -> i64 {
         let mut rdr = ReaderBuilder::new()
@@ -961,5 +1028,179 @@ mod tests {
         .await
         .expect("read back");
         assert_eq!(kept, ("Edited".to_string(), 0, "Edited".to_string()));
+    }
+
+    async fn execute(pool: &SqlitePool, sql: &'static str) {
+        sqlx::raw_sql(sql)
+            .execute(pool)
+            .await
+            .expect("the statements should run");
+    }
+
+    async fn texts(pool: &SqlitePool, sql: &'static str) -> Vec<String> {
+        sqlx::query_scalar(sql)
+            .fetch_all(pool)
+            .await
+            .expect("the query should run")
+    }
+
+    async fn start(pool: &SqlitePool) {
+        Database::run_initial_seed(pool)
+            .await
+            .expect("the seed should succeed");
+    }
+
+    const EDIT_LIBRARY: &str =
+        "UPDATE manufacturers SET name = 'Accurascale QA', country_code = NULL WHERE id = 'trn:manufacturer:accurascale';
+         DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
+         UPDATE sellers SET name = 'Edited', phone = NULL WHERE id = 'trn:seller:ago-model';
+         DELETE FROM sellers WHERE id = 'trn:seller:action-models';
+         UPDATE track_products SET length_mm = 1 WHERE id = 'trn:track:trix:62172';
+         DELETE FROM track_product_translations WHERE track_id = 'trn:track:trix:62172';
+         DELETE FROM track_products WHERE id = 'trn:track:trix:62188';";
+
+    const EDITED_LIBRARY: &str =
+        "SELECT name || '|' || COALESCE(country_code, '-') FROM manufacturers WHERE id = 'trn:manufacturer:accurascale'
+         UNION ALL SELECT name || '|' || COALESCE(phone, '-') FROM sellers WHERE id = 'trn:seller:ago-model'
+         UNION ALL SELECT CAST(length_mm AS TEXT) FROM track_products WHERE id = 'trn:track:trix:62172'
+         UNION ALL SELECT description FROM track_product_translations WHERE track_id = 'trn:track:trix:62172'";
+
+    const DELETED_FROM_LIBRARY: &str =
+        "SELECT id FROM manufacturers WHERE id = 'trn:manufacturer:heljan'
+         UNION ALL SELECT id FROM sellers WHERE id = 'trn:seller:action-models'
+         UNION ALL SELECT id FROM track_products WHERE id = 'trn:track:trix:62188'";
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_edited_and_deleted_library_entries(pool: SqlitePool) {
+        start(&pool).await;
+        assert_eq!(texts(&pool, DELETED_FROM_LIBRARY).await.len(), 3);
+        execute(&pool, EDIT_LIBRARY).await;
+
+        start(&pool).await;
+        start(&pool).await;
+
+        assert_eq!(
+            texts(&pool, EDITED_LIBRARY).await,
+            ["Accurascale QA|-", "Edited|-", "1"]
+        );
+        assert_eq!(
+            texts(&pool, DELETED_FROM_LIBRARY).await,
+            Vec::<String>::new()
+        );
+    }
+
+    /// A database seeded before `seeded_entries`, also when it comes from an old backup.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_edits_of_an_installation_without_seeded_entries(pool: SqlitePool) {
+        start(&pool).await;
+        execute(&pool, EDIT_LIBRARY).await;
+        execute(&pool, "DELETE FROM seeded_entries").await;
+
+        // What was deleted can't be told from what is new, so it comes back this time only
+        start(&pool).await;
+        assert_eq!(
+            texts(&pool, EDITED_LIBRARY).await,
+            ["Accurascale QA|-", "Edited|-", "1"]
+        );
+        execute(
+            &pool,
+            "DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
+             DELETE FROM sellers WHERE id = 'trn:seller:action-models';
+             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';",
+        )
+        .await;
+
+        start(&pool).await;
+        assert_eq!(
+            texts(&pool, DELETED_FROM_LIBRARY).await,
+            Vec::<String>::new()
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_the_entries_of_a_newer_seed(pool: SqlitePool) {
+        start(&pool).await;
+        // As if the installed version had not known them
+        execute(
+            &pool,
+            "DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
+             DELETE FROM sellers WHERE id = 'trn:seller:action-models';
+             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';
+             DELETE FROM seeded_entries WHERE id IN
+                 ('trn:manufacturer:heljan', 'trn:seller:action-models', 'trn:track:trix:62188');",
+        )
+        .await;
+
+        start(&pool).await;
+
+        assert_eq!(texts(&pool, DELETED_FROM_LIBRARY).await.len(), 3);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_merged_manufacturers(pool: SqlitePool) {
+        start(&pool).await;
+        let mut connection = pool.acquire().await.expect("connection");
+        let manufacturer = |id: &str| ManufacturerId::try_from(id).expect("valid id");
+        // Trix has tracks, decoders come from ESU and couplers from Kadee
+        for source in [
+            "trn:manufacturer:trix",
+            "trn:manufacturer:esu",
+            "trn:manufacturer:kadee-quality-products",
+        ] {
+            let mut repository = SqliteManufacturerRepository::new(&mut connection);
+            let source = manufacturer(source);
+            repository
+                .relink_products(&source, &manufacturer("trn:manufacturer:heljan"))
+                .await
+                .expect("relink");
+            repository.delete_by_id(&source).await.expect("delete");
+        }
+        drop(connection);
+        // As if a newer seed had a decoder, a coupler and a track of a merged manufacturer
+        execute(
+            &pool,
+            "DELETE FROM decoders WHERE id = 'trn:decoder:esu:58410';
+             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';
+             DELETE FROM seeded_entries WHERE id = 'trn:track:trix:62188';",
+        )
+        .await;
+        const PRODUCTS: &str = "SELECT id || '|' || manufacturer_id FROM decoders
+             UNION ALL SELECT id || '|' || manufacturer_id FROM coupler_types
+             UNION ALL SELECT id || '|' || manufacturer_id FROM track_products
+             ORDER BY 1";
+        let merged = texts(&pool, PRODUCTS).await;
+
+        start(&pool).await;
+
+        assert_eq!(texts(&pool, PRODUCTS).await, merged);
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT id FROM manufacturers WHERE id IN
+                 ('trn:manufacturer:trix', 'trn:manufacturer:esu', 'trn:manufacturer:kadee-quality-products')"
+            )
+            .await,
+            Vec::<String>::new()
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_start_when_a_manufacturer_has_the_name_of_a_new_entry(pool: SqlitePool) {
+        execute(
+            &pool,
+            "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:mine', 'ESU')",
+        )
+        .await;
+
+        start(&pool).await;
+
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT id FROM manufacturers WHERE LOWER(name) = 'esu'"
+            )
+            .await,
+            ["trn:manufacturer:mine"]
+        );
     }
 }
