@@ -35,6 +35,14 @@ impl TryFrom<&str> for PublicationStatus {
     }
 }
 
+impl std::str::FromStr for PublicationStatus {
+    type Err = DomainError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 /// What the user has to do with a publication, apart from its metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

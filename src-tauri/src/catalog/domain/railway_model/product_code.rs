@@ -39,6 +39,14 @@ impl TryFrom<&str> for ProductCode {
     }
 }
 
+impl std::str::FromStr for ProductCode {
+    type Err = anyhow::Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
+    }
+}
+
 impl TryFrom<String> for ProductCode {
     type Error = anyhow::Error;
 

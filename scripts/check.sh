@@ -4,13 +4,13 @@ set -Eeuo pipefail
 
 # ============================================================
 # Local CI - mirrors .github/workflows/ci.yml
-# Requirements: Node.js 26, pnpm, Rust 1.99.0
+# Requirements: Node.js 26, pnpm, Rust 1.101.0
 # Distro: Debian / Ubuntu
 # ============================================================
 
 readonly SCRIPT_NAME="Local CI"
 readonly REQUIRED_NODE_MAJOR=26
-readonly REQUIRED_RUST_VERSION="1.100.0"
+readonly REQUIRED_RUST_VERSION="1.101.0"
 readonly REQUIRED_TAURI_DRIVER_VERSION="2.0.6"
 
 STEP=0
