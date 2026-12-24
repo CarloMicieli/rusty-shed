@@ -1258,39 +1258,51 @@ export type AddTrackPurchaseArgs_Serialize = {
 	purchaseDate: string,
 };
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address = Address_Serialize | Address_Deserialize;
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address_Deserialize = {
 	/**  the street address */
-	street_address: string,
+	street_address?: string | null,
 	/**  the (optional) extended information for the address */
 	extended_address?: string | null,
 	/**  the city/town */
-	city: string,
+	city?: string | null,
 	/**  the region code; for example, the state or province. */
 	region?: string | null,
 	/**  the postal code (ZIP code) */
-	postal_code: string,
-	/**  the ISO country code (ISO 3166-1 alpha-3) */
-	country: string,
+	postal_code?: string | null,
+	/**  the ISO country code (ISO 3166-1 alpha-2) */
+	country?: string | null,
 };
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address_Serialize = {
 	/**  the street address */
-	street_address: string,
+	street_address: string | null,
 	/**  the (optional) extended information for the address */
 	extended_address: string | null,
 	/**  the city/town */
-	city: string,
+	city: string | null,
 	/**  the region code; for example, the state or province. */
 	region: string | null,
 	/**  the postal code (ZIP code) */
-	postal_code: string,
-	/**  the ISO country code (ISO 3166-1 alpha-3) */
-	country: string,
+	postal_code: string | null,
+	/**  the ISO country code (ISO 3166-1 alpha-2) */
+	country: string | null,
 };
 
 /**  Arguments for analyze_import_package command */

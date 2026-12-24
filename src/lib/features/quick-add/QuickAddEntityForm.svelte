@@ -47,6 +47,7 @@
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let fieldError = $state<string | null>(null);
+  let countryError = $state<string | null>(null);
 
   const entityLabel = $derived.by(() => {
     switch (target) {
@@ -77,8 +78,25 @@
 
   const canSave = $derived(name.trim().length > 0 && !isDuplicate && !isSaving);
 
+  /**
+   * Saves the entity. A country that the backend refuses is reported next to its field and gives
+   * `null`; any other failure is thrown.
+   */
+  async function saveEntity(
+    request: Promise<Manufacturer | Seller>
+  ): Promise<Manufacturer | Seller | null> {
+    try {
+      return await request;
+    } catch (error) {
+      if (!normalizeError(error).fields?.countryCode) throw error;
+      countryError = m.quick_add_country_unknown();
+      return null;
+    }
+  }
+
   async function handleSave() {
     fieldError = null;
+    countryError = null;
     saveError = null;
 
     const payload: QuickAddFormValues = {
@@ -89,15 +107,20 @@
 
     const validation = quickAddFormSchema.safeParse(payload);
     if (!validation.success) {
-      fieldError = validation.error.issues[0]?.message ?? m.quick_add_name_required();
+      const issue = validation.error.issues[0];
+      if (issue?.path[0] === 'countryCode') {
+        countryError = issue.message;
+      } else {
+        fieldError = issue?.message ?? m.quick_add_name_required();
+      }
       return;
     }
 
     isSaving = true;
     try {
       if (onSubmit) {
-        const entity = await onSubmit({ name, websiteUrl, countryCode, notes });
-        onSuccess(entity);
+        const entity = await saveEntity(onSubmit({ name, websiteUrl, countryCode, notes }));
+        if (entity) onSuccess(entity);
         return;
       }
 
@@ -109,37 +132,23 @@
         });
         onSuccess(result);
         return;
-      } else if (target === 'seller') {
-        const result = await commands.createSeller({
-          name: name.trim(),
-          sellerType: 'SHOP',
-          email: null,
-          phone: null,
-          websiteUrl: websiteUrl.trim() || null,
-          streetAddress: null,
-          extendedAddress: null,
-          city: null,
-          stateRegion: null,
-          postalCode: null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
-        return;
       } else {
-        const result = await commands.createSeller({
-          name: name.trim(),
-          sellerType: 'SHOP',
-          email: null,
-          phone: null,
-          websiteUrl: websiteUrl.trim() || null,
-          streetAddress: null,
-          extendedAddress: null,
-          city: null,
-          stateRegion: null,
-          postalCode: null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
+        const result = await saveEntity(
+          commands.createSeller({
+            name: name.trim(),
+            sellerType: 'SHOP',
+            email: null,
+            phone: null,
+            websiteUrl: websiteUrl.trim() || null,
+            streetAddress: null,
+            extendedAddress: null,
+            city: null,
+            stateRegion: null,
+            postalCode: null,
+            countryCode: countryCode.trim().toUpperCase() || null
+          })
+        );
+        if (result) onSuccess(result);
         return;
       }
     } catch (error) {
@@ -200,7 +209,14 @@
       class="uppercase"
       value={countryCode}
       oninput={(event) => (countryCode = (event.currentTarget as HTMLInputElement).value)}
+      aria-invalid={countryError ? 'true' : undefined}
+      aria-describedby={countryError ? 'quick-add-country-error' : undefined}
     />
+    {#if countryError}
+      <p id="quick-add-country-error" class="text-xs text-destructive" role="alert">
+        {countryError}
+      </p>
+    {/if}
   </div>
 
   {#if mode === 'FULL'}

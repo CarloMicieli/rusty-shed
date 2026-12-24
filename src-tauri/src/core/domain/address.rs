@@ -1,28 +1,34 @@
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::validation::ValidationError;
 use isocountry::CountryCode;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+use std::collections::HashMap;
 
-/// It represents a physical street address
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+/// It represents a physical street address.
+///
+/// Every part is optional, because often only some of them are known, for example the country.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct Address {
     /// the street address
-    pub street_address: String,
+    pub street_address: Option<String>,
     /// the (optional) extended information for the address
     pub extended_address: Option<String>,
     /// the city/town
-    pub city: String,
+    pub city: Option<String>,
     /// the region code; for example, the state or province.
     pub region: Option<String>,
     /// the postal code (ZIP code)
-    pub postal_code: String,
-    /// the ISO country code (ISO 3166-1 alpha-3)
-    #[specta(type = String)]
-    pub country: CountryCode,
+    pub postal_code: Option<String>,
+    /// the ISO country code (ISO 3166-1 alpha-2)
+    #[specta(type = Option<String>)]
+    pub country: Option<CountryCode>,
 }
 
 impl Address {
     /// the street address
-    pub fn street_address(&self) -> &str {
-        &self.street_address
+    pub fn street_address(&self) -> Option<&str> {
+        self.street_address.as_deref()
     }
 
     /// the (optional) extended information for the address
@@ -31,8 +37,8 @@ impl Address {
     }
 
     /// the city/town
-    pub fn city(&self) -> &str {
-        &self.city
+    pub fn city(&self) -> Option<&str> {
+        self.city.as_deref()
     }
 
     /// the region code; for example, the state or province.
@@ -41,12 +47,12 @@ impl Address {
     }
 
     /// the postal code (ZIP code)
-    pub fn postal_code(&self) -> &str {
-        &self.postal_code
+    pub fn postal_code(&self) -> Option<&str> {
+        self.postal_code.as_deref()
     }
 
-    /// the ISO country code (ISO 3166-1 alpha-3)
-    pub fn country_code(&self) -> CountryCode {
+    /// the ISO country code
+    pub fn country_code(&self) -> Option<CountryCode> {
         self.country
     }
 
@@ -58,7 +64,7 @@ impl Address {
 
 /// Builder for `Address`.
 ///
-/// Construct an `Address` using the fluent-style builder API. Required fields are:
+/// Construct a complete `Address` using the fluent-style builder API. Required fields are:
 /// - street address
 /// - city
 /// - postal code
@@ -148,12 +154,12 @@ impl AddressBuilder {
             .ok_or(AddressBuilderError::MissingCountry)?;
 
         Ok(Address {
-            street_address,
+            street_address: Some(street_address),
             extended_address,
-            city,
+            city: Some(city),
             region,
-            postal_code,
-            country: country_code,
+            postal_code: Some(postal_code),
+            country: Some(country_code),
         })
     }
 }
@@ -178,6 +184,8 @@ pub enum AddressBuilderError {
     MissingCountry,
 }
 
+/// The raw parts of an address, as sent by a form or stored in the database.
+#[derive(Debug, Clone, Default)]
 pub struct AddressFields {
     pub street: Option<String>,
     pub extended: Option<String>,
@@ -187,28 +195,51 @@ pub struct AddressFields {
     pub country: Option<String>,
 }
 
-impl TryFrom<AddressFields> for Address {
-    type Error = anyhow::Error;
+/// The country is not an ISO 3166-1 alpha-2 code.
+#[derive(Debug, thiserror::Error, PartialEq, Eq, Clone)]
+#[error("unknown country code: {0}")]
+pub struct UnknownCountryCode(pub String);
 
-    fn try_from(fields: AddressFields) -> Result<Self, Self::Error> {
-        // Since your Address struct has non-optional fields (like city and street),
-        // you must handle the case where they are missing.
-        Ok(Self {
-            street_address: fields
-                .street
-                .ok_or_else(|| anyhow::anyhow!("Missing street"))?,
-            extended_address: fields.extended,
-            city: fields.city.ok_or_else(|| anyhow::anyhow!("Missing city"))?,
-            region: fields.region,
-            postal_code: fields
-                .postal
-                .ok_or_else(|| anyhow::anyhow!("Missing postal code"))?,
-            country: fields
-                .country
-                .and_then(|c| CountryCode::for_alpha2(&c).ok()) // Assuming CountryCode implements FromStr
-                .ok_or_else(|| anyhow::anyhow!("Invalid country"))?,
-        })
+impl From<UnknownCountryCode> for DomainError {
+    fn from(error: UnknownCountryCode) -> Self {
+        DomainError::validation_fields(HashMap::from([(
+            "countryCode".to_string(),
+            vec![ValidationError {
+                code: Cow::Borrowed("unknown_country"),
+                message: Some(Cow::Owned(error.to_string())),
+                params: HashMap::new(),
+            }],
+        )]))
     }
+}
+
+impl AddressFields {
+    /// Builds the address from the parts that have a value, or `None` when all are blank.
+    ///
+    /// # Errors
+    /// `UnknownCountryCode` when the country is not an ISO 3166-1 alpha-2 code.
+    pub fn into_address(self) -> Result<Option<Address>, UnknownCountryCode> {
+        let country = filled(self.country)
+            .map(|code| {
+                CountryCode::for_alpha2_caseless(code.trim()).map_err(|_| UnknownCountryCode(code))
+            })
+            .transpose()?;
+
+        let address = Address {
+            street_address: filled(self.street),
+            extended_address: filled(self.extended),
+            city: filled(self.city),
+            region: filled(self.region),
+            postal_code: filled(self.postal),
+            country,
+        };
+
+        Ok((address != Address::default()).then_some(address))
+    }
+}
+
+fn filled(value: Option<String>) -> Option<String> {
+    value.filter(|text| !text.trim().is_empty())
 }
 
 #[cfg(test)]
@@ -232,12 +263,12 @@ mod tests {
                 .build()
                 .unwrap();
 
-            assert_eq!("22 acacia avenue", address.street_address());
+            assert_eq!(Some("22 acacia avenue"), address.street_address());
             assert_eq!(Some("Apt. 999"), address.extended_address());
             assert_eq!(Some("Essex"), address.region());
-            assert_eq!("London", address.city());
-            assert_eq!(CountryCode::GBR, address.country_code());
-            assert_eq!("123456", address.postal_code());
+            assert_eq!(Some("London"), address.city());
+            assert_eq!(Some(CountryCode::GBR), address.country_code());
+            assert_eq!(Some("123456"), address.postal_code());
         }
 
         #[rstest]
@@ -293,6 +324,49 @@ mod tests {
 
             let result = address_builder.build();
             assert_eq!(expected, result);
+        }
+
+        #[rstest]
+        #[case("IT")]
+        #[case(" it ")]
+        fn it_should_accept_a_country_alone(#[case] country: &str) {
+            let fields = AddressFields {
+                street: Some("  ".to_string()),
+                country: Some(country.to_string()),
+                ..AddressFields::default()
+            };
+
+            assert_eq!(
+                fields.into_address(),
+                Ok(Some(Address {
+                    country: Some(CountryCode::ITA),
+                    ..Address::default()
+                }))
+            );
+        }
+
+        #[test]
+        fn it_should_refuse_an_unknown_country() {
+            let fields = AddressFields {
+                country: Some("ZZ".to_string()),
+                ..AddressFields::default()
+            };
+
+            assert_eq!(
+                fields.into_address(),
+                Err(UnknownCountryCode("ZZ".to_string()))
+            );
+        }
+
+        #[test]
+        fn it_should_have_no_address_when_all_the_parts_are_blank() {
+            let fields = AddressFields {
+                city: Some(String::new()),
+                country: Some(String::new()),
+                ..AddressFields::default()
+            };
+
+            assert_eq!(fields.into_address(), Ok(None));
         }
     }
 }

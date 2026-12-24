@@ -1,4 +1,4 @@
-use crate::core::domain::address::{Address, AddressFields};
+use crate::core::domain::address::AddressFields;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::SellersUowExt;
@@ -56,16 +56,7 @@ impl UpdateSellerUseCase {
             postal: input.postal_code.clone(),
             country: input.country_code.clone(),
         };
-        let needs_country = address_fields.street.is_some()
-            && address_fields.city.is_some()
-            && address_fields.postal.is_some();
-        let address = Address::try_from(address_fields).ok();
-        if address.is_none() && needs_country {
-            // Saving without the address would erase its other values
-            return Err(DomainError::validation(
-                "a seller with an address needs a valid country code",
-            ));
-        }
+        let address = address_fields.into_address()?;
 
         let metadata = Metadata {
             version: 0,

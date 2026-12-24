@@ -1,4 +1,4 @@
-use crate::core::domain::address::{Address, AddressFields};
+use crate::core::domain::address::AddressFields;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::SellersUowExt;
@@ -49,7 +49,7 @@ impl CreateSeller {
             postal: input.postal_code.clone(),
             country: input.country_code.clone(),
         };
-        let address = Address::try_from(address_fields).ok();
+        let address = address_fields.into_address()?;
 
         let seller = Seller {
             id,
