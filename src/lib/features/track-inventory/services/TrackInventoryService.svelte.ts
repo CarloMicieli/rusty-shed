@@ -24,42 +24,42 @@ export class TrackInventoryService {
    * Fetch all track inventories
    */
   async fetchInventories(): Promise<TrackInventoryListItem[]> {
-    return await commands.getTrackInventories();
+    return await commands.getRailwayTrackInventories();
   }
 
   /**
    * Fetch a single track inventory by ID
    */
   async fetchInventory(id: string, lang: Language): Promise<TrackInventoryView> {
-    return await commands.getTrackInventory(id, lang);
+    return await commands.getRailwayTrackInventory(id, lang);
   }
 
   /**
    * Fetch all track products
    */
   async fetchProducts(lang: Language = 'en'): Promise<TrackProductView[]> {
-    return await commands.getTrackProducts(lang);
+    return await commands.getRailwayTrackProducts(lang);
   }
 
   /**
    * Create a new track inventory
    */
   async createInventory(input: NewTrackInventoryArgs): Promise<string> {
-    return await commands.createTrackInventory(input);
+    return await commands.createRailwayTrackInventory(input);
   }
 
   /**
    * Rename an existing track inventory
    */
   async renameInventory(input: RenameTrackInventoryArgs): Promise<void> {
-    await commands.renameTrackInventory(input);
+    await commands.renameRailwayTrackInventory(input);
   }
 
   /**
    * Delete a track inventory
    */
   async deleteInventory(id: string): Promise<void> {
-    await commands.deleteTrackInventory(id);
+    await commands.deleteRailwayTrackInventory(id);
   }
 
   /**
@@ -67,35 +67,35 @@ export class TrackInventoryService {
    * Uses plain numbers instead of bigint to avoid JSON.stringify serialization issues.
    */
   async addPurchase(input: AddTrackPurchaseArgs): Promise<void> {
-    await commands.addTrackPurchase(input);
+    await commands.addRailwayTrackPurchase(input);
   }
 
   /**
    * Change a purchase; the stock follows the quantity and product.
    */
   async updatePurchase(input: UpdateTrackPurchaseArgs): Promise<void> {
-    await commands.updateTrackPurchase(input);
+    await commands.updateRailwayTrackPurchase(input);
   }
 
   /**
    * Delete a purchase and take its pieces out of the stock.
    */
   async deletePurchase(input: DeleteTrackPurchaseArgs): Promise<void> {
-    await commands.deleteTrackPurchase(input);
+    await commands.deleteRailwayTrackPurchase(input);
   }
 
   /**
    * Create a new track product
    */
   async createProduct(input: CreateTrackProductArgs): Promise<string> {
-    return await commands.createTrackProduct(input);
+    return await commands.createRailwayTrackProduct(input);
   }
 
   /**
    * Set the required quantity for a track item in an inventory
    */
   async setItemRequired(inventoryId: string, trackId: string, required: number): Promise<void> {
-    await commands.setItemRequired({ inventoryId, trackId, required });
+    await commands.setRailwayTrackItemRequired({ inventoryId, trackId, required });
   }
 
   /**
@@ -103,7 +103,7 @@ export class TrackInventoryService {
    * Quantity <= 0 removes the item from inventory.
    */
   async setItemQuantity(input: SetTrackItemQuantityArgs): Promise<void> {
-    await commands.setTrackItemQuantity(input);
+    await commands.setRailwayTrackItemQuantity(input);
   }
 
   /**

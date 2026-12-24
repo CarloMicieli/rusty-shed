@@ -31,7 +31,7 @@ vi.mock('sveltekit-superforms', async () => {
 vi.mock('sveltekit-superforms/adapters', () => ({ zod4: () => undefined }));
 vi.mock('$lib/bindings', () => ({
   commands: {
-    getTrackProducts: vi.fn().mockResolvedValue([]),
+    getRailwayTrackProducts: vi.fn().mockResolvedValue([]),
     getSellers: vi.fn().mockResolvedValue([]),
     getManufacturers: vi.fn().mockResolvedValue([])
   }

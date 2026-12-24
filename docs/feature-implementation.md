@@ -74,6 +74,19 @@ The following sequence describes the lifecycle of a single request, such as crea
 | **`interface`**      | Tauri Bridge                 | `create_railway_model` (Command)               |
 | **`core`**           | Shared Utilities             | `SqliteUnitOfWork`                             |
 
+### Features with sub-features
+
+A feature can group sub-features that belong to the same domain. Each sub-feature has its own four layers, and the feature module only declares them:
+
+```text
+src-tauri/src/accessories/
+  mod.rs
+  railway_tracks/   domain, application, infrastructure, interface
+  scenery_kits/     domain, application, infrastructure, interface
+```
+
+The commands carry the name of the sub-feature: `create_railway_track_inventory`, `create_scenery_kit_inventory`. A new kind of accessory is a new sub-feature of `accessories`.
+
 ---
 
 ## 5. Error Handling Strategy

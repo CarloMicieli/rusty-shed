@@ -22,7 +22,8 @@ The main desktop routes currently implemented in the application are:
   addresses, and install/remove workflows.
 - **Train formations** - formation definitions, categories, prototypes, traction
   assignments, and ordered rolling-stock elements.
-- **Track inventory** - inventories, track products, quantities, and purchases.
+- **Accessories** - railway tracks and scenery kits, each with inventories,
+  products, quantities, and purchases.
 - **Finance** - budget configuration, extra budget entries, spending history,
   and quarterly summaries.
 - **Settings** - language, regional values, measurement units, power system,
@@ -50,6 +51,8 @@ The application separates catalogue information from ownership:
   acquisition information.
 - **Track Inventories** organize track products and purchases, quantities, and
   layout stock.
+- **Scenery Inventories** organize buildings, kits, and landscape materials with
+  their purchases and quantities.
 - **Train Formations** group rolling-stock elements into operational consists.
 
 Domain identifiers, measurements, currencies, dates, and value objects are

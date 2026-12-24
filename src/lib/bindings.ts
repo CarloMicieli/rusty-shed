@@ -395,7 +395,7 @@ export const commands = {
 	 * # Returns
 	 * the ID of the newly created track inventory.
 	 */
-	createTrackInventory: (input: NewTrackInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryId>("create_track_inventory", { input }, options),
+	createRailwayTrackInventory: (input: NewTrackInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryId>("create_railway_track_inventory", { input }, options),
 	/**
 	 * Command handler to rename an existing track inventory.
 	 *
@@ -406,7 +406,7 @@ export const commands = {
 	 * # Returns
 	 * nothing on success.
 	 */
-	renameTrackInventory: (input: RenameTrackInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_track_inventory", { input }, options),
+	renameRailwayTrackInventory: (input: RenameTrackInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_railway_track_inventory", { input }, options),
 	/**
 	 * Command handler to add a purchase to an existing track inventory.
 	 *
@@ -417,7 +417,7 @@ export const commands = {
 	 * # Returns
 	 * the ID of the newly added track purchase.
 	 */
-	addTrackPurchase: (input: AddTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackPurchaseId>("add_track_purchase", { input }, options),
+	addRailwayTrackPurchase: (input: AddTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackPurchaseId>("add_railway_track_purchase", { input }, options),
 	/**
 	 * Command handler to change a purchase of a track inventory.
 	 *
@@ -428,7 +428,7 @@ export const commands = {
 	 * # Returns
 	 * nothing on success.
 	 */
-	updateTrackPurchase: (input: UpdateTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_track_purchase", { input }, options),
+	updateRailwayTrackPurchase: (input: UpdateTrackPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_track_purchase", { input }, options),
 	/**
 	 * Command handler to delete a purchase of a track inventory.
 	 *
@@ -439,7 +439,7 @@ export const commands = {
 	 * # Returns
 	 * nothing on success.
 	 */
-	deleteTrackPurchase: (input: DeleteTrackPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_purchase", { input }, options),
+	deleteRailwayTrackPurchase: (input: DeleteTrackPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_purchase", { input }, options),
 	/**
 	 * Command handler to set quantity for a track item in an inventory.
 	 *
@@ -450,7 +450,7 @@ export const commands = {
 	 * # Returns
 	 * nothing on success.
 	 */
-	setTrackItemQuantity: (input: SetTrackItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_track_item_quantity", { input }, options),
+	setRailwayTrackItemQuantity: (input: SetTrackItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_track_item_quantity", { input }, options),
 	/**
 	 * Command handler to set the required quantity for a track item.
 	 *
@@ -461,7 +461,7 @@ export const commands = {
 	 * # Returns
 	 * Unit type on success.
 	 */
-	setItemRequired: (input: SetItemRequiredArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_item_required", { input }, options),
+	setRailwayTrackItemRequired: (input: SetItemRequiredArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_track_item_required", { input }, options),
 	/**
 	 * Command handler to delete a track inventory.
 	 *
@@ -472,7 +472,7 @@ export const commands = {
 	 * # Returns
 	 * nothing on success.
 	 */
-	deleteTrackInventory: (id: TrackInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_inventory", { id }, options),
+	deleteRailwayTrackInventory: (id: TrackInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_inventory", { id }, options),
 	/**
 	 * Command handler to create a new track product.
 	 *
@@ -483,15 +483,15 @@ export const commands = {
 	 * # Returns
 	 * the ID of the newly created track product.
 	 */
-	createTrackProduct: (input: CreateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackId>("create_track_product", { input }, options),
+	createRailwayTrackProduct: (input: CreateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackId>("create_railway_track_product", { input }, options),
 	/** Command handler to update an existing track product. */
-	updateTrackProduct: (input: UpdateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_track_product", { input }, options),
+	updateRailwayTrackProduct: (input: UpdateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_track_product", { input }, options),
 	/** Command handler to delete an existing track product. */
-	deleteTrackProduct: (input: DeleteTrackProductArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_product", { input }, options),
+	deleteRailwayTrackProduct: (input: DeleteTrackProductArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_product", { input }, options),
 	/** Command handler to upsert one translation for a track product. */
-	upsertTrackProductTranslation: (input: UpsertTrackProductTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_track_product_translation", { input }, options),
+	upsertRailwayTrackProductTranslation: (input: UpsertTrackProductTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_railway_track_product_translation", { input }, options),
 	/** Command handler to delete one translation for a track product. */
-	deleteTrackProductTranslation: (input: DeleteTrackProductTranslationArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_track_product_translation", { input }, options),
+	deleteRailwayTrackProductTranslation: (input: DeleteTrackProductTranslationArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_product_translation", { input }, options),
 	/**
 	 * Query handler to fetch all track inventories with summary information.
 	 *
@@ -501,7 +501,7 @@ export const commands = {
 	 * # Returns
 	 * A list of track inventory summaries.
 	 */
-	getTrackInventories: (options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryListItem_Serialize[]>("get_track_inventories", undefined, options),
+	getRailwayTrackInventories: (options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryListItem_Serialize[]>("get_railway_track_inventories", undefined, options),
 	/**
 	 * Query handler to fetch a single track inventory with full details.
 	 *
@@ -513,7 +513,7 @@ export const commands = {
 	 * # Returns
 	 * The complete inventory view with items and purchases.
 	 */
-	getTrackInventory: (id: TrackInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryView_Serialize>("get_track_inventory", { id, lang }, options),
+	getRailwayTrackInventory: (id: TrackInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackInventoryView_Serialize>("get_railway_track_inventory", { id, lang }, options),
 	/**
 	 * Query handler to fetch all track products.
 	 *
@@ -523,38 +523,38 @@ export const commands = {
 	 * # Returns
 	 * A list of all track products available.
 	 */
-	getTrackProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackProductView_Serialize[]>("get_track_products", { lang }, options),
+	getRailwayTrackProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrackProductView_Serialize[]>("get_railway_track_products", { lang }, options),
 	/** Create an empty scenery inventory and return its id. */
-	createSceneryInventory: (input: NewSceneryInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryId>("create_scenery_inventory", { input }, options),
+	createSceneryKitInventory: (input: NewSceneryInventoryArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryId>("create_scenery_kit_inventory", { input }, options),
 	/** Rename a scenery inventory. */
-	renameSceneryInventory: (input: RenameSceneryInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_scenery_inventory", { input }, options),
+	renameSceneryKitInventory: (input: RenameSceneryInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_scenery_kit_inventory", { input }, options),
 	/** Delete a scenery inventory with its stock and purchases. */
-	deleteSceneryInventory: (id: SceneryInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_inventory", { id }, options),
+	deleteSceneryKitInventory: (id: SceneryInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_kit_inventory", { id }, options),
 	/** Set the stock of a scenery product; zero takes it out of the inventory. */
-	setSceneryItemQuantity: (input: SetSceneryItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_scenery_item_quantity", { input }, options),
+	setSceneryKitItemQuantity: (input: SetSceneryItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_scenery_kit_item_quantity", { input }, options),
 	/** Register a purchase, adding its units to the stock, and return its id. */
-	addSceneryPurchase: (input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryPurchaseId>("add_scenery_purchase", { input }, options),
+	addSceneryKitPurchase: (input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryPurchaseId>("add_scenery_kit_purchase", { input }, options),
 	/** Change a purchase and correct the stock accordingly. */
-	updateSceneryPurchase: (purchaseId: SceneryPurchaseId, input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_purchase", { purchaseId, input }, options),
+	updateSceneryKitPurchase: (purchaseId: SceneryPurchaseId, input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_kit_purchase", { purchaseId, input }, options),
 	/** Delete a purchase and take its units out of the stock. */
-	deleteSceneryPurchase: (input: DeleteSceneryPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_purchase", { input }, options),
+	deleteSceneryKitPurchase: (input: DeleteSceneryPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_kit_purchase", { input }, options),
 	/** Create a scenery product with its translations and return its id. */
-	createSceneryProduct: (input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId>("create_scenery_product", { input }, options),
+	createSceneryKitProduct: (input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId>("create_scenery_kit_product", { input }, options),
 	/** Change a scenery product, replacing all its translations. */
-	updateSceneryProduct: (id: SceneryId, input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_product", { id, input }, options),
+	updateSceneryKitProduct: (id: SceneryId, input: SceneryProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_scenery_kit_product", { id, input }, options),
 	/** Return all scenery inventories with their totals. */
-	getSceneryInventories: (options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryListItem_Serialize[]>("get_scenery_inventories", undefined, options),
+	getSceneryKitInventories: (options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryListItem_Serialize[]>("get_scenery_kit_inventories", undefined, options),
 	/** Return a scenery inventory with its stock and purchases, with texts in `lang`. */
-	getSceneryInventory: (id: SceneryInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryView_Serialize>("get_scenery_inventory", { id, lang }, options),
+	getSceneryKitInventory: (id: SceneryInventoryId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryInventoryView_Serialize>("get_scenery_kit_inventory", { id, lang }, options),
 	/** Return all scenery products, with texts in `lang`. */
-	getSceneryProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProductView_Serialize[]>("get_scenery_products", { lang }, options),
+	getSceneryKitProducts: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProductView_Serialize[]>("get_scenery_kit_products", { lang }, options),
 	/** Return a scenery product with all its translations. */
-	getSceneryProduct: (id: SceneryId, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProduct_Serialize>("get_scenery_product", { id }, options),
+	getSceneryKitProduct: (id: SceneryId, options?: InvokeOptions) => __TAURI_INVOKE<SceneryProduct_Serialize>("get_scenery_kit_product", { id }, options),
 	/**
 	 * Find the scenery products holding every word of `query` in the texts shown for
 	 * `lang`, the manufacturer name or the product code.
 	 */
-	searchSceneryProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_products", { query, lang }, options),
+	searchSceneryKitProducts: (query: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<SceneryId[]>("search_scenery_kit_products", { query, lang }, options),
 	/** Add a book or a magazine issue and return its id. */
 	createPublication: (input: CreatePublicationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<PublicationId>("create_publication", { input }, options),
 	/** Change the metadata of a publication; its id and ownership stay the same. */

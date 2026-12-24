@@ -69,16 +69,45 @@ const dialog = (title) =>
   $(`//*[@role="dialog"][@aria-labelledby=//h2[normalize-space()="${title}"]/@id]`);
 const buttonIn = (parent, name) => parent.$(`.//button[normalize-space()="${name}"]`);
 
-async function goTo(path) {
-  await $(`nav a[href="${path}"]`).click();
+/**
+ * Clicks an element once it stands still. When the page moves between the press and the release of
+ * the mouse button, the release lands on something else and the click is lost.
+ */
+async function press(element) {
+  await element.waitForStable();
+  await element.click();
 }
 
-/** Opens a searchable list and picks an option by the start of its label */
+/** Clicks an element, again if needed, until the click has had its effect */
+async function pressUntil(selector, done) {
+  await browser.waitUntil(
+    async () => {
+      if (await done()) return true;
+      await press($(selector));
+      return browser.waitUntil(done, { timeout: 5_000 }).catch(() => false);
+    },
+    { timeoutMsg: `Clicking ${selector} had no effect` }
+  );
+}
+
+async function goTo(path) {
+  await pressUntil(
+    `nav a[href="${path}"]`,
+    async () => new URL(await browser.getUrl()).pathname === path
+  );
+}
+
+/** Opens a searchable list and picks the option with a text */
 async function pick(id, label) {
-  await $(`#${id}`).click();
-  const popover = await $('[data-popover-content]');
-  await popover.$('input').setValue(label);
-  await popover.$(`.//button[starts-with(normalize-space(), "${label}")]`).click();
+  const popover = '[data-popover-content]';
+  await pressUntil(`#${id}`, () => $(popover).isExisting());
+  await $(popover).$('input').setValue(label);
+  await pressUntil(
+    `//*[@data-popover-content]//button[contains(., "${label}")]`,
+    async () => !(await $(popover).isExisting())
+  );
+  // WebDriver finds no visible text in the button, although it is there
+  await expect($(`#${id}`)).toHaveProperty('textContent', expect.stringContaining(label));
 }
 
 async function expectStock(pieces) {
@@ -95,31 +124,29 @@ describe('Spare parts', () => {
 
   it('counts the pieces of a purchase', async () => {
     await goTo('/spare-parts');
-    await $('//main//button[normalize-space()="New product"]').click();
+    await press($('//main//button[normalize-space()="New product"]'));
     const product = dialog('New product');
     await $('#spare-product-name').setValue('Close couplers');
     await pick('spare-product-manufacturer', manufacturer);
     await $('#spare-product-package-size').setValue('50');
-    await buttonIn(product, 'Save').click();
+    await press(buttonIn(product, 'Save'));
     await expectStock(0);
 
-    await $('//main//button[normalize-space()="Add Purchase"]').click();
+    await press($('//main//button[normalize-space()="Add Purchase"]'));
     const purchase = dialog('Add spare parts purchase');
     await pick('spare-purchase-product', 'Close couplers');
     await $('#spare-purchase-quantity').setValue('2');
     await $('#spare-purchase-price').setValue('8.00');
     await pick('spare-purchase-seller', 'E2E Shop');
     await expect(purchase).toHaveText(expect.stringContaining('€16.00'));
-    await buttonIn(purchase, 'Add Purchase').click();
+    await press(buttonIn(purchase, 'Add Purchase'));
     await expectStock(100);
   });
 
   async function replaceCouplers(pieces) {
     await goTo('/maintenance');
-    await $('main button[aria-label="Log service"]').click();
-    await $('#loco-select').waitForClickable();
-    await $('#loco-select').click();
-    await $('//*[@data-popover-content]//button[contains(., "E2E 001")]').click();
+    await press($('main button[aria-label="Log service"]'));
+    await pick('loco-select', 'E2E 001');
     await $('#maintenance-type').selectByAttribute('value', 'COUPLER_CHANGE');
     await pick('spare-product', 'Close couplers');
     await $('#spare-pieces').setValue(String(pieces));
@@ -127,7 +154,7 @@ describe('Spare parts', () => {
 
   it('takes the pieces used by a service out of the stock', async () => {
     await replaceCouplers(4);
-    await $('//button[normalize-space()="Log Event"]').click();
+    await press($('//button[normalize-space()="Log Event"]'));
     await $('#loco-select').waitForExist({ reverse: true });
     await goTo('/spare-parts');
     await expectStock(96);

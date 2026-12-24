@@ -1,3 +1,9 @@
+use crate::accessories::railway_tracks::domain::{
+    TrackInventoryRepository, TrackProductRepository, TrackProductUowExt, TracksInventoryUowExt,
+};
+use crate::accessories::scenery_kits::domain::{
+    SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
+};
 /// Application-level Unit of Work abstraction.
 ///
 /// `AppUnitOfWork` is a mega-supertrait combining all domain `*UowExt` traits
@@ -30,14 +36,8 @@ use crate::maintenance::domain::{
     MaintenanceRepository, MaintenanceUowExt, SparePartsRepository, SparePartsUowExt,
 };
 use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
-use crate::scenery_inventory::domain::{
-    SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
-};
 use crate::search::domain::{GlobalSearchRepository, GlobalSearchUowExt};
 use crate::sellers::domain::{SellersRepository, SellersUowExt};
-use crate::tracks_inventory::domain::{
-    TrackInventoryRepository, TrackProductRepository, TrackProductUowExt, TracksInventoryUowExt,
-};
 use crate::trains::domain::{TrainsRepository, TrainsUowExt};
 use crate::wishlist::domain::WishlistUowExt;
 use crate::wishlist::domain::repository::WishlistRepository;

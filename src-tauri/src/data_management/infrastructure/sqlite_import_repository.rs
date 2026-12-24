@@ -1,4 +1,5 @@
 use super::publication_records::{local_publication_ids, persist_publications};
+use crate::accessories::scenery_kits::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::data_management::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::data_management::domain::{
@@ -18,7 +19,6 @@ use crate::data_management::infrastructure::schema_mapper::{
 };
 use crate::maintenance::domain::SpareMovementId;
 use crate::media::domain::{ImageFormat, ModelImagePath};
-use crate::scenery_inventory::infrastructure::search_index::rebuild_scenery_search_index;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use async_trait::async_trait;
 use chrono::Datelike;

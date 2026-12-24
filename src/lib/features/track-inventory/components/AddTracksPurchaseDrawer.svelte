@@ -152,7 +152,7 @@
     try {
       loadingData = true;
       const [productsResult, sellersResult, manufacturersResult] = await Promise.all([
-        commands.getTrackProducts(localeState.activeLocale),
+        commands.getRailwayTrackProducts(localeState.activeLocale),
         commands.getSellers(),
         commands.getManufacturers()
       ]);
@@ -177,7 +177,7 @@
   async function handleProductCreated(productId: string) {
     showCreateProduct = false;
     // Only the products changed; the rest of the form stays as it is
-    products = await commands.getTrackProducts(localeState.activeLocale);
+    products = await commands.getRailwayTrackProducts(localeState.activeLocale);
     $form.selectedProductId = productId;
   }
 

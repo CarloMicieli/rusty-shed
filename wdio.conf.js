@@ -97,7 +97,8 @@ function tauriDriverArgs() {
 
 export const config = {
   runner: 'local',
-  specs: ['./test/e2e/**/*.e2e.js'],
+  // One group, so that the files share a session: on CI the app takes half a minute to start
+  specs: [['./test/e2e/**/*.e2e.js']],
   // This one writes to the database, and only Linux lets the data folder be replaced
   exclude: process.platform === 'linux' ? [] : ['./test/e2e/spare-parts.e2e.js'],
   maxInstances: 1,

@@ -17,17 +17,25 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 vi.mock('$lib/bindings', () => ({
   commands: {
-    getTrackInventories: () => mockInvokeImport('get_track_inventories'),
-    getTrackInventory: (id: string, lang: string) =>
-      mockInvokeImport('get_track_inventory', { id, lang }),
-    getTrackProducts: (lang: string) => mockInvokeImport('get_track_products', { lang }),
-    createTrackInventory: (input: unknown) => mockInvokeImport('create_track_inventory', { input }),
-    renameTrackInventory: (input: unknown) => mockInvokeImport('rename_track_inventory', { input }),
-    deleteTrackInventory: (id: string) => mockInvokeImport('delete_track_inventory', { id }),
-    addTrackPurchase: (input: unknown) => mockInvokeImport('add_track_purchase', { input }),
-    createTrackProduct: (input: unknown) => mockInvokeImport('create_track_product', { input }),
-    setItemRequired: (input: unknown) => mockInvokeImport('set_item_required', { input }),
-    setTrackItemQuantity: (input: unknown) => mockInvokeImport('set_track_item_quantity', { input })
+    getRailwayTrackInventories: () => mockInvokeImport('get_railway_track_inventories'),
+    getRailwayTrackInventory: (id: string, lang: string) =>
+      mockInvokeImport('get_railway_track_inventory', { id, lang }),
+    getRailwayTrackProducts: (lang: string) =>
+      mockInvokeImport('get_railway_track_products', { lang }),
+    createRailwayTrackInventory: (input: unknown) =>
+      mockInvokeImport('create_railway_track_inventory', { input }),
+    renameRailwayTrackInventory: (input: unknown) =>
+      mockInvokeImport('rename_railway_track_inventory', { input }),
+    deleteRailwayTrackInventory: (id: string) =>
+      mockInvokeImport('delete_railway_track_inventory', { id }),
+    addRailwayTrackPurchase: (input: unknown) =>
+      mockInvokeImport('add_railway_track_purchase', { input }),
+    createRailwayTrackProduct: (input: unknown) =>
+      mockInvokeImport('create_railway_track_product', { input }),
+    setRailwayTrackItemRequired: (input: unknown) =>
+      mockInvokeImport('set_railway_track_item_required', { input }),
+    setRailwayTrackItemQuantity: (input: unknown) =>
+      mockInvokeImport('set_railway_track_item_quantity', { input })
   }
 }));
 
@@ -79,7 +87,7 @@ describe('TrackInventoryService', () => {
       const result = await service.fetchInventories();
 
       expect(result).toEqual(mockInventories);
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventories');
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_inventories');
     });
 
     it('should handle empty inventory list', async () => {
@@ -88,7 +96,7 @@ describe('TrackInventoryService', () => {
       const result = await service.fetchInventories();
 
       expect(result).toEqual([]);
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventories');
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_inventories');
     });
 
     it('should throw error when fetch fails', async () => {
@@ -116,7 +124,10 @@ describe('TrackInventoryService', () => {
       const result = await service.fetchInventory('inv-1', 'de');
 
       expect(result).toEqual(mockInventory);
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'inv-1', lang: 'de' });
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_inventory', {
+        id: 'inv-1',
+        lang: 'de'
+      });
     });
 
     it('should throw error when inventory not found', async () => {
@@ -151,7 +162,7 @@ describe('TrackInventoryService', () => {
       const result = await service.fetchProducts();
 
       expect(result).toEqual(mockProducts);
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_products', { lang: 'en' });
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_products', { lang: 'en' });
     });
 
     it('should handle empty product list', async () => {
@@ -181,7 +192,7 @@ describe('TrackInventoryService', () => {
       const result = await service.createInventory(input);
 
       expect(result).toBe('inv-new-123');
-      expect(mockInvoke).toHaveBeenCalledWith('create_track_inventory', { input });
+      expect(mockInvoke).toHaveBeenCalledWith('create_railway_track_inventory', { input });
     });
 
     it('should handle null description', async () => {
@@ -220,7 +231,7 @@ describe('TrackInventoryService', () => {
 
       await service.renameInventory(input);
 
-      expect(mockInvoke).toHaveBeenCalledWith('rename_track_inventory', { input });
+      expect(mockInvoke).toHaveBeenCalledWith('rename_railway_track_inventory', { input });
     });
 
     it('should throw error when renaming fails', async () => {
@@ -252,7 +263,7 @@ describe('TrackInventoryService', () => {
 
       await service.deleteInventory('inv-1');
 
-      expect(mockInvoke).toHaveBeenCalledWith('delete_track_inventory', { id: 'inv-1' });
+      expect(mockInvoke).toHaveBeenCalledWith('delete_railway_track_inventory', { id: 'inv-1' });
     });
 
     it('should throw error when deletion fails', async () => {
@@ -285,7 +296,7 @@ describe('TrackInventoryService', () => {
 
       await service.addPurchase(input);
 
-      expect(mockInvoke).toHaveBeenCalledWith('add_track_purchase', { input });
+      expect(mockInvoke).toHaveBeenCalledWith('add_railway_track_purchase', { input });
     });
 
     it('should handle null sellerId', async () => {
@@ -302,7 +313,7 @@ describe('TrackInventoryService', () => {
 
       await service.addPurchase(input);
 
-      expect(mockInvoke).toHaveBeenCalledWith('add_track_purchase', { input });
+      expect(mockInvoke).toHaveBeenCalledWith('add_railway_track_purchase', { input });
     });
 
     it('should throw error when adding purchase fails', async () => {
@@ -337,7 +348,7 @@ describe('TrackInventoryService', () => {
       const result = await service.createProduct(input);
 
       expect(result).toBe('track-new-789');
-      expect(mockInvoke).toHaveBeenCalledWith('create_track_product', { input });
+      expect(mockInvoke).toHaveBeenCalledWith('create_railway_track_product', { input });
     });
 
     it('should throw error on product creation failure', async () => {
@@ -362,7 +373,7 @@ describe('TrackInventoryService', () => {
 
       await service.setItemRequired('inv-1', 'track-1', 10);
 
-      expect(mockInvoke).toHaveBeenCalledWith('set_item_required', {
+      expect(mockInvoke).toHaveBeenCalledWith('set_railway_track_item_required', {
         input: {
           inventoryId: 'inv-1',
           trackId: 'track-1',
@@ -376,7 +387,7 @@ describe('TrackInventoryService', () => {
 
       await service.setItemRequired('inv-1', 'track-2', 0);
 
-      expect(mockInvoke).toHaveBeenCalledWith('set_item_required', {
+      expect(mockInvoke).toHaveBeenCalledWith('set_railway_track_item_required', {
         input: {
           inventoryId: 'inv-1',
           trackId: 'track-2',
@@ -407,16 +418,19 @@ describe('TrackInventoryService', () => {
       (mockInvoke as any).mockResolvedValue(null);
 
       await service.fetchInventories();
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventories');
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_inventories');
 
       await service.fetchInventory('id', 'de');
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_inventory', { id: 'id', lang: 'de' });
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_inventory', {
+        id: 'id',
+        lang: 'de'
+      });
 
       await service.fetchProducts();
-      expect(mockInvoke).toHaveBeenCalledWith('get_track_products', { lang: 'en' });
+      expect(mockInvoke).toHaveBeenCalledWith('get_railway_track_products', { lang: 'en' });
 
       await service.deleteInventory('id');
-      expect(mockInvoke).toHaveBeenCalledWith('delete_track_inventory', { id: 'id' });
+      expect(mockInvoke).toHaveBeenCalledWith('delete_railway_track_inventory', { id: 'id' });
     });
   });
 
