@@ -1,8 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import RailwayModelPreviewCard, {
   type ModelCategory
 } from '$lib/components/RailwayModelPreviewCard.svelte';
+import { commands } from '$lib/bindings';
+import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
 
 // Mock Paraglide messages
 vi.mock('$lib/paraglide/messages.js', () => ({
@@ -31,7 +34,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 
 vi.mock('$lib/bindings', () => ({
   commands: {
-    getImage: vi.fn().mockResolvedValue(null)
+    getImage: vi.fn().mockResolvedValue(null),
+    getLocale: vi.fn().mockResolvedValue('en-US')
   }
 }));
 
@@ -139,6 +143,50 @@ describe('RailwayModelPreviewCard', () => {
       });
       expect(container.querySelector('.absolute.top-2.left-2')).toBeTruthy();
       expect(container.querySelector('.flex.gap-1')).toBeTruthy();
+    });
+  });
+
+  describe('Purchase date', () => {
+    const initialLanguage = settingsState.settings.language;
+
+    /** Also rebuilds the cached date formatter, which keeps the time zone it was created in */
+    function useTimeZone(timeZone: string) {
+      vi.stubEnv('TZ', timeZone);
+      settingsState.settings.language = 'it';
+      regionalManager.formatDate('2026-06-16');
+      settingsState.settings.language = 'en';
+    }
+
+    beforeEach(async () => {
+      vi.mocked(commands.getLocale).mockResolvedValue('en-US');
+      await regionalManager.init();
+      settingsState.settings.language = 'en';
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      settingsState.settings.language = initialLanguage;
+    });
+
+    it.each(['UTC', 'Europe/Rome', 'America/New_York'])(
+      'shows the calendar day of the purchase in %s',
+      (timeZone) => {
+        useTimeZone(timeZone);
+        render(RailwayModelPreviewCard, {
+          props: { model: { ...mockModel, purchaseDate: '2026-06-16' } }
+        });
+        expect(screen.getByText('Jun 16, 2026')).toBeInTheDocument();
+      }
+    );
+
+    it('follows the language and the region of the user', async () => {
+      vi.mocked(commands.getLocale).mockResolvedValue('it-IT');
+      await regionalManager.init();
+      settingsState.settings.language = 'it';
+      render(RailwayModelPreviewCard, {
+        props: { model: { ...mockModel, purchaseDate: '2026-06-16' } }
+      });
+      expect(screen.getByText('16 giu 2026')).toBeInTheDocument();
     });
   });
 
