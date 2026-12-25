@@ -29,15 +29,21 @@ async function startExchangeRates() {
   return server;
 }
 
+/** They leave the shared database alone, so they run everywhere */
+const isolatedSpecs = ['app-load', 'data-isolation', 'first-run'];
+
+/**
+ * These write to the shared database, and only Linux lets the data folder be replaced. The first
+ * two check the totals of the finance page, so they run before the others add to them.
+ */
+const sharedSpecs = ['purchase', 'spare-parts', 'collection', 'wishlists', 'backup'];
+
+const specs = process.platform === 'linux' ? [...isolatedSpecs, ...sharedSpecs] : isolatedSpecs;
+
 export const config = {
   runner: 'local',
   // One group, so that the files share a session: on CI the app takes half a minute to start
-  specs: [['./test/e2e/**/*.e2e.js']],
-  // These write to the database, and only Linux lets the data folder be replaced
-  exclude:
-    process.platform === 'linux'
-      ? []
-      : ['./test/e2e/purchase.e2e.js', './test/e2e/spare-parts.e2e.js'],
+  specs: [specs.map((name) => `./test/e2e/${name}.e2e.js`)],
   maxInstances: 1,
   hostname: '127.0.0.1',
   port: tauriDriverPort,
