@@ -51,6 +51,32 @@ describe('AddWishlistItemDrawer validation', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it('moves the focus to the first field with an error', async () => {
+    const user = userEvent.setup();
+    render(AddWishlistItemDrawer, {
+      props: { open: true, onClose: vi.fn(), onSaved: vi.fn() }
+    });
+
+    await user.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
+
+    const manufacturer = screen.getByRole('combobox', { name: m.wishlist_modal_manufacturer() });
+    await waitFor(() => expect(manufacturer).toHaveFocus());
+  });
+
+  it('marks a price that is refused', async () => {
+    const user = userEvent.setup();
+    render(AddWishlistItemDrawer, {
+      props: { open: true, onClose: vi.fn(), onSaved: vi.fn() }
+    });
+    const price = screen.getByRole('textbox', { name: m.wishlist_modal_desired_price() });
+    await user.type(price, '-5');
+
+    await user.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
+
+    await waitFor(() => expect(price).toBeInvalid());
+    expect(price).toHaveAccessibleDescription(m.wishlist_modal_invalid_price());
+  });
+
   it('clears the message of the epoch once one is chosen', async () => {
     const user = userEvent.setup();
     render(AddWishlistItemDrawer, {
