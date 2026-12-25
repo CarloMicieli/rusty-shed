@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { preferredCurrency } from '$lib/utils/preferred-currency';
   import { todayIsoDate } from '$lib/utils/local-date';
   import * as m from '$lib/paraglide/messages.js';
@@ -7,6 +8,7 @@
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { addCollectionSchema } from '$lib/schemas/collection-form';
   import { DrawerShell, DrawerHeader, DrawerFooter, QuickAddShell } from '$lib/components/drawer';
+  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
   import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import type {
     AddModelFormState,
@@ -77,14 +79,19 @@
     };
   }
 
+  /** What the user collects, as chosen in the settings */
+  function favourites(): Pick<AddModelFormState, 'scale' | 'powerMethod'> {
+    const { favouriteScale, powerMethod } = settingsState.settings;
+    return { scale: favouriteScale || null, powerMethod: powerMethod || null };
+  }
+
   function createDefaultFormState(): AddModelFormState {
     return {
       manufacturerId: null,
       productCode: '',
       description: '',
       category: null,
-      scale: null,
-      powerMethod: null,
+      ...favourites(),
       epoch: null,
       rollingStocks: [],
       catalogue: null,
@@ -133,7 +140,8 @@
   // Watch for drawer open/close
   $effect(() => {
     if (open) {
-      handleOpen();
+      // Settings that change later must not clear the form
+      untrack(handleOpen);
     }
   });
 
@@ -175,11 +183,12 @@
 
   function handleCatalogueModelFound(model: CatalogueModelView_Serialize): boolean {
     const current = $form as AddModelFormState;
+    const initial = favourites();
     const hasDetails =
       !!current.description.trim() ||
       !!current.category ||
-      !!current.scale ||
-      !!current.powerMethod ||
+      (!!current.scale && current.scale !== initial.scale) ||
+      (!!current.powerMethod && current.powerMethod !== initial.powerMethod) ||
       !!current.epoch ||
       current.rollingStocks.length > 0;
     if (hasDetails && !window.confirm(m.catalogue_lookup_replace_confirm())) {

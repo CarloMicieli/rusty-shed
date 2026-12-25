@@ -49,6 +49,7 @@ vi.mock('$app/forms', () => ({
 const page = kitPage as Writable<Page>;
 
 import Harness from './AddCollectionItemDrawerHarness.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
 
 /** Opens the drawer and picks ACME 1680, leaving the rest empty. */
 async function openWithModelCode() {
@@ -236,6 +237,54 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     await user.click(lookupButton());
     await waitFor(() => expect(descriptionInput().value).toBe(catalogueModel.description));
     vi.unstubAllGlobals();
+  });
+
+  describe('with a favourite scale and power method', () => {
+    const initial = settingsState.settings;
+    const select = (name: string) => screen.getByRole('combobox', { name: new RegExp(name, 'i') });
+
+    beforeEach(() => {
+      settingsState.settings = { ...initial, favouriteScale: 'N', powerMethod: 'AC' };
+    });
+
+    afterEach(() => {
+      settingsState.settings = initial;
+      vi.unstubAllGlobals();
+    });
+
+    it('starts with them', async () => {
+      render(Harness, { onSuccess: vi.fn() });
+
+      await waitFor(() => expect(select(m.wishlist_modal_scale())).toHaveTextContent(/^N \(/));
+      expect(select(m.wishlist_modal_power_method())).toHaveTextContent('AC');
+    });
+
+    it('starts with no scale when none was chosen', async () => {
+      settingsState.settings = { ...initial, favouriteScale: '' };
+      render(Harness, { onSuccess: vi.fn() });
+
+      await waitFor(() => expect(commands.getManufacturers).toHaveBeenCalled());
+      expect(select(m.wishlist_modal_scale())).toHaveTextContent('—');
+    });
+
+    it('replaces them with those of the catalogue without asking', async () => {
+      const confirm = vi.fn();
+      vi.stubGlobal('confirm', confirm);
+      const { user } = await openWithModelCode();
+      await user.click(lookupButton());
+
+      await waitFor(() => expect(descriptionInput().value).toBe(catalogueModel.description));
+      expect(confirm).not.toHaveBeenCalled();
+      expect(select(m.wishlist_modal_scale())).toHaveTextContent(/^H0 \(/);
+    });
+
+    it('keeps what was entered when the settings change', async () => {
+      await openWithModelCode();
+      settingsState.settings = { ...settingsState.settings, theme: 'steampunk-light' };
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(codeInput().value).toBe('1680');
+    });
   });
 
   it('ignores an answer for a product code that was changed meanwhile', async () => {
