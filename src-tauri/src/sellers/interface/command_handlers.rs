@@ -666,7 +666,10 @@ mod tests {
         .expect("seller should exist")
     }
 
-    fn update_payload(address: Option<Address>, country_code: Option<&str>) -> UpdateSellerPayload {
+    fn address_update_payload(
+        address: Option<Address>,
+        country_code: Option<&str>,
+    ) -> UpdateSellerPayload {
         UpdateSellerPayload {
             id: "trn:seller:test-shop".to_string(),
             name: "Test Shop".to_string(),
@@ -696,7 +699,7 @@ mod tests {
             .expect("seller should exist")
             .address;
 
-        update_seller_inner(&state, update_payload(address.clone(), Some("IT")))
+        update_seller_inner(&state, address_update_payload(address.clone(), Some("IT")))
             .await
             .expect("update should succeed");
 
@@ -714,7 +717,7 @@ mod tests {
         let before = stored_address(&pool).await;
         let state = app_state(pool.clone());
 
-        update_seller_inner(&state, update_payload(None, None))
+        update_seller_inner(&state, address_update_payload(None, None))
             .await
             .expect("update should succeed");
 
@@ -735,7 +738,7 @@ mod tests {
 
         for country in [None, Some("ZZ")] {
             let result =
-                update_seller_inner(&state, update_payload(address.clone(), country)).await;
+                update_seller_inner(&state, address_update_payload(address.clone(), country)).await;
 
             assert!(
                 matches!(result, Err(CommandError::ValidationError { .. })),
