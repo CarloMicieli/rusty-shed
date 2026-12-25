@@ -59,6 +59,9 @@ export class WishlistState {
 
   #snapshot: WishlistStateSnapshot | null = null;
 
+  /** The latest load still running for each list */
+  #pendingLoads: Record<string, Promise<void>> = {};
+
   #defaultWishlist = $derived.by(() => this.#wishlists.find((w) => w.isDefault) ?? null);
 
   // Normalize a potentially snake_case shaped wishlist item (from backend)
@@ -199,6 +202,16 @@ export class WishlistState {
   }
 
   async loadWishlistItems(wishlistId: string) {
+    const load = this.#fetchWishlistItems(wishlistId);
+    this.#pendingLoads[wishlistId] = load;
+    try {
+      await load;
+    } finally {
+      if (this.#pendingLoads[wishlistId] === load) delete this.#pendingLoads[wishlistId];
+    }
+  }
+
+  async #fetchWishlistItems(wishlistId: string) {
     const result = await safeInvoke<WishlistView | null>('get_wishlist_by_id', { id: wishlistId });
 
     if (!result.ok) {
@@ -211,6 +224,16 @@ export class WishlistState {
       ...this.#itemsByWishlist,
       [wishlistId]: (result.data?.items ?? []).map((it) => this._normalizeItem(it))
     };
+  }
+
+  /**
+   * Reloads a list when a load that overlapped a change left it without an item now saved in it.
+   * A list that isn't loaded stays so: `selectWishlist` loads it in full when it is opened.
+   */
+  async #reloadIfItemMissing(wishlistId: string, itemId: string) {
+    await this.#pendingLoads[wishlistId];
+    const items = this.#itemsByWishlist[wishlistId];
+    if (items && !items.some((i) => i.id === itemId)) await this.loadWishlistItems(wishlistId);
   }
 
   async selectWishlist(id: string) {
@@ -366,8 +389,11 @@ export class WishlistState {
       purchasedPrice: null
     } as WishlistItem;
 
-    const bucket = this.#itemsByWishlist[wishlistId] ?? [];
-    this.#itemsByWishlist = { ...this.#itemsByWishlist, [wishlistId]: [...bucket, optimistic] };
+    // A list that isn't loaded must stay so, or this item would pass for its whole content
+    const bucket = this.#itemsByWishlist[wishlistId];
+    if (bucket) {
+      this.#itemsByWishlist = { ...this.#itemsByWishlist, [wishlistId]: [...bucket, optimistic] };
+    }
     this.#wishlists = this.#wishlists.map((w) =>
       w.id === wishlistId ? { ...w, count: w.count + 1 } : w
     );
@@ -399,14 +425,17 @@ export class WishlistState {
       return null;
     }
 
-    const current = this.#itemsByWishlist[wishlistId] ?? [];
-    this.#itemsByWishlist = {
-      ...this.#itemsByWishlist,
-      [wishlistId]: current.map((item) =>
-        item.id === optimistic.id ? this._normalizeItem(result.data ?? item) : item
-      )
-    };
+    const current = this.#itemsByWishlist[wishlistId];
+    if (current) {
+      this.#itemsByWishlist = {
+        ...this.#itemsByWishlist,
+        [wishlistId]: current.map((item) =>
+          item.id === optimistic.id ? this._normalizeItem(result.data ?? item) : item
+        )
+      };
+    }
     toastSuccess(toastId);
+    if (result.data) await this.#reloadIfItemMissing(wishlistId, result.data.id);
     return result.data;
   }
 
@@ -447,14 +476,15 @@ export class WishlistState {
     this.#captureSnapshot();
 
     const source = this.#itemsByWishlist[fromWishlistId] ?? [];
-    const target = this.#itemsByWishlist[toWishlistId] ?? [];
+    const target = this.#itemsByWishlist[toWishlistId];
     const item = source.find((i) => i.id === itemId);
     if (!item) return;
 
+    // A list that isn't loaded must stay so, or this item would pass for its whole content
     this.#itemsByWishlist = {
       ...this.#itemsByWishlist,
       [fromWishlistId]: source.filter((i) => i.id !== itemId),
-      [toWishlistId]: [...target, item]
+      ...(target && { [toWishlistId]: [...target, item] })
     };
 
     this.#wishlists = this.#wishlists.map((w) => {
@@ -482,6 +512,7 @@ export class WishlistState {
     }
 
     toastSuccess(toastId);
+    await this.#reloadIfItemMissing(toWishlistId, itemId);
   }
 
   /**
