@@ -47,6 +47,15 @@ describe('Wishlists', () => {
     await expect($(model)).toBeExisting();
   });
 
+  it('opens the model from the global search', async () => {
+    await $('header input[type="text"]').setValue('Wished locomotive');
+    await browser.keys('Enter');
+    const result = '//main//ol//button[contains(., "Wished locomotive")]';
+    await pressUntil(result, async () => (await browser.getUrl()).includes('/items/'));
+    await expect($('main')).toHaveText(expect.stringContaining('E2E-WISH'));
+    await goTo('/wishlists');
+  });
+
   it('tracks the price of a shop', async () => {
     await pressUntil(model, async () => (await browser.getUrl()).includes('/items/'));
     const drawer = await openDialog(

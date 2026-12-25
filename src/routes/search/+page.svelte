@@ -27,9 +27,8 @@
     if (result.source === 'collection') {
       goto(resolve(`/collection/${result.itemId.split(':').pop()}`));
     } else {
-      const wishlistId = result.parentId ?? '';
-      const wishlistItemId = result.itemId.split(':').pop() ?? result.itemId;
-      goto(resolve(`/wishlists/${wishlistId}/items/${wishlistItemId}`));
+      // Unlike the one of the collection, the page of a wishlist item takes the full id
+      goto(resolve(`/wishlists/${result.parentId ?? ''}/items/${result.itemId}`));
     }
   }
 
