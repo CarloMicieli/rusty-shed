@@ -202,6 +202,47 @@ describe('PurchaseDrawer', () => {
     );
   });
 
+  it('closes without asking when nothing was changed, also the second time', async () => {
+    await open();
+    await click('Cancel');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+
+    cleanup();
+    await open();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before losing a change, but not once it was undone', async () => {
+    await open();
+    await type('Description *', 'Diesel');
+    await click('Cancel');
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await click('Keep editing');
+
+    await type('Description *', '');
+    await select('Product type *', 'Track');
+    await select('Product type *', 'Railway model');
+    await click('Add Another Item');
+    await fireEvent.click(within(items()[1]).getByRole('button', { name: 'Remove item' }));
+    await click('Cancel');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks on Escape while a price is being typed', async () => {
+    await open();
+    const price = screen.getByLabelText('Price');
+    price.focus();
+    await fireEvent.input(price, { target: { value: '12.50' } });
+    await fireEvent.keyDown(price, { key: 'Escape' });
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('duplicates and removes items, but never the last one', async () => {
     await open();
     expect(screen.queryByRole('button', { name: 'Remove item' })).not.toBeInTheDocument();

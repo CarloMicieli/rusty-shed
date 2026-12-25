@@ -120,6 +120,8 @@
         handleDiscardCancel();
         return;
       }
+      // Some fields, such as prices, take what was typed only when they lose the focus
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       handleCloseRequest();
     }
     if (e.key !== 'Tab') return;
