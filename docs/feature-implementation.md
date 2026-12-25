@@ -76,16 +76,22 @@ The following sequence describes the lifecycle of a single request, such as crea
 
 ### Features with sub-features
 
-A feature can group sub-features that belong to the same domain. Each sub-feature has its own four layers, and the feature module only declares them:
+A feature can group sub-features that belong to the same domain. The four layers stay at the first level of the feature, as in every other one, and each layer has a folder for every sub-feature:
 
 ```text
 src-tauri/src/accessories/
   mod.rs
-  railway_tracks/   domain, application, infrastructure, interface
-  scenery_kits/     domain, application, infrastructure, interface
+  domain/           railway_tracks, scenery_kits
+  application/      railway_tracks, scenery_kits
+  infrastructure/   railway_tracks, scenery_kits
+  interface/        railway_tracks, scenery_kits
 ```
 
-The commands carry the name of the sub-feature: `create_railway_track_inventory`, `create_scenery_kit_inventory`. A new kind of accessory is a new sub-feature of `accessories`.
+The paths follow the same order: `accessories::domain::railway_tracks::TrackId`.
+
+`catalog` and `prototypes` group their `domain` and `infrastructure` in the same way, but keep `application` and `interface` flat. Use a folder per sub-feature in these two layers when the sub-features have files with the same names, such as `inputs.rs` or `command_handlers.rs`.
+
+The commands carry the name of the sub-feature: `create_railway_track_inventory`, `create_scenery_kit_inventory`. A new kind of accessory is a new sub-feature of `accessories`: add a folder with its name to each of the four layers, and declare it in the `mod.rs` of the layer.
 
 ### Feature names
 

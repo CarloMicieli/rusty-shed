@@ -13,7 +13,7 @@ Stock and purchases of buildings, kits and landscape materials, shown at `/acces
 - **Search** runs in the backend, on the texts the user sees, the manufacturer and the product code.
 
 `SceneryInventoryService` wraps the Tauri commands of
-`src-tauri/src/accessories/scenery_kits`. The root layout puts it in context; components
+`src-tauri/src/accessories/interface/scenery_kits`. The root layout puts it in context; components
 read it with `getSceneryInventoryContext()`. The forms are validated by
 `$lib/schemas/scenery-forms.ts`, whose schemas are built when a form is created so that their
 messages follow the language in use. Parts shared with tracks live in `../accessories`.

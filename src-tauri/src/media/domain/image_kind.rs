@@ -1,5 +1,5 @@
-use crate::accessories::railway_tracks::domain::TrackId;
-use crate::accessories::scenery_kits::domain::SceneryId;
+use crate::accessories::domain::railway_tracks::TrackId;
+use crate::accessories::domain::scenery_kits::SceneryId;
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::media::domain::StorageError;
 use crate::publications::domain::PublicationId;

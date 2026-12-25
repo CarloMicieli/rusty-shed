@@ -1,6 +1,6 @@
 use super::publication_records::{local_publication_ids, persist_publications};
 use super::purchase_conversions::{import_conversions, known_purchases};
-use crate::accessories::scenery_kits::infrastructure::search_index::rebuild_scenery_search_index;
+use crate::accessories::infrastructure::scenery_kits::search_index::rebuild_scenery_search_index;
 use crate::backup::application::ports::{AllDuplicates, ImportRepository, PersistResult};
 use crate::backup::domain::{
     BackupError, CollectionItemRecord, DataContainerDto, ImageFailure, ImportIssueReason,

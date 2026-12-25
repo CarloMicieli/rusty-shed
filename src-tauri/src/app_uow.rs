@@ -11,10 +11,10 @@
 //! Tests inject a custom `AppUowFactory` via `AppState::new_with_factory`, providing whatever
 //! `AppUnitOfWork` implementation they need.
 
-use crate::accessories::railway_tracks::domain::{
+use crate::accessories::domain::railway_tracks::{
     TrackInventoryRepository, TrackProductRepository, TrackProductUowExt, TracksInventoryUowExt,
 };
-use crate::accessories::scenery_kits::domain::{
+use crate::accessories::domain::scenery_kits::{
     SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
 };
 use crate::backup::domain::{ExportRepository, ExportUowExt};
