@@ -146,12 +146,14 @@
     <!-- Length -->
     <div class="space-y-2">
       <label
+        for="track-length-input"
         class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
         <Ruler size={10} />
         {m.track_product_field_length_mm()}
       </label>
       <Input
+        id="track-length-input"
         type="number"
         step="0.01"
         bind:value={length}
@@ -164,12 +166,14 @@
     <!-- Radius -->
     <div class="space-y-2">
       <label
+        for="track-radius-input"
         class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
         <Compass size={10} />
         {m.track_product_field_radius_mm()}
       </label>
       <Input
+        id="track-radius-input"
         type="number"
         step="0.01"
         bind:value={radius}
