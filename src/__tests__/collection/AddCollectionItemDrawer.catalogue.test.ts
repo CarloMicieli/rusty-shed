@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as kitPage } from '$app/stores';
@@ -285,6 +285,47 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
 
       expect(codeInput().value).toBe('1680');
     });
+  });
+
+  describe('submitted with empty fields', () => {
+    const submit = () => screen.getByRole('button', { name: m.add_model_submit() });
+
+    it('marks the manufacturer and moves the focus to it', async () => {
+      const user = userEvent.setup();
+      render(Harness, { onSuccess: vi.fn() });
+      const manufacturer = await screen.findByRole('combobox', { name: /manufacturer/i });
+
+      await user.click(submit());
+
+      await waitFor(() => expect(manufacturer).toHaveAttribute('aria-invalid', 'true'));
+      expect(manufacturer).toHaveAccessibleDescription(m.add_model_validation_manufacturer());
+      await waitFor(() => expect(manufacturer).toHaveFocus());
+    });
+
+    it('moves the focus to the epochs when only they are missing', async () => {
+      const { user } = await openWithModelCode();
+      await user.click(lookupButton());
+      await screen.findByText(m.catalogue_lookup_success());
+      const epochs = screen.getByRole('group', { name: /epoch/i });
+      for (const epoch of catalogueModel.epoch.split('/')) {
+        await user.click(within(epochs).getByText(epoch, { exact: true }));
+      }
+
+      await user.click(submit());
+
+      await waitFor(() =>
+        expect(epochs).toHaveAccessibleDescription(m.add_model_validation_epoch())
+      );
+      await waitFor(() => expect(within(epochs).getByText('I', { exact: true })).toHaveFocus());
+    });
+  });
+
+  it('marks the scale and the power method as required', () => {
+    render(Harness, { onSuccess: vi.fn() });
+
+    for (const label of [m.wishlist_modal_scale(), m.wishlist_modal_power_method()]) {
+      expect(screen.getByText(`${label} *`)).toBeInTheDocument();
+    }
   });
 
   it('ignores an answer for a product code that was changed meanwhile', async () => {
