@@ -120,7 +120,7 @@ describe('editing the library', () => {
     await user.click(form.getByRole('button', { name: 'Update' }));
 
     await waitFor(() =>
-      expect(form.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')
+      expect(form.getByLabelText('Website')).toHaveAttribute('aria-invalid', 'true')
     );
     expect(commands.updateManufacturer).not.toHaveBeenCalled();
   });

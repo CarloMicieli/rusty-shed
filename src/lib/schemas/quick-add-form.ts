@@ -4,7 +4,11 @@ import { isCountryCode } from '$lib/utils/countries';
 
 export const quickAddFormSchema = z.object({
   name: z.string().trim().min(1, { message: m.quick_add_name_required() }),
-  websiteUrl: z.string().url().optional().or(z.literal('')),
+  websiteUrl: z
+    .string()
+    .url({ message: m.seller_form_validation_website_invalid() })
+    .optional()
+    .or(z.literal('')),
   countryCode: z
     .string()
     .trim()
