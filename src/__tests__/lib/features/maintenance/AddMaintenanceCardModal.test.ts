@@ -100,6 +100,19 @@ describe('AddMaintenanceCardModal', () => {
     expect(submit()).toBeEnabled();
   });
 
+  it('leads to the collection when there is no vehicle to choose', async () => {
+    invoke.mockResolvedValue({ items: [{ ...collection.items[0], rollingStocks: [] }] });
+    renderModal();
+    expect(await screen.findByText('Your collection has no vehicles yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the collection' })).toHaveAttribute(
+      'href',
+      '/collection'
+    );
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Please select a rolling stock')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create Card' })).not.toBeInTheDocument();
+  });
+
   it('says so when the vehicles cannot be loaded', async () => {
     invoke.mockRejectedValue({ DatabaseError: { message: 'database is locked', error_id: 'e1' } });
     renderModal();
