@@ -58,7 +58,43 @@ describe('Collection', () => {
     await expect($(`${notes}button`)).toHaveText('Runs quietly');
   });
 
+  it('asks before leaving the page with a form being filled in', async () => {
+    const form = '#model-info-product-code';
+    const path = async () => new URL(await browser.getUrl()).pathname;
+    const answer = (name) =>
+      press($(`//*[@role="alertdialog"]//button[normalize-space()="${name}"]`));
+    await goTo('/collection');
+    await pressUntil('//main//button[contains(., "Add Railway Model")]', () =>
+      $(form).isExisting()
+    );
+    await $(form).setValue('E2E-LOST');
+
+    await $('nav a[href="/wishlists"]').click();
+    await answer('Keep editing');
+    await expect($(form)).toHaveValue('E2E-LOST');
+    expect(await path()).toBe('/collection');
+
+    await browser.back();
+    await answer('Keep editing');
+    await expect($(form)).toHaveValue('E2E-LOST');
+    expect(await path()).toBe('/collection');
+
+    await $('nav a[href="/wishlists"]').click();
+    await answer('Discard');
+    await browser.waitUntil(async () => (await path()) === '/wishlists');
+    await expect($(form)).not.toBeExisting();
+
+    await browser.back();
+    await browser.waitUntil(async () => (await path()) === '/collection');
+  });
+
   it('sells the model', async () => {
+    await pressUntil('//main//tr//button[contains(., "Collected locomotive")]', () =>
+      $('main aside').isExisting()
+    );
+    await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
+      /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
+    );
     const sale = await openDialog('//main//button[normalize-space()="Sell Item"]', 'Sell Item');
     await sale.$('input[aria-label="Sale Price"]').setValue('75.00');
     await press(buttonIn(sale, 'Confirm Sale'));

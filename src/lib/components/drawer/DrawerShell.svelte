@@ -8,6 +8,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components/ui/button';
+  import { guardNavigation } from '$lib/navigation-guard';
   import { cn } from '$lib/utils';
   import { openQuickAdds } from './QuickAddShell.svelte';
 
@@ -52,6 +53,8 @@
   let panelElement: HTMLDivElement | null = $state(null);
   let discardElement: HTMLDivElement | null = $state(null);
   let previousActiveElement: HTMLElement | null = null;
+  /** Goes on to the page that was requested while the drawer had changes */
+  let leavePage: (() => void) | null = null;
   const drawer = Symbol('drawer');
 
   const sizeClass = $derived(
@@ -95,6 +98,25 @@
     };
   });
 
+  $effect(() => {
+    if (!open) return;
+    return guardNavigation({
+      hasChanges: () => {
+        commitFocusedField();
+        return hasChanges;
+      },
+      ask: (leave) => {
+        leavePage = leave;
+        showDiscardDialog = true;
+      }
+    });
+  });
+
+  /** Some fields, such as prices, take what was typed only when they lose the focus */
+  function commitFocusedField() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
   function handleCloseRequest() {
     if (hasChanges) {
       showDiscardDialog = true;
@@ -104,26 +126,32 @@
   }
 
   function handleDiscardConfirm() {
+    const leave = leavePage;
+    leavePage = null;
     showDiscardDialog = false;
     onClose();
+    // Once the drawer is closed, nothing holds the navigation any more
+    if (leave) void tick().then(leave);
   }
 
   function handleDiscardCancel() {
+    leavePage = null;
     showDiscardDialog = false;
     void tick().then(() => panelElement?.focus());
   }
 
   function handleKeydown(e: KeyboardEvent) {
     // Menus, dialogs, quick add panels and drawers opened from this one come first
-    if (e.defaultPrevented || openQuickAdds.length > 0 || openDrawers.at(-1) !== drawer) return;
+    if (e.defaultPrevented || openDrawers.at(-1) !== drawer) return;
+    // The question about leaving the page is above the quick add panel
+    if (openQuickAdds.length > 0 && !showDiscardDialog) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (showDiscardDialog) {
         handleDiscardCancel();
         return;
       }
-      // Some fields, such as prices, take what was typed only when they lose the focus
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      commitFocusedField();
       handleCloseRequest();
     }
     if (e.key !== 'Tab') return;
@@ -215,7 +243,9 @@
 
   <!-- Discard dialog -->
   {#if showDiscardDialog}
-    <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div
+      class="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-sm"
+    >
       <div
         bind:this={discardElement}
         tabindex="-1"
