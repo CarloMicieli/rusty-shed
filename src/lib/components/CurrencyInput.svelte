@@ -48,6 +48,9 @@
     onkeydown?: (e: KeyboardEvent & { currentTarget: HTMLInputElement }) => void;
     /** Automatically focus on mount */
     autofocus?: boolean;
+    /** Set when the amount can be read but is refused, with the id of the message */
+    'aria-invalid'?: 'true';
+    'aria-describedby'?: string;
   }
 
   let {
@@ -64,7 +67,9 @@
     onchange,
     onblur,
     onkeydown,
-    autofocus = false
+    autofocus = false,
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedby
   }: Props = $props();
 
   const componentId = $props.id();
@@ -150,8 +155,8 @@
       {required}
       class={cn('pr-12 text-right font-mono', inputClass)}
       aria-label={label}
-      aria-invalid={isUnreadable ? 'true' : undefined}
-      aria-describedby={isUnreadable ? messageId : undefined}
+      aria-invalid={isUnreadable ? 'true' : ariaInvalid}
+      aria-describedby={isUnreadable ? messageId : ariaDescribedby}
       onkeydown={handleKeyDownInternal}
       {autofocus}
     />

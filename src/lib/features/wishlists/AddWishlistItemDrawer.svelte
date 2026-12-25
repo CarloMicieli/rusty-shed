@@ -18,6 +18,7 @@
   } from '$lib/components/drawer';
   import { onMount } from 'svelte';
   import { toaster } from '$lib/toaster';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { wishlistFormSchema } from '$lib/schemas/wishlist-form';
@@ -58,6 +59,7 @@
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
+  let formElement: HTMLFormElement | undefined = $state();
   let quickAddDirty = $state(false);
 
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(
@@ -131,7 +133,10 @@
   async function handleSubmit() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await validateForm({ update: true } as any);
-    if (!result.valid) return;
+    if (!result.valid) {
+      void focusFirstError(formElement);
+      return;
+    }
 
     isSubmitting = true;
     asyncError = null;
@@ -230,7 +235,7 @@
     />
   {/snippet}
 
-  <form class="contents" onsubmit={(e) => e.preventDefault()}>
+  <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
     <div class="space-y-6">
       <!-- Section 1: Choose or Create Wishlist -->
       <WishlistPickerSection

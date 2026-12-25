@@ -17,6 +17,8 @@
   let { label, value = $bindable<number | null>(null), error, required, ...rest }: Props = $props();
   const componentId = $props.id();
   const fieldId = $derived(rest.id ?? `drawer-price-${componentId}`);
+  // The input has its own message for a text that can't be read
+  const shownError = $derived(Number.isNaN(value) ? undefined : error);
 </script>
 
 <div class="space-y-1">
@@ -25,9 +27,15 @@
     class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >{label}{required ? ' *' : ''}</label
   >
-  <CurrencyInput bind:value {label} id={fieldId} {...rest} />
-  <!-- The input has its own message for a text that can't be read -->
-  {#if error && !Number.isNaN(value)}
-    <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
+  <CurrencyInput
+    bind:value
+    {label}
+    {...rest}
+    id={fieldId}
+    aria-invalid={shownError ? 'true' : undefined}
+    aria-describedby={shownError ? `${fieldId}-error` : undefined}
+  />
+  {#if shownError}
+    <p id={`${fieldId}-error`} class="text-xs text-destructive">{shownError}</p>
   {/if}
 </div>

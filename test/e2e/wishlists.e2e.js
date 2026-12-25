@@ -42,6 +42,15 @@ describe('Wishlists', () => {
     const category = drawer.$('.//label[normalize-space()="Category *"]');
     await select(await category.getAttribute('for'), 'Locomotives');
     await press(drawer.$('.//button[@type="button"][normalize-space()="IV"]'));
+
+    // At the end of the form, where the footer would cover the message
+    const price = $('#wishlist-section-desired-price');
+    await price.setValue('-5');
+    await press(buttonIn(drawer, 'Save'));
+    await expect(price).toBeFocused();
+    await expect($('#wishlist-section-desired-price-error')).toBeDisplayedInViewport();
+    await price.setValue('250');
+
     await press(buttonIn(drawer, 'Save'));
     await drawer.waitForExist({ reverse: true });
     await expect($(model)).toBeExisting();
