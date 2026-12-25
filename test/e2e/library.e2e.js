@@ -33,7 +33,10 @@ describe('Library', () => {
       await $('main input[type="search"]').setValue(kind);
 
       await save('//main//button[normalize-space()="Add New"]', created, 'Save', 'Germany');
-      await expect($(row(created))).toHaveProperty('textContent', expect.stringContaining('DE'));
+      await expect($(row(created))).toHaveElementProperty(
+        'textContent',
+        expect.stringContaining('DE')
+      );
 
       await save(`//main//button[@aria-label="Edit ${created}"]`, renamed, 'Update');
       await expect($(row(renamed))).toBeExisting();

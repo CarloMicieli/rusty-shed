@@ -104,6 +104,7 @@
       options={scaleOptions()}
       bind:value={scale}
       {disabled}
+      required
       error={errors.scale}
     />
     <FormSelect
@@ -111,6 +112,7 @@
       options={powerMethodOptions()}
       bind:value={powerMethod}
       {disabled}
+      required
       error={errors.powerMethod}
     />
   </div>

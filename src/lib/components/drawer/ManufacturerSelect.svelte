@@ -53,6 +53,8 @@
             {id}
             class="h-10 w-full rounded-sm border border-border bg-background px-3 text-foreground"
             aria-label={m.wishlist_modal_manufacturer()}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
           >
             {#if selectedManufacturer}
               <span class="truncate">{selectedManufacturer.name}</span>
@@ -85,6 +87,6 @@
     </div>
   {/if}
   {#if error}
-    <p class="text-xs text-destructive">{error}</p>
+    <p id={`${id}-error`} class="text-xs text-destructive">{error}</p>
   {/if}
 </div>

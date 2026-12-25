@@ -27,10 +27,10 @@ describe('Wishlists', () => {
 
   it('creates a list and adds a model to it', async () => {
     await goTo('/wishlists');
-    await press($('//main//button[normalize-space()="Create new List"]'));
-    await expect(
-      $(`${lists}[@aria-pressed="true"][contains(., "My Wish List (1)")]`)
-    ).toBeExisting();
+    // The page reads its lists once more when it opens, and the click may be lost meanwhile
+    await pressUntil('//main//button[normalize-space()="Create new List"]', () =>
+      $(`${lists}[@aria-pressed="true"][contains(., "My Wish List (1)")]`).isExisting()
+    );
 
     const drawer = await openDialog(
       '//main//button[normalize-space()="Add Railway Model"]',
