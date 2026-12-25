@@ -51,6 +51,7 @@ pub async fn rebuild_search_index(
             description,
             details,
             manufacturer_name,
+            product_code,
             rolling_stocks_text
         )
         WITH lang (code) AS (VALUES ('en'), ('it'), ('de'), ('fr'))
@@ -60,6 +61,7 @@ pub async fn rebuild_search_index(
             COALESCE(t_description.description, ''),
             COALESCE(t_details.details, ''),
             COALESCE(m.name, ''),
+            rm.product_code,
             COALESCE(
                 (
                     SELECT group_concat(search_text, ' ')
@@ -260,10 +262,14 @@ mod tests {
         }
 
         async fn add_model(&mut self, id: &str) {
+            self.add_model_with_code(id, id).await;
+        }
+
+        async fn add_model_with_code(&mut self, id: &str, product_code: &str) {
             self.execute(
                 "INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
-                 VALUES (?1, 'trn:manufacturer:acme', ?1, 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
-                &[Some(id)],
+                 VALUES (?1, 'trn:manufacturer:acme', ?2, 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
+                &[Some(id), Some(product_code)],
             )
             .await;
         }
@@ -350,6 +356,34 @@ mod tests {
             assert_eq!(results[0].parent_id, None);
             assert_eq!(results[0].display_name, "Test locomotive");
             assert_eq!(results[0].manufacturer_name, "SearchBrand GmbH");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_global_search.sql")
+    )]
+    async fn it_should_find_a_model_by_its_product_code(pool: SqlitePool) {
+        let mut db = TestDb::new(&pool).await;
+        for (id, product_code) in [
+            ("trn:railway-model:acme:1", "QA-1"),
+            ("trn:railway-model:acme:2", "73.042/B"),
+        ] {
+            db.add_model_with_code(id, product_code).await;
+            db.collect(product_code, id, None).await;
+            db.reindex(id).await;
+        }
+
+        for (text, item_id) in [
+            ("QA-1", "QA-1"),
+            ("qa", "QA-1"),
+            ("73.042/B", "73.042/B"),
+            ("SearchBrand 73.04", "73.042/B"),
+        ] {
+            for language in [Language::English, Language::Italian] {
+                let results = db.search(text, language).await;
+                assert_eq!(item_ids(&results), [item_id], "{text} in {language}");
+            }
         }
     }
 

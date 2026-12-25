@@ -546,7 +546,7 @@ mod tests {
         assert!(sqlx::query(partial).execute(&pool).await.is_err());
     }
 
-    /// The migration writes the same rows as the application, and only for the missing models.
+    /// The migration leaves the rows already there alone.
     #[sqlx::test(migrations = false)]
     async fn it_should_add_missing_models_to_the_search_index(pool: SqlitePool) {
         const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
@@ -571,11 +571,13 @@ mod tests {
         .execute(&pool)
         .await
         .expect("models should be inserted");
-        let mut conn = pool.acquire().await.expect("connection");
-        rebuild_search_index("indexed", &mut conn)
-            .await
-            .expect("the model should be indexed");
-        drop(conn);
+        sqlx::raw_sql(
+            "INSERT INTO railway_model_search_idx (railway_model_id, language_code, description, details, manufacturer_name, rolling_stocks_text)
+             VALUES ('indexed', 'en', 'Already there', '', 'Roco', '');",
+        )
+        .execute(&pool)
+        .await
+        .expect("the model should be indexed");
 
         MIGRATOR
             .run_to(19, &pool)
@@ -586,25 +588,24 @@ mod tests {
             .fetch_all(&pool)
             .await
             .expect("the index should be readable");
-        assert_eq!(migrated.len(), 8);
-
-        let mut conn = pool.acquire().await.expect("connection");
-        rebuild_search_index("missing", &mut conn)
-            .await
-            .expect("the model should be indexed");
-        drop(conn);
-        let rebuilt: Vec<String> = sqlx::query_scalar(INDEX_ROWS)
-            .fetch_all(&pool)
-            .await
-            .expect("the index should be readable");
-        assert_eq!(migrated, rebuilt);
+        let stocks = "E.656.001 E.656 Milano E.656.002 E.656";
+        assert_eq!(
+            migrated,
+            [
+                "indexed|en|Already there||Roco|".to_string(),
+                format!("missing|de|Crocodile|Heavy|Roco|{stocks}"),
+                format!("missing|en|Crocodile|Heavy|Roco|{stocks}"),
+                format!("missing|fr|Crocodile|Heavy|Roco|{stocks}"),
+                format!("missing|it|Coccodrillo|Heavy|Roco|{stocks}"),
+            ]
+        );
     }
 
     /// The migration writes the same rows as the application, in place of the outdated ones.
     #[sqlx::test(migrations = false)]
     async fn it_should_index_outdated_models_again(pool: SqlitePool) {
         const INDEX_ROWS: &str = "SELECT railway_model_id || '|' || language_code || '|' || description \
-             || '|' || details || '|' || manufacturer_name || '|' || rolling_stocks_text \
+             || '|' || details || '|' || manufacturer_name || '|' || product_code || '|' || rolling_stocks_text \
              FROM railway_model_search_idx ORDER BY 1";
 
         MIGRATOR
@@ -625,13 +626,10 @@ mod tests {
         .execute(&pool)
         .await
         .expect("the model should be inserted");
-        let mut conn = pool.acquire().await.expect("connection");
-        rebuild_search_index("m1", &mut conn)
-            .await
-            .expect("the model should be indexed");
-        drop(conn);
         sqlx::raw_sql(
-            "INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number)
+            "INSERT INTO railway_model_search_idx (railway_model_id, language_code, description, details, manufacturer_name, rolling_stocks_text)
+             VALUES ('m1', 'en', 'Crocodile', 'Heavy', 'Roco', 'E.656.001 E.656 Milano');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, road_number)
              VALUES ('r2', 'm1', 'e656', 'E.656.002');",
         )
         .execute(&pool)
@@ -647,7 +645,11 @@ mod tests {
             .await
             .expect("the index should be readable");
         assert_eq!(migrated.len(), 4);
-        assert!(migrated.iter().all(|row| row.contains("E.656.002")));
+        assert!(
+            migrated
+                .iter()
+                .all(|row| row.contains("|1|") && row.contains("E.656.002"))
+        );
 
         let mut conn = pool.acquire().await.expect("connection");
         rebuild_search_index("m1", &mut conn)
