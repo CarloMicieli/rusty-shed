@@ -27,7 +27,7 @@ describe('Collection', () => {
   it('opens a model from the dropdown of the search bar', async () => {
     await $('header input[type="text"]').setValue('Collected locomotive');
     await press($('//header//button[contains(., "Collected locomotive")]'));
-    await expect($('main h1')).toHaveProperty(
+    await expect($('main h1')).toHaveElementProperty(
       'textContent',
       expect.stringContaining('Collected locomotive')
     );
@@ -42,7 +42,7 @@ describe('Collection', () => {
     await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
       /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
     );
-    await expect($('main h1')).toHaveProperty(
+    await expect($('main h1')).toHaveElementProperty(
       'textContent',
       expect.stringContaining('Collected locomotive')
     );

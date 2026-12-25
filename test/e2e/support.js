@@ -153,7 +153,7 @@ export async function pick(id, label) {
     async () => !(await $(popover).isExisting())
   );
   // WebDriver finds no visible text in the button, although it is there
-  await expect($(`#${id}`)).toHaveProperty('textContent', expect.stringContaining(label));
+  await expect($(`#${id}`)).toHaveElementProperty('textContent', expect.stringContaining(label));
 }
 
 /** Picks from a list without a search */
