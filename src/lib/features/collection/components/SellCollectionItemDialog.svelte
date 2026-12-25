@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import * as Dialog from '$lib/components/ui/dialog';
   import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
@@ -135,7 +136,11 @@
           <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {m.collection_item_sale_date()}
           </p>
-          <DatePickerInput bind:value={saleDate} placeholder="—" />
+          <DatePickerInput
+            bind:value={saleDate}
+            maxValue={today(getLocalTimeZone())}
+            placeholder="—"
+          />
           {#if dateError}
             <p class="text-xs text-destructive" role="alert">{dateError}</p>
           {/if}
