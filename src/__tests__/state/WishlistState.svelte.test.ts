@@ -22,6 +22,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
+import { toaster } from '$lib/toaster';
 import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
 import type { WishlistItem, WishlistPreview } from '$lib/bindings';
 
@@ -540,6 +541,112 @@ describe('WishlistState', () => {
       expect(normalized.id).toBe('i2');
       expect(normalized.railwayModelId).toBe('model-2');
       expect(normalized.addedDate).toBe('2026-02-01');
+    });
+  });
+
+  /** Only the open list has its items loaded; the others are known by name and count */
+  describe('with lists that were never opened', () => {
+    const stored: Record<string, WishlistItem[]> = {};
+    let failing: string | null;
+
+    beforeEach(() => {
+      stored.a = [makeItem('a1'), makeItem('a2')];
+      stored.b = [makeItem('b1')];
+      failing = null;
+      mockInvoke.mockImplementation(async (command, args) => {
+        if (command === failing) throw { DatabaseError: { message: 'locked', error_id: 'e1' } };
+        if (command === 'get_wishlists') {
+          return [
+            { ...makePreview('a', true), count: 2 },
+            { ...makePreview('b'), count: 1 }
+          ];
+        }
+        if (command === 'get_wishlist_by_id') {
+          const { id } = args as { id: string };
+          return { id, items: stored[id] };
+        }
+        return null;
+      });
+    });
+
+    async function openApp() {
+      const state = createWishlistState();
+      await state.fetchWishlists();
+      return state;
+    }
+
+    it('loads the items of the default list only', async () => {
+      const state = await openApp();
+      expect(state.wishlistItems.map(({ id }) => id)).toEqual(['a1', 'a2']);
+      expect(state.itemsByWishlist.b).toBeUndefined();
+    });
+
+    it('keeps the open list when the lists are read again', async () => {
+      const state = await openApp();
+      await state.selectWishlist('b');
+      await state.fetchWishlists();
+      expect(state.activeWishlistId).toBe('b');
+      expect(state.wishlistItems.map(({ id }) => id)).toEqual(['b1']);
+    });
+
+    it('still loads a list after a failed move to it', async () => {
+      const state = await openApp();
+      failing = 'move_item_to_list';
+      await state.moveItemToList('a1', 'a', 'b');
+
+      expect(state.wishlistItems.map(({ id }) => id)).toEqual(['a1', 'a2']);
+      expect(state.wishlists.map(({ count }) => count)).toEqual([2, 1]);
+      await state.selectWishlist('b');
+      expect(state.wishlistItems.map(({ id }) => id)).toEqual(['b1']);
+    });
+
+    it('tries again to load a list that failed the first time', async () => {
+      const state = await openApp();
+      failing = 'get_wishlist_by_id';
+      await state.selectWishlist('b');
+      expect(state.wishlistItems).toEqual([]);
+
+      failing = null;
+      await state.selectWishlist('b');
+      expect(state.wishlistItems.map(({ id }) => id)).toEqual(['b1']);
+    });
+
+    it('closes the open list when it is deleted, and only then', async () => {
+      const state = await openApp();
+      await state.deleteWishlist('b');
+      expect(state.activeWishlistId).toBe('a');
+
+      await state.deleteWishlist('a');
+      expect(state.activeWishlistId).toBeNull();
+      expect(state.itemsByWishlist.a).toBeUndefined();
+    });
+
+    it('has one default list after a new default one is created', async () => {
+      const state = await openApp();
+      stored.c = [];
+      const created = makePreview('c', true);
+      mockInvoke.mockResolvedValueOnce(created);
+      await state.createWishlist('C', true);
+
+      expect(state.wishlists.filter(({ isDefault }) => isDefault).map(({ id }) => id)).toEqual([
+        'c'
+      ]);
+      expect(state.activeWishlistId).toBe('c');
+    });
+
+    it('offers to repeat a change that failed because the database was busy', async () => {
+      const state = await openApp();
+      failing = 'rename_wishlist';
+      await state.renameWishlist('b', 'Christmas');
+      expect(state.wishlists[1].name).toBe('Wishlist b');
+
+      failing = null;
+      const [, options] = vi.mocked(toaster.error).mock.calls[0] as unknown as [
+        string,
+        { action: { label: string; onClick: () => void } }
+      ];
+      options.action.onClick();
+      await vi.waitFor(() => expect(state.wishlists[1].name).toBe('Christmas'));
     });
   });
 });

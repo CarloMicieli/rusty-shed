@@ -120,4 +120,51 @@ describe('MaintenanceDetailState', () => {
       expect(mockSafeInvoke).not.toHaveBeenCalled();
     });
   });
+
+  describe('when a change to the events fails', () => {
+    const event = (id: string) => ({
+      id,
+      datePerformed: '2026-01-01',
+      maintenanceType: null,
+      notes: null
+    });
+    const failure = {
+      ok: false as const,
+      error: { kind: 'database' as const, message: 'locked', retryable: true }
+    };
+
+    async function openCard() {
+      const card = { ...makeCard('card-1'), events: [event('e1'), event('e2')] };
+      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: card });
+      const state = new MaintenanceDetailState();
+      await state.loadCard('card-1');
+      return state;
+    }
+
+    const eventIds = (state: MaintenanceDetailState) => state.card?.events.map(({ id }) => id);
+
+    it('takes back an event that was not added', async () => {
+      const state = await openCard();
+      mockSafeInvoke.mockResolvedValueOnce(failure);
+      await expect(
+        state.addEvent({
+          maintenanceCardId: 'card-1',
+          datePerformed: '2026-03-05',
+          maintenanceType: null,
+          notes: null,
+          nextMaintenanceDate: null
+        })
+      ).rejects.toThrow('locked');
+      expect(eventIds(state)).toEqual(['e1', 'e2']);
+    });
+
+    it('puts back an event that was not deleted, in its place', async () => {
+      const state = await openCard();
+      mockSafeInvoke.mockResolvedValueOnce(failure);
+      const deletion = state.deleteEvent('e1');
+      expect(eventIds(state)).toEqual(['e2']);
+      await expect(deletion).rejects.toThrow('locked');
+      expect(eventIds(state)).toEqual(['e1', 'e2']);
+    });
+  });
 });
