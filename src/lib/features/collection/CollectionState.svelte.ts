@@ -438,7 +438,7 @@ export class CollectionState {
       // Find the item to get its category
       const item = this.#collection?.items.find((i) => i.id === id);
       if (!item) {
-        toaster.error('Item not found');
+        toaster.error(m.collection_delete_not_found());
         return null;
       }
 
@@ -454,18 +454,18 @@ export class CollectionState {
       });
 
       if (!result.ok) {
-        const errorMessage = getErrorMessage(result.error);
-        toaster.error(`Failed to remove item: ${errorMessage}`);
+        const message = getErrorMessage(result.error);
+        toaster.error(m.collection_delete_error_reason({ message }));
         return null;
       }
 
       // Refresh collection after successful deletion
       await this.forceRefresh();
-      toaster.success('Item removed from collection');
+      toaster.success(m.collection_delete_success());
       return result.data;
     } catch (error) {
       console.error('Error removing collection item:', error);
-      toaster.error('Failed to remove item');
+      toaster.error(m.collection_delete_error());
       return null;
     }
   };
