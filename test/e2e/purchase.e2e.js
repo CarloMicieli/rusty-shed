@@ -1,5 +1,5 @@
 import { $, browser, expect } from '@wdio/globals';
-import { buttonIn, dialog, goTo, invoke, pick, press, pressUntil, startApp } from './support.js';
+import { buttonIn, dialog, goTo, invoke, pick, press, select, startApp } from './support.js';
 
 /** What can be bought. The other tests count spare parts, so there are none here. */
 async function addProducts() {
@@ -26,13 +26,6 @@ async function addProducts() {
   await browser.refresh();
   const [decoder] = await invoke('get_decoders');
   return { manufacturer: manufacturer.name, decoder: decoder.productCode };
-}
-
-/** Picks from a list without a search */
-async function select(id, label) {
-  const option = `//*[@role="option"][normalize-space()="${label}"]`;
-  await pressUntil(`#${id}`, () => $(option).isExisting());
-  await pressUntil(option, async () => !(await $(option).isExisting()));
 }
 
 describe('Mixed purchase', () => {

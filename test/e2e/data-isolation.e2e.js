@@ -2,28 +2,11 @@ import { expect } from '@wdio/globals';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { remote } from 'webdriverio';
-import { appBinary, startTauriDriver } from './driver.js';
+import { openInstance } from './driver.js';
 import { invoke, startApp } from './support.js';
 
-/** Opens an application through a driver */
-function openSession(port) {
-  return remote({
-    hostname: '127.0.0.1',
-    port,
-    connectionRetryTimeout: 90_000,
-    connectionRetryCount: 0,
-    capabilities: {
-      browserName: 'wry',
-      'wdio:enforceWebDriverClassic': true,
-      'tauri:options': { application: appBinary }
-    }
-  });
-}
-
 describe('Development instances', () => {
-  const drivers = [];
-  const sessions = [];
+  const instances = [];
   let folder;
   let firstDir;
   let secondDir;
@@ -37,16 +20,14 @@ describe('Development instances', () => {
       [firstDir, 4450],
       [secondDir, 4452]
     ]) {
-      // Kept as soon as it starts, so that it is stopped even if the application does not open
-      drivers.push(await startTauriDriver(port, { RUSTY_SHED_DATA_DIR: dataDir }, port + 1));
-      sessions.push(await openSession(port));
-      await startApp(sessions.at(-1));
+      // Kept as soon as it opens, so that it is closed even if the application does not start
+      instances.push(await openInstance(dataDir, port));
+      await startApp(instances.at(-1).session);
     }
   });
 
   after(async () => {
-    for (const session of sessions) await session.deleteSession().catch(() => {});
-    for (const driver of drivers) driver.kill();
+    for (const { close } of instances) await close();
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   });
 
@@ -59,7 +40,7 @@ describe('Development instances', () => {
   });
 
   it('do not see the changes of each other', async () => {
-    const [first, second] = sessions;
+    const [first, second] = instances.map(({ session }) => session);
     const names = async (session) =>
       (await invoke('get_sellers', {}, session)).map((seller) => seller.name);
 
