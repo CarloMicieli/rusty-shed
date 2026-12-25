@@ -64,6 +64,12 @@ export class WishlistState {
   /** The latest load still running for each list */
   #pendingLoads: Record<string, Promise<void>> = {};
 
+  /** The changes still being saved */
+  #pendingChanges: Promise<unknown>[] = [];
+
+  /** How many changes were made so far, to notice the ones made during a load */
+  #changeCount = 0;
+
   #defaultWishlist = $derived.by(() => this.#wishlists.find((w) => w.isDefault) ?? null);
 
   // Normalize a potentially snake_case shaped wishlist item (from backend)
@@ -171,10 +177,35 @@ export class WishlistState {
     this.#activeWishlistId = this.#snapshot.activeWishlistId;
   }
 
+  /** Runs a command that changes the wishlists */
+  async #change<T>(command: string, args: Record<string, unknown>) {
+    this.#changeCount++;
+    const request = safeInvoke<T>(command, args);
+    this.#pendingChanges.push(request);
+    try {
+      return await request;
+    } finally {
+      this.#pendingChanges = this.#pendingChanges.filter((pending) => pending !== request);
+    }
+  }
+
+  /**
+   * Reads the wishlists. An answer that overlapped a change may miss it, and would undo it on
+   * screen, so they are read again.
+   */
+  async #readWishlists() {
+    for (;;) {
+      while (this.#pendingChanges.length > 0) await Promise.allSettled(this.#pendingChanges);
+      const changesBefore = this.#changeCount;
+      const result = await safeInvoke<WishlistView[]>('get_wishlists');
+      if (!result.ok || this.#changeCount === changesBefore) return result;
+    }
+  }
+
   async fetchWishlists() {
     this.#isLoading = true;
     try {
-      const result = await safeInvoke<WishlistView[]>('get_wishlists');
+      const result = await this.#readWishlists();
 
       if (!result.ok) {
         console.error('Failed to fetch wishlists:', result.error);
@@ -268,7 +299,7 @@ export class WishlistState {
     if (isDefault || cleared.length === 0) this.#activeWishlistId = tempId;
     if (!silent) toastLoading(toastId);
 
-    const result = await safeInvoke<WishlistPreview>('create_wishlist', {
+    const result = await this.#change<WishlistPreview>('create_wishlist', {
       input: { name, notes: null, isDefault }
     });
 
@@ -303,7 +334,7 @@ export class WishlistState {
     this.#wishlists = this.#wishlists.map((w) => (w.id === id ? { ...w, name } : w));
     toastLoading(toastId);
 
-    const result = await safeInvoke('rename_wishlist', { input: { wishlistId: id, name } });
+    const result = await this.#change('rename_wishlist', { input: { wishlistId: id, name } });
 
     if (!result.ok) {
       console.error('Failed to rename wishlist:', result.error);
@@ -332,7 +363,7 @@ export class WishlistState {
     if (this.#activeWishlistId === id) this.#activeWishlistId = null;
     toastLoading(toastId);
 
-    const result = await safeInvoke('delete_wishlist', { id });
+    const result = await this.#change('delete_wishlist', { id });
 
     if (!result.ok) {
       console.error('Failed to delete wishlist:', result.error);
@@ -357,7 +388,7 @@ export class WishlistState {
     this.#activeWishlistId = id;
     toastLoading(toastId);
 
-    const result = await safeInvoke('set_default_wishlist', { id });
+    const result = await this.#change('set_default_wishlist', { id });
 
     if (!result.ok) {
       console.error('Failed to set default wishlist:', result.error);
@@ -400,7 +431,7 @@ export class WishlistState {
     );
     toastLoading(toastId);
 
-    const result = await safeInvoke<WishlistItem>('add_to_wishlist', {
+    const result = await this.#change<WishlistItem>('add_to_wishlist', {
       input: {
         wishlistId,
         railwayModelId: modelId,
@@ -454,7 +485,7 @@ export class WishlistState {
     );
     toastLoading(toastId);
 
-    const result = await safeInvoke('remove_from_wishlist', { itemId });
+    const result = await this.#change('remove_from_wishlist', { itemId });
 
     if (!result.ok) {
       console.error('Failed to remove item from wishlist:', result.error);
@@ -495,7 +526,7 @@ export class WishlistState {
     });
     toastLoading(toastId);
 
-    const result = await safeInvoke('move_item_to_list', {
+    const result = await this.#change('move_item_to_list', {
       input: { itemId, destinationWishlistId: toWishlistId, wishlistId: fromWishlistId }
     });
 
@@ -532,7 +563,7 @@ export class WishlistState {
     const toastId = randomId();
     toastLoading(toastId);
 
-    const result = await safeInvoke<AddRailwayModelResult>('add_railway_model_to_wish_list', {
+    const result = await this.#change<AddRailwayModelResult>('add_railway_model_to_wish_list', {
       args
     });
 
