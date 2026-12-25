@@ -74,6 +74,7 @@ describe('scenery purchase form', () => {
     ['sceneryId', ''],
     ['quantity', 0],
     ['quantity', 1.5],
+    ['quantity', 1_000_001],
     ['quantity', null],
     ['price', 0],
     ['price', null],

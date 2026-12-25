@@ -2,6 +2,7 @@ use super::scenery_id::SceneryId;
 use super::scenery_purchase_id::SceneryPurchaseId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::validation::ensure_max_count;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 
@@ -26,6 +27,7 @@ impl SceneryPurchase {
                 "Purchase quantity must be greater than zero",
             ));
         }
+        ensure_max_count(self.quantity)?;
         if self.price.amount <= 0 {
             return Err(DomainError::validation_general(
                 "Purchase price must be greater than zero",

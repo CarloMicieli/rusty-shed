@@ -252,6 +252,32 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Have', '1000001'],
+    ['Have', '99999999999999999999'],
+    ['Need', '88888888888']
+  ])('refuses %s = "%s", above the maximum', async (field, value) => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit quantities: Straight 42425' }));
+    await fireEvent.input(screen.getByLabelText(field), { target: { value } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('from 1 to 1,000,000');
+    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
+  });
+
+  it('accepts the maximum in stock and no need', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit quantities: Straight 42425' }));
+    await fireEvent.input(screen.getByLabelText('Have'), { target: { value: '1000000' } });
+    await fireEvent.input(screen.getByLabelText('Need'), { target: { value: '0' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ quantity: 1_000_000 })
+    );
+  });
+
   it('asks before it removes a piece', async () => {
     await renderPage();
     await chooseAction('More actions: Straight 42410', 'Remove from inventory');

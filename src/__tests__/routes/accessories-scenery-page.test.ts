@@ -220,6 +220,15 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     expect(commands.setSceneryKitItemQuantity).not.toHaveBeenCalled();
   });
 
+  it('refuses a stock above the maximum', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Change stock: Station 110/ }));
+    await fireEvent.input(screen.getByLabelText('In stock'), { target: { value: '1000001' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('from 1 to 1,000,000');
+    expect(commands.setSceneryKitItemQuantity).not.toHaveBeenCalled();
+  });
+
   it('asks before it removes a product', async () => {
     await renderPage();
     await chooseAction('More actions: Station 110', 'Remove from inventory');

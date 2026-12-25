@@ -36,7 +36,7 @@ impl SetTrackItemQuantityUseCase {
             identifier: input.inventory_id.to_string(),
         })?;
 
-        inventory.set_item_quantity(input.track_id, input.quantity);
+        inventory.set_item_quantity(input.track_id, input.quantity)?;
 
         repo.save(&mut inventory).await
     }

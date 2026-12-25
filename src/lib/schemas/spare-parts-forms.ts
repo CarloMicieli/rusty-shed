@@ -1,4 +1,4 @@
-import { currencySchema } from './common';
+import { currencySchema, MAX_COUNT } from './common';
 import { z } from 'zod';
 import type {
   SparePartType,
@@ -7,8 +7,6 @@ import type {
   SparePurchaseArgs
 } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
-
-const MAX_COUNT = 1_000_000;
 
 export function isSparePartCount(value: number | null): value is number {
   return value !== null && Number.isInteger(value) && value >= 1 && value <= MAX_COUNT;

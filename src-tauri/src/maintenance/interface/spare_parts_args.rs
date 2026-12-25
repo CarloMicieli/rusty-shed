@@ -1,7 +1,7 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::monetary_amount::MonetaryAmount;
-use crate::core::domain::validation::validate_not_future_date;
+use crate::core::domain::validation::{MAX_COUNT, validate_not_future_date};
 use crate::maintenance::application::add_maintenance_event::ServiceInput;
 use crate::maintenance::application::log_maintenance::{LogMaintenanceInput, UsedSparePartInput};
 use crate::maintenance::domain::{
@@ -12,9 +12,6 @@ use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
-
-/// Large enough for any package or order, small enough for the stock to stay exact.
-const MAX_COUNT: u32 = 1_000_000;
 
 /// Command argument with the attributes of a spare product.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]

@@ -4,6 +4,7 @@
   import { Button, Input } from '$lib/components';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as m from '$lib/paraglide/messages.js';
+  import { MAX_COUNT } from '$lib/schemas/common';
   import { trackTitle } from '../utils/track-items';
 
   interface Props {
@@ -28,6 +29,10 @@
     // With none left the piece would leave the inventory, which has its own action
     if (!Number.isInteger(have) || have < 1 || !Number.isInteger(need) || need < 0) {
       error = m.track_validation_quantities();
+      return;
+    }
+    if (have > MAX_COUNT || need > MAX_COUNT) {
+      error = m.spare_parts_validation_count();
       return;
     }
     isSaving = true;

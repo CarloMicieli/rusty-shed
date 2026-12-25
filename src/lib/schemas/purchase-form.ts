@@ -10,6 +10,7 @@ import type {
   Scale
 } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
+import { MAX_COUNT } from './common';
 
 export const PURCHASE_KINDS = [
   'RAILWAY_MODEL',
@@ -21,8 +22,6 @@ export const PURCHASE_KINDS = [
 ] as const satisfies PurchaseItemArgs['type'][];
 
 export type PurchaseKind = (typeof PURCHASE_KINDS)[number];
-
-const MAX_COUNT = 1_000_000;
 
 /**
  * One product. The fields of every kind are always there, so that the inputs can be bound to

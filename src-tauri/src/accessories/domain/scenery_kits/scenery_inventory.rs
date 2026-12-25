@@ -3,6 +3,7 @@ use super::scenery_inventory_id::SceneryInventoryId;
 use super::scenery_purchase::SceneryPurchase;
 use super::scenery_purchase_id::SceneryPurchaseId;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::validation::ensure_max_count;
 
 /// Changes to a [`SceneryInventory`] still to be stored (ADR 0007).
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +101,7 @@ impl SceneryInventory {
                 "Quantity cannot be negative",
             ));
         }
+        ensure_max_count(quantity)?;
         self.pending_events
             .push(SceneryInventoryEvent::ItemQuantitySet {
                 scenery_id,
@@ -217,11 +219,24 @@ mod tests {
     }
 
     #[test]
+    fn it_should_correct_a_purchase_stored_above_the_limit() {
+        let original = purchase(99_999_999_999, 100);
+        let corrected = SceneryPurchase {
+            quantity: 1_000_000,
+            ..original.clone()
+        };
+        let mut inventory = inventory(vec![original]);
+        inventory.update_purchase(corrected.clone()).unwrap();
+        assert_eq!(inventory.purchases, [corrected]);
+    }
+
+    #[test]
     fn it_should_reject_invalid_changes() {
         let original = purchase(3, 100);
         let mut inventory = inventory(vec![original.clone()]);
         assert!(inventory.add_purchase(purchase(0, 100)).is_err());
         assert!(inventory.add_purchase(purchase(1, 0)).is_err());
+        assert!(inventory.add_purchase(purchase(1_000_001, 100)).is_err());
         assert!(inventory.update_purchase(purchase(1, 100)).is_err());
         assert!(
             inventory
@@ -230,7 +245,12 @@ mod tests {
         );
         assert!(
             inventory
-                .set_item_quantity(original.scenery_id, -1)
+                .set_item_quantity(original.scenery_id.clone(), -1)
+                .is_err()
+        );
+        assert!(
+            inventory
+                .set_item_quantity(original.scenery_id, 1_000_001)
                 .is_err()
         );
         assert!(inventory.pending_events().is_empty());
