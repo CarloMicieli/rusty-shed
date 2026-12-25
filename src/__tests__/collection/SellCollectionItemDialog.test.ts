@@ -207,8 +207,10 @@ describe('SellCollectionItemDialog', () => {
   });
 
   it('should refuse a date before the purchase until it is corrected', async () => {
-    await renderDialog({ purchaseDate: '2026-03-16' });
+    await renderDialog({ purchaseDate: '2026-03-10' });
     await enterPrice('55');
+    await userEvent.click(screen.getByRole('button', { name: /15/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /March 9/ }));
 
     await fireEvent.click(submit());
 
@@ -217,16 +219,27 @@ describe('SellCollectionItemDialog', () => {
     );
     expect(commands.sellCollectionItem).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: /15/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /March 16/ }));
+    // The only match once the calendar has closed
+    await userEvent.click(await screen.findByRole('button', { name: /9/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /March 10/ }));
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     await fireEvent.click(submit());
     await waitFor(() =>
       expect(commands.sellCollectionItem).toHaveBeenCalledWith(
-        expect.objectContaining({ saleDate: '2026-03-16' })
+        expect.objectContaining({ saleDate: '2026-03-10' })
       )
     );
+  });
+
+  it('should not offer the days after today', async () => {
+    await renderDialog();
+
+    await userEvent.click(screen.getByRole('button', { name: /15/ }));
+
+    const day = (name: RegExp) => screen.findByRole('button', { name });
+    expect(await day(/March 15/)).not.toHaveAttribute('data-disabled');
+    expect(await day(/March 16/)).toHaveAttribute('data-disabled');
   });
 
   it.each(['2026-03-15', null])('should accept a sale today when bought on %s', async (date) => {
