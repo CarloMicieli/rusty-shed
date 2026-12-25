@@ -12,6 +12,7 @@
   import { appState } from '$lib/stores/app.svelte';
   import { applyLanguage, localeState } from '$lib/stores/locale.svelte';
   import { themeState } from '$lib/stores/themeStore.svelte';
+  import { holdNavigation } from '$lib/navigation-guard';
   import { log } from '$lib/tauri-logger';
   import * as m from '$lib/paraglide/messages.js';
   import { generateErrorId } from '$lib/services/error-id';
@@ -69,7 +70,8 @@
   );
 
   // Close all layout-level drawers when the user navigates to another page
-  beforeNavigate(() => {
+  beforeNavigate((navigation) => {
+    if (holdNavigation(navigation)) return;
     showPurchaseDrawer = false;
     showWishlistDrawer = false;
     showLogMaintenanceDrawer = false;

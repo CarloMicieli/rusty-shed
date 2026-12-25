@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import type { BeforeNavigate } from '@sveltejs/kit';
+
+const goto = vi.hoisted(() => vi.fn());
+vi.mock('$app/navigation', () => ({ goto }));
 
 vi.mock('$lib/paraglide/messages.js', () => ({
   drawer_discard_title: () => 'Discard changes?',
@@ -11,6 +15,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 
 // Import wrapper AFTER mocks
 import DrawerShellWrapper from './DrawerShellWrapper.svelte';
+import { holdNavigation } from '$lib/navigation-guard';
 
 describe('DrawerShell', () => {
   beforeEach(() => {
@@ -216,6 +221,65 @@ describe('DrawerShell', () => {
       expect(screen.getByText('Discard changes?')).toBeInTheDocument();
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // ── Leaving the page ─────────────────────────────────────────────────────────
+
+  const target = new URL('http://localhost/wishlists');
+
+  function leavePage() {
+    return holdNavigation({
+      type: 'link',
+      to: { url: target },
+      willUnload: false,
+      cancel: vi.fn()
+    } as unknown as BeforeNavigate);
+  }
+
+  it('lets the page go when there are no changes', () => {
+    render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn() } });
+
+    expect(leavePage()).toBe(false);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('asks before the page goes away with changes, and stays when told to', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(DrawerShellWrapper, { props: { open: true, onClose, hasChanges: true } });
+
+    expect(leavePage()).toBe(true);
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(goto).not.toHaveBeenCalled();
+  });
+
+  it('closes and goes on to the requested page when the changes are discarded', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(DrawerShellWrapper, { props: { open: true, onClose, hasChanges: true } });
+
+    expect(leavePage()).toBe(true);
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith(target));
+  });
+
+  it('forgets the requested page after editing went on', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(DrawerShellWrapper, { props: { open: true, onClose, hasChanges: true } });
+
+    leavePage();
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    await user.click(screen.getByLabelText('close drawer'));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(goto).not.toHaveBeenCalled();
   });
 
   // ── requestClose via header snippet ─────────────────────────────────────────

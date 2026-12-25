@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Combine from '@lucide/svelte/icons/combine';
@@ -46,6 +46,9 @@
     if (edited) return formations.update(edited.id, args);
     const id = await formations.create(args);
     if (id === null) return false;
+    // The drawer would ask about its changes, which are saved by now
+    drawer = null;
+    await tick();
     // A new train is empty, so the next step is to add its vehicles
     await goto(resolve(`/train-formations/${encodeURIComponent(id)}`));
     return true;
