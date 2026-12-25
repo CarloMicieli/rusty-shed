@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/stores';
   import { getContext, onMount, untrack } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
@@ -10,6 +12,7 @@
   import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
   import DetailBackLink from '$lib/components/DetailBackLink.svelte';
   import CollectionItemSidebar from '$lib/features/collection/components/CollectionItemSidebar.svelte';
+  import DeleteModelButton from '$lib/features/collection/components/DeleteModelButton.svelte';
   import ServiceHistory from '$lib/features/collection/components/ServiceHistory.svelte';
   import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
   import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
@@ -140,6 +143,16 @@
     }
   }
 
+  let isDeleting = $state(false);
+
+  async function handleDelete() {
+    isDeleting = true;
+    const deleted = await collectionState.deleteItem(itemId);
+    isDeleting = false;
+    // Going back must not lead to a model that is gone
+    if (deleted) await goto(resolve('/collection'), { replaceState: true });
+  }
+
   onMount(async () => {
     void dashboard.loadDueMaintenance();
     try {
@@ -184,37 +197,43 @@
   <div class="w-full max-w-full">
     <div class="mb-4 flex items-center justify-between gap-4">
       <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
-      {#if serviceableIds.length > 0 && dueCards.length === 0}
-        {#if serviceableVehicles.length === 1}
-          <Button variant="outline" onclick={() => logServiceFor(serviceableIds[0])}>
-            <Wrench aria-hidden="true" />
-            {m.collection_panel_log_service()}
-          </Button>
-        {:else}
-          <!-- Services are logged per vehicle, so a set asks which one first -->
-          <Popover.Root bind:open={vehiclePickerOpen}>
-            <Popover.Trigger class={buttonVariants({ variant: 'outline' })}>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        {#if serviceableIds.length > 0 && dueCards.length === 0}
+          {#if serviceableVehicles.length === 1}
+            <Button variant="outline" onclick={() => logServiceFor(serviceableIds[0])}>
               <Wrench aria-hidden="true" />
               {m.collection_panel_log_service()}
-            </Popover.Trigger>
-            <Popover.Content align="end" class="w-64 p-1">
-              {#each serviceableVehicles as vehicle (vehicle.id)}
-                <Button
-                  variant="ghost"
-                  class="w-full justify-start"
-                  onclick={() => logServiceFor(vehicle.id)}
-                >
-                  <span class="truncate">
-                    {[vehicle.railwayCompanyName, vehicle.series, vehicle.roadNumber]
-                      .filter(Boolean)
-                      .join(' ')}
-                  </span>
-                </Button>
-              {/each}
-            </Popover.Content>
-          </Popover.Root>
+            </Button>
+          {:else}
+            <!-- Services are logged per vehicle, so a set asks which one first -->
+            <Popover.Root bind:open={vehiclePickerOpen}>
+              <Popover.Trigger class={buttonVariants({ variant: 'outline' })}>
+                <Wrench aria-hidden="true" />
+                {m.collection_panel_log_service()}
+              </Popover.Trigger>
+              <Popover.Content align="end" class="w-64 p-1">
+                {#each serviceableVehicles as vehicle (vehicle.id)}
+                  <Button
+                    variant="ghost"
+                    class="w-full justify-start"
+                    onclick={() => logServiceFor(vehicle.id)}
+                  >
+                    <span class="truncate">
+                      {[vehicle.railwayCompanyName, vehicle.series, vehicle.roadNumber]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </span>
+                  </Button>
+                {/each}
+              </Popover.Content>
+            </Popover.Root>
+          {/if}
         {/if}
-      {/if}
+        <!-- A sold model stays in the collection as a record of the sale -->
+        {#if collectionItem.removedDate == null}
+          <DeleteModelButton item={collectionItem} disabled={isDeleting} onDelete={handleDelete} />
+        {/if}
+      </div>
     </div>
 
     {#if dueCards.length > 0}

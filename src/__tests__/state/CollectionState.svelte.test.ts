@@ -740,17 +740,17 @@ describe('CollectionState', () => {
   });
 
   describe('deleteItem', () => {
-    it('returns null and shows error when item does not exist', async () => {
+    it('returns false and shows error when item does not exist', async () => {
       const state = createCollectionState();
 
       const result = await state.deleteItem('missing-id');
 
-      expect(result).toBeNull();
+      expect(result).toBe(false);
       expect(mockToaster.error).toHaveBeenCalledWith('[not found]');
       expect(mockInvoke).not.toHaveBeenCalled();
     });
 
-    it('returns null and shows backend error message when remove command fails', async () => {
+    it('returns false and shows backend error message when remove command fails', async () => {
       const items = [makeItem('1')];
       mockInvoke
         .mockResolvedValueOnce(makeCollection(items)) // fetchCollection
@@ -761,7 +761,7 @@ describe('CollectionState', () => {
 
       const result = await state.deleteItem('1');
 
-      expect(result).toBeNull();
+      expect(result).toBe(false);
       expect(mockToaster.error).toHaveBeenCalledWith('[not deleted] cannot remove');
     });
 
@@ -769,7 +769,7 @@ describe('CollectionState', () => {
       const items = [makeItem('1')];
       mockInvoke
         .mockResolvedValueOnce(makeCollection(items)) // fetchCollection
-        .mockResolvedValueOnce({ ok: true }) // remove_collection_item
+        .mockResolvedValueOnce(null) // remove_collection_item
         .mockResolvedValueOnce(makeCollection([])); // forceRefresh
 
       const state = createCollectionState();
@@ -777,7 +777,7 @@ describe('CollectionState', () => {
 
       const result = await state.deleteItem('1');
 
-      expect(result).toEqual({ ok: true });
+      expect(result).toBe(true);
       expect(mockInvoke).toHaveBeenCalledWith(
         'remove_collection_item',
         expect.objectContaining({

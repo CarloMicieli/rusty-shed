@@ -434,13 +434,14 @@ export class CollectionState {
     return null;
   };
 
-  deleteItem = async (id: string) => {
+  /** Returns whether the model was deleted */
+  deleteItem = async (id: string): Promise<boolean> => {
     try {
       // Find the item to get its category
       const item = this.#collection?.items.find((i) => i.id === id);
       if (!item) {
         toaster.error(m.collection_delete_not_found());
-        return null;
+        return false;
       }
 
       // Use today's date as removed date
@@ -457,17 +458,17 @@ export class CollectionState {
       if (!result.ok) {
         const message = getErrorMessage(result.error);
         toaster.error(m.collection_delete_error_reason({ message }));
-        return null;
+        return false;
       }
 
       // Refresh collection after successful deletion
       await this.forceRefresh();
       toaster.success(m.collection_delete_success());
-      return result.data;
+      return true;
     } catch (error) {
       console.error('Error removing collection item:', error);
       toaster.error(m.collection_delete_error());
-      return null;
+      return false;
     }
   };
 }

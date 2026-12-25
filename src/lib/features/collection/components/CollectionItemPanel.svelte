@@ -7,6 +7,7 @@
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
   import { collectionItemToCardData, isOwnedItem } from '../utils/cardDataMapper';
+  import DeleteModelButton from './DeleteModelButton.svelte';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 
   interface Props {
@@ -14,9 +15,10 @@
     onOpen: (item: CollectionItemView) => void;
     /** Receives the id of the owned vehicle to service */
     onLogMaintenance?: (ownedRollingStockId: string) => void;
+    onDelete: (item: CollectionItemView) => void;
   }
 
-  const { item, onOpen, onLogMaintenance }: Props = $props();
+  const { item, onOpen, onLogMaintenance, onDelete }: Props = $props();
 
   const model = $derived(item.railwayModel);
   const vehicle = $derived(item.rollingStocks[0]);
@@ -74,4 +76,8 @@
       </div>
     {/each}
   </dl>
+  <!-- A sold model stays in the collection as a record of the sale -->
+  {#if item.removedDate == null}
+    <DeleteModelButton {item} {onDelete} class="shrink-0 self-start" />
+  {/if}
 </aside>

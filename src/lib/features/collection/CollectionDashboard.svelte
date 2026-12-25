@@ -381,7 +381,9 @@
           >
             <RailwayModelPreviewCard
               model={collectionItemToCardData(item)}
-              onDelete={() => void collectionService.deleteItem(item.id)}
+              onDelete={item.removedDate == null
+                ? () => void collectionService.deleteItem(item.id)
+                : undefined}
             />
           </div>
         {/snippet}
@@ -402,6 +404,7 @@
               item={selectedItem}
               onOpen={openItem}
               onLogMaintenance={openLogMaintenanceDrawer}
+              onDelete={({ id }) => void collectionService.deleteItem(id)}
             />
           </div>
         {/if}

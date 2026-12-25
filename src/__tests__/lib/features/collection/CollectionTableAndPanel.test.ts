@@ -90,7 +90,7 @@ describe('CollectionItemPanel', () => {
   it('shows the details it knows and starts a service for that vehicle', async () => {
     const onLogMaintenance = vi.fn();
     render(CollectionItemPanel, {
-      props: { item: makeItem('1'), onOpen: vi.fn(), onLogMaintenance }
+      props: { item: makeItem('1'), onOpen: vi.fn(), onDelete: vi.fn(), onLogMaintenance }
     });
 
     const panel = screen.getByRole('complementary', { name: 'Selected model' });
@@ -107,10 +107,27 @@ describe('CollectionItemPanel', () => {
       props: {
         item: makeItem('1', { removedDate: '2026-01-01' }),
         onOpen: vi.fn(),
+        onDelete: vi.fn(),
         onLogMaintenance: vi.fn()
       }
     });
 
     expect(screen.queryByRole('button', { name: 'Log service' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete model' })).not.toBeInTheDocument();
+  });
+
+  it('deletes a model once the user has confirmed', async () => {
+    const onDelete = vi.fn();
+    const item = makeItem('1');
+    render(CollectionItemPanel, { props: { item, onOpen: vi.fn(), onDelete } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete model' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Tartaruga 1');
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete model' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith(item);
   });
 });
