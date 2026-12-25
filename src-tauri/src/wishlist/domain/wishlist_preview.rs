@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use crate::core::domain::currency::Currency;
+use crate::core::domain::domain_error::DomainError;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 
 /// Lightweight preview information for a wishlist.
@@ -21,4 +22,33 @@ pub struct WishlistPreview {
     pub count: i64,
     pub updated_at: NaiveDateTime,
     pub total_value: HashMap<Currency, i64>,
+}
+
+impl WishlistPreview {
+    /// Checks that no other wishlist has a name, ignoring its case and the spaces around it.
+    ///
+    /// # Arguments
+    /// - `wishlists`: every wishlist, which may include the one being named.
+    /// - `id`: the wishlist being named.
+    /// - `name`: the name to check.
+    ///
+    /// # Returns
+    /// * `DomainError::Conflict` when another wishlist has the name.
+    pub fn ensure_unique_name(
+        wishlists: &[WishlistPreview],
+        id: &WishlistId,
+        name: &str,
+    ) -> Result<(), DomainError> {
+        let name = name.trim().to_lowercase();
+        let is_taken = wishlists
+            .iter()
+            .any(|other| other.id != *id && other.name.trim().to_lowercase() == name);
+
+        if is_taken {
+            return Err(DomainError::conflict(
+                "A wishlist with this name already exists",
+            ));
+        }
+        Ok(())
+    }
 }

@@ -1,6 +1,7 @@
 import { $, browser, expect } from '@wdio/globals';
 import {
   buttonIn,
+  chooseAction,
   openDialog,
   goTo,
   invoke,
@@ -97,5 +98,23 @@ describe('Wishlists', () => {
     await goTo('/collection');
     await $('main input[type="search"]').setValue('E2E-WISH');
     await expect($('main')).toHaveText(expect.stringContaining('Wished locomotive'));
+  });
+
+  it('refuses the name of another list', async () => {
+    await invoke('create_wishlist', {
+      input: { name: 'Christmas', notes: null, isDefault: false }
+    });
+    await browser.refresh();
+    await goTo('/wishlists');
+    await pressUntil(`${lists}[contains(., "Christmas")]`, () =>
+      $(`${lists}[@aria-pressed="true"][contains(., "Christmas")]`).isExisting()
+    );
+    await chooseAction('//main//button[@aria-label="List actions"]', 'Rename');
+    await $('input[aria-label="List name"]').setValue('my wish list (1)');
+    await press($('//main//form//button[normalize-space()="Save"]'));
+    await expect($('#wishlist-name-error')).toHaveText('Another list already has this name');
+    await $('input[aria-label="List name"]').setValue('Birthday');
+    await press($('//main//form//button[normalize-space()="Save"]'));
+    await expect($(`${lists}[contains(., "Birthday")]`)).toBeExisting();
   });
 });

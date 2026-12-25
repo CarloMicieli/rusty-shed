@@ -1,6 +1,7 @@
 use crate::core::domain::domain_error::DomainError;
 use crate::wishlist::application::inputs::RenameWishlistInput;
 use crate::wishlist::domain::repository::WishlistUowExt;
+use crate::wishlist::domain::wishlist_preview::WishlistPreview;
 
 /// Use case that renames an existing wishlist.
 ///
@@ -17,6 +18,7 @@ impl RenameWishlistUseCase {
     ///
     /// # Returns
     /// * `()` on success
+    /// * `DomainError::Conflict` when another wishlist has the same name
     /// * `DomainError` on failure.
     ///
     /// # Type Parameters
@@ -39,6 +41,9 @@ impl RenameWishlistUseCase {
             resource: "Wishlist".to_string(),
             identifier: input.id.to_string(),
         })?;
+
+        let wishlists = repo.find_wishlists().await?;
+        WishlistPreview::ensure_unique_name(&wishlists, &wishlist.id, &input.name)?;
 
         wishlist.rename(&input.name);
         repo.save_wishlist(&mut wishlist).await?;
@@ -78,6 +83,10 @@ mod tests {
                     metadata: Metadata::default(),
                 }))
             });
+
+        mock.expect_find_wishlists()
+            .times(1)
+            .returning(|| Ok(vec![]));
 
         mock.expect_save_wishlist()
             .times(1)

@@ -24,6 +24,17 @@
 
   let renaming = $state<{ id: string; name: string } | null>(null);
 
+  /** Two lists with the same name can't be told apart, e.g. when deleting one */
+  const isNameTaken = $derived.by(() => {
+    if (!renaming) return false;
+    const { id } = renaming;
+    const name = renaming.name.trim();
+    if (name === wishlists.find((wishlist) => wishlist.id === id)?.name) return false;
+    return wishlists.some(
+      (wishlist) => wishlist.id !== id && wishlist.name.trim().toLowerCase() === name.toLowerCase()
+    );
+  });
+
   const actions = $derived.by((): MenuAction[] => {
     const create = { label: m.wishlists_create_button(), icon: Plus, onSelect: onCreate };
     const list = activeWishlist;
@@ -55,7 +66,7 @@
 
   function submitRename(event: SubmitEvent) {
     event.preventDefault();
-    if (!renaming) return;
+    if (!renaming || isNameTaken) return;
     const name = renaming.name.trim();
     const current = wishlists.find((wishlist) => wishlist.id === renaming?.id);
     if (name && current && name !== current.name) onRename(current.id, name);
@@ -64,11 +75,13 @@
 </script>
 
 {#if renaming}
-  <form class="flex items-center gap-2" onsubmit={submitRename}>
+  <form class="flex flex-wrap items-center gap-2" onsubmit={submitRename}>
     <Input
       bind:value={renaming.name}
       class="h-11 min-w-0 flex-1 md:h-9 md:max-w-sm"
       aria-label={m.wishlists_rename_label()}
+      aria-invalid={isNameTaken ? 'true' : undefined}
+      aria-describedby={isNameTaken ? 'wishlist-name-error' : undefined}
       autofocus
       onkeydown={(e) => {
         if (e.key === 'Escape') renaming = null;
@@ -78,6 +91,11 @@
     <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={() => (renaming = null)}>
       {m.common_cancel()}
     </Button>
+    {#if isNameTaken}
+      <p id="wishlist-name-error" class="w-full text-xs text-destructive" role="alert">
+        {m.wishlists_name_taken()}
+      </p>
+    {/if}
   </form>
 {:else}
   <div class="flex items-center gap-2">

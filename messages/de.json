@@ -1479,6 +1479,7 @@
   "wishlists_list_actions": "Listenaktionen",
   "wishlists_item_actions": "Weitere Aktionen",
   "wishlists_rename_label": "Name der Liste",
+  "wishlists_name_taken": "Eine andere Liste hat bereits diesen Namen",
   "wishlists_delete_list_confirm_title": "„{name}“ löschen?",
   "wishlists_delete_list_confirm_message": "Die Liste und alle enthaltenen Modelle ({count}) werden aus Ihren Wunschlisten entfernt. Dies kann nicht rückgängig gemacht werden.",
   "wishlists_remove_item_confirm_title": "Dieses Modell aus der Liste entfernen?",

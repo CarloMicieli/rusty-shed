@@ -531,6 +531,56 @@ mod tests {
         Ok(())
     }
 
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn it_should_refuse_the_name_of_another_wishlist(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool);
+        let create = |name: &str| CreateWishlistArgs {
+            name: name.to_string(),
+            notes: None,
+            is_default: None,
+        };
+        let other = create_wishlist_inner(&state, create("Christmas")).await?;
+
+        for taken in ["Test Wishlist", "  test WISHLIST "] {
+            let created = create_wishlist_inner(&state, create(taken)).await;
+            assert!(matches!(created, Err(CommandError::Conflict { .. })));
+
+            let args = RenameWishlistArgs {
+                wishlist_id: other.id.to_string(),
+                name: taken.to_string(),
+            };
+            let renamed = rename_wishlist_inner(&state, args).await;
+            assert!(matches!(renamed, Err(CommandError::Conflict { .. })));
+        }
+
+        let mut names: Vec<String> = get_wishlists_inner(&state)
+            .await?
+            .into_iter()
+            .map(|wishlist| wishlist.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Christmas", "Test Wishlist"]);
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlist.sql")
+    )]
+    async fn it_should_change_only_the_case_of_a_name(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool);
+        let args = RenameWishlistArgs {
+            wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
+            name: "TEST WISHLIST".to_string(),
+        };
+        rename_wishlist_inner(&state, args).await?;
+        assert_eq!(get_wishlists_inner(&state).await?[0].name, "TEST WISHLIST");
+        Ok(())
+    }
+
     // --- delete_wishlist ---
 
     #[sqlx::test(
