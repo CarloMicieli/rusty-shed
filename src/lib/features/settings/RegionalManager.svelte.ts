@@ -9,6 +9,10 @@
 import { settingsState } from './SettingsState.svelte';
 import { commands } from '$lib/bindings';
 import { log } from '$lib/tauri-logger';
+import { InvalidInputError, parsePositiveNumber } from '$lib/utils/user-input';
+import * as m from '$lib/paraglide/messages';
+
+const MM_PER_INCH = 25.4;
 
 /**
  * The app language with the region of the OS, e.g. Italian on a US system gives `it-US`:
@@ -113,7 +117,27 @@ class RegionalManager {
    * Format a length in millimetres, converting to inches when Imperial is selected.
    */
   formatLength(mm: number): string {
-    return this.unitSystem === 'Imperial' ? `${(mm / 25.4).toFixed(2)} in` : `${mm} mm`;
+    return `${this.lengthInput(mm)} ${this.unitSystem === 'Imperial' ? 'in' : 'mm'}`;
+  }
+
+  /** A length in millimetres as the text to edit: the shown number, without its unit. */
+  lengthInput(mm: number | null): string {
+    if (mm === null) return '';
+    return this.unitSystem === 'Imperial' ? (mm / MM_PER_INCH).toFixed(2) : String(mm);
+  }
+
+  /**
+   * Read a length typed in the shown unit as millimetres, or null for an empty text.
+   * Inches are shown rounded, so typing the shown number keeps `currentMm` as it is.
+   */
+  parseLength(text: string, currentMm: number | null): number | null {
+    const value = parsePositiveNumber(text);
+    if (value === null || this.unitSystem !== 'Imperial') return value;
+    if (currentMm !== null && value === Number(this.lengthInput(currentMm))) return currentMm;
+    // A tenth of a millimetre is finer than the hundredth of an inch that is shown
+    const mm = Math.round(value * MM_PER_INCH * 10) / 10;
+    if (mm === 0) throw new InvalidInputError(m.input_invalid_length());
+    return mm;
   }
 }
 

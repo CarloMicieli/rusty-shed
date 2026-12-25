@@ -18,6 +18,7 @@
     type Scale
   } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages';
+  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import type { RailwayModel } from '$lib/types/railway-model';
   import {
     POWER_METHODS,
@@ -25,7 +26,7 @@
     SCALES,
     powerMethodLabel
   } from '$lib/utils/enum-options';
-  import { formatDeliveryDate, parseDeliveryDate, parseMillimeters } from '$lib/utils/user-input';
+  import { formatDeliveryDate, parseDeliveryDate } from '$lib/utils/user-input';
   import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
   import { getControlOptions, getDccInterfaceOptions } from './constants';
   import type { LabelledOption } from '$lib/features/prototypes/utils/vehicle-options';
@@ -37,7 +38,7 @@
     sharedFacts
   } from './rolling-stock-summary';
   import SpecTile from './SpecTile.svelte';
-  import { labelOf, withEmptyLabel } from './unit-fields';
+  import { labelOf, lengthInputHint, withEmptyLabel } from './unit-fields';
 
   interface Props {
     model: RailwayModel;
@@ -126,10 +127,10 @@
     await onModelUpdated?.();
   }
 
-  async function saveTotalLength(text: string) {
+  async function saveTotalLength(text: string, shown: number | null) {
     await commands.updateRailwayModelTotalLength({
       railwayModelId: model.id,
-      totalLengthMillimeters: parseMillimeters(text)
+      totalLengthMillimeters: regionalManager.parseLength(text, shown)
     });
     await onModelUpdated?.();
   }
@@ -190,21 +191,24 @@
       field: {
         id: 'length',
         label: isUnit ? m.rolling_stock_field_length() : m.spec_total_length(),
-        value: value !== null ? `${value} mm` : null,
+        value: value !== null ? regionalManager.formatLength(value) : null,
         edit: isUnit
           ? unitsEdit([units[0].id], {
               kind: 'text',
-              value: value !== null ? String(value) : '',
-              hint: m.spec_length_input_hint(),
+              value: regionalManager.lengthInput(value),
+              hint: lengthInputHint(),
               onSave: (text) => editor.saveLength(units[0].id, text)
             })
           : editable
             ? {
                 kind: 'text',
                 // A sum is not a draft for what the maker states
-                value: source === 'recorded' ? String(value) : '',
-                hint: m.spec_total_length_input_hint(),
-                onSave: saveTotalLength
+                value: source === 'recorded' ? regionalManager.lengthInput(value) : '',
+                hint:
+                  regionalManager.unitSystem === 'Imperial'
+                    ? m.spec_total_length_input_hint_inches()
+                    : m.spec_total_length_input_hint(),
+                onSave: (text) => saveTotalLength(text, value)
               }
             : undefined
       },
@@ -220,13 +224,13 @@
       field: {
         id: 'minimumRadius',
         label: m.vehicle_minimum_radius(),
-        value: radius !== null ? `${radius} mm` : null,
+        value: radius !== null ? regionalManager.formatLength(radius) : null,
         edit: unitsEdit(ids, {
           kind: 'text',
-          value: radius !== null ? String(radius) : '',
-          hint: [m.spec_length_input_hint(), noteFor(ids.length)].filter(Boolean).join(' '),
+          value: regionalManager.lengthInput(radius),
+          hint: [lengthInputHint(), noteFor(ids.length)].filter(Boolean).join(' '),
           onSave: async (text) => {
-            const millimeters = parseMillimeters(text);
+            const millimeters = regionalManager.parseLength(text, radius);
             await editor.saveSpec(ids, 'minimumRadius', millimeters ? String(millimeters) : '');
           }
         })

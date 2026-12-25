@@ -21,6 +21,7 @@ vi.mock('$lib/bindings', () => ({ commands }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
 import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
+import { settingsState } from '$lib/features/settings/SettingsState.svelte';
 import { prototypeLibrary } from '$lib/features/prototypes';
 import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
 
@@ -131,6 +132,7 @@ describe('the page of a model', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    settingsState.settings.measureUnit = 'Metric';
     const liveries = [
       makeLivery(),
       makeLivery({ id: 'db-red', railwayCompanyId: 'db', name: 'Purpurrot' })
@@ -200,6 +202,70 @@ describe('the page of a model', () => {
       await fireEvent.click(within(tile('minimumRadius')).getByRole('button'));
       await fireEvent.blur(within(tile('minimumRadius')).getByRole('textbox'));
       expect(commands.updateRollingStockSpecifications).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in inches', () => {
+    beforeEach(() => {
+      settingsState.settings.measureUnit = 'Imperial';
+    });
+
+    it('shows and edits the length and the radius of a vehicle', async () => {
+      await show(makeModel([makeUnit({ length_mm: 172, minimum_radius_mm: 360 })]));
+      expect(tile('length')).toHaveTextContent('6.77 in');
+      expect(tile('minimumRadius')).toHaveTextContent('14.17 in');
+
+      await fireEvent.click(within(tile('length')).getByRole('button'));
+      const input = within(tile('length')).getByRole('textbox');
+      expect(input).toHaveValue('6.77');
+      expect(input).toHaveAccessibleDescription('In inches.');
+      await fireEvent.blur(input);
+      expect(commands.updateRollingStockDcc).not.toHaveBeenCalled();
+
+      await type(tile('length'), '10');
+      expect(commands.updateRollingStockDcc).toHaveBeenCalledWith(
+        expect.objectContaining({ lengthMillimeters: 254, lengthInches: null })
+      );
+      await waitFor(() => expect(within(tile('length')).getByRole('button')).toHaveFocus());
+      await type(tile('minimumRadius'), '15');
+      await waitFor(() =>
+        expect(commands.updateRollingStockSpecifications).toHaveBeenCalledWith(
+          expect.objectContaining({ minimumRadius: 381 })
+        )
+      );
+    });
+
+    it('stores the same millimetres when the shown inches are typed again', async () => {
+      await show(makeModel([makeUnit({ length_mm: 172.04 })]));
+      await type(tile('length'), '6,770');
+      expect(commands.updateRollingStockDcc).toHaveBeenCalledWith(
+        expect.objectContaining({ lengthMillimeters: 172.04 })
+      );
+    });
+
+    it('shows and edits the lengths of a set', async () => {
+      const units = [coach('1', { minimum_radius_mm: 360 }), coach('2')];
+      await show(makeModel(units));
+      expect(tile('length')).toHaveTextContent('23.86 in');
+      const [first] = screen.getAllByTestId('unit');
+      expect(first).toHaveTextContent('11.93 in');
+      expect(first).toHaveTextContent('14.17 in');
+
+      const length = () => within(first).getByRole('button', { name: /^Length/ });
+      await type(length().parentElement!, '12');
+      expect(commands.updateRollingStockDcc).toHaveBeenCalledWith(
+        expect.objectContaining({ rollingStockId: '1', lengthMillimeters: 304.8 })
+      );
+      await waitFor(() => expect(length()).toHaveFocus());
+
+      await fireEvent.click(within(tile('length')).getByRole('button'));
+      expect(within(tile('length')).getByRole('textbox')).toHaveAccessibleDescription(/^In inches/);
+      await fireEvent.keyDown(within(tile('length')).getByRole('textbox'), { key: 'Escape' });
+      await waitFor(() => expect(within(tile('length')).getByRole('button')).toHaveFocus());
+      await type(tile('length'), '24');
+      expect(commands.updateRailwayModelTotalLength).toHaveBeenCalledWith(
+        expect.objectContaining({ totalLengthMillimeters: 609.6 })
+      );
     });
   });
 

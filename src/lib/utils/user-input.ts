@@ -5,8 +5,8 @@ export class InvalidInputError extends Error {
   override name = 'InvalidInputError';
 }
 
-/** A length in millimetres, or null for an empty text. Accepts a decimal comma. */
-export function parseMillimeters(text: string): number | null {
+/** A length in any unit, or null for an empty text. Accepts a decimal comma. */
+export function parsePositiveNumber(text: string): number | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
   const value = Number(trimmed.replace(',', '.'));
