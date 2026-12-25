@@ -1,12 +1,12 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::formation::train_formation::TrainFormation;
-use crate::trains::domain::{TrainFormationView, TrainsUowExt};
+use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
 pub struct CreateTrainFormationUseCase;
 
 impl CreateTrainFormationUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         name: String,
         category_id: Option<String>,
@@ -20,7 +20,7 @@ impl CreateTrainFormationUseCase {
 
         formation.update_metadata(category_id, start_year, end_year, epoch, notes)?;
 
-        let mut repo = uow.trains_repo();
+        let mut repo = uow.train_formations_repo();
         repo.save_formation(&formation).await?;
         repo.get_formation_view(&id).await
     }
@@ -30,8 +30,8 @@ impl CreateTrainFormationUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::TrainFormationView;
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::TrainFormationView;
     use pretty_assertions::assert_eq;
 
     fn make_view(id: &str, name: &str) -> TrainFormationView {
@@ -50,22 +50,23 @@ mod tests {
 
     #[test]
     fn it_should_reject_an_empty_name_in_the_domain() {
-        let result = crate::trains::domain::formation::train_formation::TrainFormation::create(
-            "f-1".into(),
-            "".into(),
-        );
+        let result =
+            crate::train_formations::domain::formation::train_formation::TrainFormation::create(
+                "f-1".into(),
+                "".into(),
+            );
         assert!(result.is_err(), "empty name must fail domain validation");
     }
 
     #[tokio::test]
     async fn it_should_return_the_view() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_save_formation().times(1).returning(|_| Ok(()));
         repo.expect_get_formation_view()
             .times(1)
             .returning(|_| Ok(make_view("f-1", "EuroCity Gottardo")));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = CreateTrainFormationUseCase::execute(
             &mut uow,
             "EuroCity Gottardo".into(),
@@ -83,12 +84,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_propagate_a_repository_error() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_save_formation().times(1).returning(|_| {
             Err(crate::core::domain::domain_error::DomainError::infrastructure("db down"))
         });
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = CreateTrainFormationUseCase::execute(
             &mut uow,
             "EuroCity".into(),

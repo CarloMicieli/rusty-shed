@@ -1,7 +1,7 @@
 use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
-use crate::trains::application::{
+use crate::train_formations::application::{
     add_formation_element::AddFormationElementUseCase,
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
     create_formation_category::CreateFormationCategoryUseCase,
@@ -14,11 +14,11 @@ use crate::trains::application::{
     set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
-use crate::trains::domain::{
+use crate::train_formations::domain::{
     FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
     TrainFormationView,
 };
-use crate::trains::interface::command_args::{
+use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, ReorderFormationElementsArgs, SetTractionOverrideArgs,
     UpdateTrainFormationArgs,

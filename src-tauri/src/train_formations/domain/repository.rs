@@ -1,8 +1,8 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::formation::formation_element::FormationElement;
-use crate::trains::domain::formation::train_formation::TrainFormation;
-use crate::trains::domain::views::{
+use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::views::{
     FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
     TrainFormationView,
 };
@@ -15,7 +15,7 @@ use async_trait::async_trait;
 /// ambiguity when the concrete type implements this trait.
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
-pub trait TrainsRepository: Send + Sync {
+pub trait TrainFormationsRepository: Send + Sync {
     /// Load a formation aggregate by its unique ID.
     ///
     /// Returns [`DomainError::NotFound`] when no matching record exists.
@@ -102,8 +102,8 @@ pub trait TrainsRepository: Send + Sync {
     ) -> Result<FormationCategoryView, DomainError>;
 }
 
-/// Extension trait that exposes a [`TrainsRepository`] through the Unit of Work.
-pub trait TrainsUowExt: Send {
-    /// Obtain a fresh trains repository bound to the current transaction.
-    fn trains_repo(&mut self) -> Box<dyn TrainsRepository + '_>;
+/// Extension trait that exposes a [`TrainFormationsRepository`] through the Unit of Work.
+pub trait TrainFormationsUowExt: Send {
+    /// Obtain a fresh train formations repository bound to the current transaction.
+    fn train_formations_repo(&mut self) -> Box<dyn TrainFormationsRepository + '_>;
 }

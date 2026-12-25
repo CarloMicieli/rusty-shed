@@ -1,18 +1,18 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::{FormationElementView, TrainsUowExt};
+use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 
 pub struct AssignRollingStockToElementUseCase;
 
 impl AssignRollingStockToElementUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         element_id: String,
         owned_rolling_stock_id: Option<String>,
         lang: Language,
     ) -> Result<FormationElementView, DomainError> {
-        uow.trains_repo()
+        uow.train_formations_repo()
             .assign_rolling_stock_to_element(&element_id, owned_rolling_stock_id, lang)
             .await
     }
@@ -25,8 +25,8 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::FormationElementView;
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::FormationElementView;
     use pretty_assertions::assert_eq;
 
     fn make_element_view(id: &str, owned_rolling_stock_id: Option<String>) -> FormationElementView {
@@ -51,12 +51,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_assign_the_stock_and_return_the_view() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_assign_rolling_stock_to_element()
             .times(1)
             .returning(|_, _, _| Ok(make_element_view("el-1", Some("ors-1".into()))));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = AssignRollingStockToElementUseCase::execute(
             &mut uow,
             "el-1".into(),
@@ -74,12 +74,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_propagate_a_repository_error() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_assign_rolling_stock_to_element()
             .times(1)
             .returning(|_, _, _| Err(DomainError::infrastructure("db down")));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = AssignRollingStockToElementUseCase::execute(
             &mut uow,
             "el-1".into(),
