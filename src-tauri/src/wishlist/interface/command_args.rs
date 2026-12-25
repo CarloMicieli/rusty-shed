@@ -163,6 +163,7 @@ pub struct PurchaseWishlistArgs {
     #[garde(length(min = 3, max = 3), ascii, custom(validate_currency_code))]
     pub price_currency: String,
     /// The date the purchase occurred (ISO 8601: YYYY-MM-DD).
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
     /// Optional seller id string.
     #[garde(custom(crate::sellers::domain::seller_id::validate_opt_seller_trn))]
@@ -250,7 +251,9 @@ impl TryFrom<AddToWishlistArgs> for AddToWishlistInput {
             status: input.status.unwrap_or_default(),
             desired_price,
             notes: input.notes,
-            added_date: input.added_date.unwrap_or(chrono::Utc::now().date_naive()),
+            added_date: input
+                .added_date
+                .unwrap_or(chrono::Local::now().date_naive()),
         })
     }
 }
@@ -713,6 +716,17 @@ mod garde_tests {
     #[test]
     fn it_should_accept_a_valid_purchase() {
         assert!(valid_purchase().validate().is_ok());
+    }
+
+    #[test]
+    fn it_should_reject_a_future_purchase_date() {
+        let args = PurchaseWishlistArgs {
+            purchase_date: NaiveDate::from_ymd_opt(2099, 12, 31).unwrap(),
+            ..valid_purchase()
+        };
+        let errors = args.validate().unwrap_err().into_inner();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].0.to_string(), "purchase_date");
     }
 
     #[test]

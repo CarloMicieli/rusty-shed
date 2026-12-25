@@ -677,11 +677,11 @@ mod tests {
             email: None,
             phone: None,
             website_url: None,
-            street_address: address.as_ref().map(|a| a.street_address.clone()),
+            street_address: address.as_ref().and_then(|a| a.street_address.clone()),
             extended_address: None,
-            city: address.as_ref().map(|a| a.city.clone()),
+            city: address.as_ref().and_then(|a| a.city.clone()),
             state_region: address.as_ref().and_then(|a| a.region.clone()),
-            postal_code: address.map(|a| a.postal_code),
+            postal_code: address.and_then(|a| a.postal_code),
             country_code: country_code.map(str::to_string),
             created_at: None,
         }
@@ -711,13 +711,35 @@ mod tests {
         assert_eq!(reloaded.address, address);
     }
 
+    async fn read_address(state: &AppState) -> Option<Address> {
+        get_sellers_inner(state)
+            .await
+            .expect("query should succeed")
+            .into_iter()
+            .find(|seller| seller.id.as_ref() == "trn:seller:test-shop")
+            .expect("seller should exist")
+            .address
+    }
+
+    fn assert_unknown_country<T: std::fmt::Debug>(result: Result<T, CommandError>) {
+        match result {
+            Err(CommandError::ValidationError { fields, .. }) => {
+                assert!(fields.contains_key("countryCode"), "{fields:?}");
+            }
+            other => panic!("Expected ValidationError, got: {other:?}"),
+        }
+    }
+
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_keep_an_incomplete_stored_address(pool: SqlitePool) {
+    async fn it_should_read_and_keep_an_incomplete_stored_address(pool: SqlitePool) {
         insert_stored_seller(&pool, None).await;
         let before = stored_address(&pool).await;
         let state = app_state(pool.clone());
+        let address = read_address(&state).await;
+        let country = address.as_ref().and_then(|a| a.country_code());
+        assert_eq!(country.map(|c| c.alpha2()), Some("IT"));
 
-        update_seller_inner(&state, address_update_payload(None, None))
+        update_seller_inner(&state, address_update_payload(address, Some("IT")))
             .await
             .expect("update should succeed");
 
@@ -725,27 +747,113 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_not_drop_the_address_when_the_country_is_unusable(pool: SqlitePool) {
+    async fn it_should_not_drop_the_address_when_the_country_is_unknown(pool: SqlitePool) {
         insert_stored_seller(&pool, Some("10100")).await;
         let before = stored_address(&pool).await;
         let state = app_state(pool.clone());
-        let address = get_sellers_inner(&state)
+        let address = read_address(&state).await;
+
+        let result = update_seller_inner(&state, address_update_payload(address, Some("ZZ"))).await;
+
+        assert_unknown_country(result);
+        assert_eq!(stored_address(&pool).await, before);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_clear_only_the_country(pool: SqlitePool) {
+        insert_stored_seller(&pool, Some("10100")).await;
+        let state = app_state(pool.clone());
+        let address = read_address(&state).await;
+
+        update_seller_inner(&state, address_update_payload(address, None))
             .await
-            .expect("query should succeed")
-            .into_iter()
-            .find(|seller| seller.id.as_ref() == "trn:seller:test-shop")
-            .and_then(|seller| seller.address);
+            .expect("update should succeed");
 
-        for country in [None, Some("ZZ")] {
-            let result =
-                update_seller_inner(&state, address_update_payload(address.clone(), country)).await;
+        assert_eq!(
+            stored_address(&pool).await,
+            r#"["Main St 1","Turin","TO","10100",null]"#
+        );
+    }
 
-            assert!(
-                matches!(result, Err(CommandError::ValidationError { .. })),
-                "Expected ValidationError, got: {result:?}"
-            );
-            assert_eq!(stored_address(&pool).await, before);
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_an_unreadable_stored_country_until_it_is_replaced(pool: SqlitePool) {
+        insert_stored_seller(&pool, Some("10100")).await;
+        sqlx::query("UPDATE sellers SET country_code = 'Italy'")
+            .execute(&pool)
+            .await
+            .expect("country should update");
+        let before = stored_address(&pool).await;
+        let state = app_state(pool.clone());
+        let address = read_address(&state).await;
+
+        update_seller_inner(&state, address_update_payload(address.clone(), None))
+            .await
+            .expect("update should succeed");
+        assert_eq!(stored_address(&pool).await, before);
+
+        update_seller_inner(&state, address_update_payload(address, Some("DE")))
+            .await
+            .expect("update should succeed");
+        assert_eq!(stored_address(&pool).await, before.replace("Italy", "DE"));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_change_and_clear_a_country_without_an_address(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        create_seller_inner(&state, minimal_payload("Test Shop"))
+            .await
+            .expect("seller should be created");
+
+        for country in [Some("DE"), None] {
+            update_seller_inner(&state, address_update_payload(None, country))
+                .await
+                .expect("update should succeed");
+
+            let read = read_address(&state).await.and_then(|a| a.country_code());
+            assert_eq!(read.map(|c| c.alpha2()), country);
         }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_store_the_country_of_a_seller_without_an_address(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        create_seller_inner(
+            &state,
+            CreateSellerPayload {
+                country_code: Some("IT".into()),
+                ..minimal_payload("Repro Shop")
+            },
+        )
+        .await
+        .unwrap();
+        let all: Vec<(String, Option<String>)> =
+            sqlx::query_as("SELECT name, country_code FROM sellers WHERE name = 'Repro Shop'")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(all[0].1.as_deref(), Some("IT"));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_create_a_seller_with_an_unknown_country(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        let result = create_seller_inner(
+            &state,
+            CreateSellerPayload {
+                country_code: Some("ZZ".to_string()),
+                ..minimal_payload("Test Shop")
+            },
+        )
+        .await;
+
+        assert_unknown_country(result);
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM sellers WHERE name = 'Test Shop'")
+                .fetch_one(&pool)
+                .await
+                .expect("count should succeed");
+        assert_eq!(count, 0);
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -1098,6 +1206,79 @@ mod tests {
             "Expected BusinessRule, got: {:?}",
             result
         );
+    }
+
+    fn assert_unusable_name<T: std::fmt::Debug>(result: Result<T, CommandError>) {
+        match result {
+            Err(CommandError::ValidationError { fields, .. }) => {
+                assert_eq!(
+                    fields["name"][0].code,
+                    "error_name_without_letters_or_digits"
+                );
+            }
+            other => panic!("Expected ValidationError, got: {other:?}"),
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_create_a_seller_with_a_symbols_only_name(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+
+        for name in ["!!!", "...", "   "] {
+            assert_unusable_name(create_seller_inner(&state, minimal_payload(name)).await);
+        }
+
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM sellers WHERE id = 'trn:seller:'")
+                .fetch_one(&pool)
+                .await
+                .expect("count should succeed");
+        assert_eq!(count, 0);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_create_a_seller_with_a_name_in_another_alphabet(pool: SqlitePool) {
+        let state = app_state(pool);
+
+        let seller = create_seller_inner(&state, minimal_payload("鉄道模型"))
+            .await
+            .expect("seller should be created");
+
+        assert_eq!(seller.id.as_ref(), "trn:seller:tie-dao-mo-xing");
+    }
+
+    /// Older versions stored such sellers, and the user must be able to get rid of them.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_delete_or_merge_a_stored_seller_with_an_empty_id(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let empty_id = SellerId("trn:seller:".to_string());
+        let target_id = "trn:seller:target";
+        insert_seller(&pool, target_id, "Target", false)
+            .await
+            .expect("target should insert");
+
+        insert_seller(&pool, empty_id.as_ref(), "!!!", false)
+            .await
+            .expect("seller should insert");
+        delete_seller_inner(&state, empty_id.clone())
+            .await
+            .expect("delete should succeed");
+
+        insert_seller(&pool, empty_id.as_ref(), "!!!", false)
+            .await
+            .expect("seller should insert again after the delete");
+        let args = MergeSellerArgs {
+            source_id: empty_id.clone(),
+            target_id: SellerId::try_from(target_id).expect("valid id"),
+        };
+        merge_sellers_inner(&state, args)
+            .await
+            .expect("merge should succeed");
+
+        let stored = get_seller_by_id_inner(&state, empty_id)
+            .await
+            .expect("query should succeed");
+        assert!(stored.is_none(), "{stored:?}");
     }
 
     #[sqlx::test(migrations = "./migrations")]

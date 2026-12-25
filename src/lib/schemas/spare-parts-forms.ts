@@ -1,4 +1,4 @@
-import { currencySchema } from './common';
+import { currencySchema, MAX_COUNT, purchaseDateSchema } from './common';
 import { z } from 'zod';
 import type {
   SparePartType,
@@ -7,8 +7,6 @@ import type {
   SparePurchaseArgs
 } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
-
-const MAX_COUNT = 1_000_000;
 
 export function isSparePartCount(value: number | null): value is number {
   return value !== null && Number.isInteger(value) && value >= 1 && value <= MAX_COUNT;
@@ -72,7 +70,7 @@ export function sparePurchaseSchema() {
       .refine((price) => price !== null && price > 0, m.track_purchase_validation_price()),
     currency: currencySchema,
     sellerId: z.string().min(1, m.spare_parts_validation_seller()),
-    purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m.scenery_validation_date())
+    purchaseDate: purchaseDateSchema
   });
 }
 

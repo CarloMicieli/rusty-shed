@@ -1898,14 +1898,18 @@ impl SqliteImportRepository {
             .filter(|w| new_ids.wishlist_ids.contains(&w.id))
         {
             let label = wishlist.name.clone();
+            // Only one wishlist can be the default: one already stored keeps its place.
             let result = sqlx::query(
                 "INSERT INTO wishlists \
                  (id, name, notes, is_default, version, created_at, updated_at) \
-                 VALUES (?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                 VALUES (?, ?, ?, \
+                         ? AND NOT EXISTS (SELECT 1 FROM wishlists WHERE is_default = 1), \
+                         0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             )
             .bind(&wishlist.id)
             .bind(&wishlist.name)
             .bind(&wishlist.notes)
+            .bind(wishlist.is_default)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::Wishlists, &label, result)? {
@@ -2066,7 +2070,7 @@ impl SqliteImportRepository {
         .bind(
             budget
                 .last_reset_year
-                .unwrap_or_else(|| chrono::Utc::now().year()),
+                .unwrap_or_else(|| chrono::Local::now().year()),
         )
         .execute(&mut **tx)
         .await;
@@ -3034,6 +3038,52 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_stored_default_wishlist(pool: SqlitePool) {
+        sqlx::query("INSERT INTO wishlists (id, name, is_default) VALUES (?, ?, 1)")
+            .bind("trn:wishlist:stored")
+            .bind("Stored")
+            .execute(&pool)
+            .await
+            .expect("the stored wishlist should be inserted");
+
+        let repo = app_repo(pool.clone());
+        let mut data = DataContainerDto::default();
+        data.wishlists.push(crate::backup::domain::WishlistRecord {
+            id: "trn:wishlist:imported".to_string(),
+            name: "Imported".to_string(),
+            is_default: true,
+            ..Default::default()
+        });
+        let mut duplicates = empty_duplicates();
+        duplicates.wishlist_dupes.new_ids = vec!["trn:wishlist:imported".to_string()];
+
+        let media_dir = tempfile::tempdir().expect("temp dir should be created");
+        let result = repo
+            .persist(
+                &data,
+                &duplicates,
+                Path::new("unused.zip"),
+                media_dir.path(),
+            )
+            .await
+            .expect("persist should insert the wishlist");
+        assert_eq!(result.added.wishlists, 1);
+
+        let defaults: Vec<(String, bool)> =
+            sqlx::query_as("SELECT id, is_default FROM wishlists ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .expect("wishlists should be queryable");
+        assert_eq!(
+            defaults,
+            vec![
+                ("trn:wishlist:imported".to_string(), false),
+                ("trn:wishlist:stored".to_string(), true),
+            ]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn it_should_insert_track_inventory_and_wishlist_rows(pool: SqlitePool) {
         seed_minimal_catalog(&pool).await;
 
@@ -3161,7 +3211,7 @@ mod tests {
                 .fetch_one(&pool)
                 .await
                 .expect("wishlist default flag should be queryable");
-        assert_eq!(wishlist_default, 0);
+        assert_eq!(wishlist_default, 1);
 
         let wishlist_item_count: i64 =
             sqlx::query_scalar("SELECT COUNT(1) FROM wishlist_items WHERE wishlist_id = ?")

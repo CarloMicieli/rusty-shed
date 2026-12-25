@@ -1,44 +1,20 @@
 import { $, browser, expect } from '@wdio/globals';
-import { buttonIn, dialog, goTo, invoke, pick, press, startApp, today } from './support.js';
+import { addLocomotive, buttonIn, dialog, goTo, invoke, pick, press, startApp } from './support.js';
 
 /** A locomotive in the collection, with its maintenance card */
 async function addVehicle() {
   await startApp();
-  const [manufacturer] = await invoke('get_manufacturers');
-  const prototypes = await invoke('get_prototypes', { lang: 'en' });
-  const locomotive = prototypes.find(({ category }) => category === 'LOCOMOTIVE');
-  const railwayModelId = await invoke('create_railway_model', {
-    args: {
-      manufacturerId: manufacturer.id,
-      productCode: 'E2E-1',
-      description: { en: 'Test locomotive' },
-      powerMethod: 'DC',
-      scale: 'H0',
-      epoch: 'IV',
-      category: 'LOCOMOTIVES',
-      rollingStocks: [{ prototype: { kind: 'existing', id: locomotive.id }, roadNumber: 'E2E 001' }]
-    }
+  const { item, manufacturer } = await addLocomotive({
+    productCode: 'E2E-1',
+    description: 'Test locomotive',
+    roadNumber: 'E2E 001'
   });
-  await invoke('add_collection_item', {
-    args: {
-      railwayModelId,
-      priceAmount: 0,
-      priceCurrency: 'EUR',
-      addedDate: today(),
-      purchaseDate: today()
-    }
-  });
-  const collection = await invoke('get_collection', { lang: 'en' });
-  // Other tests may have bought models before
-  const item = collection.items.find(
-    ({ railwayModel }) => railwayModel.railwayModelId === railwayModelId
-  );
   await invoke('add_maintenance_card', {
     ownedRollingStockId: item.rollingStocks[0].id
   });
   await invoke('create_seller', { payload: { name: 'E2E Shop', sellerType: 'SHOP' } });
   await browser.refresh();
-  return manufacturer.name;
+  return manufacturer;
 }
 
 async function expectStock(pieces) {

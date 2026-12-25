@@ -1,5 +1,7 @@
 <script lang="ts">
   import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { getLocalTimeZone, today } from '@internationalized/date';
+  import { todayIsoDate } from '$lib/utils/local-date';
   import { purchaseErrorMessage } from '$lib/services/purchase-errors';
   import { currencyOptions } from '$lib/utils/enum-options';
   import { onMount } from 'svelte';
@@ -203,7 +205,7 @@
     if (isReceiving) return;
     isReceiving = true;
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIsoDate();
       const success = await collectionService.receivePreorder({
         itemId: item.id,
         receivedDate: today
@@ -344,6 +346,7 @@
           {#key dateAttempt}
             <DatePickerInput
               value={acquisitionDate}
+              maxValue={today(getLocalTimeZone())}
               onSelect={(iso: string | null) => void savePurchaseDate(iso)}
               placeholder="—"
               class="h-8 w-full min-w-0 [&>span]:text-xs"

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as m from '$lib/paraglide/messages.js';
+import { isPastOrToday, MAX_COUNT } from './common';
 
 // ---------------------------------------------------------------------------
 // Track purchase form schema
@@ -7,14 +8,20 @@ import * as m from '$lib/paraglide/messages.js';
 
 export const trackPurchaseSchema = z.object({
   selectedProductId: z.string().min(1, m.track_purchase_validation_product()),
-  quantity: z.number().min(1, m.track_purchase_validation_quantity()),
+  quantity: z
+    .number()
+    .min(1, m.track_purchase_validation_quantity())
+    .max(MAX_COUNT, { error: () => m.spare_parts_validation_count() }),
   priceAmount: z
     .number(m.track_purchase_validation_price())
     .nullable()
     .refine((v) => v !== null && v > 0, m.track_purchase_validation_price()),
   priceCurrency: z.string().default('EUR'),
   selectedSellerId: z.string().default(''),
-  purchaseDate: z.string().default('')
+  purchaseDate: z
+    .string()
+    .refine(isPastOrToday, { error: () => m.purchase_validation_future_date() })
+    .default('')
 });
 
 export type TrackPurchaseFormData = z.infer<typeof trackPurchaseSchema>;

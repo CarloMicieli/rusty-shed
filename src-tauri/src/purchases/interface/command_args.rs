@@ -5,7 +5,7 @@ use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod};
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::application::AcquisitionItemInput;
 use crate::core::domain::currency::validate_currency_code;
-use crate::core::domain::validation::validate_not_future_date;
+use crate::core::domain::validation::{MAX_COUNT, validate_not_future_date};
 use crate::core::domain::{Currency, Language, MonetaryAmount};
 use crate::core::infrastructure::error::CommandError;
 use crate::dcc_management::domain::DecoderId;
@@ -16,9 +16,6 @@ use crate::sellers::domain::seller_id::{SellerId, validate_opt_seller_trn};
 use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
-
-/// Large enough for any purchase, small enough for the stock to stay exact.
-const MAX_COUNT: u32 = 1_000_000;
 
 /// Command argument with products of different kinds bought together.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]

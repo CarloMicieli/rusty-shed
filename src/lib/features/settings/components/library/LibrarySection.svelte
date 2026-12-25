@@ -93,16 +93,14 @@
       return {
         name: '',
         websiteUrl: '',
-        countryCode: '',
-        notes: ''
+        countryCode: ''
       };
     }
 
     return {
       name: editingRow.name,
       websiteUrl: editingRow.websiteUrl ?? '',
-      countryCode: editingRow.countryCode ?? '',
-      notes: ''
+      countryCode: editingRow.countryCode ?? ''
     };
   });
 
@@ -344,8 +342,9 @@
         })
       );
 
-      closeMergeDialog();
+      // closeMergeDialog() does nothing while a merge is running
       merging = false;
+      closeMergeDialog();
       await loadLibraryRows();
       return;
     } catch (error) {
@@ -394,7 +393,6 @@
     name: string;
     websiteUrl: string;
     countryCode: string;
-    notes: string;
   }): Promise<Manufacturer | Seller> {
     if (quickFormIntent !== 'edit' || !editingRow || !quickAddTarget) {
       throw new Error(m.settings_library_edit_error_missing_target());

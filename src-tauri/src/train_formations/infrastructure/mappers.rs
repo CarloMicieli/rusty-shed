@@ -1,0 +1,162 @@
+use crate::prototypes::domain::prototype::PrototypeView;
+use crate::train_formations::infrastructure::entities::{
+    FormationCategoryRow, FormationElementDetailRow, TrainFormationRow, TrainFormationSummaryRow,
+};
+
+// Re-export all view types so existing `use crate::train_formations::infrastructure::mappers::*`
+// call-sites continue to compile without modification.
+pub use crate::train_formations::domain::views::{
+    AssignedVehicleView, FormationCategoryView, FormationElementView, TrainFormationDetail,
+    TrainFormationSummary, TrainFormationView,
+};
+
+/// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
+pub fn category_row_to_view(row: FormationCategoryRow) -> FormationCategoryView {
+    FormationCategoryView {
+        id: row.id,
+        name: row.name,
+        is_custom: row.is_custom != 0,
+    }
+}
+
+/// Compute whether a slot counts as providing traction.
+///
+/// Logic mirrors [`isTractionSlot`] on the frontend:
+/// `(is_motorized && !default_is_dummy && override != -1) || override === 1`
+pub fn is_traction_slot(
+    is_motorized: bool,
+    default_is_dummy: bool,
+    traction_override: i32,
+) -> bool {
+    (is_motorized && !default_is_dummy && traction_override != -1) || traction_override == 1
+}
+
+/// Map a [`FormationElementDetailRow`] and its prototype to a [`FormationElementView`].
+pub fn element_detail_row_to_view(
+    row: FormationElementDetailRow,
+    prototype: PrototypeView,
+) -> FormationElementView {
+    let traction_slot = is_traction_slot(
+        prototype.is_motorized,
+        prototype.default_is_dummy,
+        row.traction_override,
+    );
+
+    let assigned_vehicle = row
+        .assigned_collection_item_id
+        .zip(row.assigned_railway_model_id)
+        .map(
+            |(collection_item_id, railway_model_id)| AssignedVehicleView {
+                collection_item_id,
+                railway_model_id,
+                series_code: row.assigned_series_code,
+                road_number: row.assigned_road_number,
+                livery: row.assigned_livery,
+            },
+        );
+
+    // FR-020: deleting the vehicle clears the FK and leaves the snapshot, selling it keeps both.
+    let stock_not_found = assigned_vehicle.is_none()
+        && (row.owned_rolling_stock_id.is_some() || row.snapshot_series_code.is_some());
+
+    FormationElementView {
+        id: row.id,
+        position_order: row.position_order,
+        prototype,
+        owned_rolling_stock_id: row.owned_rolling_stock_id,
+        snapshot_series_code: row.snapshot_series_code,
+        snapshot_company_name: row.snapshot_company_name,
+        assigned_vehicle,
+        stock_not_found,
+        traction_override: row.traction_override,
+        is_traction_slot: traction_slot,
+    }
+}
+
+/// Map a [`TrainFormationSummaryRow`] to a [`TrainFormationSummary`].
+///
+/// `has_traction` in the summary is computed from the element counts; for
+/// the summary view we use the flag returned directly in the query.
+pub fn summary_row_to_view(
+    row: TrainFormationSummaryRow,
+    category: Option<FormationCategoryView>,
+    has_traction: bool,
+) -> TrainFormationSummary {
+    let owned_count = row.owned_count;
+    let planned_count = row.element_count - row.owned_count;
+    TrainFormationSummary {
+        id: row.id,
+        name: row.name,
+        category,
+        epoch: row.epoch,
+        element_count: row.element_count,
+        has_traction,
+        owned_count,
+        planned_count,
+    }
+}
+
+/// Map a [`TrainFormationRow`] to a [`TrainFormationView`].
+pub fn formation_row_to_view(
+    row: TrainFormationRow,
+    category: Option<FormationCategoryView>,
+    element_count: i64,
+    has_traction: bool,
+) -> TrainFormationView {
+    TrainFormationView {
+        id: row.id,
+        name: row.name,
+        category,
+        start_year: row.start_year,
+        end_year: row.end_year,
+        epoch: row.epoch,
+        notes: row.notes,
+        element_count,
+        has_traction,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_traction_slot;
+
+    #[test]
+    fn it_should_not_count_a_coach_as_traction() {
+        assert!(!is_traction_slot(false, false, 0));
+    }
+
+    #[test]
+    fn it_should_count_a_locomotive_as_traction_by_default() {
+        assert!(is_traction_slot(true, false, 0));
+    }
+
+    #[test]
+    fn it_should_count_a_power_car_as_traction_by_default() {
+        assert!(is_traction_slot(true, false, 0));
+    }
+
+    #[test]
+    fn it_should_exclude_a_dummy_motorized_unit_by_default() {
+        assert!(!is_traction_slot(true, true, 0));
+    }
+
+    #[test]
+    fn it_should_force_include_a_non_motorized_unit_by_override() {
+        assert!(is_traction_slot(false, false, 1));
+    }
+
+    #[test]
+    fn it_should_force_exclude_a_locomotive_by_override() {
+        assert!(!is_traction_slot(true, false, -1));
+    }
+
+    #[test]
+    fn it_should_force_exclude_a_dummy_unit_by_override() {
+        assert!(!is_traction_slot(true, true, -1));
+    }
+
+    #[test]
+    fn it_should_have_no_traction_with_an_empty_slot_configuration() {
+        assert!(!is_traction_slot(false, false, 0));
+    }
+}

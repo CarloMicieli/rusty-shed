@@ -4,7 +4,7 @@ use crate::budget::domain::{
 use crate::core::domain::calendar::Year;
 use crate::core::domain::metadata::Metadata;
 use crate::core::domain::monetary_amount::MonetaryAmount;
-use chrono::Utc;
+use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Budget Configuration aggregate root.
@@ -30,7 +30,11 @@ impl BudgetConfiguration {
     /// Create a new budget configuration.
     pub fn new(mode: BudgetMode, base_amount: MonetaryAmount) -> Result<Self, String> {
         let now = Utc::now();
-        let current_year_i32 = now.format("%Y").to_string().parse::<i32>().unwrap_or(2026);
+        let current_year_i32 = Local::now()
+            .format("%Y")
+            .to_string()
+            .parse::<i32>()
+            .unwrap_or(2026);
         let current_year =
             Year::try_from(current_year_i32).map_err(|e| format!("Invalid current year: {}", e))?;
 
@@ -122,8 +126,11 @@ impl BudgetConfiguration {
 
     /// Check if annual reset is needed (year changed since last reset).
     pub fn needs_annual_reset(&self) -> bool {
-        let now = Utc::now();
-        let current_year_i32 = now.format("%Y").to_string().parse::<i32>().unwrap_or(2026);
+        let current_year_i32 = Local::now()
+            .format("%Y")
+            .to_string()
+            .parse::<i32>()
+            .unwrap_or(2026);
         Year::try_from(current_year_i32)
             .map(|current_year| current_year.value() > self.last_reset_year.value())
             .unwrap_or(false)
@@ -131,8 +138,11 @@ impl BudgetConfiguration {
 
     /// Perform annual reset (update last_reset_year to current year).
     pub fn perform_annual_reset(&mut self) -> Result<(), String> {
-        let now = Utc::now();
-        let current_year_i32 = now.format("%Y").to_string().parse::<i32>().unwrap_or(2026);
+        let current_year_i32 = Local::now()
+            .format("%Y")
+            .to_string()
+            .parse::<i32>()
+            .unwrap_or(2026);
         let current_year =
             Year::try_from(current_year_i32).map_err(|e| format!("Invalid current year: {}", e))?;
 
@@ -253,7 +263,7 @@ mod tests {
 
         config.perform_annual_reset().unwrap();
 
-        let current_year_i32 = Utc::now()
+        let current_year_i32 = Local::now()
             .format("%Y")
             .to_string()
             .parse::<i32>()
@@ -275,7 +285,7 @@ mod tests {
         )
         .unwrap();
 
-        let current_year_i32 = Utc::now()
+        let current_year_i32 = Local::now()
             .format("%Y")
             .to_string()
             .parse::<i32>()
@@ -293,7 +303,7 @@ mod tests {
         )
         .unwrap();
 
-        let current_year_i32 = Utc::now()
+        let current_year_i32 = Local::now()
             .format("%Y")
             .to_string()
             .parse::<i32>()

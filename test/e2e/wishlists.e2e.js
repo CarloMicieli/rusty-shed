@@ -1,0 +1,92 @@
+import { $, browser, expect } from '@wdio/globals';
+import {
+  buttonIn,
+  openDialog,
+  goTo,
+  invoke,
+  pick,
+  press,
+  pressUntil,
+  select,
+  startApp
+} from './support.js';
+
+const lists = '//main//*[@role="group"]/button';
+const card = '//article//a[contains(., "Wished locomotive")]';
+const model = `//main${card}`;
+
+describe('Wishlists', () => {
+  let manufacturer;
+
+  before(async () => {
+    await startApp();
+    [manufacturer] = await invoke('get_manufacturers');
+    await invoke('create_seller', { payload: { name: 'E2E Wish Shop', sellerType: 'SHOP' } });
+    await browser.refresh();
+  });
+
+  it('creates a list and adds a model to it', async () => {
+    await goTo('/wishlists');
+    await press($('//main//button[normalize-space()="Create new List"]'));
+    await expect(
+      $(`${lists}[@aria-pressed="true"][contains(., "My Wish List (1)")]`)
+    ).toBeExisting();
+
+    const drawer = await openDialog(
+      '//main//button[normalize-space()="Add Railway Model"]',
+      'Add Item to Wishlist'
+    );
+    await select('model-info-manufacturer', manufacturer.name);
+    await $('#model-info-product-code').setValue('E2E-WISH');
+    await $('#model-info-description').setValue('Wished locomotive');
+    const category = drawer.$('.//label[normalize-space()="Category *"]');
+    await select(await category.getAttribute('for'), 'Locomotives');
+    await press(drawer.$('.//button[@type="button"][normalize-space()="IV"]'));
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+    await expect($(model)).toBeExisting();
+  });
+
+  it('opens the model from the global search', async () => {
+    await $('header input[type="text"]').setValue('Wished locomotive');
+    await browser.keys('Enter');
+    const result = '//main//ol//button[contains(., "Wished locomotive")]';
+    await pressUntil(result, async () => (await browser.getUrl()).includes('/items/'));
+    await expect($('main')).toHaveText(expect.stringContaining('E2E-WISH'));
+    await goTo('/wishlists');
+  });
+
+  it('tracks the price of a shop', async () => {
+    await pressUntil(model, async () => (await browser.getUrl()).includes('/items/'));
+    const drawer = await openDialog(
+      '//main//button[normalize-space()="Track a price"]',
+      'Track a price'
+    );
+    await pick('track-price-seller', 'E2E Wish Shop');
+    await $('#track-price-amount').setValue('89.00');
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+    await expect($('main')).toHaveText(expect.stringContaining('€89.00'));
+    await expect($('main')).toHaveText(expect.stringContaining('E2E Wish Shop'));
+  });
+
+  it('moves a purchased model to the collection', async () => {
+    const purchase = await openDialog(
+      '//main//button[normalize-space()="Record Purchase"]',
+      'Record Purchase'
+    );
+    await $('#purchase-price').setValue('85.00');
+    await press(buttonIn(purchase, 'Record Purchase'));
+    await purchase.waitForExist({ reverse: true });
+
+    await goTo('/wishlists');
+    await pressUntil('//main//summary[contains(., "Purchased and ignored")]', () =>
+      $('main details[open]').isExisting()
+    );
+    await expect($(`//main//details${card}`)).toBeExisting();
+
+    await goTo('/collection');
+    await $('main input[type="search"]').setValue('E2E-WISH');
+    await expect($('main')).toHaveText(expect.stringContaining('Wished locomotive'));
+  });
+});

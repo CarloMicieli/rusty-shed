@@ -1,4 +1,5 @@
 use crate::core::domain::address::Address;
+use crate::core::domain::identifiers::validate_entity_name;
 use crate::core::domain::metadata::Metadata;
 use crate::core::infrastructure::error::CommandError;
 use crate::sellers::application::update_seller::UpdateSellerInput;
@@ -41,7 +42,7 @@ impl From<DomainSeller> for Seller {
 #[serde(rename_all = "camelCase")]
 pub struct CreateSellerPayload {
     /// Seller name (1-200 characters).
-    #[garde(length(min = 1, max = 200))]
+    #[garde(length(min = 1, max = 200), custom(validate_entity_name))]
     pub name: String,
     pub seller_type: SellerType,
     /// Optional email address.

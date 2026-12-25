@@ -17,6 +17,17 @@ pub fn slugify_entity_name(name: &str) -> String {
     slug::slugify(without_periods)
 }
 
+/// Garde validator: rejects the name of a new entity when its identifier would be empty.
+///
+/// Names in any alphabet are transliterated, so only a name without letters or digits leaves
+/// nothing to build the identifier with.
+pub fn validate_entity_name(name: &str, _: &()) -> garde::Result {
+    if slugify_entity_name(name).is_empty() {
+        return Err(garde::Error::new("error_name_without_letters_or_digits"));
+    }
+    Ok(())
+}
+
 /// Trait for TRN-based identifiers with automatic validation, parsing, and formatting.
 ///
 /// This trait provides a consistent interface for all domain identifiers, ensuring they:
@@ -282,6 +293,21 @@ mod tests {
         // Verify the trait method uses slugify_entity_name
         let id = TestId::new_from_parts(&["A.C.M.E."]);
         assert_eq!(id.as_ref(), "trn:test:acme");
+    }
+
+    #[test]
+    fn it_should_accept_a_name_with_letters_or_digits() {
+        for name in ["A.C.M.E. Ltd.", "7!", "鉄道模型", "Железная"] {
+            assert!(validate_entity_name(name, &()).is_ok(), "{name}");
+        }
+    }
+
+    #[test]
+    fn it_should_refuse_a_name_without_letters_or_digits() {
+        for name in ["", "  ", "!!!", "...", "-_-"] {
+            let error = validate_entity_name(name, &()).expect_err(name);
+            assert_eq!(error.to_string(), "error_name_without_letters_or_digits");
+        }
     }
 
     #[test]

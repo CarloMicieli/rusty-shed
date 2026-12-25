@@ -39,7 +39,7 @@ use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
 use crate::purchases::domain::{PurchaseValuesRepository, PurchaseValuesUowExt};
 use crate::search::domain::{GlobalSearchRepository, GlobalSearchUowExt};
 use crate::sellers::domain::{SellersRepository, SellersUowExt};
-use crate::trains::domain::{TrainsRepository, TrainsUowExt};
+use crate::train_formations::domain::{TrainFormationsRepository, TrainFormationsUowExt};
 use crate::wishlist::domain::WishlistUowExt;
 use crate::wishlist::domain::repository::WishlistRepository;
 
@@ -70,7 +70,7 @@ pub trait AppUnitOfWork:
     + SellersUowExt
     + SparePartsUowExt
     + TracksInventoryUowExt
-    + TrainsUowExt
+    + TrainFormationsUowExt
     + WishlistUowExt
     + Send
     + 'static
@@ -142,7 +142,7 @@ macro_rules! forward_every_uow_ext {
             RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
             SellersUowExt :: sellers_repository -> SellersRepository,
             SparePartsUowExt :: spare_parts_repo -> SparePartsRepository,
-            TrainsUowExt :: trains_repo -> TrainsRepository,
+            TrainFormationsUowExt :: train_formations_repo -> TrainFormationsRepository,
             WishlistUowExt :: wishlist_repository -> WishlistRepository,
         }
 
@@ -248,7 +248,7 @@ pub mod testing {
         spare_parts: Option<RepoFactory<dyn SparePartsRepository>>,
         track_product: Option<RepoFactory<dyn TrackProductRepository>>,
         track_inventory: Option<RepoFactory<dyn TrackInventoryRepository>>,
-        trains: Option<RepoFactory<dyn TrainsRepository>>,
+        train_formations: Option<RepoFactory<dyn TrainFormationsRepository>>,
         wishlist: Option<RepoFactory<dyn WishlistRepository>>,
     }
 
@@ -353,11 +353,14 @@ pub mod testing {
             self
         }
 
-        pub fn with_trains_repo(mut self, r: impl TrainsRepository + 'static) -> Self {
-            let mut opt = Some(Box::new(r) as Box<dyn TrainsRepository>);
-            self.trains = Some(Box::new(move || {
+        pub fn with_train_formations_repo(
+            mut self,
+            r: impl TrainFormationsRepository + 'static,
+        ) -> Self {
+            let mut opt = Some(Box::new(r) as Box<dyn TrainFormationsRepository>);
+            self.train_formations = Some(Box::new(move || {
                 opt.take()
-                    .unwrap_or_else(|| panic!("MockAppUow::trains_repo already accessed"))
+                    .unwrap_or_else(|| panic!("MockAppUow::train_formations_repo already accessed"))
             }));
             self
         }
@@ -506,9 +509,9 @@ pub mod testing {
             get_or_panic!(self.track_product, "MockAppUow::track_products_repo")
         }
     }
-    impl TrainsUowExt for MockAppUow {
-        fn trains_repo(&mut self) -> Box<dyn TrainsRepository + '_> {
-            get_or_panic!(self.trains, "MockAppUow::trains_repo")
+    impl TrainFormationsUowExt for MockAppUow {
+        fn train_formations_repo(&mut self) -> Box<dyn TrainFormationsRepository + '_> {
+            get_or_panic!(self.train_formations, "MockAppUow::train_formations_repo")
         }
     }
     impl WishlistUowExt for MockAppUow {

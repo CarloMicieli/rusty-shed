@@ -24,7 +24,6 @@
     name: string;
     websiteUrl: string;
     countryCode: string;
-    notes: string;
   }
 
   let {
@@ -43,10 +42,11 @@
   let name = $derived(initialValues.name ?? '');
   let websiteUrl = $derived(initialValues.websiteUrl ?? '');
   let countryCode = $derived(initialValues.countryCode ?? '');
-  let notes = $derived(initialValues.notes ?? '');
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let fieldError = $state<string | null>(null);
+  let nameError = $state<string | null>(null);
+  let countryError = $state<string | null>(null);
 
   const entityLabel = $derived.by(() => {
     switch (target) {
@@ -65,10 +65,7 @@
       existingNames.some((entry) => entry.trim().toLowerCase() === normalizedName)
   );
   const isDirty = $derived(
-    name.trim().length > 0 ||
-      websiteUrl.trim().length > 0 ||
-      countryCode.trim().length > 0 ||
-      notes.trim().length > 0
+    name.trim().length > 0 || websiteUrl.trim().length > 0 || countryCode.trim().length > 0
   );
 
   $effect(() => {
@@ -77,8 +74,32 @@
 
   const canSave = $derived(name.trim().length > 0 && !isDuplicate && !isSaving);
 
+  /**
+   * Saves the entity. A name or a country that the backend refuses is reported next to its field
+   * and gives `null`; any other failure is thrown.
+   */
+  async function saveEntity(
+    request: Promise<Manufacturer | Seller>
+  ): Promise<Manufacturer | Seller | null> {
+    try {
+      return await request;
+    } catch (error) {
+      const refused = normalizeError(error).fields;
+      if (refused?.name === 'error_name_without_letters_or_digits') {
+        nameError = m.quick_add_name_symbols_only();
+      } else if (refused?.countryCode) {
+        countryError = m.quick_add_country_unknown();
+      } else {
+        throw error;
+      }
+      return null;
+    }
+  }
+
   async function handleSave() {
     fieldError = null;
+    nameError = null;
+    countryError = null;
     saveError = null;
 
     const payload: QuickAddFormValues = {
@@ -89,57 +110,50 @@
 
     const validation = quickAddFormSchema.safeParse(payload);
     if (!validation.success) {
-      fieldError = validation.error.issues[0]?.message ?? m.quick_add_name_required();
+      const issue = validation.error.issues[0];
+      if (issue?.path[0] === 'countryCode') {
+        countryError = issue.message;
+      } else {
+        fieldError = issue?.message ?? m.quick_add_name_required();
+      }
       return;
     }
 
     isSaving = true;
     try {
       if (onSubmit) {
-        const entity = await onSubmit({ name, websiteUrl, countryCode, notes });
-        onSuccess(entity);
+        const entity = await saveEntity(onSubmit({ name, websiteUrl, countryCode }));
+        if (entity) onSuccess(entity);
         return;
       }
 
       if (target === 'manufacturer') {
-        const result = await commands.createManufacturer({
-          name: name.trim(),
-          websiteUrl: websiteUrl.trim() || null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
-        return;
-      } else if (target === 'seller') {
-        const result = await commands.createSeller({
-          name: name.trim(),
-          sellerType: 'SHOP',
-          email: null,
-          phone: null,
-          websiteUrl: websiteUrl.trim() || null,
-          streetAddress: null,
-          extendedAddress: null,
-          city: null,
-          stateRegion: null,
-          postalCode: null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
+        const result = await saveEntity(
+          commands.createManufacturer({
+            name: name.trim(),
+            websiteUrl: websiteUrl.trim() || null,
+            countryCode: countryCode.trim().toUpperCase() || null
+          })
+        );
+        if (result) onSuccess(result);
         return;
       } else {
-        const result = await commands.createSeller({
-          name: name.trim(),
-          sellerType: 'SHOP',
-          email: null,
-          phone: null,
-          websiteUrl: websiteUrl.trim() || null,
-          streetAddress: null,
-          extendedAddress: null,
-          city: null,
-          stateRegion: null,
-          postalCode: null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
+        const result = await saveEntity(
+          commands.createSeller({
+            name: name.trim(),
+            sellerType: 'SHOP',
+            email: null,
+            phone: null,
+            websiteUrl: websiteUrl.trim() || null,
+            streetAddress: null,
+            extendedAddress: null,
+            city: null,
+            stateRegion: null,
+            postalCode: null,
+            countryCode: countryCode.trim().toUpperCase() || null
+          })
+        );
+        if (result) onSuccess(result);
         return;
       }
     } catch (error) {
@@ -171,8 +185,14 @@
       placeholder={m.quick_add_name_placeholder()}
       value={name}
       oninput={(event) => (name = (event.currentTarget as HTMLInputElement).value)}
-      aria-invalid={fieldError ? 'true' : undefined}
+      aria-invalid={nameError || fieldError ? 'true' : undefined}
+      aria-describedby={nameError ? 'quick-add-name-error' : undefined}
     />
+    {#if nameError}
+      <p id="quick-add-name-error" class="text-xs text-destructive" role="alert">
+        {nameError}
+      </p>
+    {/if}
   </div>
 
   <div class="space-y-1">
@@ -200,23 +220,15 @@
       class="uppercase"
       value={countryCode}
       oninput={(event) => (countryCode = (event.currentTarget as HTMLInputElement).value)}
+      aria-invalid={countryError ? 'true' : undefined}
+      aria-describedby={countryError ? 'quick-add-country-error' : undefined}
     />
+    {#if countryError}
+      <p id="quick-add-country-error" class="text-xs text-destructive" role="alert">
+        {countryError}
+      </p>
+    {/if}
   </div>
-
-  {#if mode === 'FULL'}
-    <div class="space-y-1">
-      <label for="quick-add-notes" class="text-xs tracking-wider text-muted-foreground uppercase">
-        {m.settings_library_field_notes()}
-      </label>
-      <textarea
-        id="quick-add-notes"
-        class="min-h-20 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
-        placeholder={m.settings_library_notes_placeholder()}
-        value={notes}
-        oninput={(event) => (notes = (event.currentTarget as HTMLTextAreaElement).value)}
-      ></textarea>
-    </div>
-  {/if}
 
   {#if isDuplicate}
     <p class="text-warning text-xs">

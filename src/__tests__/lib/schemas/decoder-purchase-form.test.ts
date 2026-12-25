@@ -18,6 +18,7 @@ describe('decoderPurchaseSchema', () => {
     ['decoderId', ''],
     ['quantity', 0],
     ['quantity', 1.5],
+    ['quantity', 1_000_001],
     ['quantity', null],
     ['unitPrice', 0],
     ['unitPrice', null],

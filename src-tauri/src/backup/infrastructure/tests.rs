@@ -973,6 +973,50 @@ mod roundtrip {
         assert_eq!(quantity, 3);
     }
 
+    /// Archives written before quantities had a maximum must still be accepted.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_quantities_above_the_limit(pool: sqlx::SqlitePool) {
+        const STORED: i64 = 99_999_999_999;
+        let price = serde_json::json!({ "amount": 100, "currency": "EUR" });
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [{ "id": "maker", "name": "Maker" }],
+            "trackProducts": [{
+                "trackId": "track", "manufacturerId": "maker", "productCode": "T1",
+                "description": { "en": "Track" }, "withRoadbed": false
+            }],
+            "trackInventories": [{
+                "id": "inventory", "name": "Layout",
+                "items": [{ "trackId": "track", "quantity": STORED, "required": STORED }],
+                "purchases": [{
+                    "id": "purchase", "trackId": "track", "quantity": STORED, "price": price,
+                    "purchaseDate": "2026-01-31"
+                }]
+            }]
+        }))
+        .expect("valid data");
+
+        let repo = SqliteImportRepository::new(pool.clone());
+        let duplicates = repo.check_duplicates(&data).await.expect("check");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        repo.persist(
+            &data,
+            &duplicates,
+            Path::new("unused.zip"),
+            media_dir.path(),
+        )
+        .await
+        .expect("persist");
+
+        let stored: (i64, i64, i64) = sqlx::query_as(
+            "SELECT i.quantity, i.required, p.quantity \
+             FROM track_inventory_items i JOIN track_purchases p USING (track_id)",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("query quantities");
+        assert_eq!(stored, (STORED, STORED, STORED));
+    }
+
     /// The manufacturer and railway company of `seed_pool`, under other ids.
     async fn seed_local_names(pool: &sqlx::SqlitePool) {
         for statement in [
@@ -2263,6 +2307,55 @@ mod roundtrip {
         }
     }
 
+    /// The country of a seller used to be stored and exported by its name.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_an_archive_with_the_name_of_a_seller_country(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type, street_address, city, postal_code, country_code) \
+             VALUES ('trn:seller:old', 'Old', 'SHOP', 'Via Roma 1', 'Milano', '20100', 'Italy')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed seller");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+        let imported: (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT city, country_code FROM sellers WHERE id = 'trn:seller:old'")
+                .fetch_one(&import_pool)
+                .await
+                .expect("seller should be imported");
+        assert_eq!(
+            imported,
+            (Some("Milano".to_string()), Some("IT".to_string()))
+        );
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_a_seller_country_without_an_address(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type, country_code) \
+             VALUES ('trn:seller:country-only', 'Country Only', 'SHOP', 'IT')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed seller");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+        let imported: (Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT street_address, country_code FROM sellers WHERE id = 'trn:seller:country-only'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .expect("seller should be imported");
+        assert_eq!(imported, (None, Some("IT".to_string())));
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_accept_every_delivery_date_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
@@ -2721,6 +2814,36 @@ mod roundtrip {
         assert_eq!(result.skipped.collection_items, 1);
         assert_eq!(result.added.owned_rolling_stocks, 1);
         assert_eq!(count(&pool, "owned_rolling_stocks").await, 2);
+    }
+
+    /// They could be saved before the deposit was limited to the total.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_a_preorder_with_a_deposit_higher_than_the_total(
+        pool: sqlx::SqlitePool,
+    ) {
+        let mut preorder = item("1", "a");
+        preorder["purchase"] = serde_json::json!({
+            "type": "preOrdered", "purchaseDate": "2026-01-10",
+            "depositAmount": { "amount": 40000, "currency": "EUR" },
+            "preorderTotal": { "amount": 15000, "currency": "EUR" }
+        });
+
+        let result = import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [model("a", "1", "LOCOMOTIVES", &["E 656"])],
+                "collectionItems": [preorder]
+            })),
+        )
+        .await;
+
+        assert_eq!(reasons(&result), []);
+        let amounts: (i64, i64) =
+            sqlx::query_as("SELECT deposit_amount, preorder_total_amount FROM purchase_infos")
+                .fetch_one(&pool)
+                .await
+                .expect("the pre-order should be imported");
+        assert_eq!(amounts, (40000, 15000));
     }
 
     /// Texts, pre-orders and the budget come back as they were, and no language is made up.

@@ -287,7 +287,7 @@ mod tests {
     use crate::budget::domain::{BudgetMode, ExtraBudgetEntry};
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::{Currency, MonetaryAmount};
-    use chrono::Utc;
+    use chrono::Local;
     use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
@@ -428,6 +428,41 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_read_rows_with_the_default_timestamps_of_the_database(
+        conn: sqlx::SqlitePool,
+    ) {
+        for statement in [
+            "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year, created_at)
+             VALUES (1, 'YEARLY', 100000, 'EUR', 2026, '2026-12-25 14:38:37')",
+            "INSERT INTO extra_budgets (id, year, month, amount, currency)
+             VALUES ('trn:extra-budget:11111111-1111-1111-1111-111111111111', 2026, 12, 5000, 'EUR')",
+        ] {
+            sqlx::query(statement).execute(&conn).await.expect("seed");
+        }
+        let mut uow = SqliteUnitOfWork::new(&conn)
+            .await
+            .expect("should create unit of work");
+        let mut repo = uow.budget_repo();
+
+        let config = repo
+            .get_config()
+            .await
+            .expect("get_config should succeed")
+            .expect("config should exist");
+        let entries = repo
+            .get_extra_budgets(2026)
+            .await
+            .expect("get_extra_budgets should succeed");
+
+        assert_eq!(
+            config.metadata.created_at.to_rfc3339(),
+            "2026-12-25T14:38:37+00:00"
+        );
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].amount.amount, 5_000);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn it_should_fail_on_invalid_extra_budget_row(conn: sqlx::SqlitePool) {
         let mut setup = conn.acquire().await.expect("acquire connection");
         // Written before the database limited the currencies
@@ -565,7 +600,7 @@ mod tests {
             assert_eq!(loaded_config.base_amount.amount, 240_000);
             assert_eq!(
                 loaded_config.last_reset_year.value(),
-                Utc::now()
+                Local::now()
                     .format("%Y")
                     .to_string()
                     .parse::<i32>()

@@ -277,6 +277,7 @@
         <DatePickerInput
           id="scenery-purchase-date"
           bind:value={$form.purchaseDate}
+          maxValue={today(getLocalTimeZone())}
           disabled={isSaving}
         />
         {#if $errors.purchaseDate}

@@ -113,7 +113,7 @@
           // callback errors must not block the drawer from closing
         }
 
-        handleClose();
+        close();
       } catch (err) {
         console.error('Failed to save the purchase:', err);
         const fallback = purchase
@@ -131,8 +131,10 @@
   const hasChanges = $derived(isTainted($tainted));
   const formError = $derived(
     asyncError ??
-      (($errors.selectedProductId?.[0] ?? $errors.quantity?.[0] ?? $errors.priceAmount?.[0]) as
-        string | undefined) ??
+      (($errors.selectedProductId?.[0] ??
+        $errors.quantity?.[0] ??
+        $errors.priceAmount?.[0] ??
+        $errors.purchaseDate?.[0]) as string | undefined) ??
       null
   );
 
@@ -172,10 +174,14 @@
     }
   }
 
-  function handleClose() {
-    if (isSubmitting) return;
+  function close() {
     open = false;
     onClose?.();
+  }
+
+  /** The user can't leave while the purchase is being saved */
+  function handleClose() {
+    if (!isSubmitting) close();
   }
 
   async function handleProductCreated(productId: string) {

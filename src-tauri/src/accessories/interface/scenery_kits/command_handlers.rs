@@ -13,6 +13,7 @@ use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
+use garde::Validate;
 use tracing::info;
 
 pub async fn create_scenery_kit_inventory_inner(
@@ -115,6 +116,7 @@ pub async fn add_scenery_kit_purchase_inner(
     input: SceneryPurchaseArgs,
 ) -> Result<SceneryPurchaseId, CommandError> {
     info!("add_scenery_kit_purchase");
+    input.validate()?;
     let quote = state
         .pricing()
         .quote([input.price.currency], input.purchase_date)
@@ -154,6 +156,7 @@ pub async fn update_scenery_kit_purchase_inner(
     input: SceneryPurchaseArgs,
 ) -> Result<(), CommandError> {
     info!("update_scenery_kit_purchase");
+    input.validate()?;
     let current = state
         .read_session()
         .await?

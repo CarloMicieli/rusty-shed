@@ -76,6 +76,16 @@ describe('AddTracksPurchaseDrawer', () => {
     await waitFor(() => expect(onPurchaseSaved).toHaveBeenCalled());
   });
 
+  it('closes once the purchase is saved', async () => {
+    service.addPurchase.mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
+
+    await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('starts in the currency of the settings and explains a missing exchange rate', async () => {
     settingsState.settings.currency = 'CHF';
     service.addPurchase.mockRejectedValue({
@@ -103,10 +113,13 @@ describe('AddTracksPurchaseDrawer', () => {
 
   it('shows why saving failed outside the scrolling form', async () => {
     service.addPurchase.mockRejectedValue(new Error('refused'));
-    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+    const onClose = vi.fn();
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
 
     const event = { form: { valid: true }, cancel: () => {} };
     await captured.onUpdate?.(event);
+
+    expect(onClose).not.toHaveBeenCalled();
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('refused');

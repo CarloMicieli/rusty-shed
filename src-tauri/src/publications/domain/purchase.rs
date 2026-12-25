@@ -1,15 +1,19 @@
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::validation::validate_not_future_date;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
+use garde::Validate;
 use serde::{Deserialize, Serialize};
 
 /// How the user bought a publication they own.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicationPurchase {
     pub price: MonetaryAmount,
     pub seller_id: Option<SellerId>,
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 

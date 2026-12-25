@@ -121,17 +121,17 @@ Relevant architecture documents:
 
 ## Technical stack
 
-| Area                | Technology                                      |
-| ------------------- | ----------------------------------------------- |
-| Desktop application | Tauri 2                                         |
-| Backend             | Rust                                            |
-| Persistence         | SQLite and SQLx                                 |
-| Frontend            | Svelte 5, SvelteKit, Vite                       |
-| UI                  | shadcn-svelte, bits-ui, Tailwind CSS 4          |
-| Type bridge         | tauri-specta generated bindings                 |
-| Localization        | Paraglide-JS                                    |
-| Frontend tests      | Vitest, Testing Library, WebdriverIO/Playwright |
-| Backend tests       | Cargo, SQLx test databases, mock repositories   |
+| Area                | Technology                                    |
+| ------------------- | --------------------------------------------- |
+| Desktop application | Tauri 2                                       |
+| Backend             | Rust                                          |
+| Persistence         | SQLite and SQLx                               |
+| Frontend            | Svelte 5, SvelteKit, Vite                     |
+| UI                  | shadcn-svelte, bits-ui, Tailwind CSS 4        |
+| Type bridge         | tauri-specta generated bindings               |
+| Localization        | Paraglide-JS                                  |
+| Frontend tests      | Vitest, Testing Library, WebdriverIO          |
+| Backend tests       | Cargo, SQLx test databases, mock repositories |
 
 The Rust type and command contracts are generated with
 `pnpm specta:generate`; generated frontend bindings must not be edited manually.

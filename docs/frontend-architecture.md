@@ -76,7 +76,7 @@ Testability is not a goal—it is a **constraint**. If code cannot be tested wit
 | **i18n**                 | Paraglide-JS                                      | Latest  |
 | **Unit Testing**         | Vitest                                            | Latest  |
 | **Component Testing**    | Svelte Testing Library + @testing-library         | Latest  |
-| **E2E Testing**          | Playwright                                        | Latest  |
+| **E2E Testing**          | WebdriverIO + tauri-driver                        | Latest  |
 | **Linting & Boundaries** | ESLint + eslint-plugin-boundaries                 | Latest  |
 | **Static Analysis**      | svelte-check                                      | Latest  |
 
@@ -1032,35 +1032,36 @@ describe('Collection Feature Workflow', () => {
 
 ### 7.5 E2E Tests (Critical Journeys)
 
-Use Playwright to test against the actual packaged application with real Tauri IPC.
+Use WebdriverIO with `tauri-driver` to test against the actual application with real Tauri IPC. Cover the main path of a feature and leave the edge cases to the unit tests.
 
-```typescript
-// test/e2e/collection.e2e.ts
-import { test, expect } from '@playwright/test';
+```javascript
+// test/e2e/collection.e2e.js
+import { $, browser, expect } from '@wdio/globals';
+import { addLocomotive, goTo, startApp } from './support.js';
 
-test('user can create and delete a collection item', async ({ page }) => {
-  await page.goto('/collection');
+describe('Collection', () => {
+  before(async () => {
+    await startApp();
+    // Data the test needs but is not about goes through the backend commands
+    await addLocomotive({
+      productCode: 'E2E-COLL',
+      description: 'Collected locomotive',
+      roadNumber: 'E2E 101'
+    });
+    await browser.refresh();
+  });
 
-  // Click create button
-  await page.click('button:has-text("Add Item")');
-
-  // Fill form
-  await page.fill('input[name="name"]', 'ICE 3');
-  await page.selectOption('select[name="scale"]', 'H0');
-
-  // Submit
-  await page.click('button:has-text("Create")');
-
-  // Verify item appears
-  await expect(page.locator('text=ICE 3')).toBeVisible();
-
-  // Delete item
-  await page.click('button:has-text("Delete")');
-
-  // Verify removal
-  await expect(page.locator('text=ICE 3')).not.toBeVisible();
+  it('finds a model', async () => {
+    await goTo('/collection');
+    await $('main input[type="search"]').setValue('E2E-COLL');
+    await expect($('main')).toHaveText(expect.stringContaining('Collected locomotive'));
+  });
 });
 ```
+
+- The specs share one session, to start the application only once. Each one creates its own records and does not count on the totals that another leaves.
+- A test that needs an empty application, or a restart, opens its own with `openInstance`.
+- A new spec must be added to the list in `wdio.conf.js`.
 
 ### 7.6 Generated Bindings Verification (CI)
 

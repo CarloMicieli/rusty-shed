@@ -280,3 +280,23 @@ async fn it_should_show_what_was_paid_in_the_history(pool: SqlitePool) {
             .is_err()
     );
 }
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
+    let state = state(&pool).await;
+    let id = buy(&state, DECODER, 1).await;
+    let future = DecoderPurchaseArgs {
+        purchase_date: NaiveDate::from_ymd_opt(2099, 12, 31).expect("valid date"),
+        ..purchase(DECODER, 5)
+    };
+
+    let added = add_decoder_purchase_inner(&state, future.clone()).await;
+    let updated = update_decoder_purchase_inner(&state, id, future).await;
+
+    assert!(matches!(added, Err(CommandError::ValidationError { .. })));
+    assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
+    assert_eq!(stock(&state).await, [row("D-100", 1, 0, 1)]);
+}

@@ -9,7 +9,7 @@ use crate::budget::domain::monthly_budget_record::{MonthStatus, MonthlyBudgetRec
 use crate::core::domain::calendar::Year;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{Datelike, Local, NaiveDate};
 
 /// How many years before the current one the yearly spending covers.
 const PREVIOUS_YEARS: i32 = 5;
@@ -79,8 +79,9 @@ where
     U: BudgetUowExt + Send,
 {
     let config = get_budget_config(unit_of_work).await?;
-    let now = Utc::now();
-    get_budget_dashboard_with_context(unit_of_work, now, user_currency, config.as_ref(), None).await
+    let today = Local::now().date_naive();
+    get_budget_dashboard_with_context(unit_of_work, today, user_currency, config.as_ref(), None)
+        .await
 }
 
 /// Get the combined Finance page bootstrap payload.
@@ -96,8 +97,8 @@ where
     U: BudgetUowExt + Send,
 {
     let config = get_budget_config(unit_of_work).await?;
-    let now = Utc::now();
-    let current_year = now.year();
+    let today = Local::now().date_naive();
+    let current_year = today.year();
 
     let monthly_records = if let Some(config) = config.as_ref() {
         Some(get_monthly_budget_records_for_config(unit_of_work, year, config).await?)
@@ -107,7 +108,7 @@ where
 
     let dashboard_summary = get_budget_dashboard_with_context(
         unit_of_work,
-        now,
+        today,
         user_currency,
         config.as_ref(),
         if year.value() == current_year {
@@ -221,9 +222,9 @@ fn build_monthly_budget_records(
     monthly_spending: [Spending; 12],
     extra_totals: [i64; 12],
 ) -> Vec<MonthlyBudgetRecord> {
-    let now = Utc::now();
-    let current_year = now.year();
-    let current_month = now.month() as u8;
+    let today = Local::now().date_naive();
+    let current_year = today.year();
+    let current_month = today.month() as u8;
     let base_monthly = config.monthly_amount();
     let mut records = Vec::with_capacity(12);
     let mut rollover = 0;
@@ -414,7 +415,7 @@ fn build_quarterly_activity_points(
 
 async fn get_budget_dashboard_with_context<U>(
     unit_of_work: &mut U,
-    now: DateTime<Utc>,
+    today: NaiveDate,
     user_currency: &str,
     config: Option<&BudgetConfiguration>,
     current_year_records: Option<&[MonthlyBudgetRecord]>,
@@ -422,8 +423,8 @@ async fn get_budget_dashboard_with_context<U>(
 where
     U: BudgetUowExt + Send,
 {
-    let current_year = now.year();
-    let current_month = now.month() as u8;
+    let current_year = today.year();
+    let current_month = today.month() as u8;
     let (currency, currency_code) = resolve_dashboard_currency(config, user_currency);
 
     let activity_start_year = current_year - 4;
@@ -613,7 +614,7 @@ mod tests {
             .with_repo(mock_get_config)
             .with_repo(mock_dashboard_spending);
 
-        let year = Year::try_from(Utc::now().year()).expect("valid current year");
+        let year = Year::try_from(Local::now().year()).expect("valid current year");
         let result = get_budget_bootstrap(&mut uow, year, "EUR")
             .await
             .expect("bootstrap query should succeed");
@@ -939,7 +940,7 @@ mod tests {
             .with_repo(mock_current_year_extra)
             .with_repo(mock_dashboard_spending);
 
-        let year = Year::try_from(Utc::now().year()).unwrap();
+        let year = Year::try_from(Local::now().year()).unwrap();
 
         let result = get_budget_bootstrap(&mut uow, year, "EUR")
             .await
@@ -960,7 +961,7 @@ mod tests {
             .once()
             .returning(move || Ok(Some(config.clone())));
 
-        let requested_year = Utc::now().year() - 1;
+        let requested_year = Local::now().year() - 1;
 
         let mut mock_requested_year_spending = MockBudgetRepository::new();
         mock_requested_year_spending
@@ -986,7 +987,7 @@ mod tests {
             .once()
             .returning(|_, _, _| Ok(vec![]));
 
-        let current_year = Utc::now().year();
+        let current_year = Local::now().year();
 
         let mut mock_current_year_spending = MockBudgetRepository::new();
         mock_current_year_spending
@@ -1028,7 +1029,6 @@ mod tests {
         use super::*;
         use crate::budget::BudgetMode;
         use crate::core::domain::{Currency, MonetaryAmount};
-        use chrono::{TimeZone, Utc};
         use mockall::predicate::*;
         use pretty_assertions::assert_eq;
 
@@ -1043,7 +1043,7 @@ mod tests {
 
             let mut uow = FakeBudgetUow::new().with_repo(mock_repo);
 
-            let now = Utc.with_ymd_and_hms(2026, 4, 15, 0, 0, 0).unwrap();
+            let today = NaiveDate::from_ymd_opt(2026, 4, 15).unwrap();
             let user_currency = "USD";
 
             let amount = MonetaryAmount::new(1000, Currency::USD);
@@ -1068,7 +1068,7 @@ mod tests {
 
             let result = get_budget_dashboard_with_context(
                 &mut uow,
-                now,
+                today,
                 user_currency,
                 Some(&config),
                 Some(&records),
@@ -1091,7 +1091,7 @@ mod tests {
 
             let mut uow = FakeBudgetUow::new().with_repo(mock_repo);
 
-            let now = Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap(); // December
+            let today = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap(); // December
 
             let amount = MonetaryAmount::new(1000, Currency::USD);
             let config =
@@ -1100,7 +1100,7 @@ mod tests {
 
             let result = get_budget_dashboard_with_context(
                 &mut uow,
-                now,
+                today,
                 "USD",
                 Some(&config),
                 Some(&records),

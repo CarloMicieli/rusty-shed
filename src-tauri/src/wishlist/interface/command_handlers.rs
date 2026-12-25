@@ -211,18 +211,16 @@ pub async fn add_railway_model_to_wish_list_inner(
     )?;
     let add_input = AddToWishlistInput {
         wishlist_id: target_wishlist_id,
-        railway_model_id: railway_model.id,
+        railway_model_id: railway_model.id.clone(),
         priority: args.priority.unwrap_or_default(),
         status: args.status.unwrap_or_default(),
         desired_price,
         notes: args.notes,
-        added_date: args.added_date.unwrap_or(chrono::Utc::now().date_naive()),
+        added_date: args.added_date.unwrap_or(chrono::Local::now().date_naive()),
     };
     AddToWishlistUseCase::execute(&mut unit_of_work, id_provider, add_input).await?;
     unit_of_work.commit().await?;
-    Ok(AddRailwayModelResult {
-        model_already_existed: railway_model.already_existed,
-    })
+    Ok(railway_model.into())
 }
 
 fn parse_optional_desired_price(
@@ -383,7 +381,7 @@ pub async fn purchase_wishlist_item(
     purchase_wishlist_item_inner(&state, input).await
 }
 
-/// Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default wishlist.
+/// Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default wishlist.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn add_railway_model_to_wish_list(
@@ -430,7 +428,7 @@ pub async fn remove_wishlist_price(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::RollingStockInput;
+    use crate::catalog::domain::railway_model::{RailwayModelDetail, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use crate::core::domain::{Language, LocalizedText};
     use crate::prototypes::domain::classification::RollingStockCategory;
@@ -602,6 +600,7 @@ mod tests {
             item.railway_model_id.to_string(),
             "trn:railway-model:acme:60100"
         );
+        assert_eq!(item.added_date, chrono::Local::now().date_naive());
 
         // Verify count increased
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
@@ -772,7 +771,7 @@ mod tests {
             "../../../fixtures/test_railway_company.sql"
         )
     )]
-    async fn it_should_not_change_a_model_that_is_already_stored(pool: SqlitePool) -> Result<()> {
+    async fn it_should_fill_in_only_what_a_stored_model_is_missing(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool.clone());
         let args = |scale: &str, epoch: &str, category: &str, power_method: &str| {
             serde_json::from_value::<AddRailwayModelToWishListArgs>(serde_json::json!({
@@ -793,18 +792,22 @@ mod tests {
         let first = args("H0", "IV", "LOCOMOTIVES", "DC")?;
         let result = add_railway_model_to_wish_list_inner(&state, first).await?;
         assert!(!result.model_already_existed);
-        let second = args("N", "VI", "FREIGHT_CARS", "AC")?;
+        let mut second = args("N", "VI", "FREIGHT_CARS", "AC")?;
+        second.railway_model.delivery_date = Some("2019/05".to_string());
         let result = add_railway_model_to_wish_list_inner(&state, second).await?;
         assert!(result.model_already_existed);
+        assert_eq!(
+            result.filled_details,
+            vec![RailwayModelDetail::DeliveryDate]
+        );
 
-        let stored: (String, String, String, String) = sqlx::query_as(
-            "SELECT scale, epoch, category, power_method FROM railway_models
-             WHERE product_code = 'QA-1001'",
+        let stored: String = sqlx::query_scalar(
+            "SELECT json_array(scale, epoch, category, power_method, delivery_date)
+             FROM railway_models WHERE product_code = 'QA-1001'",
         )
         .fetch_one(&pool)
         .await?;
-        let expected = ("H0", "IV", "LOCOMOTIVES", "DC");
-        assert_eq!((&*stored.0, &*stored.1, &*stored.2, &*stored.3), expected);
+        assert_eq!(stored, r#"["H0","IV","LOCOMOTIVES","DC","2019/05"]"#);
         Ok(())
     }
 

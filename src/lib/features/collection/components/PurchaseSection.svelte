@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import * as m from '$lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ReceiptText from '@lucide/svelte/icons/receipt-text';
@@ -6,6 +7,7 @@
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
   import { FormCurrency, FormSelect } from '$lib/components/drawer';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { isDepositAboveTotal } from '$lib/schemas/collection-form';
   import type { SellerView } from '$lib/bindings';
   import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
 
@@ -174,7 +176,11 @@
               : m.add_model_purchase_date()}
             <span class="ml-1 opacity-50">{m.add_model_optional()}</span>
           </label>
-          <DatePickerInput id="purchase-date" bind:value={purchase.purchaseDate} />
+          <DatePickerInput
+            id="purchase-date"
+            bind:value={purchase.purchaseDate}
+            maxValue={today(getLocalTimeZone())}
+          />
         </div>
         <FormCurrency
           id="price-currency"
@@ -234,6 +240,11 @@
               label={m.add_model_deposit_amount()}
               inputClass={dark ? darkCurrencyInputClass : ''}
             />
+            {#if isDepositAboveTotal(purchase)}
+              <p id="deposit-amount-error" class="mt-1 text-xs text-destructive" role="alert">
+                {m.add_model_deposit_above_total()}
+              </p>
+            {/if}
           </div>
 
           <!-- Preorder Total Amount -->

@@ -4,6 +4,7 @@
   import { Button, Input } from '$lib/components';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as m from '$lib/paraglide/messages.js';
+  import { MAX_COUNT } from '$lib/schemas/common';
   import { sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
@@ -26,6 +27,10 @@
     // With none left the product would leave the inventory, which has its own action
     if (!Number.isInteger(units) || units < 1) {
       error = m.scenery_validation_quantity();
+      return;
+    }
+    if (units > MAX_COUNT) {
+      error = m.spare_parts_validation_count();
       return;
     }
     isSaving = true;

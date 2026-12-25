@@ -111,7 +111,7 @@ export const commands = {
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	addCollectionItem: (args: AddCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("add_collection_item", { args }, options),
-	/** Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default collection. */
+	/** Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default collection. */
 	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_collection", { args }, options),
 	/** Tauri command to update mutable fields of an existing collection item. */
 	updateCollectionItem: (args: UpdateCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_collection_item", { args }, options),
@@ -137,7 +137,7 @@ export const commands = {
 	getCollectionItemDetails: (railwayModelId: string, sellerId: string | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DetailedCollectionItemView_Serialize>("get_collection_item_details", { railwayModelId, sellerId, lang }, options),
 	getCollectionStats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionStats_Serialize>("get_collection_stats", undefined, options),
 	receivePreorder: (args: ReceivePreorderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("receive_preorder", { args }, options),
-	/** Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default wishlist. */
+	/** Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default wishlist. */
 	addRailwayModelToWishList: (args: AddRailwayModelToWishListArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_wish_list", { args }, options),
 	/**
 	 * Tauri command to retrieve the default collection.
@@ -983,8 +983,10 @@ export type AddMaintenanceArgs_Serialize = {
 
 /**  Result returned by `add_railway_model_to_collection` and `add_railway_model_to_wish_list`. */
 export type AddRailwayModelResult = {
-	/**  The catalog already had this model: it was added as stored, ignoring the submitted details. */
+	/**  The catalog already had this model: the submitted details only filled in what it was missing. */
 	modelAlreadyExisted: boolean,
+	/**  The details the stored model was missing, and that were filled in. */
+	filledDetails: RailwayModelDetail[],
 };
 
 /**  Arguments for creating a simplified railway model and adding it to the collection. */
@@ -1258,39 +1260,51 @@ export type AddTrackPurchaseArgs_Serialize = {
 	purchaseDate: string,
 };
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address = Address_Serialize | Address_Deserialize;
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address_Deserialize = {
 	/**  the street address */
-	street_address: string,
+	street_address?: string | null,
 	/**  the (optional) extended information for the address */
 	extended_address?: string | null,
 	/**  the city/town */
-	city: string,
+	city?: string | null,
 	/**  the region code; for example, the state or province. */
 	region?: string | null,
 	/**  the postal code (ZIP code) */
-	postal_code: string,
-	/**  the ISO country code (ISO 3166-1 alpha-3) */
-	country: string,
+	postal_code?: string | null,
+	/**  the ISO country code (ISO 3166-1 alpha-2) */
+	country?: string | null,
 };
 
-/**  It represents a physical street address */
+/**
+ *  It represents a physical street address.
+ *
+ *  Every part is optional, because often only some of them are known, for example the country.
+ */
 export type Address_Serialize = {
 	/**  the street address */
-	street_address: string,
+	street_address: string | null,
 	/**  the (optional) extended information for the address */
 	extended_address: string | null,
 	/**  the city/town */
-	city: string,
+	city: string | null,
 	/**  the region code; for example, the state or province. */
 	region: string | null,
 	/**  the postal code (ZIP code) */
-	postal_code: string,
-	/**  the ISO country code (ISO 3166-1 alpha-3) */
-	country: string,
+	postal_code: string | null,
+	/**  the ISO country code (ISO 3166-1 alpha-2) */
+	country: string | null,
 };
 
 /**  Arguments for analyze_import_package command */
@@ -5728,6 +5742,9 @@ export type RailwayCompany_Serialize = {
 	/**  The period of activity of the railway company (nullable). */
 	periodOfActivity: PeriodOfActivity_Serialize | null,
 };
+
+/**  A detail of a railway model that can be missing, and be filled in later. */
+export type RailwayModelDetail = "description" | "details" | "deliveryDate" | "availabilityStatus" | "rollingStocks";
 
 /**
  *  Strongly-typed railway model identifier.

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import * as Dialog from '$lib/components/ui/dialog';
   import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
   import { commands, type SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { todayIsoDate } from '$lib/utils/local-date';
 
   interface Props {
     open: boolean;
@@ -29,7 +31,7 @@
     onSold
   }: Props = $props();
 
-  let saleDate = $state<string | null>(new Date().toISOString().split('T')[0]);
+  let saleDate = $state<string | null>(todayIsoDate());
   let amountCents = $state<number | null>(null);
   let currency = $state('EUR');
   let buyerId = $state('');
@@ -60,7 +62,7 @@
   }
 
   function resetForm() {
-    saleDate = new Date().toISOString().split('T')[0];
+    saleDate = todayIsoDate();
     amountCents = null;
     currency = defaultCurrency;
     buyerId = '';
@@ -134,7 +136,11 @@
           <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {m.collection_item_sale_date()}
           </p>
-          <DatePickerInput bind:value={saleDate} placeholder="—" />
+          <DatePickerInput
+            bind:value={saleDate}
+            maxValue={today(getLocalTimeZone())}
+            placeholder="—"
+          />
           {#if dateError}
             <p class="text-xs text-destructive" role="alert">{dateError}</p>
           {/if}

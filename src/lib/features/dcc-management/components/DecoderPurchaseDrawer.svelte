@@ -238,6 +238,7 @@
       <DatePickerInput
         id="decoder-purchase-date"
         bind:value={form.values.purchaseDate}
+        maxValue={today(getLocalTimeZone())}
         disabled={isSubmitting}
       />
       {#if form.errors.purchaseDate}

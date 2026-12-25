@@ -6,8 +6,10 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { commands } from '$lib/bindings';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import type { Currency, SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
+  import { todayIsoDate } from '$lib/utils/local-date';
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
 
   interface Props {
@@ -33,7 +35,7 @@
   // ── Form state ───────────────────────────────────────────────────────────────
   let priceAmount = $state<number | null>(untrack(() => initialPriceAmount));
   let priceCurrency = $state<Currency>('EUR');
-  let purchaseDate = $state(new Date().toISOString().split('T')[0]);
+  let purchaseDate = $state(todayIsoDate());
   let selectedSellerId = $state('');
   let selectedPurchaseCondition = $state('');
   let selectedModelCondition = $state('');
@@ -46,7 +48,7 @@
   let loadingSellers = $state(false);
 
   // ── Computed today's date for max date validation ────────────────────────────
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIsoDate();
 
   // ── Load initial data ─────────────────────────────────────────────────────────
   onMount(async () => {
@@ -89,7 +91,7 @@
   // ── Reset form on close ───────────────────────────────────────────────────────
   function resetForm() {
     priceAmount = null;
-    purchaseDate = new Date().toISOString().split('T')[0];
+    purchaseDate = todayIsoDate();
     selectedSellerId = '';
     selectedPurchaseCondition = '';
     selectedModelCondition = '';
@@ -154,6 +156,8 @@
         throw result.error;
       }
 
+      // The model is now in the collection too, whose pages keep what they have loaded
+      void collectionState.forceRefresh();
       resetForm();
       onSuccess();
     } catch (e) {

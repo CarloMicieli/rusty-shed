@@ -3,7 +3,6 @@
     name: string;
     websiteUrl: string;
     countryCode: string;
-    notes: string;
   }
 
   interface Props {
@@ -31,8 +30,7 @@
       const entity = await onSubmit({
         name: `${initialValues.name ?? 'entity'} updated`,
         websiteUrl: initialValues.websiteUrl ?? '',
-        countryCode: initialValues.countryCode ?? 'IT',
-        notes: initialValues.notes ?? ''
+        countryCode: initialValues.countryCode ?? 'IT'
       });
       onSuccess(entity);
       return;

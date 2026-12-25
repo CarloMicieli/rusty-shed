@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
 // Mock $lib/bindings commands
@@ -279,5 +279,59 @@ describe('PurchaseSection', () => {
 
     // Should have form structure
     expect(container.children.length).toBeGreaterThan(0);
+  });
+
+  it('should tell next to the deposit that it is higher than the total', async () => {
+    const preorder = {
+      ...mockPurchase,
+      purchaseType: 'PREORDER' as const,
+      depositAmount: 40000,
+      preorderTotalAmount: 15000
+    };
+    const props = { sellers: [], expanded: true, onToggle: vi.fn(), dark: true };
+    const { rerender } = render(PurchaseSection, { props: { ...props, purchase: preorder } });
+
+    const message = screen.getByRole('alert');
+    expect(message).toHaveTextContent('add_model_deposit_above_total');
+    expect(message.parentElement).toContainElement(
+      screen.getByLabelText('add_model_deposit_amount', { selector: '#deposit-amount' })
+    );
+
+    await rerender({ ...props, purchase: { ...preorder, preorderTotalAmount: 40000 } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await rerender({ ...props, purchase: { ...preorder, preorderTotalAmount: null } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers future days for the delivery and not for the purchase', async () => {
+    const { container } = render(PurchaseSection, {
+      props: {
+        purchase: {
+          ...mockPurchase,
+          purchaseType: 'PREORDER',
+          purchaseDate: '2099-01-10',
+          expectedDate: '2099-01-10'
+        },
+        sellers: [],
+        expanded: true,
+        onToggle: vi.fn()
+      }
+    });
+    const isDisabled = async (picker: string) => {
+      await userEvent.click(container.querySelector(picker)!);
+      const day = await vi.waitFor(() => {
+        const found = document.querySelector('[data-bits-day][data-value="2099-01-15"]');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      const disabled = day.hasAttribute('data-disabled');
+      await userEvent.click(container.querySelector(picker)!);
+      await vi.waitFor(() => expect(document.querySelector('[data-bits-day]')).toBeNull());
+      return disabled;
+    };
+
+    expect(await isDisabled('#expected-date')).toBe(false);
+    expect(await isDisabled('#purchase-date')).toBe(true);
   });
 });

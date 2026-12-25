@@ -400,3 +400,20 @@ async fn it_should_remove_the_purchase_with_the_ownership(pool: SqlitePool) {
         }
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), None).await.unwrap();
+    buy(&state, &id, purchase(1_500)).await.unwrap();
+    let future = PublicationPurchase {
+        purchase_date: "2099-12-31".parse().unwrap(),
+        ..purchase(900)
+    };
+
+    let result = correct(&state, &id, Some(future)).await;
+
+    assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+    let found = find(&state, &id).await.purchase.expect("purchase");
+    assert_eq!(found.purchase_date, purchase(1_500).purchase_date);
+}

@@ -12,12 +12,14 @@ vi.mock('$lib/paraglide/messages.js', () => ({
     `A ${entity} with a very similar name already exists.`,
   quick_add_save_failed: () => 'Could not save. Please try again.',
   quick_add_name_required: () => 'Name is required.',
+  quick_add_name_symbols_only: () => 'The name needs a letter or digit.',
   quick_add_field_name: () => 'Name',
   quick_add_name_placeholder: () => 'Enter name',
   quick_add_field_website: () => 'Website',
   quick_add_website_placeholder: () => 'https://example.com',
   quick_add_field_country: () => 'Country',
   quick_add_country_placeholder: () => 'IT',
+  quick_add_country_unknown: () => 'Unknown country code.',
   quick_add_cancel: () => 'Cancel',
   quick_add_save: () => 'Save',
   settings_saving_button: () => 'Saving...'
@@ -249,5 +251,124 @@ describe('QuickAddEntityForm', () => {
     expect(shouldClose()).toBe(false);
     expect(onCancel).not.toHaveBeenCalled();
     expect(confirmSpy).toHaveBeenCalled();
+  });
+
+  describe('name without letters or digits', () => {
+    const refusal = {
+      ValidationError: {
+        fields: {
+          name: [{ code: 'error_name_without_letters_or_digits', message: null, params: {} }]
+        },
+        error_id: 'v-2'
+      }
+    };
+
+    it.each(['seller', 'buyer', 'manufacturer'] as const)(
+      'explains at the name field why a %s is refused',
+      async (target) => {
+        createSeller.mockRejectedValue(refusal);
+        createManufacturer.mockRejectedValue(refusal);
+        const user = userEvent.setup();
+        const onSuccess = vi.fn();
+        render(QuickAddEntityForm, {
+          props: { target, existingNames: [], onSuccess, onCancel: vi.fn() }
+        });
+
+        await user.type(screen.getByLabelText('Name'), '!!!');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        const message = 'The name needs a letter or digit.';
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        const input = screen.getByLabelText('Name');
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription(message);
+        expect(screen.queryByText('Could not save. Please try again.')).not.toBeInTheDocument();
+        expect(onSuccess).not.toHaveBeenCalled();
+
+        createSeller.mockResolvedValue({ name: '鉄道模型' });
+        createManufacturer.mockResolvedValue({ name: '鉄道模型' });
+        await user.clear(input);
+        await user.type(input, '鉄道模型');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        expect(onSuccess).toHaveBeenCalledOnce();
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+      }
+    );
+
+    it('keeps the general message when the name is refused for another reason', async () => {
+      createSeller.mockRejectedValue({
+        ValidationError: {
+          fields: {
+            name: [{ code: 'invalid', message: 'length is greater than 200', params: {} }]
+          },
+          error_id: 'v-3'
+        }
+      });
+      const user = userEvent.setup();
+      render(QuickAddEntityForm, {
+        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+      });
+
+      await user.type(screen.getByLabelText('Name'), 'Model Shop');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
+    });
+  });
+
+  describe('country', () => {
+    const refusal = {
+      ValidationError: {
+        fields: {
+          countryCode: [
+            { code: 'unknown_country', message: 'unknown country code: ZZ', params: {} }
+          ]
+        },
+        error_id: 'v-1'
+      }
+    };
+
+    async function saveWithCountry(country: string, props: { onSubmit?: () => Promise<never> }) {
+      const user = userEvent.setup();
+      const onSuccess = vi.fn();
+      render(QuickAddEntityForm, {
+        props: { target: 'seller', existingNames: [], onSuccess, onCancel: vi.fn(), ...props }
+      });
+      await user.type(screen.getByLabelText('Name'), 'Model Shop');
+      await user.type(screen.getByLabelText('Country'), country);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      return onSuccess;
+    }
+
+    it('sends the country of a new seller', async () => {
+      createSeller.mockResolvedValue({ id: 'trn:seller:model-shop', name: 'Model Shop' });
+
+      const onSuccess = await saveWithCountry('it', {});
+
+      expect(createSeller).toHaveBeenCalledWith(expect.objectContaining({ countryCode: 'IT' }));
+      expect(onSuccess).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      { action: 'create', props: {} },
+      { action: 'update', props: { onSubmit: () => Promise.reject(refusal) } }
+    ])('explains that the country is unknown on $action', async ({ props }) => {
+      createSeller.mockRejectedValue(refusal);
+
+      const onSuccess = await saveWithCountry('ZZ', props);
+
+      expect(await screen.findByText('Unknown country code.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Country')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByText('Could not save. Please try again.')).not.toBeInTheDocument();
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it('refuses an incomplete country code without saving', async () => {
+      await saveWithCountry('I', {});
+
+      expect(await screen.findByText('Unknown country code.')).toBeInTheDocument();
+      expect(createSeller).not.toHaveBeenCalled();
+    });
   });
 });

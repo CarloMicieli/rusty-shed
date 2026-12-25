@@ -22,10 +22,13 @@ export const wishlistFormSchema = z.object({
   manufacturerId: nullableRequired(m.wishlist_modal_missing_manufacturer()),
   productCode: z.string().min(1, m.wishlist_modal_missing_product_code()),
   description: z.string().min(1, m.wishlist_modal_missing_description()),
-  category: categorySchema.nullable().default(null),
+  category: categorySchema
+    .nullable()
+    .default(null)
+    .refine((category) => category !== null, m.add_model_validation_category()),
   scale: z.union([scaleSchema, z.literal('')]).default(''),
   powerMethod: z.union([powerMethodSchema, z.literal('')]).default(''),
-  epoch: z.string().nullable().default(null),
+  epoch: nullableRequired(m.add_model_validation_epoch()),
   priority: wishlistPrioritySchema.default('NORMAL'),
   desiredPrice: z.number().positive(m.wishlist_modal_invalid_price()).nullable().default(null)
 });
