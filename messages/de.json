@@ -523,6 +523,7 @@
   "add_model_submit": "Zur Sammlung hinzufügen",
   "add_model_submitting": "Wird hinzugefügt...",
   "add_model_success": "Modell zur Sammlung hinzugefügt",
+  "add_model_already_exists": "{code} ist bereits im Katalog. Das vorhandene Modell wurde unverändert hinzugefügt: Die eingegebenen Modelldaten wurden nicht gespeichert.",
   "add_model_error": "Modell konnte nicht hinzugefügt werden",
   "add_model_validation_manufacturer": "Bitte wählen Sie einen Hersteller",
   "add_model_validation_product_code": "Artikelnummer ist erforderlich",

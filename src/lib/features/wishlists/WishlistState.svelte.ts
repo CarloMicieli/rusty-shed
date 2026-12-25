@@ -6,6 +6,7 @@ import type {
   WishlistItem,
   WishlistPreview,
   WishlistItemView,
+  AddRailwayModelResult,
   AddRailwayModelToWishListArgs
 } from '$lib/bindings';
 import { safeInvoke, getErrorMessage, isRetryableError } from '$lib/services';
@@ -499,7 +500,9 @@ export class WishlistState {
     const toastId = randomId();
     toastLoading(toastId);
 
-    const result = await safeInvoke('add_railway_model_to_wish_list', { args });
+    const result = await safeInvoke<AddRailwayModelResult>('add_railway_model_to_wish_list', {
+      args
+    });
 
     if (!result.ok) {
       console.error('Failed to add railway model to wishlist:', result.error);
@@ -515,7 +518,13 @@ export class WishlistState {
     // Refresh wishlist previews (counts may have changed)
     await this.fetchWishlists();
 
-    toastSuccess(toastId);
+    if (result.data.modelAlreadyExisted) {
+      toaster.info(m.add_model_already_exists({ code: args.railwayModel.productCode }), {
+        duration: 8000
+      });
+    } else {
+      toastSuccess(toastId);
+    }
     return true;
   }
 }

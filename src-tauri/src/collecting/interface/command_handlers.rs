@@ -1,6 +1,7 @@
 use crate::app_uow::AppUnitOfWork;
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
 use crate::catalog::domain::railway_model::Category;
+use crate::catalog::interface::AddRailwayModelResult;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
 use crate::collecting::application::{
     AddCollectionItem, GetCollection, ReceivePreorder, ReceivePreorderInput, RemoveCollectionItem,
@@ -412,7 +413,7 @@ pub async fn add_collection_item(
 pub async fn add_railway_model_to_collection_inner(
     state: &AppState,
     args: AddRailwayModelToCollectionArgs,
-) -> Result<(), CommandError> {
+) -> Result<AddRailwayModelResult, CommandError> {
     info!("add_railway_model_to_collection (collecting): {:?}", args);
 
     args.validate().map_err(CommandError::from)?;
@@ -430,7 +431,7 @@ pub async fn add_railway_model_to_collection_inner(
 
     let save_input: SaveRailwayModelInput = args.railway_model.try_into()?;
 
-    let railway_model_id = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
+    let railway_model = SaveRailwayModel::execute(&mut unit_of_work, save_input).await?;
 
     let seller_id = parse_optional_seller_id(args.seller_id.clone())?;
     let purchase_condition = parse_optional_purchase_condition(args.purchase_condition.clone())?;
@@ -438,7 +439,7 @@ pub async fn add_railway_model_to_collection_inner(
     let box_condition = parse_optional_box_condition(args.box_condition.clone())?;
 
     let add_input = DomainAddCollectionItemInput {
-        railway_model_id: railway_model_id.clone(), // Clone required: railway_model_id used in execute above and needed here
+        railway_model_id: railway_model.id,
         price,
         seller_id,
         added_date: args.added_date,
@@ -489,7 +490,9 @@ pub async fn add_railway_model_to_collection_inner(
 
     unit_of_work.commit().await?;
 
-    Ok(())
+    Ok(AddRailwayModelResult {
+        model_already_existed: railway_model.already_existed,
+    })
 }
 
 fn parse_collection_item_id(raw: String) -> Result<CollectionItemId, CommandError> {
@@ -569,13 +572,13 @@ fn parse_optional_box_condition(raw: Option<String>) -> Result<Option<BoxConditi
     }
 }
 
-/// Simplified flow: save (merge) the railway model and add it to the default collection.
+/// Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default collection.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn add_railway_model_to_collection(
     state: tauri::State<'_, AppState>,
     args: AddRailwayModelToCollectionArgs,
-) -> Result<(), CommandError> {
+) -> Result<AddRailwayModelResult, CommandError> {
     add_railway_model_to_collection_inner(&state, args).await
 }
 
@@ -647,7 +650,7 @@ mod tests {
     use crate::core::domain::{Language, LocalizedText};
     use crate::prototypes::domain::classification::RollingStockCategory;
     use chrono::NaiveDate;
-    use pretty_assertions::{assert_eq, assert_ne};
+    use pretty_assertions::assert_eq;
     use sqlx::{Row, SqlitePool};
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -1008,9 +1011,10 @@ mod tests {
     async fn it_should_save_the_catalogue_details_of_an_added_model(pool: SqlitePool) {
         let state = app_state(pool.clone());
 
-        add_railway_model_to_collection_inner(&state, catalogue_model_args("CAT-1"))
+        let result = add_railway_model_to_collection_inner(&state, catalogue_model_args("CAT-1"))
             .await
             .expect("model should be added");
+        assert!(!result.model_already_existed);
 
         let model: (String, String, String) = sqlx::query_as(
             "SELECT m.delivery_date, m.availability_status, t.details
@@ -1079,37 +1083,61 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn it_should_only_fill_the_gaps_of_an_existing_model(pool: SqlitePool) {
-        let state = app_state(pool.clone());
-
-        // The fixture has this model as available, with no delivery date and details
-        add_railway_model_to_collection_inner(&state, catalogue_model_args("60100"))
+    async fn it_should_add_an_existing_model_without_changing_it(pool: SqlitePool) {
+        async fn stored_model(pool: &SqlitePool) -> (Vec<String>, Vec<String>, i64) {
+            const ID: &str = "trn:railway-model:acme:60100";
+            let model = sqlx::query_scalar(
+                "SELECT json_array(scale, epoch, category, power_method, delivery_date,
+                                   availability_status, total_length_mm, updated_at, version)
+                 FROM railway_models WHERE id = ?1",
+            )
+            .bind(ID)
+            .fetch_all(pool)
             .await
-            .expect("model should be merged");
+            .expect("model should be queryable");
+            let texts = sqlx::query_scalar(
+                "SELECT json_array(language_code, description, details)
+                 FROM railway_model_translations WHERE railway_model_id = ?1
+                 ORDER BY language_code",
+            )
+            .bind(ID)
+            .fetch_all(pool)
+            .await
+            .expect("texts should be queryable");
+            let rolling_stocks = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM rolling_stocks WHERE railway_model_id = ?1",
+            )
+            .bind(ID)
+            .fetch_one(pool)
+            .await
+            .expect("rolling stocks should be queryable");
+            (model, texts, rolling_stocks)
+        }
+        async fn copies(pool: &SqlitePool) -> i64 {
+            sqlx::query_scalar(
+                "SELECT COUNT(*) FROM collection_items
+                 WHERE railway_model_id = 'trn:railway-model:acme:60100'",
+            )
+            .fetch_one(pool)
+            .await
+            .expect("items should be queryable")
+        }
 
-        let model: (String, String, String, String) = sqlx::query_as(
-            "SELECT m.delivery_date, m.availability_status, t.details, t.description
-             FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
-             WHERE m.product_code = '60100' AND t.language_code = 'en'",
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("model should be queryable");
-        assert_eq!(model.0, "2019/05");
-        assert_eq!(model.1, "AVAILABLE");
-        assert_eq!(model.2, "Limited edition");
-        assert_ne!(model.3, "Model from the catalogue");
+        let state = app_state(pool.clone());
+        let model = stored_model(&pool).await;
+        let owned = copies(&pool).await;
+        let mut args = catalogue_model_args("60100");
+        args.railway_model.scale = "N".to_string();
+        args.railway_model.epoch = "VI".to_string();
+        args.railway_model.power_method = "AC".to_string();
 
-        // A language it was not described in is a gap as well
-        let italian: String = sqlx::query_scalar(
-            "SELECT t.description
-             FROM railway_models m JOIN railway_model_translations t ON t.railway_model_id = m.id
-             WHERE m.product_code = '60100' AND t.language_code = 'it'",
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("Italian text should be queryable");
-        assert_eq!(italian, "Modello del catalogo");
+        let result = add_railway_model_to_collection_inner(&state, args)
+            .await
+            .expect("model should be added");
+
+        assert!(result.model_already_existed);
+        assert_eq!(stored_model(&pool).await, model);
+        assert_eq!(copies(&pool).await, owned + 1);
     }
 
     #[sqlx::test(

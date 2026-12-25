@@ -10,6 +10,7 @@ vi.mock('$lib/toaster', () => ({
   toaster: {
     loading: vi.fn(),
     success: vi.fn(),
+    info: vi.fn(),
     error: vi.fn()
   }
 }));
@@ -20,6 +21,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_error: () => 'Error occurred',
   collection_toast_retry: () => 'Retry',
   add_model_success: () => 'Model added',
+  add_model_already_exists: ({ code }: { code: string }) => `${code} already exists`,
   collection_item_receive_action: () => 'Item received'
 }));
 
@@ -468,7 +470,7 @@ describe('CollectionState', () => {
   describe('addRailwayModel', () => {
     it('returns true and refreshes collection on success', async () => {
       const collection = makeCollection([]);
-      mockInvoke.mockResolvedValueOnce(null); // add_railway_model_to_collection
+      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: false }); // add_railway_model_to_collection
       mockInvoke.mockResolvedValueOnce(collection); // get_collection
 
       const state = createCollectionState();
@@ -502,6 +504,46 @@ describe('CollectionState', () => {
 
       expect(result).toBe(true);
       expect(mockToaster.success).toHaveBeenCalledWith('Model added', { duration: 3000 });
+      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
+    });
+
+    it('tells the user when the model was already in the catalogue', async () => {
+      const collection = makeCollection([]);
+      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: true }); // add_railway_model_to_collection
+      mockInvoke.mockResolvedValueOnce(collection); // get_collection
+
+      const state = createCollectionState();
+      const result = await state.addRailwayModel({
+        railwayModel: {
+          manufacturerId: 'mfr-1',
+          productCode: 'PC-001',
+          description: { en: 'Test model' },
+          category: 'LOCOMOTIVE',
+          scale: 'H0',
+          epoch: 'IV',
+          powerMethod: 'DC',
+          rollingStocks: []
+        },
+        priceAmount: Number(0),
+        priceCurrency: 'EUR',
+        sellerId: null,
+        addedDate: '2026-01-01',
+        purchaseDate: '2026-01-01',
+        purchaseCondition: null,
+        modelCondition: null,
+        boxCondition: null,
+        notes: null,
+        purchaseType: 'STANDARD',
+        depositAmount: null,
+        depositCurrency: null,
+        preorderTotalAmount: null,
+        preorderTotalCurrency: null,
+        expectedDate: null
+      });
+
+      expect(result).toBe(true);
+      expect(mockToaster.info).toHaveBeenCalledWith('PC-001 already exists', { duration: 8000 });
+      expect(mockToaster.success).not.toHaveBeenCalled();
       expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
 

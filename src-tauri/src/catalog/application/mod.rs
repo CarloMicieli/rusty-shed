@@ -45,7 +45,7 @@ pub use get_railway_model_by_id::GetRailwayModelViewById;
 pub use get_railway_model_translations::GetRailwayModelTranslations;
 pub use lookup_catalogue_model::{CatalogueMatch, LookupCatalogueModel, LookupCatalogueModelInput};
 pub use merge_manufacturers::MergeManufacturers;
-pub use save_railway_model::{SaveRailwayModel, SaveRailwayModelInput};
+pub use save_railway_model::{SaveRailwayModel, SaveRailwayModelInput, SavedRailwayModel};
 pub use search_railway_models::{SearchRailwayModels, SearchRailwayModelsInput};
 pub use set_rolling_stock_coupler::{SetRollingStockCoupler, SetRollingStockCouplerInput};
 pub use update_manufacturer::{UpdateManufacturer, UpdateManufacturerInput};

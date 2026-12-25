@@ -111,8 +111,8 @@ export const commands = {
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	addCollectionItem: (args: AddCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("add_collection_item", { args }, options),
-	/** Simplified flow: save (merge) the railway model and add it to the default collection. */
-	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_model_to_collection", { args }, options),
+	/** Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default collection. */
+	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_collection", { args }, options),
 	/** Tauri command to update mutable fields of an existing collection item. */
 	updateCollectionItem: (args: UpdateCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_collection_item", { args }, options),
 	/**
@@ -137,8 +137,8 @@ export const commands = {
 	getCollectionItemDetails: (railwayModelId: string, sellerId: string | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DetailedCollectionItemView_Serialize>("get_collection_item_details", { railwayModelId, sellerId, lang }, options),
 	getCollectionStats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionStats_Serialize>("get_collection_stats", undefined, options),
 	receivePreorder: (args: ReceivePreorderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("receive_preorder", { args }, options),
-	/** Simplified flow: save (merge) the railway model and add it to the default wishlist. */
-	addRailwayModelToWishList: (args: AddRailwayModelToWishListArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_model_to_wish_list", { args }, options),
+	/** Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default wishlist. */
+	addRailwayModelToWishList: (args: AddRailwayModelToWishListArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_wish_list", { args }, options),
 	/**
 	 * Tauri command to retrieve the default collection.
 	 *
@@ -979,6 +979,12 @@ export type AddMaintenanceArgs_Serialize = {
 	notes: string | null,
 	/**  Optional scheduled date for the next maintenance event. */
 	nextMaintenanceDate: string | null,
+};
+
+/**  Result returned by `add_railway_model_to_collection` and `add_railway_model_to_wish_list`. */
+export type AddRailwayModelResult = {
+	/**  The catalog already had this model: it was added as stored, ignoring the submitted details. */
+	modelAlreadyExisted: boolean,
 };
 
 /**  Arguments for creating a simplified railway model and adding it to the collection. */
