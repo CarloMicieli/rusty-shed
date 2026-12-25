@@ -174,7 +174,7 @@ describe('SearchBar', () => {
 
     mockCollectionState.items = [
       {
-        id: 'col-55',
+        id: 'trn:collection-item:55555555-5555-5555-5555-555555555555',
         collectionId: 'collection-1',
         railwayModel: {
           railwayModelId: modelId,
@@ -219,7 +219,7 @@ describe('SearchBar', () => {
     const resultButton = await screen.findByRole('button', { name: /br 88/i });
     await fireEvent.click(resultButton);
 
-    expect(assignSpy).toHaveBeenCalledWith('/collection/col-55');
+    expect(assignSpy).toHaveBeenCalledWith('/collection/55555555-5555-5555-5555-555555555555');
     expect(input).toHaveValue('');
 
     assignSpy.mockRestore();

@@ -23,6 +23,15 @@ describe('Collection', () => {
     await browser.refresh();
   });
 
+  it('opens a model from the dropdown of the search bar', async () => {
+    await $('header input[type="text"]').setValue('Collected locomotive');
+    await press($('//header//button[contains(., "Collected locomotive")]'));
+    await expect($('main h1')).toHaveProperty(
+      'textContent',
+      expect.stringContaining('Collected locomotive')
+    );
+  });
+
   it('finds a model and opens its page', async () => {
     await goTo('/collection');
     await $('main input[type="search"]').setValue('E2E-COLL');

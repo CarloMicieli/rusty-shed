@@ -83,7 +83,8 @@
       (item) => item.railwayModel.railwayModelId === railwayModelId
     );
     if (collectionItem) {
-      window.location.assign(`/collection/${collectionItem.id}`);
+      // The page adds the prefix of the id itself
+      window.location.assign(`/collection/${collectionItem.id.split(':').pop()}`);
     } else {
       window.location.assign('/collection');
     }
