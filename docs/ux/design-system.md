@@ -285,6 +285,7 @@ The theme layer is defined per theme block (`[data-theme='steampunk-dark']` and 
 - Primary text (#eae8e5) on background (#1a1a1b): **16.1:1** ✓ (AAA)
 - Copper primary (#cd7f32) on dark (#242425): **4.8:1** ✓ (AA)
 - Focus ring (copper on dark): **4.8:1** ✓ (AA)
+- Error text (`--destructive`, #f47171) on background, cards and muted surfaces: **5.5:1 to 7.1:1** ✓ (AA)
 
 **Light Theme Ratios:**
 

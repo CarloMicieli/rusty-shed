@@ -204,8 +204,9 @@
   --accent: hsl(240 5.9% 15%);
   --accent-foreground: hsl(0 0% 98%);
 
-  --destructive: hsl(0 62.8% 30.6%);
-  --destructive-foreground: hsl(0 0% 98%);
+  /* Mostly the colour of error texts, so it must be readable on every surface, also over its own tint */
+  --destructive: hsl(0 85% 70%);
+  --destructive-foreground: hsl(240 10% 3.9%);
 
   --border: hsl(240 5.9% 20%);
   --input: hsl(240 5.9% 20%);
