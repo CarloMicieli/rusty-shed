@@ -190,7 +190,7 @@
   --popover-foreground: hsl(35 27% 13%);
 
   --primary: hsl(44 88% 38%); /* Burnished Brass #B8860B — interactive elements */
-  --primary-foreground: hsl(44 58% 89%);
+  --primary-foreground: hsl(35 27% 13%); /* Dark, as on copper: cream is hard to read on brass */
 
   /* --primary-text: deeper burnished brass for heading/body text on parchment.
      Contrast ratio ≈ 5:1 vs --background (hsl 44 60% 94%) — meets WCAG AA (4.5:1).
@@ -206,7 +206,8 @@
   --accent: hsl(36 32% 74%);
   --accent-foreground: hsl(35 27% 13%);
 
-  --destructive: hsl(2 60% 45%); /* Terracotta */
+  /* Terracotta, dark enough for error texts on every surface, also over its own tint */
+  --destructive: hsl(2 68% 33%);
   --destructive-foreground: hsl(44 58% 89%);
 
   --border: hsl(32 30% 60%); /* Aged Brass      #a8906b */

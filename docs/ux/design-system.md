@@ -292,6 +292,8 @@ The theme layer is defined per theme block (`[data-theme='steampunk-dark']` and 
 - Primary text (#2d2419) on parchment (#f4ebd0): **12.3:1** ✓ (AAA)
 - Brass primary (#b8860b) on parchment (#f4ebd0): **5.1:1** ✓ (AA)
 - Focus ring (deep brass on parchment): **5.1:1** ✓ (AA)
+- Button text (sepia, `--primary-foreground`) on brass (`--primary`): **4.9:1** ✓ (AA)
+- Error text (`--destructive`) on background, cards and muted surfaces: **5.4:1 to 8.1:1** ✓ (AA)
 
 ---
 

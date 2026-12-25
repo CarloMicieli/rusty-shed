@@ -1,13 +1,7 @@
 <script lang="ts">
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
-  import {
-    monthNames,
-    overBudgetText,
-    share,
-    type BudgetMonth,
-    type BudgetYear
-  } from '../utils/budget-year';
+  import { monthNames, share, type BudgetMonth, type BudgetYear } from '../utils/budget-year';
   import SpendingSources from './SpendingSources.svelte';
 
   interface Props {
@@ -127,7 +121,7 @@
               class={[
                 cellClass,
                 'text-right font-semibold whitespace-nowrap tabular-nums',
-                month.budget.remaining < 0 && overBudgetText
+                month.budget.remaining < 0 && 'text-destructive'
               ]}
             >
               {format(month.budget.remaining)}
