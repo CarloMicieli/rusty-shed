@@ -34,5 +34,12 @@
 
 <!-- With models alone the amount spent already says it all -->
 {#if models !== spent}
-  <p class="text-xs font-normal text-muted-foreground tabular-nums">{sources.join(' · ')}</p>
+  <p class="text-xs font-normal text-muted-foreground tabular-nums">
+    {#each sources as source, index (source)}
+      <!-- A line breaks between two sources, and within one only when it does not fit -->
+      {index > 0 ? ' ' : ''}<span class="inline-block"
+        >{source}{index < sources.length - 1 ? ' ·' : ''}</span
+      >
+    {/each}
+  </p>
 {/if}
