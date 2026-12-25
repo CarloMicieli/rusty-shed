@@ -24,7 +24,6 @@
     /** The price field is the total paid rather than the price of one piece */
     priceIsTotal?: boolean;
     submitting?: boolean;
-    error?: string | null;
     onCreateProduct?: () => void;
   }
 
@@ -39,7 +38,6 @@
     purchaseDate = $bindable(today(getLocalTimeZone()).toString()),
     priceIsTotal = false,
     submitting = false,
-    error = null,
     onCreateProduct
   }: Props = $props();
 
@@ -180,12 +178,4 @@
     </label>
     <DatePickerInput id="purchase-date" bind:value={purchaseDate} disabled={submitting} />
   </div>
-
-  {#if error}
-    <div
-      class="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs font-bold tracking-wider text-destructive uppercase"
-    >
-      {m.track_purchase_field_system_error()}: {error}
-    </div>
-  {/if}
 </div>

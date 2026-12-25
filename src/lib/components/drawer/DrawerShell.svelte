@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components/ui/button';
   import { cn } from '$lib/utils';
@@ -21,6 +22,7 @@
     footer: Snippet<[{ requestClose: () => void }]>;
     stickyBand?: Snippet;
     dimmed?: boolean;
+    /** Why the last action failed, shown above the footer */
     error?: string | null;
     discardTitle?: string;
     discardDescription?: string;
@@ -192,15 +194,18 @@
       )}
     >
       {@render children()}
-
-      {#if error}
-        <div
-          class="mt-4 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-        >
-          {error}
-        </div>
-      {/if}
     </div>
+
+    <!-- Outside the scrollable body, so that it's visible wherever the form is scrolled to -->
+    {#if error}
+      <div
+        role="alert"
+        class="flex max-h-32 shrink-0 gap-2 overflow-y-auto border-t border-destructive bg-destructive/10 px-4 py-3 text-sm text-foreground"
+      >
+        <CircleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+        <p class="min-w-0 wrap-break-word">{error}</p>
+      </div>
+    {/if}
 
     <!-- Sticky footer -->
     <div class="border-t border-border pb-[env(safe-area-inset-bottom)]">

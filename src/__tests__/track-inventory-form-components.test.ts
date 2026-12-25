@@ -146,19 +146,6 @@ describe('PurchaseFormFields', () => {
 
     expect(screen.queryByText(/50.00 EUR/)).not.toBeInTheDocument();
   });
-
-  it('shows validation error text when provided', () => {
-    render(PurchaseFormFields, {
-      props: {
-        products: [],
-        sellers: [],
-        quantity: 1,
-        error: 'Price is required'
-      }
-    });
-
-    expect(screen.getByText(/Price is required/)).toBeInTheDocument();
-  });
 });
 
 describe('ProductFormFields', () => {

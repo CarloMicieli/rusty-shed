@@ -1025,6 +1025,7 @@ The drawer body should use a clear, modular structure to reduce cognitive load a
 - Keep the most important control in the first viewport if the user is entering or editing critical data.
 - Use sticky action bars for long forms, particularly on tablet and mobile.
 - Avoid stacking more than one destructive or secondary action in the same footer row.
+- Show why saving failed with the `error` prop of `DrawerShell`, which keeps it above the footer and announces it. Don't put it in the scrolling body.
 
 For mobile forms, the sheet should preserve the visual identity without reproducing a desktop panel. The same form fields, label scale, and typography remain consistent; only the shell and motion differ.
 

@@ -7,6 +7,7 @@ const captured = vi.hoisted(() => ({
   onUpdate: undefined as
     undefined | ((event: { form: { valid: boolean }; cancel: () => void }) => Promise<void>)
 }));
+const validation = vi.hoisted(() => ({ errors: {} as Record<string, string[]> }));
 const service = vi.hoisted(() => ({ addPurchase: vi.fn(), updatePurchase: vi.fn() }));
 
 vi.mock('sveltekit-superforms', async () => {
@@ -20,7 +21,7 @@ vi.mock('sveltekit-superforms', async () => {
       const form = writable(initial);
       return {
         form,
-        errors: writable({}),
+        errors: writable(validation.errors),
         tainted: writable(undefined),
         enhance: () => ({}),
         reset: ({ data }: { data: Record<string, unknown> }) => form.set(data),
@@ -48,6 +49,7 @@ import { makeTrackPurchase } from './fixtures';
 describe('AddTracksPurchaseDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    validation.errors = {};
   });
 
   it('updates the edited purchase with its total price unchanged', async () => {
@@ -97,5 +99,26 @@ describe('AddTracksPurchaseDrawer', () => {
 
     expect(service.addPurchase).not.toHaveBeenCalled();
     expect(service.updatePurchase).not.toHaveBeenCalled();
+  });
+
+  it('shows why saving failed outside the scrolling form', async () => {
+    service.addPurchase.mockRejectedValue(new Error('refused'));
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+
+    const event = { form: { valid: true }, cancel: () => {} };
+    await captured.onUpdate?.(event);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('refused');
+    expect(alert.closest('form')).toBeNull();
+  });
+
+  it('shows the first validation error outside the scrolling form', async () => {
+    validation.errors = { priceAmount: ['Price is required'] };
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Price is required');
+    expect(alert.closest('form')).toBeNull();
   });
 });
