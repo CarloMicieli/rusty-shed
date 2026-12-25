@@ -22,6 +22,13 @@
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
   const pathname = $derived(($page.url.pathname as string) || '');
 
+  /** The list is longer than the default window: brings the item of the open page into view */
+  function reveal(link: HTMLElement) {
+    // Collapsing moves the items, so it runs again then
+    void collapsed;
+    link.scrollIntoView({ block: 'nearest' });
+  }
+
   function navLinkClass(active: boolean): string {
     return active
       ? 'bg-sidebar-primary/10 text-sidebar-primary'
@@ -72,7 +79,8 @@
               {/if}
               <a
                 href={resolve(item.href as '/dashboard')}
-                class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
+                {@attach isActive(item, pathname) && reveal}
+                class="flex min-h-10 w-full scroll-my-4 items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
                   ? 'justify-center px-2'
                   : 'justify-start gap-3 px-4'} {navLinkClass(isActive(item, pathname))}"
                 aria-current={isActive(item, pathname) ? 'page' : undefined}

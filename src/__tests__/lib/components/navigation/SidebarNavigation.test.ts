@@ -200,4 +200,15 @@ describe('SidebarNavigation', () => {
     expect(screen.queryByText('Workshop')).not.toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Workshop' })).toBeInTheDocument();
   });
+
+  it('scrolls to the item of the open page, also after collapsing', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const { rerender } = render(SidebarNavigation, { props: { collapsed: false } });
+    const home = screen.getByRole('link', { name: 'Home' });
+    expect(scroll.mock.contexts).toEqual([home]);
+
+    await rerender({ collapsed: true });
+    expect(scroll.mock.contexts).toEqual([home, home]);
+    scroll.mockRestore();
+  });
 });

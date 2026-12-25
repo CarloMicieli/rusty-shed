@@ -45,7 +45,8 @@ const sharedSpecs = [
   'train-formations',
   'accessories',
   'dcc',
-  'library'
+  'library',
+  'navigation'
 ];
 
 const specs = process.platform === 'linux' ? [...isolatedSpecs, ...sharedSpecs] : isolatedSpecs;
