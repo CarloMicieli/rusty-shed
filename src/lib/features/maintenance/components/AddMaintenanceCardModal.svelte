@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import X from '@lucide/svelte/icons/x';
   import Wrench from '@lucide/svelte/icons/wrench';
   import * as m from '$lib/paraglide/messages.js';
@@ -18,6 +19,7 @@
   const maintenanceState = getMaintenanceState();
 
   let selectedRollingStockId = $state<string | null>(null);
+  let hasNoVehicles = $state(false);
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
 
@@ -106,7 +108,10 @@
       class="space-y-6 p-6"
     >
       <div class="space-y-4">
-        <RollingStockSelector bind:selectedId={selectedRollingStockId} />
+        <RollingStockSelector
+          bind:selectedId={selectedRollingStockId}
+          bind:isEmpty={hasNoVehicles}
+        />
 
         {#if error}
           <div
@@ -116,7 +121,7 @@
           </div>
         {/if}
 
-        {#if !isFormValid && selectedRollingStockId === null}
+        {#if !isFormValid && !hasNoVehicles}
           <p class="text-xs font-medium text-muted-foreground">
             {m.maintenance_create_card_validation()}
           </p>
@@ -132,21 +137,27 @@
         >
           {m.maintenance_create_card_cancel()}
         </Button>
-        <Button
-          type="submit"
-          variant="rusty"
-          disabled={!isFormValid || isSubmitting}
-          class="min-w-[120px]"
-        >
-          {#if isSubmitting}
-            <span
-              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-            ></span>
-            {m.app_loading()}
-          {:else}
-            {m.maintenance_create_card_submit()}
-          {/if}
-        </Button>
+        {#if hasNoVehicles}
+          <Button variant="rusty" href={resolve('/collection')}>
+            {m.maintenance_create_card_open_collection()}
+          </Button>
+        {:else}
+          <Button
+            type="submit"
+            variant="rusty"
+            disabled={!isFormValid || isSubmitting}
+            class="min-w-[120px]"
+          >
+            {#if isSubmitting}
+              <span
+                class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+              ></span>
+              {m.app_loading()}
+            {:else}
+              {m.maintenance_create_card_submit()}
+            {/if}
+          </Button>
+        {/if}
       </div>
     </form>
   </Dialog.Content>
