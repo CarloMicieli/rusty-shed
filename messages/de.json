@@ -1070,6 +1070,8 @@
   "collection_item_sell_dialog_submit": "Verkauf bestätigen",
   "collection_item_sell_dialog_cancel": "Abbrechen",
   "collection_item_sell_error_date_required": "Verkaufsdatum ist erforderlich",
+  "collection_item_sell_error_before_purchase": "Das Verkaufsdatum darf nicht vor dem Kaufdatum ({date}) liegen",
+  "collection_item_purchase_after_sale": "Das Kaufdatum darf nicht nach dem Verkaufsdatum ({date}) liegen",
   "collection_item_sell_error_amount_required": "Verkaufspreis ist erforderlich",
   "collection_item_sell_error_generic": "Verkauf konnte nicht erfasst werden. Bitte versuchen Sie es erneut.",
   "collection_item_not_recorded": "Nicht erfasst",

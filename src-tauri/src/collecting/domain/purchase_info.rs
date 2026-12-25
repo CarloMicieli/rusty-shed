@@ -1,6 +1,8 @@
 use crate::collecting::domain::PurchaseInfoId;
 use crate::core::domain::MonetaryAmount;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmountError;
+use crate::core::domain::validation::ValidationContext;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -158,6 +160,46 @@ impl PreOrderInfo {
     }
 }
 
+/// When an item was bought and, once it is gone, sold.
+///
+/// Sales stored before the order was checked may break it, so reading the dates
+/// never fails: only a change to one of them is checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurchaseDates {
+    /// Date when the item was purchased.
+    pub purchase_date: NaiveDate,
+    /// Date when the item was sold, if it was.
+    pub sale_date: Option<NaiveDate>,
+}
+
+impl PurchaseDates {
+    /// Checks that the item can be sold on `sale_date`, the day of the purchase included.
+    pub fn check_sale_date(&self, sale_date: NaiveDate) -> Result<(), DomainError> {
+        let mut context = ValidationContext::default();
+        if sale_date < self.purchase_date {
+            context.push_error(
+                "sale_date",
+                "before_purchase_date",
+                "The sale date can't be before the purchase date",
+            );
+        }
+        context.finish()
+    }
+
+    /// Checks that the item can have been bought on `purchase_date`, given when it was sold.
+    pub fn check_purchase_date(&self, purchase_date: NaiveDate) -> Result<(), DomainError> {
+        let mut context = ValidationContext::default();
+        if self.sale_date.is_some_and(|sold| purchase_date > sold) {
+            context.push_error(
+                "purchase_date",
+                "after_sale_date",
+                "The purchase date can't be after the sale date",
+            );
+        }
+        context.finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,6 +221,55 @@ mod tests {
         let pi = PurchaseInfo::Purchased(p.clone());
         assert_eq!(pi.id(), "p1");
         assert_eq!(pi.seller(), Some("trn:seller:shop-1"));
+    }
+
+    fn day(day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, day).unwrap()
+    }
+
+    #[test]
+    fn it_should_refuse_a_sale_before_the_purchase() {
+        let dates = PurchaseDates {
+            purchase_date: day(24),
+            sale_date: None,
+        };
+
+        let result = dates.check_sale_date(day(23));
+
+        assert!(
+            matches!(&result, Err(DomainError::ValidationError { fields, .. })
+                if fields["sale_date"][0].code == "before_purchase_date"),
+            "got: {result:?}"
+        );
+        assert!(dates.check_sale_date(day(24)).is_ok());
+        assert!(dates.check_sale_date(day(25)).is_ok());
+    }
+
+    #[test]
+    fn it_should_refuse_a_purchase_after_the_sale() {
+        let dates = PurchaseDates {
+            purchase_date: day(1),
+            sale_date: Some(day(10)),
+        };
+
+        let result = dates.check_purchase_date(day(11));
+
+        assert!(
+            matches!(&result, Err(DomainError::ValidationError { fields, .. })
+                if fields["purchase_date"][0].code == "after_sale_date"),
+            "got: {result:?}"
+        );
+        assert!(dates.check_purchase_date(day(10)).is_ok());
+    }
+
+    #[test]
+    fn it_should_accept_any_purchase_date_for_an_unsold_item() {
+        let dates = PurchaseDates {
+            purchase_date: day(1),
+            sale_date: None,
+        };
+
+        assert!(dates.check_purchase_date(day(31)).is_ok());
     }
 
     #[test]

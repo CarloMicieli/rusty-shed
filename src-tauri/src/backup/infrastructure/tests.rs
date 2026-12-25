@@ -2585,6 +2585,33 @@ mod roundtrip {
         assert_eq!(count(&pool, "purchase_infos").await, 1);
     }
 
+    /// Sales recorded before the order of the dates was checked are still restored.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_a_sale_dated_before_the_purchase(pool: sqlx::SqlitePool) {
+        let mut sold = item("sold", "a");
+        sold["removedDate"] = "2025-11-10".into();
+        sold["purchase"]["type"] = "sold".into();
+        sold["purchase"]["saleDate"] = "2025-11-10".into();
+        sold["purchase"]["salePrice"] = serde_json::json!({ "amount": 5500, "currency": "EUR" });
+
+        let result = import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [model("a", "1", "LOCOMOTIVES", &[])],
+                "collectionItems": [sold]
+            })),
+        )
+        .await;
+
+        assert_eq!(reasons(&result), []);
+        let dates: (String, String) =
+            sqlx::query_as("SELECT purchase_date, sale_date FROM purchase_infos")
+                .fetch_one(&pool)
+                .await
+                .expect("the sale should be restored");
+        assert_eq!(dates, ("2026-01-10".to_string(), "2025-11-10".to_string()));
+    }
+
     /// A model repeated in the archive is imported once, with every copy of it.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_merge_repeated_models_and_keep_every_copy(pool: sqlx::SqlitePool) {

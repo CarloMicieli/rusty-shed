@@ -5,6 +5,9 @@ const mockCommands = vi.hoisted(() => ({
   getSellers: vi.fn(),
   updateCollectionItem: vi.fn()
 }));
+const datePicker = vi.hoisted(() => ({
+  props: null as { value: string | null; onSelect: (iso: string | null) => void } | null
+}));
 const mockCollectionState = vi.hoisted(() => ({
   receivePreorder: vi.fn()
 }));
@@ -37,7 +40,9 @@ vi.mock('$lib/components/InPlaceSelectEdit.svelte', () => ({
   default: function InPlaceSelectEditStub() {}
 }));
 vi.mock('$lib/components/DatePickerInput.svelte', () => ({
-  default: function DatePickerInputStub() {}
+  default: function DatePickerInputStub(_anchor: unknown, props: typeof datePicker.props) {
+    datePicker.props = props;
+  }
 }));
 vi.mock('$lib/components/CurrencyInput.svelte', () => ({
   default: function CurrencyInputStub() {}
@@ -60,6 +65,7 @@ describe('CollectionItemDetails', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    datePicker.props = null;
     mockCommands.getSellers.mockResolvedValue([]);
     mockCommands.updateCollectionItem.mockResolvedValue(undefined);
     mockCollectionState.receivePreorder.mockResolvedValue(true);
@@ -246,5 +252,45 @@ describe('CollectionItemDetails', () => {
       update: { kind: 'price', data: { amount: 2500, currency: 'USD' } }
     });
     expect(currency).toBeInTheDocument();
+  });
+
+  describe('the purchase date of a sold item', () => {
+    const sold = (purchaseDate: string) => ({
+      removedDate: '2026-11-10',
+      purchaseInfo: {
+        kind: 'sold',
+        data: {
+          purchaseDate,
+          purchasePrice: null,
+          saleDate: '2026-11-10',
+          salePrice: { amount: 5500, currency: 'EUR' }
+        }
+      }
+    });
+
+    it.each(['2026-11-09', '2026-11-10'])('is only shown when it is %s', (purchaseDate) => {
+      renderItem(sold(purchaseDate));
+
+      expect(datePicker.props).toBeNull();
+      expect(screen.queryByText('collection_item_purchase_after_sale')).not.toBeInTheDocument();
+    });
+
+    it('can be corrected when it is after the sale, but not to another wrong day', async () => {
+      renderItem(sold('2026-12-24'));
+
+      expect(screen.getByText('collection_item_purchase_after_sale')).toBeInTheDocument();
+      expect(datePicker.props?.value).toBe('2026-12-24');
+
+      datePicker.props?.onSelect('2026-11-11');
+      expect(mockCommands.updateCollectionItem).not.toHaveBeenCalled();
+
+      datePicker.props?.onSelect('2026-11-10');
+      await waitFor(() =>
+        expect(mockCommands.updateCollectionItem).toHaveBeenCalledExactlyOnceWith({
+          collectionItemId: 'item-1',
+          update: { kind: 'purchaseDate', data: { purchase_date: '2026-11-10' } }
+        })
+      );
+    });
   });
 });

@@ -4,6 +4,7 @@ use crate::collecting::domain::CollectionId;
 use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::CollectionStats;
 use crate::collecting::domain::OwnedRollingStockId;
+use crate::collecting::domain::PurchaseDates;
 use crate::collecting::domain::UpdateCollectionItemInput;
 use crate::collecting::domain::collection_view::CollectionView;
 use crate::core::domain::Language;
@@ -45,6 +46,12 @@ pub trait CollectionRepository: Send + Sync {
     /// Implementations should persist only the targeted field and keep
     /// collection metadata coherent after the mutation.
     async fn update_item(&mut self, input: &UpdateCollectionItemInput) -> Result<(), DomainError>;
+
+    /// Returns when an item was bought and sold, or `None` when it has no purchase.
+    async fn find_purchase_dates(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+    ) -> Result<Option<PurchaseDates>, DomainError>;
 
     /// Marks a collection item as sold and persists its sale financial data.
     async fn sell_item(

@@ -1,4 +1,6 @@
-use crate::collecting::domain::{CollectionUowExt, UpdateCollectionItemInput};
+use crate::collecting::domain::{
+    CollectionItemUpdate, CollectionUowExt, UpdateCollectionItemInput,
+};
 use crate::core::domain::domain_error::DomainError;
 
 /// Use case to update mutable fields on a collection item.
@@ -6,6 +8,8 @@ pub struct UpdateCollectionItem;
 
 impl UpdateCollectionItem {
     /// Execute a single-field update for an existing collection item.
+    ///
+    /// The purchase date of a sold item can't be moved after its sale.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
@@ -15,6 +19,12 @@ impl UpdateCollectionItem {
         U: CollectionUowExt + Send,
     {
         let mut repo = unit_of_work.collections_repository();
+        if let CollectionItemUpdate::PurchaseDate(Some(purchase_date)) = &input.update {
+            let dates = repo.find_purchase_dates(&input.collection_item_id).await?;
+            if let Some(dates) = dates {
+                dates.check_purchase_date(*purchase_date)?;
+            }
+        }
         repo.update_item(&input).await
     }
 }

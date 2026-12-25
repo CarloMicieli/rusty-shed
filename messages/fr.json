@@ -1070,6 +1070,8 @@
   "collection_item_sell_dialog_submit": "Confirmer la vente",
   "collection_item_sell_dialog_cancel": "Annuler",
   "collection_item_sell_error_date_required": "La date de vente est obligatoire",
+  "collection_item_sell_error_before_purchase": "La date de vente ne peut pas précéder la date d'achat ({date})",
+  "collection_item_purchase_after_sale": "La date d'achat ne peut pas être postérieure à la date de vente ({date})",
   "collection_item_sell_error_amount_required": "Le prix de vente est obligatoire",
   "collection_item_sell_error_generic": "Impossible d'enregistrer la vente. Veuillez réessayer.",
   "collection_item_not_recorded": "Non renseigné",

@@ -1420,7 +1420,7 @@ mod tests {
         let state = app_state(pool);
         let args = SellCollectionItemArgs {
             item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730".to_string(),
-            sale_date: "2025-06-01".to_string(),
+            sale_date: "2025-12-26".to_string(),
             amount: 5000,
             currency: "EUR".to_string(),
             buyer_id: None,
@@ -1431,6 +1431,96 @@ mod tests {
             !matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected non-validation result, got: {:?}",
             result
+        );
+    }
+
+    const ITEM_ID: &str = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
+
+    async fn stored_dates(pool: &SqlitePool) -> (String, Option<String>) {
+        sqlx::query_as(
+            "SELECT purchase_date, sale_date FROM purchase_infos WHERE collection_item_id = ?1",
+        )
+        .bind(ITEM_ID)
+        .fetch_one(pool)
+        .await
+        .expect("purchase_infos should be queryable")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_refuse_a_sale_before_the_purchase(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let args = SellCollectionItemArgs {
+            item_id: ITEM_ID.to_string(),
+            sale_date: "2025-12-25".to_string(),
+            amount: 5500,
+            currency: "EUR".to_string(),
+            buyer_id: None,
+        };
+
+        let result = sell_collection_item_inner(&state, args).await;
+
+        assert!(
+            matches!(&result, Err(CommandError::ValidationError { fields, .. })
+                if fields.contains_key("sale_date")),
+            "got: {result:?}"
+        );
+        assert_eq!(stored_dates(&pool).await, ("2025-12-26".to_string(), None));
+    }
+
+    /// A sale stored before the order was checked can still be read and corrected.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_correct_a_stored_sale_before_the_purchase(pool: SqlitePool) {
+        sqlx::query(
+            "UPDATE purchase_infos SET purchase_type = 'SOLD', sale_date = '2025-11-10', \
+             sale_price_amount = 5500, sale_price_currency = 'EUR' WHERE collection_item_id = ?1",
+        )
+        .bind(ITEM_ID)
+        .execute(&pool)
+        .await
+        .expect("store a sale before the purchase");
+        sqlx::query("UPDATE collection_items SET removed_date = '2025-11-10' WHERE id = ?1")
+            .bind(ITEM_ID)
+            .execute(&pool)
+            .await
+            .expect("remove the sold item");
+        let state = app_state(pool.clone());
+        let bought_on = |day| UpdateCollectionItemArgs {
+            collection_item_id: ITEM_ID.to_string(),
+            update: CollectionItemUpdateArgs::PurchaseDate {
+                purchase_date: NaiveDate::from_ymd_opt(2025, 11, day),
+            },
+        };
+
+        let view = state
+            .unit_of_work()
+            .await
+            .expect("unit of work")
+            .collections_repository()
+            .find_view(Language::English)
+            .await
+            .expect("the sale should be readable");
+        assert_eq!(view.items.len(), 1);
+
+        let refused = update_collection_item_inner(&state, bought_on(11)).await;
+        assert!(
+            matches!(&refused, Err(CommandError::ValidationError { fields, .. })
+                if fields.contains_key("purchase_date")),
+            "got: {refused:?}"
+        );
+        assert_eq!(stored_dates(&pool).await.0, "2025-12-26");
+
+        update_collection_item_inner(&state, bought_on(10))
+            .await
+            .expect("the day of the sale is accepted");
+        assert_eq!(
+            stored_dates(&pool).await,
+            ("2025-11-10".to_string(), Some("2025-11-10".to_string()))
         );
     }
 

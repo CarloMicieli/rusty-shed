@@ -1196,6 +1196,8 @@
   "collection_item_sell_dialog_submit": "Conferma vendita",
   "collection_item_sell_dialog_cancel": "Annulla",
   "collection_item_sell_error_date_required": "La data di vendita è obbligatoria",
+  "collection_item_sell_error_before_purchase": "La data di vendita non può essere precedente alla data di acquisto ({date})",
+  "collection_item_purchase_after_sale": "La data di acquisto non può essere successiva alla data di vendita ({date})",
   "collection_item_sell_error_amount_required": "Il prezzo di vendita è obbligatorio",
   "collection_item_sell_error_generic": "Impossibile registrare la vendita. Riprova.",
   "collection_item_purchase_condition": "Condizione acquisto",

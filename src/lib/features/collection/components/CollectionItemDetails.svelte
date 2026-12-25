@@ -74,6 +74,10 @@
     if (soldInfo?.purchaseDate) return soldInfo.purchaseDate;
     return null;
   });
+  /** Sales stored before the order of the dates was checked: the purchase date can be corrected */
+  const isSoldBeforePurchase = $derived(
+    soldInfo !== null && soldInfo.purchaseDate > soldInfo.saleDate
+  );
   const preorderRemainingBalance = $derived.by(() => {
     if (!preorderedInfo) return null;
     return Number(preorderedInfo.totalPrice.amount) - Number(preorderedInfo.deposit.amount);
@@ -110,6 +114,11 @@
 
   async function savePurchaseDate(purchaseDate: string | null): Promise<void> {
     dateError = null;
+    if (soldInfo && purchaseDate && purchaseDate > soldInfo.saleDate) {
+      // The message below the date tells why, and the picker goes back to the saved day
+      dateAttempt += 1;
+      return;
+    }
     try {
       await saveUpdate({ kind: 'purchaseDate', data: { purchase_date: purchaseDate } });
     } catch (e) {
@@ -327,7 +336,7 @@
       </div>
       <div class="min-w-0">
         <span class="text-xs text-muted-foreground">{m.collection_item_purchase_date()}</span>
-        {#if isSold}
+        {#if isSold && !isSoldBeforePurchase}
           <p class="flex min-h-8 items-center text-sm text-foreground">
             {acquisitionDate ? regionalManager.formatDate(acquisitionDate) : '—'}
           </p>
@@ -340,6 +349,13 @@
               class="h-8 w-full min-w-0 [&>span]:text-xs"
             />
           {/key}
+          {#if soldInfo && isSoldBeforePurchase}
+            <p class="mt-1 text-xs text-destructive">
+              {m.collection_item_purchase_after_sale({
+                date: regionalManager.formatDate(soldInfo.saleDate)
+              })}
+            </p>
+          {/if}
           {#if dateError}
             <p class="mt-1 text-xs text-destructive" role="alert">{dateError}</p>
           {/if}
@@ -442,6 +458,7 @@
   open={showSellDialog}
   itemId={item.id}
   defaultCurrency={preferredCurrency()}
+  purchaseDate={acquisitionDate}
   buyers={sellers}
   onClose={() => (showSellDialog = false)}
   onSold={onItemUpdated}
