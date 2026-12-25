@@ -1146,6 +1146,7 @@
   "rolling_stock_create_drawer_subtitle": "Fügen Sie dem Modell ein neues Fahrzeug hinzu",
   "rolling_stock_create_success": "Fahrzeug erfolgreich hinzugefügt",
   "rolling_stock_create_error": "Fahrzeug konnte nicht hinzugefügt werden",
+  "rolling_stock_create_coupler_error": "Das Fahrzeug wurde hinzugefügt, aber die Kupplung konnte nicht gespeichert werden",
   "rolling_stock_create_section_nomenclature": "Bezeichnung",
   "rolling_stock_create_section_identification": "Identifikation",
   "rolling_stock_create_section_prototype": "Vorbild",

@@ -1146,6 +1146,7 @@
   "rolling_stock_create_drawer_subtitle": "Ajoutez un nouveau véhicule au modèle",
   "rolling_stock_create_success": "Véhicule ajouté avec succès",
   "rolling_stock_create_error": "Impossible d'ajouter le véhicule",
+  "rolling_stock_create_coupler_error": "Le véhicule a été ajouté, mais son attelage n'a pas pu être enregistré",
   "rolling_stock_create_section_nomenclature": "Nomenclature",
   "rolling_stock_create_section_identification": "Identification",
   "rolling_stock_create_section_prototype": "Prototype",

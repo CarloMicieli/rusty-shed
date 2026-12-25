@@ -1046,6 +1046,7 @@
   "rolling_stock_create_drawer_subtitle": "Aggiungi un nuovo materiale rotabile al modello",
   "rolling_stock_create_success": "Materiale rotabile aggiunto con successo",
   "rolling_stock_create_error": "Impossibile aggiungere il materiale rotabile",
+  "rolling_stock_create_coupler_error": "Il materiale rotabile è stato aggiunto, ma non è stato possibile salvare il gancio",
   "rolling_stock_create_section_nomenclature": "Nomenclatura",
   "rolling_stock_create_section_identification": "Identificazione",
   "rolling_stock_create_section_prototype": "Prototipo",

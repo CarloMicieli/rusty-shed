@@ -61,9 +61,11 @@
       dataType: 'json',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       validators: zodClient(settingsSchema as any),
-      onUpdate: async ({ form: formData }) => {
+      onUpdate: async ({ form: formData, cancel }) => {
         if (formData.valid) {
           onsubmit(formData.data);
+          // The page starts over once saved; until then, or if it fails, keep what was entered
+          cancel();
         } else {
           console.error('[SettingsForm] form is invalid', formData.errors);
         }

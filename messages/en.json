@@ -1168,6 +1168,7 @@
   "rolling_stock_create_drawer_subtitle": "Add a new rolling stock to the model",
   "rolling_stock_create_success": "Rolling stock added successfully",
   "rolling_stock_create_error": "Failed to add rolling stock",
+  "rolling_stock_create_coupler_error": "The rolling stock was added, but its coupler could not be saved",
   "rolling_stock_create_section_nomenclature": "Nomenclature",
   "rolling_stock_create_section_identification": "Identification",
   "rolling_stock_create_section_prototype": "Prototype",
