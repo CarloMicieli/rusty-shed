@@ -158,6 +158,28 @@ impl PreOrderInfo {
         }
         Ok(())
     }
+
+    /// Checks that the deposit of a new pre-order is not higher than its total price.
+    ///
+    /// A total of zero is not known, and amounts in different currencies can't be
+    /// compared: both are accepted. Stored pre-orders are not checked, so that the
+    /// ones saved before this rule can still be loaded and imported.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DomainError::BusinessRule`] when the deposit is higher than the total.
+    pub fn validate_deposit(
+        deposit: &MonetaryAmount,
+        total_price: &MonetaryAmount,
+    ) -> Result<(), DomainError> {
+        let is_comparable = total_price.amount != 0 && deposit.currency == total_price.currency;
+        if is_comparable && deposit.amount > total_price.amount {
+            return Err(DomainError::business_rule(
+                "The deposit of a pre-order can't be higher than its total price",
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// When an item was bought and, once it is gone, sold.
@@ -209,6 +231,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use chrono::NaiveDate;
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     #[test]
     fn it_should_purchased_id_and_seller_accessor() {
@@ -304,5 +327,31 @@ mod tests {
         assert_eq!(pi.seller(), None);
         // validate currencies should fail due to mismatch
         assert!(preorder.validate_currencies_match().is_err());
+    }
+
+    #[rstest]
+    #[case::higher(400, Currency::EUR, 150, false)]
+    #[case::one_cent_higher(151, Currency::EUR, 150, false)]
+    #[case::equal(150, Currency::EUR, 150, true)]
+    #[case::lower(50, Currency::EUR, 150, true)]
+    #[case::no_deposit(0, Currency::EUR, 150, true)]
+    #[case::unknown_total(400, Currency::EUR, 0, true)]
+    #[case::other_currency(20_000, Currency::JPY, 150, true)]
+    fn it_should_refuse_only_a_deposit_higher_than_the_total(
+        #[case] deposit: i64,
+        #[case] deposit_currency: Currency,
+        #[case] total: i64,
+        #[case] is_valid: bool,
+    ) {
+        let result = PreOrderInfo::validate_deposit(
+            &MonetaryAmount::new(deposit, deposit_currency),
+            &MonetaryAmount::new(total, Currency::EUR),
+        );
+
+        match result {
+            Ok(()) => assert!(is_valid, "the deposit should be refused"),
+            Err(DomainError::BusinessRule { .. }) => assert!(!is_valid, "should be accepted"),
+            Err(other) => panic!("unexpected error: {other:?}"),
+        }
     }
 }

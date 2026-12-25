@@ -227,7 +227,8 @@
       depositCurrency: isPreorder
         ? (formState.purchase.depositCurrency ?? formState.purchase.priceCurrency)
         : null,
-      preorderTotalAmount: isPreorder ? (formState.purchase.preorderTotalAmount ?? null) : null,
+      // Zero means unknown: without it, the price that a pre-order hides would be the total
+      preorderTotalAmount: isPreorder ? (formState.purchase.preorderTotalAmount ?? 0) : null,
       preorderTotalCurrency: isPreorder
         ? (formState.purchase.preorderTotalCurrency ?? formState.purchase.priceCurrency)
         : null,

@@ -1422,6 +1422,7 @@
   "add_model_purchase_type_standard": "Standard Purchase",
   "add_model_purchase_type_preorder": "Preorder",
   "add_model_deposit_amount": "Deposit Amount",
+  "add_model_deposit_above_total": "The deposit can't be higher than the total price.",
   "add_model_preorder_total": "Total Preorder Price",
   "add_model_expected_date": "Expected Delivery Date",
   "add_model_remaining_balance": "Remaining Balance",

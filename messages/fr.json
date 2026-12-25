@@ -1400,6 +1400,7 @@
   "add_model_purchase_type_standard": "Achat standard",
   "add_model_purchase_type_preorder": "Précommande",
   "add_model_deposit_amount": "Montant de l'acompte",
+  "add_model_deposit_above_total": "L'acompte ne peut pas dépasser le prix total.",
   "add_model_preorder_total": "Prix total de la précommande",
   "add_model_expected_date": "Date de livraison prévue",
   "add_model_remaining_balance": "Solde restant",

@@ -1422,6 +1422,7 @@
   "add_model_purchase_type_standard": "Acquisto Standard",
   "add_model_purchase_type_preorder": "Preordine",
   "add_model_deposit_amount": "Importo Acconto",
+  "add_model_deposit_above_total": "L'acconto non può superare il prezzo totale.",
   "add_model_preorder_total": "Prezzo Totale Preordine",
   "add_model_expected_date": "Data di Consegna Prevista",
   "add_model_remaining_balance": "Saldo Residuo",

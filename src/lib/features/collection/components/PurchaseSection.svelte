@@ -6,6 +6,7 @@
   import DatePickerInput from '$lib/components/DatePickerInput.svelte';
   import { FormCurrency, FormSelect } from '$lib/components/drawer';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { isDepositAboveTotal } from '$lib/schemas/collection-form';
   import type { SellerView } from '$lib/bindings';
   import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
 
@@ -234,6 +235,11 @@
               label={m.add_model_deposit_amount()}
               inputClass={dark ? darkCurrencyInputClass : ''}
             />
+            {#if isDepositAboveTotal(purchase)}
+              <p id="deposit-amount-error" class="mt-1 text-xs text-destructive" role="alert">
+                {m.add_model_deposit_above_total()}
+              </p>
+            {/if}
           </div>
 
           <!-- Preorder Total Amount -->

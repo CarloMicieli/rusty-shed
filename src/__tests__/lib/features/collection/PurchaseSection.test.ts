@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
 // Mock $lib/bindings commands
@@ -279,5 +279,28 @@ describe('PurchaseSection', () => {
 
     // Should have form structure
     expect(container.children.length).toBeGreaterThan(0);
+  });
+
+  it('should tell next to the deposit that it is higher than the total', async () => {
+    const preorder = {
+      ...mockPurchase,
+      purchaseType: 'PREORDER' as const,
+      depositAmount: 40000,
+      preorderTotalAmount: 15000
+    };
+    const props = { sellers: [], expanded: true, onToggle: vi.fn(), dark: true };
+    const { rerender } = render(PurchaseSection, { props: { ...props, purchase: preorder } });
+
+    const message = screen.getByRole('alert');
+    expect(message).toHaveTextContent('add_model_deposit_above_total');
+    expect(message.parentElement).toContainElement(
+      screen.getByLabelText('add_model_deposit_amount', { selector: '#deposit-amount' })
+    );
+
+    await rerender({ ...props, purchase: { ...preorder, preorderTotalAmount: 40000 } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await rerender({ ...props, purchase: { ...preorder, preorderTotalAmount: null } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

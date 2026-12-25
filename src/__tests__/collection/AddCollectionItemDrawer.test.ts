@@ -276,6 +276,23 @@ describe('AddCollectionItemDrawer', () => {
     );
   });
 
+  it('does not take the hidden price for the total of a pre-order', async () => {
+    const user = userEvent.setup();
+    render(AddCollectionItemDrawer, {
+      props: { open: true, onClose: vi.fn(), onSuccess: vi.fn() }
+    });
+
+    await user.click(screen.getByRole('button', { name: 'prepare-valid-form' }));
+    await user.click(screen.getByRole('button', { name: 'clear-preorder-total' }));
+    await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
+
+    await waitFor(() => {
+      expect(collectionState.addRailwayModel).toHaveBeenCalledWith(
+        expect.objectContaining({ priceAmount: 25999, preorderTotalAmount: 0 })
+      );
+    });
+  });
+
   it('keeps drawer open and does not call onSuccess when submit fails', async () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();

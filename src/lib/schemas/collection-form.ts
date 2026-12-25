@@ -2,7 +2,8 @@ import { z } from 'zod';
 import * as m from '$lib/paraglide/messages.js';
 import type {
   CatalogueExtras,
-  NewPrototype
+  NewPrototype,
+  PurchaseFormState
 } from '$lib/features/collection/types/AddModelFormTypes';
 import type { RollingStockCategory, RollingStockDetails_Serialize } from '$lib/bindings';
 import {
@@ -57,10 +58,32 @@ export const rollingStockEntrySchema = z
   });
 
 // ---------------------------------------------------------------------------
-// Optional purchase section (all fields optional — not validated)
+// Optional purchase section (all fields optional)
 // ---------------------------------------------------------------------------
 
-const purchaseSchema = z.object({
+/**
+ * Whether the deposit of a pre-order is higher than its total price. As in the backend, a total
+ * of zero is not known, and amounts in different currencies can't be compared.
+ */
+export function isDepositAboveTotal(
+  purchase: Pick<
+    PurchaseFormState,
+    | 'purchaseType'
+    | 'priceCurrency'
+    | 'depositAmount'
+    | 'depositCurrency'
+    | 'preorderTotalAmount'
+    | 'preorderTotalCurrency'
+  >
+): boolean {
+  const { purchaseType, priceCurrency, depositAmount, preorderTotalAmount } = purchase;
+  if (purchaseType !== 'PREORDER' || !depositAmount || !preorderTotalAmount) return false;
+  const depositCurrency = purchase.depositCurrency ?? priceCurrency;
+  const totalCurrency = purchase.preorderTotalCurrency ?? priceCurrency;
+  return depositCurrency === totalCurrency && depositAmount > preorderTotalAmount;
+}
+
+const purchaseFields = z.object({
   sellerId: z.string().nullable().default(null),
   priceAmount: z.number().nullable().default(null),
   priceCurrency: currencySchema.default('EUR'),
@@ -75,6 +98,11 @@ const purchaseSchema = z.object({
   preorderTotalAmount: z.number().nullable().default(null),
   preorderTotalCurrency: currencySchema.nullable().default(null),
   expectedDate: z.string().nullable().default(null)
+});
+
+const purchaseSchema = purchaseFields.refine((purchase) => !isDepositAboveTotal(purchase), {
+  path: ['depositAmount'],
+  message: m.add_model_deposit_above_total()
 });
 
 // ---------------------------------------------------------------------------
