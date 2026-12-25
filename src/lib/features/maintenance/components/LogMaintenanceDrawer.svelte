@@ -29,6 +29,7 @@
     spareProductTitle,
     sparePartsErrorMessage
   } from '$lib/features/spare-parts/utils/spare-parts';
+  import { serviceableVehicles } from '../utils/maintenance-entries';
   import { getMaintenanceTypes } from '../utils/maintenanceTypes';
 
   interface Props {
@@ -163,7 +164,7 @@
       if (!result.ok) {
         throw new Error(JSON.stringify(result.error));
       }
-      rollingStocks = result.data.items.flatMap((item) => item.rollingStocks);
+      rollingStocks = serviceableVehicles(result.data.items, initialLocoId);
     } catch (err) {
       console.error('[LogMaintenanceDrawer] Failed to load rolling stocks:', err);
     } finally {

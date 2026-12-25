@@ -3,6 +3,7 @@
   import { safeInvoke } from '$lib/shared/services/TauriAdapter';
   import type { OwnedRollingStockView, CollectionView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
+  import { serviceableVehicles } from '../utils/maintenance-entries';
 
   type Props = {
     selectedId: string | null;
@@ -28,8 +29,7 @@
       if (!result.ok) {
         throw new Error(result.error.message);
       }
-      // Flatten all owned rolling stocks from all collection items
-      rollingStocks = result.data.items.flatMap((item) => item.rollingStocks);
+      rollingStocks = serviceableVehicles(result.data.items);
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to load rolling stocks';
       console.error('[RollingStockSelector] Load error:', err);
