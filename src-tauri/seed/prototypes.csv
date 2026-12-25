@@ -6,6 +6,9 @@ trn:prototype:db-191,trn:railway-company:db,191,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,
 trn:prototype:db-bctmh-257,trn:railway-company:db,Bctmh 257,,PASSENGER_CAR,SLEEPERETTE,,,,0,0
 trn:prototype:e483-db-cargo,trn:railway-company:db-cargo-it,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fnm-d520,trn:railway-company:fnm,D.520,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fnm-e620,trn:railway-company:fnm,E.620,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fnm-e630,trn:railway-company:fnm,E.630,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fnm-e640,trn:railway-company:fnm,E.640,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-ale426,trn:railway-company:fs,ALe 426/506,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,SECOND,,,1,0
 trn:prototype:fs-ale501,trn:railway-company:fs,ALe 501,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,SECOND,,,1,0
 trn:prototype:fs-ale540,trn:railway-company:fs,ALe 540,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
@@ -54,7 +57,6 @@ trn:prototype:fs-ddm,trn:railway-company:fs,DDm,,FREIGHT_CAR,AUTO_TRANSPORT_CARS
 trn:prototype:fs-dm,trn:railway-company:fs,Dm,,FREIGHT_CAR,BRAKE_WAGON,,,,0,0
 trn:prototype:fs-dm98,trn:railway-company:fs,DM 98,,FREIGHT_CAR,BRAKE_WAGON,,,,0,0
 trn:prototype:fs-dm99,trn:railway-company:fs,DM 99,,FREIGHT_CAR,BRAKE_WAGON,,,,0,0
-trn:prototype:fs-duz93100,trn:railway-company:fs,DUz 93100,,FREIGHT_CAR,,,,,0,0
 trn:prototype:fs-ealos,trn:railway-company:fs,Ealos,,FREIGHT_CAR,GONDOLA,,,,0,0
 trn:prototype:fs-eaos,trn:railway-company:fs,Eaos,,FREIGHT_CAR,GONDOLA,,1,0,0,0
 trn:prototype:fs-elo,trn:railway-company:fs,Elo,,FREIGHT_CAR,GONDOLA,,,,0,0
@@ -127,6 +129,8 @@ trn:prototype:fs-d343,trn:railway-company:fs,D.343,,LOCOMOTIVE,DIESEL_LOCOMOTIVE
 trn:prototype:fs-d343-2000,trn:railway-company:fs,D.343,2000,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d345,trn:railway-company:fs,D.345,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d443,trn:railway-company:fs,D.443,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d443-1,trn:railway-company:fs,D.443,1,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d443-2,trn:railway-company:fs,D.443,2,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445,trn:railway-company:fs,D.445,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445-1,trn:railway-company:fs,D.445,1,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445-2,trn:railway-company:fs,D.445,2,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
@@ -145,8 +149,10 @@ trn:prototype:fs-e428-2,trn:railway-company:fs,E.428,2,LOCOMOTIVE,ELECTRIC_LOCOM
 trn:prototype:fs-e428-3,trn:railway-company:fs,E.428,3,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e428-4,trn:railway-company:fs,E.428,4,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-tartaruga,trn:railway-company:fs,E.444,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e444-1,trn:railway-company:fs,E.444,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-2,trn:railway-company:fs,E.444,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-proto,trn:railway-company:fs,E.444,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e444-005,trn:railway-company:fs,E.444,005,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444r,trn:railway-company:fs,E.444R,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e447,trn:railway-company:fs,E.447,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e453,trn:railway-company:fs,E.453,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -154,7 +160,11 @@ trn:prototype:fs-e454,trn:railway-company:fs,E.454,,LOCOMOTIVE,ELECTRIC_LOCOMOTI
 trn:prototype:fs-e464,trn:railway-company:fs,E.464,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e494,trn:railway-company:fs,E.494 (TRAXX DC3),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e626,trn:railway-company:fs,E.626,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-1,trn:railway-company:fs,E.626,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-2,trn:railway-company:fs,E.626,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e626-2-ric,trn:railway-company:fs,E.626,2-RIC,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-3,trn:railway-company:fs,E.626,3,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-4,trn:railway-company:fs,E.626,4,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632,trn:railway-company:fs,E.632,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632-1,trn:railway-company:fs,E.632,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632-proto,trn:railway-company:fs,E.632,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -171,7 +181,6 @@ trn:prototype:fs-e646,trn:railway-company:fs,E.646,,LOCOMOTIVE,ELECTRIC_LOCOMOTI
 trn:prototype:fs-e646-1,trn:railway-company:fs,E.646,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-2,trn:railway-company:fs,E.646,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-2-nav,trn:railway-company:fs,E.646,2-NAV,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
-trn:prototype:fs-e646-nav,trn:railway-company:fs,E.646,NAV,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-proto,trn:railway-company:fs,E.646,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e652,trn:railway-company:fs,E.652,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e652-proto,trn:railway-company:fs,E.652,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -202,9 +211,7 @@ trn:prototype:fs-gr875,trn:railway-company:fs,Gr. 875,,LOCOMOTIVE,STEAM_LOCOMOTI
 trn:prototype:fs-gr940,trn:railway-company:fs,Gr. 940,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-gr-s685,trn:railway-company:fs,Gr. S685,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-klv53,trn:railway-company:fs,KLV 53,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
-trn:prototype:fs-214,trn:railway-company:fs,Series 214,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
-trn:prototype:fs-1951r-corbellini,trn:railway-company:fs,1951R Corbellini,,PASSENGER_CAR,OPEN_COACH,SECOND,,,0,0
-trn:prototype:fs-az13000,trn:railway-company:fs,Az 13000,,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
+trn:prototype:fs-214,trn:railway-company:fs,Series 214,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-az23000,trn:railway-company:fs,Az 23000,,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-nvdrec-uic-x,trn:railway-company:fs,Bagagliaio-Generatore nVDrec,,PASSENGER_CAR,COMBINE_CAR,,,,0,0
 trn:prototype:fs-dui-1952,trn:railway-company:fs,Bagagliaio-Posta Tipo 1952,,PASSENGER_CAR,COMBINE_CAR,,,,0,0
@@ -239,27 +246,18 @@ trn:prototype:fs-corb-pilota,trn:railway-company:fs,Corbellini Pilota,,PASSENGER
 trn:prototype:fs-corb-47-bi,trn:railway-company:fs,Corbellini Tipo 1947 (BI),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-corb-47-bz,trn:railway-company:fs,Corbellini Tipo 1947 (Bz),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-corb-47-ci,trn:railway-company:fs,Corbellini Tipo 1947 (CI),,PASSENGER_CAR,COMPARTMENT_COACH,THIRD,,,0,0
-trn:prototype:fs-corb-1951r-bog,trn:railway-company:fs,Corbellini Tipo 1951R,,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
-trn:prototype:fs-corb-51r-bz,trn:railway-company:fs,Corbellini Tipo 1951R (Bz),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-corb-1957r-bog,trn:railway-company:fs,Corbellini Tipo 1957R,,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-corb-57r-abz,trn:railway-company:fs,Corbellini Tipo 1957R (ABz),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST_SECOND,,,0,0
 trn:prototype:fs-di90000,trn:railway-company:fs,DI 90000,,PASSENGER_CAR,BAGGAGE_CAR,,,,0,0
-trn:prototype:fs-due-piani-casaralta,trn:railway-company:fs,Due piani Casaralta,,PASSENGER_CAR,DOUBLE_DECKER,SECOND,,,0,0
 trn:prototype:fs-dp-casaralta-1979,trn:railway-company:fs,Due Piani Casaralta (Tipo 1979),,PASSENGER_CAR,DOUBLE_DECKER,SECOND,,,0,0
 trn:prototype:fs-dp-casaralta-1991,trn:railway-company:fs,Due Piani Casaralta (Tipo 1991),,PASSENGER_CAR,DOUBLE_DECKER,FIRST_SECOND,,,0,0
-trn:prototype:fs-duz-93100-tipo-49,trn:railway-company:fs,DUz 93100 TIPO 49,,PASSENGER_CAR,RAILWAY_POST_OFFICE,,,,0,0
 trn:prototype:fs-eurofima,trn:railway-company:fs,Eurofima,,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-gc-bagagliaio-1971,trn:railway-company:fs,Gran Comfort Bagagliaio,,PASSENGER_CAR,BAGGAGE_CAR,,,,0,0
 trn:prototype:fs-gc-compartment-1971,trn:railway-company:fs,Gran Comfort Compartment (A),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-gc-open-1971,trn:railway-company:fs,Gran Comfort Open Space (B),,PASSENGER_CAR,OPEN_COACH,FIRST,,,0,0
 trn:prototype:fs-gc-pilota-progetto-ic901,trn:railway-company:fs,Gran Comfort Pilota (IC901),,PASSENGER_CAR,DRIVING_TRAILER,,,,0,1
 trn:prototype:fs-gc-rebuilt-2nd-1990,trn:railway-company:fs,Gran Comfort Rebuilt,,PASSENGER_CAR,OPEN_COACH,SECOND,,,0,0
-trn:prototype:fs-gc-restaurant-1971,trn:railway-company:fs,Gran Comfort Ristorante,,PASSENGER_CAR,DINING_CAR,,,,0,0
 trn:prototype:fs-gc-uic-z-1985,trn:railway-company:fs,Gran Comfort Tipo UIC-Z,,PASSENGER_CAR,OPEN_COACH,FIRST,,,0,0
-trn:prototype:fs-gran-confort,trn:railway-company:fs,Gran Confort,,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
-trn:prototype:fs-gran-confort-1985,trn:railway-company:fs,Gran Confort 1985,,PASSENGER_CAR,OPEN_COACH,FIRST,,,0,0
-trn:prototype:fs-gran-confort-1986,trn:railway-company:fs,Gran Confort 1986,,PASSENGER_CAR,,FIRST,,,0,0
-trn:prototype:fs-gran-confort-1987,trn:railway-company:fs,Gran Confort 1987,,PASSENGER_CAR,DINING_CAR,,,,0,0
 trn:prototype:fs-gran-confort-wr83,trn:railway-company:fs,Gran Confort WR83,,PASSENGER_CAR,DINING_CAR,,,,0,0
 trn:prototype:fs-mdvc-1980,trn:railway-company:fs,MDVC (Medie Distanze),,PASSENGER_CAR,OPEN_COACH,FIRST_SECOND,,,0,0
 trn:prototype:fs-mdvc-pilota,trn:railway-company:fs,MDVC pilota,,PASSENGER_CAR,DRIVING_TRAILER,SECOND,,,0,0
@@ -307,20 +305,16 @@ trn:prototype:fs-tipo46-bz-23000,trn:railway-company:fs,Tipo 1946 (Bz 23.000),,P
 trn:prototype:fs-tipo46-cz-33000,trn:railway-company:fs,Tipo 1946 (Cz 33.000),,PASSENGER_CAR,COMPARTMENT_COACH,THIRD,,,0,0
 trn:prototype:fs-tipo46-duz-93000,trn:railway-company:fs,Tipo 1946 (DUz 93.000),,PASSENGER_CAR,COMBINE_CAR,,,,0,0
 trn:prototype:fs-tipo1947,trn:railway-company:fs,Tipo 1947,,PASSENGER_CAR,OPEN_COACH,THIRD,,,0,0
-trn:prototype:fs-tipo-1947-corbellini,trn:railway-company:fs,Tipo 1947 Corbellini,,PASSENGER_CAR,OPEN_COACH,THIRD,,,0,0
 trn:prototype:fs-tipo1951r,trn:railway-company:fs,Tipo 1951R,,PASSENGER_CAR,OPEN_COACH,SECOND,,,0,0
 trn:prototype:fs-tipo1952r,trn:railway-company:fs,Tipo 1952R,,PASSENGER_CAR,RAILWAY_POST_OFFICE,,,,0,0
 trn:prototype:fs-t55-abz64100,trn:railway-company:fs,Tipo 1955 (ABz 64100),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST_SECOND,,,0,0
 trn:prototype:fs-t55r-az20500,trn:railway-company:fs,Tipo 1955R (Az 20500),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-t56r-bz30800,trn:railway-company:fs,Tipo 1956R (Bz 30800),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
-trn:prototype:fs-tipo1957,trn:railway-company:fs,Tipo 1957,,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-tipo-1957-1st,trn:railway-company:fs,Tipo 1957 (Az),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
-trn:prototype:fs-t57-bz45000,trn:railway-company:fs,Tipo 1957 (Bz 45000),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-tipo-1957-2nd,trn:railway-company:fs,Tipo 1957 (Bz),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-tipo-1959-1st,trn:railway-company:fs,Tipo 1957/59 (Az),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-tipo-1959-2nd,trn:railway-company:fs,Tipo 1957/59 (Bz),,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-tipo1957r,trn:railway-company:fs,Tipo 1957R,,PASSENGER_CAR,,SECOND,,,0,0
-trn:prototype:fs-tipo1959,trn:railway-company:fs,Tipo 1959,,PASSENGER_CAR,SLEEPERETTE,SECOND,,,0,0
 trn:prototype:fs-tipo-1959-mixed,trn:railway-company:fs,Tipo 1959 (ABz),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST_SECOND,,,0,0
 trn:prototype:fs-t59-az23658,trn:railway-company:fs,Tipo 1959 (Az 23658),,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-tipo-1959-cuccette,trn:railway-company:fs,Tipo 1959 (Bcz),,PASSENGER_CAR,SLEEPERETTE,SECOND,,,0,0
@@ -336,7 +330,6 @@ trn:prototype:fs-tipo1985r,trn:railway-company:fs,Tipo 1985R,,PASSENGER_CAR,SLEE
 trn:prototype:fs-tipo49,trn:railway-company:fs,Tipo 49,,PASSENGER_CAR,RAILWAY_POST_OFFICE,,,,0,0
 trn:prototype:fs-tipo-az-13010,trn:railway-company:fs,Tipo Az 13010,,PASSENGER_CAR,COMPARTMENT_COACH,FIRST,,,0,0
 trn:prototype:fs-tipo-bz-33010,trn:railway-company:fs,Tipo Bz 33010,,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
-trn:prototype:fs-tipo-dz-83000,trn:railway-company:fs,Tipo Dz 83000,,PASSENGER_CAR,BAGGAGE_CAR,,,,0,0
 trn:prototype:fs-tipo-ui-1913-1050,trn:railway-company:fs,Tipo UI (1913) 1050,,PASSENGER_CAR,RAILWAY_POST_OFFICE,,,,0,0
 trn:prototype:fs-tipo-vru-gril,trn:railway-company:fs,Tipo Vru Gril,,PASSENGER_CAR,,,,,0,0
 trn:prototype:fs-tipo-yb,trn:railway-company:fs,Tipo Yb,,PASSENGER_CAR,SLEEPING_CAR,,,,0,0
@@ -365,7 +358,6 @@ trn:prototype:fs-uic-z-eurofima,trn:railway-company:fs,UIC-Z Eurofima,,PASSENGER
 trn:prototype:fs-uicz-eurofima-az,trn:railway-company:fs,UIC-Z Eurofima (Az),,PASSENGER_CAR,OPEN_COACH,FIRST,,,0,0
 trn:prototype:fs-uic-z1-1985,trn:railway-company:fs,UIC-Z1,,PASSENGER_CAR,COMPARTMENT_COACH,SECOND,,,0,0
 trn:prototype:fs-uicz1-bagagliaio,trn:railway-company:fs,UIC-Z1 Bagagliaio (Dz),,PASSENGER_CAR,BAGGAGE_CAR,,,,0,0
-trn:prototype:fs-uic-z1-bh,trn:railway-company:fs,UIC-Z1 BH,,PASSENGER_CAR,,SECOND,,,0,0
 trn:prototype:fs-uicz1-pilota-npb,trn:railway-company:fs,UIC-Z1 Pilota (npB),,PASSENGER_CAR,DRIVING_TRAILER,SECOND,,,0,1
 trn:prototype:fs-uicz1-1985-az,trn:railway-company:fs,UIC-Z1 Tipo 1985 (Az),,PASSENGER_CAR,OPEN_COACH,FIRST,,,0,0
 trn:prototype:fs-uicz1-1985-bz,trn:railway-company:fs,UIC-Z1 Tipo 1985 (Bz),,PASSENGER_CAR,OPEN_COACH,SECOND,,,0,0
@@ -373,7 +365,7 @@ trn:prototype:fs-uicz1-1996-bh,trn:railway-company:fs,UIC-Z1 Tipo 1996 (BH),,PAS
 trn:prototype:fs-dp-vivalto-npr,trn:railway-company:fs,Vivalto (nB),,PASSENGER_CAR,DOUBLE_DECKER,SECOND,,,0,0
 trn:prototype:fs-dp-vivalto-pilota,trn:railway-company:fs,Vivalto Pilota (npB),,PASSENGER_CAR,DRIVING_TRAILER,FIRST_SECOND,,,0,1
 trn:prototype:fs-wr-2970-pistoiesi,trn:railway-company:fs,WR 2970,,PASSENGER_CAR,DINING_CAR,FIRST,,,0,0
-trn:prototype:fs-ale840,trn:railway-company:fs,ALe 840,,RAILCAR,POWER_CAR,SECOND,,,1,0
+trn:prototype:fs-ale840,trn:railway-company:fs,ALe 840,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,SECOND,,,1,0
 trn:prototype:fs-aln442,trn:railway-company:fs,ALn 442,,RAILCAR,POWER_CAR,,,,1,0
 trn:prototype:fs-aln442-448,trn:railway-company:fs,ALn 442/448,,RAILCAR,POWER_CAR,FIRST,,,1,0
 trn:prototype:fs-aln448,trn:railway-company:fs,ALn 448,,RAILCAR,POWER_CAR,,,,1,0
@@ -399,9 +391,97 @@ trn:prototype:fs-ln668,trn:railway-company:fs,Ln 668,,RAILCAR,TRAILER_CAR,,,,0,0
 trn:prototype:fs-ln880,trn:railway-company:fs,Ln 880,,RAILCAR,TRAILER_CAR,FIRST_SECOND,1,0,0,0
 trn:prototype:fs-ln882,trn:railway-company:fs,Ln 882,,RAILCAR,TRAILER_CAR,SECOND,,,0,0
 trn:prototype:fs-ln990,trn:railway-company:fs,Ln 990,,RAILCAR,TRAILER_CAR,,,,0,0
+trn:prototype:fs-e321,trn:railway-company:fs,E.321,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e322,trn:railway-company:fs,E.322,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e323,trn:railway-company:fs,E.323,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e330,trn:railway-company:fs,E.330,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e331,trn:railway-company:fs,E.331,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e332,trn:railway-company:fs,E.332,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e333,trn:railway-company:fs,E.333,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e404,trn:railway-company:fs,E.404,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e405,trn:railway-company:fs,E.405,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e412,trn:railway-company:fs,E.412,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e414,trn:railway-company:fs,E.414,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e431,trn:railway-company:fs,E.431,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e432,trn:railway-company:fs,E.432,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e550,trn:railway-company:fs,E.550,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e551,trn:railway-company:fs,E.551,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e552,trn:railway-company:fs,E.552,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e554,trn:railway-company:fs,E.554,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e620,trn:railway-company:fs,E.620,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e625,trn:railway-company:fs,E.625,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d146,trn:railway-company:fs,D.146,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d234,trn:railway-company:fs,D.234,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d235,trn:railway-company:fs,D.235,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d236,trn:railway-company:fs,D.236,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d255,trn:railway-company:fs,D.255,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d442,trn:railway-company:fs,D.442,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d449,trn:railway-company:fs,D.449,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-ne120,trn:railway-company:fs,Ne.120,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-ne700,trn:railway-company:fs,Ne.700,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr290,trn:railway-company:fs,Gr. 290,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr310,trn:railway-company:fs,Gr. 310,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr420,trn:railway-company:fs,Gr. 420,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr470,trn:railway-company:fs,Gr. 470,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr600,trn:railway-company:fs,Gr. 600,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr650,trn:railway-company:fs,Gr. 650,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr670,trn:railway-company:fs,Gr. 670,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr728,trn:railway-company:fs,Gr. 728,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr730,trn:railway-company:fs,Gr. 730,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr735,trn:railway-company:fs,Gr. 735,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr736,trn:railway-company:fs,Gr. 736,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr746,trn:railway-company:fs,Gr. 746,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr880,trn:railway-company:fs,Gr. 880,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr895,trn:railway-company:fs,Gr. 895,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-gr981,trn:railway-company:fs,Gr. 981,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-etr103,trn:railway-company:fs,ETR 103,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,3,1,1,0
+trn:prototype:fs-etr104,trn:railway-company:fs,ETR 104,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr200,trn:railway-company:fs,ETR 200,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr220,trn:railway-company:fs,ETR 220,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr240,trn:railway-company:fs,ETR 240,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr300,trn:railway-company:fs,ETR 300,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr324,trn:railway-company:fs,ETR 324,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr425,trn:railway-company:fs,ETR 425,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:fs-etr526,trn:railway-company:fs,ETR 526,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,6,1,1,0
+trn:prototype:fs-etr340,trn:railway-company:fs,ETR 340,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr343,trn:railway-company:fs,ETR 343,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr350,trn:railway-company:fs,ETR 350,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:fs-etr360,trn:railway-company:fs,ETR 360,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,6,1,1,0
+trn:prototype:fs-etr421,trn:railway-company:fs,ETR 421,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fs-etr521,trn:railway-company:fs,ETR 521,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:fs-etr621,trn:railway-company:fs,ETR 621,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,6,1,1,0
+trn:prototype:fs-etr401,trn:railway-company:fs,ETR 401,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr460,trn:railway-company:fs,ETR 460,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr470,trn:railway-company:fs,ETR 470,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr480,trn:railway-company:fs,ETR 480,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr485,trn:railway-company:fs,ETR 485,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fs-etr400,trn:railway-company:fs,ETR 400,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fs-etr500,trn:railway-company:fs,ETR 500,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fs-etr600,trn:railway-company:fs,ETR 600,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fs-etr610,trn:railway-company:fs,ETR 610,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fs-etr700,trn:railway-company:fs,ETR 700,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fs-etr563,trn:railway-company:fs,ETR 563,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:fs-etr564,trn:railway-company:fs,ETR 564,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:fs-ale644,trn:railway-company:fs,ALe 644,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
+trn:prototype:fs-ale724,trn:railway-company:fs,ALe 724,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
+trn:prototype:fs-ale804,trn:railway-company:fs,ALe 804,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
+trn:prototype:fs-ale841,trn:railway-company:fs,ALe 841,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
+trn:prototype:fs-ale883,trn:railway-company:fs,ALe 883,,ELECTRIC_MULTIPLE_UNIT,POWER_CAR,,,,1,0
+trn:prototype:fs-le724,trn:railway-company:fs,Le 724,,ELECTRIC_MULTIPLE_UNIT,TRAILER_CAR,,,,0,0
+trn:prototype:fs-le884,trn:railway-company:fs,Le 884,,ELECTRIC_MULTIPLE_UNIT,TRAILER_CAR,,,,0,0
+trn:prototype:fs-aln40,trn:railway-company:fs,ALn 40,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-aln64,trn:railway-company:fs,ALn 64,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-aln72,trn:railway-company:fs,ALn 72,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-aln80,trn:railway-company:fs,ALn 80,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-aln776,trn:railway-company:fs,ALn 776,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-aln501-502,trn:railway-company:fs,ALn 501/502,,RAILCAR,POWER_CAR,,3,1,1,0
+trn:prototype:fs-atr220,trn:railway-company:fs,ATR 220,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:fs-htr312,trn:railway-company:fs,HTR 312,,RAILCAR,POWER_CAR,,3,1,1,0
+trn:prototype:fs-htr412,trn:railway-company:fs,HTR 412,,RAILCAR,POWER_CAR,,4,1,1,0
 trn:prototype:e483-gtc,trn:railway-company:gtc,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:mercitalia-tipo-sgnss,trn:railway-company:mercitalia,Tipo Sgnss,,FREIGHT_CAR,CONTAINER_CARS,,,,0,0
 trn:prototype:e483-mercitalia,trn:railway-company:mercitalia,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:e494-mercitalia,trn:railway-company:mercitalia,E.494 (TRAXX DC3),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:nmbs-sncb-mu,trn:railway-company:nmbs-sncb,MU,,PASSENGER_CAR,SLEEPING_CAR,,,,0,0
 trn:prototype:nmbs-sncb-t2,trn:railway-company:nmbs-sncb,T2,,PASSENGER_CAR,SLEEPING_CAR,,,,0,0
 trn:prototype:obb-eaos,trn:railway-company:obb,Eaos,,FREIGHT_CAR,GONDOLA,,,,0,0
@@ -414,6 +494,7 @@ trn:prototype:obb-tipo-bmz,trn:railway-company:obb,Tipo Bmz,,PASSENGER_CAR,,SECO
 trn:prototype:e483-oceanogate,trn:railway-company:oceanogate,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:e483-rtc,trn:railway-company:rtc,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:rtc-eu43,trn:railway-company:rtc,EU43,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:rtc-e189,trn:railway-company:rtc,E.189,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:e483-sangritana,trn:railway-company:sangritana,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:sbb-cargo-193,trn:railway-company:sbb-cargo,193,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:sbb-cff-ffs-shimms,trn:railway-company:sbb-cff-ffs,Shimms,,FREIGHT_CAR,TELESCOPE_HOOD_WAGONS,,,,0,0
@@ -428,3 +509,23 @@ trn:prototype:sncf-b10tu,trn:railway-company:sncf,B10tu,,PASSENGER_CAR,OPEN_COAC
 trn:prototype:sncf-corail,trn:railway-company:sncf,Corail,,PASSENGER_CAR,,FIRST,,,0,0
 trn:prototype:trenord-e464,trn:railway-company:trenord,E.464,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:trenord-vivalto,trn:railway-company:trenord,Vivalto,,PASSENGER_CAR,DOUBLE_DECKER,SECOND,,,0,0
+trn:prototype:trenord-etr204,trn:railway-company:trenord,ETR 204,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:trenord-etr245,trn:railway-company:trenord,ETR 245,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:trenord-etr425,trn:railway-company:trenord,ETR 425,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:trenord-etr521,trn:railway-company:trenord,ETR 521,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:trenord-ale426,trn:railway-company:trenord,ALe 426/506,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,SECOND,,,1,0
+trn:prototype:trenord-ale711,trn:railway-company:trenord,ALe 711,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:trenord-atr115,trn:railway-company:trenord,ATR 115,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:trenord-atr125,trn:railway-company:trenord,ATR 125,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:trenord-atr803,trn:railway-company:trenord,ATR 803,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:trenord-aln668,trn:railway-company:trenord,ALn 668,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:ntv-etr575,trn:railway-company:ntv,ETR 575,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:ntv-etr675,trn:railway-company:ntv,ETR 675,,ELECTRIC_MULTIPLE_UNIT,HIGH_SPEED_TRAIN,,,,1,0
+trn:prototype:fse-etr104,trn:railway-company:fse,ETR 104,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,4,1,1,0
+trn:prototype:fse-etr322,trn:railway-company:fse,ETR 322,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,,,1,0
+trn:prototype:fse-atr220,trn:railway-company:fse,ATR 220,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:tper-etr350,trn:railway-company:tper,ETR 350,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,,5,1,1,0
+trn:prototype:arst-atr365,trn:railway-company:arst,ATR 365,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:arst-atr465,trn:railway-company:arst,ATR 465,,RAILCAR,POWER_CAR,,,,1,0
+trn:prototype:e483-gts,trn:railway-company:gts,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:e494-gts,trn:railway-company:gts,E.494 (TRAXX DC3),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
