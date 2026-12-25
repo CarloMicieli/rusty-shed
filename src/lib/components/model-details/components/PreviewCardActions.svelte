@@ -3,8 +3,8 @@
    * PreviewCardActions — delete trigger button + confirmation dialog for RailwayModelPreviewCard.
    *
    * Rendered only when the parent has an `onDelete` handler. Contains:
-   *   - A ghost icon button (revealed on card hover via Tailwind `group-hover:` utilities applied
-   *     by the parent's `group` class on the Card root).
+   *   - A ghost icon button (revealed when it has the focus, or on card hover via Tailwind
+   *     `group-hover:` utilities applied by the parent's `group` class on the Card root).
    *   - An AlertDialog asking the user to confirm before the deletion is committed.
    */
 
@@ -32,11 +32,11 @@
   }
 </script>
 
-<!-- Delete trigger: hidden by default, revealed on card hover via parent's `group` class -->
+<!-- Delete trigger: hidden by default, revealed on focus and on card hover via parent's `group` class -->
 <Button
   variant="ghost"
   size="icon"
-  class="-mt-1 -mr-1 h-7 w-7 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+  class="-mt-1 -mr-1 h-7 w-7 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
   aria-label={m.components_deleteButton()}
   onclick={(e) => {
     e.stopPropagation();

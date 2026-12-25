@@ -371,6 +371,8 @@
             class="cursor-pointer"
             onclick={() => openItem(item)}
             onkeydown={(e) => {
+              // The buttons inside the card handle their own keys
+              if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openItem(item);

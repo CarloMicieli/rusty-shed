@@ -88,6 +88,21 @@ describe('Collection', () => {
     await browser.waitUntil(async () => (await path()) === '/collection');
   });
 
+  it('asks before deleting a model with the keyboard', async () => {
+    const question = '[role="alertdialog"]';
+    await press($('//main//button[@aria-label="Grid view"]'));
+    const card = $('//main//*[@role="button"][contains(., "Collected locomotive")]');
+    await card.waitForExist();
+    await browser.execute((element) => element.focus(), await card);
+    await browser.keys('Tab');
+    await browser.keys('Enter');
+    await expect($(question)).toHaveText(expect.stringContaining('Collected locomotive'));
+    await press($(question).$('.//button[normalize-space()="Cancel"]'));
+    await $(question).waitForExist({ reverse: true });
+    expect(new URL(await browser.getUrl()).pathname).toBe('/collection');
+    await press($('//main//button[@aria-label="Table view"]'));
+  });
+
   it('sells the model', async () => {
     await pressUntil('//main//tr//button[contains(., "Collected locomotive")]', () =>
       $('main aside').isExisting()
