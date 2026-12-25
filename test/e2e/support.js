@@ -106,12 +106,12 @@ export async function press(element, session = browser) {
 }
 
 /** Clicks an element, again if needed, until the click has had its effect */
-export async function pressUntil(selector, done) {
-  await browser.waitUntil(
+export async function pressUntil(selector, done, session = browser) {
+  await session.waitUntil(
     async () => {
       if (await done()) return true;
-      await press($(selector));
-      return browser.waitUntil(done, { timeout: 5_000 }).catch(() => false);
+      await press(session.$(selector), session);
+      return session.waitUntil(done, { timeout: 5_000 }).catch(() => false);
     },
     { timeoutMsg: `Clicking ${selector} had no effect` }
   );

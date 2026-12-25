@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openInstance } from './driver.js';
-import { invoke, press, waitForBackend } from './support.js';
+import { invoke, pressUntil, waitForBackend } from './support.js';
 
 const welcome = '//h1[normalize-space()="Welcome to Rusty Shed"]';
 
@@ -31,26 +31,31 @@ describe('First run', () => {
 
   it('welcomes the user and saves the preferences', async () => {
     const session = await open();
-    const choose = (name, value) =>
-      press(session.$(`//label[input[@name="onboarding-${name}"][@value="${value}"]]`), session);
-    const step = (title) =>
-      expect(session.$('#onboarding-step-title')).toHaveText(title, { wait: 30_000 });
+    const choose = (name, value) => {
+      const option = `input[@name="onboarding-${name}"][@value="${value}"]`;
+      return pressUntil(`//label[${option}]`, () => session.$(`//${option}`).isSelected(), session);
+    };
+    const title = (text) =>
+      session.$(`//*[@id="onboarding-step-title"][normalize-space()="${text}"]`);
+    const goOn = (next) =>
+      pressUntil('//button[normalize-space()="Continue"]', () => title(next).isExisting(), session);
 
     // The language of a new installation is the one of the system
     await session.$('#onboarding-step-title').waitForExist();
     await choose('language', 'en');
-    await step('Language and theme');
+    await title('Language and theme').waitForExist();
     await choose('theme', choices.theme);
-    await press(session.$('//button[normalize-space()="Continue"]'), session);
 
-    await step('Your models');
+    await goOn('Your models');
     await choose('scale', choices.favouriteScale);
     await choose('power', choices.powerMethod);
-    await press(session.$('//button[normalize-space()="Continue"]'), session);
 
-    await step('Your collection');
-    await press(session.$('//button[contains(., "Start with an empty collection")]'), session);
-    await session.$('nav a[href="/collection"]').waitForExist();
+    await goOn('Your collection');
+    await pressUntil(
+      '//button[contains(., "Start with an empty collection")]',
+      () => session.$('nav a[href="/collection"]').isExisting(),
+      session
+    );
     expect(await invoke('get_settings', {}, session)).toMatchObject({
       ...choices,
       language: 'en',
