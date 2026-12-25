@@ -334,9 +334,17 @@ impl ImportStatusPort for ImportStatusAdapter<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::domain::{ArchiveFormat, DataContainerDto, ImportSession, ManifestDto};
+    use crate::backup::interface::ExecuteImportArgs;
+    use crate::backup::interface::import_handlers::execute_import_inner;
+    use crate::cloud_backup::application::sync_backup;
+    use crate::cloud_backup::infrastructure::mock::MockDriveClient;
     use crate::core::infrastructure::db::Database;
+    use crate::state::AppState;
     use pretty_assertions::assert_eq;
+    use serial_test::serial;
     use std::collections::HashMap;
+    use std::task::Poll;
 
     #[derive(Default)]
     struct TestStorage {
@@ -460,5 +468,68 @@ mod tests {
             .await
             .expect("copy should be readable");
         assert_eq!(count, 3);
+    }
+
+    struct Offline;
+
+    #[async_trait]
+    impl ConnectivityCheckPort for Offline {
+        async fn is_online(&self) -> Result<bool> {
+            Ok(false)
+        }
+
+        async fn watch_connectivity(&self) -> Result<tokio::sync::broadcast::Receiver<bool>> {
+            Err(CloudBackupError::NotImplemented)
+        }
+    }
+
+    /// Try a backup while offline: it stops before the snapshot, and the mock refuses any call.
+    async fn try_backup(state: &AppState) -> CloudBackupError {
+        sync_backup(
+            Arc::new(SqliteSnapshotAdapter::new(state.db_pool(), PathBuf::new())),
+            Arc::new(CloudBackupStorageAdapter::new(Arc::new(
+                MockDriveClient::new(),
+            ))),
+            Arc::new(Offline),
+            Arc::new(ImportStatusAdapter::new(&state.import_session_store)),
+            &|| Box::pin(async { Ok(0) }),
+            &|| Box::pin(async { Ok(0) }),
+        )
+        .await
+        .expect_err("no backup should be made while offline")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[serial]
+    async fn it_should_refuse_a_backup_only_while_an_import_runs(pool: SqlitePool) {
+        let state = AppState::for_test(pool);
+        let mut session = ImportSession::new(PathBuf::from("/tmp/unused.zip"), ArchiveFormat::Zip);
+        session.validated_manifest = Some(ManifestDto {
+            schema: None,
+            version: "2.0".to_string(),
+            exported_at: None,
+            source: None,
+            data: DataContainerDto::default(),
+        });
+        let session_id = session.id.clone();
+        state.import_session_store.insert(session).await;
+        let mut import = Box::pin(execute_import_inner(
+            &state,
+            ExecuteImportArgs { session_id },
+        ));
+        // Start the import, then leave it waiting for the database
+        let started = std::future::poll_fn(|cx| Poll::Ready(import.as_mut().poll(cx))).await;
+        assert!(started.is_pending());
+
+        assert!(matches!(
+            try_backup(&state).await,
+            CloudBackupError::ImportInProgress
+        ));
+
+        import.await.expect("import should succeed");
+        assert!(matches!(
+            try_backup(&state).await,
+            CloudBackupError::OfflineError
+        ));
     }
 }

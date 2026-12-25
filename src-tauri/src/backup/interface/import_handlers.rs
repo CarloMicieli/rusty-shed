@@ -127,10 +127,14 @@ pub async fn get_import_preview_inner(
         .await
         .map_err(|e| CommandError::unknown(format!("Preview generation failed: {}", e)))?;
 
-    // Update session state
+    // Update session state, unless its import started in the meantime
     state
         .import_session_store
-        .update(&args.session_id, |s| s.transition(ImportState::Previewed))
+        .update(&args.session_id, |s| {
+            if s.state != ImportState::Importing {
+                s.transition(ImportState::Previewed);
+            }
+        })
         .await;
 
     let can_import = preview.can_import();
@@ -160,17 +164,6 @@ pub async fn get_import_preview(
     state: State<'_, AppState>,
 ) -> Result<ImportPreviewResponse, CommandError> {
     get_import_preview_inner(&state, args).await
-}
-
-async fn get_import_session_or_error(
-    state: &AppState,
-    session_id: &str,
-) -> Result<ImportSession, CommandError> {
-    state
-        .import_session_store
-        .get(session_id)
-        .await
-        .ok_or_else(|| CommandError::unknown("Session not found".to_string()))
 }
 
 async fn resolve_manifest_for_session(
@@ -236,26 +229,33 @@ pub async fn execute_import_inner(
 ) -> Result<ImportResultResponse, CommandError> {
     info!("execute_import: session_id={}", args.session_id);
 
-    // Guard against concurrent imports
-    if is_import_in_progress(&state.import_session_store).await {
-        return Err(CommandError::unknown(
-            "Another import is already in progress".to_string(),
-        ));
-    }
+    // Guard against concurrent imports. The session is importing until this is dropped.
+    let running = state
+        .import_session_store
+        .begin_import(&args.session_id)
+        .map_err(|e| CommandError::unknown(e.to_string()))?;
 
-    let session = get_import_session_or_error(state, &args.session_id).await?;
-    let manifest = resolve_manifest_for_session(&session).await?;
-    let result = run_execute_import_use_case(state, &session, &manifest).await?;
+    match import_session(state, running.session()).await {
+        Ok(result) => {
+            running.complete();
+            Ok(map_import_result_response(result))
+        }
+        Err(error) => {
+            running.fail(error.to_string());
+            Err(error)
+        }
+    }
+}
+
+async fn import_session(
+    state: &AppState,
+    session: &ImportSession,
+) -> Result<crate::backup::domain::ImportResult, CommandError> {
+    let manifest = resolve_manifest_for_session(session).await?;
+    let result = run_execute_import_use_case(state, session, &manifest).await?;
     // The archive may come from somebody with another currency
     sync_collection_currency(state).await?;
-
-    // Update session state
-    state
-        .import_session_store
-        .update(&args.session_id, |s| s.transition(ImportState::Completed))
-        .await;
-
-    Ok(map_import_result_response(result))
+    Ok(result)
 }
 
 /// Execute the import operation.
@@ -280,19 +280,16 @@ pub async fn cancel_import_session_inner(
 ) -> Result<CancelImportSessionResponse, CommandError> {
     info!("cancel_import_session: session_id={}", args.session_id);
 
-    if state
+    state
         .import_session_store
         .remove(&args.session_id)
         .await
-        .is_some()
-    {
-        Ok(CancelImportSessionResponse {
-            session_id: args.session_id,
-            cancelled: true,
-        })
-    } else {
-        Err(CommandError::unknown("Session not found".to_string()))
-    }
+        .map_err(|e| CommandError::unknown(e.to_string()))?;
+
+    Ok(CancelImportSessionResponse {
+        session_id: args.session_id,
+        cancelled: true,
+    })
 }
 
 /// Cancel an import session.
@@ -330,11 +327,42 @@ mod tests {
     use sqlx::SqlitePool;
     use std::io::Write;
     use std::path::PathBuf;
+    use std::task::Poll;
     use tempfile::NamedTempFile;
     use zip::write::SimpleFileOptions;
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
+    }
+
+    /// Store a session that is ready to import an empty archive.
+    async fn insert_empty_import(state: &AppState) -> String {
+        let mut session = ImportSession::new(PathBuf::from("/tmp/unused.zip"), ArchiveFormat::Zip);
+        session.validated_manifest = Some(ManifestDto {
+            schema: None,
+            version: "2.0".to_string(),
+            exported_at: None,
+            source: None,
+            data: DataContainerDto::default(),
+        });
+        let session_id = session.id.clone();
+        state.import_session_store.insert(session).await;
+        session_id
+    }
+
+    async fn session_state(state: &AppState, session_id: &str) -> ImportState {
+        state
+            .import_session_store
+            .get(session_id)
+            .await
+            .expect("session should exist")
+            .state
+    }
+
+    fn execute_args(session_id: &str) -> ExecuteImportArgs {
+        ExecuteImportArgs {
+            session_id: session_id.to_string(),
+        }
     }
 
     fn create_zip_archive(files: &[(&str, &[u8])]) -> NamedTempFile {
@@ -483,5 +511,137 @@ mod tests {
             .await
             .expect("session should remain in store");
         assert_eq!(stored.state, ImportState::Previewed);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_a_second_import_while_one_is_running(pool: SqlitePool) {
+        let state = app_state(pool);
+        let mut ids = Vec::new();
+        for _ in 0..2 {
+            let mut session =
+                ImportSession::new(PathBuf::from("/tmp/unused.zip"), ArchiveFormat::Zip);
+            session.validated_manifest = Some(ManifestDto {
+                schema: None,
+                version: "2.0".into(),
+                exported_at: None,
+                source: None,
+                data: DataContainerDto::default(),
+            });
+            ids.push(session.id.clone());
+            state.import_session_store.insert(session).await;
+        }
+        let watch = async {
+            for _ in 0..100_000 {
+                if is_import_in_progress(&state.import_session_store).await {
+                    return true;
+                }
+                tokio::task::yield_now().await;
+                if !state
+                    .import_session_store
+                    .any(|s| s.state != ImportState::Completed)
+                    .await
+                {
+                    return false;
+                }
+            }
+            false
+        };
+        let (a, b, seen) = tokio::join!(
+            execute_import_inner(
+                &state,
+                ExecuteImportArgs {
+                    session_id: ids[0].clone()
+                }
+            ),
+            execute_import_inner(
+                &state,
+                ExecuteImportArgs {
+                    session_id: ids[1].clone()
+                }
+            ),
+            watch
+        );
+        assert!(
+            seen && (a.is_err() || b.is_err()),
+            "seen={seen} a_ok={} b_ok={}",
+            a.is_ok(),
+            b.is_ok()
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_stay_importing_when_previewed_or_cancelled(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = insert_empty_import(&state).await;
+        let mut import = Box::pin(execute_import_inner(&state, execute_args(&id)));
+        // Start the import, then leave it waiting for the database
+        let started = std::future::poll_fn(|cx| Poll::Ready(import.as_mut().poll(cx))).await;
+        assert!(started.is_pending());
+
+        let cancelled = cancel_import_session_inner(
+            &state,
+            CancelImportSessionArgs {
+                session_id: id.clone(),
+            },
+        )
+        .await;
+        assert!(cancelled.is_err());
+        get_import_preview_inner(
+            &state,
+            GetImportPreviewArgs {
+                session_id: id.clone(),
+            },
+        )
+        .await
+        .expect("preview should succeed");
+        assert_eq!(session_state(&state, &id).await, ImportState::Importing);
+
+        import.await.expect("import should succeed");
+        assert_eq!(session_state(&state, &id).await, ImportState::Completed);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_allow_another_import_after_one_is_dropped(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = insert_empty_import(&state).await;
+        let mut import = Box::pin(execute_import_inner(&state, execute_args(&id)));
+        let started = std::future::poll_fn(|cx| Poll::Ready(import.as_mut().poll(cx))).await;
+        assert!(started.is_pending());
+        assert!(is_import_in_progress(&state.import_session_store).await);
+
+        drop(import);
+
+        assert!(matches!(
+            session_state(&state, &id).await,
+            ImportState::Failed { .. }
+        ));
+        execute_import_inner(&state, execute_args(&id))
+            .await
+            .expect("retry should succeed");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_fail_the_session_and_allow_another_import(pool: SqlitePool) {
+        let state = app_state(pool);
+        let broken = ImportSession::new(
+            PathBuf::from("/tmp/non-existent-import-archive.zip"),
+            ArchiveFormat::Zip,
+        );
+        let broken_id = broken.id.clone();
+        state.import_session_store.insert(broken).await;
+
+        let result = execute_import_inner(&state, execute_args(&broken_id)).await;
+
+        assert!(result.is_err());
+        assert!(matches!(
+            session_state(&state, &broken_id).await,
+            ImportState::Failed { .. }
+        ));
+        // The app starts again from the choice of the archive, with a new session
+        let id = insert_empty_import(&state).await;
+        execute_import_inner(&state, execute_args(&id))
+            .await
+            .expect("next import should succeed");
+        assert_eq!(session_state(&state, &id).await, ImportState::Completed);
     }
 }
