@@ -28,7 +28,7 @@ describe('entityLibrary service', () => {
           registeredCompanyName: null,
           countryCode: 'IT',
           status: 'ACTIVE',
-          websiteUrl: null,
+          websiteUrl: 'https://www.acme.example/',
           isSystemSeeded: true,
           usageCount: 3
         }
@@ -44,6 +44,7 @@ describe('entityLibrary service', () => {
           id: 'trn:manufacturer:acme',
           name: 'ACME',
           countryCode: 'IT',
+          websiteUrl: 'https://www.acme.example/',
           isSystemSeeded: true,
           usageCount: 3
         }
@@ -59,9 +60,9 @@ describe('entityLibrary service', () => {
           id: 'trn:seller:model-shop',
           name: 'Model Shop',
           sellerType: 'SHOP',
-          email: null,
-          phone: null,
-          websiteUrl: null,
+          email: 'shop@example.com',
+          phone: '12345',
+          websiteUrl: 'https://www.model-shop.example',
           address: {
             street_address: 'street',
             extended_address: null,
@@ -88,8 +89,25 @@ describe('entityLibrary service', () => {
       id: 'trn:seller:model-shop',
       name: 'Model Shop',
       countryCode: 'DE',
+      websiteUrl: 'https://www.model-shop.example',
       isSystemSeeded: false,
-      usageCount: 1
+      usageCount: 1,
+      seller: {
+        id: 'trn:seller:model-shop',
+        name: 'Model Shop',
+        sellerType: 'SHOP',
+        email: 'shop@example.com',
+        phone: '12345',
+        websiteUrl: 'https://www.model-shop.example',
+        streetAddress: 'street',
+        extendedAddress: null,
+        city: 'Berlin',
+        stateRegion: null,
+        postalCode: '10115',
+        countryCode: 'DE',
+        createdAt: null,
+        updatedAt: null
+      }
     });
   });
 
@@ -151,6 +169,7 @@ describe('entityLibrary service', () => {
           id: 'trn:manufacturer:legacy',
           name: 'Legacy',
           countryCode: null,
+          websiteUrl: null,
           isSystemSeeded: false,
           usageCount: 0
         }

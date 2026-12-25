@@ -16,6 +16,7 @@
     getSellers,
     type LibraryEntityRow
   } from '$lib/services/entityLibrary';
+  import { mapFormToUpdatePayload, mapSellerToForm } from '$lib/services/sellerAdapter';
   import DeleteEntityDialog from './DeleteEntityDialog.svelte';
   import MergeEntityDialog from './MergeEntityDialog.svelte';
   import EntitySearch from './EntitySearch.svelte';
@@ -99,7 +100,7 @@
 
     return {
       name: editingRow.name,
-      websiteUrl: '',
+      websiteUrl: editingRow.websiteUrl ?? '',
       countryCode: editingRow.countryCode ?? '',
       notes: ''
     };
@@ -208,8 +209,10 @@
         id: entity.id,
         name: entity.name,
         countryCode: entity.address?.country ?? null,
+        websiteUrl: entity.websiteUrl ?? null,
         usageCount: 0,
-        isSystemSeeded: false
+        isSystemSeeded: false,
+        seller: mapSellerToForm(entity)
       };
     }
 
@@ -217,6 +220,7 @@
       id: entity.id,
       name: entity.name,
       countryCode: entity.countryCode ?? null,
+      websiteUrl: entity.websiteUrl ?? null,
       usageCount: 0,
       isSystemSeeded: false
     };
@@ -418,21 +422,15 @@
         : (result as Manufacturer);
     }
 
-    const payload = {
+    // The update replaces the whole seller: start from the stored values the form doesn't show
+    const payload = mapFormToUpdatePayload({
+      sellerType: 'SHOP',
+      ...editingRow.seller,
       id: editingRow.id,
       name: values.name.trim(),
-      sellerType: 'SHOP' as const,
-      email: null,
-      phone: null,
       websiteUrl: values.websiteUrl.trim() || null,
-      streetAddress: null,
-      extendedAddress: null,
-      city: null,
-      stateRegion: null,
-      postalCode: null,
-      countryCode: values.countryCode.trim().toUpperCase() || null,
-      createdAt: null
-    };
+      countryCode: values.countryCode.trim().toUpperCase() || null
+    });
 
     const result: unknown = await commands.updateSeller(payload);
     if (
