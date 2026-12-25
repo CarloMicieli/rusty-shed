@@ -39,7 +39,7 @@ describe('Wishlists', () => {
     await select('model-info-manufacturer', manufacturer.name);
     await $('#model-info-product-code').setValue('E2E-WISH');
     await $('#model-info-description').setValue('Wished locomotive');
-    const category = drawer.$('.//label[normalize-space()="Category"]');
+    const category = drawer.$('.//label[normalize-space()="Category *"]');
     await select(await category.getAttribute('for'), 'Locomotives');
     await press(drawer.$('.//button[@type="button"][normalize-space()="IV"]'));
     await press(buttonIn(drawer, 'Save'));
