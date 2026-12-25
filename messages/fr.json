@@ -1419,6 +1419,7 @@
   "quick_add_website_placeholder": "https://example.com",
   "quick_add_field_country": "Pays",
   "quick_add_country_placeholder": "FR",
+  "quick_add_country_unknown": "Code pays inconnu. Utilisez un code à deux lettres, comme IT ou DE.",
   "quick_add_name_required": "Le nom est obligatoire.",
   "quick_add_cancel": "Annuler",
   "quick_add_save": "Enregistrer",

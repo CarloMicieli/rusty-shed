@@ -1,4 +1,4 @@
-use crate::core::domain::address::{Address, AddressFields};
+use crate::core::domain::address::AddressFields;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_id::SellerId;
@@ -15,7 +15,15 @@ impl From<SellerRow> for Seller {
             postal: row.postal_code,
             country: row.country_code,
         };
-        let address = Address::try_from(address_fields).ok();
+        // An unreadable country must not hide the other parts of the address
+        let address = address_fields.clone().into_address().unwrap_or_else(|_| {
+            AddressFields {
+                country: None,
+                ..address_fields
+            }
+            .into_address()
+            .unwrap_or_default()
+        });
 
         // Parse timestamps from DB (stored as RFC3339 strings)
         let created_at = DateTime::parse_from_rfc3339(&row.created_at)

@@ -7,6 +7,7 @@ use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::domain::{SellersRepository, SellersUowExt};
 use crate::sellers::infrastructure::database;
 use chrono::Utc;
+use isocountry::CountryCode;
 
 pub struct SqliteSellersRepository<'conn> {
     executor: &'conn mut sqlx::SqliteConnection,
@@ -71,12 +72,12 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
         // Decompose address into flat column values.
         let (street, extended, city, region, postal, country) = match &seller.address {
             Some(addr) => (
-                Some(addr.street_address().to_string()),
+                addr.street_address().map(|s| s.to_string()),
                 addr.extended_address().map(|s| s.to_string()),
-                Some(addr.city().to_string()),
+                addr.city().map(|s| s.to_string()),
                 addr.region().map(|s| s.to_string()),
-                Some(addr.postal_code().to_string()),
-                Some(addr.country_code().alpha2().to_string()),
+                addr.postal_code().map(|s| s.to_string()),
+                addr.country_code().map(|c| c.alpha2().to_string()),
             ),
             None => (None, None, None, None, None, None),
         };
@@ -145,27 +146,21 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
 
                     let (street, extended, city, region, postal, country) = match &address {
                         Some(addr) => (
-                            Some(addr.street_address().to_string()),
+                            addr.street_address().map(|s| s.to_string()),
                             addr.extended_address().map(|s| s.to_string()),
-                            Some(addr.city().to_string()),
+                            addr.city().map(|s| s.to_string()),
                             addr.region().map(|s| s.to_string()),
-                            Some(addr.postal_code().to_string()),
-                            Some(addr.country_code().alpha2().to_string()),
+                            addr.postal_code().map(|s| s.to_string()),
+                            addr.country_code().map(|c| c.alpha2().to_string()),
                         ),
-                        // An incomplete stored address can't be read as an `Address`, so the
-                        // caller never saw it: keep it instead of erasing it.
-                        None => match stored {
-                            Some(row) if Seller::from(row.clone()).address.is_none() => (
-                                row.street_address,
-                                row.extended_address,
-                                row.city,
-                                row.state_region,
-                                row.postal_code,
-                                row.country_code,
-                            ),
-                            _ => (None, None, None, None, None, None),
-                        },
+                        None => (None, None, None, None, None, None),
                     };
+                    // An unreadable stored country is never shown: keep it until it is replaced
+                    let country = country.or_else(|| {
+                        stored
+                            .and_then(|row| row.country_code)
+                            .filter(|code| CountryCode::for_alpha2_caseless(code.trim()).is_err())
+                    });
 
                     if is_new {
                         database::insert_seller(

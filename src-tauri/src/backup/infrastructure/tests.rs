@@ -2264,6 +2264,29 @@ mod roundtrip {
     }
 
     #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_a_seller_country_without_an_address(pool: sqlx::SqlitePool) {
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type, country_code) \
+             VALUES ('trn:seller:country-only', 'Country Only', 'SHOP', 'IT')",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed seller");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+        let imported: (Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT street_address, country_code FROM sellers WHERE id = 'trn:seller:country-only'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .expect("seller should be imported");
+        assert_eq!(imported, (None, Some("IT".to_string())));
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
     async fn it_should_accept_every_delivery_date_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
