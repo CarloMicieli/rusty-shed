@@ -90,7 +90,8 @@
     loading = false;
   }
 
-  async function handleSubmit(payload: UpdateSettingsPayload) {
+  /** Tells whether the settings were saved */
+  async function handleSubmit(payload: UpdateSettingsPayload): Promise<boolean> {
     saving = true;
     const result = await saveSettings(payload);
     if (result.ok) {
@@ -105,6 +106,7 @@
       toaster.signal(m.signal_toast_title(), { description: m.settings_update_failed() });
     }
     saving = false;
+    return result.ok;
   }
 </script>
 

@@ -1563,6 +1563,8 @@
   "settings_modeling_title": "Ihre Modelle",
   "settings_modeling_subtitle": "Die Spurweite und das Stromsystem, die Sie am häufigsten nutzen.",
   "settings_unsaved_changes": "Sie haben ungespeicherte Änderungen",
+  "settings_leave_title": "Einstellungen speichern?",
+  "settings_leave_description": "Sie enthalten Änderungen, die noch nicht gespeichert sind.",
   "settings_sections_label": "Einstellungsbereiche",
   "settings_loading": "Einstellungen werden geladen",
   "export_archive_export_hint": "Speichern Sie Ihre gesamte Sammlung samt Bildern als ZIP-Archiv.",

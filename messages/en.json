@@ -1563,6 +1563,8 @@
   "settings_modeling_title": "Your models",
   "settings_modeling_subtitle": "The scale and power system you use most.",
   "settings_unsaved_changes": "You have unsaved changes",
+  "settings_leave_title": "Save the settings?",
+  "settings_leave_description": "They have changes that are not saved yet.",
   "settings_sections_label": "Settings sections",
   "settings_loading": "Loading settings",
   "export_archive_export_hint": "Save your whole collection, images included, as a ZIP archive.",

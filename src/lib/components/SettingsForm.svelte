@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import * as m from '$lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
@@ -7,7 +7,9 @@
   import { DEFAULT_CATALOGUE_BASE_URL } from '$lib/bindings';
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import * as Select from '$lib/components/ui/select';
+  import { guardNavigation } from '$lib/navigation-guard';
   import { currencyOptions, scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
   import type { Language, PurchaseCurrencyStatus } from '$lib/bindings';
   import type {
@@ -27,7 +29,8 @@
     currencyStatus?: PurchaseCurrencyStatus | null;
     converting?: boolean;
     onconvert?: () => void;
-    onsubmit: (payload: UpdateSettingsPayload) => void;
+    /** Saves the settings and tells whether it worked */
+    onsubmit: (payload: UpdateSettingsPayload) => Promise<boolean>;
   }
 
   const {
@@ -46,6 +49,12 @@
   // Capture initial values as snapshot to avoid Svelte 5 reactivity warnings
   const settingsSnapshot = untrack(() => $state.snapshot(initialSettings));
 
+  let formElement: HTMLFormElement | undefined = $state();
+  /** Goes on to the page that was requested with unsaved changes, while asking about them */
+  let leavePage = $state.raw<(() => void) | null>(null);
+  /** The same, once the user chose to save first */
+  let leaveOnceSaved: (() => void) | null = null;
+
   const formObj = superForm(
     {
       currency: settingsSnapshot.currency,
@@ -62,8 +71,10 @@
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       validators: zodClient(settingsSchema as any),
       onUpdate: async ({ form: formData, cancel }) => {
+        const leave = leaveOnceSaved;
+        leaveOnceSaved = null;
         if (formData.valid) {
-          onsubmit(formData.data);
+          void save(formData.data, leave);
           // The page starts over once saved; until then, or if it fails, keep what was entered
           cancel();
         } else {
@@ -76,11 +87,35 @@
     }
   );
 
-  const { form, enhance, tainted, errors } = formObj;
+  const { form, enhance, tainted, errors, isTainted, reset } = formObj;
 
-  const hasUnsavedChanges = $derived(
-    typeof $tainted === 'boolean' ? $tainted : Object.keys($tainted ?? {}).length > 0
+  const hasUnsavedChanges = $derived(isTainted($tainted));
+
+  $effect(() =>
+    guardNavigation({
+      hasChanges: () => hasUnsavedChanges,
+      ask: (leave) => (leavePage = leave)
+    })
   );
+
+  async function save(payload: UpdateSettingsPayload, leave: (() => void) | null) {
+    if (await onsubmit(payload)) leave?.();
+  }
+
+  /** Submits the form as its button does, so that a wrong value is shown instead of leaving */
+  function saveAndLeave() {
+    leaveOnceSaved = leavePage;
+    leavePage = null;
+    formElement?.requestSubmit();
+  }
+
+  function discardAndLeave() {
+    const leave = leavePage;
+    leavePage = null;
+    reset();
+    // Once the changes are gone, nothing holds the navigation any more
+    if (leave) void tick().then(leave);
+  }
 
   const lengthUnitOptions: { label: string; value: MeasureUnit }[] = [
     { label: m.settings_unit_metric(), value: 'Metric' },
@@ -170,7 +205,7 @@
   {/if}
 {/snippet}
 
-<form class="max-w-4xl space-y-4" method="POST" use:enhance>
+<form bind:this={formElement} class="max-w-4xl space-y-4" method="POST" use:enhance>
   <section
     aria-labelledby="settings-profile"
     class="rounded-lg border border-border bg-card p-4 md:p-6"
@@ -308,7 +343,14 @@
     </div>
   </section>
 
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-4">
+  <!-- With changes it stays in view; the padding of the page keeps it above the bottom navigation -->
+  <div
+    class={[
+      'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-4',
+      hasUnsavedChanges &&
+        'sticky bottom-0 z-10 rounded-lg border border-border bg-card p-3 shadow-lg'
+    ]}
+  >
     {#if hasUnsavedChanges}
       <p class="text-sm text-muted-foreground" role="status">{m.settings_unsaved_changes()}</p>
     {/if}
@@ -317,3 +359,23 @@
     </Button>
   </div>
 </form>
+
+{#if leavePage}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (leavePage = null)}>
+    <AlertDialog.Content>
+      <AlertDialog.Header>
+        <AlertDialog.Title>{m.settings_leave_title()}</AlertDialog.Title>
+        <AlertDialog.Description>{m.settings_leave_description()}</AlertDialog.Description>
+      </AlertDialog.Header>
+      <AlertDialog.Footer>
+        <AlertDialog.Cancel>{m.drawer_discard_cancel()}</AlertDialog.Cancel>
+        <Button type="button" variant="outline" onclick={discardAndLeave}>
+          {m.drawer_discard_confirm()}
+        </Button>
+        <AlertDialog.Action disabled={saving} onclick={saveAndLeave}>
+          {m.save_button()}
+        </AlertDialog.Action>
+      </AlertDialog.Footer>
+    </AlertDialog.Content>
+  </AlertDialog.Root>
+{/if}
