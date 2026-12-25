@@ -12,6 +12,7 @@ import type {
   AddRailwayModelToCollectionArgs,
   ReceivePreorderArgs
 } from '$lib/bindings';
+import { existingModelMessage } from '$lib/features/catalogue/existing-model-message';
 import { safeInvoke, getErrorMessage } from '$lib/services';
 import { todayIsoDate } from '$lib/utils/local-date';
 import { isDeletedItem, isOwnedItem, isSoldItem } from './utils/cardDataMapper';
@@ -377,7 +378,7 @@ export class CollectionState {
 
     if (result.ok) {
       if (result.data.modelAlreadyExisted) {
-        toaster.info(m.add_model_already_exists({ code: args.railwayModel.productCode }), {
+        toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
           duration: 8000
         });
       } else {
