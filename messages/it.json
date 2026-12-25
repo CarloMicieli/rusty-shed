@@ -119,6 +119,7 @@
   "settings_library_update_success_seller": "Venditore \"{name}\" aggiornato",
   "settings_library_update_success_buyer": "Acquirente \"{name}\" aggiornato",
   "settings_library_create_error": "Impossibile creare l'entita: {message}",
+  "settings_library_update_error": "Impossibile aggiornare l'entita: {message}",
   "settings_library_delete_success": "Entita \"{name}\" eliminata",
   "settings_library_delete_error_protected": "Questa entita e protetta e non puo essere eliminata.",
   "settings_library_delete_error_in_use": "Questa entita e in uso e non puo essere eliminata.",

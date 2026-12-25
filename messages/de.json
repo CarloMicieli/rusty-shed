@@ -119,6 +119,7 @@
   "settings_library_update_success_seller": "Verkäufer \"{name}\" aktualisiert",
   "settings_library_update_success_buyer": "Käufer \"{name}\" aktualisiert",
   "settings_library_create_error": "Entität konnte nicht erstellt werden: {message}",
+  "settings_library_update_error": "Entität konnte nicht aktualisiert werden: {message}",
   "settings_library_delete_success": "Entität \"{name}\" gelöscht",
   "settings_library_delete_error_protected": "Diese Entität ist geschützt und kann nicht gelöscht werden.",
   "settings_library_delete_error_in_use": "Diese Entität wird verwendet und kann nicht gelöscht werden.",

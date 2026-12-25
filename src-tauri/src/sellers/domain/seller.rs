@@ -1,4 +1,5 @@
 use crate::core::domain::address::Address;
+use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::seller_event::SellerEvent;
 use crate::sellers::domain::seller_id::SellerId;
@@ -13,6 +14,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct Seller {
     /// Strongly-typed seller identifier (format: `trn:seller:{slug}`).
+    ///
+    /// It comes from the first name of the seller and never changes, not even after a rename.
     pub id: SellerId,
 
     /// Human-readable seller name.
@@ -51,5 +54,11 @@ impl Seller {
     /// Pull and clear pending events for persistence.
     pub fn pull_events(&mut self) -> Vec<SellerEvent> {
         std::mem::take(&mut self.pending_events)
+    }
+
+    /// Whether `name` differs from the name of this seller at most in case, spaces and
+    /// punctuation, as `My Shop` and `my-shop` do.
+    pub fn has_similar_name(&self, name: &str) -> bool {
+        SellerId::new_from_parts(&[&self.name]) == SellerId::new_from_parts(&[name])
     }
 }

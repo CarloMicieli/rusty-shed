@@ -1,6 +1,5 @@
 use crate::core::domain::address::{Address, AddressFields};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller::Seller;
@@ -14,12 +13,15 @@ pub struct UpdateSellerUseCase;
 impl UpdateSellerUseCase {
     /// Updates an existing seller and persists the changes using the provided unit of work.
     ///
+    /// A renamed seller keeps its id, because purchases and archives refer to it.
+    ///
     /// # Arguments
     /// - `unit_of_work`: The unit of work providing access to the sellers repository.
     /// - `input`: The input data required to update the seller.
     ///
     /// # Returns
     /// - `Ok(Seller)` if the operation was successful, containing the updated seller.
+    /// - `Err(DomainError::Conflict)` if the new name is too similar to the one of another seller.
     /// - `Err(DomainError)` if an error occurred during the operation.
     ///
     /// # Type Parameters
@@ -32,6 +34,18 @@ impl UpdateSellerUseCase {
     where
         U: SellersUowExt + Send,
     {
+        let mut repo = unit_of_work.sellers_repository();
+        let sellers = repo.list().await?;
+        // Sellers that are similar already, for example imported ones, can still be edited
+        let is_renamed = !sellers
+            .iter()
+            .any(|s| s.id == input.id && s.has_similar_name(&input.name));
+        if is_renamed && sellers.iter().any(|s| s.has_similar_name(&input.name)) {
+            return Err(DomainError::conflict(
+                "A seller with a very similar name already exists",
+            ));
+        }
+
         let now = Utc::now();
         let created_at = input.created_at.unwrap_or(now);
         let address_fields = AddressFields {
@@ -72,13 +86,6 @@ impl UpdateSellerUseCase {
             pending_events: Vec::new(),
         };
 
-        let derived = SellerId::new_from_parts(&[&seller.name]);
-        if seller.id != derived {
-            return Err(DomainError::business_rule(
-                "seller id is immutable and must match slug".to_string(),
-            ));
-        }
-
         let mut seller = seller;
         seller.pending_events.push(SellerEvent::Updated {
             aggregate_id: seller.id.clone(),
@@ -91,7 +98,6 @@ impl UpdateSellerUseCase {
             metadata: seller.metadata,
         });
 
-        let mut repo = unit_of_work.sellers_repository();
         repo.save(&mut seller).await?;
 
         Ok(seller)
@@ -143,29 +149,69 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn it_should_save_the_seller_when_the_id_matches_the_slug() {
+    fn seller(id: &str, name: &str) -> Seller {
+        Seller {
+            id: SellerId::new_from_parts(&[id]),
+            name: name.into(),
+            seller_type: SellerType::Shop,
+            email: None,
+            phone: None,
+            website_url: None,
+            address: None,
+            metadata: Metadata::default(),
+            is_system_seeded: false,
+            pending_events: Vec::new(),
+        }
+    }
+
+    /// Runs the update of `test-shop` to the name `Test Shop` with the given stored sellers.
+    async fn update(stored: Vec<Seller>, expected_saves: usize) -> Result<Seller, DomainError> {
         let mut repo = MockSellersRepository::new();
-        repo.expect_save().times(1).returning(|_| Ok(()));
+        repo.expect_list().return_once(|| Ok(stored));
+        repo.expect_save()
+            .times(expected_saves)
+            .returning(|_| Ok(()));
 
         let mut uow = FakeUow::with_sellers_repo(Box::new(repo));
-        let result = UpdateSellerUseCase::execute(&mut uow, base_input()).await;
-
-        assert!(result.is_ok(), "{result:?}");
-        assert_eq!(result.unwrap().name, "Test Shop");
+        UpdateSellerUseCase::execute(&mut uow, base_input()).await
     }
 
     #[tokio::test]
-    async fn it_should_reject_an_update_that_changes_the_id() {
-        let mut repo = MockSellersRepository::new();
-        repo.expect_save().times(0);
+    async fn it_should_save_the_seller_when_the_id_matches_the_slug() {
+        let result = update(vec![seller("test-shop", "Test Shop")], 1).await;
 
-        let mut input = base_input();
-        input.id = SellerId::new_from_parts(&["different-shop"]);
+        assert_eq!(result.expect("seller should be saved").name, "Test Shop");
+    }
 
-        let mut uow = FakeUow::with_sellers_repo(Box::new(repo));
-        let result = UpdateSellerUseCase::execute(&mut uow, input).await;
+    #[tokio::test]
+    async fn it_should_keep_the_id_of_a_renamed_seller() {
+        let renamed = update(vec![seller("test-shop", "Old Name")], 1)
+            .await
+            .expect("seller should be renamed");
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert_eq!(renamed.id.as_ref(), "trn:seller:test-shop");
+        assert_eq!(renamed.name, "Test Shop");
+    }
+
+    #[tokio::test]
+    async fn it_should_refuse_a_rename_to_the_name_of_another_seller() {
+        let stored = vec![
+            seller("test-shop", "Old Name"),
+            seller("other", "test-shop"),
+        ];
+
+        let result = update(stored, 0).await;
+
+        assert!(matches!(result, Err(DomainError::Conflict { .. })));
+    }
+
+    #[tokio::test]
+    async fn it_should_still_update_a_seller_that_shares_its_name() {
+        let stored = vec![
+            seller("test-shop", "Test Shop"),
+            seller("other", "Test Shop"),
+        ];
+
+        assert!(update(stored, 1).await.is_ok());
     }
 }

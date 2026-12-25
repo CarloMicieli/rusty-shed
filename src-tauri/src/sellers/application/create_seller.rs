@@ -1,6 +1,5 @@
 use crate::core::domain::address::{Address, AddressFields};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller::Seller;
@@ -32,6 +31,16 @@ impl CreateSeller {
     where
         U: SellersUowExt + Send,
     {
+        let mut repo = unit_of_work.sellers_repository();
+        let sellers = repo.list().await?;
+        // The ids don't tell which names are used, because a renamed seller keeps its id
+        if sellers.iter().any(|s| s.has_similar_name(&input.name)) {
+            return Err(DomainError::conflict(
+                "A seller with a very similar name already exists",
+            ));
+        }
+        let id = SellerId::next_available(&input.name, |id| sellers.iter().any(|s| s.id == *id));
+
         let address_fields = AddressFields {
             street: input.street_address.clone(),
             extended: input.extended_address.clone(),
@@ -43,7 +52,7 @@ impl CreateSeller {
         let address = Address::try_from(address_fields).ok();
 
         let seller = Seller {
-            id: SellerId::new_from_parts(&[&input.name]),
+            id,
             name: input.name,
             seller_type: input.seller_type,
             email: input.email,
@@ -67,7 +76,6 @@ impl CreateSeller {
             metadata: seller.metadata,
         });
 
-        let mut repo = unit_of_work.sellers_repository();
         repo.save(&mut seller).await?;
 
         Ok(seller)
@@ -107,6 +115,7 @@ mod tests {
     #[tokio::test]
     async fn it_should_save_the_seller_on_create() -> Result<(), DomainError> {
         let mut mock = MockSellersRepository::new();
+        mock.expect_list().returning(|| Ok(Vec::new()));
         mock.expect_save().returning(|_seller| Ok(()));
 
         let mut uow = FakeUow::with_sellers_repo(Box::new(mock));

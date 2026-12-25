@@ -25,6 +25,21 @@ impl Identifier for SellerId {
     }
 }
 
+impl SellerId {
+    /// Gives the id of a new seller: the slug of its name, followed by a number when the slug is
+    /// taken, for example by a seller that was renamed and kept its id.
+    pub fn next_available(name: &str, is_taken: impl Fn(&SellerId) -> bool) -> Self {
+        let slug = SellerId::new_from_parts(&[name]);
+        let mut id = slug.clone();
+        let mut suffix = 2;
+        while is_taken(&id) {
+            id = SellerId(format!("{slug}-{suffix}"));
+            suffix += 1;
+        }
+        id
+    }
+}
+
 /// Garde validator: rejects a `&str` that cannot be parsed as a `SellerId`.
 pub fn validate_seller_trn(value: &str, _: &()) -> garde::Result {
     SellerId::try_from(value)
@@ -50,6 +65,13 @@ mod tests {
         let id = SellerId::new_from_parts(&["My Shop"]);
         let expected = "trn:seller:my-shop";
         assert_eq!(id.as_ref(), expected);
+    }
+
+    #[test]
+    fn it_should_number_the_id_when_the_slug_is_taken() {
+        let taken = ["trn:seller:my-shop", "trn:seller:my-shop-2"];
+        let id = SellerId::next_available("My Shop", |id| taken.contains(&id.as_ref()));
+        assert_eq!(id.as_ref(), "trn:seller:my-shop-3");
     }
 
     #[test]
