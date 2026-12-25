@@ -2,6 +2,7 @@ use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
+use crate::core::infrastructure::timestamps::parse_db_timestamp;
 use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
 use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
@@ -14,7 +15,7 @@ use crate::train_formations::infrastructure::mappers::{
     self, FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
     TrainFormationView,
 };
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::Utc;
 use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
@@ -85,20 +86,6 @@ fn vehicle_kind(category: &str) -> &str {
         "ELECTRIC_MULTIPLE_UNIT" => "RAILCAR",
         other => other,
     }
-}
-
-fn parse_db_timestamp(value: &str) -> Result<DateTime<Utc>, DomainError> {
-    if let Ok(dt) = DateTime::parse_from_rfc3339(value) {
-        return Ok(dt.with_timezone(&Utc));
-    }
-
-    if let Ok(dt) = NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S") {
-        return Ok(DateTime::from_naive_utc_and_offset(dt, Utc));
-    }
-
-    Err(DomainError::infrastructure(format!(
-        "invalid timestamp format: {value}"
-    )))
 }
 
 impl<'conn> SqlxTrainFormationRepository<'conn> {
@@ -229,8 +216,10 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                 row.version
             ))
         })?;
-        let created_at = parse_db_timestamp(&row.created_at)?;
-        let updated_at = parse_db_timestamp(&row.updated_at)?;
+        let created_at = parse_db_timestamp(&row.created_at)
+            .map_err(|error| DomainError::infrastructure(format!("invalid created_at: {error}")))?;
+        let updated_at = parse_db_timestamp(&row.updated_at)
+            .map_err(|error| DomainError::infrastructure(format!("invalid updated_at: {error}")))?;
 
         Ok(TrainFormation {
             id: row.id,

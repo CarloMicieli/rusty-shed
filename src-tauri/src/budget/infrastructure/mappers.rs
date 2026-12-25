@@ -6,6 +6,7 @@ use crate::core::domain::calendar::{Month, Year};
 use crate::core::domain::currency::Currency;
 use crate::core::domain::metadata::Metadata;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::infrastructure::timestamps::parse_db_timestamp;
 use chrono::{DateTime, Utc};
 use tracing::warn;
 
@@ -14,8 +15,8 @@ fn parse_db_datetime_or_fallback(
     value: &str,
     fallback: DateTime<Utc>,
 ) -> DateTime<Utc> {
-    match DateTime::parse_from_rfc3339(value) {
-        Ok(parsed) => parsed.with_timezone(&Utc),
+    match parse_db_timestamp(value) {
+        Ok(parsed) => parsed,
         Err(error) => {
             warn!("Invalid {field} in budget_config row: {error}. Falling back to {fallback}");
             fallback
@@ -62,9 +63,8 @@ pub fn row_to_extra_budget(row: ExtraBudgetRow) -> Result<ExtraBudgetEntry, Stri
     let currency =
         Currency::from_code(&row.currency).map_err(|e| format!("Invalid currency: {}", e))?;
 
-    let created_at = DateTime::parse_from_rfc3339(&row.created_at)
-        .map_err(|e| format!("Invalid created_at: {}", e))?
-        .with_timezone(&Utc);
+    let created_at =
+        parse_db_timestamp(&row.created_at).map_err(|e| format!("Invalid created_at: {}", e))?;
 
     let id = ExtraBudgetId::try_from(row.id.as_str())
         .map_err(|e| format!("Invalid extra budget ID: {}", e))?;
