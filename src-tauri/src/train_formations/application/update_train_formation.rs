@@ -1,12 +1,12 @@
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::{TrainFormationView, TrainsUowExt};
+use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
 pub struct UpdateTrainFormationUseCase;
 
 impl UpdateTrainFormationUseCase {
     #[allow(clippy::too_many_arguments)]
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         id: String,
         name: Option<String>,
@@ -16,7 +16,7 @@ impl UpdateTrainFormationUseCase {
         epoch: Option<String>,
         notes: Option<String>,
     ) -> Result<TrainFormationView, DomainError> {
-        let mut repo = uow.trains_repo();
+        let mut repo = uow.train_formations_repo();
         let mut formation = repo.find_formation_by_id(&id).await?;
 
         if let Some(name) = name {
@@ -36,9 +36,9 @@ mod tests {
     use crate::app_uow::testing::MockAppUow;
     use crate::core::domain::domain_error::DomainError;
     use crate::core::domain::metadata::Metadata;
-    use crate::trains::domain::formation::train_formation::TrainFormation;
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::TrainFormationView;
+    use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::TrainFormationView;
     use pretty_assertions::assert_eq;
 
     fn empty_formation(id: &str) -> TrainFormation {
@@ -72,7 +72,7 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_propagate_not_found() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_find_formation_by_id().times(1).returning(|id| {
             Err(DomainError::NotFound {
                 id: crate::core::domain::ErrorId::generate(),
@@ -81,7 +81,7 @@ mod tests {
             })
         });
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = UpdateTrainFormationUseCase::execute(
             &mut uow,
             "non-existent".into(),
@@ -104,7 +104,7 @@ mod tests {
     async fn it_should_return_the_updated_view() {
         let formation = empty_formation("f-1");
 
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_find_formation_by_id()
             .times(1)
             .return_once(|_| Ok(formation));
@@ -113,7 +113,7 @@ mod tests {
             .times(1)
             .returning(|_| Ok(make_view("f-1", "Renamed")));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = UpdateTrainFormationUseCase::execute(
             &mut uow,
             "f-1".into(),

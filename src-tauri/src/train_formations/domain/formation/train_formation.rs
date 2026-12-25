@@ -1,7 +1,7 @@
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
-use crate::trains::domain::formation::formation_element::FormationElement;
-use crate::trains::domain::formation::train_formation_event::TrainFormationEvent;
+use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
 use serde::{Deserialize, Serialize};
 
 /// Aggregate root for a named train formation.

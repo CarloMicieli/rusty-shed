@@ -1,17 +1,19 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::{TrainFormationDetail, TrainsUowExt};
+use crate::train_formations::domain::{TrainFormationDetail, TrainFormationsUowExt};
 
 pub struct GetTrainFormationUseCase;
 
 impl GetTrainFormationUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         id: String,
         lang: Language,
     ) -> Result<TrainFormationDetail, DomainError> {
-        uow.trains_repo().get_formation_detail(&id, lang).await
+        uow.train_formations_repo()
+            .get_formation_detail(&id, lang)
+            .await
     }
 }
 
@@ -22,8 +24,8 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::{FormationElementView, TrainFormationDetail};
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::{FormationElementView, TrainFormationDetail};
     use pretty_assertions::assert_eq;
 
     fn make_detail() -> TrainFormationDetail {
@@ -58,12 +60,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_return_the_formation_detail() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_get_formation_detail()
             .times(1)
             .return_once(|_, _| Ok(make_detail()));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result =
             GetTrainFormationUseCase::execute(&mut uow, "f-1".into(), Language::English).await;
 
@@ -73,7 +75,7 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_propagate_not_found() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_get_formation_detail()
             .times(1)
             .returning(|id, _| {
@@ -84,7 +86,7 @@ mod tests {
                 })
             });
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result =
             GetTrainFormationUseCase::execute(&mut uow, "f-missing".into(), Language::English)
                 .await;

@@ -1,14 +1,14 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::formation::formation_element::FormationElement;
-use crate::trains::domain::{FormationElementView, TrainsUowExt};
+use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 use uuid::Uuid;
 
 pub struct AddFormationElementUseCase;
 
 impl AddFormationElementUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         formation_id: String,
         prototype_id: String,
@@ -17,7 +17,7 @@ impl AddFormationElementUseCase {
     ) -> Result<FormationElementView, DomainError> {
         let element_id = Uuid::new_v4().to_string();
 
-        let mut repo = uow.trains_repo();
+        let mut repo = uow.train_formations_repo();
 
         // Verify formation exists and determine element position
         let formation = repo.find_formation_by_id(&formation_id).await?;
@@ -42,9 +42,9 @@ mod tests {
     use crate::core::domain::metadata::Metadata;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
-    use crate::trains::domain::formation::train_formation::TrainFormation;
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::FormationElementView;
+    use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::FormationElementView;
 
     fn empty_formation(id: &str) -> TrainFormation {
         TrainFormation {
@@ -86,7 +86,7 @@ mod tests {
         let formation = empty_formation("f-1");
         let element_view = make_element_view("el-new");
 
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_find_formation_by_id()
             .times(1)
             .return_once(|_| Ok(formation));
@@ -97,7 +97,7 @@ mod tests {
             .times(1)
             .return_once(|_, _| Ok(element_view));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result = AddFormationElementUseCase::execute(
             &mut uow,
             "f-1".into(),

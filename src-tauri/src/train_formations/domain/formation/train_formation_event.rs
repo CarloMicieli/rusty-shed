@@ -1,4 +1,4 @@
-use crate::trains::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::formation_element::FormationElement;
 use serde::{Deserialize, Serialize};
 
 /// Discrete events emitted by the `TrainFormation` aggregate.

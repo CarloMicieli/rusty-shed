@@ -19,7 +19,7 @@ pub mod search;
 pub mod sellers;
 pub mod settings;
 pub mod state;
-pub mod trains;
+pub mod train_formations;
 pub mod viewport;
 pub mod wishlist;
 
@@ -70,7 +70,7 @@ use crate::settings::interface::commands::{
     get_locale, get_settings, initialize_settings, update_settings,
 };
 use crate::state::AppState;
-use crate::trains::interface::command_handlers as trains_command_handlers;
+use crate::train_formations::interface::command_handlers as train_formations_command_handlers;
 use crate::wishlist::interface::command_handlers as wishlist_command_handlers;
 use specta_typescript::Typescript;
 use std::fs;
@@ -347,18 +347,18 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             get_locale,
             database_backup_command_handlers::export_database,
             search_command_handlers::global_search,
-            trains_command_handlers::create_train_formation,
-            trains_command_handlers::update_train_formation,
-            trains_command_handlers::delete_train_formation,
-            trains_command_handlers::get_train_formation,
-            trains_command_handlers::get_train_formations,
-            trains_command_handlers::add_formation_element,
-            trains_command_handlers::remove_formation_element,
-            trains_command_handlers::reorder_formation_elements,
-            trains_command_handlers::assign_rolling_stock_to_element,
-            trains_command_handlers::set_traction_override,
-            trains_command_handlers::get_formation_categories,
-            trains_command_handlers::create_formation_category
+            train_formations_command_handlers::create_train_formation,
+            train_formations_command_handlers::update_train_formation,
+            train_formations_command_handlers::delete_train_formation,
+            train_formations_command_handlers::get_train_formation,
+            train_formations_command_handlers::get_train_formations,
+            train_formations_command_handlers::add_formation_element,
+            train_formations_command_handlers::remove_formation_element,
+            train_formations_command_handlers::reorder_formation_elements,
+            train_formations_command_handlers::assign_rolling_stock_to_element,
+            train_formations_command_handlers::set_traction_override,
+            train_formations_command_handlers::get_formation_categories,
+            train_formations_command_handlers::create_formation_category
         ])
 }
 

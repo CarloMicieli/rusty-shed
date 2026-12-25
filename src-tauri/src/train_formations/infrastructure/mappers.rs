@@ -1,11 +1,11 @@
 use crate::prototypes::domain::prototype::PrototypeView;
-use crate::trains::infrastructure::entities::{
+use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, TrainFormationRow, TrainFormationSummaryRow,
 };
 
-// Re-export all view types so existing `use crate::trains::infrastructure::mappers::*`
+// Re-export all view types so existing `use crate::train_formations::infrastructure::mappers::*`
 // call-sites continue to compile without modification.
-pub use crate::trains::domain::views::{
+pub use crate::train_formations::domain::views::{
     AssignedVehicleView, FormationCategoryView, FormationElementView, TrainFormationDetail,
     TrainFormationSummary, TrainFormationView,
 };

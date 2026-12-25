@@ -1,18 +1,18 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::trains::domain::{FormationElementView, TrainsUowExt};
+use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 
 pub struct SetTractionOverrideUseCase;
 
 impl SetTractionOverrideUseCase {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U: TrainsUowExt + Send>(
+    pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         element_id: String,
         traction_override: i32,
         lang: Language,
     ) -> Result<FormationElementView, DomainError> {
-        uow.trains_repo()
+        uow.train_formations_repo()
             .set_element_traction_override(&element_id, traction_override, lang)
             .await
     }
@@ -25,8 +25,8 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
-    use crate::trains::domain::repository::MockTrainsRepository;
-    use crate::trains::domain::views::FormationElementView;
+    use crate::train_formations::domain::repository::MockTrainFormationsRepository;
+    use crate::train_formations::domain::views::FormationElementView;
     use pretty_assertions::assert_eq;
 
     fn make_element_view(id: &str, traction_override: i32) -> FormationElementView {
@@ -51,12 +51,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_set_the_override_and_return_the_view() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
             .returning(|_, value, _| Ok(make_element_view("el-1", value)));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result =
             SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), -1, Language::English)
                 .await;
@@ -67,12 +67,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_should_propagate_a_repository_error() {
-        let mut repo = MockTrainsRepository::new();
+        let mut repo = MockTrainFormationsRepository::new();
         repo.expect_set_element_traction_override()
             .times(1)
             .returning(|_, _, _| Err(DomainError::infrastructure("write failed")));
 
-        let mut uow = MockAppUow::new().with_trains_repo(repo);
+        let mut uow = MockAppUow::new().with_train_formations_repo(repo);
         let result =
             SetTractionOverrideUseCase::execute(&mut uow, "el-1".into(), 1, Language::English)
                 .await;

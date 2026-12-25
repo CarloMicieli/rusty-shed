@@ -4,13 +4,13 @@ use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
 use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
-use crate::trains::domain::formation::formation_element::FormationElement;
-use crate::trains::domain::formation::train_formation::TrainFormation;
-use crate::trains::infrastructure::entities::{
+use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, TrainFormationRow,
     TrainFormationSummaryRow,
 };
-use crate::trains::infrastructure::mappers::{
+use crate::train_formations::infrastructure::mappers::{
     self, FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
     TrainFormationView,
 };
@@ -819,14 +819,16 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 }
 
 // ---------------------------------------------------------------------------
-// TrainsRepository trait implementation
+// TrainFormationsRepository trait implementation
 // ---------------------------------------------------------------------------
 
-use crate::trains::domain::repository::{TrainsRepository, TrainsUowExt};
+use crate::train_formations::domain::repository::{
+    TrainFormationsRepository, TrainFormationsUowExt,
+};
 use async_trait::async_trait;
 
 #[async_trait]
-impl TrainsRepository for SqlxTrainFormationRepository<'_> {
+impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
     async fn find_formation_by_id(&mut self, id: &str) -> Result<TrainFormation, DomainError> {
         self.find_by_id_raw(id).await
     }
@@ -919,13 +921,13 @@ impl TrainsRepository for SqlxTrainFormationRepository<'_> {
 }
 
 // ---------------------------------------------------------------------------
-// TrainsUowExt for SqliteUnitOfWork
+// TrainFormationsUowExt for SqliteUnitOfWork
 // ---------------------------------------------------------------------------
 
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 
-impl TrainsUowExt for SqliteUnitOfWork {
-    fn trains_repo(&mut self) -> Box<dyn TrainsRepository + '_> {
+impl TrainFormationsUowExt for SqliteUnitOfWork {
+    fn train_formations_repo(&mut self) -> Box<dyn TrainFormationsRepository + '_> {
         Box::new(SqlxTrainFormationRepository::new(&mut self.tx))
     }
 }
@@ -939,8 +941,8 @@ mod tests {
     use crate::core::domain::Language;
     use crate::core::domain::domain_error::DomainError;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
-    use crate::trains::domain::formation::formation_element::FormationElement;
-    use crate::trains::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::formation::formation_element::FormationElement;
+    use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
