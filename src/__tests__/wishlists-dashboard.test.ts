@@ -210,6 +210,34 @@ describe('WishlistsDashboard', () => {
       );
     });
 
+    it('refuses the name of another list', async () => {
+      const user = userEvent.setup();
+      mockWishlistState.wishlists = [
+        ...mockWishlistState.wishlists,
+        { id: 'wishlist-3', name: 'Christmas', isDefault: false, count: 0 }
+      ];
+      render(WishlistsDashboard);
+
+      await user.click(screen.getByRole('button', { name: 'wishlists_list_actions' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'wishlist_header_rename' }));
+      const input = await screen.findByRole('textbox', { name: 'wishlists_rename_label' });
+      expect(input).not.toBeInvalid();
+      await user.clear(input);
+      await user.type(input, ' christmas{Enter}');
+
+      expect(input).toBeInvalid();
+      expect(input).toHaveAccessibleDescription('wishlists_name_taken');
+      expect(mockWishlistState.renameWishlist).not.toHaveBeenCalled();
+
+      await user.type(input, ' 2026{Enter}');
+      await waitFor(() =>
+        expect(mockWishlistState.renameWishlist).toHaveBeenCalledWith(
+          'wishlist-1',
+          'christmas 2026'
+        )
+      );
+    });
+
     it('renames the open list', async () => {
       const user = userEvent.setup();
       render(WishlistsDashboard);

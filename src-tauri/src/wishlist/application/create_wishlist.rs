@@ -25,6 +25,8 @@ impl CreateWishlistUseCase {
     ///
     /// # Returns
     /// * `WishlistPreview` on success.
+    /// * `DomainError::Conflict` when another wishlist has the same name. The new one is already
+    ///   written by then, so the caller must not commit the unit of work.
     /// * `DomainError` on failure.
     ///
     /// # Type Parameters
@@ -56,6 +58,7 @@ impl CreateWishlistUseCase {
 
         // Return the freshly created preview by listing previews and finding by id
         let previews = repo.find_wishlists().await?;
+        WishlistPreview::ensure_unique_name(&previews, &wishlist.id, &wishlist.name)?;
         let maybe = previews
             .into_iter()
             .find(|p| p.id.to_string() == wishlist.id.to_string());

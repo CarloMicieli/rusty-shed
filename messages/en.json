@@ -318,6 +318,7 @@
   "wishlists_list_actions": "List actions",
   "wishlists_item_actions": "More actions",
   "wishlists_rename_label": "List name",
+  "wishlists_name_taken": "Another list already has this name",
   "wishlists_delete_list_confirm_title": "Delete “{name}”?",
   "wishlists_delete_list_confirm_message": "The list and every model in it ({count}) will be removed from your wishlists. This can't be undone.",
   "wishlists_remove_item_confirm_title": "Remove this model from the list?",
