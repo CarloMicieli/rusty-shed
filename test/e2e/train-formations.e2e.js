@@ -80,5 +80,11 @@ describe('Train formations', () => {
     await expect($(listed)).not.toBeExisting();
     const formations = await invoke('get_train_formations');
     expect(formations.map(({ name }) => name)).not.toContain('E2E Express');
+
+    // The page of the deleted formation
+    await browser.back();
+    await expect($('//main//h3[normalize-space()="Train formation not found"]')).toBeExisting();
+    await press($('//main//button[normalize-space()="All train formations"]'));
+    await expect($('//main//h1[normalize-space()="Train Formations"]')).toBeExisting();
   });
 });

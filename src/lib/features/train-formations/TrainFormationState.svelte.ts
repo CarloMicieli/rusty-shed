@@ -22,7 +22,7 @@ import type {
   SetTractionOverrideArgs,
   PrototypeArgs
 } from '$lib/bindings';
-import { getErrorMessage } from '$lib/services';
+import { getErrorMessage, isNotFoundError } from '$lib/services';
 import * as svc from './services/formations.service.js';
 import { hasTraction } from './domain/traction.js';
 
@@ -32,6 +32,7 @@ export class TrainFormationState {
   #error = $state<string | null>(null);
   #detail = $state.raw<TrainFormationDetail | null>(null);
   #detailError = $state<string | null>(null);
+  #isDetailMissing = $state(false);
   /** The formation on screen, which a slower answer about another one must not replace */
   #activeId: string | null = null;
   #categories = $state<FormationCategoryView[]>([]);
@@ -66,6 +67,11 @@ export class TrainFormationState {
 
   get detailError(): string | null {
     return this.#detailError;
+  }
+
+  /** Whether the formation doesn't exist, such as after going back to a deleted one */
+  get isDetailMissing(): boolean {
+    return this.#isDetailMissing;
   }
 
   get isPrototypesLoading(): boolean {
@@ -128,6 +134,7 @@ export class TrainFormationState {
   async loadDetail(id: string): Promise<void> {
     this.#activeId = id;
     this.#detailError = null;
+    this.#isDetailMissing = false;
     if (this.#detail?.id !== id) this.#detail = null;
     const result = await svc.getTrainFormation(id);
     if (this.#activeId !== id) return;
@@ -137,6 +144,7 @@ export class TrainFormationState {
       // Keep what is on screen when only refreshing it failed
       toaster.error(getErrorMessage(result.error));
     } else {
+      this.#isDetailMissing = isNotFoundError(result.error);
       this.#detailError = getErrorMessage(result.error);
     }
   }
