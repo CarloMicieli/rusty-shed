@@ -36,7 +36,17 @@ const isolatedSpecs = ['app-load', 'data-isolation', 'first-run'];
  * These write to the shared database, and only Linux lets the data folder be replaced. The first
  * two check the totals of the finance page, so they run before the others add to them.
  */
-const sharedSpecs = ['purchase', 'spare-parts', 'collection', 'wishlists', 'backup'];
+const sharedSpecs = [
+  'purchase',
+  'spare-parts',
+  'collection',
+  'wishlists',
+  'backup',
+  'train-formations',
+  'accessories',
+  'dcc',
+  'library'
+];
 
 const specs = process.platform === 'linux' ? [...isolatedSpecs, ...sharedSpecs] : isolatedSpecs;
 

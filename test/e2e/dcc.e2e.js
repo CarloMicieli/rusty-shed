@@ -1,0 +1,67 @@
+import { $, browser, expect } from '@wdio/globals';
+import {
+  addLocomotive,
+  buttonIn,
+  goTo,
+  invoke,
+  openDialog,
+  pick,
+  press,
+  startApp,
+  today
+} from './support.js';
+
+describe('DCC', () => {
+  let decoder;
+
+  /** Units of the decoder that are not in a vehicle. Other tests may have bought some. */
+  async function available() {
+    const inventory = await invoke('get_decoder_inventory');
+    return inventory.find((stock) => stock.decoder.id === decoder.id).available;
+  }
+
+  before(async () => {
+    await startApp();
+    [decoder] = await invoke('get_decoders');
+    const seller = await invoke('create_seller', {
+      payload: { name: 'E2E Decoder Shop', sellerType: 'SHOP' }
+    });
+    await invoke('add_decoder_purchase', {
+      args: {
+        decoderId: decoder.id,
+        quantity: 2,
+        unitPrice: { amount: 3000, currency: 'EUR' },
+        sellerId: seller.id,
+        purchaseDate: today()
+      }
+    });
+    await addLocomotive({
+      productCode: 'E2E-DCC',
+      description: 'Digital locomotive',
+      roadNumber: 'E2E 301',
+      control: 'DCC_READY',
+      dccInterface: decoder.decoderInterface
+    });
+    await browser.refresh();
+  });
+
+  it('installs a decoder from the stock', async () => {
+    const before = await available();
+    await goTo('/dcc-management');
+    const drawer = await openDialog(
+      '//main//tr[contains(., "Digital locomotive")]//button[starts-with(@aria-label, "Install decoder")]',
+      'Install decoder'
+    );
+    await pick('decoder-model', decoder.productCode);
+    await $('#decoder-address').setValue('4711');
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+
+    const row = $('//main//tr[contains(., "Digital locomotive")]');
+    await expect(row.$('./td[1]')).toHaveText('4711');
+    expect(await available()).toBe(before - 1);
+
+    await browser.refresh();
+    await expect(row.$('./td[1]')).toHaveText('4711');
+  });
+});
