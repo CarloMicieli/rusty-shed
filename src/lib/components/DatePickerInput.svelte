@@ -2,6 +2,7 @@
   import * as Popover from '$lib/components/ui/popover';
   import { Calendar } from '$lib/components/ui/calendar';
   import { CalendarDate } from '@internationalized/date';
+  import * as m from '$lib/paraglide/messages.js';
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import CalendarIcon from '@lucide/svelte/icons/calendar';
 
@@ -22,7 +23,7 @@
     onSelect,
     maxValue,
     minValue,
-    placeholder = 'Select date',
+    placeholder = m.placeholder_date(),
     disabled = false,
     align = 'end',
     id,
@@ -75,6 +76,7 @@
   <Popover.Content class="w-auto border-border bg-card p-0" {align}>
     <Calendar
       type="single"
+      locale={regionalManager.locale}
       value={calendarValue}
       {maxValue}
       {minValue}

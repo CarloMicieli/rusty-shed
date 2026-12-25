@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { CalendarDate } from '@internationalized/date';
+import { baseLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
 
 // Mock the regionalManager to control date formatting
 vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
   regionalManager: {
+    locale: 'it-IT',
     formatDate: (iso: string) => {
       const [y, mo, d] = iso.split('-').map(Number);
       const date = new Date(y, mo - 1, d);
@@ -48,6 +51,20 @@ describe('DatePickerInput', () => {
     });
 
     expect(screen.getByText('Select date')).toBeInTheDocument();
+  });
+
+  it('shows the placeholder and the calendar in the language of the app', async () => {
+    overwriteGetLocale(() => 'it');
+    try {
+      const { rerender } = render(DatePickerInput, { props: {} });
+      expect(screen.getByRole('button')).toHaveTextContent('Seleziona una data');
+
+      await rerender({ value: '2026-05-17' });
+      await userEvent.click(screen.getByRole('button'));
+      expect(await screen.findByText('maggio 2026')).toBeInTheDocument();
+    } finally {
+      overwriteGetLocale(() => baseLocale);
+    }
   });
 
   it('renders with custom placeholder', () => {

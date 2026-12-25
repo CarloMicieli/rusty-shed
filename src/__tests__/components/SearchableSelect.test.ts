@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import { render, fireEvent, screen } from '@testing-library/svelte';
+import { baseLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
+import SearchableSelect from '$lib/components/SearchableSelect.svelte';
 import SearchableSelectTest from './SearchableSelectTest.svelte';
 
 describe('SearchableSelect with Snippets', () => {
@@ -20,5 +22,21 @@ describe('SearchableSelect with Snippets', () => {
 
     expect(itItem.textContent).toBe('Italy (IT)');
     expect(deItem.textContent).toBe('Germany (DE)');
+  });
+});
+
+describe('SearchableSelect in Italian', () => {
+  beforeEach(() => overwriteGetLocale(() => 'it'));
+  afterEach(() => overwriteGetLocale(() => baseLocale));
+
+  it('translates its own texts', async () => {
+    render(SearchableSelect, { options: [{ value: 'IT', label: 'Italia' }] });
+    const trigger = screen.getByRole('button');
+    expect(trigger).toHaveTextContent('-- Seleziona --');
+
+    await fireEvent.click(trigger);
+    const search = screen.getByPlaceholderText('Cerca…');
+    await fireEvent.input(search, { target: { value: 'zzzz' } });
+    expect(screen.getByText('Nessun risultato trovato')).toBeInTheDocument();
   });
 });
