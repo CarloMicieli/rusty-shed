@@ -186,6 +186,7 @@
           id="drawer-length-mm"
           label="{m.rolling_stock_field_length()} (mm)"
           type="number"
+          step="any"
           min={0}
           class="font-mono"
           bind:value={lengthMm}
@@ -195,6 +196,7 @@
           id="drawer-minimum-radius"
           label="{m.vehicle_minimum_radius()} (mm)"
           type="number"
+          step="any"
           min={0}
           class="font-mono"
           bind:value={minimumRadius}
