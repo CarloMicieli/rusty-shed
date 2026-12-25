@@ -755,6 +755,7 @@
   "maintenance_add_event_date_label": "Date d'exécution",
   "maintenance_add_event_type_label": "Type d'entretien",
   "maintenance_add_event_type_placeholder": "Sélectionner un type...",
+  "maintenance_add_event_type_required": "Veuillez sélectionner un type d'entretien",
   "maintenance_add_event_notes_label": "Notes (facultatif)",
   "maintenance_add_event_notes_placeholder": "Ajouter des notes sur l'entretien...",
   "maintenance_add_event_submit": "Enregistrer l'entretien",

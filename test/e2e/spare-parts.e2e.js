@@ -67,6 +67,16 @@ describe('Spare parts', () => {
     await expectStock(96);
   });
 
+  it('refuses a service without a type', async () => {
+    await goTo('/maintenance');
+    await press($('main button[aria-label="Log service"]'));
+    await pick('loco-select', 'E2E 001');
+    await press($('//button[normalize-space()="Log Event"]'));
+    await expect($('#maintenance-type')).toBeFocused();
+    await expect($('#maintenance-type-error')).toBeDisplayedInViewport();
+    await browser.refresh();
+  });
+
   it('refuses a service that needs more pieces than there are', async () => {
     await replaceCouplers(97);
     await expect($('#spare-pieces-error')).toHaveText(

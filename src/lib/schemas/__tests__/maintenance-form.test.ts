@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/paraglide/messages.js', () => ({
-  error_required: () => 'Required'
+  error_required: () => 'Required',
+  maintenance_add_event_type_required: () => 'Type required'
 }));
 
 import { maintenanceSchema } from '../maintenance-form';
@@ -24,7 +25,8 @@ describe('maintenanceSchema', () => {
     for (const selectedLocoId of [null, '', '   ']) {
       const result = maintenanceSchema.safeParse({
         selectedLocoId,
-        datePerformed: '2026-11-27'
+        datePerformed: '2026-11-27',
+        maintenanceType: 'LUBRICATION'
       });
 
       expect(result.success).toBe(false);
@@ -34,10 +36,23 @@ describe('maintenanceSchema', () => {
     }
   });
 
+  it('requires a maintenance type', () => {
+    for (const maintenanceType of [null, '', undefined]) {
+      const result = maintenanceSchema.safeParse({
+        selectedLocoId: 'rolling-stock-1',
+        datePerformed: '2026-11-27',
+        maintenanceType
+      });
+
+      expect(result.error?.issues.map(({ path }) => path[0])).toEqual(['maintenanceType']);
+    }
+  });
+
   it('requires a date even though optional fields have defaults', () => {
     const result = maintenanceSchema.safeParse({
       selectedLocoId: 'rolling-stock-1',
-      datePerformed: ''
+      datePerformed: '',
+      maintenanceType: 'LUBRICATION'
     });
 
     expect(result.success).toBe(false);
@@ -46,13 +61,14 @@ describe('maintenanceSchema', () => {
   it('defaults optional fields to null or empty strings', () => {
     const result = maintenanceSchema.parse({
       selectedLocoId: 'rolling-stock-1',
-      datePerformed: '2026-11-27'
+      datePerformed: '2026-11-27',
+      maintenanceType: 'LUBRICATION'
     });
 
     expect(result).toEqual({
       selectedLocoId: 'rolling-stock-1',
       datePerformed: '2026-11-27',
-      maintenanceType: null,
+      maintenanceType: 'LUBRICATION',
       notes: '',
       initialCondition: '',
       nextMaintenanceDate: null,
@@ -65,13 +81,15 @@ describe('maintenanceSchema', () => {
     expect(
       maintenanceSchema.safeParse({
         selectedLocoId: 42,
-        datePerformed: '2026-11-27'
+        datePerformed: '2026-11-27',
+        maintenanceType: 'LUBRICATION'
       }).success
     ).toBe(false);
     expect(
       maintenanceSchema.safeParse({
         selectedLocoId: 'rolling-stock-1',
-        datePerformed: 20261127
+        datePerformed: 20261127,
+        maintenanceType: 'LUBRICATION'
       }).success
     ).toBe(false);
   });
