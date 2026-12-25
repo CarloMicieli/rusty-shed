@@ -129,6 +129,8 @@ trn:prototype:fs-d343,trn:railway-company:fs,D.343,,LOCOMOTIVE,DIESEL_LOCOMOTIVE
 trn:prototype:fs-d343-2000,trn:railway-company:fs,D.343,2000,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d345,trn:railway-company:fs,D.345,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d443,trn:railway-company:fs,D.443,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d443-1,trn:railway-company:fs,D.443,1,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d443-2,trn:railway-company:fs,D.443,2,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445,trn:railway-company:fs,D.445,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445-1,trn:railway-company:fs,D.445,1,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d445-2,trn:railway-company:fs,D.445,2,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
@@ -147,8 +149,10 @@ trn:prototype:fs-e428-2,trn:railway-company:fs,E.428,2,LOCOMOTIVE,ELECTRIC_LOCOM
 trn:prototype:fs-e428-3,trn:railway-company:fs,E.428,3,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e428-4,trn:railway-company:fs,E.428,4,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-tartaruga,trn:railway-company:fs,E.444,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e444-1,trn:railway-company:fs,E.444,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-2,trn:railway-company:fs,E.444,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444-proto,trn:railway-company:fs,E.444,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e444-005,trn:railway-company:fs,E.444,005,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e444r,trn:railway-company:fs,E.444R,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e447,trn:railway-company:fs,E.447,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e453,trn:railway-company:fs,E.453,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -156,7 +160,11 @@ trn:prototype:fs-e454,trn:railway-company:fs,E.454,,LOCOMOTIVE,ELECTRIC_LOCOMOTI
 trn:prototype:fs-e464,trn:railway-company:fs,E.464,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e494,trn:railway-company:fs,E.494 (TRAXX DC3),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e626,trn:railway-company:fs,E.626,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-1,trn:railway-company:fs,E.626,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-2,trn:railway-company:fs,E.626,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e626-2-ric,trn:railway-company:fs,E.626,2-RIC,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-3,trn:railway-company:fs,E.626,3,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-e626-4,trn:railway-company:fs,E.626,4,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632,trn:railway-company:fs,E.632,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632-1,trn:railway-company:fs,E.632,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e632-proto,trn:railway-company:fs,E.632,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -173,7 +181,6 @@ trn:prototype:fs-e646,trn:railway-company:fs,E.646,,LOCOMOTIVE,ELECTRIC_LOCOMOTI
 trn:prototype:fs-e646-1,trn:railway-company:fs,E.646,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-2,trn:railway-company:fs,E.646,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-2-nav,trn:railway-company:fs,E.646,2-NAV,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
-trn:prototype:fs-e646-nav,trn:railway-company:fs,E.646,NAV,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e646-proto,trn:railway-company:fs,E.646,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e652,trn:railway-company:fs,E.652,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-e652-proto,trn:railway-company:fs,E.652,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
@@ -406,9 +413,12 @@ trn:prototype:fs-e625,trn:railway-company:fs,E.625,,LOCOMOTIVE,ELECTRIC_LOCOMOTI
 trn:prototype:fs-d146,trn:railway-company:fs,D.146,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d234,trn:railway-company:fs,D.234,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d235,trn:railway-company:fs,D.235,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-d236,trn:railway-company:fs,D.236,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d255,trn:railway-company:fs,D.255,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d442,trn:railway-company:fs,D.442,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-d449,trn:railway-company:fs,D.449,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-ne120,trn:railway-company:fs,Ne.120,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
+trn:prototype:fs-ne700,trn:railway-company:fs,Ne.700,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-gr290,trn:railway-company:fs,Gr. 290,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-gr310,trn:railway-company:fs,Gr. 310,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
 trn:prototype:fs-gr420,trn:railway-company:fs,Gr. 420,,LOCOMOTIVE,STEAM_LOCOMOTIVE,,,,1,0
