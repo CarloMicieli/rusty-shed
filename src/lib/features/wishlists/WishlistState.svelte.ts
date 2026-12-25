@@ -10,6 +10,7 @@ import type {
   AddRailwayModelToWishListArgs
 } from '$lib/bindings';
 import { safeInvoke, getErrorMessage, isRetryableError } from '$lib/services';
+import { todayIsoDate } from '$lib/utils/local-date';
 
 // Using WishlistPreview from bindings directly
 export type { WishlistPreview as WishlistPreviewLite };
@@ -381,8 +382,7 @@ export class WishlistState {
       railwayModelId: modelId,
       priority: 'NORMAL',
       status: 'WANTED',
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity
-      addedDate: new Date().toISOString().slice(0, 10),
+      addedDate: todayIsoDate(),
       removedDate: null,
       notes: null,
       desiredPrice: null,

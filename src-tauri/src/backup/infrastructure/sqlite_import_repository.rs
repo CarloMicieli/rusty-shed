@@ -2066,7 +2066,7 @@ impl SqliteImportRepository {
         .bind(
             budget
                 .last_reset_year
-                .unwrap_or_else(|| chrono::Utc::now().year()),
+                .unwrap_or_else(|| chrono::Local::now().year()),
         )
         .execute(&mut **tx)
         .await;

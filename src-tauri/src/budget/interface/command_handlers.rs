@@ -187,7 +187,7 @@ pub async fn get_monthly_budget_records_inner(
 ) -> Result<Vec<MonthlyBudgetRecordDto>, CommandError> {
     let year = match args.year {
         Some(y) => y,
-        None => Year::try_from(chrono::Utc::now().year())
+        None => Year::try_from(chrono::Local::now().year())
             .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?,
     };
 
@@ -223,7 +223,7 @@ pub async fn get_budget_bootstrap_inner(
 ) -> Result<BudgetBootstrapDto, CommandError> {
     let year = match args.year {
         Some(year) => year,
-        None => Year::try_from(chrono::Utc::now().year())
+        None => Year::try_from(chrono::Local::now().year())
             .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?,
     };
 
@@ -356,7 +356,7 @@ pub async fn get_quarterly_summaries_inner(
 fn resolve_quarterly_year(input: Option<Year>) -> Result<Year, CommandError> {
     match input {
         Some(year) => Ok(year),
-        None => Year::try_from(chrono::Utc::now().year())
+        None => Year::try_from(chrono::Local::now().year())
             .map_err(|e| CommandError::from(DomainError::validation(e.to_string()))),
     }
 }
@@ -598,7 +598,7 @@ mod tests {
         assert_eq!(config.monthly_amount, 10_000);
         assert_eq!(config.yearly_amount, 120_000);
         assert_eq!(config.currency, Currency::EUR);
-        assert_eq!(config.last_reset_year, chrono::Utc::now().year());
+        assert_eq!(config.last_reset_year, chrono::Local::now().year());
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -694,17 +694,17 @@ mod tests {
             "INSERT INTO scenery_purchases \
              (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
              VALUES ('trn:scenery-purchase:1', 'trn:scenery-inventory:1', 'trn:scenery:acme:1', 2, \
-                     1500, 'EUR', date('now'))",
+                     1500, 'EUR', date('now', 'localtime'))",
             "INSERT INTO spare_products (id, name, manufacturer_id, part_type, package_size) \
              VALUES ('trn:spare-product:1', 'Couplers', 'trn:manufacturer:acme', 'COUPLERS', 50)",
             "INSERT INTO spare_purchases \
              (id, spare_product_id, quantity, package_size, unit_price_amount, price_currency, \
               purchase_date) \
-             VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 2, 50, 800, 'EUR', date('now'))",
+             VALUES ('trn:spare-purchase:1', 'trn:spare-product:1', 2, 50, 800, 'EUR', date('now', 'localtime'))",
             "INSERT INTO publications (id, type, language) VALUES ('trn:publication:1', 'BOOK', 'en')",
             "INSERT INTO publication_purchases \
              (publication_id, price_amount, price_currency, purchase_date) \
-             VALUES ('trn:publication:1', 700, 'EUR', date('now'))",
+             VALUES ('trn:publication:1', 700, 'EUR', date('now', 'localtime'))",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed");
         }
@@ -758,7 +758,7 @@ mod tests {
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_count_a_purchase_of_last_year_in_yearly_spending_only(pool: SqlitePool) {
-        let last_year = chrono::Utc::now().year() - 1;
+        let last_year = chrono::Local::now().year() - 1;
         for sql in [
             "INSERT INTO manufacturers (id, name, status) \
              VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
@@ -806,7 +806,7 @@ mod tests {
         assert!(
             records
                 .iter()
-                .all(|record| record.year.value() == chrono::Utc::now().year())
+                .all(|record| record.year.value() == chrono::Local::now().year())
         );
     }
 
@@ -925,7 +925,7 @@ mod tests {
     #[test]
     fn it_should_default_the_quarterly_year_to_the_current_year() {
         let resolved = resolve_quarterly_year(None).expect("resolution should succeed");
-        assert_eq!(resolved.value(), chrono::Utc::now().year());
+        assert_eq!(resolved.value(), chrono::Local::now().year());
     }
 
     #[test]

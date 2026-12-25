@@ -1,6 +1,7 @@
 import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '$lib/bindings';
 import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
 import { maintenanceTitle } from '$lib/features/maintenance/utils/maintenance-entries';
+import { toIsoDate } from '$lib/utils/local-date';
 
 /** Preorders expected within this many days are worth a reminder */
 const PREORDER_NOTICE_DAYS = 30;
@@ -26,12 +27,6 @@ export interface PreorderAttention extends AttentionBase {
 }
 
 export type AttentionItem = ServiceAttention | PreorderAttention;
-
-/** Local calendar date as YYYY-MM-DD, which sorts and compares as text */
-function toIsoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 export const ownedItems = (items: CollectionItemView[]) => items.filter(isOwnedItem);
 

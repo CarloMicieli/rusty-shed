@@ -287,7 +287,7 @@ mod tests {
     use crate::budget::domain::{BudgetMode, ExtraBudgetEntry};
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::{Currency, MonetaryAmount};
-    use chrono::Utc;
+    use chrono::Local;
     use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
@@ -565,7 +565,7 @@ mod tests {
             assert_eq!(loaded_config.base_amount.amount, 240_000);
             assert_eq!(
                 loaded_config.last_reset_year.value(),
-                Utc::now()
+                Local::now()
                     .format("%Y")
                     .to_string()
                     .parse::<i32>()

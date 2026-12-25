@@ -216,7 +216,7 @@ pub async fn add_railway_model_to_wish_list_inner(
         status: args.status.unwrap_or_default(),
         desired_price,
         notes: args.notes,
-        added_date: args.added_date.unwrap_or(chrono::Utc::now().date_naive()),
+        added_date: args.added_date.unwrap_or(chrono::Local::now().date_naive()),
     };
     AddToWishlistUseCase::execute(&mut unit_of_work, id_provider, add_input).await?;
     unit_of_work.commit().await?;
@@ -602,6 +602,7 @@ mod tests {
             item.railway_model_id.to_string(),
             "trn:railway-model:acme:60100"
         );
+        assert_eq!(item.added_date, chrono::Local::now().date_naive());
 
         // Verify count increased
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;

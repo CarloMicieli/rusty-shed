@@ -13,6 +13,7 @@ import type {
   ReceivePreorderArgs
 } from '$lib/bindings';
 import { safeInvoke, getErrorMessage } from '$lib/services';
+import { todayIsoDate } from '$lib/utils/local-date';
 import { isDeletedItem, isOwnedItem, isSoldItem } from './utils/cardDataMapper';
 
 export type StatusFilter = 'active' | 'preordered' | 'sold';
@@ -442,8 +443,7 @@ export class CollectionState {
       }
 
       // Use today's date as removed date
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity
-      const removedDate = new Date().toISOString().split('T')[0];
+      const removedDate = todayIsoDate();
 
       const result = await safeInvoke('remove_collection_item', {
         args: {

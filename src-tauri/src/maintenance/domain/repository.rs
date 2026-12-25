@@ -81,8 +81,7 @@ pub trait MaintenanceRepository {
     ///
     /// A card is considered "due" when either:
     /// - `next_maintenance_date` is present and is less than or equal to the
-    ///   current local date (comparison performed using SQLite's `date('now')`),
-    ///   or
+    ///   current local date, or
     /// - `next_maintenance_date` is NULL and `last_maintenance_date` is present
     ///   and less than or equal to the current date (i.e. the card has been
     ///   maintained before but no next date was scheduled and it is now overdue).
