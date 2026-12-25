@@ -76,12 +76,32 @@ export const dialog = (title) =>
   $(`//*[@role="dialog"][@aria-labelledby=//h2[normalize-space()="${title}"]/@id]`);
 export const buttonIn = (parent, name) => parent.$(`.//button[normalize-space()="${name}"]`);
 
+/** Whether a click on an element would land on something else */
+function isCovered(element, session) {
+  return session.execute((target) => {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const { x, y, width, height } = target.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    return !target.contains(hit);
+  }, element);
+}
+
 /**
- * Clicks an element once it stands still. When the page moves between the press and the release of
- * the mouse button, the release lands on something else and the click is lost.
+ * Clicks an element once it stands still and nothing covers it. When the page moves between the
+ * press and the release of the mouse button, the release lands on something else and the click is
+ * lost.
  */
-export async function press(element) {
+export async function press(element, session = browser) {
   await element.waitForStable();
+  await session.waitUntil(
+    async () => {
+      if (!(await isCovered(await element, session))) return true;
+      // A notification stays for as long as the mouse is on it
+      await session.action('pointer').move({ x: 0, y: 0 }).perform();
+      return false;
+    },
+    { timeoutMsg: 'Something covers the element to click' }
+  );
   await element.click();
 }
 

@@ -32,7 +32,7 @@ describe('First run', () => {
   it('welcomes the user and saves the preferences', async () => {
     const session = await open();
     const choose = (name, value) =>
-      press(session.$(`//label[input[@name="onboarding-${name}"][@value="${value}"]]`));
+      press(session.$(`//label[input[@name="onboarding-${name}"][@value="${value}"]]`), session);
     const step = (title) =>
       expect(session.$('#onboarding-step-title')).toHaveText(title, { wait: 30_000 });
 
@@ -41,15 +41,15 @@ describe('First run', () => {
     await choose('language', 'en');
     await step('Language and theme');
     await choose('theme', choices.theme);
-    await press(session.$('//button[normalize-space()="Continue"]'));
+    await press(session.$('//button[normalize-space()="Continue"]'), session);
 
     await step('Your models');
     await choose('scale', choices.favouriteScale);
     await choose('power', choices.powerMethod);
-    await press(session.$('//button[normalize-space()="Continue"]'));
+    await press(session.$('//button[normalize-space()="Continue"]'), session);
 
     await step('Your collection');
-    await press(session.$('//button[contains(., "Start with an empty collection")]'));
+    await press(session.$('//button[contains(., "Start with an empty collection")]'), session);
     await session.$('nav a[href="/collection"]').waitForExist();
     expect(await invoke('get_settings', {}, session)).toMatchObject({
       ...choices,
