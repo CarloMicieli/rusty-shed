@@ -183,19 +183,20 @@ describe('ProductFormFields', () => {
 
     const productCodeInput = screen.getByLabelText('track_product_field_product_code *');
     const descriptionInput = screen.getByLabelText(/^track_product_field_description/);
-    const numberInputs = container.querySelectorAll('input[type="number"]');
+    const lengthInput = screen.getByLabelText('track_product_field_length_mm');
+    const radiusInput = screen.getByLabelText('track_product_field_radius_mm');
     const roadbedCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
 
     await fireEvent.input(productCodeInput, { target: { value: 'R5-100' } });
     await fireEvent.input(descriptionInput, { target: { value: 'Straight 100mm' } });
-    await fireEvent.input(numberInputs[0], { target: { value: '100' } });
-    await fireEvent.input(numberInputs[1], { target: { value: '500' } });
+    await fireEvent.input(lengthInput, { target: { value: '100' } });
+    await fireEvent.input(radiusInput, { target: { value: '500' } });
     await fireEvent.click(roadbedCheckbox);
 
     expect(productCodeInput).toHaveValue('R5-100');
     expect(descriptionInput).toHaveValue('Straight 100mm');
-    expect(numberInputs[0]).toHaveValue(100);
-    expect(numberInputs[1]).toHaveValue(500);
+    expect(lengthInput).toHaveValue(100);
+    expect(radiusInput).toHaveValue(500);
     expect(roadbedCheckbox.checked).toBe(true);
   });
 
