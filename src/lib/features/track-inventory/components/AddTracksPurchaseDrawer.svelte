@@ -113,7 +113,7 @@
           // callback errors must not block the drawer from closing
         }
 
-        handleClose();
+        close();
       } catch (err) {
         console.error('Failed to save the purchase:', err);
         const fallback = purchase
@@ -172,10 +172,14 @@
     }
   }
 
-  function handleClose() {
-    if (isSubmitting) return;
+  function close() {
     open = false;
     onClose?.();
+  }
+
+  /** The user can't leave while the purchase is being saved */
+  function handleClose() {
+    if (!isSubmitting) close();
   }
 
   async function handleProductCreated(productId: string) {
