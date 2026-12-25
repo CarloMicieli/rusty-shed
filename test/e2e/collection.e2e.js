@@ -29,8 +29,7 @@ describe('Collection', () => {
     const panel = $('main aside');
     await press($('//main//tr//button[contains(., "Collected locomotive")]'));
     await expect(panel).toHaveText(expect.stringContaining('Collected locomotive'));
-    await press(buttonIn(panel, 'Open model'));
-    await browser.waitUntil(async () =>
+    await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
       /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
     );
     await expect($('main h1')).toHaveProperty(
