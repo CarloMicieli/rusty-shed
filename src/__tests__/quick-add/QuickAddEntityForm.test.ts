@@ -12,6 +12,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
     `A ${entity} with a very similar name already exists.`,
   quick_add_save_failed: () => 'Could not save. Please try again.',
   quick_add_name_required: () => 'Name is required.',
+  quick_add_name_symbols_only: () => 'The name needs a letter or digit.',
   quick_add_field_name: () => 'Name',
   quick_add_name_placeholder: () => 'Enter name',
   quick_add_field_website: () => 'Website',
@@ -250,6 +251,70 @@ describe('QuickAddEntityForm', () => {
     expect(shouldClose()).toBe(false);
     expect(onCancel).not.toHaveBeenCalled();
     expect(confirmSpy).toHaveBeenCalled();
+  });
+
+  describe('name without letters or digits', () => {
+    const refusal = {
+      ValidationError: {
+        fields: {
+          name: [{ code: 'error_name_without_letters_or_digits', message: null, params: {} }]
+        },
+        error_id: 'v-2'
+      }
+    };
+
+    it.each(['seller', 'buyer', 'manufacturer'] as const)(
+      'explains at the name field why a %s is refused',
+      async (target) => {
+        createSeller.mockRejectedValue(refusal);
+        createManufacturer.mockRejectedValue(refusal);
+        const user = userEvent.setup();
+        const onSuccess = vi.fn();
+        render(QuickAddEntityForm, {
+          props: { target, existingNames: [], onSuccess, onCancel: vi.fn() }
+        });
+
+        await user.type(screen.getByLabelText('Name'), '!!!');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        const message = 'The name needs a letter or digit.';
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        const input = screen.getByLabelText('Name');
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription(message);
+        expect(screen.queryByText('Could not save. Please try again.')).not.toBeInTheDocument();
+        expect(onSuccess).not.toHaveBeenCalled();
+
+        createSeller.mockResolvedValue({ name: '鉄道模型' });
+        createManufacturer.mockResolvedValue({ name: '鉄道模型' });
+        await user.clear(input);
+        await user.type(input, '鉄道模型');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        expect(onSuccess).toHaveBeenCalledOnce();
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+      }
+    );
+
+    it('keeps the general message when the name is refused for another reason', async () => {
+      createSeller.mockRejectedValue({
+        ValidationError: {
+          fields: {
+            name: [{ code: 'invalid', message: 'length is greater than 200', params: {} }]
+          },
+          error_id: 'v-3'
+        }
+      });
+      const user = userEvent.setup();
+      render(QuickAddEntityForm, {
+        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+      });
+
+      await user.type(screen.getByLabelText('Name'), 'Model Shop');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
+    });
   });
 
   describe('country', () => {

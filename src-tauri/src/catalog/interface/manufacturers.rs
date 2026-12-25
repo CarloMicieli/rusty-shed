@@ -6,6 +6,7 @@ use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
     Manufacturer as DomainManufacturer, ManufacturerId, ManufacturerStatus,
 };
+use crate::core::domain::identifiers::validate_entity_name;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use garde::Validate;
@@ -119,7 +120,7 @@ fn normalize_optional(value: Option<String>) -> Option<String> {
 #[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateManufacturerArgs {
-    #[garde(length(min = 1, max = 200))]
+    #[garde(length(min = 1, max = 200), custom(validate_entity_name))]
     pub name: String,
     pub website_url: Option<String>,
     #[garde(length(min = 2, max = 2))]
@@ -325,6 +326,21 @@ mod tests {
             "Expected ValidationError, got: {:?}",
             result
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_create_a_manufacturer_with_a_symbols_only_name(pool: SqlitePool) {
+        let state = app_state(pool);
+
+        match create_manufacturer_inner(&state, minimal_args("!!!")).await {
+            Err(CommandError::ValidationError { fields, .. }) => {
+                assert_eq!(
+                    fields["name"][0].code,
+                    "error_name_without_letters_or_digits"
+                );
+            }
+            other => panic!("Expected ValidationError, got: {other:?}"),
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]

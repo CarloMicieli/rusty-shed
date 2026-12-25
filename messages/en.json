@@ -1442,6 +1442,7 @@
   "quick_add_country_placeholder": "IT",
   "quick_add_country_unknown": "Unknown country code. Use a two-letter code such as IT or DE.",
   "quick_add_name_required": "Name is required.",
+  "quick_add_name_symbols_only": "The name needs at least one letter or digit.",
   "quick_add_cancel": "Cancel",
   "quick_add_save": "Save",
   "quick_add_entity_manufacturer": "manufacturer",

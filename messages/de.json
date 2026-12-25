@@ -1420,6 +1420,7 @@
   "quick_add_country_placeholder": "DE",
   "quick_add_country_unknown": "Unbekannter Ländercode. Verwenden Sie einen zweistelligen Code wie IT oder DE.",
   "quick_add_name_required": "Name ist erforderlich.",
+  "quick_add_name_symbols_only": "Der Name muss mindestens einen Buchstaben oder eine Ziffer enthalten.",
   "quick_add_cancel": "Abbrechen",
   "quick_add_save": "Speichern",
   "quick_add_entity_manufacturer": "Hersteller",

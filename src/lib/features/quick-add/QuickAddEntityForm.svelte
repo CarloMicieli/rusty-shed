@@ -45,6 +45,7 @@
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let fieldError = $state<string | null>(null);
+  let nameError = $state<string | null>(null);
   let countryError = $state<string | null>(null);
 
   const entityLabel = $derived.by(() => {
@@ -74,8 +75,8 @@
   const canSave = $derived(name.trim().length > 0 && !isDuplicate && !isSaving);
 
   /**
-   * Saves the entity. A country that the backend refuses is reported next to its field and gives
-   * `null`; any other failure is thrown.
+   * Saves the entity. A name or a country that the backend refuses is reported next to its field
+   * and gives `null`; any other failure is thrown.
    */
   async function saveEntity(
     request: Promise<Manufacturer | Seller>
@@ -83,14 +84,21 @@
     try {
       return await request;
     } catch (error) {
-      if (!normalizeError(error).fields?.countryCode) throw error;
-      countryError = m.quick_add_country_unknown();
+      const refused = normalizeError(error).fields;
+      if (refused?.name === 'error_name_without_letters_or_digits') {
+        nameError = m.quick_add_name_symbols_only();
+      } else if (refused?.countryCode) {
+        countryError = m.quick_add_country_unknown();
+      } else {
+        throw error;
+      }
       return null;
     }
   }
 
   async function handleSave() {
     fieldError = null;
+    nameError = null;
     countryError = null;
     saveError = null;
 
@@ -120,12 +128,14 @@
       }
 
       if (target === 'manufacturer') {
-        const result = await commands.createManufacturer({
-          name: name.trim(),
-          websiteUrl: websiteUrl.trim() || null,
-          countryCode: countryCode.trim().toUpperCase() || null
-        });
-        onSuccess(result);
+        const result = await saveEntity(
+          commands.createManufacturer({
+            name: name.trim(),
+            websiteUrl: websiteUrl.trim() || null,
+            countryCode: countryCode.trim().toUpperCase() || null
+          })
+        );
+        if (result) onSuccess(result);
         return;
       } else {
         const result = await saveEntity(
@@ -175,8 +185,14 @@
       placeholder={m.quick_add_name_placeholder()}
       value={name}
       oninput={(event) => (name = (event.currentTarget as HTMLInputElement).value)}
-      aria-invalid={fieldError ? 'true' : undefined}
+      aria-invalid={nameError || fieldError ? 'true' : undefined}
+      aria-describedby={nameError ? 'quick-add-name-error' : undefined}
     />
+    {#if nameError}
+      <p id="quick-add-name-error" class="text-xs text-destructive" role="alert">
+        {nameError}
+      </p>
+    {/if}
   </div>
 
   <div class="space-y-1">
