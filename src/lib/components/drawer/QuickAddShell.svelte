@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** The open quick add panels: the drawer behind leaves the keyboard to them */
+  export const openQuickAdds: symbol[] = [];
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
@@ -10,6 +15,8 @@
   }
 
   let { open, title, onDismiss, children, footer }: Props = $props();
+
+  const panel = Symbol('quick-add');
 
   let keyboardInset = $state(0);
   let touchStartY = $state<number | null>(null);
@@ -46,6 +53,20 @@
     touchDeltaY = 0;
   }
 
+  function handleKeydown(event: KeyboardEvent) {
+    if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    onDismiss();
+  }
+
+  $effect(() => {
+    if (!open) return;
+    openQuickAdds.push(panel);
+    return () => {
+      openQuickAdds.splice(openQuickAdds.indexOf(panel), 1);
+    };
+  });
+
   $effect(() => {
     if (!open) return;
     updateKeyboardInset();
@@ -58,6 +79,8 @@
     };
   });
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if open}
   <div

@@ -8,6 +8,7 @@
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components/ui/button';
   import { cn } from '$lib/utils';
+  import { openQuickAdds } from './QuickAddShell.svelte';
 
   interface Props {
     open: boolean;
@@ -111,8 +112,8 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    // Menus, dialogs and drawers opened from this one come first
-    if (e.defaultPrevented || openDrawers.at(-1) !== drawer) return;
+    // Menus, dialogs, quick add panels and drawers opened from this one come first
+    if (e.defaultPrevented || openQuickAdds.length > 0 || openDrawers.at(-1) !== drawer) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (showDiscardDialog) {

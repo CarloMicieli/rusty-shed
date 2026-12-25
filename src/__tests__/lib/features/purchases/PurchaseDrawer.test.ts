@@ -298,6 +298,18 @@ describe('PurchaseDrawer', () => {
     await waitFor(() => expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Attic'));
   });
 
+  it('closes only the inventory dialog on Escape', async () => {
+    commands.getRailwayTrackInventories.mockResolvedValue([]);
+    await open();
+    await select('Product type *', 'Track');
+    await click('New inventory');
+    const dialog = await screen.findByRole('dialog', { name: /Create Track Inventory/i });
+    await fireEvent.keyDown(within(dialog).getAllByRole('textbox')[0], { key: 'Escape' });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('chooses the product created for an item', async () => {
     commands.createSpareProduct.mockImplementation(() => {
       commands.getSpareProducts.mockResolvedValue([
