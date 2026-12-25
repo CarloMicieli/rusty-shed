@@ -1074,6 +1074,7 @@
   "collection_item_purchase_after_sale": "La date d'achat ne peut pas être postérieure à la date de vente ({date})",
   "collection_item_sell_error_amount_required": "Le prix de vente est obligatoire",
   "collection_item_sell_error_generic": "Impossible d'enregistrer la vente. Veuillez réessayer.",
+  "collection_item_sell_error_amount_negative": "Le prix de vente doit être supérieur ou égal à zéro",
   "collection_item_not_recorded": "Non renseigné",
   "collection_item_model_condition": "État du modèle",
   "collection_item_box_condition": "État de la boîte",

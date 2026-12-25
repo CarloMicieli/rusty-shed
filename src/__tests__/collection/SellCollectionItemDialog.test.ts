@@ -54,6 +54,30 @@ describe('SellCollectionItemDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('should refuse a negative price and tell why', async () => {
+    const { onClose } = await renderDialog();
+    await enterPrice('-7');
+
+    await fireEvent.click(submit());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sale price must be zero or greater');
+    expect(commands.sellCollectionItem).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('should accept a price of zero', async () => {
+    await renderDialog();
+    await enterPrice('0');
+
+    await fireEvent.click(submit());
+
+    await waitFor(() =>
+      expect(commands.sellCollectionItem).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 0 })
+      )
+    );
+  });
+
   it('should record the date, price, currency and buyer, then close', async () => {
     const { onClose, onSold } = await renderDialog();
     await enterPrice('120,50');
@@ -84,6 +108,86 @@ describe('SellCollectionItemDialog', () => {
         expect.objectContaining({ buyerId: null })
       )
     );
+  });
+
+  describe('when it is opened again', () => {
+    /** Keeps `open` in step with `onClose`, as the page does */
+    async function renderInPage() {
+      const onClose = vi.fn(() => rerender({ open: false }));
+      const { rerender } = render(SellCollectionItemDialog, {
+        props: {
+          open: false,
+          itemId: 'item-1',
+          defaultCurrency: 'CHF',
+          buyers: [{ id: 'buyer-1', name: 'Model shop' }] as never,
+          onClose
+        }
+      });
+      await rerender({ open: true });
+      return { onClose, rerender };
+    }
+
+    const closings = {
+      Cancel: () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+      'the close button': () => userEvent.click(screen.getByRole('button', { name: 'Close' })),
+      Escape: () => userEvent.keyboard('{Escape}'),
+      'a click outside': async () => {
+        const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+        // jsdom has no layout: the content is at 0,0 without a size
+        const coords = { clientX: 50, clientY: 50 };
+        await userEvent.pointer([{ keys: '[MouseLeft]', target: overlay as Element, coords }]);
+      }
+    };
+
+    it.each(Object.entries(closings))('should be empty after %s', async (_, close) => {
+      commands.sellCollectionItem.mockRejectedValueOnce(new Error('failed'));
+      const { onClose, rerender } = await renderInPage();
+      await userEvent.click(screen.getByRole('button', { name: /Not recorded/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Model shop' }));
+      await enterPrice('7');
+      await fireEvent.click(submit());
+      await screen.findByRole('alert');
+      // Not read yet: the field reads it when it loses the focus
+      await userEvent.clear(price());
+      await userEvent.type(price(), '-8');
+
+      await close();
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await rerender({ open: true });
+
+      expect(price()).toHaveValue('');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Not recorded/ })).toBeInTheDocument();
+    });
+
+    it('should be empty for another model, and keep the text when the same one reloads', async () => {
+      const { rerender } = await renderInPage();
+      await enterPrice('7');
+
+      await rerender({ itemId: 'item-1', buyers: [] });
+      expect(price()).toHaveValue('7.00');
+
+      await rerender({ itemId: 'item-2' });
+      await waitFor(() => expect(price()).toHaveValue(''));
+    });
+
+    it('should stay open while the sale is being recorded', async () => {
+      let finish = () => {};
+      commands.sellCollectionItem.mockReturnValueOnce(
+        new Promise<null>((resolve) => (finish = () => resolve(null)))
+      );
+      const { onClose } = await renderInPage();
+      await enterPrice('7');
+      await fireEvent.click(submit());
+
+      await userEvent.keyboard('{Escape}');
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      finish();
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    });
   });
 
   it('should stay open with the entered price when the sale fails', async () => {

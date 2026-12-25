@@ -1096,6 +1096,7 @@
   "collection_item_purchase_after_sale": "The purchase date can't be after the sale date ({date})",
   "collection_item_sell_error_amount_required": "Sale price is required",
   "collection_item_sell_error_generic": "Failed to record sale. Please try again.",
+  "collection_item_sell_error_amount_negative": "Sale price must be zero or greater",
   "collection_item_not_recorded": "Not recorded",
   "collection_item_model_condition": "Model Condition",
   "collection_item_box_condition": "Box Condition",

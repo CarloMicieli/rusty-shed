@@ -1200,6 +1200,7 @@
   "collection_item_purchase_after_sale": "La data di acquisto non può essere successiva alla data di vendita ({date})",
   "collection_item_sell_error_amount_required": "Il prezzo di vendita è obbligatorio",
   "collection_item_sell_error_generic": "Impossibile registrare la vendita. Riprova.",
+  "collection_item_sell_error_amount_negative": "Il prezzo di vendita deve essere zero o maggiore",
   "collection_item_purchase_condition": "Condizione acquisto",
   "collection_item_purchase_condition_new": "Nuovo",
   "collection_item_purchase_condition_pre_owned": "Usato",
