@@ -1,7 +1,7 @@
 <script lang="ts">
   import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
   import * as m from '$lib/paraglide/messages.js';
-  import { overBudgetText, share, type BudgetTotal } from '../utils/budget-year';
+  import { share, type BudgetTotal } from '../utils/budget-year';
   import SpendingSources from './SpendingSources.svelte';
 
   interface Props {
@@ -24,7 +24,7 @@
     <p
       class={[
         'text-3xl font-semibold wrap-anywhere tabular-nums',
-        isOver ? overBudgetText : 'text-foreground'
+        isOver ? 'text-destructive' : 'text-foreground'
       ]}
     >
       {format(Math.abs(total.remaining))}

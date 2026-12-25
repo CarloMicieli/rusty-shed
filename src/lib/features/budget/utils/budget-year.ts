@@ -47,10 +47,6 @@ export interface BudgetTotal {
   remaining: number;
 }
 
-/** The plain destructive red is a little too light to read on the cards of the light theme */
-export const overBudgetText =
-  'text-[color:color-mix(in_oklab,var(--destructive),var(--foreground)_40%)]';
-
 export function toBudgetYear(
   year: number,
   { config, dashboardSummary, monthlyRecords }: BudgetBootstrapDto,

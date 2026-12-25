@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // Vitest gives nothing for an imported stylesheet
-const dark = readFileSync('src/lib/themes/steampunk-dark.css', 'utf8');
+const theme = (name: string) => readFileSync(`src/lib/themes/steampunk-${name}.css`, 'utf8');
 
 type Color = [number, number, number];
 
@@ -41,22 +41,26 @@ function over(top: Color, bottom: Color, opacity: number): Color {
 /** WCAG AA for normal text */
 const AA = 4.5;
 
-describe('contrast of the dark theme', () => {
-  const destructive = token(dark, 'destructive');
+describe.each(['dark', 'light'])('contrast of the %s theme', (name) => {
+  const css = theme(name);
+  const surfaces = ['background', 'card', 'popover', 'muted'];
 
-  it.each(['background', 'card', 'popover', 'muted'])('has readable error texts on %s', (name) => {
-    const surface = token(dark, name);
+  it.each(surfaces)('has readable error texts on %s', (surfaceName) => {
+    const destructive = token(css, 'destructive');
+    const surface = token(css, surfaceName);
 
     expect(contrast(destructive, surface)).toBeGreaterThanOrEqual(AA);
     expect(contrast(destructive, over(destructive, surface, 0.1))).toBeGreaterThanOrEqual(AA);
   });
 
-  it('has readable texts on destructive buttons, also when hovered', () => {
-    const text = token(dark, 'destructive-foreground');
+  it.each(['primary', 'destructive'])('has readable texts on %s buttons', (fillName) => {
+    const text = token(css, `${fillName}-foreground`);
+    const fill = token(css, fillName);
 
-    expect(contrast(text, destructive)).toBeGreaterThanOrEqual(AA);
-    expect(
-      contrast(text, over(destructive, token(dark, 'background'), 0.9))
-    ).toBeGreaterThanOrEqual(AA);
+    expect(contrast(text, fill)).toBeGreaterThanOrEqual(AA);
+    for (const surface of surfaces) {
+      // The fill lets the surface through when hovered
+      expect(contrast(text, over(fill, token(css, surface), 0.9))).toBeGreaterThanOrEqual(AA);
+    }
   });
 });
