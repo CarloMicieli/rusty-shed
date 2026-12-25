@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { remote } from 'webdriverio';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const binaryName = process.platform === 'win32' ? 'rusty-shed.exe' : 'rusty-shed';
@@ -97,4 +98,49 @@ export async function startTauriDriver(port, env, nativePort) {
   });
   await waitForDriverReady(driver, '127.0.0.1', port, 60_000);
   return driver;
+}
+
+/**
+ * Opens an application of its own, apart from the one the tests share, with its data in a folder.
+ * It takes two ports: the given one and the next.
+ */
+export async function openInstance(dataDir, port) {
+  const open = async () => {
+    const driver = await startTauriDriver(port, { RUSTY_SHED_DATA_DIR: dataDir }, port + 1);
+    try {
+      const session = await remote({
+        hostname: '127.0.0.1',
+        port,
+        connectionRetryTimeout: 90_000,
+        connectionRetryCount: 0,
+        capabilities: {
+          browserName: 'wry',
+          'wdio:enforceWebDriverClassic': true,
+          'tauri:options': { application: appBinary }
+        }
+      });
+      const close = async () => {
+        await session.deleteSession().catch(() => {});
+        await stopDriver(driver);
+      };
+      return { session, close };
+    } catch (error) {
+      await stopDriver(driver);
+      throw error;
+    }
+  };
+  // On CI the connection to the driver has dropped while the application was starting
+  return open().catch((error) => {
+    console.warn(`The application did not open, trying again: ${error.message}`);
+    return open();
+  });
+}
+
+/** Waits for the driver to end, so that its ports are free again */
+function stopDriver(driver) {
+  if (driver.exitCode !== null || driver.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    driver.once('exit', resolve);
+    driver.kill();
+  });
 }
