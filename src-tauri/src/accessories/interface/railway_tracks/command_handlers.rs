@@ -23,6 +23,7 @@ use crate::media::interface::command_handlers::discard_product_image;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
+use garde::Validate;
 use std::convert::TryInto;
 use tracing::info;
 
@@ -100,6 +101,7 @@ pub async fn add_railway_track_purchase_inner(
     input: AddTrackPurchaseArgs,
 ) -> Result<TrackPurchaseId, CommandError> {
     info!("Adding track purchase: {:?}", input);
+    input.validate()?;
 
     let input: AddTrackPurchaseInput = input.try_into()?;
     let quote = state
@@ -140,6 +142,7 @@ pub async fn update_railway_track_purchase_inner(
     input: UpdateTrackPurchaseArgs,
 ) -> Result<(), CommandError> {
     info!("Updating track purchase: {:?}", input);
+    input.validate()?;
 
     let input: UpdateTrackPurchaseInput = input.try_into()?;
     let purchase_id = input.purchase_id.clone();
@@ -834,6 +837,42 @@ mod tests {
             seller_id: None,
             purchase_date: NaiveDate::from_ymd_opt(2025, 2, 3).expect("valid date"),
         }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = add(&state, 1).await;
+        let before = stock(&pool, "60100").await;
+        let purchase_date = NaiveDate::from_ymd_opt(2099, 12, 31).expect("valid date");
+
+        let added = add_railway_track_purchase_inner(
+            &state,
+            AddTrackPurchaseArgs {
+                id: inventory_id(),
+                track_id: track("60100"),
+                quantity: 5,
+                price: MonetaryAmount::new(1000, Currency::EUR),
+                seller_id: None,
+                purchase_date,
+            },
+        )
+        .await;
+        let updated = update_railway_track_purchase_inner(
+            &state,
+            UpdateTrackPurchaseArgs {
+                purchase_date,
+                ..change(&id, "60100", 5)
+            },
+        )
+        .await;
+
+        assert!(matches!(added, Err(CommandError::ValidationError { .. })));
+        assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
+        assert_eq!(stock(&pool, "60100").await, before);
     }
 
     fn removal(purchase_id: &TrackPurchaseId) -> DeleteTrackPurchaseArgs {

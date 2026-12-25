@@ -11,6 +11,7 @@ use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::core::domain::Language;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::validation::validate_not_future_date;
 use crate::core::infrastructure::error::CommandError;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
@@ -44,6 +45,7 @@ pub struct AddTrackPurchaseArgs {
     /// Optional seller ID from whom the track was purchased
     pub seller_id: Option<SellerId>,
     /// Date of the purchase
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 
@@ -65,6 +67,7 @@ pub struct UpdateTrackPurchaseArgs {
     /// Optional seller ID from whom the track was purchased
     pub seller_id: Option<SellerId>,
     /// Date of the purchase
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 

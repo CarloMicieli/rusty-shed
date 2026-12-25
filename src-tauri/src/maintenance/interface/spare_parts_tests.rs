@@ -266,3 +266,20 @@ async fn it_should_keep_past_purchases_of_a_changed_product(pool: SqlitePool) {
     let result = create_spare_product_inner(&state, product("Other", 0)).await;
     assert!(matches!(result, Err(CommandError::ValidationError { .. })));
 }
+
+#[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
+async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
+    let (state, id) = setup(&pool).await;
+    let args = NewSparePurchaseArgs {
+        spare_product_id: id,
+        purchase: SparePurchaseArgs {
+            purchase_date: "2099-12-31".parse().unwrap(),
+            ..packages(1)
+        },
+    };
+
+    let result = add_spare_purchase_inner(&state, args).await;
+
+    assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+    assert_eq!(stock(&state).await, 0);
+}

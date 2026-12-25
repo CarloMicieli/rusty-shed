@@ -1,5 +1,6 @@
 <script lang="ts">
   import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { getLocalTimeZone, today } from '@internationalized/date';
   import { todayIsoDate } from '$lib/utils/local-date';
   import { purchaseErrorMessage } from '$lib/services/purchase-errors';
   import { currencyOptions } from '$lib/utils/enum-options';
@@ -345,6 +346,7 @@
           {#key dateAttempt}
             <DatePickerInput
               value={acquisitionDate}
+              maxValue={today(getLocalTimeZone())}
               onSelect={(iso: string | null) => void savePurchaseDate(iso)}
               placeholder="—"
               class="h-8 w-full min-w-0 [&>span]:text-xs"

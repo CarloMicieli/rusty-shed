@@ -1385,6 +1385,32 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
+    async fn it_should_only_accept_the_expected_date_in_the_future(pool: SqlitePool) {
+        let state = app_state(pool);
+        let future = NaiveDate::from_ymd_opt(2099, 12, 31).expect("valid date");
+
+        for args in [args_without_price(), preorder_args(1000, 5000)] {
+            let args = AddRailwayModelToCollectionArgs {
+                purchase_date: future,
+                ..args
+            };
+            let result = add_railway_model_to_collection_inner(&state, args).await;
+            assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+        }
+
+        let args = AddRailwayModelToCollectionArgs {
+            expected_date: Some(future),
+            ..preorder_args(1000, 5000)
+        };
+        add_railway_model_to_collection_inner(&state, args)
+            .await
+            .expect("a pre-order arrives in the future");
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
     async fn it_should_refuse_a_deposit_higher_than_the_total(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let count = || async {

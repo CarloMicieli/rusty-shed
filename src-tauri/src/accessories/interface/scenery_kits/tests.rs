@@ -435,3 +435,23 @@ async fn it_should_search_what_the_user_sees(pool: SqlitePool) {
         assert!(search(&state, old, Language::Italian).await.is_empty());
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
+    let (state, inventory) = setup(&pool).await;
+    let scenery = station(&state).await;
+    let id = add_scenery_kit_purchase_inner(&state, purchase(&inventory, &scenery, 1))
+        .await
+        .unwrap();
+    let future = || SceneryPurchaseArgs {
+        purchase_date: "2099-12-31".parse().unwrap(),
+        ..purchase(&inventory, &scenery, 5)
+    };
+
+    let added = add_scenery_kit_purchase_inner(&state, future()).await;
+    let updated = update_scenery_kit_purchase_inner(&state, id, future()).await;
+
+    assert!(matches!(added, Err(CommandError::ValidationError { .. })));
+    assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
+    assert_eq!(stock(&state, &inventory).await, [("110100".to_string(), 1)]);
+}

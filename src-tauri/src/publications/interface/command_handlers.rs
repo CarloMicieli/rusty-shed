@@ -13,6 +13,7 @@ use crate::publications::interface::command_args::{
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
+use garde::Validate;
 use tracing::info;
 
 pub async fn create_publication_inner(
@@ -112,6 +113,7 @@ pub async fn set_publication_purchase_inner(
     input: SetPublicationPurchaseArgs,
 ) -> Result<(), CommandError> {
     info!("set_publication_purchase");
+    input.validate()?;
     let Some(purchase) = input.purchase else {
         let mut unit_of_work = state.unit_of_work().await?;
         SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, None).await?;

@@ -3,7 +3,7 @@ use crate::catalog::domain::railway_model::DccInterface;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmount;
-use crate::core::domain::validation::ValidationContext;
+use crate::core::domain::validation::{ValidationContext, validate_not_future_date};
 use crate::dcc_management::application::DecoderPurchaseInput;
 use crate::dcc_management::application::change_dcc_address::ChangeDccAddressInput;
 use crate::dcc_management::application::change_decoder::ChangeDecoderInput;
@@ -92,7 +92,8 @@ pub struct RemoveDecoderArgs {
 }
 
 /// The content of a decoder purchase.
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct DecoderPurchaseArgs {
     pub decoder_id: DecoderId,
@@ -100,6 +101,7 @@ pub struct DecoderPurchaseArgs {
     /// Amount paid for each unit.
     pub unit_price: MonetaryAmount,
     pub seller_id: SellerId,
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 

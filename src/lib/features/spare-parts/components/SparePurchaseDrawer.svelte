@@ -269,6 +269,7 @@
         <DatePickerInput
           id="spare-purchase-date"
           bind:value={$form.purchaseDate}
+          maxValue={today(getLocalTimeZone())}
           disabled={isSaving}
         />
         {#if $errors.purchaseDate}

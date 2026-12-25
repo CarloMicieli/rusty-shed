@@ -2,6 +2,7 @@ use crate::publications::application::{PublicationDetailsInput, PublicationInput
 use crate::publications::domain::{
     MagazineSeriesId, Ownership, PublicationId, PublicationPeriod, PublicationPurchase,
 };
+use garde::Validate;
 use serde::Deserialize;
 
 /// The metadata of a publication; the domain checks it.
@@ -57,11 +58,13 @@ pub struct SetPublicationOwnershipArgs {
     pub ownership: Option<Ownership>,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct SetPublicationPurchaseArgs {
     pub id: PublicationId,
     /// `None` removes the purchase; the publication stays owned.
+    #[garde(dive)]
     pub purchase: Option<PublicationPurchase>,
 }
 

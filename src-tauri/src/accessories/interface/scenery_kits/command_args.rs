@@ -8,8 +8,10 @@ use crate::accessories::domain::scenery_kits::{
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DeliveryDate;
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::validation::validate_not_future_date;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
+use garde::Validate;
 use serde::Deserialize;
 
 /// Command argument to create a scenery inventory.
@@ -57,7 +59,8 @@ pub struct SceneryProductArgs {
 }
 
 /// Command argument with the content of a purchase.
-#[derive(Debug, Deserialize, specta::Type)]
+#[derive(Debug, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneryPurchaseArgs {
     pub inventory_id: SceneryInventoryId,
@@ -66,6 +69,7 @@ pub struct SceneryPurchaseArgs {
     /// Total amount paid.
     pub price: MonetaryAmount,
     pub seller_id: Option<SellerId>,
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 

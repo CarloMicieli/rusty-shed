@@ -23,6 +23,7 @@ use crate::dcc_management::interface::command_args::{
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
+use garde::Validate;
 use tracing::info;
 use uuid::Uuid;
 
@@ -230,6 +231,7 @@ pub async fn add_decoder_purchase_inner(
     state: &AppState,
     args: DecoderPurchaseArgs,
 ) -> Result<DecoderPurchaseId, CommandError> {
+    args.validate()?;
     let quote = state
         .pricing()
         .quote([args.unit_price.currency], args.purchase_date)
@@ -268,6 +270,7 @@ pub async fn update_decoder_purchase_inner(
     purchase_id: DecoderPurchaseId,
     args: DecoderPurchaseArgs,
 ) -> Result<(), CommandError> {
+    args.validate()?;
     let current = state
         .read_session()
         .await?

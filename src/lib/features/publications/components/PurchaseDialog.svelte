@@ -110,7 +110,12 @@
         <label for={`${id}-date`} class="text-[10px] font-bold text-muted-foreground uppercase">
           {m.track_purchase_field_transaction_date()} *
         </label>
-        <DatePickerInput id={`${id}-date`} bind:value={purchaseDate} disabled={isSaving} />
+        <DatePickerInput
+          id={`${id}-date`}
+          bind:value={purchaseDate}
+          maxValue={today(getLocalTimeZone())}
+          disabled={isSaving}
+        />
         {#if errorFor('purchaseDate')}
           <p class="text-xs text-destructive">{errorFor('purchaseDate')}</p>
         {/if}
