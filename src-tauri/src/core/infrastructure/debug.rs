@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-const INTERNAL_TABLES: &[&str] = &["_sqlx_migrations"];
+const INTERNAL_TABLES: &[&str] = &["_sqlx_migrations", "seeded_entries"];
 
 /// Read model for a single SQLite table's high-level statistics.
 #[derive(Debug, Clone, Serialize, specta::Type)]
