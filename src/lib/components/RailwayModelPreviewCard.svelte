@@ -283,7 +283,9 @@
       {#if onDelete}
         <PreviewCardActions
           modelId={model.id}
-          modelSeries={displayDescription || model.series || null}
+          modelSeries={displayDescription ||
+            model.series ||
+            [displayManufacturer, model.productCode].filter(Boolean).join(' ')}
           {onDelete}
         />
       {/if}

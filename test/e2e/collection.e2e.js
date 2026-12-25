@@ -2,6 +2,7 @@ import { $, browser, expect } from '@wdio/globals';
 import {
   addLocomotive,
   buttonIn,
+  confirm,
   openDialog,
   goTo,
   press,
@@ -120,4 +121,33 @@ describe('Collection', () => {
     await expect($('//main//*[normalize-space(text())="Sold"]')).toBeExisting();
     await expect($('//main//button[normalize-space()="Sell Item"]')).not.toBeExisting();
   });
+
+  for (const [place, productCode] of [
+    ['side panel', 'E2E-OOPS-1'],
+    ['page of the model', 'E2E-OOPS-2']
+  ]) {
+    it(`deletes a model from the ${place}`, async () => {
+      const name = `Mistake in the ${place}`;
+      const row = `//main//tr//button[contains(., "${name}")]`;
+      const path = async () => new URL(await browser.getUrl()).pathname;
+      await addLocomotive({ productCode, description: name });
+      await browser.refresh();
+      await goTo('/collection');
+      await pressUntil(row, async () =>
+        (await $('main aside').getProperty('textContent')).includes(name)
+      );
+      if (place === 'page of the model') {
+        await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
+          /^\/collection\/.+/.test(await path())
+        );
+      }
+
+      await pressUntil('//main//button[normalize-space()="Delete model"]', () =>
+        $('[role="alertdialog"]').isExisting()
+      );
+      await confirm('Delete');
+      await browser.waitUntil(async () => (await path()) === '/collection');
+      await expect($(row)).not.toBeExisting();
+    });
+  }
 });

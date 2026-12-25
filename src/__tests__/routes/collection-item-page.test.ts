@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockCollectionState = vi.hoisted(() => ({
   fetchCollection: vi.fn().mockResolvedValue(undefined),
   forceRefresh: vi.fn().mockResolvedValue(undefined),
-  getItemById: vi.fn()
+  getItemById: vi.fn(),
+  deleteItem: vi.fn()
 }));
+const goto = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const mockDashboard = vi.hoisted(() => ({
   dueMaintenance: [] as unknown[],
   loadDueMaintenance: vi.fn().mockResolvedValue(undefined)
@@ -29,7 +31,7 @@ vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 vi.mock('$lib/features/collection/utils/modelViewMapper', () => ({
   toRailwayModel: vi.fn(() => ({ id: 'model-1' }))
 }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
@@ -196,6 +198,31 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     await waitFor(() => expect(mockCommands.getCollectionItemDetails).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
     expect(screen.queryByRole('button', { name: 'collection_panel_log_service' })).toBeNull();
+  });
+
+  it.each([
+    { outcome: 'goes back to the collection', deleted: true },
+    { outcome: 'stays on the page', deleted: false }
+  ])('$outcome when deleting the model gives $deleted', async ({ deleted }) => {
+    mockCollectionState.deleteItem.mockResolvedValue(deleted);
+    renderItem(collectionItem);
+
+    const button = await screen.findByRole('button', { name: 'components_deleteButton' });
+    await fireEvent.click(button);
+    expect(mockCollectionState.deleteItem).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByRole('button', { name: 'common_delete' }));
+
+    expect(mockCollectionState.deleteItem).toHaveBeenCalledExactlyOnceWith(collectionItem.id);
+    await waitFor(() => expect(button).toBeEnabled());
+    if (deleted) expect(goto).toHaveBeenCalledWith('/collection', { replaceState: true });
+    else expect(goto).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to delete a sold model', async () => {
+    renderItem({ ...collectionItem, removedDate: '2026-11-20' });
+
+    await waitFor(() => expect(screen.queryByText('collection_item_loading')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'components_deleteButton' })).toBeNull();
   });
 
   const pastService = {
