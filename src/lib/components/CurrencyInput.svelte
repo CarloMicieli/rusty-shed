@@ -5,21 +5,25 @@
    *
    * Features:
    * - Two-way binding for 'value' (integer cents)
-   * - Free typing (formatting only on blur)
+   * - Free typing (the text is read and formatted only on blur, or read on Enter)
+   * - A text that isn't an amount stays in the field with a message, and the value is NaN
    * - Read-only currency symbol suffix
    * - Mobile-friendly numeric keyboard
    * - Svelte 5 Runes ($state, $derived, $props, $bindable)
    */
   import { Input } from '$lib/components/ui/input';
+  import * as m from '$lib/paraglide/messages.js';
   import { cn } from '$lib/utils';
+  import { parseCents } from '$lib/utils/user-input';
 
   interface Props {
-    /** Integer cents amount, bound two-way */
+    /**
+     * Integer cents amount, bound two-way: null when empty, NaN when the text can't be read.
+     * NaN must never be saved, nor be taken for an empty price.
+     */
     value: number | null | undefined;
     /** Display value (string representation), bound two-way */
     displayValue?: string;
-    /** Whether the last input had invalid characters that were filtered, bound two-way */
-    hasInvalidInput?: boolean;
     /** Currency symbol to display as suffix (e.g., €, $, CHF) */
     symbol: string;
     /** Form label for accessibility */
@@ -49,7 +53,6 @@
   let {
     value = $bindable(null),
     displayValue: bindableDisplayValue = $bindable(''),
-    hasInvalidInput: _bindableHasInvalidInput = $bindable(false),
     symbol,
     label,
     id,
@@ -64,23 +67,16 @@
     autofocus = false
   }: Props = $props();
 
+  const componentId = $props.id();
+  const messageId = `${componentId}-unreadable`;
+  const isUnreadable = $derived(Number.isNaN(value));
+
   /**
    * Helper: Format integer cents to decimal string (e.g., 1050 -> "10.50")
    */
   function toDecimalString(cents: number | null | undefined): string {
-    if (cents === null || cents === undefined) return '';
+    if (cents === null || cents === undefined || Number.isNaN(cents)) return '';
     return (cents / 100).toFixed(2);
-  }
-
-  /**
-   * Helper: Parse decimal string to integer cents (e.g., "10.50" -> 1050, "-5.00" -> -500)
-   */
-  function parseToCents(val: string): number | null {
-    if (!val || val.trim() === '') return null;
-    // Support both dot and comma (European style) separators
-    const clean = val.replace(',', '.');
-    const parsed = parseFloat(clean);
-    return isNaN(parsed) ? null : Math.round(parsed * 100);
   }
 
   // Track the last value we synced from the parent to detect external changes
@@ -91,80 +87,38 @@
 
   // Keep internal display string in sync with external value if it changes programmatically
   $effect(() => {
-    if (value !== lastSyncedValue) {
+    // Object.is, as NaN is never equal to itself
+    if (!Object.is(value, lastSyncedValue)) {
       displayValue = toDecimalString(value);
       lastSyncedValue = value;
     }
   });
 
-  // Sync displayValue and hasInvalidInput back to parent
+  // Sync displayValue back to parent
   $effect(() => {
     bindableDisplayValue = displayValue;
-  });
-
-  // Clear invalid flag when the user fixes the input
-  $effect(() => {
-    if (displayValue.length > 0) {
-      // hasInvalidInput is already set by handleInput, no need to change it here
-    }
   });
 
   /**
    * Handle blur event:
    * 1. Finalize the parsed value to integer cents
-   * 2. Re-format the display string to ensure 2 decimal places
+   * 2. Re-format the display string to ensure 2 decimal places, unless it couldn't be read
    */
   function handleBlur(e: FocusEvent & { currentTarget: HTMLInputElement }) {
-    const nextCents = parseToCents(displayValue);
+    const nextCents = parseCents(displayValue);
     value = nextCents;
     lastSyncedValue = nextCents;
-    displayValue = toDecimalString(nextCents);
+    if (!Number.isNaN(nextCents)) displayValue = toDecimalString(nextCents);
     onchange?.(nextCents);
     onblur?.(e);
   }
 
   /**
    * Handle input event:
-   * Keep the internal displayValue state synchronized with keyboard input.
-   * Filter characters to only allow digits, single dot, single comma, or leading minus.
-   * Track if invalid characters were removed.
+   * Keep the text as it is. Dropping characters here could turn it into another amount.
    */
   function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
-    const raw = e.currentTarget.value;
-    // Allow digits, dot, comma, and leading minus sign
-    let filtered = raw.replace(/[^\d.,-]/g, '');
-
-    // Track if any characters were filtered out (indicating invalid input)
-    _bindableHasInvalidInput = raw.length > 0 && filtered.length < raw.length;
-
-    // Ensure minus sign only appears at the start
-    const minusCount = (filtered.match(/-/g) || []).length;
-    if (minusCount > 1) {
-      // Remove all minus signs and add back one at the start if original had any
-      filtered = filtered.replace(/-/g, '');
-      if (raw.startsWith('-')) {
-        filtered = '-' + filtered;
-      }
-    } else if (minusCount === 1 && !filtered.startsWith('-')) {
-      // Move minus to the start
-      filtered = '-' + filtered.replace('-', '');
-    }
-
-    // Prevent multiple separators
-    const parts = filtered.split(/[.,]/);
-    let finalValue = filtered;
-    if (parts.length > 2) {
-      // Keep only first separator
-      const firstSeparatorMatch = filtered.match(/[.,]/);
-      const separator = firstSeparatorMatch ? firstSeparatorMatch[0] : '';
-      const before = parts[0];
-      const after = parts.slice(1).join('');
-      finalValue = before + separator + after;
-    }
-
-    displayValue = finalValue;
-    // Force the input element to show the filtered value
-    e.currentTarget.value = finalValue;
+    displayValue = e.currentTarget.value;
   }
 
   /**
@@ -173,7 +127,7 @@
    */
   function handleKeyDownInternal(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (e.key === 'Enter') {
-      const nextCents = parseToCents(displayValue);
+      const nextCents = parseCents(displayValue);
       value = nextCents;
       lastSyncedValue = nextCents;
       onchange?.(nextCents);
@@ -182,29 +136,37 @@
   }
 </script>
 
-<div class={cn('group relative flex w-full items-center', className)}>
-  <Input
-    {id}
-    type="text"
-    inputmode="decimal"
-    value={displayValue}
-    oninput={handleInput}
-    onblur={handleBlur}
-    {placeholder}
-    {disabled}
-    {required}
-    class={cn('pr-12 text-right font-mono', inputClass)}
-    aria-label={label}
-    aria-invalid={_bindableHasInvalidInput ? 'true' : undefined}
-    onkeydown={handleKeyDownInternal}
-    {autofocus}
-  />
-  <div
-    class="pointer-events-none absolute right-3 flex h-full items-center pl-2 text-sm font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
-    aria-hidden="true"
-  >
-    {symbol}
+<div class={cn('w-full', className)}>
+  <div class="group relative flex w-full items-center">
+    <Input
+      {id}
+      type="text"
+      inputmode="decimal"
+      value={displayValue}
+      oninput={handleInput}
+      onblur={handleBlur}
+      {placeholder}
+      {disabled}
+      {required}
+      class={cn('pr-12 text-right font-mono', inputClass)}
+      aria-label={label}
+      aria-invalid={isUnreadable ? 'true' : undefined}
+      aria-describedby={isUnreadable ? messageId : undefined}
+      onkeydown={handleKeyDownInternal}
+      {autofocus}
+    />
+    <div
+      class="pointer-events-none absolute right-3 flex h-full items-center pl-2 text-sm font-medium text-muted-foreground transition-colors group-focus-within:text-foreground"
+      aria-hidden="true"
+    >
+      {symbol}
+    </div>
   </div>
+  {#if isUnreadable}
+    <p id={messageId} class="mt-1 text-xs text-destructive" role="alert">
+      {m.input_invalid_amount()}
+    </p>
+  {/if}
 </div>
 
 <style>

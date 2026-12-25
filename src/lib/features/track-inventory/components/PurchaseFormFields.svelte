@@ -138,7 +138,7 @@
         required
         inputClass="h-12 rounded-xl border-border bg-background text-foreground focus:border-primary/50 focus:ring-0"
       />
-      {#if !priceIsTotal && quantity > 1 && priceAmount !== null}
+      {#if !priceIsTotal && quantity > 1 && priceAmount !== null && !Number.isNaN(priceAmount)}
         <p class="ml-1 text-xs text-muted-foreground">
           {m.track_purchase_total()}:
           <span class="font-mono text-foreground">{totalDisplay} {priceCurrency}</span>

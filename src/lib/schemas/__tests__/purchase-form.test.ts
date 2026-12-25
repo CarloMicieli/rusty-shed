@@ -185,3 +185,13 @@ describe('toRecordPurchaseArgs', () => {
     expect(items.map(itemAmount)).toEqual([1500, 500, 1500, 1500, 1500]);
   });
 });
+
+describe('a price that could not be read', () => {
+  it.each([model({ price: NaN }), product('TRACK', { price: NaN })])(
+    'is refused, and adds nothing to the total ($kind)',
+    (item) => {
+      expect(paths(form([item]))).toEqual(['items.0.price']);
+      expect(itemAmount(item)).toBe(0);
+    }
+  );
+});

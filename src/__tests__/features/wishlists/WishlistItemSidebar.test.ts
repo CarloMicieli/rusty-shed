@@ -48,7 +48,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   wishlist_item_status_on_order: () => 'On Order',
   wishlist_item_status_purchased: () => 'Purchased',
   wishlist_item_status_ignored: () => 'Ignored',
-  wishlist_item_price_invalid_format: () => 'Price must be a number',
+  input_invalid_amount: () => 'This is not a valid amount',
   wishlist_item_price_negative: () => 'Price must be zero or greater',
   wishlist_item_edit_field_label: ({ field }: { field: string }) => `Edit ${field}`,
   wishlist_item_edit_cancel_label: () => 'Cancel editing',
@@ -246,7 +246,7 @@ describe('WishlistItemSidebar — US3 Estimated Price inline edit', () => {
     await user.keyboard('{Enter}');
 
     await waitFor(() => {
-      expect(screen.getByText('Price must be a number')).toBeTruthy();
+      expect(screen.getByText('This is not a valid amount')).toBeTruthy();
     });
     expect(mockUpdateWishlistItem).not.toHaveBeenCalled();
   });

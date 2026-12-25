@@ -147,6 +147,8 @@
 
   async function savePrice(): Promise<void> {
     if (isSavingPrice || !isPriceEditing) return;
+    // The field tells that the text can't be read
+    if (Number.isNaN(priceDraftCents)) return;
 
     // We use a local capture to avoid race conditions during async calls
     const amountToSave = priceDraftCents;

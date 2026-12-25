@@ -139,6 +139,9 @@
                 : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => {
                 purchase.purchaseType = 'STANDARD';
+                // A hidden field must not stop the form
+                if (Number.isNaN(purchase.depositAmount)) purchase.depositAmount = null;
+                if (Number.isNaN(purchase.preorderTotalAmount)) purchase.preorderTotalAmount = null;
               }}
             >
               {m.add_model_purchase_type_standard()}
@@ -151,6 +154,8 @@
                 : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => {
                 purchase.purchaseType = 'PREORDER';
+                // A hidden field must not stop the form
+                if (Number.isNaN(purchase.priceAmount)) purchase.priceAmount = null;
               }}
             >
               {m.add_model_purchase_type_preorder()}
@@ -258,7 +263,7 @@
 
         <!-- Remaining balance derived display -->
         {#if (purchase.preorderTotalAmount ?? 0) > 0 || (purchase.depositAmount ?? 0) > 0}
-          {@const remaining = (purchase.preorderTotalAmount ?? 0) - (purchase.depositAmount ?? 0)}
+          {@const remaining = (purchase.preorderTotalAmount || 0) - (purchase.depositAmount || 0)}
           <p class="text-xs text-muted-foreground">
             {m.add_model_remaining_balance()}:
             <span class:text-destructive={remaining < 0} class:text-primary={remaining >= 0}>
