@@ -9,7 +9,7 @@ use crate::core::domain::LocalizedText;
 use crate::{
     catalog::application::{
         AddRollingStockToModelInput, CreateRailwayModelInput, DeleteRollingStockInput,
-        RailwayModelTextField, SaveRailwayModelInput, SearchRailwayModelsInput,
+        RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel, SearchRailwayModelsInput,
         SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
         UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
         UpdateRailwayModelTextsInput, UpdateRailwayModelTotalLengthInput,
@@ -19,7 +19,7 @@ use crate::{
     catalog::domain::railway_model::{
         AvailabilityStatus, BodyShellType, Category, ChassisType, Control, CouplerTypeId,
         CouplingSocket, DccInterface, DeliveryDate, Epoch, FeatureFlag, LengthOverBuffers,
-        PowerMethod, Radius, RailwayModelId, RollingStockId, RollingStockInput,
+        PowerMethod, Radius, RailwayModelDetail, RailwayModelId, RollingStockId, RollingStockInput,
         RollingStockSpecPatch, TotalLength,
     },
     catalog::domain::scale::Scale,
@@ -123,8 +123,19 @@ pub struct SimplifiedRailwayModelArgs {
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AddRailwayModelResult {
-    /// The catalog already had this model: it was added as stored, ignoring the submitted details.
+    /// The catalog already had this model: the submitted details only filled in what it was missing.
     pub model_already_existed: bool,
+    /// The details the stored model was missing, and that were filled in.
+    pub filled_details: Vec<RailwayModelDetail>,
+}
+
+impl From<SavedRailwayModel> for AddRailwayModelResult {
+    fn from(saved: SavedRailwayModel) -> Self {
+        Self {
+            model_already_existed: saved.already_existed,
+            filled_details: saved.filled_details,
+        }
+    }
 }
 
 fn validate_opt_delivery_date_text(value: &Option<String>, _: &()) -> garde::Result {

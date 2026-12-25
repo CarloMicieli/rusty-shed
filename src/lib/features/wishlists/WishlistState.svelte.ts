@@ -9,6 +9,7 @@ import type {
   AddRailwayModelResult,
   AddRailwayModelToWishListArgs
 } from '$lib/bindings';
+import { existingModelMessage } from '$lib/features/catalogue/existing-model-message';
 import { safeInvoke, getErrorMessage, isRetryableError } from '$lib/services';
 import { todayIsoDate } from '$lib/utils/local-date';
 
@@ -550,7 +551,7 @@ export class WishlistState {
     await this.fetchWishlists();
 
     if (result.data.modelAlreadyExisted) {
-      toaster.info(m.add_model_already_exists({ code: args.railwayModel.productCode }), {
+      toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
         duration: 8000
       });
     } else {

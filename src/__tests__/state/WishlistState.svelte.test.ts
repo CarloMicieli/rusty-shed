@@ -19,7 +19,9 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_success: () => 'Success',
   collection_toast_error: () => 'Error',
   collection_toast_retry: () => 'Retry',
-  add_model_already_exists: ({ code }: { code: string }) => `${code} already exists`,
+  railway_model_field_delivery_date: () => 'Delivery Date',
+  add_model_missing_details_filled: ({ code, details }: { code: string; details: string }) =>
+    `${code} completed: ${details}`,
   purchase_dialog_success: () => 'Purchase recorded'
 }));
 
@@ -418,7 +420,7 @@ describe('WishlistState', () => {
       mockInvoke
         .mockResolvedValueOnce(previews) // fetch wishlists
         .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [] }) // load selected list
-        .mockResolvedValueOnce({ modelAlreadyExisted: false }) // add_railway_model_to_wish_list
+        .mockResolvedValueOnce({ modelAlreadyExisted: false, filledDetails: [] }) // add_railway_model_to_wish_list
         .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeItem('i1')] }) // refresh active items
         .mockResolvedValueOnce(previews); // refresh wishlists
 
@@ -477,9 +479,9 @@ describe('WishlistState', () => {
       expect(mockInvoke).toHaveBeenCalledTimes(1);
     });
 
-    it('tells the user when the model was already in the catalogue', async () => {
+    it('tells the user what was filled in when the model was already in the catalogue', async () => {
       mockInvoke
-        .mockResolvedValueOnce({ modelAlreadyExisted: true }) // add_railway_model_to_wish_list
+        .mockResolvedValueOnce({ modelAlreadyExisted: true, filledDetails: ['deliveryDate'] }) // add_railway_model_to_wish_list
         .mockResolvedValueOnce([makePreview('w1', true)]); // refresh wishlists
       const state = createWishlistState();
 
@@ -504,7 +506,7 @@ describe('WishlistState', () => {
       });
 
       expect(ok).toBe(true);
-      expect(toaster.info).toHaveBeenCalledWith('P1 already exists', { duration: 8000 });
+      expect(toaster.info).toHaveBeenCalledWith('P1 completed: Delivery Date', { duration: 8000 });
       expect(toaster.success).not.toHaveBeenCalled();
     });
   });

@@ -542,6 +542,7 @@
   "add_model_submitting": "Adding...",
   "add_model_success": "Railway model added to collection",
   "add_model_already_exists": "{code} is already in the catalogue. The stored model was added unchanged: the model details you entered were not saved.",
+  "add_model_missing_details_filled": "{code} is already in the catalogue. These missing details were filled in: {details}. What the model already had was kept, and the other details you entered were not saved.",
   "add_model_error": "Failed to add railway model",
   "add_model_validation_manufacturer": "Please select a manufacturer",
   "add_model_validation_product_code": "Product code is required",

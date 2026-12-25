@@ -442,7 +442,7 @@ pub async fn add_railway_model_to_collection_inner(
     let box_condition = parse_optional_box_condition(args.box_condition.clone())?;
 
     let add_input = DomainAddCollectionItemInput {
-        railway_model_id: railway_model.id,
+        railway_model_id: railway_model.id.clone(),
         price,
         seller_id,
         added_date: args.added_date,
@@ -482,9 +482,7 @@ pub async fn add_railway_model_to_collection_inner(
 
     unit_of_work.commit().await?;
 
-    Ok(AddRailwayModelResult {
-        model_already_existed: railway_model.already_existed,
-    })
+    Ok(railway_model.into())
 }
 
 fn parse_collection_item_id(raw: String) -> Result<CollectionItemId, CommandError> {
@@ -584,7 +582,7 @@ fn parse_optional_box_condition(raw: Option<String>) -> Result<Option<BoxConditi
     }
 }
 
-/// Simplified flow: create the railway model, or use the stored one unchanged, and add it to the default collection.
+/// Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default collection.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn add_railway_model_to_collection(
@@ -657,7 +655,7 @@ pub async fn receive_preorder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::RollingStockInput;
+    use crate::catalog::domain::railway_model::{RailwayModelDetail, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use crate::collecting::domain::PurchaseInfo;
     use crate::core::domain::{Language, LocalizedText};
@@ -1096,16 +1094,16 @@ mod tests {
             "../../../fixtures/test_seller.sql"
         )
     )]
-    async fn it_should_add_an_existing_model_without_changing_it(pool: SqlitePool) {
-        async fn stored_model(pool: &SqlitePool) -> (Vec<String>, Vec<String>, i64) {
+    async fn it_should_fill_in_only_what_an_existing_model_is_missing(pool: SqlitePool) {
+        async fn stored_model(pool: &SqlitePool) -> (String, Vec<String>, i64) {
             const ID: &str = "trn:railway-model:acme:60100";
             let model = sqlx::query_scalar(
                 "SELECT json_array(scale, epoch, category, power_method, delivery_date,
-                                   availability_status, total_length_mm, updated_at, version)
+                                   availability_status, total_length_mm)
                  FROM railway_models WHERE id = ?1",
             )
             .bind(ID)
-            .fetch_all(pool)
+            .fetch_one(pool)
             .await
             .expect("model should be queryable");
             let texts = sqlx::query_scalar(
@@ -1137,7 +1135,6 @@ mod tests {
         }
 
         let state = app_state(pool.clone());
-        let model = stored_model(&pool).await;
         let owned = copies(&pool).await;
         let mut args = catalogue_model_args("60100");
         args.railway_model.scale = "N".to_string();
@@ -1149,8 +1146,29 @@ mod tests {
             .expect("model should be added");
 
         assert!(result.model_already_existed);
-        assert_eq!(stored_model(&pool).await, model);
+        assert_eq!(
+            result.filled_details,
+            vec![
+                RailwayModelDetail::Description,
+                RailwayModelDetail::Details,
+                RailwayModelDetail::DeliveryDate,
+            ]
+        );
+        // Only the delivery date, the Italian description and the English details are new
+        let model = r#"["H0","IV","LOCOMOTIVES","DC","2019/05","AVAILABLE",null]"#;
+        let texts = [
+            r#"["en","Locomotiva elettrica E.444.005 Tartaruga","Limited edition"]"#,
+            r#"["it","Modello del catalogo",null]"#,
+        ];
+        let expected = (model.to_string(), texts.map(str::to_string).to_vec(), 1);
+        assert_eq!(stored_model(&pool).await, expected);
         assert_eq!(copies(&pool).await, owned + 1);
+
+        let again = add_railway_model_to_collection_inner(&state, catalogue_model_args("60100"))
+            .await
+            .expect("model should be added");
+        assert_eq!(again.filled_details, vec![]);
+        assert_eq!(stored_model(&pool).await, expected);
     }
 
     #[sqlx::test(

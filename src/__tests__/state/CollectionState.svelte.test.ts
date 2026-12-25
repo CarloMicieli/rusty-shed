@@ -21,7 +21,9 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_error: () => 'Error occurred',
   collection_toast_retry: () => 'Retry',
   add_model_success: () => 'Model added',
-  add_model_already_exists: ({ code }: { code: string }) => `${code} already exists`,
+  railway_model_field_delivery_date: () => 'Delivery Date',
+  add_model_missing_details_filled: ({ code, details }: { code: string; details: string }) =>
+    `${code} completed: ${details}`,
   collection_item_receive_action: () => 'Item received',
   collection_delete_not_found: () => '[not found]',
   collection_delete_success: () => '[deleted]',
@@ -474,7 +476,7 @@ describe('CollectionState', () => {
   describe('addRailwayModel', () => {
     it('returns true and refreshes collection on success', async () => {
       const collection = makeCollection([]);
-      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: false }); // add_railway_model_to_collection
+      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: false, filledDetails: [] }); // add_railway_model_to_collection
       mockInvoke.mockResolvedValueOnce(collection); // get_collection
 
       const state = createCollectionState();
@@ -511,9 +513,12 @@ describe('CollectionState', () => {
       expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
 
-    it('tells the user when the model was already in the catalogue', async () => {
+    it('tells the user what was filled in when the model was already in the catalogue', async () => {
       const collection = makeCollection([]);
-      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: true }); // add_railway_model_to_collection
+      mockInvoke.mockResolvedValueOnce({
+        modelAlreadyExisted: true,
+        filledDetails: ['deliveryDate']
+      }); // add_railway_model_to_collection
       mockInvoke.mockResolvedValueOnce(collection); // get_collection
 
       const state = createCollectionState();
@@ -546,7 +551,9 @@ describe('CollectionState', () => {
       });
 
       expect(result).toBe(true);
-      expect(mockToaster.info).toHaveBeenCalledWith('PC-001 already exists', { duration: 8000 });
+      expect(mockToaster.info).toHaveBeenCalledWith('PC-001 completed: Delivery Date', {
+        duration: 8000
+      });
       expect(mockToaster.success).not.toHaveBeenCalled();
       expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
