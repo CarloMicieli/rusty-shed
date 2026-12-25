@@ -76,16 +76,15 @@
   const hasChanges = $derived(isTainted($tainted));
 
   const mappedErrors = $derived({
+    manufacturerId: $errors.manufacturerId?.[0] as string | undefined,
+    productCode: $errors.productCode?.[0] as string | undefined,
+    description: $errors.description?.[0] as string | undefined,
+    category: $errors.category?.[0] as string | undefined,
+    scale: $errors.scale?.[0] as string | undefined,
+    powerMethod: $errors.powerMethod?.[0] as string | undefined,
+    epoch: $errors.epoch?.[0] as string | undefined,
     desiredPrice: $errors.desiredPrice?.[0] as string | undefined
   });
-
-  // Show first validation error or async error in banner
-  const formError = $derived(
-    asyncError ??
-      (($errors.manufacturerId?.[0] ?? $errors.productCode?.[0] ?? $errors.description?.[0]) as
-        string | undefined) ??
-      null
-  );
 
   $effect.pre(() => {
     if (open) {
@@ -164,9 +163,9 @@
           manufacturerId: $form.manufacturerId as string,
           productCode: ($form.productCode as string).trim(),
           description: { [getLocale()]: ($form.description as string).trim() },
-          category: ($form.category as string | null) ?? '',
+          category: $form.category as string,
           scale: $form.scale as string,
-          epoch: ($form.epoch as string | null) ?? '',
+          epoch: $form.epoch as string,
           powerMethod: $form.powerMethod as string,
           rollingStocks: []
         },
@@ -215,7 +214,7 @@
   {hasChanges}
   dimmed={quickAddOpen}
   labelledby="wishlist-item-drawer-title"
-  error={formError}
+  error={asyncError}
   discardTitle={m.wishlist_add_item_drawer_discard_title()}
   discardDescription={m.wishlist_add_item_drawer_discard_description()}
   discardConfirm={m.wishlist_add_item_drawer_discard_confirm()}
@@ -252,6 +251,7 @@
         bind:powerMethod={$form.powerMethod}
         bind:epoch={$form.epoch}
         {manufacturers}
+        errors={mappedErrors}
         isLoading={isLoadingData}
         disabled={isSubmitting}
         onQuickAddManufacturer={() => {

@@ -94,6 +94,7 @@
     bind:value={category}
     placeholder={m.rolling_stock_select_category()}
     {disabled}
+    required
     error={errors.category}
   />
 
@@ -118,6 +119,7 @@
     label={m.wishlist_modal_epoch()}
     bind:value={epoch}
     {disabled}
+    required
     error={errors.epoch}
   />
 </div>
