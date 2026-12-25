@@ -62,12 +62,12 @@ describe('editing the library', () => {
     const name = form.getByLabelText('Name');
     const country = form.getByLabelText('Country');
     expect(name).toHaveValue('ACME');
-    expect(country).toHaveValue('IT');
+    expect(country).toHaveTextContent('Italy (IT)');
 
     await user.clear(name);
     await user.type(name, ' ACME Treni ');
-    await user.clear(country);
-    await user.type(country, 'de');
+    await user.click(country);
+    await user.click(await screen.findByRole('button', { name: /Germany/ }));
     await user.click(form.getByRole('button', { name: 'Update' }));
 
     expect((await screen.findAllByText('ACME Treni')).length).toBeGreaterThan(0);

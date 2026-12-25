@@ -6,6 +6,8 @@ use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
     Manufacturer as DomainManufacturer, ManufacturerId, ManufacturerStatus,
 };
+use crate::core::domain::address::parse_country_code;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::validate_entity_name;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
@@ -115,6 +117,14 @@ fn normalize_optional(value: Option<String>) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// The upper case code of a country, or `None` when it is blank.
+fn country_code(value: Option<String>) -> Result<Option<String>, CommandError> {
+    normalize_optional(value)
+        .map(|code| parse_country_code(&code).map(|country| country.alpha2().to_string()))
+        .transpose()
+        .map_err(|error| DomainError::from(error).into())
+}
+
 /// Input payload for creating a manufacturer.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Validate)]
 #[garde(allow_unvalidated)]
@@ -123,7 +133,6 @@ pub struct CreateManufacturerArgs {
     #[garde(length(min = 1, max = 200), custom(validate_entity_name))]
     pub name: String,
     pub website_url: Option<String>,
-    #[garde(length(min = 2, max = 2))]
     pub country_code: Option<String>,
 }
 
@@ -143,7 +152,7 @@ pub async fn create_manufacturer_inner(
         Url::parse(url).map_err(|e| CommandError::validation_field("websiteUrl", e.to_string()))?;
     }
 
-    let country_code = normalize_optional(args.country_code).map(|value| value.to_uppercase());
+    let country_code = country_code(args.country_code)?;
 
     let mut uow = state.unit_of_work().await?;
     let domain = CreateManufacturer::execute(
@@ -178,7 +187,6 @@ pub struct UpdateManufacturerArgs {
     #[garde(length(min = 1, max = 200))]
     pub name: String,
     pub website_url: Option<String>,
-    #[garde(length(min = 2, max = 2))]
     pub country_code: Option<String>,
 }
 
@@ -198,7 +206,7 @@ pub async fn update_manufacturer_inner(
         Url::parse(url).map_err(|e| CommandError::validation_field("websiteUrl", e.to_string()))?;
     }
 
-    let country_code = normalize_optional(args.country_code).map(|value| value.to_uppercase());
+    let country_code = country_code(args.country_code)?;
 
     let mut uow = state.unit_of_work().await?;
     let domain = UpdateManufacturer::execute(
@@ -383,6 +391,24 @@ mod tests {
         assert_eq!(result.status, ManufacturerStatus::Active);
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_create_a_manufacturer_in_an_unknown_country(pool: SqlitePool) {
+        let state = app_state(pool);
+        for code in ["SP", "Germany"] {
+            let args = CreateManufacturerArgs {
+                country_code: Some(code.to_string()),
+                ..minimal_args("Test Maker")
+            };
+
+            match create_manufacturer_inner(&state, args).await {
+                Err(CommandError::ValidationError { fields, .. }) => {
+                    assert_eq!(fields["countryCode"][0].code, "unknown_country");
+                }
+                other => panic!("Expected ValidationError, got: {other:?}"),
+            }
+        }
+    }
+
     async fn stored_manufacturer(
         pool: &SqlitePool,
         id: &ManufacturerId,
@@ -463,6 +489,10 @@ mod tests {
             },
             UpdateManufacturerArgs {
                 country_code: Some("ITA".to_string()),
+                ..valid.clone()
+            },
+            UpdateManufacturerArgs {
+                country_code: Some("SP".to_string()),
                 ..valid.clone()
             },
         ] {
