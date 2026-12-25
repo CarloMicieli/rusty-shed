@@ -19,11 +19,10 @@ describe('EntityFormFullMode', () => {
       }
     });
 
-    const fields = screen.getAllByRole('textbox');
-    expect(fields).toEqual([
+    expect(screen.getAllByRole('textbox')).toEqual([
       screen.getByLabelText('Name'),
-      screen.getByLabelText('Website'),
-      screen.getByLabelText('Country')
+      screen.getByLabelText('Website')
     ]);
+    expect(screen.getByRole('button', { name: 'Country' })).toBeInTheDocument();
   });
 });

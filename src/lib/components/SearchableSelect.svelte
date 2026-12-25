@@ -5,6 +5,7 @@
   import type { Component, Snippet } from 'svelte';
   import * as Popover from '$lib/components/ui/popover';
   import * as m from '$lib/paraglide/messages.js';
+  import { cn } from '$lib/utils';
 
   export interface SelectOption {
     value: string;
@@ -36,6 +37,10 @@
     item?: Snippet<[SelectOption]>;
     /** Optional custom rendering for the trigger content */
     trigger?: Snippet<[SelectOption | undefined]>;
+    /** Classes of the list, such as its layer over a panel */
+    contentClass?: string;
+    'aria-invalid'?: 'true';
+    'aria-describedby'?: string;
   }
 
   let {
@@ -48,7 +53,10 @@
     icon: LeadingIcon,
     onSelect,
     item,
-    trigger
+    trigger,
+    contentClass,
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedby
   }: Props = $props();
 
   let open = $state(false);
@@ -97,9 +105,11 @@
     {id}
     {disabled}
     bind:ref={triggerRef}
+    aria-invalid={ariaInvalid}
+    aria-describedby={ariaDescribedby}
     class="flex h-10 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground transition-colors
       focus-visible:border-primary/60 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none
-      disabled:cursor-not-allowed disabled:opacity-50
+      disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive
       {open ? 'border-primary/60' : ''}"
   >
     <span class="flex min-w-0 items-center gap-3">
@@ -128,7 +138,7 @@
     align="start"
     sideOffset={4}
     style="width: {contentWidth}px;"
-    class="rounded-sm border-border bg-card p-2 shadow-xl"
+    class={cn('rounded-sm border-border bg-card p-2 shadow-xl', contentClass)}
   >
     <!-- Filter input -->
     <div class="relative mb-2">

@@ -213,6 +213,14 @@ impl From<UnknownCountryCode> for DomainError {
     }
 }
 
+/// Reads an ISO 3166-1 alpha-2 country code, in upper or lower case.
+///
+/// # Errors
+/// `UnknownCountryCode` when no country has that code.
+pub fn parse_country_code(code: &str) -> Result<CountryCode, UnknownCountryCode> {
+    CountryCode::for_alpha2_caseless(code.trim()).map_err(|_| UnknownCountryCode(code.to_string()))
+}
+
 impl AddressFields {
     /// Builds the address from the parts that have a value, or `None` when all are blank.
     ///
@@ -220,9 +228,7 @@ impl AddressFields {
     /// `UnknownCountryCode` when the country is not an ISO 3166-1 alpha-2 code.
     pub fn into_address(self) -> Result<Option<Address>, UnknownCountryCode> {
         let country = filled(self.country)
-            .map(|code| {
-                CountryCode::for_alpha2_caseless(code.trim()).map_err(|_| UnknownCountryCode(code))
-            })
+            .map(|code| parse_country_code(&code))
             .transpose()?;
 
         let address = Address {

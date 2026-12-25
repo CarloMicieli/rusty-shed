@@ -1,5 +1,6 @@
 import * as m from '$lib/paraglide/messages.js';
 import { z } from 'zod';
+import { isCountryCode } from '$lib/utils/countries';
 
 export const quickAddFormSchema = z.object({
   name: z.string().trim().min(1, { message: m.quick_add_name_required() }),
@@ -7,7 +8,9 @@ export const quickAddFormSchema = z.object({
   countryCode: z
     .string()
     .trim()
-    .regex(/^([a-z]{2})?$/i, { message: m.quick_add_country_unknown() })
+    .refine((code) => code === '' || isCountryCode(code), {
+      message: m.quick_add_country_unknown()
+    })
     .optional()
 });
 

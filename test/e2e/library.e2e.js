@@ -1,13 +1,14 @@
 import { $, browser, expect } from '@wdio/globals';
-import { buttonIn, confirm, goTo, press, pressUntil, startApp } from './support.js';
+import { buttonIn, confirm, goTo, pick, press, pressUntil, startApp } from './support.js';
 
 const form = '//*[@role="dialog"][.//*[@id="quick-add-name"]]';
 const row = (name) => `//main//table//tr[.//p[normalize-space()="${name}"]]`;
 
-/** Writes the name in the form that a button opens, and saves it */
-async function saveName(button, name, submit) {
+/** Fills in the form that a button opens, and saves it */
+async function save(button, name, submit, country) {
   await pressUntil(button, () => $('#quick-add-name').isExisting());
   await $('#quick-add-name').setValue(name);
+  if (country) await pick('quick-add-country', country);
   await press(buttonIn($(form), submit));
   await $(form).waitForExist({ reverse: true });
 }
@@ -31,10 +32,10 @@ describe('Library', () => {
       // There are more manufacturers than fit in a page
       await $('main input[type="search"]').setValue(kind);
 
-      await saveName('//main//button[normalize-space()="Add New"]', created, 'Save');
-      await expect($(row(created))).toBeExisting();
+      await save('//main//button[normalize-space()="Add New"]', created, 'Save', 'Germany');
+      await expect($(row(created))).toHaveProperty('textContent', expect.stringContaining('DE'));
 
-      await saveName(`//main//button[@aria-label="Edit ${created}"]`, renamed, 'Update');
+      await save(`//main//button[@aria-label="Edit ${created}"]`, renamed, 'Update');
       await expect($(row(renamed))).toBeExisting();
       await expect($(row(created))).not.toBeExisting();
 

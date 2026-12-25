@@ -72,6 +72,9 @@
           {icon}
           {item}
           {trigger}
+          {contentClass}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={describedBy}
         />
       {:else}
         <Select.Root

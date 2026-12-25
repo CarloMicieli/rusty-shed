@@ -2,9 +2,12 @@
   import * as m from '$lib/paraglide/messages.js';
   import { Button } from '$lib/components';
   import { DrawerInput } from '$lib/components/drawer';
+  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
   import { commands, type Manufacturer, type Seller } from '$lib/bindings';
   import { quickAddFormSchema, type QuickAddFormValues } from '$lib/schemas/quick-add-form';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { normalizeError } from '$lib/services';
+  import { countryOptions, isCountryCode } from '$lib/utils/countries';
   import type { QuickAddMode, QuickAddTarget } from './types';
 
   interface Props {
@@ -41,7 +44,7 @@
 
   let name = $derived(initialValues.name ?? '');
   let websiteUrl = $derived(initialValues.websiteUrl ?? '');
-  let countryCode = $derived(initialValues.countryCode ?? '');
+  let countryCode = $derived((initialValues.countryCode ?? '').trim().toUpperCase());
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let fieldError = $state<string | null>(null);
@@ -59,13 +62,22 @@
     }
   });
 
+  const countries = $derived.by(() => {
+    const known = countryOptions(getLocale());
+    const stored = (initialValues.countryCode ?? '').trim().toUpperCase();
+    // Free text was accepted once: what is stored stays visible until a country replaces it
+    return stored === '' || isCountryCode(stored)
+      ? known
+      : [{ value: stored, label: stored }, ...known];
+  });
+
   const normalizedName = $derived(name.trim().toLowerCase());
   const isDuplicate = $derived(
     normalizedName.length > 0 &&
       existingNames.some((entry) => entry.trim().toLowerCase() === normalizedName)
   );
   const isDirty = $derived(
-    name.trim().length > 0 || websiteUrl.trim().length > 0 || countryCode.trim().length > 0
+    name.trim().length > 0 || websiteUrl.trim().length > 0 || countryCode.length > 0
   );
 
   $effect(() => {
@@ -132,7 +144,7 @@
           commands.createManufacturer({
             name: name.trim(),
             websiteUrl: websiteUrl.trim() || null,
-            countryCode: countryCode.trim().toUpperCase() || null
+            countryCode: countryCode || null
           })
         );
         if (result) onSuccess(result);
@@ -150,7 +162,7 @@
             city: null,
             stateRegion: null,
             postalCode: null,
-            countryCode: countryCode.trim().toUpperCase() || null
+            countryCode: countryCode || null
           })
         );
         if (result) onSuccess(result);
@@ -212,14 +224,12 @@
     <label for="quick-add-country" class="text-xs tracking-wider text-muted-foreground uppercase">
       {m.quick_add_field_country()}
     </label>
-    <DrawerInput
+    <SearchableSelect
       id="quick-add-country"
-      type="text"
-      maxLength={2}
-      placeholder={m.quick_add_country_placeholder()}
-      class="uppercase"
-      value={countryCode}
-      oninput={(event) => (countryCode = (event.currentTarget as HTMLInputElement).value)}
+      options={countries}
+      emptyOption={{ value: '', label: m.quick_add_country_none() }}
+      bind:value={countryCode}
+      contentClass="z-[115]"
       aria-invalid={countryError ? 'true' : undefined}
       aria-describedby={countryError ? 'quick-add-country-error' : undefined}
     />
