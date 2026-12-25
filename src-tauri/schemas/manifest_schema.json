@@ -1763,7 +1763,7 @@
     },
     "FormationElement": {
       "type": "object",
-      "required": ["id", "prototypeId", "ownedRollingStockId", "positionOrder", "tractionOverride"],
+      "required": ["id", "prototypeId", "positionOrder", "tractionOverride"],
       "properties": {
         "id": {
           "type": "string",
@@ -1777,7 +1777,15 @@
         },
         "ownedRollingStockId": {
           "$ref": "#/$defs/OwnedRollingStockId",
-          "description": "Strict relational reference to ownedRollingStocks[].id; validated by schema and fully restored during import"
+          "description": "References ownedRollingStocks[].id; omitted when no owned model is assigned to the element"
+        },
+        "snapshotSeriesCode": {
+          "type": "string",
+          "description": "Series code noted when a model was assigned; without ownedRollingStockId, it tells that the model was deleted"
+        },
+        "snapshotCompanyName": {
+          "type": "string",
+          "description": "Name of the railway company noted when a model was assigned"
         },
         "positionOrder": {
           "type": "integer",

@@ -795,14 +795,20 @@ pub struct TrainFormationRecord {
 
 /// A single slot in a train formation's composition.
 ///
-/// `owned_rolling_stock_id` is a strict relational reference to
-/// `owned_rolling_stocks.id` and is restored during import.
+/// `owned_rolling_stock_id` refers to `owned_rolling_stocks.id` and is restored during import.
+/// It is missing when none of the user's own models is assigned to the slot.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FormationElementRecord {
     pub id: String,
     pub prototype_id: String,
-    pub owned_rolling_stock_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owned_rolling_stock_id: Option<String>,
+    /// Kept after the assigned model is deleted, to tell the slot from one never assigned
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot_series_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot_company_name: Option<String>,
     pub position_order: i64,
     /// 1 = traction required, -1 = traction excluded, 0 = default
     pub traction_override: i64,
