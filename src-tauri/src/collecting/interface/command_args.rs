@@ -9,7 +9,8 @@ use crate::collecting::domain::{BoxCondition, ModelCondition, PurchaseCondition}
 use crate::core::domain::currency::{validate_currency_code, validate_opt_currency_code};
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::validation::{
-    ValidationContext, validate_not_future_iso_date, validate_opt_not_future_date,
+    ValidationContext, validate_not_future_date, validate_not_future_iso_date,
+    validate_opt_not_future_date,
 };
 use crate::core::domain::{Currency, MonetaryAmount};
 use crate::sellers::domain::seller_id::SellerId;
@@ -141,6 +142,7 @@ pub struct AddCollectionItemArgs {
     /// The date the item was added to the collection (YYYY-MM-DD).
     pub added_date: NaiveDate,
     /// The date the item was purchased (YYYY-MM-DD).
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
     /// The purchase condition (optional). Valid values: NEW, PRE_OWNED.
     #[garde(custom(validate_opt_purchase_condition))]
@@ -317,6 +319,7 @@ pub struct AddRailwayModelToCollectionArgs {
     /// The date the item was added to the collection (YYYY-MM-DD).
     pub added_date: NaiveDate,
     /// The date the item was purchased (YYYY-MM-DD).
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
     /// The purchase condition (optional). Valid values: NEW, PRE_OWNED.
     #[garde(custom(validate_opt_purchase_condition))]
@@ -390,6 +393,17 @@ mod garde_tests {
     #[test]
     fn it_should_accept_a_valid_collection_item() {
         assert!(valid_add_collection_item().validate().is_ok());
+    }
+
+    #[test]
+    fn it_should_reject_a_future_purchase_date() {
+        let args = AddCollectionItemArgs {
+            purchase_date: NaiveDate::from_ymd_opt(2099, 12, 31).unwrap(),
+            ..valid_add_collection_item()
+        };
+        let errors = args.validate().unwrap_err().into_inner();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].0.to_string(), "purchase_date");
     }
 
     #[test]

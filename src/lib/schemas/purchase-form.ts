@@ -10,7 +10,7 @@ import type {
   Scale
 } from '$lib/bindings';
 import * as m from '$lib/paraglide/messages.js';
-import { MAX_COUNT } from './common';
+import { MAX_COUNT, purchaseDateSchema } from './common';
 
 export const PURCHASE_KINDS = [
   'RAILWAY_MODEL',
@@ -141,13 +141,7 @@ const purchaseItemSchema = z.custom<PurchaseItemForm>().superRefine((item, conte
 export const purchaseSchema = z
   .object({
     sellerId: z.string(),
-    purchaseDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => m.scenery_validation_date() })
-      // ISO dates sort correctly as text
-      .refine((date) => date <= today(getLocalTimeZone()).toString(), {
-        error: () => m.purchase_validation_future_date()
-      }),
+    purchaseDate: purchaseDateSchema,
     scale: z.string(),
     powerMethod: z.string(),
     items: z.array(purchaseItemSchema).min(1, { error: () => m.purchase_validation_empty_items() })

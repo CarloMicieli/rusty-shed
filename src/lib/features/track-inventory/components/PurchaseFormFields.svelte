@@ -176,6 +176,11 @@
     >
       {m.track_purchase_field_transaction_date()}
     </label>
-    <DatePickerInput id="purchase-date" bind:value={purchaseDate} disabled={submitting} />
+    <DatePickerInput
+      id="purchase-date"
+      bind:value={purchaseDate}
+      maxValue={today(getLocalTimeZone())}
+      disabled={submitting}
+    />
   </div>
 </div>

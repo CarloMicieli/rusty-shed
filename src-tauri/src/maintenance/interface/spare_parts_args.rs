@@ -52,7 +52,7 @@ pub struct SparePurchaseArgs {
     /// Price of one package.
     #[garde(dive)]
     pub unit_price: MonetaryAmount,
-    #[garde(skip)]
+    #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }
 

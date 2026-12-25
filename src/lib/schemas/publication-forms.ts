@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Ownership, Publication, PublicationArgs, PublicationPeriod } from '$lib/bindings';
 import { toIsbn13 } from '$lib/features/publications/utils/isbn';
 import * as m from '$lib/paraglide/messages.js';
+import { purchaseDateSchema } from './common';
 
 const MAX_PAGES = 2_147_483_647;
 
@@ -202,6 +203,6 @@ export function publicationPurchaseSchema() {
       .number()
       .nullable()
       .refine((price) => price !== null && price > 0, m.track_purchase_validation_price()),
-    purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m.scenery_validation_date())
+    purchaseDate: purchaseDateSchema
   });
 }

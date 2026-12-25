@@ -6,9 +6,20 @@
  */
 
 import { z } from 'zod';
+import * as m from '$lib/paraglide/messages.js';
+import { todayIsoDate } from '$lib/utils/local-date';
 
 /** The highest quantity that can be entered, as in the backend; older records can exceed it */
 export const MAX_COUNT = 1_000_000;
+
+/** Whether an ISO date is not after today, as the backend requires of every purchase */
+export const isPastOrToday = (date: string): boolean => date <= todayIsoDate();
+
+/** The day of a purchase; the messages follow the language in use when the form is checked */
+export const purchaseDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => m.scenery_validation_date() })
+  .refine(isPastOrToday, { error: () => m.purchase_validation_future_date() });
 
 /** Currency — bindings.ts `Currency` */
 export const currencySchema = z.enum(['EUR', 'USD', 'GBP', 'JPY', 'CHF']);
