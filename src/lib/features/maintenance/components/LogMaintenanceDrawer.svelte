@@ -23,6 +23,7 @@
     FormInput,
     FormSelect
   } from '$lib/components/drawer';
+  import { focusFirstError } from '$lib/utils/first-error';
   import SearchableSelect from '$lib/components/SearchableSelect.svelte';
   import {
     acceptedSparePart,
@@ -197,7 +198,10 @@
     error = null;
     try {
       const { valid } = await validateForm({ update: true });
-      if (!valid) return;
+      if (!valid) {
+        void focusFirstError(formEl);
+        return;
+      }
       const trimmedCondition = !hasMaintenanceCard ? ($form.initialCondition as string).trim() : '';
       let notesText = ($form.notes as string).trim();
       if (trimmedCondition) {
@@ -279,6 +283,7 @@
           options={rsOptions}
           value={($form.selectedLocoId as string | null) ?? ''}
           placeholder={m.log_maintenance_select_loco_placeholder()}
+          aria-invalid={$errors.selectedLocoId ? 'true' : undefined}
           onSelect={(val) => {
             $form.selectedLocoId = val || null;
           }}
@@ -399,11 +404,14 @@
             for="maintenance-type"
             class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
           >
-            {m.maintenance_add_event_type_label()}
+            {m.maintenance_add_event_type_label()} *
           </label>
           <select
             id="maintenance-type"
-            class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            aria-required="true"
+            aria-invalid={$errors.maintenanceType ? 'true' : undefined}
+            aria-describedby={$errors.maintenanceType ? 'maintenance-type-error' : undefined}
+            class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
             value={($form.maintenanceType as string | null) ?? ''}
             onchange={(e) => {
               const v = (e.target as HTMLSelectElement).value;
@@ -415,6 +423,11 @@
               <option value={mt.value}>{mt.label}</option>
             {/each}
           </select>
+          {#if $errors.maintenanceType?.[0]}
+            <p id="maintenance-type-error" class="text-xs text-destructive">
+              {$errors.maintenanceType[0]}
+            </p>
+          {/if}
         </div>
 
         <!-- Spare parts, only for the services that use them -->

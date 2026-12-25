@@ -769,6 +769,7 @@
   "maintenance_add_event_date_label": "Date Performed",
   "maintenance_add_event_type_label": "Maintenance Type",
   "maintenance_add_event_type_placeholder": "Select type...",
+  "maintenance_add_event_type_required": "Select a maintenance type",
   "maintenance_add_event_notes_label": "Notes (optional)",
   "maintenance_add_event_notes_placeholder": "Add notes about the maintenance...",
   "maintenance_add_event_submit": "Log Event",

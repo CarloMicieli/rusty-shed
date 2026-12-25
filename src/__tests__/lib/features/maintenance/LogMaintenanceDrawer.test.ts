@@ -29,7 +29,7 @@ async function openDrawer(type = 'COUPLER_CHANGE') {
   render(LogMaintenanceDrawer, {
     props: { open: true, initialLocoId: 'owned-1', onClose, onSuccess }
   });
-  await fireEvent.change(await screen.findByLabelText('Maintenance Type'), {
+  await fireEvent.change(await screen.findByLabelText('Maintenance Type *'), {
     target: { value: type }
   });
   return { onClose, onSuccess };
@@ -102,6 +102,16 @@ describe('LogMaintenanceDrawer', () => {
         expect.objectContaining({ sparePart: null })
       )
     );
+  });
+
+  it('asks for the type of the service', async () => {
+    await openDrawer('');
+    await fireEvent.click(logButton());
+    expect(await screen.findByText('Select a maintenance type')).toBeInTheDocument();
+    const type = screen.getByLabelText('Maintenance Type *');
+    expect(type).toBeInvalid();
+    await waitFor(() => expect(type).toHaveFocus());
+    expect(commands.logMaintenance).not.toHaveBeenCalled();
   });
 
   it('offers no spare part for the other services', async () => {

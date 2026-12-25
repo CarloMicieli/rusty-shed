@@ -5,7 +5,7 @@ import { isSparePartCount } from './spare-parts-forms';
 
 // ---------------------------------------------------------------------------
 // Schema for the Log Maintenance drawer.
-// selectedLocoId starts as null (no loco selected yet) so uses nullable+refine.
+// selectedLocoId and maintenanceType start as null (nothing selected yet) so use nullable+refine.
 // datePerformed has a default (today) so uses plain string.min(1).
 // ---------------------------------------------------------------------------
 
@@ -16,7 +16,10 @@ export const maintenanceSchema = z
       .nullable()
       .refine((v): v is string => v !== null && v.trim().length > 0, m.error_required()),
     datePerformed: z.string().min(1, m.error_required()),
-    maintenanceType: z.string().nullable().default(null),
+    maintenanceType: z
+      .string()
+      .nullable()
+      .refine((type): type is string => Boolean(type), m.maintenance_add_event_type_required()),
     notes: z.string().default(''),
     initialCondition: z.string().default(''),
     nextMaintenanceDate: z.string().nullable().default(null),

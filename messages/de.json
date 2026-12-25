@@ -755,6 +755,7 @@
   "maintenance_add_event_date_label": "Durchgeführt am",
   "maintenance_add_event_type_label": "Wartungsart",
   "maintenance_add_event_type_placeholder": "Art auswählen...",
+  "maintenance_add_event_type_required": "Bitte wählen Sie eine Wartungsart",
   "maintenance_add_event_notes_label": "Notizen (optional)",
   "maintenance_add_event_notes_placeholder": "Notizen zur Wartung hinzufügen...",
   "maintenance_add_event_submit": "Wartung erfassen",
