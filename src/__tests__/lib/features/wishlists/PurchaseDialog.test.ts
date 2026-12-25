@@ -56,6 +56,11 @@ vi.mock('$lib/bindings', () => ({
   }
 }));
 
+const mockForceRefresh = vi.hoisted(() => vi.fn());
+vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+  collectionState: { forceRefresh: mockForceRefresh }
+}));
+
 const baseProps = {
   open: true,
   wishlistId: 'trn:wishlist:w1',
@@ -229,6 +234,18 @@ describe('PurchaseDialog.svelte', () => {
     });
   });
 
+  it('refreshes the collection, which now has the model', async () => {
+    mockPurchaseWishlistItem.mockResolvedValue({ status: 'ok' });
+    const onSuccess = vi.fn();
+    render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999, onSuccess } });
+
+    await screen.findByLabelText('Price Paid');
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(mockForceRefresh).toHaveBeenCalledOnce();
+  });
+
   it('does not save a price that cannot be read', async () => {
     render(PurchaseDialog, { props: baseProps });
 
@@ -258,5 +275,6 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(screen.getByText('Failed to save purchase. Please try again.')).toBeInTheDocument();
     });
+    expect(mockForceRefresh).not.toHaveBeenCalled();
   });
 });
