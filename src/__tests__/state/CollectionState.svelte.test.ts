@@ -22,7 +22,11 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_toast_retry: () => 'Retry',
   add_model_success: () => 'Model added',
   add_model_already_exists: ({ code }: { code: string }) => `${code} already exists`,
-  collection_item_receive_action: () => 'Item received'
+  collection_item_receive_action: () => 'Item received',
+  collection_delete_not_found: () => '[not found]',
+  collection_delete_success: () => '[deleted]',
+  collection_delete_error: () => '[not deleted]',
+  collection_delete_error_reason: ({ message }: { message: string }) => `[not deleted] ${message}`
 }));
 
 import { invoke } from '@tauri-apps/api/core';
@@ -735,7 +739,7 @@ describe('CollectionState', () => {
       const result = await state.deleteItem('missing-id');
 
       expect(result).toBeNull();
-      expect(mockToaster.error).toHaveBeenCalledWith('Item not found');
+      expect(mockToaster.error).toHaveBeenCalledWith('[not found]');
       expect(mockInvoke).not.toHaveBeenCalled();
     });
 
@@ -751,7 +755,7 @@ describe('CollectionState', () => {
       const result = await state.deleteItem('1');
 
       expect(result).toBeNull();
-      expect(mockToaster.error).toHaveBeenCalledWith('Failed to remove item: cannot remove');
+      expect(mockToaster.error).toHaveBeenCalledWith('[not deleted] cannot remove');
     });
 
     it('removes item and refreshes collection on success', async () => {
@@ -776,7 +780,7 @@ describe('CollectionState', () => {
           })
         })
       );
-      expect(mockToaster.success).toHaveBeenCalledWith('Item removed from collection');
+      expect(mockToaster.success).toHaveBeenCalledWith('[deleted]');
       expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
     });
   });
