@@ -51,7 +51,7 @@
 </script>
 
 <div class="space-y-4">
-  <div class="grid grid-cols-[2fr_1fr] gap-3">
+  <div class="grid gap-3 sm:grid-cols-[2fr_1fr]">
     <ManufacturerSelect
       id="model-info-manufacturer"
       bind:manufacturerId
