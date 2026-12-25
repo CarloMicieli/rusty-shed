@@ -6,6 +6,7 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { commands } from '$lib/bindings';
+  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
   import type { Currency, SellerView } from '$lib/bindings';
   import * as m from '$lib/paraglide/messages.js';
   import { todayIsoDate } from '$lib/utils/local-date';
@@ -155,6 +156,8 @@
         throw result.error;
       }
 
+      // The model is now in the collection too, whose pages keep what they have loaded
+      void collectionState.forceRefresh();
       resetForm();
       onSuccess();
     } catch (e) {
