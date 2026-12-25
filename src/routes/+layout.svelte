@@ -370,7 +370,13 @@
 
           <!-- Footer / Bottom Nav -->
           <BottomNavigation />
-          <Toaster richColors position="top-right" />
+          <!-- Clear of the search bar, the close button of a drawer, its footer and the bottom navigation -->
+          <Toaster
+            richColors
+            position="bottom-center"
+            offset={{ bottom: 88 }}
+            mobileOffset={{ bottom: 88 }}
+          />
         </div>
       </div>
 

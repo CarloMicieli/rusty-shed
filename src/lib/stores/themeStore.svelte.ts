@@ -183,6 +183,8 @@ function applyTheme(resolved: 'light' | 'dark'): void {
 
   const themeValue = resolved === 'light' ? 'steampunk-light' : 'steampunk-dark';
   document.body.dataset.theme = themeValue;
+  // The theme starts at the body: this is for what the browser draws around it
+  document.documentElement.style.colorScheme = resolved;
 }
 
 /**
