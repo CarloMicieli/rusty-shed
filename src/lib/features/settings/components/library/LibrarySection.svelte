@@ -344,8 +344,9 @@
         })
       );
 
-      closeMergeDialog();
+      // closeMergeDialog() does nothing while a merge is running
       merging = false;
+      closeMergeDialog();
       await loadLibraryRows();
       return;
     } catch (error) {
