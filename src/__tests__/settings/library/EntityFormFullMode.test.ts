@@ -3,31 +3,27 @@ import { describe, expect, it, vi } from 'vitest';
 import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
 
 describe('EntityFormFullMode', () => {
-  it('renders notes field in FULL mode', () => {
+  it.each([
+    { target: 'manufacturer', mode: 'FULL' },
+    { target: 'manufacturer', mode: 'QUICK' },
+    { target: 'seller', mode: 'FULL' },
+    { target: 'seller', mode: 'QUICK' }
+  ] as const)('only offers the $target fields that are saved in $mode mode', ({ target, mode }) => {
     render(QuickAddEntityForm, {
       props: {
-        target: 'manufacturer',
-        mode: 'FULL',
+        target,
+        mode,
         existingNames: [],
         onSuccess: vi.fn(),
         onCancel: vi.fn()
       }
     });
 
-    expect(screen.getByLabelText('Notes')).toBeInTheDocument();
-  });
-
-  it('does not render notes field in QUICK mode', () => {
-    render(QuickAddEntityForm, {
-      props: {
-        target: 'manufacturer',
-        mode: 'QUICK',
-        existingNames: [],
-        onSuccess: vi.fn(),
-        onCancel: vi.fn()
-      }
-    });
-
-    expect(screen.queryByLabelText('Notes')).not.toBeInTheDocument();
+    const fields = screen.getAllByRole('textbox');
+    expect(fields).toEqual([
+      screen.getByLabelText('Name'),
+      screen.getByLabelText('Website'),
+      screen.getByLabelText('Country')
+    ]);
   });
 });

@@ -131,8 +131,6 @@
   "settings_library_status_protected": "Protected",
   "settings_library_status_in_use": "In use ({count})",
   "settings_library_status_unused": "Unused",
-  "settings_library_field_notes": "Notes",
-  "settings_library_notes_placeholder": "Add optional notes",
   "settings_unit_metric": "Metric (mm)",
   "settings_unit_imperial": "Imperial (in)",
   "settings_saving_button": "Saving...",
