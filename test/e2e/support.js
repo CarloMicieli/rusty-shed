@@ -38,8 +38,8 @@ export async function startApp(session = browser) {
   await invoke('init_database', {}, session);
 }
 
-/** Puts a locomotive in the collection */
-export async function addLocomotive({ productCode, description, roadNumber }) {
+/** Puts a locomotive in the collection. The rest describes its vehicle. */
+export async function addLocomotive({ productCode, description, ...vehicle }) {
   const [manufacturer] = await invoke('get_manufacturers');
   const prototypes = await invoke('get_prototypes', { lang: 'en' });
   const locomotive = prototypes.find(({ category }) => category === 'LOCOMOTIVE');
@@ -52,7 +52,7 @@ export async function addLocomotive({ productCode, description, roadNumber }) {
       scale: 'H0',
       epoch: 'IV',
       category: 'LOCOMOTIVES',
-      rollingStocks: [{ prototype: { kind: 'existing', id: locomotive.id }, roadNumber }]
+      rollingStocks: [{ prototype: { kind: 'existing', id: locomotive.id }, ...vehicle }]
     }
   });
   await invoke('add_collection_item', {
@@ -123,6 +123,19 @@ export async function openDialog(selector, title) {
   return dialog(title);
 }
 
+/** Picks an action from the menu of a row or a page */
+export async function chooseAction(menu, action) {
+  const item = `//*[@role="menuitem"][normalize-space()="${action}"]`;
+  await pressUntil(menu, () => $(item).isExisting());
+  await pressUntil(item, async () => !(await $(item).isExisting()));
+}
+
+/** Confirms what cannot be undone */
+export async function confirm(action) {
+  await press($(`//*[@role="alertdialog"]//button[normalize-space()="${action}"]`));
+  await $('[role="alertdialog"]').waitForExist({ reverse: true });
+}
+
 export async function goTo(path) {
   await pressUntil(
     `nav a[href="${path}"]`,
@@ -148,4 +161,22 @@ export async function select(id, label) {
   const option = `//*[@role="option"][normalize-space()="${label}"]`;
   await pressUntil(`#${id}`, () => $(option).isExisting());
   await pressUntil(option, async () => !(await $(option).isExisting()));
+}
+
+/**
+ * Writes the fields of a form, given as selectors with their values. Just after a list closes, the
+ * focus can jump back while the text is being typed, and part of it lands in another field.
+ */
+export async function fill(fields) {
+  const entries = Object.entries(fields);
+  await browser.waitUntil(
+    async () => {
+      for (const [selector, value] of entries) await $(selector).setValue(value);
+      for (const [selector, value] of entries) {
+        if ((await $(selector).getValue()) !== value) return false;
+      }
+      return true;
+    },
+    { timeoutMsg: `The fields did not keep their values: ${Object.keys(fields).join(', ')}` }
+  );
 }
