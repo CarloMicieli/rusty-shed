@@ -117,6 +117,7 @@ describe('themeState (runes-based)', () => {
       await themeState.initializeFromSettings();
 
       expect(document.body.dataset.theme).toBe('steampunk-light');
+      expect(document.documentElement.style.colorScheme).toBe('light');
     });
   });
 
