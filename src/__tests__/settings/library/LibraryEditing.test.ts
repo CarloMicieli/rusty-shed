@@ -103,7 +103,11 @@ describe('editing the library', () => {
     await user.type(form.getByLabelText('Name'), ' 2');
     await user.click(form.getByRole('button', { name: 'Update' }));
 
-    expect(await form.findByText('Could not save. Please try again.')).toBeInTheDocument();
+    expect(
+      await form.findByText(
+        'A manufacturer with a very similar name already exists. Choose a different name.'
+      )
+    ).toBeInTheDocument();
     expect(form.getByLabelText('Name')).toHaveValue('ACME 2');
     expect(toaster.success).not.toHaveBeenCalled();
     expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
