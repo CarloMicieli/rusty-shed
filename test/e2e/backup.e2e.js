@@ -19,6 +19,12 @@ describe('Backup', () => {
     });
     await invoke('create_seller', { payload: { name: 'E2E Saved Shop', sellerType: 'SHOP' } });
     await invoke('create_wishlist', { input: { name: 'E2E Saved List' } });
+    await invoke('set_budget_config', {
+      args: { mode: 'YEARLY', baseAmount: 100_000, currency: 'EUR' }
+    });
+    await invoke('add_extra_budget', {
+      args: { year: 2026, month: 12, amount: 5_000, currency: 'EUR', reason: 'E2E Christmas' }
+    });
   });
 
   after(async () => {
@@ -51,6 +57,8 @@ describe('Backup', () => {
     const names = async (command) => (await invoke(command, {}, session)).map(({ name }) => name);
     expect(await names('get_sellers')).toContain('E2E Saved Shop');
     expect(await names('get_wishlists')).toContain('E2E Saved List');
+    const extraBudgets = await invoke('get_extra_budgets', { args: { year: 2026 } }, session);
+    expect(extraBudgets.map(({ reason }) => reason)).toEqual(['E2E Christmas']);
   });
 
   it('shows the imported model in the collection', async () => {
