@@ -106,7 +106,10 @@ vi.mock('sveltekit-superforms', () => ({
         };
       };
 
-      return { form, tainted, errors, enhance };
+      const isTainted = (value: boolean | Record<string, boolean>) =>
+        typeof value === 'boolean' ? value : Object.keys(value).length > 0;
+
+      return { form, tainted, errors, enhance, isTainted, reset: vi.fn() };
     }
   )
 }));

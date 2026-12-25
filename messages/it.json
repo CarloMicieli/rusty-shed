@@ -1563,6 +1563,8 @@
   "settings_modeling_title": "I tuoi modelli",
   "settings_modeling_subtitle": "La scala e l'alimentazione che usi di più.",
   "settings_unsaved_changes": "Hai modifiche non salvate",
+  "settings_leave_title": "Salvare le impostazioni?",
+  "settings_leave_description": "Contengono modifiche non ancora salvate.",
   "settings_sections_label": "Sezioni delle impostazioni",
   "settings_loading": "Caricamento delle impostazioni",
   "export_archive_export_hint": "Salva tutta la collezione, immagini comprese, in un archivio ZIP.",

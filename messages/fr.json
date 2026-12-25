@@ -1563,6 +1563,8 @@
   "settings_modeling_title": "Vos modèles",
   "settings_modeling_subtitle": "L'échelle et l'alimentation que vous utilisez le plus.",
   "settings_unsaved_changes": "Vous avez des modifications non enregistrées",
+  "settings_leave_title": "Enregistrer les paramètres ?",
+  "settings_leave_description": "Ils contiennent des modifications qui ne sont pas encore enregistrées.",
   "settings_sections_label": "Sections des paramètres",
   "settings_loading": "Chargement des paramètres",
   "export_archive_export_hint": "Enregistrez toute votre collection, images comprises, dans une archive ZIP.",

@@ -1,5 +1,15 @@
 import { $, browser, expect } from '@wdio/globals';
-import { buttonIn, confirm, goTo, pick, press, pressUntil, startApp } from './support.js';
+import {
+  buttonIn,
+  confirm,
+  goTo,
+  invoke,
+  pick,
+  press,
+  pressUntil,
+  select,
+  startApp
+} from './support.js';
 
 const form = '//*[@role="dialog"][.//*[@id="quick-add-name"]]';
 const row = (name) => `//main//table//tr[.//p[normalize-space()="${name}"]]`;
@@ -16,6 +26,8 @@ async function save(button, name, submit, country) {
 describe('Library', () => {
   before(async () => {
     await startApp();
+    // The settings can't be saved without it
+    await invoke('update_settings', { input: { favouriteScale: 'H0' } });
     await browser.refresh();
     await goTo('/settings');
   });
@@ -49,4 +61,24 @@ describe('Library', () => {
       await expect($(row(renamed))).not.toBeExisting();
     });
   }
+
+  it('asks before leaving the settings with changes', async () => {
+    const path = async () => new URL(await browser.getUrl()).pathname;
+    const leave = () => press($('nav a[href="/collection"]'));
+    const answer = (name) =>
+      press($(`//*[@role="alertdialog"]//button[normalize-space()="${name}"]`));
+    await press($('//main//button[@role="tab"][normalize-space()="Preferences"]'));
+    await select('length-unit', 'Imperial (in)');
+
+    await leave();
+    await answer('Keep editing');
+    await $('[role="alertdialog"]').waitForExist({ reverse: true });
+    expect(await path()).toBe('/settings');
+    await expect($('#length-unit')).toHaveText('Imperial (in)');
+
+    await leave();
+    await answer('Save');
+    await browser.waitUntil(async () => (await path()) === '/collection');
+    expect(await invoke('get_settings')).toMatchObject({ measureUnit: 'Imperial' });
+  });
 });
