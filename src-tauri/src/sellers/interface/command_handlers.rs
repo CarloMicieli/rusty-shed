@@ -357,6 +357,27 @@ mod tests {
         }
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_overwrite_a_seller_with_a_similar_name(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        create_seller_inner(
+            &state,
+            CreateSellerPayload {
+                website_url: Some("https://a.example".into()),
+                ..minimal_payload("Repro Shop")
+            },
+        )
+        .await
+        .unwrap();
+        let second = create_seller_inner(&state, minimal_payload("Repro-Shop")).await;
+        let all: Vec<(String, Option<String>)> =
+            sqlx::query_as("SELECT name, website_url FROM sellers WHERE name LIKE 'Repro%'")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert!(second.is_err() || all.len() == 2, "{all:?}");
+    }
+
     // ── create_seller_inner ──────────────────────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
@@ -520,6 +541,54 @@ mod tests {
             .await
             .expect("count should succeed");
         assert_eq!(stored, 0);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_report_a_conflict_when_the_seller_id_is_taken(pool: SqlitePool) {
+        let state = app_state(pool);
+        create_seller_inner(&state, minimal_payload("QA Twin"))
+            .await
+            .expect("first seller should be created");
+
+        let result = create_seller_inner(&state, minimal_payload("QA-Twin")).await;
+
+        assert!(
+            matches!(result, Err(CommandError::Conflict { .. })),
+            "Expected Conflict, got: {:?}",
+            result
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_still_update_an_existing_seller(pool: SqlitePool) {
+        let state = app_state(pool);
+        let created = create_seller_inner(&state, minimal_payload("QA Twin"))
+            .await
+            .expect("seller should be created");
+
+        let updated = update_seller_inner(
+            &state,
+            UpdateSellerPayload {
+                id: created.id.to_string(),
+                name: "QA-Twin".to_string(),
+                seller_type: SellerType::Shop,
+                email: None,
+                phone: None,
+                website_url: None,
+                street_address: None,
+                extended_address: None,
+                city: None,
+                state_region: None,
+                postal_code: None,
+                country_code: None,
+                created_at: None,
+            },
+        )
+        .await
+        .expect("update should succeed");
+
+        assert_eq!(updated.id, created.id);
+        assert_eq!(updated.name, "QA-Twin");
     }
 
     #[sqlx::test(migrations = "./migrations")]

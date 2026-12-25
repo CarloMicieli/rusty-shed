@@ -18,6 +18,16 @@ impl<'conn> SqliteSellersRepository<'conn> {
     }
 }
 
+/// The id comes from the name, so a taken id means that a similar name exists already.
+fn map_insert_error(error: sqlx::Error) -> DomainError {
+    if let sqlx::Error::Database(db_error) = &error
+        && db_error.is_unique_violation()
+    {
+        return DomainError::conflict("A seller with a very similar name already exists");
+    }
+    DomainError::infrastructure(error.to_string())
+}
+
 #[async_trait::async_trait]
 impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
     async fn list(&mut self) -> Result<Vec<Seller>, DomainError> {
@@ -100,6 +110,7 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
 
     async fn save(&mut self, seller: &mut Seller) -> Result<(), DomainError> {
         for ev in seller.pull_events() {
+            let is_new = matches!(ev, SellerEvent::Created { .. });
             match ev {
                 SellerEvent::Created {
                     aggregate_id,
@@ -156,25 +167,47 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
                         },
                     };
 
-                    database::upsert_seller(
-                        &mut *self.executor,
-                        &aggregate_id.0,
-                        &name,
-                        &seller_type,
-                        email.as_deref(),
-                        phone.as_deref(),
-                        website_url.as_deref(),
-                        street.as_deref(),
-                        extended.as_deref(),
-                        city.as_deref(),
-                        region.as_deref(),
-                        postal.as_deref(),
-                        country.as_deref(),
-                        &created_at_to_use,
-                        &updated_at_to_use,
-                    )
-                    .await
-                    .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+                    if is_new {
+                        database::insert_seller(
+                            &mut *self.executor,
+                            &aggregate_id.0,
+                            &name,
+                            &seller_type,
+                            email.as_deref(),
+                            phone.as_deref(),
+                            website_url.as_deref(),
+                            street.as_deref(),
+                            extended.as_deref(),
+                            city.as_deref(),
+                            region.as_deref(),
+                            postal.as_deref(),
+                            country.as_deref(),
+                            &created_at_to_use,
+                            &updated_at_to_use,
+                        )
+                        .await
+                        .map_err(map_insert_error)?;
+                    } else {
+                        database::upsert_seller(
+                            &mut *self.executor,
+                            &aggregate_id.0,
+                            &name,
+                            &seller_type,
+                            email.as_deref(),
+                            phone.as_deref(),
+                            website_url.as_deref(),
+                            street.as_deref(),
+                            extended.as_deref(),
+                            city.as_deref(),
+                            region.as_deref(),
+                            postal.as_deref(),
+                            country.as_deref(),
+                            &created_at_to_use,
+                            &updated_at_to_use,
+                        )
+                        .await
+                        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+                    }
                 }
                 SellerEvent::Deleted { aggregate_id } => {
                     database::delete_seller(&mut *self.executor, &aggregate_id.0)

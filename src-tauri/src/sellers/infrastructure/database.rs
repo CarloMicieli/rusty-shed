@@ -80,6 +80,57 @@ pub async fn get_seller_created_at(
         .await
 }
 
+/// Insert a new seller row, failing with a unique violation when the id is taken.
+///
+/// Different names can give the same id, so a new seller must never go through
+/// [`upsert_seller`]: it would overwrite the existing one.
+#[allow(clippy::too_many_arguments)]
+pub async fn insert_seller(
+    executor: &mut sqlx::SqliteConnection,
+    id: &str,
+    name: &str,
+    seller_type: &SellerType,
+    email: Option<&str>,
+    phone: Option<&str>,
+    website_url: Option<&str>,
+    street_address: Option<&str>,
+    extended_address: Option<&str>,
+    city: Option<&str>,
+    state_region: Option<&str>,
+    postal_code: Option<&str>,
+    country_code: Option<&str>,
+    created_at: &str,
+    updated_at: &str,
+) -> Result<(), sqlx::Error> {
+    let sql = r#"
+        INSERT INTO sellers (
+            id, name, type, email, phone, website_url,
+            street_address, extended_address, city, state_region, postal_code, country_code,
+            created_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    "#;
+
+    sqlx::query(sql)
+        .bind(id)
+        .bind(name)
+        .bind(seller_type)
+        .bind(email)
+        .bind(phone)
+        .bind(website_url)
+        .bind(street_address)
+        .bind(extended_address)
+        .bind(city)
+        .bind(state_region)
+        .bind(postal_code)
+        .bind(country_code)
+        .bind(created_at)
+        .bind(updated_at)
+        .execute(executor)
+        .await?;
+
+    Ok(())
+}
+
 /// Insert or update a seller row using SQLite's `ON CONFLICT` upsert.
 ///
 /// The `created_at` column is **never** overwritten on conflict — callers are

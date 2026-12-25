@@ -4,6 +4,7 @@
   import { DrawerInput } from '$lib/components/drawer';
   import { commands, type Manufacturer, type Seller } from '$lib/bindings';
   import { quickAddFormSchema, type QuickAddFormValues } from '$lib/schemas/quick-add-form';
+  import { normalizeError } from '$lib/services';
   import type { QuickAddMode, QuickAddTarget } from './types';
 
   interface Props {
@@ -141,8 +142,12 @@
         onSuccess(result);
         return;
       }
-    } catch {
-      const message = m.quick_add_save_failed();
+    } catch (error) {
+      // The id comes from the name: different names can clash, e.g. "My Shop" and "My-Shop"
+      const message =
+        normalizeError(error).kind === 'conflict'
+          ? m.quick_add_name_conflict({ entity: entityLabel })
+          : m.quick_add_save_failed();
       saveError = message;
       onError?.(message);
     } finally {
