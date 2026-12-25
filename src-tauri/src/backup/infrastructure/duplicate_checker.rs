@@ -689,8 +689,9 @@ impl DuplicateChecker {
 
     /// Check for duplicate digital roster entries by `owned_rolling_stock_id`.
     ///
-    /// A collection item can have at most one roster entry, so `owned_rolling_stock_id`
-    /// is the natural uniqueness key.
+    /// A vehicle has at most one roster entry, so `owned_rolling_stock_id` is the natural
+    /// uniqueness key. One that is already here is never changed, even when it has no decoder:
+    /// it may have been removed after the export.
     pub async fn check_digital_roster(
         &self,
         items: &[DigitalRollingStockRecord],
@@ -706,8 +707,7 @@ impl DuplicateChecker {
 
         let query = format!(
             "SELECT id FROM owned_rolling_stocks \
-             WHERE id IN ({}) \
-               AND (dcc_address IS NOT NULL OR installed_decoder_id IS NOT NULL)",
+             WHERE id IN ({})",
             owned_ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
         );
 

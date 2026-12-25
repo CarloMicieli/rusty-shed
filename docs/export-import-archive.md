@@ -112,8 +112,8 @@ The relevant entity groups are:
 - `formationCategories` and `trainFormations`: formation categories and composition.
 - `wishlists` and nested `items`: wishlist names and desired models. An item has the estimated price as `desiredPrice` and, when any was recorded, the prices asked by sellers as `trackedPrices`, each with its `sellerId`, `price` and `observedOn` date. The sellers they refer to are always included in the archive.
 - `decoders`: decoder hardware catalogue records.
-- `decoderPurchases`: the decoders bought, with their quantity, price for each unit, seller and date. Exported with the DCC roster. Optional: archives made before it existed still import.
-- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock. Here and in `ownedRollingStocks`, `decoderFromStock` is `true` when the decoder is one of those in `decoderPurchases`; without it, the decoder does not count as stock.
+- `decoderPurchases`: the decoders bought, with their quantity, price for each unit, seller and date. Exported with the DCC roster. Optional: archives made before it existed still import, and so do those of version 0.6.0 and earlier, whose full export left out `decoders`, `decoderPurchases` and `digitalRollingStocks`. The purchases missing from them have to be entered again.
+- `digitalRollingStocks`: DCC roster entries linked to owned rolling stock. Each one has a `dccAddress`: a decoder installed without an address is only in `ownedRollingStocks`. Here and in `ownedRollingStocks`, `decoderFromStock` is `true` when the decoder is one of those in `decoderPurchases`; without it, the decoder does not count as stock.
 
 ### Common record rules
 
@@ -186,7 +186,7 @@ The importer:
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
 
-Records that are already present are skipped. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, and collection items by id or by model and added date, counting the copies. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
+Records that are already present are skipped. This includes the decoder and the address of a vehicle: one removed after the export is not put back. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, and collection items by id or by model and added date, counting the copies. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one. The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 
 A spare product is already present when one has the same id, or the same manufacturer and name. It keeps its data, and gains the purchases and consumptions that are missing. A consumption is left out, and reported, when it needs more pieces than there are. When its service is not in this installation, it is left out of a product that was already present, as its pieces may have been returned, and imported without the service for a new product.
 

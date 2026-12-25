@@ -1358,6 +1358,54 @@ mod roundtrip {
         assert!(from_stock);
     }
 
+    /// Archives used to leave out the decoders, which most often come with the application.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_archives_without_the_decoders(pool: sqlx::SqlitePool) {
+        const DECODER: &str = "INSERT INTO decoders \
+             (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+             VALUES ('trn:decoder:test-manufacturer:d100', 'trn:manufacturer:test-manufacturer', \
+                     'D-100', 'PLAIN', 'DCC', 'NEM_651')";
+        seed_pool(&pool).await;
+        for sql in [
+            DECODER,
+            "UPDATE owned_rolling_stocks \
+             SET dcc_address = 42, installed_decoder_id = 'trn:decoder:test-manufacturer:d100', \
+                 decoder_from_stock = 1",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+        for sql in [
+            "INSERT INTO manufacturers (id, name) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer')",
+            DECODER,
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.expect("seed");
+        }
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.decoder_purchases, 0);
+        let vehicle: (Option<i64>, Option<String>, bool) = sqlx::query_as(
+            "SELECT dcc_address, installed_decoder_id, decoder_from_stock FROM owned_rolling_stocks",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .expect("vehicle");
+        assert_eq!(
+            vehicle,
+            (
+                Some(42),
+                Some("trn:decoder:test-manufacturer:d100".to_string()),
+                true
+            )
+        );
+        tokio::fs::remove_file(&archive).await.ok();
+    }
+
     /// Re-importing the same DCC roster must skip duplicates.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_skip_dcc_roster_duplicates_on_a_second_import(pool: sqlx::SqlitePool) {

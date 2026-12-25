@@ -446,7 +446,7 @@ mod tests {
         )
         .bind("trn:collection-item:test-2")
         .bind("trn:collection:test")
-        .bind("trn:railway-model:test")
+        .bind("trn:railway-model:acme:test-001")
         .bind("2026-01-02")
         .execute(&pool)
         .await
