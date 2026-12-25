@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/stores';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
@@ -169,6 +170,15 @@
         />
       </section>
     </div>
+  {:else if formations.isDetailMissing}
+    <EmptyState
+      icon={TrainFront}
+      ctaIcon={ChevronLeft}
+      title={m.formations_not_found()}
+      description={m.formations_not_found_message()}
+      ctaLabel={m.formations_not_found_back()}
+      onCta={() => void goto(resolve('/train-formations'))}
+    />
   {:else if formations.detailError}
     <div
       class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"

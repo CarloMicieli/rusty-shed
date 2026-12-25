@@ -210,6 +210,18 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
   });
 
+  it('says that a deleted formation is gone, with a way back to the list', async () => {
+    commands.getTrainFormation.mockRejectedValue({
+      NotFound: { message: "TrainFormation with identifier 'tee' not found", error_id: 'e1' }
+    });
+    await renderPage(FormationPage);
+    expect(screen.getByRole('heading', { name: 'Train formation not found' })).toBeInTheDocument();
+    expect(screen.queryByText(/identifier/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    await click('All train formations');
+    expect(goto).toHaveBeenCalledWith('/train-formations');
+  });
+
   it('assigns a model of the same kind', async () => {
     const owned = {
       id: 'owned-coach',
