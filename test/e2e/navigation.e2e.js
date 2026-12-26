@@ -116,7 +116,10 @@ describe('Closing the window', () => {
     await expect(url).toHaveValue('http://localhost:9999');
 
     await requestClose();
-    await press(session.$(answer('Discard')), session);
+    await press(session.$(answer('Discard')), session).catch((error) => {
+      // The window can close before it answers the click that closes it
+      if (!String(error).includes('Session terminated without a reply')) throw error;
+    });
     await session.waitUntil(
       () =>
         session.getWindowHandles().then(
