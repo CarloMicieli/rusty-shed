@@ -1,7 +1,7 @@
 <script lang="ts">
   /** The warnings of an import, with the models that share a product code listed apart. */
-  import type { ImportWarning } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { ImportWarning } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import ImportIssueList from './ImportIssueList.svelte';
 
   interface Props {

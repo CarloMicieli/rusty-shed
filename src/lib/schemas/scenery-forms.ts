@@ -1,8 +1,8 @@
 import { currencySchema, MAX_COUNT, purchaseDateSchema } from './common';
 import { z } from 'zod';
-import type { Language, SceneryProduct, SceneryProductArgs, SceneryScale } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
-import { SCALES } from '$lib/utils/enum-options';
+import type { Language, SceneryProduct, SceneryProductArgs, SceneryScale } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { SCALES } from '#lib/utils/enum-options.ts';
 
 /** The languages a product can be described in, in the order of the form */
 export const SCENERY_LANGUAGES = ['en', 'it', 'de', 'fr'] as const satisfies Language[];

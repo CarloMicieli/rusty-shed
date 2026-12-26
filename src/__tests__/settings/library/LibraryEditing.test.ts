@@ -11,11 +11,11 @@ const commands = vi.hoisted(() => ({
   updateSeller: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), signal: vi.fn() }));
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 const maker = (id: string, name: string, countryCode: string | null = null) => ({
   id: `trn:manufacturer:${id}`,

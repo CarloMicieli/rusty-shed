@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  import { Sheet } from '$lib/components/ui/sheet';
+  import { Sheet } from '#lib/components/ui/sheet/index.ts';
   import type { MoreMenuProps } from './types';
   import { isActive } from './utils';
 
   let { open = false, onClose, items }: MoreMenuProps = $props();
 
-  const pathname = $derived(($page.url.pathname as string) || '');
+  const pathname = $derived((page.url.pathname as string) || '');
 
   function handleItemClick() {
     onClose();
@@ -32,11 +32,12 @@
         <a
           href={resolve(item.href as '/dashboard')}
           onclick={() => handleItemClick()}
-          class="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors"
-          class:bg-primary={isActive(item, pathname)}
-          class:text-primary-foreground={isActive(item, pathname)}
-          class:text-foreground={!isActive(item, pathname)}
-          class:hover:bg-muted={!isActive(item, pathname)}
+          class={[
+            'flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors',
+            isActive(item, pathname)
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-muted'
+          ]}
           aria-current={isActive(item, pathname) ? 'page' : undefined}
         >
           <item.icon size={20} />

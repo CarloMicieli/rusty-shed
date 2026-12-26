@@ -1,7 +1,7 @@
 import { save } from '@tauri-apps/plugin-dialog';
-import { exportDatabase } from '$lib/services';
-import { toaster } from '$lib/toaster';
-import * as m from '$lib/paraglide/messages.js';
+import { exportDatabase } from '#lib/services/index.ts';
+import { toaster } from '#lib/toaster.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type { DatabaseBackupState } from './DatabaseBackupState.svelte';
 
 export class DatabaseBackupController {

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import type { CollectionItemView } from '$lib/bindings';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import type { CollectionItemView } from '#lib/bindings.ts';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import { arrivalDate } from '../home-items';
 
   interface Props {
@@ -17,11 +17,11 @@
   class="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0"
 >
   {#each items as item (item.id)}
-    {@const model = item.railwayModel}
-    {@const roadNumber = item.rollingStocks[0]?.roadNumber}
+    {const model = $derived(item.railwayModel)}
+    {const roadNumber = $derived(item.rollingStocks[0]?.roadNumber)}
     <li class="w-56 shrink-0 snap-start md:w-auto">
       <a
-        href={resolve(`/collection/${item.id.split(':').pop()}`)}
+        href={resolve(`collection/${item.id.split(':').pop()}`)}
         class="group block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ModelThumbnail

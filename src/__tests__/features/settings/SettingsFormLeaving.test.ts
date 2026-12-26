@@ -1,9 +1,9 @@
+import type { BeforeNavigate } from '$app/navigation';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import type { BeforeNavigate } from '@sveltejs/kit';
-import SettingsForm from '$lib/components/SettingsForm.svelte';
-import { holdNavigation } from '$lib/navigation-guard';
-import * as m from '$lib/paraglide/messages.js';
+import SettingsForm from '#lib/components/SettingsForm.svelte';
+import { holdNavigation } from '#lib/navigation-guard.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 const goto = vi.hoisted(() => vi.fn());
 vi.mock('$app/navigation', async (importOriginal) => ({

@@ -1,16 +1,16 @@
 import { createContext } from 'svelte';
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import type {
   MagazineSeriesView,
   Ownership,
   PublicationArgs,
   PublicationPurchase,
   PublicationView
-} from '$lib/bindings';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-import { getErrorMessage, normalizeError } from '$lib/services';
-import { clearCachedImage } from '$lib/state/image-cache';
-import { uploadImage } from '$lib/utils/model-image';
+} from '#lib/bindings.ts';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+import { clearCachedImage } from '#lib/state/image-cache.ts';
+import { uploadImage } from '#lib/utils/model-image.ts';
 import {
   filterPublications,
   groupBySeries,

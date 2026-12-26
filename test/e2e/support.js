@@ -2,12 +2,13 @@ import { $, browser, expect } from '@wdio/globals';
 
 /** Calls a backend command, for the data the test needs but is not about */
 export async function invoke(command, args = {}, session = browser) {
-  const answer = await session.executeAsync(
-    (name, input, done) => {
-      window.__TAURI_INTERNALS__.invoke(name, input).then(
-        (value) => done({ value }),
-        (error) => done({ error: JSON.stringify(error) })
-      );
+  const answer = await session.execute(
+    async (name, input) => {
+      try {
+        return { value: await window.__TAURI_INTERNALS__.invoke(name, input) };
+      } catch (error) {
+        return { error: JSON.stringify(error) };
+      }
     },
     command,
     args
@@ -142,10 +143,13 @@ export async function confirm(action) {
 /** The item of the sidebar with the pages that don't fit */
 export const sidebarMore = 'nav button[aria-haspopup="menu"]';
 
+/** A link of the navigation, without the bar of the small screens, which is there but hidden */
+export const navLink = (path) => `:not(.fixed) > nav a[href="${path}"]`;
+
 /** Opens a page from the navigation. `landing` is where it leads, for a link that redirects. */
 export async function goTo(path, landing = path) {
   const isThere = async () => new URL(await browser.getUrl()).pathname === landing;
-  const link = `nav a[href="${path}"]`;
+  const link = navLink(path);
   const inMenu = `[role="menuitem"][href="${path}"]`;
   await browser.waitUntil(
     async () => (await $(link).isExisting()) || (await $(sidebarMore).isExisting())

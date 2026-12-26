@@ -5,14 +5,14 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CloudDownload from '@lucide/svelte/icons/cloud-download';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import { Button } from '$lib/components/ui/button';
-  import { ImportWizard } from '$lib/features/backup/import';
-  import { createImportController } from '$lib/features/backup/import/import.controller.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { isMobilePlatform } from '$lib/platform';
-  import { safeInvoke } from '$lib/services';
-  import { getToastMessage } from '$lib/services/errors';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { ImportWizard } from '#lib/features/backup/import/index.ts';
+  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { isMobilePlatform } from '#lib/platform.ts';
+  import { safeInvoke } from '#lib/services/index.ts';
+  import { getToastMessage } from '#lib/services/errors.ts';
   import DriveRestore from '../components/DriveRestore.svelte';
 
   interface Props {

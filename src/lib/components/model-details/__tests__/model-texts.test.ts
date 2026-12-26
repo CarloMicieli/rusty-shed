@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { Language } from '$lib/bindings';
-import LanguageFallbackBadge from '$lib/components/LanguageFallbackBadge.svelte';
-import * as m from '$lib/paraglide/messages';
-import type { RailwayModel } from '$lib/types/railway-model';
+import type { Language } from '#lib/bindings.ts';
+import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
+import * as m from '#lib/paraglide/messages.js';
+import type { RailwayModel } from '#lib/types/railway-model.ts';
 import ModelTextsDrawer from '../ModelTextsDrawer.svelte';
 import RailwayModelCardHeader from '../RailwayModelCardHeader.svelte';
 
@@ -12,7 +12,7 @@ const commands = vi.hoisted(() => ({
   getRailwayModelTranslations: vi.fn(),
   updateRailwayModelTexts: vi.fn()
 }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 
 const id = 'trn:railway-model:acme:60100';
 const none = { en: null, it: null, de: null, fr: null };

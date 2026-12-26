@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -10,21 +10,21 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     getCurrencySymbol: () => 'EUR '
   }
 }));
-vi.mock('$lib/components/SearchableSelect.svelte', () => ({
+vi.mock('#lib/components/SearchableSelect.svelte', () => ({
   default: function SearchableSelectStub() {}
 }));
-vi.mock('$lib/components/DatePickerInput.svelte', () => ({
+vi.mock('#lib/components/DatePickerInput.svelte', () => ({
   default: function DatePickerInputStub() {}
 }));
 
-import RenameInventoryDialog from '$lib/features/accessories/components/RenameInventoryDialog.svelte';
-import PurchaseFormFields from '$lib/features/track-inventory/components/PurchaseFormFields.svelte';
-import ProductFormFields from '$lib/features/track-inventory/components/ProductFormFields.svelte';
+import RenameInventoryDialog from '#lib/features/accessories/components/RenameInventoryDialog.svelte';
+import PurchaseFormFields from '#lib/features/track-inventory/components/PurchaseFormFields.svelte';
+import ProductFormFields from '#lib/features/track-inventory/components/ProductFormFields.svelte';
 
 describe('RenameInventoryDialog', () => {
   beforeEach(() => cleanup());

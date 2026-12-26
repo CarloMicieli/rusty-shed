@@ -1,8 +1,8 @@
 <script lang="ts">
   import Settings from '@lucide/svelte/icons/settings';
-  import * as m from '$lib/paraglide/messages';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { toaster } from '$lib/toaster';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { toaster } from '#lib/toaster.ts';
   import {
     commands,
     type Control,
@@ -11,19 +11,19 @@
     type RailwayModelId,
     type RollingStockId,
     type RollingStockView
-  } from '$lib/bindings';
-  import { prototypeLibrary } from '$lib/features/prototypes';
+  } from '#lib/bindings.ts';
+  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
-  import { Button } from '$lib/components';
+  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import {
     rollingStockSpecsSchema,
     type RollingStockSpecsFormData
-  } from '$lib/schemas/rolling-stock-specs-form';
+  } from '#lib/schemas/rolling-stock-specs-form.ts';
 
   interface Props {
     /** Controls drawer visibility. */

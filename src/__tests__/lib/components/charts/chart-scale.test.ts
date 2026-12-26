@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartScale } from '$lib/components/charts/chart-scale';
+import { chartScale } from '#lib/components/charts/chart-scale.ts';
 
 describe('chartScale', () => {
   it.each([

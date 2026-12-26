@@ -6,8 +6,8 @@
  */
 
 import { z } from 'zod';
-import * as m from '$lib/paraglide/messages.js';
-import { todayIsoDate } from '$lib/utils/local-date';
+import * as m from '#lib/paraglide/messages.js';
+import { todayIsoDate } from '#lib/utils/local-date.ts';
 
 /** The highest quantity that can be entered, as in the backend; older records can exceed it */
 export const MAX_COUNT = 1_000_000;

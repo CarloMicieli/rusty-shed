@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecordCounts } from '$lib/bindings';
+import type { RecordCounts } from '#lib/bindings.ts';
 
 const invoke = vi.hoisted(() => vi.fn());
 const open = vi.hoisted(() => vi.fn());
@@ -16,8 +16,8 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ onDragDropEvent: () => Promise.resolve(() => {}) })
 }));
 
-import ImportWizard from '$lib/features/backup/import/components/ImportWizard.svelte';
-import { ImportController } from '$lib/features/backup/import/import.controller.svelte';
+import ImportWizard from '#lib/features/backup/import/components/ImportWizard.svelte';
+import { ImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
 
 const counts = (railwayModels = 0) => ({ railwayModels }) as RecordCounts;
 

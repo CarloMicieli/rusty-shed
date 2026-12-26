@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateErrorId, isErrorId } from '$lib/services/error-id';
+import { generateErrorId, isErrorId } from '#lib/services/error-id.ts';
 
 describe('generateErrorId', () => {
   it('returns a string matching ERR-NNNN-X format', () => {

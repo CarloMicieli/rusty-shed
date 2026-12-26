@@ -5,7 +5,7 @@
  * without waiting for a round-trip to the backend.
  */
 
-import type { FormationElementView } from '$lib/bindings';
+import type { FormationElementView } from '#lib/bindings.ts';
 
 /**
  * Returns `true` if this element counts as an effective traction source.

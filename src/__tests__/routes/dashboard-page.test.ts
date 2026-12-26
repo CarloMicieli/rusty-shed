@@ -5,14 +5,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 
@@ -39,20 +39,20 @@ const { mockDashboardState, mockWishlistState } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: vi.fn(() => mockDashboardState),
   setDashboardContext: vi.fn(),
   createDashboardState: vi.fn(() => mockDashboardState)
 }));
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: vi.fn(() => mockWishlistState),
   setWishlistContext: vi.fn(),
   createWishlistState: vi.fn(() => mockWishlistState)
 }));
 
 // Stub heavy UI children
-vi.mock('$lib/components/PageHeader.svelte', () => ({
+vi.mock('#lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
 // ── Test target ───────────────────────────────────────────────

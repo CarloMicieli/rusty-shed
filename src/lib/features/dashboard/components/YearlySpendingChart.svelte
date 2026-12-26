@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { BudgetDashboardSummary } from '$lib/bindings';
-  import ChartGrid from '$lib/components/charts/ChartGrid.svelte';
-  import { chartScale } from '$lib/components/charts/chart-scale';
-  import { share } from '$lib/features/budget/utils/budget-year';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { BudgetDashboardSummary } from '#lib/bindings.ts';
+  import ChartGrid from '#lib/components/charts/ChartGrid.svelte';
+  import { chartScale } from '#lib/components/charts/chart-scale.ts';
+  import { share } from '#lib/features/budget/utils/budget-year.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     /** The spending of each of the previous years, oldest first */

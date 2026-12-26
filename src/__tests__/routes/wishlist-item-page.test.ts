@@ -5,19 +5,19 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en'),
   setLocale: vi.fn()
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 
@@ -32,45 +32,41 @@ const mockWishlistContext = vi.hoisted(() => ({
   loadWishlistItems: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: vi.fn(() => mockWishlistContext)
 }));
 
-vi.mock('$lib/features/collection/utils/modelViewMapper', () => ({
+vi.mock('#lib/features/collection/utils/modelViewMapper.ts', () => ({
   toRailwayModel: vi.fn((model: unknown) => model)
 }));
 
 // Stub heavy child components
-vi.mock('$lib/components/RailwayModelCard.svelte', () => ({
+vi.mock('#lib/components/RailwayModelCard.svelte', () => ({
   default: function RailwayModelCardStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/WishlistItemSidebar.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/WishlistItemSidebar.svelte', () => ({
   default: function WishlistItemSidebarStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/TrackPriceDrawer.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/TrackPriceDrawer.svelte', () => ({
   default: function TrackPriceDrawerStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/PurchaseDialog.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/PurchaseDialog.svelte', () => ({
   default: function PurchaseDialogStub() {}
 }));
 
-// ── Explicit $app/stores mock ─────────────────────────────────
+// ── $app/state mock ─────────────────────────────────
 
 const WISHLIST_ID = 'wl-001';
 const ITEM_ID = 'item-001';
 const MODEL_ID = 'trn:railway-model:acme:60100';
 
 // Use the alias mock directly (vitest.config resolves $app →
-// src/__tests__/mocks/sveltekit which exports writable stores)
-import { page as mockPageStoreRaw } from '$app/stores';
-
-// Cast to any to bypass strict SvelteKit types in tests
-
-const mockPageStore = mockPageStoreRaw as any;
+// src/__tests__/mocks/sveltekit which exports reactive state)
+import { page } from '$app/state';
 
 vi.mock('$app/navigation', () => ({
   goto: vi.fn().mockResolvedValue(undefined)
@@ -104,7 +100,7 @@ const mockWishlistView = {
 describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockPageStore.set({
+    Object.assign(page, {
       url: new URL(`http://localhost/wishlists/${WISHLIST_ID}/items/${ITEM_ID}`),
       params: { wishlistId: WISHLIST_ID, itemId: ITEM_ID },
       route: { id: '/wishlists/[wishlistId]/items/[itemId]' },

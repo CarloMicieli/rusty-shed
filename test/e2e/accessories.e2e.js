@@ -22,10 +22,12 @@ async function createInventory(title, name) {
 
 /** Changes a quantity in its dialog, and checks that it stays */
 async function changeQuantity(button, title, quantity) {
-  await pressUntil(button, () => $('[role="dialog"] input[type="number"]').isExisting());
+  // The first field is the quantity; for the tracks, how many are needed comes next
+  const field = '(//*[@role="dialog"]//input[@type="number"])[1]';
+  await pressUntil(button, () => $(field).isExisting());
   const form = $('[role="dialog"]');
   await expect(form).toHaveText(expect.stringContaining(title));
-  await form.$('input[type="number"]').setValue(String(quantity));
+  await $(field).setValue(String(quantity));
   await press(buttonIn(form, 'Save'));
   await form.waitForExist({ reverse: true });
   await expect($(button)).toHaveText(String(quantity));

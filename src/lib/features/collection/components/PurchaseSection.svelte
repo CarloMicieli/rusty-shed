@@ -1,15 +1,15 @@
 <script lang="ts">
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ReceiptText from '@lucide/svelte/icons/receipt-text';
-  import { Textarea, CurrencyInput } from '$lib/components';
-  import DatePickerInput from '$lib/components/DatePickerInput.svelte';
-  import { FormCurrency, FormSelect } from '$lib/components/drawer';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { isDepositAboveTotal } from '$lib/schemas/collection-form';
-  import type { SellerView } from '$lib/bindings';
-  import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
+  import { Textarea, CurrencyInput } from '#lib/components/index.ts';
+  import DatePickerInput from '#lib/components/DatePickerInput.svelte';
+  import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { isDepositAboveTotal } from '#lib/schemas/collection-form.ts';
+  import type { SellerView } from '#lib/bindings.ts';
+  import type { PurchaseFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 
   interface Props {
     /** Purchase state bound two-way */
@@ -105,9 +105,10 @@
   <!-- Section Content -->
   {#if expanded}
     <div
-      class="space-y-4 border-t bg-zinc-900/60 px-4 py-4 transition-all duration-300"
-      class:border-layout-border={dark}
-      class:border-border={!dark}
+      class={[
+        'space-y-4 border-t bg-zinc-900/60 px-4 py-4 transition-all duration-300',
+        dark ? 'border-layout-border' : 'border-border'
+      ]}
     >
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <!-- Seller -->
@@ -125,9 +126,9 @@
         <div>
           <div class="mb-1 block">
             {#if dark}
-              <span class="text-[10px] text-muted-foreground uppercase"
-                >{m.add_model_purchase_type()}</span
-              >
+              <span class="text-[10px] text-muted-foreground uppercase">
+                {m.add_model_purchase_type()}
+              </span>
             {:else}
               <span class="text-sm text-muted-foreground">{m.add_model_purchase_type()}</span>
             {/if}
@@ -195,9 +196,9 @@
           <div>
             <label for="price-amount" class="mb-1 block">
               {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase"
-                  >{m.add_model_price()}</span
-                >
+                <span class="text-[10px] text-muted-foreground uppercase">
+                  {m.add_model_price()}
+                </span>
                 <span class="ml-1 text-muted-foreground/50">{m.add_model_optional()}</span>
               {:else}
                 <span class="text-sm text-muted-foreground">{m.add_model_price()}</span>
@@ -222,9 +223,9 @@
           <div>
             <label for="deposit-amount" class="mb-1 block">
               {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase"
-                  >{m.add_model_deposit_amount()}</span
-                >
+                <span class="text-[10px] text-muted-foreground uppercase">
+                  {m.add_model_deposit_amount()}
+                </span>
               {:else}
                 <span class="text-sm text-muted-foreground">{m.add_model_deposit_amount()}</span>
               {/if}
@@ -251,9 +252,9 @@
           <div>
             <label for="preorder-total-amount" class="mb-1 block">
               {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase"
-                  >{m.add_model_preorder_total()}</span
-                >
+                <span class="text-[10px] text-muted-foreground uppercase">
+                  {m.add_model_preorder_total()}
+                </span>
               {:else}
                 <span class="text-sm text-muted-foreground">{m.add_model_preorder_total()}</span>
               {/if}
@@ -274,10 +275,12 @@
 
         <!-- Remaining balance derived display -->
         {#if (purchase.preorderTotalAmount ?? 0) > 0 || (purchase.depositAmount ?? 0) > 0}
-          {@const remaining = (purchase.preorderTotalAmount || 0) - (purchase.depositAmount || 0)}
+          {const remaining = $derived(
+            (purchase.preorderTotalAmount || 0) - (purchase.depositAmount || 0)
+          )}
           <p class="text-xs text-muted-foreground">
             {m.add_model_remaining_balance()}:
-            <span class:text-destructive={remaining < 0} class:text-primary={remaining >= 0}>
+            <span class={remaining < 0 ? 'text-destructive' : 'text-primary'}>
               {regionalManager.formatCurrencyWith(
                 remaining,
                 purchase.preorderTotalCurrency ?? purchase.priceCurrency
@@ -345,8 +348,7 @@
             bind:value={purchase.notes}
             rows={3}
             placeholder={m.add_model_notes_placeholder()}
-            class={darkTextarea}
-          ></textarea>
+            class={darkTextarea}></textarea>
         {:else}
           <Textarea
             id="notes"

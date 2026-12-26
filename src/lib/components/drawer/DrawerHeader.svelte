@@ -1,7 +1,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import type { IconComponent } from '$lib/config/icons';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { IconComponent } from '#lib/config/icons.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     id: string;

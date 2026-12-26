@@ -4,7 +4,7 @@
     CreateTrainFormationArgs,
     FormationCategoryView,
     TrainFormationDetail
-  } from '$lib/bindings';
+  } from '#lib/bindings.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -12,9 +12,9 @@
     EpochPicker,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     categories: FormationCategoryView[];

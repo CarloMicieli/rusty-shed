@@ -2,24 +2,24 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-// Mock $lib/bindings commands
-vi.mock('$lib/bindings', () => ({
+// Mock #lib/bindings commands
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayCompanies: vi.fn().mockResolvedValue({ status: 'ok', data: [] })
   }
 }));
 
 // Mock Paraglide messages - override every function to return its key name
-vi.mock('$lib/paraglide/messages', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-import PurchaseSection from '$lib/features/collection/components/PurchaseSection.svelte';
-import type { SellerView } from '$lib/bindings';
-import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
+import PurchaseSection from '#lib/features/collection/components/PurchaseSection.svelte';
+import type { SellerView } from '#lib/bindings.ts';
+import type { PurchaseFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 
 describe('PurchaseSection', () => {
   let mockPurchase: PurchaseFormState;

@@ -1,15 +1,14 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
   import Settings from '@lucide/svelte/icons/settings';
   import Bug from '@lucide/svelte/icons/bug';
   import ChevronsLeft from '@lucide/svelte/icons/chevrons-left';
   import ChevronsRight from '@lucide/svelte/icons/chevrons-right';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Badge } from '$lib/components/ui/badge';
-  import { appState } from '$lib/stores/app.svelte';
-  import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { appState } from '#lib/stores/app.svelte.ts';
+  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { NAVIGATION_GROUPS, SIDEBAR_MORE_ITEMS, SIDEBAR_SHORT_GROUPS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
   import SidebarMoreMenu from './navigation/SidebarMoreMenu.svelte';
@@ -21,7 +20,7 @@
   const wishlistService = getWishlistContext();
 
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
-  const pathname = $derived(($page.url.pathname as string) || '');
+  const pathname = $derived((page.url.pathname as string) || '');
 
   let content = $state<HTMLElement>();
   let availableHeight = $state(0);
@@ -59,6 +58,8 @@
     } ${navLinkClass(active)}`;
   }
 </script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
 
 <nav
   aria-label={m.app_nav_main()}
@@ -163,7 +164,7 @@
           <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
         {/if}
         <a
-          href={resolve('/settings')}
+          href={resolve('settings')}
           class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
             ? 'justify-center px-2'
             : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/settings')}"
@@ -183,7 +184,7 @@
           <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
         {/if}
         <a
-          href={resolve('/debug')}
+          href={resolve('debug')}
           class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
             ? 'justify-center px-2'
             : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/debug')}"

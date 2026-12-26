@@ -5,12 +5,12 @@
  */
 
 import { setContext, getContext } from 'svelte';
-import { safeInvoke } from '$lib/shared/services/TauriAdapter';
+import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
 import type {
   MaintenanceCardView,
   AddMaintenanceArgs,
   MaintenanceCardEventView
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 const STATE_KEY = Symbol('maintenance-detail-state');
 

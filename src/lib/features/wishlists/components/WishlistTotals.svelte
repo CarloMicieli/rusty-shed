@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { WishlistItem } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import type { WishlistItem } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import { sumTargetPrices } from '../utils/wishlist-items';
 
   interface Props {

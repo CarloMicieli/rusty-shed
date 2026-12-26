@@ -1,27 +1,27 @@
 <script lang="ts">
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import { todayIsoDate } from '$lib/utils/local-date';
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
-  import { currencyOptions } from '$lib/utils/enum-options';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { currencyOptions } from '#lib/utils/enum-options.ts';
   import { onMount } from 'svelte';
-  import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
-  import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
-  import { Badge } from '$lib/components/ui/badge';
-  import { commands } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
+  import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
+  import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { commands } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import CollectionItemConditions from './CollectionItemConditions.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import type {
     Currency,
     CollectionItemView,
     CollectionItemUpdateArgs,
     SellerView
-  } from '$lib/bindings';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  } from '#lib/bindings.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
 
   interface Props {
     item: CollectionItemView;
@@ -366,7 +366,7 @@
       </div>
     </div>
     {#if item.conversion && acquisitionPrice}
-      {@const { value, rate, rateDate } = item.conversion}
+      {const { value, rate, rateDate } = $derived(item.conversion)}
       <p class="pb-3 text-xs text-muted-foreground">
         <span class="font-semibold text-foreground">
           {m.collection_item_conversion({ value: formatPrice(value.amount, value.currency) })}
@@ -387,7 +387,7 @@
   {/if}
 
   {#if isSold}
-    {@const saleDate = soldInfo?.saleDate ?? item.removedDate}
+    {const saleDate = $derived(soldInfo?.saleDate ?? item.removedDate)}
     <dl class="divide-y divide-border border-t border-border text-sm text-foreground">
       {@render row(
         m.collection_item_sale_date(),
@@ -400,7 +400,9 @@
           : '—'
       )}
       {#if soldInfo?.salePrice && purchaseValue?.currency === soldInfo.salePrice.currency}
-        {@const profitLoss = Number(soldInfo.salePrice.amount) - Number(purchaseValue.amount)}
+        {const profitLoss = $derived(
+          Number(soldInfo.salePrice.amount) - Number(purchaseValue.amount)
+        )}
         {@render row(
           m.collection_item_profit_loss_title(),
           `${profitLoss > 0 ? '+' : ''}${formatPrice(profitLoss, soldInfo.salePrice.currency)}`,

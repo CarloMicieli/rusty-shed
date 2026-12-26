@@ -12,14 +12,14 @@ const { mockCommands, mockSignal } = vi.hoisted(() => ({
   mockSignal: vi.fn()
 }));
 
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), signal: mockSignal }
 }));
 
-import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 const failure = { DatabaseError: { message: 'locked', error_id: 'd-1' } };
 

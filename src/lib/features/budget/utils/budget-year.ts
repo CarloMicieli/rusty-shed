@@ -1,4 +1,9 @@
-import type { BudgetBootstrapDto, BudgetConfigDto, Currency, ExtraBudgetDto } from '$lib/bindings';
+import type {
+  BudgetBootstrapDto,
+  BudgetConfigDto,
+  Currency,
+  ExtraBudgetDto
+} from '#lib/bindings.ts';
 
 /** Amounts are in cents, like everywhere else */
 export interface BudgetMonth {

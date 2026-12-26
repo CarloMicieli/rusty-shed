@@ -1,6 +1,6 @@
 <script lang="ts">
   import { buildFilterGroups, type FilterGroupsProps } from '../utils/filter-groups';
-  import FilterChip from '$lib/components/FilterChip.svelte';
+  import FilterChip from '#lib/components/FilterChip.svelte';
 
   interface Props extends FilterGroupsProps {
     /** Larger targets and text for touch screens */

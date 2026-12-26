@@ -4,11 +4,11 @@
   import Package from '@lucide/svelte/icons/package';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Trees from '@lucide/svelte/icons/trees';
-  import type { SceneryInventoryItemView } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { loadSceneryImage } from '$lib/utils/model-image';
+  import type { SceneryInventoryItemView } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { loadSceneryImage } from '#lib/utils/model-image.ts';
   import { sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
@@ -43,8 +43,8 @@
     </thead>
     <tbody>
       {#each items as item (item.product.id)}
-        {@const product = item.product}
-        {@const title = sceneryTitle(product)}
+        {const product = $derived(item.product)}
+        {const title = $derived(sceneryTitle(product))}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">

@@ -16,20 +16,20 @@
     type Category,
     type PowerMethod,
     type Scale
-  } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import type { RailwayModel } from '$lib/types/railway-model';
+  } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import type { RailwayModel } from '#lib/types/railway-model.ts';
   import {
     POWER_METHODS,
     SCALE_DISPLAY_MAP,
     SCALES,
     powerMethodLabel
-  } from '$lib/utils/enum-options';
-  import { formatDeliveryDate, parseDeliveryDate } from '$lib/utils/user-input';
+  } from '#lib/utils/enum-options.ts';
+  import { formatDeliveryDate, parseDeliveryDate } from '#lib/utils/user-input.ts';
   import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
   import { getControlOptions, getDccInterfaceOptions } from './constants';
-  import type { LabelledOption } from '$lib/features/prototypes/utils/vehicle-options';
+  import type { LabelledOption } from '#lib/features/prototypes/utils/vehicle-options.ts';
   import type { Field, FieldEdit } from './fields';
   import {
     largestMinimumRadius,

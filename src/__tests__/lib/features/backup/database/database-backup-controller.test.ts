@@ -14,15 +14,15 @@ const toasterMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tauri-apps/plugin-dialog', () => dialogMocks);
-vi.mock('$lib/services', () => serviceMocks);
-vi.mock('$lib/toaster', () => ({ toaster: toasterMocks }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/services/index.ts', () => serviceMocks);
+vi.mock('#lib/toaster.ts', () => ({ toaster: toasterMocks }));
+vi.mock('#lib/paraglide/messages.js', () => ({
   backup_file_picker_export_title: () => 'Export database',
   backup_export_success: ({ path }: { path: string }) => `Exported ${path}`,
   backup_export_error: ({ error }: { error: string }) => `Export failed: ${error}`
 }));
 
-import { DatabaseBackupController } from '$lib/features/backup/database/DatabaseBackupController.svelte';
+import { DatabaseBackupController } from '#lib/features/backup/database/DatabaseBackupController.svelte.ts';
 
 describe('DatabaseBackupController', () => {
   beforeEach(() => {

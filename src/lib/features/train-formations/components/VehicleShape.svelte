@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { PrototypeView } from '$lib/bindings';
-  import { cn } from '$lib/utils.js';
+  import type { PrototypeView } from '#lib/bindings.ts';
+  import { cn } from '#lib/utils.js';
   import { vehicleKind } from '../utils/formation-vehicles';
 
   interface Props {

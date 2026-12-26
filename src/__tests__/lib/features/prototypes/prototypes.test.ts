@@ -6,7 +6,7 @@ import {
   hasServiceLevel,
   isConflict,
   prototypeName
-} from '$lib/features/prototypes/utils/prototypes';
+} from '#lib/features/prototypes/utils/prototypes.ts';
 import { coach, e646, e656, makeLivery } from './fixtures';
 
 const all = [e646, coach, e656];

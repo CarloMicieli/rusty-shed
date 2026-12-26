@@ -4,7 +4,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
-  import * as Popover from '$lib/components/ui/popover';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
 
   interface Props {
     id: string;

@@ -4,9 +4,9 @@ import type {
   TrackInventoryItemView,
   TrackProductView,
   TrackType
-} from '$lib/bindings';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/bindings.ts';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 /** What is still to buy comes first */
 export const TRACK_GROUPS = ['missing', 'inStock'] as const;

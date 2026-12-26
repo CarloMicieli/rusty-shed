@@ -1,8 +1,8 @@
 <script lang="ts">
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Heart from '@lucide/svelte/icons/heart';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { GlobalSearchResultView } from '$lib/bindings';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { GlobalSearchResultView } from '#lib/bindings.ts';
 
   interface Props {
     /** The search result to display. */

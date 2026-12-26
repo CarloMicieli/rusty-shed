@@ -1,13 +1,13 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components';
-  import { DrawerInput } from '$lib/components/drawer';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
-  import { commands, type Manufacturer, type Seller } from '$lib/bindings';
-  import { quickAddFormSchema, type QuickAddFormValues } from '$lib/schemas/quick-add-form';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { normalizeError } from '$lib/services';
-  import { countryOptions, isCountryCode } from '$lib/utils/countries';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/index.ts';
+  import { DrawerInput } from '#lib/components/drawer/index.ts';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
+  import { quickAddFormSchema, type QuickAddFormValues } from '#lib/schemas/quick-add-form.ts';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { normalizeError } from '#lib/services/index.ts';
+  import { countryOptions, isCountryCode } from '#lib/utils/countries.ts';
   import type { QuickAddMode, QuickAddTarget } from './types';
 
   interface Props {

@@ -1,10 +1,10 @@
 <script lang="ts">
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  import { Table, TableBody, TableCell, TableHeader, TableRow } from '$lib/components';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { DatabaseTableStat } from '$lib/bindings';
+  import { Table, TableBody, TableCell, TableHeader, TableRow } from '#lib/components/index.ts';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { DatabaseTableStat } from '#lib/bindings.ts';
   import { formatBytes, type DbSort, type DbSortKey } from '../utils/db-stats';
 
   interface Props {

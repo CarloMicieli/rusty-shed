@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { GlobalSearchResultView, Language } from '$lib/bindings';
+import type { GlobalSearchResultView, Language } from '#lib/bindings.ts';
 
 // Mock the commands from bindings
-vi.mock('$lib/bindings', () => {
+vi.mock('#lib/bindings.ts', () => {
   return {
     commands: {
       globalSearch: vi.fn() as any
@@ -21,8 +21,8 @@ vi.mock('svelte', async () => {
 });
 
 // Import after mocks are set up
-import { SearchService } from '$lib/features/search/SearchService.svelte';
-import { commands } from '$lib/bindings';
+import { SearchService } from '#lib/features/search/SearchService.svelte.ts';
+import { commands } from '#lib/bindings.ts';
 
 const mockCommands = commands;
 

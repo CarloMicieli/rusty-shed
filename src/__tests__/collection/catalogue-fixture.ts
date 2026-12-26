@@ -1,4 +1,4 @@
-import type { CatalogueModelView_Serialize, RollingStockDetails_Serialize } from '$lib/bindings';
+import type { CatalogueModelView_Serialize, RollingStockDetails_Serialize } from '#lib/bindings.ts';
 
 export const catalogueDetails: RollingStockDetails_Serialize = {
   friendlyName: null,

@@ -4,7 +4,7 @@ import {
   sceneryProductSchema,
   sceneryPurchaseSchema,
   toSceneryProductArgs
-} from '$lib/schemas/scenery-forms';
+} from '#lib/schemas/scenery-forms.ts';
 import { makeFullProduct } from '../features/scenery-inventory/fixtures';
 
 const schema = sceneryProductSchema('it');

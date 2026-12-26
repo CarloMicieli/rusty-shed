@@ -3,7 +3,7 @@
  * Feature: 012-shadcn-migration
  *
  * This file re-exports all component types for convenient importing.
- * Usage: import type { ButtonVariant, BadgeVariant, ... } from '$lib/components/types';
+ * Usage: import type { ButtonVariant, BadgeVariant, ... } from '#lib/components/types.ts';
  */
 
 // Button types

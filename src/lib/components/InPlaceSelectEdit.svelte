@@ -19,7 +19,7 @@
    * />
    * ```
    */
-  import * as m from '$lib/paraglide/messages';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface SelectOption {
     value: string;
@@ -168,9 +168,9 @@
   {#if value}
     <span class="text-sm text-foreground">{displayLabel}</span>
   {:else}
-    <span class="text-sm text-muted-foreground italic"
-      >{placeholder ?? m.edit_field_placeholder_empty()}</span
-    >
+    <span class="text-sm text-muted-foreground italic">
+      {placeholder ?? m.edit_field_placeholder_empty()}
+    </span>
   {/if}
 </div>
 

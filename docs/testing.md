@@ -45,7 +45,7 @@ Mock the layer directly below the one under test:
 | Under test        | Mock                                    |
 | ----------------- | --------------------------------------- |
 | Pure functions    | Nothing                                 |
-| Service           | `commands` of `$lib/bindings`           |
+| Service           | `commands` of `#lib/bindings.ts`        |
 | State             | The service module                      |
 | Component         | Nothing, if it gets its data from props |
 | Page              | The service module, with a real state   |
@@ -70,9 +70,9 @@ Check the command, its arguments, and both results. An error must have the shape
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({ getDepot: vi.fn() }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 
-import { getDepot } from '$lib/features/depot/services/DepotService';
+import { getDepot } from '#lib/features/depot/services/DepotService.ts';
 import { makeVehicle } from './fixtures';
 
 describe('getDepot', () => {
@@ -111,13 +111,13 @@ Test the answers that arrive in the wrong order by resolving them by hand, not w
 ```typescript
 // src/__tests__/lib/features/depot/DepotState.test.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DepotView } from '$lib/bindings';
-import type { SafeResult } from '$lib/shared/domain';
+import type { DepotView } from '#lib/bindings.ts';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
 
 const getDepot = vi.hoisted(() => vi.fn<() => Promise<SafeResult<DepotView>>>());
-vi.mock('$lib/features/depot/services/DepotService', () => ({ getDepot }));
+vi.mock('#lib/features/depot/services/DepotService.ts', () => ({ getDepot }));
 
-import { DepotState } from '$lib/features/depot/DepotState.svelte';
+import { DepotState } from '#lib/features/depot/DepotState.svelte.ts';
 import { makeVehicle } from './fixtures';
 
 const depotWith = (...ids: string[]): SafeResult<DepotView> => ({
@@ -171,7 +171,7 @@ Test what the user sees and does. Find elements by role and name, and act with `
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import FilterChip from '$lib/components/FilterChip.svelte';
+import FilterChip from '#lib/components/FilterChip.svelte';
 
 it('selects the option when it is clicked', async () => {
   const user = userEvent.setup();
@@ -202,7 +202,7 @@ toast, mock the module and look at the call:
 
 ```typescript
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 ```
 
 ### End to end
@@ -296,7 +296,7 @@ coverage scripts do not modify CI/CD workflows.
 ### The test calls the real module instead of the mock
 
 The path in `vi.mock` must lead to the same file that the code imports. A state that imports
-`./services/DepotService` is mocked with `$lib/features/depot/services/DepotService`.
+`./services/DepotService` is mocked with `#lib/features/depot/services/DepotService.ts`.
 
 ### "Cannot access … before initialization" in a mock
 

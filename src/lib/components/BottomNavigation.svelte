@@ -1,15 +1,14 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
   import { getContext } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Plus from '@lucide/svelte/icons/plus';
   import Bug from '@lucide/svelte/icons/bug';
   import Settings from '@lucide/svelte/icons/settings';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Badge } from '$lib/components/ui/badge';
-  import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { PRIMARY_ITEMS, SECONDARY_ITEMS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
   import type { NavigationItem } from './navigation/types';
@@ -22,7 +21,7 @@
   const openLogMaintenanceDrawer = getContext<() => void>('openLogMaintenanceDrawer');
 
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
-  const pathname = $derived($page.url.pathname as string);
+  const pathname = $derived(page.url.pathname as string);
 
   // Home and Collection sit left of the Add button, the rest to its right
   const leadingItems = PRIMARY_ITEMS.slice(0, 2);
@@ -66,8 +65,10 @@
   }
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+
 {#snippet navLink(item: NavigationItem)}
-  {@const active = isActive(item, pathname)}
+  {const active = $derived(isActive(item, pathname))}
   <a
     href={resolve(item.href as '/dashboard')}
     class={[slotClass, colorClass(active)]}
@@ -144,5 +145,6 @@
     onAddWishlistItem={addWishlistItem}
     onLogMaintenance={() => openLogMaintenanceDrawer()}
   />
+
   <MoreMenu open={moreMenuOpen} onClose={() => (moreMenuOpen = false)} items={moreItems} />
 </div>

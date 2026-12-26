@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { CalendarDate } from '@internationalized/date';
-import CalendarCaption from '$lib/components/ui/calendar/calendar-caption.svelte';
+import CalendarCaption from '#lib/components/ui/calendar/calendar-caption.svelte';
 
-vi.mock('$lib/components/ui/calendar/calendar-month-select.svelte', async () => {
+vi.mock('#lib/components/ui/calendar/calendar-month-select.svelte', async () => {
   const module = await import('../../../../stubs/CalendarMonthSelectStub.svelte');
   return { default: module.default };
 });
 
-vi.mock('$lib/components/ui/calendar/calendar-year-select.svelte', async () => {
+vi.mock('#lib/components/ui/calendar/calendar-year-select.svelte', async () => {
   const module = await import('../../../../stubs/CalendarYearSelectStub.svelte');
   return { default: module.default };
 });

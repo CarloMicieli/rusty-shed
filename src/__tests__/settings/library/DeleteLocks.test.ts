@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import DeleteEntityDialog from '$lib/features/settings/components/library/DeleteEntityDialog.svelte';
-import EntityTable from '$lib/features/settings/components/library/EntityTable.svelte';
+import DeleteEntityDialog from '#lib/features/settings/components/library/DeleteEntityDialog.svelte';
+import EntityTable from '#lib/features/settings/components/library/EntityTable.svelte';
 
 describe('DeleteLocks', () => {
   it('disables delete action for protected and in-use entities', () => {

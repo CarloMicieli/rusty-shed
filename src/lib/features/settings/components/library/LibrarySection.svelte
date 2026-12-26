@@ -1,22 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import { Button } from '$lib/components/ui/button';
-  import { Skeleton } from '$lib/components/ui/skeleton';
-  import * as m from '$lib/paraglide/messages.js';
-  import { QuickAddShell } from '$lib/components/drawer';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
-  import type { QuickAddTarget } from '$lib/features/quick-add/types';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import { commands, type CommandError, type Manufacturer, type Seller } from '$lib/bindings';
-  import { toaster } from '$lib/toaster';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { QuickAddShell } from '#lib/components/drawer/index.ts';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import type { QuickAddTarget } from '#lib/features/quick-add/types.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { commands, type CommandError, type Manufacturer, type Seller } from '#lib/bindings.ts';
+  import { toaster } from '#lib/toaster.ts';
   import {
     getBuyers,
     getManufacturers,
     getSellers,
     type LibraryEntityRow
-  } from '$lib/services/entityLibrary';
-  import { mapFormToUpdatePayload, mapSellerToForm } from '$lib/services/sellerAdapter';
+  } from '#lib/services/entityLibrary.ts';
+  import { mapFormToUpdatePayload, mapSellerToForm } from '#lib/services/sellerAdapter.ts';
   import DeleteEntityDialog from './DeleteEntityDialog.svelte';
   import MergeEntityDialog from './MergeEntityDialog.svelte';
   import EntitySearch from './EntitySearch.svelte';

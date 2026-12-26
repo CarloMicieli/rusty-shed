@@ -1,4 +1,4 @@
-import type { TrackInventoryItemView, TrackPurchaseView } from '$lib/bindings';
+import type { TrackInventoryItemView, TrackPurchaseView } from '#lib/bindings.ts';
 
 export function makeTrackItem(
   id: string,

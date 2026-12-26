@@ -3,7 +3,7 @@ import type {
   DecoderStockView,
   DigitalRollingStockView,
   InstallableRollingStockView
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 export function makeInstallable(
   id: string,

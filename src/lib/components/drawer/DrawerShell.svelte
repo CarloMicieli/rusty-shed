@@ -6,10 +6,10 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components/ui/button';
-  import { guardNavigation } from '$lib/navigation-guard';
-  import { cn } from '$lib/utils';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { guardNavigation } from '#lib/navigation-guard.ts';
+  import { cn } from '#lib/utils.ts';
   import { openQuickAdds } from './QuickAddShell.svelte';
 
   interface Props {

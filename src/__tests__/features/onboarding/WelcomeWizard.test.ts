@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
@@ -40,32 +40,32 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ onDragDropEvent: vi.fn().mockResolvedValue(vi.fn()) })
 }));
-vi.mock('$lib/services/settings', () => ({
+vi.mock('#lib/services/settings.ts', () => ({
   saveOnboardingSettings: mocks.saveOnboardingSettings
 }));
-vi.mock('$lib/services', () => ({ safeInvoke: mocks.safeInvoke }));
-vi.mock('$lib/stores/themeStore.svelte', () => ({ themeState: { preview: mocks.preview } }));
-vi.mock('$lib/stores/locale.svelte', () => ({
+vi.mock('#lib/services/index.ts', () => ({ safeInvoke: mocks.safeInvoke }));
+vi.mock('#lib/stores/themeStore.svelte.ts', () => ({ themeState: { preview: mocks.preview } }));
+vi.mock('#lib/stores/locale.svelte.ts', () => ({
   applyLanguage: mocks.applyLanguage,
   localeState: { activeLocale: 'it' }
 }));
-vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
   settingsState: {
     settings: mocks.settings,
     markOnboardingCompleted: mocks.markOnboardingCompleted
   }
 }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: vi.fn() }
 }));
-vi.mock('$lib/features/cloud-backup/controllers/cloudBackup.svelte', () => ({
+vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
   getCloudBackupController: () => mocks.cloud
 }));
 
 const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
-vi.mock('$lib/platform', () => ({ isMobilePlatform: mockIsMobilePlatform }));
+vi.mock('#lib/platform.ts', () => ({ isMobilePlatform: mockIsMobilePlatform }));
 
-import WelcomeWizard from '$lib/features/onboarding/WelcomeWizard.svelte';
+import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
 
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
 const button = (name: RegExp) => screen.getByRole('button', { name });

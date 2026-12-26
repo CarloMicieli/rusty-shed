@@ -1,10 +1,10 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { ExtraBudgetDto } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { ExtraBudgetDto } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { monthNames } from '../utils/budget-year';
 
   interface Props {
@@ -37,7 +37,7 @@
   {:else}
     <ul class="divide-y divide-border border-y border-border">
       {#each extras as extra (extra.id)}
-        {@const amount = regionalManager.formatCurrencyWith(extra.amount, extra.currency)}
+        {const amount = $derived(regionalManager.formatCurrencyWith(extra.amount, extra.currency))}
         <li class="flex items-center gap-4 py-2 text-sm">
           <div class="min-w-0 flex-1">
             <p class="text-base font-medium text-foreground">{names[extra.month - 1]}</p>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { CollectionItemView } from '$lib/bindings';
+import type { CollectionItemView } from '#lib/bindings.ts';
 
 const goto = vi.hoisted(() => vi.fn());
 const item = vi.hoisted(() => ({
@@ -46,16 +46,16 @@ const collectionState = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/bindings', () => ({ commands: { getImage: vi.fn().mockResolvedValue(null) } }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/bindings.ts', () => ({ commands: { getImage: vi.fn().mockResolvedValue(null) } }));
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState,
   availableScales: []
 }));
-vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+vi.mock('#lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
   default: function AddCollectionItemDrawerStub() {}
 }));
 
-import CollectionDashboard from '$lib/features/collection/CollectionDashboard.svelte';
+import CollectionDashboard from '#lib/features/collection/CollectionDashboard.svelte';
 
 describe('the cards of the collection, used with the keyboard', () => {
   beforeEach(() => vi.clearAllMocks());

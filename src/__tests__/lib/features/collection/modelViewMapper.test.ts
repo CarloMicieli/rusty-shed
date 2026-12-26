@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { toRailwayModel } from '$lib/features/collection/utils/modelViewMapper';
+import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
 import type {
   RailwayModelView,
   CollectionItemView,
   RollingStockView,
   RollingStockView_Serialize,
   OwnedRollingStockView
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 // ─── helpers ──────────────────────────────────────────────────────────────
 

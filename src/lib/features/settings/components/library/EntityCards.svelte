@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import { deriveEntityStatusBadge } from '$lib/features/settings/types';
-  import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+  import * as m from '#lib/paraglide/messages.js';
+  import { deriveEntityStatusBadge } from '#lib/features/settings/types.ts';
+  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
   import EntityStatusBadge from './EntityStatusBadge.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
 
@@ -20,7 +20,7 @@
   aria-label={m.settings_library_title()}
 >
   {#each rows as row (row.id)}
-    {@const badge = deriveEntityStatusBadge(row.isSystemSeeded, row.usageCount)}
+    {const badge = $derived(deriveEntityStatusBadge(row.isSystemSeeded, row.usageCount))}
     <li class="py-2 pr-1 pl-4">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0 flex-1">

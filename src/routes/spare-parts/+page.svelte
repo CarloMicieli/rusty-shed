@@ -3,26 +3,30 @@
   import Bolt from '@lucide/svelte/icons/bolt';
   import Package from '@lucide/svelte/icons/package';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { SpareProductHistoryView, SpareProductView, SparePurchaseView } from '$lib/bindings';
-  import { Button, EmptyState, Input, PageHeader, Skeleton } from '$lib/components';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
-  import { getSparePartsContext } from '$lib/features/spare-parts';
-  import SpareProductDetailsDrawer from '$lib/features/spare-parts/components/SpareProductDetailsDrawer.svelte';
-  import SpareProductDrawer from '$lib/features/spare-parts/components/SpareProductDrawer.svelte';
-  import SpareProductTable from '$lib/features/spare-parts/components/SpareProductTable.svelte';
-  import SparePurchaseDrawer from '$lib/features/spare-parts/components/SparePurchaseDrawer.svelte';
+  import type {
+    SpareProductHistoryView,
+    SpareProductView,
+    SparePurchaseView
+  } from '#lib/bindings.ts';
+  import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getSparePartsContext } from '#lib/features/spare-parts/index.ts';
+  import SpareProductDetailsDrawer from '#lib/features/spare-parts/components/SpareProductDetailsDrawer.svelte';
+  import SpareProductDrawer from '#lib/features/spare-parts/components/SpareProductDrawer.svelte';
+  import SpareProductTable from '#lib/features/spare-parts/components/SpareProductTable.svelte';
+  import SparePurchaseDrawer from '#lib/features/spare-parts/components/SparePurchaseDrawer.svelte';
   import {
     filterSpareProducts,
     isConflict,
     spareProductTitle,
     sparePartsErrorMessage
-  } from '$lib/features/spare-parts/utils/spare-parts';
-  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/spare-parts/utils/spare-parts.ts';
+  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
     title: string;

@@ -8,6 +8,7 @@ import {
   press,
   pressUntil,
   select,
+  navLink,
   startApp
 } from './support.js';
 
@@ -62,11 +63,11 @@ describe('Library', () => {
         expect.stringContaining('DE')
       );
 
-      await save(`//main//button[@aria-label="Edit ${created}"]`, renamed, 'Update');
+      await save(`${row(created)}//button[@aria-label="Edit ${created}"]`, renamed, 'Update');
       await expect($(row(renamed))).toBeExisting();
       await expect($(row(created))).not.toBeExisting();
 
-      await pressUntil(`//main//button[@aria-label="Delete ${renamed}"]`, () =>
+      await pressUntil(`${row(renamed)}//button[@aria-label="Delete ${renamed}"]`, () =>
         $('[role="alertdialog"]').isExisting()
       );
       await confirm('Delete');
@@ -76,7 +77,7 @@ describe('Library', () => {
 
   it('asks before leaving the settings with changes', async () => {
     const path = async () => new URL(await browser.getUrl()).pathname;
-    const leave = () => press($('nav a[href="/collection"]'));
+    const leave = () => press($(navLink('/collection')));
     const answer = (name) =>
       press($(`//*[@role="alertdialog"]//button[normalize-space()="${name}"]`));
     await press($('//main//button[@role="tab"][normalize-space()="Preferences"]'));

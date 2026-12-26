@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
+  import * as m from '#lib/paraglide/messages.js';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { Button } from '$lib/components';
+  import { Button } from '#lib/components/index.ts';
 
   interface Props {
     onCancel: () => void;

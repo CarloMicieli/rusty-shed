@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import type { ImportPreviewResponse, RecordCounts } from '$lib/bindings';
-import ImportPreview from '$lib/features/backup/import/components/ImportPreview.svelte';
-import ImportReport from '$lib/features/backup/import/components/ImportReport.svelte';
-import { recordCountLines, totalRecords } from '$lib/features/backup/import/utils/record-counts';
+import type { ImportPreviewResponse, RecordCounts } from '#lib/bindings.ts';
+import ImportPreview from '#lib/features/backup/import/components/ImportPreview.svelte';
+import ImportReport from '#lib/features/backup/import/components/ImportReport.svelte';
+import { recordCountLines, totalRecords } from '#lib/features/backup/import/utils/record-counts.ts';
 
 const none: RecordCounts = {
   manufacturers: 0,

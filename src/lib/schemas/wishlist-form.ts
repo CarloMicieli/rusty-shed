@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import { wishlistPrioritySchema } from './common';
 import { scaleSchema, powerMethodSchema, categorySchema } from './railway-model';
 

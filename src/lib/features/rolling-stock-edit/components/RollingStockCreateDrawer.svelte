@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import Train from '@lucide/svelte/icons/train';
-  import * as m from '$lib/paraglide/messages';
-  import { toaster } from '$lib/toaster';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
   import {
     commands,
     type CouplerType,
@@ -9,22 +10,22 @@
     type PrototypeView,
     type RailwayModelId,
     type RollingStockId
-  } from '$lib/bindings';
+  } from '#lib/bindings.ts';
   import { onMount, untrack } from 'svelte';
-  import { prototypeLibrary } from '$lib/features/prototypes';
+  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
+  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
   import {
     getDccInterfaceOptions,
     getControlOptions
-  } from '$lib/components/model-details/components/constants';
+  } from '#lib/components/model-details/components/constants.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import {
     rollingStockCreateSchema,
     type RollingStockCreateFormData
-  } from '$lib/schemas/rolling-stock-form';
+  } from '#lib/schemas/rolling-stock-form.ts';
 
   interface Props {
     /** Controls drawer visibility. */
@@ -275,7 +276,7 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} use:enhance class="contents">
+  <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
     <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
     <div class="space-y-3">

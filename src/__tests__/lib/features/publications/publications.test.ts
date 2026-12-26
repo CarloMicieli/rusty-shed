@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PublicationView } from '$lib/bindings';
-import { toIsbn13 } from '$lib/features/publications/utils/isbn';
+import type { PublicationView } from '#lib/bindings.ts';
+import { toIsbn13 } from '#lib/features/publications/utils/isbn.ts';
 import {
   filterPublications,
   groupBySeries,
@@ -9,7 +9,7 @@ import {
   periodLabel,
   publicationTitle,
   sortPublications
-} from '$lib/features/publications/utils/publications';
+} from '#lib/features/publications/utils/publications.ts';
 import { makeBook, makeIssue, owned, wanted } from './fixtures';
 
 const steam = makeBook('Steam', owned('2025-03-01'), { isbn: '9780306406157' });

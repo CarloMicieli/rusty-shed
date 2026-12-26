@@ -4,16 +4,16 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn()
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     error: vi.fn()
   }
 }));
 
-import { createDashboardState } from '$lib/features/dashboard/DashboardState.svelte';
+import { createDashboardState } from '#lib/features/dashboard/DashboardState.svelte.ts';
 import { invoke } from '@tauri-apps/api/core';
-import { toaster } from '$lib/toaster';
-import { overwriteGetLocale } from '$lib/paraglide/runtime.js';
+import { toaster } from '#lib/toaster.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
 const mockInvoke = vi.mocked(invoke);
 const tauriMock = {

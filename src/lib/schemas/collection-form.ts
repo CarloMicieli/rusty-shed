@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import type {
   CatalogueExtras,
   NewPrototype,
   PurchaseFormState
-} from '$lib/features/collection/types/AddModelFormTypes';
-import type { RollingStockCategory, RollingStockDetails_Serialize } from '$lib/bindings';
+} from '#lib/features/collection/types/AddModelFormTypes.ts';
+import type { RollingStockCategory, RollingStockDetails_Serialize } from '#lib/bindings.ts';
 import {
   currencySchema,
   purchaseConditionSchema,

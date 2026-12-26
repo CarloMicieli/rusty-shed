@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/svelte';
-import { commands, type MaintenanceCardView_Serialize } from '$lib/bindings';
-import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+import { commands, type MaintenanceCardView_Serialize } from '#lib/bindings.ts';
+import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getMaintenanceCards: vi.fn().mockResolvedValue([]),
     getSpareProducts: vi.fn().mockResolvedValue([])
   }
 }));
 
-vi.mock('$lib/shared/services/TauriAdapter', () => ({
+vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
   safeInvoke: vi.fn().mockResolvedValue({
     ok: true,
     data: {

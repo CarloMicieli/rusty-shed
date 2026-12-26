@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import SettingsForm from '$lib/components/SettingsForm.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import SettingsForm from '#lib/components/SettingsForm.svelte';
+import * as m from '#lib/paraglide/messages.js';
 
 vi.mock('$app/forms', () => import('../../mocks/submittable-forms'));
 

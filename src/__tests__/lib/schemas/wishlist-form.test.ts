@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { wishlistFormSchema } from '$lib/schemas/wishlist-form';
-import * as m from '$lib/paraglide/messages.js';
+import { wishlistFormSchema } from '#lib/schemas/wishlist-form.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 function issues(overrides: Record<string, unknown>) {
   const result = wishlistFormSchema.safeParse({

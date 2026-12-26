@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import type { Editor } from '@tiptap/core';
-import RichTextEditor from '$lib/components/RichTextEditor.svelte';
+import RichTextEditor from '#lib/components/RichTextEditor.svelte';
 
 // Uses the real Tiptap editor: focusing and blurring dispatch transactions a mock would hide.
 

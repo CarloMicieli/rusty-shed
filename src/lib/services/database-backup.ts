@@ -3,7 +3,7 @@
  *
  * Provides a typed wrapper for the database export Tauri command.
  */
-import type { ExportDatabaseResponse } from '$lib/bindings';
+import type { ExportDatabaseResponse } from '#lib/bindings.ts';
 import type { SafeResult } from './errors';
 import { safeInvoke } from './tauri';
 

@@ -1,5 +1,5 @@
-import type { Currency, Language } from '$lib/bindings';
-import type { ThemeValue } from '$lib/types/theme';
+import type { Currency, Language } from '#lib/bindings.ts';
+import type { ThemeValue } from '#lib/types/theme.ts';
 export type { ThemeValue };
 import type { SafeResult } from './errors';
 import { safeInvoke } from './tauri';

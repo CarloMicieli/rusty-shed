@@ -22,9 +22,9 @@
   data-side={side}
   class={className}
 >
-  <button type="button" data-testid="sheet-close" onclick={() => onOpenChange?.(false)}
-    >close</button
-  >
+  <button type="button" data-testid="sheet-close" onclick={() => onOpenChange?.(false)}>
+    close
+  </button>
   <button type="button" data-testid="sheet-open" onclick={() => onOpenChange?.(true)}>open</button>
   {@render children?.()}
 </div>

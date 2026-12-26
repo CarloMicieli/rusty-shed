@@ -1,4 +1,4 @@
-import type { MonetaryAmount } from '$lib/bindings';
+import type { MonetaryAmount } from '#lib/bindings.ts';
 
 /** A purchase as the history shows it, whatever was bought */
 export interface PurchaseRow {

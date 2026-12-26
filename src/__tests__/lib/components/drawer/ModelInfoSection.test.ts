@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   drawer_section_model_info: () => 'Model Details',
   wishlist_modal_manufacturer: () => 'Manufacturer',
   wishlist_modal_manufacturer_placeholder: () => '— Select manufacturer —',
@@ -30,7 +30,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 import ModelInfoSection from './ModelInfoSectionHarness.svelte';
-import type { Manufacturer } from '$lib/bindings';
+import type { Manufacturer } from '#lib/bindings.ts';
 
 const manufacturers: Manufacturer[] = [
   { id: 'marklin', name: 'Märklin' } as unknown as Manufacturer,

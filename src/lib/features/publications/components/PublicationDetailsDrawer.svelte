@@ -4,12 +4,12 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { PublicationView } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { ProductImage } from '$lib/features/accessories';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { PublicationView } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { ProductImage } from '#lib/features/accessories/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { languageName, periodLabel, publicationTitle } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';
 
@@ -81,7 +81,7 @@
   {/snippet}
 
   {#if item}
-    {@const { publication, ownership, purchase } = item}
+    {const { publication, ownership, purchase } = $derived(item)}
     <div class="space-y-6">
       <section class="space-y-1">
         <h3 class="text-sm text-muted-foreground">{m.publications_cover()}</h3>

@@ -1,6 +1,6 @@
-import type { DepotRollingStockView } from '$lib/bindings';
-import { controlLabel } from '$lib/utils/enum-options';
-import { vehicleName } from '$lib/utils/vehicle-name';
+import type { DepotRollingStockView } from '#lib/bindings.ts';
+import { controlLabel } from '#lib/utils/enum-options.ts';
+import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 export const DEPOT_GROUPS = [
   'locomotives',

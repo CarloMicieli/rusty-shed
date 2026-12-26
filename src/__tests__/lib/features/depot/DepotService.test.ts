@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const safeInvoke = vi.hoisted(() => vi.fn());
 const getLocale = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services', () => ({ safeInvoke }));
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale }));
+vi.mock('#lib/services/index.ts', () => ({ safeInvoke }));
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale }));
 
-import { getDepot } from '$lib/features/depot/services/DepotService';
+import { getDepot } from '#lib/features/depot/services/DepotService.ts';
 import { makeVehicle } from './fixtures';
 
 describe('getDepot', () => {

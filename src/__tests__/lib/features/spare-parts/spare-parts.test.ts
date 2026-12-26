@@ -3,14 +3,14 @@ import {
   acceptedSparePart,
   filterSpareProducts,
   sparePartsErrorMessage
-} from '$lib/features/spare-parts/utils/spare-parts';
-import { maintenanceSchema } from '$lib/schemas/maintenance-form';
+} from '#lib/features/spare-parts/utils/spare-parts.ts';
+import { maintenanceSchema } from '#lib/schemas/maintenance-form.ts';
 import {
   sparePurchaseSchema,
   spareProductSchema,
   toSpareProductArgs,
   toSparePurchaseArgs
-} from '$lib/schemas/spare-parts-forms';
+} from '#lib/schemas/spare-parts-forms.ts';
 import { makeSpareProduct, stockError } from './fixtures';
 
 const product = {

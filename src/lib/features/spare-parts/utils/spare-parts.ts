@@ -1,6 +1,11 @@
-import type { CommandError, MaintenanceType, SparePartType, SpareProductView } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
-import { getErrorMessage, normalizeError } from '$lib/services';
+import type {
+  CommandError,
+  MaintenanceType,
+  SparePartType,
+  SpareProductView
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
 
 const PART_TYPES: Record<SparePartType, () => string> = {
   COUPLERS: () => m.spare_parts_type_couplers()

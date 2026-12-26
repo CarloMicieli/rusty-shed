@@ -1,4 +1,4 @@
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import type { LogLevel } from './log-lines';
 
 const LABELS: Record<LogLevel, () => string> = {

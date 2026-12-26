@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import type {
   Manufacturer,
   SellerView,
@@ -7,8 +7,8 @@ import type {
   SpareProductHistoryView,
   SpareProductView,
   SparePurchaseArgs
-} from '$lib/bindings';
-import { financeState } from '$lib/state/finance.svelte';
+} from '#lib/bindings.ts';
+import { financeState } from '#lib/state/finance.svelte.ts';
 
 const CONTEXT_KEY = Symbol('spare-parts-service');
 

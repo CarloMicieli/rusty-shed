@@ -8,15 +8,15 @@
     CreateTrainFormationArgs,
     TrainFormationDetail,
     TrainFormationSummary
-  } from '$lib/bindings';
-  import { Button, EmptyState, Input, PageHeader, Skeleton } from '$lib/components';
-  import DeleteFormationDialog from '$lib/features/train-formations/components/DeleteFormationDialog.svelte';
-  import FormationDrawer from '$lib/features/train-formations/components/FormationDrawer.svelte';
-  import FormationTable from '$lib/features/train-formations/components/FormationTable.svelte';
-  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
-  import { formationMatches } from '$lib/features/train-formations/utils/formation-vehicles';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/bindings.ts';
+  import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
+  import FormationTable from '#lib/features/train-formations/components/FormationTable.svelte';
+  import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
+  import { formationMatches } from '#lib/features/train-formations/utils/formation-vehicles.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
 
   const formations = new TrainFormationState();
 
@@ -50,7 +50,7 @@
     drawer = null;
     await tick();
     // A new train is empty, so the next step is to add its vehicles
-    await goto(resolve(`/train-formations/${encodeURIComponent(id)}`));
+    await goto(resolve(`train-formations/${encodeURIComponent(id)}`));
     return true;
   }
 

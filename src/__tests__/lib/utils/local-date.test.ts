@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { todayIsoDate, toIsoDate } from '$lib/utils/local-date';
+import { todayIsoDate, toIsoDate } from '#lib/utils/local-date.ts';
 
 afterEach(() => {
   vi.useRealTimers();

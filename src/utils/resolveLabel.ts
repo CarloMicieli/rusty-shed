@@ -1,5 +1,5 @@
-import * as m from '$lib/paraglide/messages.js';
-import type { ConstantItem } from '$lib/types/constant_item';
+import * as m from '#lib/paraglide/messages.js';
+import type { ConstantItem } from '#lib/types/constant_item.ts';
 
 /**
  * Takes a ConstantItem and returns either the translated string

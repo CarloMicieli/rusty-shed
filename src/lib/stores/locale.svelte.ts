@@ -1,5 +1,5 @@
-import { getLocale, setLocale } from '$lib/paraglide/runtime.js';
-import type { Language } from '$lib/bindings';
+import { getLocale, setLocale } from '#lib/paraglide/runtime.js';
+import type { Language } from '#lib/bindings.ts';
 
 /**
  * Locale Store - Runes-based singleton

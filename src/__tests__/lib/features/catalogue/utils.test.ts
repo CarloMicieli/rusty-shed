@@ -4,7 +4,7 @@ import {
   normalizeRollingStock,
   type RollingStockForm,
   type NullableEnum
-} from '$lib/features/catalogue/utils';
+} from '#lib/features/catalogue/utils.ts';
 
 describe('Catalogue Utils', () => {
   describe('createDefaultRollingStock', () => {

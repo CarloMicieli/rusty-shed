@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env';
   import type Cropper from 'cropperjs';
   import type { CropperSelection } from 'cropperjs';
   // NO CSS import — v2 uses Shadow DOM styles built-in
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -14,7 +14,7 @@
     DialogFooter,
     DialogHeader,
     DialogTitle
-  } from '$lib/components/ui/dialog';
+  } from '#lib/components/ui/dialog/index.ts';
   import {
     crop_dialog_title,
     crop_confirm,
@@ -28,8 +28,8 @@
     upload_error_corrupted,
     upload_error_unknown,
     uploading
-  } from '$lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '$lib/services';
+  } from '#lib/paraglide/messages.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
   let _cropperCtor: (new (image: HTMLImageElement) => Cropper) | null = null;
@@ -289,9 +289,8 @@
     {/if}
 
     <DialogFooter>
-      <Button variant="outline" onclick={handleCancel} disabled={isSaving}>
-        {crop_cancel()}
-      </Button>
+      <Button variant="outline" onclick={handleCancel} disabled={isSaving}>{crop_cancel()}</Button>
+
       <Button
         class="bg-amber-600 text-black hover:bg-amber-500 focus-visible:ring-amber-500"
         onclick={handleConfirm}

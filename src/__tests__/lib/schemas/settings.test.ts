@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { settingsSchema } from '$lib/schemas/settings';
-import type { SettingsFormData } from '$lib/schemas/settings';
+import { settingsSchema } from '#lib/schemas/settings.ts';
+import type { SettingsFormData } from '#lib/schemas/settings.ts';
 
 describe('settingsSchema', () => {
   const validSettings: SettingsFormData = {

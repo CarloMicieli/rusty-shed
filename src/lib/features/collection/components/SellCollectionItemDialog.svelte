@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import { Button, CurrencyInput, DatePickerInput } from '$lib/components';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
-  import { commands, type SellerView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { todayIsoDate } from '$lib/utils/local-date';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import { commands, type SellerView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
 
   interface Props {
     open: boolean;

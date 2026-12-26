@@ -3,7 +3,7 @@ import {
   NAVIGATION_ITEMS,
   PRIMARY_ITEMS,
   SECONDARY_ITEMS
-} from '$lib/components/navigation/config';
+} from '#lib/components/navigation/config.ts';
 
 /**
  * Consistency Tests for User Story 4

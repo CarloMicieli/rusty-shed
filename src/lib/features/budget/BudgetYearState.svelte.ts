@@ -2,10 +2,10 @@ import {
   commands,
   type AddExtraBudgetArgs_Deserialize,
   type SetBudgetConfigArgs_Deserialize
-} from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
-import { getErrorMessage, normalizeError } from '$lib/services';
-import { toaster } from '$lib/toaster';
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+import { toaster } from '#lib/toaster.ts';
 import { toBudgetYear, type BudgetYear } from './utils/budget-year';
 
 /**

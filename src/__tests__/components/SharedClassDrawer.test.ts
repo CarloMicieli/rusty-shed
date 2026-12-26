@@ -7,12 +7,12 @@ const commands = vi.hoisted(() => ({
   getRailwayModelById: vi.fn(),
   updateRollingStockPrototype: vi.fn()
 }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 
-import SharedClassDrawer from '$lib/components/model-details/components/SharedClassDrawer.svelte';
-import { useRollingStockEditor } from '$lib/components/model-details/useRollingStockEditor.svelte';
-import { prototypeLibrary } from '$lib/features/prototypes';
-import type { RailwayModel } from '$lib/types/railway-model';
+import SharedClassDrawer from '#lib/components/model-details/components/SharedClassDrawer.svelte';
+import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
+import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import type { RailwayModel } from '#lib/types/railway-model.ts';
 
 const dbCoach = makePrototype({ ...coach, id: 'trn:prototype:db-avmz', seriesCode: 'Avmz 111' });
 

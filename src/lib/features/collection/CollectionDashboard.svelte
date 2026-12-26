@@ -5,25 +5,25 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import { getContext, onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { collectionState, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
-  import { Button, Badge, Input } from '$lib/components';
-  import PageHeader from '$lib/components/PageHeader.svelte';
+  import { Button, Badge, Input } from '#lib/components/index.ts';
+  import PageHeader from '#lib/components/PageHeader.svelte';
 
   const collectionService = collectionState;
 
-  import type { Category, CollectionItemView } from '$lib/bindings';
-  import { categoryLabel } from '$lib/utils/enum-options';
+  import type { Category, CollectionItemView } from '#lib/bindings.ts';
+  import { categoryLabel } from '#lib/utils/enum-options.ts';
 
-  import RailwayModelPreviewCard from '$lib/components/RailwayModelPreviewCard.svelte';
-  import VirtualGrid from '$lib/components/VirtualGrid.svelte';
+  import RailwayModelPreviewCard from '#lib/components/RailwayModelPreviewCard.svelte';
+  import VirtualGrid from '#lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
   import FilterSheet from './components/FilterSheet.svelte';
-  import FilterChip from '$lib/components/FilterChip.svelte';
+  import FilterChip from '#lib/components/FilterChip.svelte';
   import FilterMenu from './components/FilterMenu.svelte';
   import CollectionItemPanel from './components/CollectionItemPanel.svelte';
   import {
@@ -33,7 +33,7 @@
   } from './utils/filter-groups';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
 
   const openLogMaintenanceDrawer = getContext<((ownedRollingStockId?: string) => void) | undefined>(
     'openLogMaintenanceDrawer'

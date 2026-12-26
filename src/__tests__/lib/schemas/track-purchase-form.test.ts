@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trackPurchaseSchema } from '$lib/schemas/track-purchase-form';
+import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';
 
 const purchase = { selectedProductId: 'trn:track:acme:60100', quantity: 1, priceAmount: 250 };
 

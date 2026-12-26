@@ -16,7 +16,7 @@ describe('tauri logger', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
-    const { log } = await import('$lib/tauri-logger');
+    const { log } = await import('#lib/tauri-logger.ts');
     log.info('hello', { feature: 'fallback' });
     log.warn('attention');
     log.trace('trace-line');

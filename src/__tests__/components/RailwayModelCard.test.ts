@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
-import type { RailwayModel } from '$lib/types/railway-model';
+import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+import type { RailwayModel } from '#lib/types/railway-model.ts';
 
 // Mock Tiptap (pulled in transitively by RichTextEditor)
 vi.mock('@tiptap/core', () => ({ Editor: vi.fn() }));
@@ -52,7 +52,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 
 // Mock bindings/commands
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayCompanies: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
     getCouplerTypes: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
@@ -64,7 +64,7 @@ vi.mock('$lib/bindings', () => ({
 }));
 
 // Mock Paraglide messages
-vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   constants_rolling_stock_categories_locomotive: () => 'Locomotive',
   constants_rolling_stock_categories_freight_car: () => 'Freight Car',
@@ -592,7 +592,7 @@ describe('RailwayModelCard', () => {
     }
 
     it('deletes the image and reloads the model once confirmed', async () => {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const onModelUpdated = await openConfirmation();
       expect(commands.deleteImage).not.toHaveBeenCalled();
 
@@ -606,7 +606,7 @@ describe('RailwayModelCard', () => {
     });
 
     it('keeps the image when the confirmation is cancelled', async () => {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const onModelUpdated = await openConfirmation();
 
       await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -616,7 +616,7 @@ describe('RailwayModelCard', () => {
     });
 
     it('does not reload the model when deletion fails', async () => {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       vi.mocked(commands.deleteImage).mockRejectedValueOnce(new Error('disk error'));
       const onModelUpdated = await openConfirmation();
 

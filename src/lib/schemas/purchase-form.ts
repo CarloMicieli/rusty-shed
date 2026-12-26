@@ -8,8 +8,8 @@ import type {
   PurchaseItemArgs,
   RecordPurchaseArgs,
   Scale
-} from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { MAX_COUNT, purchaseDateSchema } from './common';
 
 export const PURCHASE_KINDS = [

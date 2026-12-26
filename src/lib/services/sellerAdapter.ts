@@ -5,7 +5,7 @@ import type {
   SellerView,
   Address,
   SellerType
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 export type FormSeller = {
   id?: string;

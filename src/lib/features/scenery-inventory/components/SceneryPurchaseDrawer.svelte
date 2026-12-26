@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import Pencil from '@lucide/svelte/icons/pencil';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { SceneryPurchaseView } from '$lib/bindings';
-  import { Button, DatePickerInput } from '$lib/components';
+  import type { SceneryPurchaseView } from '#lib/bindings.ts';
+  import { Button, DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -16,15 +16,15 @@
     FormCurrency,
     FormPrice,
     FormSelect
-  } from '$lib/components/drawer';
-  import { PurchaseLoadingState } from '$lib/features/accessories';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { sceneryPurchaseSchema } from '$lib/schemas/scenery-forms';
-  import type { SceneryPurchaseForm } from '$lib/schemas/scenery-forms';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { focusFirstError } from '$lib/utils/first-error';
+  } from '#lib/components/drawer/index.ts';
+  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
+  import type { SceneryPurchaseForm } from '#lib/schemas/scenery-forms.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryTitle } from '../utils/scenery-items';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';

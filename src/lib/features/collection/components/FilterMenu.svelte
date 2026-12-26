@@ -1,9 +1,9 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import * as Popover from '$lib/components/ui/popover';
-  import { buttonVariants } from '$lib/components/ui/button';
-  import { Badge } from '$lib/components/ui/badge';
-  import { cn } from '$lib/utils.js';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
+  import { buttonVariants } from '#lib/components/ui/button/index.ts';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { cn } from '#lib/utils.js';
   import type { FilterGroup } from '../utils/filter-groups';
 
   interface Props {

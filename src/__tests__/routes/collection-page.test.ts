@@ -5,14 +5,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 
@@ -66,12 +66,12 @@ const mockCommands = vi.hoisted(() => ({
 
 const mockGoto = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('$app/navigation', () => ({ goto: mockGoto }));
 
 // Provide a stable mock context so CollectionDashboard renders without the
 // full context hierarchy from the layout.
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState,
   getCollectionContext: vi.fn(() => mockCollectionState),
   setCollectionContext: vi.fn(),
@@ -79,27 +79,27 @@ vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
   availableScales: []
 }));
 
-vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+vi.mock('#lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
   default: function AddCollectionItemDrawerStub() {}
 }));
 
-vi.mock('$lib/features/collection/components/CollectionItemPanel.svelte', () => ({
+vi.mock('#lib/features/collection/components/CollectionItemPanel.svelte', () => ({
   default: function CollectionItemPanelStub() {}
 }));
 
-vi.mock('$lib/components/RailwayModelPreviewCard.svelte', () => ({
+vi.mock('#lib/components/RailwayModelPreviewCard.svelte', () => ({
   default: function RailwayModelPreviewCardStub() {}
 }));
 
-vi.mock('$lib/components/PageHeader.svelte', () => ({
+vi.mock('#lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
 
-vi.mock('$lib/components/VirtualGrid.svelte', () => ({
+vi.mock('#lib/components/VirtualGrid.svelte', () => ({
   default: function VirtualGridStub() {}
 }));
 
-vi.mock('$lib/features/collection/components/CollectionTableView.svelte', () => ({
+vi.mock('#lib/features/collection/components/CollectionTableView.svelte', () => ({
   default: function CollectionTableViewStub() {}
 }));
 

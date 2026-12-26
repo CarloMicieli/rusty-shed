@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NavigationItem } from '$lib/features/navigation/types';
+import type { NavigationItem } from '#lib/features/navigation/types.ts';
 
 const { contextStore, svelteMocks } = vi.hoisted(() => {
   const store = new Map<symbol, unknown>();
@@ -20,7 +20,7 @@ import {
   NavigationService,
   getNavigationService,
   setNavigationService
-} from '$lib/features/navigation/services/NavigationService.svelte';
+} from '#lib/features/navigation/services/NavigationService.svelte.ts';
 
 const navItems: NavigationItem[] = [
   { id: 'home', label: 'Home', icon: 'house', href: '/' },

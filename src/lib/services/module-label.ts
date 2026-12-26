@@ -6,7 +6,7 @@
  * identify which part of the application encountered a fault.
  */
 
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 /**
  * Get the localised module label for the given pathname.

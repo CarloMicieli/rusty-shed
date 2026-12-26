@@ -12,19 +12,19 @@ const mockCollectionState = vi.hoisted(() => ({
   receivePreorder: vi.fn()
 }));
 
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     locale: 'en-US',
     getCurrencySymbol: () => 'EUR ',
     formatDate: (date: string) => date
   }
 }));
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en-US' }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en-US' }));
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -33,26 +33,26 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/components/InPlaceEdit.svelte', () => ({
+vi.mock('#lib/components/InPlaceEdit.svelte', () => ({
   default: function InPlaceEditStub() {}
 }));
-vi.mock('$lib/components/InPlaceSelectEdit.svelte', () => ({
+vi.mock('#lib/components/InPlaceSelectEdit.svelte', () => ({
   default: function InPlaceSelectEditStub() {}
 }));
-vi.mock('$lib/components/DatePickerInput.svelte', () => ({
+vi.mock('#lib/components/DatePickerInput.svelte', () => ({
   default: function DatePickerInputStub(_anchor: unknown, props: typeof datePicker.props) {
     datePicker.props = props;
   }
 }));
-vi.mock('$lib/components/CurrencyInput.svelte', () => ({
+vi.mock('#lib/components/CurrencyInput.svelte', () => ({
   default: function CurrencyInputStub() {}
 }));
-vi.mock('$lib/features/collection/components/SellCollectionItemDialog.svelte', () => ({
+vi.mock('#lib/features/collection/components/SellCollectionItemDialog.svelte', () => ({
   default: function SellCollectionItemDialogStub() {}
 }));
 
-import CollectionItemDetails from '$lib/features/collection/components/CollectionItemDetails.svelte';
-import type { CollectionItemView } from '$lib/bindings';
+import CollectionItemDetails from '#lib/features/collection/components/CollectionItemDetails.svelte';
+import type { CollectionItemView } from '#lib/bindings.ts';
 
 const ownedItem = {
   id: 'item-1',

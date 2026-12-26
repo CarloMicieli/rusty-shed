@@ -11,12 +11,12 @@ const commands = vi.hoisted(() => ({
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const invoke = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 import FinancePage from '../../routes/finance/+page.svelte';
 import { makeBootstrap, makeConfig, makeExtra, makeRecord } from '../lib/features/budget/fixtures';
 

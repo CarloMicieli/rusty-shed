@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { ConnectivityStatus } from '$lib/bindings';
+import type { ConnectivityStatus } from '#lib/bindings.ts';
 
 /**
  * Connectivity status store for cloud backup feature.

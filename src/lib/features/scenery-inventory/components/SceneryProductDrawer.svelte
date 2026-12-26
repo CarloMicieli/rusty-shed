@@ -2,25 +2,25 @@
   import Package from '@lucide/svelte/icons/package';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Language } from '$lib/bindings';
+  import type { Language } from '#lib/bindings.ts';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import { PurchaseLoadingState } from '$lib/features/accessories';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     SCENERY_LANGUAGES,
     sceneryProductForm,
     sceneryProductSchema,
     toSceneryProductArgs
-  } from '$lib/schemas/scenery-forms';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { focusFirstError } from '$lib/utils/first-error';
+  } from '#lib/schemas/scenery-forms.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';

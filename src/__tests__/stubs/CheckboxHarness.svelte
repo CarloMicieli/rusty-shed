@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Checkbox } from '$lib/components/ui/checkbox';
+  import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 
   let checked = $state(false);
   let changeCount = $state(0);

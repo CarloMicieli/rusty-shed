@@ -4,21 +4,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 const safeInvokeMock = vi.hoisted(() => vi.fn());
 const goto = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke: safeInvokeMock,
   getErrorMessage: (error: { message: string }) => error.message
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/utils/model-image', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
-vi.mock('$lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('#lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
   default: vi.fn()
 }));
-vi.mock('$lib/features/depot/DepotState.svelte', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/features/depot/DepotState.svelte')>();
+vi.mock('#lib/features/depot/DepotState.svelte.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#lib/features/depot/DepotState.svelte.ts')>();
   return { ...actual, getDepotContext: () => actual.createDepotState() };
 });
 
-import type { DepotRollingStockView } from '$lib/bindings';
+import type { DepotRollingStockView } from '#lib/bindings.ts';
 import DepotPage from '../../routes/depot/+page.svelte';
 import { makeVehicle } from '../lib/features/depot/fixtures';
 

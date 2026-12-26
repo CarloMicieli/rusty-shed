@@ -1,5 +1,5 @@
-import * as m from '$lib/paraglide/messages.js';
-import type { CollectionItemView } from '$lib/bindings';
+import * as m from '#lib/paraglide/messages.js';
+import type { CollectionItemView } from '#lib/bindings.ts';
 import { isSoldItem } from './cardDataMapper';
 
 export function itemStatusLabel(item: CollectionItemView): string {

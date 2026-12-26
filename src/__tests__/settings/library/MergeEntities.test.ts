@@ -11,12 +11,12 @@ const { mockCommands, mockToaster } = vi.hoisted(() => ({
   mockToaster: { success: vi.fn(), signal: vi.fn() }
 }));
 
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
-vi.mock('$lib/toaster', () => ({ toaster: mockToaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster: mockToaster }));
 
-import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-import MergeEntityDialog from '$lib/features/settings/components/library/MergeEntityDialog.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+import MergeEntityDialog from '#lib/features/settings/components/library/MergeEntityDialog.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 describe('MergeEntities', () => {
   it('requires selecting a target before merge confirm is enabled', () => {

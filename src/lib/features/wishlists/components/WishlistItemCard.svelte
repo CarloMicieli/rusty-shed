@@ -4,14 +4,14 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { resolve } from '$app/paths';
-  import { commands, type RailwayModelView, type WishlistItem } from '$lib/bindings';
-  import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { Badge } from '$lib/components/ui/badge';
-  import { Button } from '$lib/components/ui/button';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { commands, type RailwayModelView, type WishlistItem } from '#lib/bindings.ts';
+  import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
@@ -102,7 +102,7 @@
       <h3 class="text-sm leading-normal font-medium text-foreground">
         <!-- The link covers the whole card; the buttons sit above it -->
         <a
-          href={resolve(`/wishlists/${wishlistId}/items/${item.id}?view=grid`)}
+          href={resolve(`wishlists/${wishlistId}/items/${item.id}?view=grid`)}
           class="line-clamp-2 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           {model?.description ?? item.railwayModelId}

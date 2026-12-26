@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Languages from '@lucide/svelte/icons/languages';
-  import { commands, type RailwayModelId } from '$lib/bindings';
-  import LocalizedFields from '$lib/components/LocalizedFields.svelte';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import * as m from '$lib/paraglide/messages';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { isDescriptionTooLong, LANGUAGES, localizedText } from '$lib/utils/localized-text';
+  import { commands, type RailwayModelId } from '#lib/bindings.ts';
+  import LocalizedFields from '#lib/components/LocalizedFields.svelte';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { isDescriptionTooLong, LANGUAGES, localizedText } from '#lib/utils/localized-text.ts';
 
   interface Props {
     railwayModelId: RailwayModelId;

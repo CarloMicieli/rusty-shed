@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCents } from '$lib/utils/user-input';
+import { parseCents } from '#lib/utils/user-input.ts';
 
 describe('parseCents', () => {
   it.each([

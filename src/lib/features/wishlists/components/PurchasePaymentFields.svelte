@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { FormCurrency } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
-  import * as Select from '$lib/components/ui/select';
-  import { CurrencyInput } from '$lib/components';
-  import DatePickerInput from '$lib/components/DatePickerInput.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import { FormCurrency } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import { CurrencyInput } from '#lib/components/index.ts';
+  import DatePickerInput from '#lib/components/DatePickerInput.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import { CalendarDate } from '@internationalized/date';
-  import type { Currency, SellerView } from '$lib/bindings';
+  import type { Currency, SellerView } from '#lib/bindings.ts';
 
   interface Props {
     priceAmount: number | null;

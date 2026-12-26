@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import RollingStockEntry from '$lib/features/collection/components/RollingStockEntry.svelte';
-import type { RollingStockFormEntry } from '$lib/features/collection/types/AddModelFormTypes';
-import { emptyRollingStock } from '$lib/features/collection/utils/catalogueMapper';
-import { prototypeLibrary } from '$lib/features/prototypes';
-import * as m from '$lib/paraglide/messages.js';
+import RollingStockEntry from '#lib/features/collection/components/RollingStockEntry.svelte';
+import type { RollingStockFormEntry } from '#lib/features/collection/types/AddModelFormTypes.ts';
+import { emptyRollingStock } from '#lib/features/collection/utils/catalogueMapper.ts';
+import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { coach, e646, e656, makeLivery } from '../prototypes/fixtures';
 
 const livery = makeLivery();

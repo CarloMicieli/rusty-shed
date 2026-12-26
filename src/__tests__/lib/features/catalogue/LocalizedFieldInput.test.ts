@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
-import LocalizedFieldInput from '$lib/features/catalogue/components/LocalizedFieldInput.svelte';
+import LocalizedFieldInput from '#lib/features/catalogue/components/LocalizedFieldInput.svelte';
 
 // ── Paraglide messages ───────────────────────────────────────────────────────
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   translation_section_english: () => 'English',
   translation_section_italian: () => 'Italian',
   translation_section_required: () => 'Required',

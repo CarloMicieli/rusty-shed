@@ -1,8 +1,8 @@
 <script lang="ts">
   import Eraser from '@lucide/svelte/icons/eraser';
-  import * as m from '$lib/paraglide/messages.js';
-  import BottomSheet from '$lib/components/BottomSheet.svelte';
-  import { Button } from '$lib/components/ui/button';
+  import * as m from '#lib/paraglide/messages.js';
+  import BottomSheet from '#lib/components/BottomSheet.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import type { FilterGroupsProps } from '../utils/filter-groups';
   import FilterGroups from './FilterGroups.svelte';
 

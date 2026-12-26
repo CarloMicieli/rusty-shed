@@ -41,7 +41,7 @@ interface ViewportState {
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { createViewport } from '$lib/viewport.svelte';
+ *   import { createViewport } from '#lib/viewport.svelte.ts';
  *
  *   const viewport = createViewport();
  * </script>

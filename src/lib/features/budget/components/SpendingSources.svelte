@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     /** Everything spent, accessories, decoders, spare parts and publications included */
@@ -37,9 +37,9 @@
   <p class="text-xs font-normal text-muted-foreground tabular-nums">
     {#each sources as source, index (source)}
       <!-- A line breaks between two sources, and within one only when it does not fit -->
-      {index > 0 ? ' ' : ''}<span class="inline-block"
-        >{source}{index < sources.length - 1 ? ' ·' : ''}</span
-      >
+      {index > 0 ? ' ' : ''}<span class="inline-block">
+        {source}{index < sources.length - 1 ? ' ·' : ''}
+      </span>
     {/each}
   </p>
 {/if}

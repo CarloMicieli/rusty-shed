@@ -16,7 +16,7 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => mockAppWindow
 // A plain Proxy returning a function for *every* key (including ES module
 // symbols like Symbol.toStringTag) confuses Vitest's module introspection
 // and can cause the worker to hang before any test runs.
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
@@ -27,7 +27,7 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
 // In the test environment __TAURI_INTERNALS__ is defined (set by setup.ts), so
 // isTauri=true and every log call would trigger the dynamic plugin import, which
 // hangs indefinitely in happy-dom.
-vi.mock('$lib/tauri-logger', () => ({
+vi.mock('#lib/tauri-logger.ts', () => ({
   log: {
     debug: vi.fn(),
     info: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock('$lib/tauri-logger', () => ({
   }
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     success: vi.fn(),
     error: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('$lib/toaster', () => ({
 
 // ── Settings state ──
 
-vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
   settingsState: {
     initialize: vi.fn().mockResolvedValue(undefined),
     markOnboardingCompleted: vi.fn().mockResolvedValue(undefined),
@@ -67,7 +67,7 @@ vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
 
 // ── Theme store ──
 
-vi.mock('$lib/stores/themeStore.svelte', () => ({
+vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
   themeState: {
     initializeFromSettings: vi.fn().mockResolvedValue(undefined),
     setTheme: vi.fn().mockResolvedValue(undefined)
@@ -76,24 +76,24 @@ vi.mock('$lib/stores/themeStore.svelte', () => ({
 
 // ── App state store ──
 
-vi.mock('$lib/stores/app.svelte', () => ({
+vi.mock('#lib/stores/app.svelte.ts', () => ({
   appState: {
     version: '',
     setVersion: vi.fn()
   }
 }));
 
-// ── safeInvoke from $lib/services ──
+// ── safeInvoke from #lib/services ──
 
 const mockSafeInvoke = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke: mockSafeInvoke,
   getErrorMessage: vi.fn((e: unknown) => String(e))
 }));
 
 // ── Feature contexts ──
 
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: {
     fetchCollection: vi.fn().mockResolvedValue(undefined),
     forceRefresh: vi.fn().mockResolvedValue(undefined)
@@ -104,7 +104,7 @@ vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
   availableScales: []
 }));
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   createWishlistState: vi.fn(() => ({
     fetchWishlists: vi.fn().mockResolvedValue(undefined),
     wishlists: []
@@ -113,7 +113,7 @@ vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
   getWishlistContext: vi.fn(() => ({ wishlists: [], fetchWishlists: vi.fn() }))
 }));
 
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   createDashboardState: vi.fn(() => ({
     load: vi.fn().mockResolvedValue(undefined),
     loadBudget: vi.fn().mockResolvedValue(undefined),
@@ -134,23 +134,23 @@ const { mockFinanceState } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/state/finance.svelte', () => ({
+vi.mock('#lib/state/finance.svelte.ts', () => ({
   financeState: mockFinanceState
 }));
 
-vi.mock('$lib/features/depot/DepotState.svelte', () => ({
+vi.mock('#lib/features/depot/DepotState.svelte.ts', () => ({
   createDepotState: vi.fn(() => ({})),
   setDepotContext: vi.fn(),
   getDepotContext: vi.fn(() => ({}))
 }));
 
-vi.mock('$lib/features/track-inventory', () => ({
+vi.mock('#lib/features/track-inventory/index.ts', () => ({
   TrackInventoryService: class TrackInventoryService {},
   setTrackInventoryContext: vi.fn(),
   getTrackInventoryContext: vi.fn(() => ({}))
 }));
 
-vi.mock('$lib/features/backup/export/export.controller.svelte', () => ({
+vi.mock('#lib/features/backup/export/export.controller.svelte.ts', () => ({
   exportController: {},
   createExportController: vi.fn(() => ({})),
   setExportContext: vi.fn(),
@@ -159,22 +159,22 @@ vi.mock('$lib/features/backup/export/export.controller.svelte', () => ({
 
 // ── Heavy UI children ──
 
-vi.mock('$lib/services/error-id', () => ({
+vi.mock('#lib/services/error-id.ts', () => ({
   generateErrorId: vi.fn(() => 'test-error-id')
 }));
-vi.mock('$lib/components/SidebarNavigation.svelte', () => ({
+vi.mock('#lib/components/SidebarNavigation.svelte', () => ({
   default: function SidebarNavigationStub() {}
 }));
-vi.mock('$lib/components/BottomNavigation.svelte', () => ({
+vi.mock('#lib/components/BottomNavigation.svelte', () => ({
   default: function BottomNavigationStub() {}
 }));
-vi.mock('$lib/components/SearchBar.svelte', () => ({
+vi.mock('#lib/components/SearchBar.svelte', () => ({
   default: function SearchBarStub() {}
 }));
-vi.mock('$lib/components/ui/sonner', () => ({
+vi.mock('#lib/components/ui/sonner/index.ts', () => ({
   Toaster: function ToasterStub() {}
 }));
-vi.mock('$lib/features/purchases/PurchaseDrawer.svelte', () => ({
+vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
   default: function PurchaseDrawerStub() {}
 }));
 
@@ -212,7 +212,7 @@ describe('routes/+layout.svelte', () => {
     mockFinanceState.startListening = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.stopListening = vi.fn();
 
-    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
     settingsState.initialize = vi.fn().mockResolvedValue(undefined);
     settingsState.settings.has_completed_onboarding = true;
   });
@@ -329,7 +329,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('never mounts the page before the onboarding wizard on a first launch', async () => {
-    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
     settingsState.settings.has_completed_onboarding = false;
     let finishSettings: () => void = () => {};
     settingsState.initialize = vi.fn(
@@ -362,7 +362,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('calls settingsState.initialize on mount', async () => {
-    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
     await waitFor(() => expect(settingsState.initialize).toHaveBeenCalled(), { timeout: 2000 });
@@ -388,7 +388,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('keeps dashboard shell unmounted while onboarding status is unresolved', async () => {
-    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
     settingsState.initialize = vi.fn(
       () => new Promise<void>((resolve) => setTimeout(() => resolve(), 60_000))
     );
@@ -401,7 +401,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('defaults to onboarding wizard when has_completed_onboarding is false', async () => {
-    const { settingsState } = await import('$lib/features/settings/SettingsState.svelte');
+    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
     settingsState.settings.has_completed_onboarding = false;
 
     mockSuccessfulStartup();

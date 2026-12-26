@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-// Mock toaster instance matching the svelte-sonner-based API from $lib/toaster
+// Mock toaster instance matching the svelte-sonner-based API from #lib/toaster
 export const toaster = {
   success: vi.fn(),
   error: vi.fn(),

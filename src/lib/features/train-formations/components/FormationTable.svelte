@@ -2,9 +2,9 @@
   import { resolve } from '$app/paths';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { TrainFormationSummary } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { TrainFormationSummary } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     formations: TrainFormationSummary[];
@@ -39,12 +39,14 @@
     </thead>
     <tbody>
       {#each formations as formation (formation.id)}
-        {@const details = [formation.category?.name, formation.epoch].filter(Boolean).join(' · ')}
+        {const details = $derived(
+          [formation.category?.name, formation.epoch].filter(Boolean).join(' · ')
+        )}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
             <a
-              href={resolve(`/train-formations/${encodeURIComponent(formation.id)}`)}
+              href={resolve(`train-formations/${encodeURIComponent(formation.id)}`)}
               class="line-clamp-2 rounded-sm text-base font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               {formation.name}
@@ -63,9 +65,9 @@
           <td class="{cellClass} hidden @2xl:table-cell">{formation.category?.name ?? '—'}</td>
           <td class="{cellClass} hidden @2xl:table-cell">{formation.epoch ?? '—'}</td>
           <td class="{cellClass} font-mono text-lg font-semibold tabular-nums">
-            {formation.owned_count}<span class="font-normal text-muted-foreground"
-              >/{formation.element_count}</span
-            >
+            {formation.owned_count}<span class="font-normal text-muted-foreground">
+              /{formation.element_count}
+            </span>
           </td>
           <td class="{cellClass} text-right">
             <ActionMenu

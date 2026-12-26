@@ -1,7 +1,7 @@
-import * as m from '$lib/paraglide/messages.js';
-import { categoryLabel } from '$lib/utils/enum-options';
-import type { Category } from '$lib/bindings';
-import type { FilterState, StatusFilter } from '$lib/features/collection/CollectionState.svelte';
+import * as m from '#lib/paraglide/messages.js';
+import { categoryLabel } from '#lib/utils/enum-options.ts';
+import type { Category } from '#lib/bindings.ts';
+import type { FilterState, StatusFilter } from '#lib/features/collection/CollectionState.svelte.ts';
 
 export interface FilterGroupsProps {
   filters: FilterState;

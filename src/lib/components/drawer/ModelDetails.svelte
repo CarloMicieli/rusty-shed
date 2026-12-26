@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import FormInput from './FormInput.svelte';
   import FormSelect from './FormSelect.svelte';
   import ManufacturerSelect from './ManufacturerSelect.svelte';
-  import EpochPicker from '$lib/components/drawer/EpochPicker.svelte';
-  import type { Manufacturer } from '$lib/bindings';
-  import { scaleOptions, categoryOptions, powerMethodOptions } from '$lib/utils/enum-options';
+  import EpochPicker from '#lib/components/drawer/EpochPicker.svelte';
+  import type { Manufacturer } from '#lib/bindings.ts';
+  import { scaleOptions, categoryOptions, powerMethodOptions } from '#lib/utils/enum-options.ts';
 
   interface Props {
     manufacturerId: string | null;

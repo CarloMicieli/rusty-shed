@@ -16,8 +16,8 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
 }));
@@ -49,7 +49,7 @@ vi.mock('cropperjs', () => {
   };
 });
 
-import { PublicationsState } from '$lib/features/publications';
+import { PublicationsState } from '#lib/features/publications/index.ts';
 import { makeBook, makeIssue, owned, wanted } from '../lib/features/publications/fixtures';
 import Harness from './PublicationsPageHarness.svelte';
 

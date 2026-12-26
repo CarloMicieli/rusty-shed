@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const safeInvokeMock = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke: safeInvokeMock,
   getErrorMessage: (error: { message: string }) => error.message
 }));
 
-import { createDepotState } from '$lib/features/depot/DepotState.svelte';
-import type { DepotRollingStockView } from '$lib/bindings';
+import { createDepotState } from '#lib/features/depot/DepotState.svelte.ts';
+import type { DepotRollingStockView } from '#lib/bindings.ts';
 import { makeVehicle } from './lib/features/depot/fixtures';
 
 async function loadedState(...rollingStocks: DepotRollingStockView[]) {

@@ -2,10 +2,10 @@
 // Manages the frontend state for the archive export workflow
 
 import { setContext, getContext } from 'svelte';
-import { safeInvoke } from '$lib/services';
-import { toaster } from '$lib/toaster';
-import * as m from '$lib/paraglide/messages.js';
-import type { ExportResult } from '$lib/bindings';
+import { safeInvoke } from '#lib/services/index.ts';
+import { toaster } from '#lib/toaster.ts';
+import * as m from '#lib/paraglide/messages.js';
+import type { ExportResult } from '#lib/bindings.ts';
 
 const EXPORT_CONTEXT_KEY = Symbol('export-controller');
 

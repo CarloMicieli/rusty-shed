@@ -7,7 +7,7 @@ import type {
   RenameTrackInventoryArgs,
   CreateTrackProductArgs,
   Currency
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 const mockInvokeImport = vi.hoisted(() => vi.fn());
 
@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: mockInvokeImport
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayTrackInventories: () => mockInvokeImport('get_railway_track_inventories'),
     getRailwayTrackInventory: (id: string, lang: string) =>
@@ -50,7 +50,7 @@ vi.mock('svelte', async () => {
 });
 
 // Now import the service
-import { TrackInventoryService } from '$lib/features/track-inventory/services/TrackInventoryService.svelte';
+import { TrackInventoryService } from '#lib/features/track-inventory/services/TrackInventoryService.svelte.ts';
 import { invoke as mockInvoke } from '@tauri-apps/api/core';
 
 describe('TrackInventoryService', () => {

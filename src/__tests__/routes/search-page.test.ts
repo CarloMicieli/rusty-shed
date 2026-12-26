@@ -6,14 +6,14 @@ import { flushSync } from 'svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en')
 }));
 
@@ -33,30 +33,26 @@ const fakeService = vi.hoisted(() => ({
   reset: vi.fn()
 }));
 
-vi.mock('$lib/features/search', () => ({
+vi.mock('#lib/features/search/index.ts', () => ({
   setSearchContext: vi.fn(() => fakeService),
   getSearchContext: vi.fn(() => fakeService)
 }));
 
-vi.mock('$lib/features/search/components/SearchResultCard.svelte', () => ({
+vi.mock('#lib/features/search/components/SearchResultCard.svelte', () => ({
   default: function SearchResultCardStub() {}
 }));
-vi.mock('$lib/features/search/components/SearchEmptyState.svelte', () => ({
+vi.mock('#lib/features/search/components/SearchEmptyState.svelte', () => ({
   default: function SearchEmptyStateStub() {}
 }));
 
-// ── $app/stores: use the alias mock directly (vitest.config resolves $app →
-// src/__tests__/mocks/sveltekit which exports writable page/navigating stores)
-import { page as mockPageStoreRaw } from '$app/stores';
-
-// Cast to any to bypass strict SvelteKit types in tests
-
-const mockPageStore = mockPageStoreRaw as any;
+// ── $app/state: use the alias mock directly (vitest.config resolves $app →
+// src/__tests__/mocks/sveltekit which exports reactive page/navigating state)
+import { page } from '$app/state';
 
 // ── Helpers ───────────────────────────────────────────────────
 
 function setSearchQuery(query: string) {
-  mockPageStore.set({
+  Object.assign(page, {
     url: new URL(`http://localhost/search?q=${encodeURIComponent(query)}`),
     params: {},
     route: { id: '/search' },
@@ -69,7 +65,7 @@ function setSearchQuery(query: string) {
 }
 
 function clearSearchQuery() {
-  mockPageStore.set({
+  Object.assign(page, {
     url: new URL('http://localhost/search'),
     params: {},
     route: { id: '/search' },

@@ -21,7 +21,7 @@ const {
   mockToasterSignal: vi.fn()
 }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [
@@ -33,20 +33,20 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     success: mockToasterSuccess,
     signal: mockToasterSignal
   }
 }));
 
-vi.mock('$lib/services/entityLibrary', () => ({
+vi.mock('#lib/services/entityLibrary.ts', () => ({
   getManufacturers: (...args: unknown[]) => mockGetManufacturers(...args),
   getSellers: (...args: unknown[]) => mockGetSellers(...args),
   getBuyers: (...args: unknown[]) => mockGetBuyers(...args)
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     updateManufacturer: (...args: unknown[]) => mockUpdateManufacturer(...args),
     updateSeller: (...args: unknown[]) => mockUpdateSeller(...args),
@@ -54,13 +54,13 @@ vi.mock('$lib/bindings', () => ({
   }
 }));
 
-vi.mock('$lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
+vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
   const module = await import('../../stubs/QuickAddEntityFormStub.svelte');
   return { default: module.default };
 });
 
-import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 const manufacturerRow = {
   id: 'trn:manufacturer:acme',

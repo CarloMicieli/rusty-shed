@@ -5,8 +5,8 @@ import type {
   ImportWarning,
   ImportPreviewResponse,
   ImportResultResponse
-} from '$lib/bindings';
-import { ImportController } from '$lib/features/backup/import/import.controller.svelte';
+} from '#lib/bindings.ts';
+import { ImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
 
 // Mock svelte context functions
 vi.mock('svelte', async () => {
@@ -18,7 +18,7 @@ vi.mock('svelte', async () => {
   };
 });
 
-// Mock $lib/bindings
+// Mock #lib/bindings
 const mockCommands = {
   analyzeImportPackage: vi.fn() as any,
   getImportPreview: vi.fn() as any,
@@ -26,7 +26,7 @@ const mockCommands = {
   cancelImportSession: vi.fn() as any
 };
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 

@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readFile: vi.fn(() => Promise.resolve(new Uint8Array([1, 2, 3])))
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     error: vi.fn(),
     dismiss: vi.fn(),

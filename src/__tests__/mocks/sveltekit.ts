@@ -1,6 +1,4 @@
 import { vi } from 'vitest';
-import { writable, type Writable } from 'svelte/store';
-import type { Page } from '@sveltejs/kit';
 
 // Mock $app/navigation
 export const goto = vi.fn(async (url: string) => {
@@ -32,19 +30,4 @@ export const disableScrollHandling = vi.fn(() => {});
 // Mock $app/paths
 export const base = '';
 export const assets = '';
-export const resolve = vi.fn((path: string) => path);
-
-// Mock $app/stores
-export const page: Writable<Page> = writable({
-  url: new URL('http://localhost/'),
-  params: {},
-  route: { id: null },
-  status: 200,
-  error: null,
-  data: {},
-  state: {},
-  form: undefined
-} as unknown as Page);
-
-export const navigating: Writable<any> = writable(null);
-export const updated: Writable<boolean> = writable(false);
+export const resolve = vi.fn((path: string) => (path.startsWith('/') ? path : `/${path}`));

@@ -3,13 +3,13 @@ import type {
   AddModelFormState,
   RollingStockFormEntry,
   PurchaseFormState
-} from '$lib/features/collection/types/AddModelFormTypes';
-import type { AddRailwayModelToCollectionArgs } from '$lib/bindings';
+} from '#lib/features/collection/types/AddModelFormTypes.ts';
+import type { AddRailwayModelToCollectionArgs } from '#lib/bindings.ts';
 import {
   emptyRollingStock,
   toRollingStockInput
-} from '$lib/features/collection/utils/catalogueMapper';
-import { rollingStockEntrySchema } from '$lib/schemas/collection-form';
+} from '#lib/features/collection/utils/catalogueMapper.ts';
+import { rollingStockEntrySchema } from '#lib/schemas/collection-form.ts';
 
 // Helper Functions for Form Logic (these will be implemented in the component)
 

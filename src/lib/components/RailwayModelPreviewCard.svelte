@@ -43,13 +43,13 @@
     /** Power method (e.g., "DC", "AC", "DCC") */
     powerMethod: string | null;
     /** Purchase condition (NEW / PRE_OWNED) */
-    condition?: import('$lib/bindings').PurchaseCondition | null;
+    condition?: import('#lib/bindings.ts').PurchaseCondition | null;
     /** Historical era classification (e.g., "III", "IV", "V") */
     era: string | null;
     /** Purchase date (ISO 8601 format: "YYYY-MM-DD") */
     purchaseDate: string | null;
     /** Purchase price */
-    price?: import('$lib/bindings').MonetaryAmount | null;
+    price?: import('#lib/bindings.ts').MonetaryAmount | null;
     /** Whether the collection item is sold */
     isSold?: boolean;
     /** URL to model photo/image */
@@ -83,21 +83,21 @@
 
   let { model, onDelete, class: className }: Props = $props();
 
-  import { Card, CardHeader, CardContent } from '$lib/components/ui/card';
-  import { Badge } from '$lib/components/ui/badge';
-  import { Separator } from '$lib/components/ui/separator';
+  import { Card, CardHeader, CardContent } from '#lib/components/ui/card/index.ts';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { Separator } from '#lib/components/ui/separator/index.ts';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import Zap from '@lucide/svelte/icons/zap';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import Box from '@lucide/svelte/icons/box';
   import Users from '@lucide/svelte/icons/users';
   import Layers from '@lucide/svelte/icons/layers';
-  import * as m from '$lib/paraglide/messages.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import { readFile } from '@tauri-apps/plugin-fs';
-  import PreviewCardActions from '$lib/components/model-details/components/PreviewCardActions.svelte';
-  import { getCachedImage, setCachedImage } from '$lib/state/image-cache';
-  import { getImage } from '$lib/utils/model-image';
+  import PreviewCardActions from '#lib/components/model-details/components/PreviewCardActions.svelte';
+  import { getCachedImage, setCachedImage } from '#lib/state/image-cache.ts';
+  import { getImage } from '#lib/utils/model-image.ts';
 
   const displayManufacturer = $derived(model.manufacturer ?? m.components_unknownManufacturer());
 
@@ -268,8 +268,9 @@
           <span class="truncate text-xs font-semibold text-foreground">{displayManufacturer}</span>
           {#if model.productCode}
             <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
-            <span class="shrink-0 font-mono text-xs text-muted-foreground">{model.productCode}</span
-            >
+            <span class="shrink-0 font-mono text-xs text-muted-foreground">
+              {model.productCode}
+            </span>
           {/if}
         </div>
         {#if displayDescription}
@@ -393,13 +394,14 @@
           <span class="text-[10px] tracking-wider text-muted-foreground uppercase">
             {m.depot_scale()}
           </span>
-          <span class="w-full truncate font-mono text-xs text-foreground">{model.scale ?? '—'}</span
-          >
+          <span class="w-full truncate font-mono text-xs text-foreground">
+            {model.scale ?? '—'}
+          </span>
         </div>
         <div class="flex min-w-0 flex-col items-center gap-0.5 text-center">
-          <span class="text-[10px] tracking-wider text-muted-foreground uppercase"
-            >{m.depot_era()}</span
-          >
+          <span class="text-[10px] tracking-wider text-muted-foreground uppercase">
+            {m.depot_era()}
+          </span>
           <span class="w-full truncate font-mono text-xs text-foreground">{model.era ?? '—'}</span>
         </div>
       </div>
@@ -418,9 +420,9 @@
             <span class="text-[10px] tracking-wider text-muted-foreground uppercase">
               {m.dashboard_card_price()}
             </span>
-            <span class="w-full truncate font-mono text-xs text-foreground"
-              >{displayPrice ?? '—'}</span
-            >
+            <span class="w-full truncate font-mono text-xs text-foreground">
+              {displayPrice ?? '—'}
+            </span>
           </div>
         </div>
       {/if}

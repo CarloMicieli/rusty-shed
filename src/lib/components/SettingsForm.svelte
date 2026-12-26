@@ -1,17 +1,18 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { tick, untrack, type Snippet } from 'svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
-  import { settingsSchema } from '$lib/schemas/settings';
-  import { DEFAULT_CATALOGUE_BASE_URL } from '$lib/bindings';
-  import { Input } from '$lib/components/ui/input';
-  import { Button } from '$lib/components/ui/button';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as Select from '$lib/components/ui/select';
-  import { guardNavigation } from '$lib/navigation-guard';
-  import { currencyOptions, scaleOptions as getScaleOptions } from '$lib/utils/enum-options';
-  import type { Language, PurchaseCurrencyStatus } from '$lib/bindings';
+  import { settingsSchema } from '#lib/schemas/settings.ts';
+  import { DEFAULT_CATALOGUE_BASE_URL } from '#lib/bindings.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import { guardNavigation } from '#lib/navigation-guard.ts';
+  import { currencyOptions, scaleOptions as getScaleOptions } from '#lib/utils/enum-options.ts';
+  import type { Language, PurchaseCurrencyStatus } from '#lib/bindings.ts';
   import type {
     SettingsDto,
     UpdateSettingsPayload,
@@ -20,7 +21,7 @@
     PowerMethod,
     Scale,
     ThemeValue
-  } from '$lib/services';
+  } from '#lib/services/index.ts';
 
   interface Props {
     settings: SettingsDto;
@@ -205,7 +206,12 @@
   {/if}
 {/snippet}
 
-<form bind:this={formElement} class="max-w-4xl space-y-4" method="POST" use:enhance>
+<form
+  bind:this={formElement}
+  class="max-w-4xl space-y-4"
+  method="POST"
+  {@attach fromAction(enhance)}
+>
   <section
     aria-labelledby="settings-profile"
     class="rounded-lg border border-border bg-card p-4 md:p-6"

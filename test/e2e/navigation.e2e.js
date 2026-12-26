@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openInstance } from './driver.js';
-import { goTo, invoke, press, pressUntil, sidebarMore, startApp } from './support.js';
+import { goTo, invoke, press, pressUntil, sidebarMore, navLink, startApp } from './support.js';
 
 /** How the list of the sidebar fits in the space it has */
 const measureSidebar = () =>
@@ -71,7 +71,7 @@ describe('Navigation', () => {
       await browser.waitUntil(async () => !(await measureSidebar()).isExpanded);
       await expect($(sidebarMore)).toBeExisting();
       expect(await measureSidebar()).toMatchObject({ overflow: 0 });
-      await expect($('nav a[href="/finance"]')).toBeExisting();
+      await expect($(navLink('/finance'))).toBeExisting();
     });
   }
 });

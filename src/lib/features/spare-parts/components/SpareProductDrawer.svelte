@@ -2,22 +2,22 @@
   import Bolt from '@lucide/svelte/icons/bolt';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { SpareProductView } from '$lib/bindings';
+  import type { SpareProductView } from '#lib/bindings.ts';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import { PurchaseLoadingState } from '$lib/features/accessories';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     spareProductForm,
     spareProductSchema,
     toSpareProductArgs
-  } from '$lib/schemas/spare-parts-forms';
-  import { focusFirstError } from '$lib/utils/first-error';
+  } from '#lib/schemas/spare-parts-forms.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSparePartsContext } from '../services/SparePartsService.svelte';
   import { isConflict, sparePartsErrorMessage, sparePartTypeOptions } from '../utils/spare-parts';
 

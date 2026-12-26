@@ -1,41 +1,36 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import BottomNavigation from '$lib/components/BottomNavigation.svelte';
+import BottomNavigation from '#lib/components/BottomNavigation.svelte';
 
 const mockFetchWishlists = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-// Mock $app/stores
-vi.mock('$app/stores', () => ({
+// Mock $app/state
+vi.mock('$app/state', () => ({
   page: {
-    subscribe: vi.fn((cb) => {
-      cb({
-        url: {
-          pathname: '/dashboard'
-        }
-      });
-      return () => {};
-    })
+    get url() {
+      return { pathname: '/dashboard' };
+    }
   }
 }));
 
 // Mock $app/paths
 vi.mock('$app/paths', () => ({
-  resolve: (path: string) => path
+  resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
 }));
 
 // Mock paraglide messages with new navigation keys
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/paraglide/messages.js')>();
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#lib/paraglide/messages.js')>();
   return { ...actual, app_settings: () => 'Settings', app_debug: () => 'Debug' };
 });
 
 // Mock Badge component
-vi.mock('$lib/components', () => ({
+vi.mock('#lib/components/index.ts', () => ({
   Badge: { name: 'Badge' }
 }));
 
 // Mock WishlistState
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => ({
     defaultWishlist: null,
     wishlists: [],
@@ -44,7 +39,7 @@ vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
 }));
 
 // Mock localeStore with runes-based singleton
-vi.mock('$lib/stores/locale.svelte', () => ({
+vi.mock('#lib/stores/locale.svelte.ts', () => ({
   localeState: {
     activeLocale: 'en',
     setActiveLocale: vi.fn()

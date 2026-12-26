@@ -16,19 +16,22 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
-vi.mock('$lib/features/spare-parts/services/SparePartsService.svelte', async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import('$lib/features/spare-parts/services/SparePartsService.svelte')
-    >();
-  return { ...actual, getSparePartsContext: () => new actual.SparePartsService() };
-});
+vi.mock(
+  '#lib/features/spare-parts/services/SparePartsService.svelte.ts',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('#lib/features/spare-parts/services/SparePartsService.svelte.ts')
+      >();
+    return { ...actual, getSparePartsContext: () => new actual.SparePartsService() };
+  }
+);
 
 import SparePartsPage from '../../routes/spare-parts/+page.svelte';
 import { makeHistory, makeSpareProduct, stockError } from '../lib/features/spare-parts/fixtures';

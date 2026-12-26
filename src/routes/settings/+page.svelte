@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { commands } from '$lib/bindings';
-  import type { PurchaseCurrencyStatus } from '$lib/bindings';
-  import { Button, PageHeader, Skeleton } from '$lib/components';
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-  import SettingsForm from '$lib/components/SettingsForm.svelte';
-  import CloudBackupSection from '$lib/features/cloud-backup/components/CloudBackupSection.svelte';
-  import ExportArchiveSection from '$lib/features/backup/export/components/ExportArchiveSection.svelte';
-  import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { isMobilePlatform } from '$lib/platform';
+  import { commands } from '#lib/bindings.ts';
+  import type { PurchaseCurrencyStatus } from '#lib/bindings.ts';
+  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+  import SettingsForm from '#lib/components/SettingsForm.svelte';
+  import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
+  import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
+  import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { isMobilePlatform } from '#lib/platform.ts';
   import {
     fetchSettings,
     getErrorMessage,
@@ -19,11 +19,11 @@
     saveSettings,
     type SettingsDto,
     type UpdateSettingsPayload
-  } from '$lib/services';
-  import { getToastMessage } from '$lib/services/errors';
-  import { applyLanguage } from '$lib/stores/locale.svelte';
-  import { themeState } from '$lib/stores/themeStore.svelte';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/services/index.ts';
+  import { getToastMessage } from '#lib/services/errors.ts';
+  import { applyLanguage } from '#lib/stores/locale.svelte.ts';
+  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   let settings = $state.raw<SettingsDto | null>(null);
   let loading = $state(true);

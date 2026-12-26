@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DatabaseTableStat } from '$lib/bindings';
-import { formatBytes, sortDbStats, summarizeDbStats } from '$lib/features/debug/utils/db-stats';
+import type { DatabaseTableStat } from '#lib/bindings.ts';
+import { formatBytes, sortDbStats, summarizeDbStats } from '#lib/features/debug/utils/db-stats.ts';
 
 const STATS: DatabaseTableStat[] = [
   { tableName: 'b_models', rowCount: 10, estimatedBytes: 2048 },

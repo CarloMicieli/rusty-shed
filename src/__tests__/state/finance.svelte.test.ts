@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BudgetDashboardSummary } from '$lib/bindings';
+import type { BudgetDashboardSummary } from '#lib/bindings.ts';
 // Compiles every message before the first test, so that it does not count against its timeout
-import '$lib/shared/services/TauriAdapter';
+import '#lib/shared/services/TauriAdapter.ts';
 
 function makeSummary(seed: number): BudgetDashboardSummary {
   return {
@@ -27,7 +27,7 @@ async function loadFinanceState(options: { browser: boolean }) {
   const invokeMock = vi.fn();
   const listenMock = vi.fn();
 
-  vi.doMock('$app/environment', () => ({
+  vi.doMock('$app/env', () => ({
     browser: options.browser,
     building: false,
     dev: false,
@@ -42,7 +42,7 @@ async function loadFinanceState(options: { browser: boolean }) {
     listen: listenMock
   }));
 
-  const module = await import('$lib/state/finance.svelte');
+  const module = await import('#lib/state/finance.svelte.ts');
 
   return {
     financeState: module.financeState,

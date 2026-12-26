@@ -3,7 +3,7 @@ import {
   hasTraction,
   isTractionSlot,
   toggledTractionOverride
-} from '$lib/features/train-formations/domain/traction';
+} from '#lib/features/train-formations/domain/traction.ts';
 import { makeElement, makePrototype } from '../fixtures';
 
 describe('train-formations traction domain', () => {

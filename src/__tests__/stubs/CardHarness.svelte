@@ -6,7 +6,7 @@
     CardDescription,
     CardContent,
     CardFooter
-  } from '$lib/components/ui/card';
+  } from '#lib/components/ui/card/index.ts';
 
   let { includeFooter = true }: { includeFooter?: boolean } = $props();
 </script>

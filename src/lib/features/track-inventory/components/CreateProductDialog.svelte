@@ -1,12 +1,12 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import type { ManufacturerId, TrackType, TrackCode } from '$lib/bindings';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
   import { getTrackInventoryContext } from '../services/TrackInventoryService.svelte';
   import ProductFormFields from './ProductFormFields.svelte';
   import ProductDialogHeader from './ProductDialogHeader.svelte';
   import ProductActionFooter from './ProductActionFooter.svelte';
-  import { localeState } from '$lib/stores/locale.svelte';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
 
   interface Props {
     open?: boolean;

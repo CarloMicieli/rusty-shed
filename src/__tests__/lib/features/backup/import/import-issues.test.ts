@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeIssue } from '$lib/features/backup/import/utils/import-issues';
+import { describeIssue } from '#lib/features/backup/import/utils/import-issues.ts';
 
 describe('describeIssue', () => {
   it('names a part of a record, which the counts do not list', () => {

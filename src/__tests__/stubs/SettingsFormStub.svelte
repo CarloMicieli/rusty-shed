@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UpdateSettingsPayload } from '$lib/services';
+  import type { UpdateSettingsPayload } from '#lib/services/index.ts';
 
   interface Props {
     onsubmit: (payload: UpdateSettingsPayload) => void;

@@ -1,4 +1,4 @@
-import * as m from '$lib/paraglide/messages';
+import * as m from '#lib/paraglide/messages.js';
 
 /** What the user typed can't be saved; the message tells them why */
 export class InvalidInputError extends Error {

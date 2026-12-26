@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { isCarCategory } from '$lib/components/model-details/components/rolling-stock-summary';
+  import { isCarCategory } from '#lib/components/model-details/components/rolling-stock-summary.ts';
   import type { SpecsSection } from '../specs-sections';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { slide } from 'svelte/transition';
-  import * as m from '$lib/paraglide/messages';
-  import * as Select from '$lib/components/ui/select';
-  import { FormSelect, FormInput } from '$lib/components/drawer';
-  import FeatureFlagSwitch from '$lib/components/FeatureFlagSwitch.svelte';
-  import type { CouplerType, FeatureFlag } from '$lib/bindings';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import { FormSelect, FormInput } from '#lib/components/drawer/index.ts';
+  import FeatureFlagSwitch from '#lib/components/FeatureFlagSwitch.svelte';
+  import type { CouplerType, FeatureFlag } from '#lib/bindings.ts';
 
   interface SelectOption {
     value: string;
@@ -304,9 +304,10 @@
                   : 'cursor-not-allowed border-border/50 bg-muted/20 text-muted-foreground/50 !opacity-100'}"
               >
                 {#if selectedCoupler}
-                  <span class="font-mono"
-                    >{selectedCoupler.manufacturer} {selectedCoupler.name}</span
-                  >
+                  <span class="font-mono">
+                    {selectedCoupler.manufacturer}
+                    {selectedCoupler.name}
+                  </span>
                 {:else}
                   <span class="text-xs text-muted-foreground italic">
                     {couplingSocket ? '—' : m.specs_drawer_select_socket_first()}

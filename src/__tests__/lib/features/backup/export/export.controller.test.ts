@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { toaster } from '$lib/toaster';
+import { toaster } from '#lib/toaster.ts';
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     success: vi.fn(),
     error: vi.fn()
   }
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   export_archive_success: ({ path }: { path: string }) => `Exported to ${path}`,
   export_archive_error: ({ error }: { error: string }) => `Export failed: ${error}`
 }));
@@ -17,7 +17,7 @@ const { mockSafeInvoke } = vi.hoisted(() => ({
   mockSafeInvoke: vi.fn()
 }));
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke: mockSafeInvoke
 }));
 
@@ -25,7 +25,7 @@ vi.mock('$lib/services', () => ({
 import {
   ExportController,
   createExportController
-} from '$lib/features/backup/export/export.controller.svelte';
+} from '#lib/features/backup/export/export.controller.svelte.ts';
 
 describe('ExportController', () => {
   let controller: ExportController;

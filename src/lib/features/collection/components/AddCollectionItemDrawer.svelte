@@ -1,38 +1,44 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { untrack } from 'svelte';
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
-  import { todayIsoDate } from '$lib/utils/local-date';
-  import * as m from '$lib/paraglide/messages.js';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { addCollectionSchema } from '$lib/schemas/collection-form';
-  import { DrawerShell, DrawerHeader, DrawerFooter, QuickAddShell } from '$lib/components/drawer';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  import { addCollectionSchema } from '#lib/schemas/collection-form.ts';
+  import {
+    DrawerShell,
+    DrawerHeader,
+    DrawerFooter,
+    QuickAddShell
+  } from '#lib/components/drawer/index.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import type {
     AddModelFormState,
     RollingStockFormEntry,
     PurchaseFormState
-  } from '$lib/features/collection/types/AddModelFormTypes';
+  } from '#lib/features/collection/types/AddModelFormTypes.ts';
   import {
     catalogueExtrasFor,
     descriptionTexts,
     emptyRollingStock,
     toFormFields,
     toRollingStockInput
-  } from '$lib/features/collection/utils/catalogueMapper';
+  } from '#lib/features/collection/utils/catalogueMapper.ts';
   import type {
     CatalogueModelView_Serialize,
     Manufacturer,
     SellerView,
     AddRailwayModelToCollectionArgs
-  } from '$lib/bindings';
-  import { commands, type Seller } from '$lib/bindings';
-  import { toaster } from '$lib/toaster';
-  import { prototypeLibrary } from '$lib/features/prototypes';
+  } from '#lib/bindings.ts';
+  import { commands, type Seller } from '#lib/bindings.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
   import ModelSearchSection from './ModelSearchSection.svelte';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 
   interface Props {
     /** Controls drawer visibility */
@@ -323,7 +329,7 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} use:enhance class="space-y-6">
+  <form bind:this={formEl} {@attach fromAction(enhance)} class="space-y-6">
     <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
     <ModelSearchSection

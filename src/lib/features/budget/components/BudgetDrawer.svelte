@@ -1,10 +1,15 @@
 <script lang="ts">
   import Wallet from '@lucide/svelte/icons/wallet';
-  import type { BudgetConfigDto, BudgetMode } from '$lib/bindings';
-  import { DrawerFooter, DrawerHeader, DrawerShell, FormPrice } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { BudgetConfigDto, BudgetMode } from '#lib/bindings.ts';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    FormPrice
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     /** The budget to edit, or null for the first one */

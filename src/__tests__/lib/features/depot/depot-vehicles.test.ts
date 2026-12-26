@@ -3,7 +3,7 @@ import {
   matchesQuery,
   sortVehicles,
   toDepotVehicle
-} from '$lib/features/depot/utils/depot-vehicles';
+} from '#lib/features/depot/utils/depot-vehicles.ts';
 import { makeVehicle } from './fixtures';
 
 describe('toDepotVehicle', () => {

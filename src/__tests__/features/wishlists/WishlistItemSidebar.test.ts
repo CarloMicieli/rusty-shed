@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import WishlistItemSidebar from '$lib/features/wishlists/components/WishlistItemSidebar.svelte';
-import type { WishlistItem } from '$lib/bindings';
+import WishlistItemSidebar from '#lib/features/wishlists/components/WishlistItemSidebar.svelte';
+import type { WishlistItem } from '#lib/bindings.ts';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -12,14 +12,14 @@ const { mockUpdateWishlistItem, mockRemoveWishlistPrice, mockToasterError } = vi
   mockToasterError: vi.fn()
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     updateWishlistItem: mockUpdateWishlistItem,
     removeWishlistPrice: mockRemoveWishlistPrice
   }
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     error: mockToasterError,
     success: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('$lib/toaster', () => ({
   }
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   wishlist_item_section_in_list: () => 'In your list',
   purchase_dialog_submit: () => 'Record purchase',
   wishlist_item_wishlist_name: () => 'List',

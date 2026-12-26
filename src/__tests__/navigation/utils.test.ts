@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isActive } from '$lib/components/navigation/utils';
-import type { NavigationItem } from '$lib/components/navigation/types';
+import { isActive } from '#lib/components/navigation/utils.ts';
+import type { NavigationItem } from '#lib/components/navigation/types.ts';
 
 // Minimal stub to satisfy NavigationItem type without icon/label
 function makeItem(overrides: Partial<NavigationItem>): NavigationItem {

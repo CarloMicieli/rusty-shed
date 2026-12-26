@@ -3,8 +3,8 @@
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import type { DepotGroup, DepotSort, DepotSortKey, DepotVehicle } from '../utils/depot-vehicles';
   import { groupTitle } from '../utils/group-title';
 
@@ -18,9 +18,8 @@
 
   const headClass = 'border-b border-border px-3 text-left text-xs font-medium';
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
-
   const vehicleHref = (vehicle: DepotVehicle) =>
-    resolve(`/collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
+    resolve(`collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
 
   /** The whole row opens the vehicle; its link already does so by itself */
   function openRow(event: MouseEvent, vehicle: DepotVehicle) {
@@ -30,7 +29,7 @@
 </script>
 
 {#snippet SortHeader(key: DepotSortKey, label: string, className = '')}
-  {@const active = sort.key === key}
+  {const active = $derived(sort.key === key)}
   <th
     scope="col"
     class="{headClass} {className}"
@@ -46,7 +45,7 @@
     >
       {label}
       {#if active}
-        {@const Arrow = sort.descending ? ArrowDown : ArrowUp}
+        {const Arrow = $derived(sort.descending ? ArrowDown : ArrowUp)}
         <Arrow size={14} aria-hidden="true" />
       {/if}
     </button>

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     open: boolean;

@@ -3,11 +3,11 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { TrackInventoryItemView } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { loadTrackImage } from '$lib/utils/model-image';
+  import type { TrackInventoryItemView } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { loadTrackImage } from '#lib/utils/model-image.ts';
   import { shortage, trackTitle, trackTypeLabel } from '../utils/track-items';
   import type { TrackGroup } from '../utils/track-items';
 
@@ -53,8 +53,8 @@
           </th>
         </tr>
         {#each group.items as item (item.track_id)}
-          {@const product = item.track_product}
-          {@const title = trackTitle(product)}
+          {const product = $derived(item.track_product)}
+          {const title = $derived(trackTitle(product))}
           <tr class="hover:bg-muted/50">
             <!-- Long words may break, or they would push the table past a phone screen -->
             <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
@@ -97,8 +97,10 @@
                   class="font-mono text-lg font-semibold text-foreground tabular-nums underline decoration-border underline-offset-4"
                 >
                   {item.quantity}{#if item.required > 0}<span
-                      class="font-normal text-muted-foreground">/{item.required}</span
-                    >{/if}
+                      class="font-normal text-muted-foreground"
+                    >
+                      /{item.required}
+                    </span>{/if}
                 </span>
                 {#if shortage(item) > 0}
                   <span

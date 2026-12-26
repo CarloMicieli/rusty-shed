@@ -3,12 +3,12 @@
   import Info from '@lucide/svelte/icons/info';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { Publication, PublicationView } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { loadPublicationImage } from '$lib/utils/model-image';
+  import type { Publication, PublicationView } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { loadPublicationImage } from '#lib/utils/model-image.ts';
   import { periodLabel, publicationTitle } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';
 
@@ -58,8 +58,8 @@
     </thead>
     <tbody>
       {#each items as item (item.publication.id)}
-        {@const { publication, ownership } = item}
-        {@const title = publicationTitle(publication)}
+        {const { publication, ownership } = $derived(item)}
+        {const title = $derived(publicationTitle(publication))}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">

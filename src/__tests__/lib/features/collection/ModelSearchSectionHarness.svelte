@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as Tooltip from '$lib/components/ui/tooltip';
-  import ModelSearchSection from '$lib/features/collection/components/ModelSearchSection.svelte';
-  import type { Manufacturer, SellerView } from '$lib/bindings';
-  import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
+  import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
+  import ModelSearchSection from '#lib/features/collection/components/ModelSearchSection.svelte';
+  import type { Manufacturer, SellerView } from '#lib/bindings.ts';
+  import type { AddModelFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 
   let {
     form = $bindable(),

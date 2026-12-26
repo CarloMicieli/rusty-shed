@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { WishlistPreview } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import * as Dialog from '$lib/components/ui/dialog';
+  import type { WishlistPreview } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
 
   interface Props {
     open: boolean;

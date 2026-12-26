@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WishlistItem } from '$lib/bindings';
+import type { WishlistItem } from '#lib/bindings.ts';
 import {
   formatItemPrice,
   groupWishlistItems,
@@ -7,7 +7,7 @@ import {
   sumTargetPrices
 } from '../../utils/wishlist-items';
 
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     formatCurrencyWith: (cents: number, currency: string) => `${currency} ${cents / 100}`
   }

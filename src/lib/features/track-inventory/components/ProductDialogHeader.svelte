@@ -1,6 +1,6 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
-  import * as Dialog from '$lib/components/ui/dialog';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import X from '@lucide/svelte/icons/x';
   import Settings2 from '@lucide/svelte/icons/settings-2';
 

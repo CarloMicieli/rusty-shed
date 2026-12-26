@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as Select from '$lib/components/ui/select';
-  import SearchableSelect, { type SelectOption } from '$lib/components/SearchableSelect.svelte';
-  import { Button } from '$lib/components';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import SearchableSelect, { type SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Component, Snippet } from 'svelte';
 
@@ -56,9 +56,9 @@
 </script>
 
 <div class="space-y-1">
-  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</label
-  >
+  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase">
+    {label}{required ? ' *' : ''}
+  </label>
   <div class="flex items-center gap-2">
     <div class="min-w-0 flex-1">
       {#if isSearchable}

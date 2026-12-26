@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getUrgencyLevel, getUrgencyColors } from '$lib/features/maintenance/utils/urgency';
+import { getUrgencyLevel, getUrgencyColors } from '#lib/features/maintenance/utils/urgency.ts';
 
 // Helper: produce a YYYY-MM-DD date string relative to today (local timezone)
 function dateOffset(days: number): string {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { NavigationItem } from '$lib/components/navigation/types';
-import { isActive, isMoreButtonActive } from '$lib/components/navigation/utils';
+import type { NavigationItem } from '#lib/components/navigation/types.ts';
+import { isActive, isMoreButtonActive } from '#lib/components/navigation/utils.ts';
 import IconStub from '../../../stubs/IconStub.svelte';
 
 function makeItem(overrides: Partial<NavigationItem>): NavigationItem {

@@ -1,8 +1,8 @@
 import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import ConnectivityIndicator from '$lib/features/cloud-backup/components/ConnectivityIndicator.svelte';
-import { connectivityStore } from '$lib/features/cloud-backup/stores/connectivity';
-import * as m from '$lib/paraglide/messages.js';
+import ConnectivityIndicator from '#lib/features/cloud-backup/components/ConnectivityIndicator.svelte';
+import { connectivityStore } from '#lib/features/cloud-backup/stores/connectivity.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 describe('ConnectivityIndicator', () => {
   it('renders checking state by default', () => {

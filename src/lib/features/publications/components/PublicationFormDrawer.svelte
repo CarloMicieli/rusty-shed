@@ -2,29 +2,29 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Publication } from '$lib/bindings';
-  import { Button } from '$lib/components';
+  import type { Publication } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import FilterChip from '$lib/components/FilterChip.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import FilterChip from '#lib/components/FilterChip.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     publicationForm,
     publicationSchema,
     toOwnership,
     toPublicationArgs,
     type PublicationForm
-  } from '$lib/schemas/publication-forms';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { toaster } from '$lib/toaster';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { focusFirstError } from '$lib/utils/first-error';
+  } from '#lib/schemas/publication-forms.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
   import type { CoverFile } from '../PublicationsState.svelte';

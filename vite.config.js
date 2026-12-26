@@ -1,3 +1,5 @@
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
@@ -17,7 +19,10 @@ export default defineConfig({
       outputStructure: 'locale-modules'
     }),
     tailwindcss(),
-    sveltekit()
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter({ fallback: 'index.html' })
+    })
   ],
 
   // Optimize bundle size and loading

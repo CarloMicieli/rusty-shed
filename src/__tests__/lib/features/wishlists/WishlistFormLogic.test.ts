@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type {
   AddRailwayModelFormState,
   RollingStockFormEntry
-} from '$lib/features/wishlists/types';
+} from '#lib/features/wishlists/types.ts';
 
 /**
  * Unit tests for wishlist form logic (types and data transformation)

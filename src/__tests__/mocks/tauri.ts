@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core';
-import type { Seller } from '$lib/bindings';
+import type { Seller } from '#lib/bindings.ts';
 
 export type MockInvokeResponse = {
   success: boolean;

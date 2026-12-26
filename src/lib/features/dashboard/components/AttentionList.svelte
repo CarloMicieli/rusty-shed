@@ -2,9 +2,9 @@
   import { resolve } from '$app/paths';
   import PackageIcon from '@lucide/svelte/icons/package';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import type { AttentionItem } from '../home-items';
 
   interface Props {
@@ -31,7 +31,7 @@
 
 <ul class="divide-y divide-border border-y border-border">
   {#each items as item (item.id)}
-    {@const Icon = item.kind === 'service' ? Wrench : PackageIcon}
+    {const Icon = $derived(item.kind === 'service' ? Wrench : PackageIcon)}
     <li class="flex items-center gap-4 py-3">
       <Icon
         size={20}
@@ -53,7 +53,7 @@
       {:else}
         <Button
           variant="outline"
-          href={resolve(`/collection/${item.collectionItemId.split(':').pop()}`)}
+          href={resolve(`collection/${item.collectionItemId.split(':').pop()}`)}
           aria-label={`${m.collection_panel_open()}: ${item.title}`}
         >
           {m.home_open()}

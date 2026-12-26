@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import { MAX_COUNT, purchaseDateSchema } from './common';
 
 // Messages are functions, so that they follow the language in use when the form is checked

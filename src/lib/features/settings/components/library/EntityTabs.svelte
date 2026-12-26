@@ -1,11 +1,11 @@
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import { Button } from '$lib/components/ui/button';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-  import type { LibraryTab } from '$lib/features/settings/library-types';
-  import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+  import type { LibraryTab } from '#lib/features/settings/library-types.ts';
+  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
   import EntityTable from './EntityTable.svelte';
   import EntityCards from './EntityCards.svelte';
 

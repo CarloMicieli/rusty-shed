@@ -8,9 +8,9 @@ import type {
   InstallableRollingStockView,
   Manufacturer,
   SellerView
-} from '$lib/bindings';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import { getErrorMessage, safeInvoke } from '$lib/services';
+} from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { getErrorMessage, safeInvoke } from '#lib/services/index.ts';
 import {
   groupVehicles,
   matchesQuery,

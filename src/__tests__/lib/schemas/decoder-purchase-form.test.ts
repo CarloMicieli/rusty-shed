@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decoderPurchaseSchema } from '$lib/schemas/decoder-purchase-form';
+import { decoderPurchaseSchema } from '#lib/schemas/decoder-purchase-form.ts';
 
 const valid = {
   decoderId: 'trn:decoder:esu:59020',

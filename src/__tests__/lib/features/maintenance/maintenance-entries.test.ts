@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectionItemView, MaintenanceCardView, PurchaseInfo } from '$lib/bindings';
+import type { CollectionItemView, MaintenanceCardView, PurchaseInfo } from '#lib/bindings.ts';
 import {
   findVehicleItem,
   groupMaintenance,
   toMaintenanceEntry
-} from '$lib/features/maintenance/utils/maintenance-entries';
+} from '#lib/features/maintenance/utils/maintenance-entries.ts';
 
 const TODAY = new Date(2026, 11, 20);
 

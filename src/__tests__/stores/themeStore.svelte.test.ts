@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock Tauri bindings
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getSettings: vi.fn(),
     updateSettings: vi.fn()
   }
 }));
 
-import { themeState } from '$lib/stores/themeStore.svelte';
-import { commands } from '$lib/bindings';
+import { themeState } from '#lib/stores/themeStore.svelte.ts';
+import { commands } from '#lib/bindings.ts';
 
 const mockGetSettings = vi.mocked(commands.getSettings);
 const mockUpdateSettings = vi.mocked(commands.updateSettings);

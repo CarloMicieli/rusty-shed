@@ -1,31 +1,31 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { commands } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import type { Currency } from '$lib/bindings';
-  import { toRailwayModel } from '$lib/features/collection/utils/modelViewMapper';
-  import { getImage } from '$lib/utils/model-image';
-  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
-  import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
-  import WishlistItemSidebar from '$lib/features/wishlists/components/WishlistItemSidebar.svelte';
-  import TrackPriceDrawer from '$lib/features/wishlists/components/TrackPriceDrawer.svelte';
-  import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.svelte';
-  import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
-  import { toaster } from '$lib/toaster';
+  import { commands } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import type { Currency } from '#lib/bindings.ts';
+  import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
+  import { getImage } from '#lib/utils/model-image.ts';
+  import DetailBackLink from '#lib/components/DetailBackLink.svelte';
+  import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+  import WishlistItemSidebar from '#lib/features/wishlists/components/WishlistItemSidebar.svelte';
+  import TrackPriceDrawer from '#lib/features/wishlists/components/TrackPriceDrawer.svelte';
+  import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';
+  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
   import type {
     RailwayModelView,
     Seller,
     SellerView,
     WishlistItem,
     WishlistItemView
-  } from '$lib/bindings';
+  } from '#lib/bindings.ts';
 
-  const wishlistId = $page.params.wishlistId as string;
-  const itemId = $page.params.itemId as string;
+  const wishlistId = page.params.wishlistId as string;
+  const itemId = page.params.itemId as string;
   const wishlistState = getWishlistContext();
 
   let wishlistName = $state('');
@@ -40,7 +40,7 @@
   let sellers = $state.raw<SellerView[]>([]);
 
   const backView = $derived.by(() => {
-    const view = $page.url.searchParams.get('view');
+    const view = page.url.searchParams.get('view');
     return view === 'table' || view === 'grid' ? view : null;
   });
 

@@ -42,7 +42,11 @@ describe('Wishlists', () => {
     await $('#model-info-description').setValue('Wished locomotive');
     const category = drawer.$('.//label[normalize-space()="Category *"]');
     await select(await category.getAttribute('for'), 'Locomotives');
-    await press(drawer.$('.//button[@type="button"][normalize-space()="IV"]'));
+    await press(
+      drawer.$(
+        './/button[@aria-describedby="epoch-tooltip-iv"][@type="button"][normalize-space()="IV"]'
+      )
+    );
 
     // At the end of the form, where the footer would cover the message
     const price = $('#wishlist-section-desired-price');

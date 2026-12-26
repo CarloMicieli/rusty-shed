@@ -7,8 +7,8 @@ import {
   controlSchema,
   railcarTypeSchema,
   rollingStockSchema
-} from '$lib/schemas/railway-model';
-import type { CreateRailwayModelInput } from '$lib/schemas/railway-model';
+} from '#lib/schemas/railway-model.ts';
+import type { CreateRailwayModelInput } from '#lib/schemas/railway-model.ts';
 
 describe('railway-model schemas', () => {
   describe('enum schemas', () => {

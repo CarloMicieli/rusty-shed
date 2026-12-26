@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { FormationElementView, PrototypeView } from '$lib/bindings';
-  import { Button, Input, Skeleton } from '$lib/components';
-  import { DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { FormationElementView, PrototypeView } from '#lib/bindings.ts';
+  import { Button, Input, Skeleton } from '#lib/components/index.ts';
+  import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     kindLabel,
     prototypeDetails,
     VEHICLE_KINDS,
     type VehicleKind
   } from '../utils/formation-vehicles';
-  import { filterPrototypes, groupByCompany } from '$lib/features/prototypes/utils/prototypes';
+  import { filterPrototypes, groupByCompany } from '#lib/features/prototypes/utils/prototypes.ts';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import PrototypeForm from './PrototypeForm.svelte';
   import VehicleShape from './VehicleShape.svelte';
@@ -128,7 +128,7 @@
             </h3>
             <ul>
               {#each group.items as prototype (prototype.id)}
-                {@const count = countInTrain(prototype)}
+                {const count = $derived(countInTrain(prototype))}
                 <li class="border-b border-border">
                   <button
                     type="button"

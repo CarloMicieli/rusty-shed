@@ -3,15 +3,15 @@ import {
   mapFormToCreatePayload,
   mapFormToUpdatePayload,
   mapSellerToForm
-} from '$lib/services/sellerAdapter';
-import type { FormSeller } from '$lib/services/sellerAdapter';
-import type { Seller } from '$lib/bindings';
+} from '#lib/services/sellerAdapter.ts';
+import type { FormSeller } from '#lib/services/sellerAdapter.ts';
+import type { Seller } from '#lib/bindings.ts';
 
 describe('sellerAdapter', () => {
   it('maps form to create payload', () => {
     const form: FormSeller = {
       name: 'Shop A',
-      sellerType: 'SHOP' as unknown as import('$lib/bindings').SellerType,
+      sellerType: 'SHOP' as unknown as import('#lib/bindings.ts').SellerType,
       email: 'a@example.com',
       phone: '+39 000',
       websiteUrl: 'https://shop.example',
@@ -58,7 +58,7 @@ describe('sellerAdapter', () => {
   it('maps form to update payload with null normalization and id fallback', () => {
     const form: FormSeller = {
       name: 'Updated',
-      sellerType: 'AUCTION_HOUSE' as unknown as import('$lib/bindings').SellerType
+      sellerType: 'AUCTION_HOUSE' as unknown as import('#lib/bindings.ts').SellerType
     };
 
     const payload = mapFormToUpdatePayload(form);

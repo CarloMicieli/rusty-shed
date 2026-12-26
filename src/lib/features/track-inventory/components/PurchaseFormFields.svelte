@@ -1,16 +1,16 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
+  import * as m from '#lib/paraglide/messages.js';
   import Plus from '@lucide/svelte/icons/plus';
   import Tag from '@lucide/svelte/icons/tag';
   import Store from '@lucide/svelte/icons/store';
-  import type { TrackProductView, SellerView, Currency } from '$lib/bindings';
+  import type { TrackProductView, SellerView, Currency } from '#lib/bindings.ts';
   import type { Component } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import { Input, Button } from '$lib/components';
-  import DatePickerInput from '$lib/components/DatePickerInput.svelte';
-  import { FormCurrency, FormPrice } from '$lib/components/drawer';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import { Input, Button } from '#lib/components/index.ts';
+  import DatePickerInput from '#lib/components/DatePickerInput.svelte';
+  import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
 
   interface Props {
     products?: TrackProductView[];

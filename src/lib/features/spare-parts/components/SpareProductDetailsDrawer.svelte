@@ -2,12 +2,12 @@
   import Bolt from '@lucide/svelte/icons/bolt';
   import Plus from '@lucide/svelte/icons/plus';
   import { resolve } from '$app/paths';
-  import type { SpareProductHistoryView } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { PurchaseHistory } from '$lib/features/accessories';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { SpareProductHistoryView } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { PurchaseHistory } from '#lib/features/accessories/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { sparePartTypeLabel } from '../utils/spare-parts';
 
   interface Props {
@@ -96,7 +96,7 @@
                     <a
                       class="text-base font-medium text-foreground underline decoration-border underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       href={resolve(
-                        `/maintenance/${encodeURIComponent(movement.maintenanceCardId)}`
+                        `maintenance/${encodeURIComponent(movement.maintenanceCardId)}`
                       )}
                     >
                       {m.spare_parts_movement_maintenance()}

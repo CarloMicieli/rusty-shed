@@ -1,12 +1,12 @@
+import type { BeforeNavigate } from '$app/navigation';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { BeforeNavigate } from '@sveltejs/kit';
 
 const goto = vi.hoisted(() => vi.fn());
 vi.mock('$app/navigation', () => ({ goto }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   drawer_discard_title: () => 'Discard changes?',
   drawer_discard_description: () => 'You have unsaved changes. Discard them?',
   drawer_discard_confirm: () => 'Discard',
@@ -15,7 +15,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 
 // Import wrapper AFTER mocks
 import DrawerShellWrapper from './DrawerShellWrapper.svelte';
-import { holdNavigation } from '$lib/navigation-guard';
+import { holdNavigation } from '#lib/navigation-guard.ts';
 
 describe('DrawerShell', () => {
   beforeEach(() => {

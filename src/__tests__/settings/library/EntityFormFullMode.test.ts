@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
+import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 
 describe('EntityFormFullMode', () => {
   it.each([

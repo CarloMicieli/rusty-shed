@@ -1,12 +1,12 @@
 <script lang="ts">
   /** Asks to type a keyword before a backup replaces the current data. */
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import { normalizeError } from '$lib/shared/services/TauriAdapter';
-  import * as m from '$lib/paraglide/messages.js';
+  import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   /**
    * Props for the restore confirmation modal

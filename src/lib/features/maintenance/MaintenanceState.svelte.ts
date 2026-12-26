@@ -9,7 +9,11 @@
 
 import { setContext, getContext } from 'svelte';
 import { MaintenanceService } from './services/MaintenanceService';
-import type { MaintenanceCardView, OwnedRollingStockId, AddMaintenanceArgs } from '$lib/bindings';
+import type {
+  MaintenanceCardView,
+  OwnedRollingStockId,
+  AddMaintenanceArgs
+} from '#lib/bindings.ts';
 
 // ─────────────────────────────────────────────────────────────
 // CONTEXT KEY (for Dependency Injection)

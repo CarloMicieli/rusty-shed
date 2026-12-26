@@ -4,8 +4,8 @@ import {
   mapCategory,
   extractDigitalFeatures,
   extractPurchaseDate
-} from '$lib/features/collection/utils/cardDataMapper';
-import type { CollectionItemView, OwnedRollingStockView, PurchaseInfo } from '$lib/bindings';
+} from '#lib/features/collection/utils/cardDataMapper.ts';
+import type { CollectionItemView, OwnedRollingStockView, PurchaseInfo } from '#lib/bindings.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers to build minimal fixtures

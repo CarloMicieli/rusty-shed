@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sellerSchema } from '$lib/schemas/seller';
-import type { SellerFormData } from '$lib/schemas/seller';
+import { sellerSchema } from '#lib/schemas/seller.ts';
+import type { SellerFormData } from '#lib/schemas/seller.ts';
 
 describe('sellerSchema', () => {
   const validSeller: SellerFormData = {

@@ -10,7 +10,7 @@ import Blocks from '@lucide/svelte/icons/blocks';
 import LibraryBig from '@lucide/svelte/icons/library-big';
 import Combine from '@lucide/svelte/icons/combine';
 import TramFront from '@lucide/svelte/icons/tram-front';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import type { NavigationGroup, NavigationItem } from './types';
 
 /**

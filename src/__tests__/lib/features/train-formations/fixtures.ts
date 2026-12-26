@@ -3,7 +3,7 @@ import type {
   FormationElementView,
   TrainFormationDetail,
   TrainFormationSummary
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 import { makePrototype } from '../prototypes/fixtures';
 
 export { makePrototype };

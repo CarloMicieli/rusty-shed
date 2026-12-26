@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { PublicationStatus } from '$lib/bindings';
-  import { Badge } from '$lib/components';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { PublicationStatus } from '#lib/bindings.ts';
+  import { Badge } from '#lib/components/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     status: PublicationStatus;

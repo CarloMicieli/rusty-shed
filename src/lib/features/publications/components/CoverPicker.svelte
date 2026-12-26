@@ -1,6 +1,6 @@
 <script lang="ts">
-  import ImageEditor from '$lib/components/image/ImageEditor.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import ImageEditor from '#lib/components/image/ImageEditor.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import type { CoverFile } from '../PublicationsState.svelte';
 
   interface Props {

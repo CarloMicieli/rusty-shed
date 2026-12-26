@@ -19,10 +19,10 @@
 
   let { modelId, modelSeries, onDelete }: Props = $props();
 
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import DeleteModelDialog from './DeleteModelDialog.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
 
   let showDeleteDialog = $state(false);
 </script>

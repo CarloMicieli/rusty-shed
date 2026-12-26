@@ -1,4 +1,4 @@
-import { commands, type CommandError, type Manufacturer, type SellerView } from '$lib/bindings';
+import { commands, type CommandError, type Manufacturer, type SellerView } from '#lib/bindings.ts';
 import { mapSellerToForm, type FormSeller } from './sellerAdapter';
 
 type CmdResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E };

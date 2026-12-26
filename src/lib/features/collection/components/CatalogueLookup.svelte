@@ -2,10 +2,10 @@
   import { onDestroy } from 'svelte';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Search from '@lucide/svelte/icons/search';
-  import { commands, type CatalogueModelView_Serialize } from '$lib/bindings';
-  import { Button } from '$lib/components/ui/button';
-  import { lookupErrorMessage } from '$lib/features/collection/utils/catalogueMapper';
-  import * as m from '$lib/paraglide/messages.js';
+  import { commands, type CatalogueModelView_Serialize } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { lookupErrorMessage } from '#lib/features/collection/utils/catalogueMapper.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     manufacturerId: string | null;

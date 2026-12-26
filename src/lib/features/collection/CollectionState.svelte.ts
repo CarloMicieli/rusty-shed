@@ -1,9 +1,9 @@
-import { getLocale } from '$lib/paraglide/runtime.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { setContext, getContext } from 'svelte';
-import { toaster } from '$lib/toaster';
-import * as m from '$lib/paraglide/messages.js';
-import scales from '$lib/data/constants/scales.json';
-import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '$lib/config/tags';
+import { toaster } from '#lib/toaster.ts';
+import * as m from '#lib/paraglide/messages.js';
+import scales from '#lib/data/constants/scales.json';
+import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '#lib/config/tags.ts';
 import { SvelteSet } from 'svelte/reactivity';
 import type {
   CollectionItemView,
@@ -11,10 +11,10 @@ import type {
   AddRailwayModelResult,
   AddRailwayModelToCollectionArgs,
   ReceivePreorderArgs
-} from '$lib/bindings';
-import { existingModelMessage } from '$lib/features/catalogue/existing-model-message';
-import { safeInvoke, getErrorMessage } from '$lib/services';
-import { todayIsoDate } from '$lib/utils/local-date';
+} from '#lib/bindings.ts';
+import { existingModelMessage } from '#lib/features/catalogue/existing-model-message.ts';
+import { safeInvoke, getErrorMessage } from '#lib/services/index.ts';
+import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { isDeletedItem, isOwnedItem, isSoldItem } from './utils/cardDataMapper';
 
 export type StatusFilter = 'active' | 'preordered' | 'sold';

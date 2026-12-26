@@ -1,4 +1,4 @@
-import type { DatabaseTableStat } from '$lib/bindings';
+import type { DatabaseTableStat } from '#lib/bindings.ts';
 
 export interface DbSummary {
   tableCount: number;

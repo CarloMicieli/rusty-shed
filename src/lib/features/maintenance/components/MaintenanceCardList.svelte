@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import type { MaintenanceEntry, MaintenanceGroups } from '../utils/maintenance-entries';
   import MaintenanceCardItem from './MaintenanceCardItem.svelte';
 

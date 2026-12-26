@@ -1,7 +1,7 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type BudgetDashboardSummary } from '$lib/bindings';
-import { normalizeError } from '$lib/shared/services/TauriAdapter';
+import { commands, type BudgetDashboardSummary } from '#lib/bindings.ts';
+import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
 
 class FinanceState {
   data = $state<BudgetDashboardSummary | null>(null);

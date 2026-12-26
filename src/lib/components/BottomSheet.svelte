@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import { cn } from '$lib/utils.js';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import { cn } from '#lib/utils.js';
 
   interface Props {
     open: boolean;
@@ -30,9 +30,9 @@
       className
     )}
   >
-    <Dialog.Title class="px-4 py-5 pr-16 font-bebas text-3xl font-normal tracking-wide"
-      >{title}</Dialog.Title
-    >
+    <Dialog.Title class="px-4 py-5 pr-16 font-bebas text-3xl font-normal tracking-wide">
+      {title}
+    </Dialog.Title>
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
       {@render children()}
     </div>

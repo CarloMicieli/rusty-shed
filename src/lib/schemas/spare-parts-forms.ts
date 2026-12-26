@@ -5,8 +5,8 @@ import type {
   SpareProductArgs,
   SpareProductView,
   SparePurchaseArgs
-} from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export function isSparePartCount(value: number | null): value is number {
   return value !== null && Number.isInteger(value) && value >= 1 && value <= MAX_COUNT;

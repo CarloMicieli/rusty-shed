@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { PrototypeView, ServiceLevel } from '$lib/bindings';
-  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
-  import { FormInput, FormSelect } from '$lib/components/drawer';
+  import type { PrototypeView, ServiceLevel } from '#lib/bindings.ts';
+  import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+  import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
   import {
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
   } from '../utils/vehicle-options';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import { hasServiceLevel } from '../utils/prototypes';
 
   interface Props {

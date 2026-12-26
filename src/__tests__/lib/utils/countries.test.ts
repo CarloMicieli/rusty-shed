@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryOptions, isCountryCode } from '$lib/utils/countries';
+import { countryOptions, isCountryCode } from '#lib/utils/countries.ts';
 
 describe('countries', () => {
   it('offers every country once, by name', () => {

@@ -1,15 +1,15 @@
 <script lang="ts">
   /** The first screen of a new installation: preferences, then how the collection begins. */
   import { tick, untrack } from 'svelte';
-  import type { Language } from '$lib/bindings';
-  import { Button } from '$lib/components/ui/button';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getToastMessage } from '$lib/services/errors';
-  import { saveOnboardingSettings } from '$lib/services/settings';
-  import { applyLanguage, localeState } from '$lib/stores/locale.svelte';
-  import { themeState } from '$lib/stores/themeStore.svelte';
-  import type { ThemeValue } from '$lib/types/theme';
+  import type { Language } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage } from '#lib/services/errors.ts';
+  import { saveOnboardingSettings } from '#lib/services/settings.ts';
+  import { applyLanguage, localeState } from '#lib/stores/locale.svelte.ts';
+  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import type { ThemeValue } from '#lib/types/theme.ts';
   import {
     createOnboardingConfig,
     createOnboardingFlowState,

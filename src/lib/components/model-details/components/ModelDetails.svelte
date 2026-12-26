@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Language } from '$lib/bindings';
-  import LanguageFallbackBadge from '$lib/components/LanguageFallbackBadge.svelte';
-  import RichTextEditor from '$lib/components/RichTextEditor.svelte';
-  import * as m from '$lib/paraglide/messages';
-  import type { ReferenceText } from '$lib/utils/localized-text';
+  import type { Language } from '#lib/bindings.ts';
+  import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
+  import RichTextEditor from '#lib/components/RichTextEditor.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { ReferenceText } from '#lib/utils/localized-text.ts';
   import TextReference from './TextReference.svelte';
 
   interface Props {

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Category } from '$lib/bindings';
-  import { EpochPicker, FormInput, FormPrice, FormSelect } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { PurchaseItemForm } from '$lib/schemas/purchase-form';
-  import { categoryOptions } from '$lib/utils/enum-options';
+  import type { Category } from '#lib/bindings.ts';
+  import { EpochPicker, FormInput, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
+  import { categoryOptions } from '#lib/utils/enum-options.ts';
 
   interface Props {
     item: PurchaseItemForm;

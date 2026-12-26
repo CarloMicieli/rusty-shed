@@ -1,19 +1,19 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { page, navigating } from '$app/stores';
+  import { page, navigating } from '$app/state';
   import { goto } from '$app/navigation';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import * as m from '#lib/paraglide/messages.js';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { setSearchContext } from '$lib/features/search';
-  import SearchResultCard from '$lib/features/search/components/SearchResultCard.svelte';
-  import SearchEmptyState from '$lib/features/search/components/SearchEmptyState.svelte';
-  import type { GlobalSearchResultView } from '$lib/bindings';
+  import { setSearchContext } from '#lib/features/search/index.ts';
+  import SearchResultCard from '#lib/features/search/components/SearchResultCard.svelte';
+  import SearchEmptyState from '#lib/features/search/components/SearchEmptyState.svelte';
+  import type { GlobalSearchResultView } from '#lib/bindings.ts';
 
   const service = setSearchContext();
 
   /** Current query from URL */
-  const query = $derived($page.url.searchParams.get('q') ?? '');
+  const query = $derived(page.url.searchParams.get('q') ?? '');
 
   $effect(() => {
     if (query.length >= 2) {
@@ -25,14 +25,14 @@
 
   function navigate(result: GlobalSearchResultView) {
     if (result.source === 'collection') {
-      goto(resolve(`/collection/${result.itemId.split(':').pop()}`));
+      goto(resolve(`collection/${result.itemId.split(':').pop()}`));
     } else {
       // Unlike the one of the collection, the page of a wishlist item takes the full id
-      goto(resolve(`/wishlists/${result.parentId ?? ''}/items/${result.itemId}`));
+      goto(resolve(`wishlists/${result.parentId ?? ''}/items/${result.itemId}`));
     }
   }
 
-  const isNavigating = $derived(!!$navigating);
+  const isNavigating = $derived(!!navigating.to);
 </script>
 
 <svelte:head>

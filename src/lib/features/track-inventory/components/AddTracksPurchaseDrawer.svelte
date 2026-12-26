@@ -1,26 +1,27 @@
 <script lang="ts">
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
-  import * as m from '$lib/paraglide/messages';
+  import { fromAction } from 'svelte/attachments';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import type {
     TrackProductView,
     TrackPurchaseView,
     SellerView,
     Currency,
     Manufacturer
-  } from '$lib/bindings';
-  import { commands } from '$lib/bindings';
-  import { getTrackInventoryContext } from '$lib/features/track-inventory';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
+  } from '#lib/bindings.ts';
+  import { commands } from '#lib/bindings.ts';
+  import { getTrackInventoryContext } from '#lib/features/track-inventory/index.ts';
+  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import CreateProductDialog from './CreateProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
-  import { PurchaseLoadingState } from '$lib/features/accessories';
+  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { trackPurchaseSchema } from '$lib/schemas/track-purchase-form';
-  import { localeState } from '$lib/stores/locale.svelte';
+  import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
 
   interface Props {
     open?: boolean;
@@ -217,7 +218,7 @@
   {#if loadingData}
     <PurchaseLoadingState />
   {:else}
-    <form bind:this={formEl} use:enhance class="contents">
+    <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <PurchaseFormFields

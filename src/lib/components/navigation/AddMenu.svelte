@@ -2,8 +2,8 @@
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
   import Heart from '@lucide/svelte/icons/heart';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import BottomSheet from '$lib/components/BottomSheet.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import BottomSheet from '#lib/components/BottomSheet.svelte';
   import type { AddMenuProps } from './types';
 
   let { open, onClose, onAddPurchase, onAddWishlistItem, onLogMaintenance }: AddMenuProps =

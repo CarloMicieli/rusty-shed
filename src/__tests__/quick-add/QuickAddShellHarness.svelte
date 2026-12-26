@@ -1,5 +1,5 @@
 <script lang="ts">
-  import QuickAddShell from '$lib/components/drawer/QuickAddShell.svelte';
+  import QuickAddShell from '#lib/components/drawer/QuickAddShell.svelte';
 
   interface Props {
     open: boolean;

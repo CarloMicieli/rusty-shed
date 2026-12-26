@@ -1,28 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
-import type { NavigationItem } from '$lib/components/navigation/types';
-import MoreMenu from '$lib/components/navigation/MoreMenu.svelte';
+import type { NavigationItem } from '#lib/components/navigation/types.ts';
+import MoreMenu from '#lib/components/navigation/MoreMenu.svelte';
 import IconStub from '../../../stubs/IconStub.svelte';
 
 const iconStub = IconStub;
 
 let currentPathname = '/maintenance';
 
-vi.mock('$app/stores', () => ({
+vi.mock('$app/state', () => ({
   page: {
-    subscribe: (cb: (value: { url: { pathname: string } }) => void) => {
-      cb({ url: { pathname: currentPathname } });
-      return () => {};
+    get url() {
+      return { pathname: currentPathname };
     }
   }
 }));
 
 // Mock $app/paths
 vi.mock('$app/paths', () => ({
-  resolve: (path: string) => path
+  resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
 }));
 
-vi.mock('$lib/components/ui/sheet', async () => ({
+vi.mock('#lib/components/ui/sheet/index.ts', async () => ({
   Sheet: (await import('../../../stubs/SheetStub.svelte')).default
 }));
 

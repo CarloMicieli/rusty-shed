@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FormationElementView } from '$lib/bindings';
+  import type { FormationElementView } from '#lib/bindings.ts';
   import VehicleShape from './VehicleShape.svelte';
 
   interface Props {

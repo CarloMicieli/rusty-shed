@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
-import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
+import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
 
 const item = (id: string) => ({
   id,

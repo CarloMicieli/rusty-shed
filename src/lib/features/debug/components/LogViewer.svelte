@@ -2,9 +2,9 @@
   import Copy from '@lucide/svelte/icons/copy';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import type { Snippet } from 'svelte';
-  import { Button, Input, Skeleton } from '$lib/components';
-  import { toaster } from '$lib/toaster';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button, Input, Skeleton } from '#lib/components/index.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { logLevelLabel } from '../utils/log-level-label';
   import type { LogEntry, LogLevel } from '../utils/log-lines';
 

@@ -6,9 +6,9 @@ import type {
   OwnedRollingStockView,
   LengthOverBuffers,
   DeliveryDate
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
-import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
+import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
 const ROLLING_STOCK_LABELS: Record<RollingStockCategory, string> = {
   LOCOMOTIVE: 'Locomotive',

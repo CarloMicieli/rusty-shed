@@ -10,8 +10,8 @@
  * Feature: 011-steampunk-theme
  */
 
-import type { ThemeValue } from '$lib/types/theme';
-import type { UpdateSettingsInput, UserSettings } from '$lib/bindings';
+import type { ThemeValue } from '#lib/types/theme.ts';
+import type { UpdateSettingsInput, UserSettings } from '#lib/bindings.ts';
 
 export interface ThemeState {
   current: ThemeValue;
@@ -33,7 +33,7 @@ class ThemeStateClass {
   async initializeFromSettings(): Promise<void> {
     try {
       // Import commands from generated bindings
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const result: unknown = await commands.getSettings();
       if (
         result !== null &&
@@ -78,7 +78,7 @@ class ThemeStateClass {
    */
   async setTheme(theme: ThemeValue): Promise<void> {
     try {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       await commands.getSettings();
 
       const updatePayload: UpdateSettingsInput = { theme };

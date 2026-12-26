@@ -7,7 +7,7 @@ vi.mock('@tauri-apps/plugin-log', () => ({
   attachConsole: mockAttachConsole
 }));
 
-vi.mock('$lib/tauri-logger', () => ({
+vi.mock('#lib/tauri-logger.ts', () => ({
   log: {
     error: mockLogError
   }

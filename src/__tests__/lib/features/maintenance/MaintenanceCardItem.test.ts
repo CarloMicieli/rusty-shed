@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import MaintenanceCardItem from '$lib/features/maintenance/components/MaintenanceCardItem.svelte';
-import type { MaintenanceCardView } from '$lib/bindings';
+import MaintenanceCardItem from '#lib/features/maintenance/components/MaintenanceCardItem.svelte';
+import type { MaintenanceCardView } from '#lib/bindings.ts';
 
 vi.mock('$app/paths', () => ({
-  resolve: (value: string) => value
+  resolve: (value: string) => (value.startsWith('/') ? value : `/${value}`)
 }));
 
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 

@@ -1,5 +1,5 @@
-import type { AddRailwayModelResult, RailwayModelDetail } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { AddRailwayModelResult, RailwayModelDetail } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 const DETAIL_LABELS: Record<RailwayModelDetail, () => string> = {
   description: () => m.railway_model_field_description(),

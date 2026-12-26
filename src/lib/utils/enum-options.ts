@@ -1,5 +1,5 @@
-import type { Category, Control, Currency, PowerMethod, Scale } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { Category, Control, Currency, PowerMethod, Scale } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 // ── Localized Sort ────────────────────────────────────────────────────────────
 // Uses the runtime locale automatically, matching Paraglide's active language.

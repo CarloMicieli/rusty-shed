@@ -81,7 +81,7 @@ const mockSuperFormState = vi.hoisted(() => {
   };
 });
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -141,35 +141,35 @@ vi.mock('sveltekit-superforms', () => ({
   )
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 
-vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
   settingsState: { settings: { currency: 'EUR' } }
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: mockToaster
 }));
 
-vi.mock('$lib/features/collection/components/ModelSearchSection.svelte', async () => {
+vi.mock('#lib/features/collection/components/ModelSearchSection.svelte', async () => {
   const mod = await import('./ModelSearchSection.mock.svelte');
   return { default: mod.default };
 });
 
-vi.mock('$lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
+vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
   const mod = await import('../stubs/QuickAddEntityFormStub.svelte');
   return { default: mod.default };
 });
 
-import AddCollectionItemDrawer from '$lib/features/collection/components/AddCollectionItemDrawer.svelte';
-import { commands } from '$lib/bindings';
-import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+import AddCollectionItemDrawer from '#lib/features/collection/components/AddCollectionItemDrawer.svelte';
+import { commands } from '#lib/bindings.ts';
+import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
 
 describe('AddCollectionItemDrawer', () => {
   beforeEach(() => {

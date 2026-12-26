@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createEmptyFilterState,
   hasActiveFilters
-} from '$lib/features/collection/domain/FilterState';
+} from '#lib/features/collection/domain/FilterState.ts';
 
 // FilterState uses SvelteSet from svelte/reactivity — requires browser/svelte runtime.
 

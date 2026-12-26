@@ -1,5 +1,5 @@
+import type { BeforeNavigate } from '$app/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BeforeNavigate } from '@sveltejs/kit';
 
 const goto = vi.hoisted(() => vi.fn());
 vi.mock('$app/navigation', () => ({ goto }));
@@ -7,11 +7,11 @@ vi.mock('$app/navigation', () => ({ goto }));
 const appWindow = vi.hoisted(() => ({ close: vi.fn(), onCloseRequested: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }));
 
-import { guardNavigation, holdNavigation, holdWindowClose } from '$lib/navigation-guard';
+import { guardNavigation, holdNavigation, holdWindowClose } from '#lib/navigation-guard.ts';
 
 const url = new URL('http://localhost/wishlists');
 
-function navigation(overrides: Partial<Record<keyof BeforeNavigate, unknown>> = {}) {
+function navigation(overrides: Partial<Record<keyof BeforeNavigate | 'delta', unknown>> = {}) {
   const cancel = vi.fn();
   return {
     cancel,

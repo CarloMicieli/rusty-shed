@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZodType } from 'zod';
-import { decoderPurchaseSchema } from '$lib/schemas/decoder-purchase-form';
-import { publicationPurchaseSchema } from '$lib/schemas/publication-forms';
-import { sceneryPurchaseSchema } from '$lib/schemas/scenery-forms';
-import { sparePurchaseSchema } from '$lib/schemas/spare-parts-forms';
-import { trackPurchaseSchema } from '$lib/schemas/track-purchase-form';
+import { decoderPurchaseSchema } from '#lib/schemas/decoder-purchase-form.ts';
+import { publicationPurchaseSchema } from '#lib/schemas/publication-forms.ts';
+import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
+import { sparePurchaseSchema } from '#lib/schemas/spare-parts-forms.ts';
+import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';
 
 const schemas: [string, ZodType][] = [
   ['decoder', decoderPurchaseSchema],

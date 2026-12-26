@@ -2,8 +2,8 @@
   import { tick } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
-  import { Button, Input } from '$lib/components';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button, Input } from '#lib/components/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     /** Replaced as a whole: the form does not notice changes made inside of it */

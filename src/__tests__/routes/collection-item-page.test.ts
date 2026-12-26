@@ -17,22 +17,22 @@ const mockCommands = vi.hoisted(() => ({
   getCollectionItemMaintenance: vi.fn()
 }));
 
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => mockDashboard
 }));
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => date }
 }));
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
-vi.mock('$lib/features/collection/utils/modelViewMapper', () => ({
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('#lib/features/collection/utils/modelViewMapper.ts', () => ({
   toRailwayModel: vi.fn(() => ({ id: 'model-1' }))
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -41,17 +41,17 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/components/RailwayModelCard.svelte', () => ({
+vi.mock('#lib/components/RailwayModelCard.svelte', () => ({
   default: function RailwayModelCardStub() {}
 }));
-vi.mock('$lib/components/DetailBackLink.svelte', () => ({
+vi.mock('#lib/components/DetailBackLink.svelte', () => ({
   default: function DetailBackLinkStub() {}
 }));
-vi.mock('$lib/features/collection/components/CollectionItemSidebar.svelte', () => ({
+vi.mock('#lib/features/collection/components/CollectionItemSidebar.svelte', () => ({
   default: function CollectionItemSidebarStub() {}
 }));
 
-import { page } from '$app/stores';
+import { page } from '$app/state';
 import CollectionItemPage from '../../routes/collection/[itemId]/+page.svelte';
 
 const collectionItem = {
@@ -71,7 +71,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     vi.clearAllMocks();
     mockDashboard.dueMaintenance = [];
     mockCommands.getCollectionItemMaintenance.mockResolvedValue([]);
-    (page as unknown as { set: (value: unknown) => void }).set({
+    Object.assign(page, {
       url: new URL('http://localhost/collection/item-1'),
       params: { itemId: 'item-1' },
       route: { id: '/collection/[itemId]' },
@@ -214,7 +214,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
 
     expect(mockCollectionState.deleteItem).toHaveBeenCalledExactlyOnceWith(collectionItem.id);
     await waitFor(() => expect(button).toBeEnabled());
-    if (deleted) expect(goto).toHaveBeenCalledWith('/collection', { replaceState: true });
+    if (deleted) expect(goto).toHaveBeenCalledWith('/collection', { replace: true });
     else expect(goto).not.toHaveBeenCalled();
   });
 

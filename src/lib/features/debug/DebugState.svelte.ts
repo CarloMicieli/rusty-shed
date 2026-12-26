@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
-import type { DatabaseTableStat } from '$lib/bindings';
-import { fetchDbStats, fetchRecentLogs } from '$lib/services';
-import { getToastMessage } from '$lib/services/errors';
+import type { DatabaseTableStat } from '#lib/bindings.ts';
+import { fetchDbStats, fetchRecentLogs } from '#lib/services/index.ts';
+import { getToastMessage } from '#lib/services/errors.ts';
 import { sortDbStats, summarizeDbStats, type DbSort, type DbSortKey } from './utils/db-stats';
 import {
   LOG_LEVELS,

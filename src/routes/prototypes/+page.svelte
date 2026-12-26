@@ -1,28 +1,28 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { LiveryView, PrototypeView, RollingStockCategory } from '$lib/bindings';
-  import { Button, Input, PageHeader, Skeleton } from '$lib/components';
-  import FilterChip from '$lib/components/FilterChip.svelte';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  import type { LiveryView, PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
+  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import FilterChip from '#lib/components/FilterChip.svelte';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import {
     getCategoryOptions,
     getSubcategoryOptions
-  } from '$lib/features/prototypes/utils/vehicle-options';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-  import { prototypeLibrary } from '$lib/features/prototypes';
-  import LibraryTable from '$lib/features/prototypes/components/LibraryTable.svelte';
-  import LiveryFormDrawer from '$lib/features/prototypes/components/LiveryFormDrawer.svelte';
-  import PrototypeFormDrawer from '$lib/features/prototypes/components/PrototypeFormDrawer.svelte';
+  } from '#lib/features/prototypes/utils/vehicle-options.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import LibraryTable from '#lib/features/prototypes/components/LibraryTable.svelte';
+  import LiveryFormDrawer from '#lib/features/prototypes/components/LiveryFormDrawer.svelte';
+  import PrototypeFormDrawer from '#lib/features/prototypes/components/PrototypeFormDrawer.svelte';
   import {
     filterLiveries,
     filterPrototypes,
     groupByCompany,
     prototypeName
-  } from '$lib/features/prototypes/utils/prototypes';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/prototypes/utils/prototypes.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
 
   type Tab = 'prototypes' | 'liveries';
   /** What is being edited; the item is null for a new one */

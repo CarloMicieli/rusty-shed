@@ -1,4 +1,4 @@
-import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
+import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
 /** The description names the model; without one it goes by its maker and product code */
 export function modelTitle(

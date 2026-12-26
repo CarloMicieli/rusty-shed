@@ -87,12 +87,12 @@ await waitFor(
 ### Rule 4: Never Use Raw Proxy Mocks
 ```typescript
 // ❌ WRONG (conflicts with Svelte's reactivity)
-vi.mock('$lib/state', () => ({
+vi.mock('#lib/state.ts', () => ({
   myState: new Proxy({}, { get: () => 'value' })
 }));
 
 // ✅ CORRECT (plain objects)
-vi.mock('$lib/state', () => ({
+vi.mock('#lib/state.ts', () => ({
   myState: {
     value: 'test',
     fetch: vi.fn().mockResolvedValue(undefined)

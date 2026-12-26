@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { heavyDoorSlide, leverToggle, rustCreak } from '$lib/utils/steampunk-transitions';
+import { heavyDoorSlide, leverToggle, rustCreak } from '#lib/utils/steampunk-transitions.ts';
 
 describe('steampunk transitions', () => {
   beforeEach(() => {

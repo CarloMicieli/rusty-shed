@@ -5,8 +5,8 @@ import {
   shortage,
   trackLength,
   trackTitle
-} from '$lib/features/track-inventory/utils/track-items';
-import { purchaseTotals } from '$lib/features/accessories/utils/purchases';
+} from '#lib/features/track-inventory/utils/track-items.ts';
+import { purchaseTotals } from '#lib/features/accessories/utils/purchases.ts';
 import { makeTrackItem, makeTrackPurchase } from './fixtures';
 
 describe('track items', () => {

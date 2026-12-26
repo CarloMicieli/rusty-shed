@@ -17,8 +17,8 @@
    * ```
    */
   import { tick } from 'svelte';
-  import * as m from '$lib/paraglide/messages';
-  import { InvalidInputError } from '$lib/utils/user-input';
+  import * as m from '#lib/paraglide/messages.js';
+  import { InvalidInputError } from '#lib/utils/user-input.ts';
 
   interface InPlaceEditProps {
     /** Current value displayed and edited. */
@@ -152,8 +152,7 @@
         onblur={handleBlur}
         onkeydown={handleKeydown}
         disabled={isSaving}
-        rows={3}
-      ></textarea>
+        rows={3}></textarea>
     {:else}
       <input
         bind:this={inputEl}
@@ -194,9 +193,9 @@
     onclick={startEditing}
   >
     {#if value || displayValue}
-      <span class={['text-sm text-foreground', multiline && 'break-words whitespace-pre-line']}
-        >{displayValue ?? value}</span
-      >
+      <span class={['text-sm text-foreground', multiline && 'break-words whitespace-pre-line']}>
+        {displayValue ?? value}
+      </span>
     {:else}
       <span class="text-sm text-muted-foreground italic">{shownPlaceholder}</span>
     {/if}

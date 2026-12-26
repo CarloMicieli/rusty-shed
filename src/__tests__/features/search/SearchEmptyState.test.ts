@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
-import SearchEmptyState from '$lib/features/search/components/SearchEmptyState.svelte';
+import SearchEmptyState from '#lib/features/search/components/SearchEmptyState.svelte';
 
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   search_no_results_title: () => 'No models found',
   search_no_results_body: ({ query }: { query: string }) =>
     `No items in your collection or wishlist match "${query}".`

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import * as m from '#lib/paraglide/messages.js';
   import Heart from '@lucide/svelte/icons/heart';
-  import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import { commands } from '$lib/bindings';
-  import type { Manufacturer, WishlistPriority } from '$lib/bindings';
-  import { SCALES, POWER_METHODS } from '$lib/features/wishlists/constants';
+  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { commands } from '#lib/bindings.ts';
+  import type { Manufacturer, WishlistPriority } from '#lib/bindings.ts';
+  import { SCALES, POWER_METHODS } from '#lib/features/wishlists/constants.ts';
   import {
     DrawerShell,
     DrawerHeader,
@@ -15,14 +15,14 @@
     ModelInfoSection,
     WishlistPickerSection,
     WishlistPreferencesSection
-  } from '$lib/components/drawer';
+  } from '#lib/components/drawer/index.ts';
   import { onMount } from 'svelte';
-  import { toaster } from '$lib/toaster';
-  import { focusFirstError } from '$lib/utils/first-error';
+  import { toaster } from '#lib/toaster.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { wishlistFormSchema } from '$lib/schemas/wishlist-form';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { wishlistFormSchema } from '#lib/schemas/wishlist-form.ts';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 
   const wishlistService = getWishlistContext();
 

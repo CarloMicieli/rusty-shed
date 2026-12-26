@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
   import { onMount, untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import { commands } from '$lib/bindings';
-  import type { PublicationPurchase, PublicationView } from '$lib/bindings';
-  import { Button, DatePickerInput } from '$lib/components';
-  import { FormCurrency, FormPrice, FormSelect } from '$lib/components/drawer';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { publicationPurchaseSchema } from '$lib/schemas/publication-forms';
+  import { commands } from '#lib/bindings.ts';
+  import type { PublicationPurchase, PublicationView } from '#lib/bindings.ts';
+  import { Button, DatePickerInput } from '#lib/components/index.ts';
+  import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { publicationPurchaseSchema } from '#lib/schemas/publication-forms.ts';
   import { publicationTitle } from '../utils/publications';
 
   interface Props {

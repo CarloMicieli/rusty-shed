@@ -1,9 +1,9 @@
 <script lang="ts" generics="T extends PrototypeView | LiveryView">
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { LiveryView, PrototypeView } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Column {
     title: string;

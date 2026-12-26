@@ -4,7 +4,7 @@
  *
  * TODO: Map from RailwayModelView (bindings.ts) to this simplified structure
  */
-import type { AvailabilityStatus, BodyShellType, ChassisType, Language } from '$lib/bindings';
+import type { AvailabilityStatus, BodyShellType, ChassisType, Language } from '#lib/bindings.ts';
 
 export interface RailwayModel {
   id: string;

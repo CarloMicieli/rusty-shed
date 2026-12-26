@@ -6,15 +6,15 @@ import type {
   LocalizedText_Serialize,
   PrototypeSelection_Deserialize,
   RollingStockInput_Deserialize
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 import type {
   AddModelFormState,
   CatalogueExtras,
   RollingStockFormEntry
-} from '$lib/features/collection/types/AddModelFormTypes';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import * as m from '$lib/paraglide/messages.js';
-import { isDescriptionTooLong, LANGUAGES, localizedText } from '$lib/utils/localized-text';
+} from '#lib/features/collection/types/AddModelFormTypes.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import * as m from '#lib/paraglide/messages.js';
+import { isDescriptionTooLong, LANGUAGES, localizedText } from '#lib/utils/localized-text.ts';
 
 /** Maps a model of the catalogue to the form fields it fills in, which leave out the purchase. */
 export function toFormFields(

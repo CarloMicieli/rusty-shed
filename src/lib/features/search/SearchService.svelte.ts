@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import { commands, type GlobalSearchResultView, type Language } from '$lib/bindings';
+import { commands, type GlobalSearchResultView, type Language } from '#lib/bindings.ts';
 
 const SEARCH_CTX = Symbol('search-service');
 

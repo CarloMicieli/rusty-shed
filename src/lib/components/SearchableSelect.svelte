@@ -3,9 +3,9 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Check from '@lucide/svelte/icons/check';
   import type { Component, Snippet } from 'svelte';
-  import * as Popover from '$lib/components/ui/popover';
-  import * as m from '$lib/paraglide/messages.js';
-  import { cn } from '$lib/utils';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { cn } from '#lib/utils.ts';
 
   export interface SelectOption {
     value: string;

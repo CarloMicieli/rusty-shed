@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import * as m from '#lib/paraglide/messages.js';
   import type { DbSummary } from '../utils/db-stats';
   import { formatBytes } from '../utils/db-stats';
 

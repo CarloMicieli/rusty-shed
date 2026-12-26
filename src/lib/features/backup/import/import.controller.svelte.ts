@@ -6,9 +6,9 @@ import type {
   ImportWarning,
   ImportPreviewResponse,
   ImportResultResponse
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 import type { ImportProgress } from './types';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 const IMPORT_CONTEXT_KEY = Symbol('import-controller');
 
@@ -60,7 +60,7 @@ export class ImportController {
     this.fatalError = null;
     this.isLoading = true;
     try {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const commandResult: unknown = await commands.analyzeImportPackage({ filePath });
       if (
         commandResult !== null &&
@@ -95,7 +95,7 @@ export class ImportController {
 
     this.isLoading = true;
     try {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const commandResult: unknown = await commands.getImportPreview({ sessionId: this.sessionId });
       if (
         commandResult !== null &&
@@ -132,7 +132,7 @@ export class ImportController {
 
     this.isLoading = true;
     try {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       const commandResult: unknown = await commands.executeImport({ sessionId: this.sessionId });
       if (
         commandResult !== null &&
@@ -170,7 +170,7 @@ export class ImportController {
     if (!sessionId) return;
 
     try {
-      const { commands } = await import('$lib/bindings');
+      const { commands } = await import('#lib/bindings.ts');
       await commands.cancelImportSession({ sessionId });
     } catch (error) {
       console.error('Failed to cancel session:', error);

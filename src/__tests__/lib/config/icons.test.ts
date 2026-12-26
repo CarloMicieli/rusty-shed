@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTagIcon, iconMap } from '$lib/config/icons';
+import { resolveTagIcon, iconMap } from '#lib/config/icons.ts';
 
 describe('config/icons', () => {
   it('resolves known keys case-insensitively', () => {

@@ -1,4 +1,4 @@
-import type { DatabaseTableStat } from '$lib/bindings';
+import type { DatabaseTableStat } from '#lib/bindings.ts';
 import type { SafeResult } from './errors';
 import { safeInvoke } from './tauri';
 

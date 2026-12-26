@@ -10,7 +10,7 @@ import {
   spentInYear,
   toBudgetYear,
   yearTotal
-} from '$lib/features/budget/utils/budget-year';
+} from '#lib/features/budget/utils/budget-year.ts';
 import { makeBootstrap, makeConfig, makeRecord } from './fixtures';
 
 describe('budget-year', () => {

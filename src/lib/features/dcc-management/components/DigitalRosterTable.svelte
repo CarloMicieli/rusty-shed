@@ -3,10 +3,10 @@
   import Cpu from '@lucide/svelte/icons/cpu';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Button } from '$lib/components';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button } from '#lib/components/index.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import { groupTitle } from '../utils/digital-vehicles';
   import type { DigitalGroup, DigitalVehicle } from '../utils/digital-vehicles';
 
@@ -23,9 +23,8 @@
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
-
   const vehicleHref = (vehicle: DigitalVehicle) =>
-    resolve(`/collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
+    resolve(`collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
 </script>
 
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
@@ -130,10 +129,11 @@
                   ]}
                 />
               {:else}
-                {@const label =
+                {const label = $derived(
                   group.id === 'ready'
                     ? m.dcc_management_install_decoder()
-                    : m.dcc_management_set_address()}
+                    : m.dcc_management_set_address()
+                )}
                 <Button
                   variant="outline"
                   class="h-11 md:h-9"

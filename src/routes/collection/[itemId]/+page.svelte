@@ -1,33 +1,33 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { getContext, onMount, untrack } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { commands } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { toRailwayModel } from '$lib/features/collection/utils/modelViewMapper';
-  import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
-  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
-  import CollectionItemSidebar from '$lib/features/collection/components/CollectionItemSidebar.svelte';
-  import DeleteModelButton from '$lib/features/collection/components/DeleteModelButton.svelte';
-  import ServiceHistory from '$lib/features/collection/components/ServiceHistory.svelte';
-  import ServiceDueNotice from '$lib/features/collection/components/ServiceDueNotice.svelte';
-  import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
-  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
-  import { modelTitle } from '$lib/components/model-details/components/rolling-stock-summary';
-  import { Button, buttonVariants } from '$lib/components/ui/button';
-  import * as Popover from '$lib/components/ui/popover';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { commands } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
+  import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+  import DetailBackLink from '#lib/components/DetailBackLink.svelte';
+  import CollectionItemSidebar from '#lib/features/collection/components/CollectionItemSidebar.svelte';
+  import DeleteModelButton from '#lib/features/collection/components/DeleteModelButton.svelte';
+  import ServiceHistory from '#lib/features/collection/components/ServiceHistory.svelte';
+  import ServiceDueNotice from '#lib/features/collection/components/ServiceDueNotice.svelte';
+  import { isOwnedItem } from '#lib/features/collection/utils/cardDataMapper.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { modelTitle } from '#lib/components/model-details/components/rolling-stock-summary.ts';
+  import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
   import type {
     RailwayModelView,
     SellerView,
     CollectionItemView,
     MaintenanceCardView
-  } from '$lib/bindings';
+  } from '#lib/bindings.ts';
 
-  const itemId = `trn:collection-item:${$page.params.itemId}`;
+  const itemId = `trn:collection-item:${page.params.itemId}`;
 
   let collectionItem = $state<CollectionItemView | null>(null);
   let model = $state<RailwayModelView | null>(null);
@@ -150,7 +150,7 @@
     const deleted = await collectionState.deleteItem(itemId);
     isDeleting = false;
     // Going back must not lead to a model that is gone
-    if (deleted) await goto(resolve('/collection'), { replaceState: true });
+    if (deleted) await goto(resolve('collection'), { replace: true });
   }
 
   onMount(async () => {
@@ -259,6 +259,7 @@
       <!-- Right panel: Sidebar -->
       <div class="w-full shrink-0 space-y-4 lg:w-80">
         <CollectionItemSidebar item={collectionItem} {seller} onItemUpdated={handleModelUpdated} />
+
         {#if showServiceHistory}
           <ServiceHistory
             item={collectionItem}

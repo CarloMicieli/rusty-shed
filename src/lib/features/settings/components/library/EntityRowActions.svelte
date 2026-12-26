@@ -2,9 +2,9 @@
   import Merge from '@lucide/svelte/icons/merge';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Button } from '$lib/components/ui/button';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
 
   interface Props {
     row: LibraryEntityRow;

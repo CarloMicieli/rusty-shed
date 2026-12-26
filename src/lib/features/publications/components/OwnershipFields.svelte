@@ -1,8 +1,8 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import type { PublicationStatus } from '$lib/bindings';
-  import { Button, DatePickerInput, Textarea } from '$lib/components';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { PublicationStatus } from '#lib/bindings.ts';
+  import { Button, DatePickerInput, Textarea } from '#lib/components/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     status: PublicationStatus;

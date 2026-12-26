@@ -1,7 +1,7 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
-  import { Input } from '$lib/components/ui/input';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     value: string;

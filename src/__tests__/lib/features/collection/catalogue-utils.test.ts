@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { catalogueDetails, catalogueModel } from '../../../collection/catalogue-fixture';
 import { e656 } from '../prototypes/fixtures';
-import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
+import type { AddModelFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 import {
   catalogueExtrasFor,
   descriptionTexts,
   toFormFields
-} from '$lib/features/collection/utils/catalogueMapper';
-import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
-import * as m from '$lib/paraglide/messages.js';
-import { addCollectionSchema, rollingStockEntrySchema } from '$lib/schemas/collection-form';
+} from '#lib/features/collection/utils/catalogueMapper.ts';
+import { summarizeDetails } from '#lib/features/collection/utils/rollingStockDetailsSummary.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { addCollectionSchema, rollingStockEntrySchema } from '#lib/schemas/collection-form.ts';
 
 const formOf = (overrides: Partial<AddModelFormState> = {}) =>
   ({ ...toFormFields(catalogueModel), ...overrides }) as AddModelFormState;

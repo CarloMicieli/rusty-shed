@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/svelte';
-import type { YearlySpendingPoint } from '$lib/bindings';
+import type { YearlySpendingPoint } from '#lib/bindings.ts';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-import YearlySpendingChart from '$lib/features/dashboard/components/YearlySpendingChart.svelte';
+import YearlySpendingChart from '#lib/features/dashboard/components/YearlySpendingChart.svelte';
 
 const point = (year: number, amount = 0, accessories = 0, decoders = 0): YearlySpendingPoint => ({
   year,

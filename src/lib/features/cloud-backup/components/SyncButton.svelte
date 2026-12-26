@@ -1,10 +1,10 @@
 <script lang="ts">
   /** Backs up to Google Drive. Disabled when offline, not connected, or already at work. */
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import CloudUpload from '@lucide/svelte/icons/cloud-upload';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     class?: string;

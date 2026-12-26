@@ -1,24 +1,24 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import type { PrototypeView, RollingStockCategory } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import { FormInput, FormSelect } from '$lib/components/drawer';
+  import type { PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
   import {
     getCategoryOptions,
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
-  } from '$lib/features/prototypes/utils/vehicle-options';
-  import type { RollingStockFormEntry } from '$lib/features/collection/types/AddModelFormTypes';
-  import { summarizeDetails } from '$lib/features/collection/utils/rollingStockDetailsSummary';
+  } from '#lib/features/prototypes/utils/vehicle-options.ts';
+  import type { RollingStockFormEntry } from '#lib/features/collection/types/AddModelFormTypes.ts';
+  import { summarizeDetails } from '#lib/features/collection/utils/rollingStockDetailsSummary.ts';
   import {
     LiveryPicker,
     prototypeLibrary,
     PrototypeOverrides,
     PrototypePicker
-  } from '$lib/features/prototypes';
-  import { hasServiceLevel, prototypeName } from '$lib/features/prototypes/utils/prototypes';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/features/prototypes/index.ts';
+  import { hasServiceLevel, prototypeName } from '#lib/features/prototypes/utils/prototypes.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     /** Entry data bound two-way */

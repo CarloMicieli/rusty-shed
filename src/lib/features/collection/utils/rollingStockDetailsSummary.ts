@@ -4,11 +4,11 @@ import type {
   FeatureFlag,
   RollingStockCategory,
   RollingStockDetails_Serialize
-} from '$lib/bindings';
-import { getControlOptions } from '$lib/components/model-details/components/constants';
-import { getServiceLevelOptions } from '$lib/features/prototypes/utils/vehicle-options';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/bindings.ts';
+import { getControlOptions } from '#lib/components/model-details/components/constants.ts';
+import { getServiceLevelOptions } from '#lib/features/prototypes/utils/vehicle-options.ts';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 const MM_PER_INCH = 25.4;
 

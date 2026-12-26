@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { DrawerSectionCard, ModelDetails } from '$lib/components/drawer';
-  import type { Manufacturer } from '$lib/bindings';
+  import * as m from '#lib/paraglide/messages.js';
+  import { DrawerSectionCard, ModelDetails } from '#lib/components/drawer/index.ts';
+  import type { Manufacturer } from '#lib/bindings.ts';
 
   interface Props {
     manufacturerId: string | null;

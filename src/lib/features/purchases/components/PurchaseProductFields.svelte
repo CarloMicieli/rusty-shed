@@ -1,8 +1,12 @@
 <script lang="ts">
-  import type { SelectOption } from '$lib/components/SearchableSelect.svelte';
-  import { FormInput, FormPrice, FormSelect } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
-  import { hasQuantity, needsInventory, type PurchaseItemForm } from '$lib/schemas/purchase-form';
+  import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import { FormInput, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import {
+    hasQuantity,
+    needsInventory,
+    type PurchaseItemForm
+  } from '#lib/schemas/purchase-form.ts';
 
   interface Props {
     item: PurchaseItemForm;

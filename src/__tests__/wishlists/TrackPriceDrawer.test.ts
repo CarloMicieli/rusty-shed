@@ -4,10 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({ trackWishlistPrice: vi.fn(), createSeller: vi.fn() }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 
-import TrackPriceDrawer from '$lib/features/wishlists/components/TrackPriceDrawer.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import TrackPriceDrawer from '#lib/features/wishlists/components/TrackPriceDrawer.svelte';
+import * as m from '#lib/paraglide/messages.js';
 
 function renderDrawer() {
   const onSaved = vi.fn();

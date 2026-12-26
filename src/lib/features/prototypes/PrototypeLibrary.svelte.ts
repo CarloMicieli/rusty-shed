@@ -4,10 +4,10 @@ import {
   type LocalizedText,
   type PrototypeArgs,
   type PrototypeView
-} from '$lib/bindings';
-import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import { getErrorMessage, normalizeError } from '$lib/services';
+} from '#lib/bindings.ts';
+import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
 
 /**
  * The real vehicles and the liveries of every railway company, which all the pickers and the

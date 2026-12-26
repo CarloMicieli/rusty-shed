@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
+import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
 
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => date }
 }));
 
-import ServiceHistory from '$lib/features/collection/components/ServiceHistory.svelte';
+import ServiceHistory from '#lib/features/collection/components/ServiceHistory.svelte';
 
 function makeItem(...roadNumbers: string[]) {
   return {

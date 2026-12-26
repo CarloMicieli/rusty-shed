@@ -1,5 +1,5 @@
-import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
-import { page } from './sveltekit/stores';
+import type { ActionResult, SubmitFunction } from '$app/forms';
+import { page } from './sveltekit/state';
 
 /**
  * A mock of `$app/forms` that hands the submits over, for tests of the real Superforms:
@@ -8,7 +8,7 @@ import { page } from './sveltekit/stores';
 /** Superforms reads the result, which resets the form or shows its errors, from the page */
 export async function applyAction(result: ActionResult) {
   if (result.type !== 'success' && result.type !== 'failure') return;
-  page.update((current) => ({ ...current, form: result.data, status: result.status }));
+  Object.assign(page, { form: result.data, status: result.status });
 }
 
 export const deserialize = (data: string) => JSON.parse(data);

@@ -1,5 +1,4 @@
-import { goto } from '$app/navigation';
-import type { BeforeNavigate } from '@sveltejs/kit';
+import { goto, type BeforeNavigate } from '$app/navigation';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 /** Something that leaving the page would lose, such as a form being filled in */
@@ -23,8 +22,8 @@ export function guardNavigation(guard: NavigationGuard): () => void {
 
 function repeat(navigation: BeforeNavigate) {
   if (navigation.type === 'popstate') history.go(navigation.delta);
-  // The target of a navigation is already resolved
-  else if (navigation.to) void goto(navigation.to.url);
+  else // The target of a navigation is already resolved
+  if (navigation.to) void goto(navigation.to.url);
 }
 
 /** Asks about the changes that would be lost, if any. Returns whether there are some. */
