@@ -128,7 +128,7 @@
     datePopoverOpen = false;
 
     try {
-      const result: unknown = await commands.updateWishlistItem({
+      await commands.updateWishlistItem({
         wishlistId,
         itemId: item.id,
         priority: partialArgs.priority ?? null,
@@ -139,15 +139,6 @@
         // Left out unless given, as null clears the notes
         notes: partialArgs.notes
       });
-      if (
-        result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'error' &&
-        'error' in result
-      ) {
-        throw result.error;
-      }
     } catch {
       rollback();
       toaster.error(m.wishlist_item_error());

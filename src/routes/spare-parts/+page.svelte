@@ -19,10 +19,10 @@
   import SparePurchaseDrawer from '#lib/features/spare-parts/components/SparePurchaseDrawer.svelte';
   import {
     filterSpareProducts,
-    isConflict,
     spareProductTitle,
     sparePartsErrorMessage
   } from '#lib/features/spare-parts/utils/spare-parts.ts';
+  import { isConflict } from '#lib/shared/services/index.ts';
   import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';

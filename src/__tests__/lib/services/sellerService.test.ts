@@ -15,6 +15,8 @@ const { commandMocks, adapterMocks } = vi.hoisted(() => ({
   }
 }));
 
+import { commandErrors } from '../../mocks/command-errors';
+
 vi.mock('#lib/bindings.ts', () => ({
   commands: commandMocks
 }));
@@ -38,11 +40,8 @@ describe('sellerService', () => {
   });
 
   describe('getSellers', () => {
-    it('maps wrapped ok data to form rows', async () => {
-      commandMocks.getSellers.mockResolvedValueOnce({
-        status: 'ok',
-        data: [{ id: 's-1' }, { id: 's-2' }]
-      });
+    it('maps the sellers to form rows', async () => {
+      commandMocks.getSellers.mockResolvedValueOnce([{ id: 's-1' }, { id: 's-2' }]);
       adapterMocks.mapSellerToForm.mockImplementation((row) => ({
         id: row.id,
         name: `seller-${row.id}`
@@ -51,7 +50,7 @@ describe('sellerService', () => {
       const result = await getSellers();
 
       expect(result).toEqual({
-        status: 'ok',
+        ok: true,
         data: [
           { id: 's-1', name: 'seller-s-1' },
           { id: 's-2', name: 'seller-s-2' }
@@ -59,23 +58,12 @@ describe('sellerService', () => {
       });
     });
 
-    it('returns wrapped command errors and normalizes thrown errors', async () => {
-      commandMocks.getSellers.mockResolvedValueOnce({
-        status: 'error',
-        error: { DatabaseError: 'db down' }
-      });
+    it.each(commandErrors)('returns the failure %o', async (error, kind, message) => {
+      commandMocks.getSellers.mockRejectedValueOnce(error);
 
-      const commandError = await getSellers();
-      expect(commandError).toEqual({
-        status: 'error',
-        error: { DatabaseError: 'db down' }
-      });
-
-      commandMocks.getSellers.mockRejectedValueOnce(new Error('network'));
-      const thrown = await getSellers();
-      expect(thrown).toEqual({
-        status: 'error',
-        error: { Unknown: { message: 'network', error_id: 'frontend-unknown' } }
+      expect(await getSellers()).toMatchObject({
+        ok: false,
+        error: { kind, message, errorId: expect.any(String) }
       });
     });
   });
@@ -86,11 +74,11 @@ describe('sellerService', () => {
       adapterMocks.mapSellerToForm.mockReturnValueOnce({ id: 's-1', name: 'seller-s-1' });
 
       const found = await getSellerById('s-1');
-      expect(found).toEqual({ status: 'ok', data: { id: 's-1', name: 'seller-s-1' } });
+      expect(found).toEqual({ ok: true, data: { id: 's-1', name: 'seller-s-1' } });
 
       commandMocks.getSellerById.mockResolvedValueOnce(null);
       const missing = await getSellerById('missing');
-      expect(missing).toEqual({ status: 'ok', data: null });
+      expect(missing).toEqual({ ok: true, data: null });
     });
   });
 
@@ -104,7 +92,7 @@ describe('sellerService', () => {
       const created = await createSeller(form as never);
       expect(adapterMocks.mapFormToCreatePayload).toHaveBeenCalledWith(form);
       expect(commandMocks.createSeller).toHaveBeenCalledWith({ payload: 'create' });
-      expect(created).toEqual({ status: 'ok', data: { id: 'created', name: 'Created' } });
+      expect(created).toEqual({ ok: true, data: { id: 'created', name: 'Created' } });
 
       adapterMocks.mapFormToUpdatePayload.mockReturnValueOnce({ payload: 'update' });
       commandMocks.updateSeller.mockResolvedValueOnce({ id: 'updated' });
@@ -113,33 +101,37 @@ describe('sellerService', () => {
       const updated = await updateSeller(form as never);
       expect(adapterMocks.mapFormToUpdatePayload).toHaveBeenCalledWith(form);
       expect(commandMocks.updateSeller).toHaveBeenCalledWith({ payload: 'update' });
-      expect(updated).toEqual({ status: 'ok', data: { id: 'updated', name: 'Updated' } });
+      expect(updated).toEqual({ ok: true, data: { id: 'updated', name: 'Updated' } });
     });
 
     it('returns normalized errors for create/update failures', async () => {
       commandMocks.createSeller.mockRejectedValueOnce('');
       expect(await createSeller({} as never)).toEqual({
-        status: 'error',
-        error: { Unknown: { message: 'Unknown error', error_id: 'frontend-unknown' } }
+        ok: false,
+        error: { kind: 'unknown', message: 'An unexpected error occurred', retryable: false }
       });
 
-      commandMocks.updateSeller.mockRejectedValueOnce({ NotFound: 'missing' });
-      expect(await updateSeller({} as never)).toEqual({
-        status: 'error',
-        error: { NotFound: 'missing' }
+      commandMocks.updateSeller.mockRejectedValueOnce({
+        NotFound: { message: 'missing', error_id: 'e-1' }
+      });
+      expect(await updateSeller({} as never)).toMatchObject({
+        ok: false,
+        error: { kind: 'not_found', message: 'missing', errorId: 'e-1' }
       });
     });
   });
 
   describe('deleteSeller', () => {
     it('returns ok on success and error on failure', async () => {
-      commandMocks.deleteSeller.mockResolvedValueOnce(undefined);
-      expect(await deleteSeller('s-1')).toEqual({ status: 'ok', data: null });
+      commandMocks.deleteSeller.mockResolvedValueOnce(null);
+      expect(await deleteSeller('s-1')).toEqual({ ok: true, data: null });
 
-      commandMocks.deleteSeller.mockRejectedValueOnce({ PermissionDenied: 'denied' });
-      expect(await deleteSeller('s-2')).toEqual({
-        status: 'error',
-        error: { PermissionDenied: 'denied' }
+      commandMocks.deleteSeller.mockRejectedValueOnce({
+        PermissionDenied: { message: 'denied', error_id: 'e-2' }
+      });
+      expect(await deleteSeller('s-2')).toMatchObject({
+        ok: false,
+        error: { kind: 'permission_denied', message: 'denied', errorId: 'e-2' }
       });
     });
   });

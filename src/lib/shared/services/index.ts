@@ -5,7 +5,14 @@
  */
 
 // Infrastructure Services
-export { safeInvoke, invokeOrThrow, safeInvokeWithRetry, normalizeError } from './TauriAdapter';
+export { safeCmd } from './safe-cmd';
+export {
+  safeInvoke,
+  invokeOrThrow,
+  safeInvokeWithRetry,
+  normalizeError,
+  isConflict
+} from './TauriAdapter';
 export {
   LocaleService,
   setLocaleService,

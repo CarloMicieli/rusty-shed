@@ -1,9 +1,9 @@
 /**
- * Centralized Tauri IPC adapter.
+ * Turns the errors of the backend into the ones of the app. Only this module knows their variants.
  *
- * This module provides a standardized way to invoke Tauri commands with
- * consistent error handling and normalization. All services should use
- * `safeInvoke` instead of directly calling the Tauri `invoke` API.
+ * Services call the typed `commands` through `safeCmd`. `safeInvoke`, `invokeOrThrow` and
+ * `safeInvokeWithRetry` take the name of a command as text, which nothing checks: they remain only
+ * for the code that still uses them.
  */
 
 import { invoke } from '@tauri-apps/api/core';
@@ -249,6 +249,11 @@ export function normalizeError(error: unknown): NormalizedError {
     message: String(error) || 'An unexpected error occurred',
     retryable: false
   };
+}
+
+/** Whether the backend refused the change because it clashes with another record */
+export function isConflict(error: unknown): boolean {
+  return normalizeError(error).kind === 'conflict';
 }
 
 /**

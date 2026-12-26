@@ -1,5 +1,7 @@
 import { getContext, setContext } from 'svelte';
-import { commands, type GlobalSearchResultView, type Language } from '#lib/bindings.ts';
+import type { GlobalSearchResultView, Language } from '#lib/bindings.ts';
+import { getToastMessage } from '#lib/shared/domain/index.ts';
+import { globalSearch } from './services/global-search';
 
 const SEARCH_CTX = Symbol('search-service');
 
@@ -7,7 +9,7 @@ const SEARCH_CTX = Symbol('search-service');
  * Reactive state service for global search.
  *
  * Holds the current query, results, and loading state.
- * Exposes a `search()` method that invokes the `global_search` Tauri command.
+ * `search()` looks in the collection and the wishlists.
  */
 export class SearchService {
   #results = $state<GlobalSearchResultView[]>([]);
@@ -49,40 +51,10 @@ export class SearchService {
     this.#error = null;
     this.#lastQuery = trimmed;
 
-    try {
-      const result: unknown = await commands.globalSearch({ query: trimmed, lang });
-      if (Array.isArray(result)) {
-        this.#results = result as GlobalSearchResultView[];
-        return;
-      }
-      if (
-        result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'ok' &&
-        'data' in result &&
-        Array.isArray(result.data)
-      ) {
-        this.#results = result.data as GlobalSearchResultView[];
-      } else if (
-        result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'error' &&
-        'error' in result
-      ) {
-        this.#error = typeof result.error === 'string' ? result.error : 'Search failed.';
-        this.#results = [];
-      } else {
-        this.#error = 'Search failed.';
-        this.#results = [];
-      }
-    } catch (err) {
-      this.#error = err instanceof Error ? err.message : 'Search failed.';
-      this.#results = [];
-    } finally {
-      this.#isLoading = false;
-    }
+    const result = await globalSearch(trimmed, lang);
+    this.#results = result.ok ? result.data : [];
+    if (!result.ok) this.#error = getToastMessage(result.error);
+    this.#isLoading = false;
   }
 
   /** Reset results and state. */

@@ -73,7 +73,7 @@ const baseProps = {
 describe('PurchaseDialog.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetSellers.mockResolvedValue({ status: 'ok', data: [] });
+    mockGetSellers.mockResolvedValue([]);
     settingsState.settings.currency = 'EUR';
   });
 
@@ -139,12 +139,9 @@ describe('PurchaseDialog.svelte', () => {
   });
 
   it('renders seller options when sellers are loaded', async () => {
-    mockGetSellers.mockResolvedValue({
-      status: 'ok',
-      data: [
-        { id: 'trn:seller:s1', name: 'Model Shop A', sellerType: 'SHOP', email: null, phone: null }
-      ]
-    });
+    mockGetSellers.mockResolvedValue([
+      { id: 'trn:seller:s1', name: 'Model Shop A', sellerType: 'SHOP', email: null, phone: null }
+    ]);
     render(PurchaseDialog, { props: baseProps });
     await waitFor(() => {
       expect(screen.getByText('Model Shop A')).toBeInTheDocument();
@@ -219,7 +216,7 @@ describe('PurchaseDialog.svelte', () => {
   });
 
   it('calls purchaseWishlistItem and onSuccess on valid submit', async () => {
-    mockPurchaseWishlistItem.mockResolvedValue({ status: 'ok' });
+    mockPurchaseWishlistItem.mockResolvedValue(null);
     render(PurchaseDialog, {
       props: { ...baseProps, onSuccess: vi.fn(), onClose: vi.fn() }
     });
@@ -241,7 +238,7 @@ describe('PurchaseDialog.svelte', () => {
   });
 
   it('refreshes the collection, which now has the model', async () => {
-    mockPurchaseWishlistItem.mockResolvedValue({ status: 'ok' });
+    mockPurchaseWishlistItem.mockResolvedValue(null);
     const onSuccess = vi.fn();
     render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999, onSuccess } });
 
@@ -265,7 +262,9 @@ describe('PurchaseDialog.svelte', () => {
   });
 
   it('shows error message when save fails', async () => {
-    mockPurchaseWishlistItem.mockResolvedValue({ status: 'error', error: 'Save failed' });
+    mockPurchaseWishlistItem.mockRejectedValue({
+      DatabaseError: { message: 'Save failed', error_id: 'e-1' }
+    });
     render(PurchaseDialog, { props: baseProps });
 
     await waitFor(() => expect(screen.getByLabelText('Price Paid')).toBeInTheDocument());

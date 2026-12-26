@@ -10,7 +10,7 @@
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
-  import { isConflict } from '../utils/prototypes';
+  import { isConflict } from '#lib/shared/services/index.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 

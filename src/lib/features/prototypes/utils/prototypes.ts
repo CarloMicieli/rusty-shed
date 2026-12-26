@@ -1,9 +1,4 @@
-import type {
-  CommandError,
-  LiveryView,
-  PrototypeView,
-  RollingStockCategory
-} from '#lib/bindings.ts';
+import type { LiveryView, PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
 
 /** What identifies the vehicle within its company: "E.646 · First series" */
 export function prototypeName(prototype: Pick<PrototypeView, 'seriesCode' | 'seriesLabel'>) {
@@ -78,9 +73,4 @@ export function groupByCompany<T extends PrototypeView | LiveryView>(
     groups[item.railwayCompanyId].items.push(item);
   }
   return Object.values(groups);
-}
-
-/** Whether the change was refused because the name is taken */
-export function isConflict(error: unknown): error is Extract<CommandError, { Conflict: unknown }> {
-  return typeof error === 'object' && error !== null && 'Conflict' in error;
 }

@@ -22,6 +22,7 @@
     type PublicationForm
   } from '#lib/schemas/publication-forms.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { isConflict } from '#lib/shared/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
@@ -92,7 +93,7 @@
   }
 
   function errorMessage(err: unknown): string {
-    if (typeof err === 'object' && err !== null && 'Conflict' in err) {
+    if (isConflict(err)) {
       return $form.type === 'BOOK'
         ? m.publications_error_duplicate_isbn()
         : m.publications_error_duplicate_issue();

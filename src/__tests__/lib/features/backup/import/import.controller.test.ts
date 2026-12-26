@@ -6,6 +6,7 @@ import type {
   ImportPreviewResponse,
   ImportResultResponse
 } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { ImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
 
 // Mock svelte context functions
@@ -19,12 +20,12 @@ vi.mock('svelte', async () => {
 });
 
 // Mock #lib/bindings
-const mockCommands = {
+const mockCommands = vi.hoisted(() => ({
   analyzeImportPackage: vi.fn() as any,
   getImportPreview: vi.fn() as any,
   executeImport: vi.fn() as any,
   cancelImportSession: vi.fn() as any
-};
+}));
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
@@ -52,12 +53,9 @@ describe('ImportController', () => {
       } as any;
 
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: {
-          sessionId: 'session-123',
-          recordCounts: mockRecordCounts,
-          validationStatus: 'valid'
-        }
+        sessionId: 'session-123',
+        recordCounts: mockRecordCounts,
+        validationStatus: 'valid'
       });
 
       await controller.analyzePackage('/path/to/file.zip');
@@ -72,12 +70,9 @@ describe('ImportController', () => {
 
     it('should set canImport to false when validation status is not valid', async () => {
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: {
-          sessionId: 'session-123',
-          recordCounts: {},
-          validationStatus: 'invalid'
-        }
+        sessionId: 'session-123',
+        recordCounts: {},
+        validationStatus: 'invalid'
       });
 
       await controller.analyzePackage('/path/to/file.zip');
@@ -86,9 +81,8 @@ describe('ImportController', () => {
     });
 
     it('should handle analysis errors gracefully', async () => {
-      (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'error',
-        error: 'Invalid archive format'
+      (mockCommands.analyzeImportPackage as any).mockRejectedValue({
+        DatabaseError: { message: 'Invalid archive format', error_id: 'e-1' }
       });
 
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -96,6 +90,38 @@ describe('ImportController', () => {
       await controller.analyzePackage('/path/to/file.zip');
 
       expect(controller.isLoading).toBe(false);
+      consoleErrorSpy.mockRestore();
+    });
+
+    it.each([
+      [
+        { NotFound: { message: 'manifest.json', error_id: 'e-1' } },
+        `${m['import.error.manifestMissing']()} (manifest.json)`
+      ],
+      [
+        { DatabaseError: { message: 'locked', error_id: 'e-2' } },
+        `${m['import.error.importFailed']()} (locked)`
+      ],
+      [
+        { Unknown: { message: 'record 12', error_id: 'e-3' } },
+        `${m['import.error.analyzeFailed']()} (record 12)`
+      ],
+      [
+        { ValidationError: { fields: { version: [{ code: 'x' }] }, error_id: 'e-4' } },
+        m.import_error_unsupported_version()
+      ],
+      [
+        { ValidationError: { fields: { path: [{ code: 'x' }] }, error_id: 'e-5' } },
+        m['import.error.analyzeFailed']()
+      ],
+      [new Error('Network error'), m['import.error.analyzeFailed']()]
+    ])('tells what is wrong with the archive: %o', async (error, message) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockCommands.analyzeImportPackage.mockRejectedValue(error);
+
+      await controller.analyzePackage('/path/to/file.zip');
+
+      expect(controller.fatalError).toBe(message);
       consoleErrorSpy.mockRestore();
     });
 
@@ -114,10 +140,7 @@ describe('ImportController', () => {
       mockCommands.analyzeImportPackage.mockImplementation(
         () =>
           new Promise((resolve) => {
-            setTimeout(
-              () => resolve({ status: 'ok', data: { sessionId: 'id', recordCounts: {} } }),
-              10
-            );
+            setTimeout(() => resolve({ sessionId: 'id', recordCounts: {} }), 10);
           })
       );
 
@@ -138,12 +161,9 @@ describe('ImportController', () => {
     it('should fetch and set preview data when session ID exists', async () => {
       // First set a session ID
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: {
-          sessionId: 'session-456',
-          recordCounts: {},
-          validationStatus: 'valid'
-        }
+        sessionId: 'session-456',
+        recordCounts: {},
+        validationStatus: 'valid'
       });
 
       await controller.analyzePackage('/path/to/file.zip');
@@ -168,10 +188,7 @@ describe('ImportController', () => {
         }
       } as any;
 
-      (mockCommands.getImportPreview as any).mockResolvedValue({
-        status: 'ok',
-        data: mockPreview
-      });
+      (mockCommands.getImportPreview as any).mockResolvedValue(mockPreview);
 
       await controller.getPreview();
 
@@ -191,8 +208,9 @@ describe('ImportController', () => {
     it('should handle preview fetch errors', async () => {
       // Set session ID first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: { sessionId: 'session-789', recordCounts: {} as any, validationStatus: 'valid' }
+        sessionId: 'session-789',
+        recordCounts: {} as any,
+        validationStatus: 'valid'
       });
       await controller.analyzePackage('/path/to/file.zip');
 
@@ -211,8 +229,9 @@ describe('ImportController', () => {
     it('should execute import and set result when session ID exists', async () => {
       // Set session ID first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: { sessionId: 'session-111', recordCounts: {}, validationStatus: 'valid' }
+        sessionId: 'session-111',
+        recordCounts: {},
+        validationStatus: 'valid'
       });
       await controller.analyzePackage('/path/to/file.zip');
 
@@ -225,10 +244,7 @@ describe('ImportController', () => {
         importedAt: new Date().toISOString()
       } as any;
 
-      (mockCommands.executeImport as any).mockResolvedValue({
-        status: 'ok',
-        data: mockResult
-      });
+      (mockCommands.executeImport as any).mockResolvedValue(mockResult);
 
       await controller.executeImport();
 
@@ -246,8 +262,9 @@ describe('ImportController', () => {
     it('should handle import execution errors', async () => {
       // Set session ID first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: { sessionId: 'session-222', recordCounts: {}, validationStatus: 'valid' }
+        sessionId: 'session-222',
+        recordCounts: {},
+        validationStatus: 'valid'
       });
       await controller.analyzePackage('/path/to/file.zip');
 
@@ -266,12 +283,9 @@ describe('ImportController', () => {
     it('should cancel session and reset state when session ID exists', async () => {
       // Set session ID first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: {
-          sessionId: 'session-333',
-          recordCounts: { manufacturers: 5 } as any,
-          validationStatus: 'valid'
-        }
+        sessionId: 'session-333',
+        recordCounts: { manufacturers: 5 } as any,
+        validationStatus: 'valid'
       });
       await controller.analyzePackage('/path/to/file.zip');
 
@@ -293,8 +307,9 @@ describe('ImportController', () => {
     it('should reset state even if cancellation fails', async () => {
       // Set session ID first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: { sessionId: 'session-444', recordCounts: {}, validationStatus: 'valid' }
+        sessionId: 'session-444',
+        recordCounts: {},
+        validationStatus: 'valid'
       });
       await controller.analyzePackage('/path/to/file.zip');
 
@@ -313,12 +328,9 @@ describe('ImportController', () => {
     it('should clear all state when reset is called', async () => {
       // Set some state first
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: {
-          sessionId: 'session-555',
-          recordCounts: { manufacturers: 5, railway_models: 10 } as any,
-          validationStatus: 'valid'
-        }
+        sessionId: 'session-555',
+        recordCounts: { manufacturers: 5, railway_models: 10 } as any,
+        validationStatus: 'valid'
       });
 
       await controller.analyzePackage('/path/to/file.zip');
@@ -355,8 +367,9 @@ describe('ImportController', () => {
 
     it('should reflect state changes after operations', async () => {
       (mockCommands.analyzeImportPackage as any).mockResolvedValue({
-        status: 'ok',
-        data: { sessionId: 'session-777', recordCounts: {}, validationStatus: 'valid' }
+        sessionId: 'session-777',
+        recordCounts: {},
+        validationStatus: 'valid'
       });
 
       await controller.analyzePackage('/path/to/file.zip');

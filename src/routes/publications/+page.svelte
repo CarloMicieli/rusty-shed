@@ -24,6 +24,7 @@
   import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { publicationForm, type PublicationForm } from '#lib/schemas/publication-forms.ts';
+  import { isConflict } from '#lib/shared/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
@@ -97,7 +98,7 @@
       renameOpen = false;
     } catch (err) {
       console.error('[Publications] Failed to rename the magazine:', err);
-      const isTaken = typeof err === 'object' && err !== null && 'Conflict' in err;
+      const isTaken = isConflict(err);
       // The dialog shows the message
       throw new Error(
         isTaken ? m.publications_error_rename_duplicate() : m.publications_error_rename(),

@@ -4,7 +4,7 @@ import { render, screen, cleanup } from '@testing-library/svelte';
 // WishlistTableRow mounts and makes IPC calls in onMount — mock the whole module
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayModelById: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
+    getRailwayModelById: vi.fn().mockResolvedValue(null),
     getImage: vi.fn().mockResolvedValue(null)
   }
 }));

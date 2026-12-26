@@ -130,17 +130,17 @@ export function makeMockSeller(overrides?: Partial<Seller>) {
 }
 
 export function mockGetSellersResponse(sellers: unknown[]) {
-  tauriMock.mockCommand('get_sellers', { status: 'ok', data: sellers });
+  tauriMock.mockCommand('get_sellers', sellers);
 }
 
 export function mockGetSellerByIdResponse(seller: unknown | null) {
-  tauriMock.mockCommand('get_seller_by_id', { status: 'ok', data: seller });
+  tauriMock.mockCommand('get_seller_by_id', seller);
 }
 
 export function mockCreateSellerResponse(seller: unknown) {
-  tauriMock.mockCommand('create_seller', { status: 'ok', data: seller });
+  tauriMock.mockCommand('create_seller', seller);
 }
 
 export function mockUpdateSellerResponse(seller: unknown) {
-  tauriMock.mockCommand('update_seller', { status: 'ok', data: seller });
+  tauriMock.mockCommand('update_seller', seller);
 }

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockCommands, mockSignal } = vi.hoisted(() => ({
   mockCommands: {
+    deleteManufacturer: vi.fn(),
     getManufacturers: vi.fn(),
     getSellers: vi.fn(),
     createSeller: vi.fn(),
@@ -75,6 +76,34 @@ describe('Library save errors', () => {
     await fireEvent.click(edit);
 
     expect(await saveAs('Renamed', 'Update')).toContain('Could not update entity');
+  });
+
+  it('says in words that the library could not be loaded', async () => {
+    libraryState.setLibraryTab('manufacturers');
+    mockCommands.getSellers.mockRejectedValue(failure);
+    render(LibrarySection);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database error occurred');
+    expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [
+      { BusinessRule: { message: 'Entity is still in use (2)', error_id: 'e-1' } },
+      'This entity is in use and cannot be deleted.'
+    ],
+    [failure, 'Could not delete entity: Database error occurred']
+  ])('tells why a manufacturer could not be deleted: %o', async (error, message) => {
+    libraryState.setLibraryTab('manufacturers');
+    mockCommands.deleteManufacturer.mockRejectedValue(error);
+    render(LibrarySection);
+    const [remove] = await screen.findAllByRole('button', { name: 'Delete ACME' });
+    await fireEvent.click(remove);
+    const dialog = await screen.findByRole('alertdialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(mockSignal).toHaveBeenCalledOnce());
+    expect(mockSignal.mock.calls[0][1].description).toBe(message);
   });
 
   it('says that a new seller could not be created', async () => {

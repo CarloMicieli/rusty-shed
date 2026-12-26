@@ -1,46 +1,35 @@
 import { setContext, getContext } from 'svelte';
 import type {
-  AnalyzeImportPackageResponse,
   RecordCounts,
   ImportValidationError,
   ImportWarning,
   ImportPreviewResponse,
   ImportResultResponse
 } from '#lib/bindings.ts';
+import type { NormalizedError } from '#lib/shared/domain/index.ts';
+import {
+  analyzeImportPackage,
+  cancelImportSession,
+  executeImport,
+  getImportPreview
+} from './services/import.service';
 import type { ImportProgress } from './types';
 import * as m from '#lib/paraglide/messages.js';
 
 const IMPORT_CONTEXT_KEY = Symbol('import-controller');
 
-/** What went wrong according to the backend, such as the record that breaks the file format */
-function errorDetail(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
-  for (const value of Object.values(error) as unknown[]) {
-    if (value && typeof value === 'object' && 'message' in value) {
-      return typeof value.message === 'string' ? value.message : null;
-    }
-  }
-  return null;
-}
-
-/** Whether the archive comes from a version of the app that wrote another format */
-function isUnsupportedVersion(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('ValidationError' in error)) return false;
-  return JSON.stringify(error.ValidationError).includes('"version"');
-}
-
-function extractErrorMessage(error: unknown): string {
-  if (isUnsupportedVersion(error)) return m.import_error_unsupported_version();
-  const detail = errorDetail(error);
+/** What went wrong for the user, with what the backend tells, such as the record that is wrong */
+function importErrorMessage(error: NormalizedError): string {
+  // The archive comes from a version of the app that wrote another format
+  if (error.fields && 'version' in error.fields) return m.import_error_unsupported_version();
   const summary = errorSummary(error);
-  return detail ? `${summary} (${detail})` : summary;
+  // Only errors of the backend have an id, and those of a validation have no message of their own
+  return error.errorId && error.kind !== 'validation' ? `${summary} (${error.message})` : summary;
 }
 
-function errorSummary(error: unknown): string {
-  if (error && typeof error === 'object') {
-    if ('NotFound' in error) return m['import.error.manifestMissing']();
-    if ('DatabaseError' in error) return m['import.error.importFailed']();
-  }
+function errorSummary({ kind }: NormalizedError): string {
+  if (kind === 'not_found') return m['import.error.manifestMissing']();
+  if (kind === 'database') return m['import.error.importFailed']();
   return m['import.error.analyzeFailed']();
 }
 
@@ -59,124 +48,62 @@ export class ImportController {
   async analyzePackage(filePath: string) {
     this.fatalError = null;
     this.isLoading = true;
-    try {
-      const { commands } = await import('#lib/bindings.ts');
-      const commandResult: unknown = await commands.analyzeImportPackage({ filePath });
-      if (
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'error' &&
-        'error' in commandResult
-      ) {
-        throw commandResult.error;
-      }
-      const result =
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'ok' &&
-        'data' in commandResult
-          ? (commandResult.data as AnalyzeImportPackageResponse)
-          : (commandResult as AnalyzeImportPackageResponse);
-      this.sessionId = result.sessionId;
-      this.recordCounts = result.recordCounts;
-      this.canImport = result.validationStatus === 'valid';
-    } catch (error) {
-      console.error('Failed to analyze package:', error);
-      this.fatalError = extractErrorMessage(error);
-    } finally {
-      this.isLoading = false;
+    const result = await analyzeImportPackage(filePath);
+    if (result.ok) {
+      this.sessionId = result.data.sessionId;
+      this.recordCounts = result.data.recordCounts;
+      this.canImport = result.data.validationStatus === 'valid';
+    } else {
+      this.#fail('analyze the package', result.error);
     }
+    this.isLoading = false;
   }
 
   async getPreview() {
     if (!this.sessionId) return;
 
     this.isLoading = true;
-    try {
-      const { commands } = await import('#lib/bindings.ts');
-      const commandResult: unknown = await commands.getImportPreview({ sessionId: this.sessionId });
-      if (
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'error' &&
-        'error' in commandResult
-      ) {
-        throw commandResult.error;
-      }
-      const result =
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'ok' &&
-        'data' in commandResult
-          ? (commandResult.data as ImportPreviewResponse)
-          : (commandResult as ImportPreviewResponse);
-      this.preview = result;
-      this.errors = result.errors;
-      this.warnings = result.warnings;
-      this.canImport = result.canImport;
-    } catch (error) {
-      console.error('Failed to get preview:', error);
-      this.fatalError = extractErrorMessage(error);
+    const result = await getImportPreview(this.sessionId);
+    if (result.ok) {
+      this.preview = result.data;
+      this.errors = result.data.errors;
+      this.warnings = result.data.warnings;
+      this.canImport = result.data.canImport;
+    } else {
+      this.#fail('get the preview', result.error);
       this.sessionId = null;
-    } finally {
-      this.isLoading = false;
     }
+    this.isLoading = false;
   }
 
   async executeImport() {
     if (!this.sessionId) return;
 
     this.isLoading = true;
-    try {
-      const { commands } = await import('#lib/bindings.ts');
-      const commandResult: unknown = await commands.executeImport({ sessionId: this.sessionId });
-      if (
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'error' &&
-        'error' in commandResult
-      ) {
-        throw commandResult.error;
-      }
-      const result =
-        commandResult !== null &&
-        typeof commandResult === 'object' &&
-        'status' in commandResult &&
-        commandResult.status === 'ok' &&
-        'data' in commandResult
-          ? (commandResult.data as ImportResultResponse)
-          : (commandResult as ImportResultResponse);
-      this.result = result;
-      this.warnings = result.warnings;
+    const result = await executeImport(this.sessionId);
+    if (result.ok) {
+      this.result = result.data;
+      this.warnings = result.data.warnings;
       this.canImport = false;
-    } catch (error) {
-      console.error('Failed to execute import:', error);
-      this.fatalError = extractErrorMessage(error);
+    } else {
+      this.#fail('execute the import', result.error);
       this.sessionId = null;
       this.preview = null;
-    } finally {
-      this.isLoading = false;
     }
+    this.isLoading = false;
   }
 
   async cancelSession() {
-    // Kept aside: a reset can clear the session while the bindings load
-    const { sessionId } = this;
-    if (!sessionId) return;
+    if (!this.sessionId) return;
 
-    try {
-      const { commands } = await import('#lib/bindings.ts');
-      await commands.cancelImportSession({ sessionId });
-    } catch (error) {
-      console.error('Failed to cancel session:', error);
-    } finally {
-      this.reset();
-    }
+    const result = await cancelImportSession(this.sessionId);
+    if (!result.ok) console.error('Failed to cancel the session:', result.error);
+    this.reset();
+  }
+
+  #fail(action: string, error: NormalizedError) {
+    console.error(`Failed to ${action}:`, error);
+    this.fatalError = importErrorMessage(error);
   }
 
   reset() {

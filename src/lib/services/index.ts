@@ -18,5 +18,5 @@ export { fetchDbStats, fetchRecentLogs } from './debug';
 export type { DatabaseTableStat } from './debug';
 export { exportDatabase } from './database-backup';
 export type { ExportDatabaseResponse } from './database-backup';
-export { getManufacturers, getSellers, getBuyers } from './entityLibrary';
+export { getManufacturers, getSellers } from './entityLibrary';
 export type { LibraryEntityRow } from './entityLibrary';

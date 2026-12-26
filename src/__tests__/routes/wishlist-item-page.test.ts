@@ -120,7 +120,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   });
 
   it('shows not-found state when wishlist is missing', async () => {
-    mockCommands.getWishlistById.mockResolvedValue({ status: 'error', error: 'not found' });
+    mockCommands.getWishlistById.mockResolvedValue(null);
     render(WishlistItemPage);
     await waitFor(() => expect(screen.getByText('wishlist_item_not_found')).toBeInTheDocument(), {
       timeout: 2000
@@ -128,10 +128,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   });
 
   it('shows not-found state when itemId is missing from wishlist items', async () => {
-    mockCommands.getWishlistById.mockResolvedValue({
-      status: 'ok',
-      data: { ...mockWishlistView, items: [] }
-    });
+    mockCommands.getWishlistById.mockResolvedValue({ ...mockWishlistView, items: [] });
     render(WishlistItemPage);
     await waitFor(() => expect(screen.getByText('wishlist_item_not_found')).toBeInTheDocument(), {
       timeout: 2000
@@ -147,8 +144,8 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   });
 
   it('renders the back button after a successful data load', async () => {
-    mockCommands.getWishlistById.mockResolvedValue({ status: 'ok', data: mockWishlistView });
-    mockCommands.getRailwayModelById.mockResolvedValue({ status: 'ok', data: null });
+    mockCommands.getWishlistById.mockResolvedValue(mockWishlistView);
+    mockCommands.getRailwayModelById.mockResolvedValue(null);
     mockCommands.getImage.mockResolvedValue(null);
     render(WishlistItemPage);
     await waitFor(
@@ -158,8 +155,8 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   });
 
   it('uses the wishlistId param from the $page store when loading', async () => {
-    mockCommands.getWishlistById.mockResolvedValue({ status: 'ok', data: mockWishlistView });
-    mockCommands.getRailwayModelById.mockResolvedValue({ status: 'ok', data: null });
+    mockCommands.getWishlistById.mockResolvedValue(mockWishlistView);
+    mockCommands.getRailwayModelById.mockResolvedValue(null);
     mockCommands.getImage.mockResolvedValue(null);
     render(WishlistItemPage);
     await waitFor(() => expect(mockCommands.getWishlistById).toHaveBeenCalledWith(WISHLIST_ID), {

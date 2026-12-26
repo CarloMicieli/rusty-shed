@@ -54,12 +54,12 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 // Mock bindings/commands
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayCompanies: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
-    getCouplerTypes: vi.fn(() => Promise.resolve({ status: 'ok', data: [] })),
-    uploadImageBytes: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
-    updateRailwayModelClassification: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
+    getRailwayCompanies: vi.fn(() => Promise.resolve([])),
+    getCouplerTypes: vi.fn(() => Promise.resolve([])),
+    uploadImageBytes: vi.fn(() => Promise.resolve(null)),
+    updateRailwayModelClassification: vi.fn(() => Promise.resolve(null)),
     deleteImage: vi.fn(() => Promise.resolve(null)),
-    updateRailwayModelDeliveryDate: vi.fn(() => Promise.resolve({ status: 'ok', data: null }))
+    updateRailwayModelDeliveryDate: vi.fn(() => Promise.resolve(null))
   }
 }));
 
