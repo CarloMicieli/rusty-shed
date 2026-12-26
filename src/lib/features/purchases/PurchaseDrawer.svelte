@@ -21,10 +21,7 @@
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
-  import {
-    getSceneryInventoryContext,
-    SceneryProductDrawer
-  } from '#lib/features/scenery-inventory/index.ts';
+  import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getSparePartsContext, SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
@@ -56,14 +53,7 @@
   type Creating = 'MANUFACTURER' | 'PRODUCT' | 'INVENTORY';
 
   const publications = getPublicationsContext();
-  const options = new PurchaseOptions(
-    {
-      publications,
-      scenery: getSceneryInventoryContext(),
-      spareParts: getSparePartsContext()
-    },
-    localeState.activeLocale
-  );
+  const options = new PurchaseOptions({ publications, spareParts: getSparePartsContext() });
   /** Buying it is what makes it owned */
   const newPublication = { status: 'NONE' } as const;
 

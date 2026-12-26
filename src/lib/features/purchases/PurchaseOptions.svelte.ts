@@ -1,5 +1,5 @@
 import { commands } from '#lib/bindings.ts';
-import type { Language, Manufacturer, Seller } from '#lib/bindings.ts';
+import type { Manufacturer, Seller } from '#lib/bindings.ts';
 import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
 import {
   decoderLabel,
@@ -7,8 +7,12 @@ import {
 } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
 import type { PublicationsState } from '#lib/features/publications/index.ts';
 import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
-import type { SceneryInventoryService } from '#lib/features/scenery-inventory/index.ts';
-import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
+import {
+  createSceneryInventory,
+  getSceneryInventories,
+  getSceneryProducts,
+  sceneryTitle
+} from '#lib/features/scenery-inventory/index.ts';
 import type { SparePartsService } from '#lib/features/spare-parts/index.ts';
 import { spareProductTitle } from '#lib/features/spare-parts/utils/spare-parts.ts';
 import {
@@ -25,7 +29,6 @@ type StockKind = 'TRACK' | 'SCENERY';
 
 interface Services {
   publications: PublicationsState;
-  scenery: SceneryInventoryService;
   spareParts: SparePartsService;
 }
 
@@ -34,7 +37,7 @@ const toOption = ({ id, name }: { id: string; name: string }): SelectOption => (
   label: name
 });
 
-/** The other calls of this class reject, so a failure of the tracks does the same */
+/** The other calls of this class reject, so a returned failure does the same */
 async function orThrow<T>(call: Promise<SafeResult<T>>): Promise<T> {
   const result = await call;
   if (!result.ok) throw new Error(getErrorMessage(result.error));
@@ -53,7 +56,6 @@ export class PurchaseOptions {
     SPARE_PART: []
   });
   readonly #services: Services;
-  readonly #lang: Language;
 
   /** A publication is bought only once */
   readonly #publications = $derived.by(() =>
@@ -65,9 +67,8 @@ export class PurchaseOptions {
       }))
   );
 
-  constructor(services: Services, lang: Language) {
+  constructor(services: Services) {
     this.#services = services;
-    this.#lang = lang;
   }
 
   async load(): Promise<void> {
@@ -124,26 +125,23 @@ export class PurchaseOptions {
   }
 
   async loadInventories(kind: StockKind): Promise<void> {
-    const inventories: { id: string; name: string }[] =
-      kind === 'TRACK'
-        ? await orThrow(getTrackInventories())
-        : await this.#services.scenery.fetchInventories();
+    const inventories: { id: string; name: string }[] = await (kind === 'TRACK'
+      ? orThrow(getTrackInventories())
+      : orThrow(getSceneryInventories()));
     this.#inventories = { ...this.#inventories, [kind]: inventories.map(toOption) };
   }
 
   /** Returns the id of the new inventory */
   async createInventory(kind: StockKind, name: string, description: string): Promise<string> {
     const args = { name, description: description || null };
-    const id =
-      kind === 'TRACK'
-        ? await orThrow(createTrackInventory(args))
-        : await this.#services.scenery.createInventory(args);
+    const id = await orThrow(
+      kind === 'TRACK' ? createTrackInventory(args) : createSceneryInventory(args)
+    );
     await this.loadInventories(kind);
     return id;
   }
 
   async #loadProducts(kind: 'TRACK' | 'SCENERY' | 'SPARE_PART'): Promise<SelectOption[]> {
-    const { scenery, spareParts } = this.#services;
     switch (kind) {
       case 'TRACK':
         return (await orThrow(getTrackProducts())).map((product) => ({
@@ -151,12 +149,12 @@ export class PurchaseOptions {
           label: trackTitle(product)
         }));
       case 'SCENERY':
-        return (await scenery.fetchProducts(this.#lang)).map((product) => ({
+        return (await orThrow(getSceneryProducts())).map((product) => ({
           value: product.id,
           label: sceneryTitle(product)
         }));
       case 'SPARE_PART':
-        return (await spareParts.fetchProducts()).map((product) => ({
+        return (await this.#services.spareParts.fetchProducts()).map((product) => ({
           value: product.id,
           label: spareProductTitle(product)
         }));

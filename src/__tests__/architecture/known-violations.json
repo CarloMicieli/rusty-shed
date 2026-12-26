@@ -97,7 +97,6 @@
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/dcc-management/utils/digital-vehicles.ts",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/publications/utils/publications.ts",
-    "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/scenery-inventory/utils/scenery-items.ts",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/spare-parts/utils/spare-parts.ts",
     "src/lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
@@ -126,19 +125,14 @@
     "prototypes -> collection"
   ],
   "componentsWithoutServices": [
-    "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts",
-    "src/lib/features/scenery-inventory/components/SceneryProductDrawer.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
-    "src/lib/features/scenery-inventory/components/SceneryPurchaseDrawer.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/entityLibrary.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/sellerAdapter.ts",
     "src/lib/features/spare-parts/components/SpareProductDrawer.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts",
     "src/lib/features/spare-parts/components/SparePurchaseDrawer.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts",
     "src/lib/features/train-formations/components/AssignModelDrawer.svelte -> src/lib/features/depot/services/DepotService.ts",
     "src/lib/features/train-formations/components/PrototypeForm.svelte -> src/lib/features/train-formations/services/formations.service.ts",
-    "src/routes/+layout.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/routes/+layout.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts",
-    "src/routes/accessories/scenery/+page.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/routes/spare-parts/+page.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts"
   ],
   "noLegacyModules": [

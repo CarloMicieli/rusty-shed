@@ -24,10 +24,6 @@
     setDashboardContext
   } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import { createDepotState, setDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
-  import {
-    SceneryInventoryService,
-    setSceneryInventoryContext
-  } from '#lib/features/scenery-inventory/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { SparePartsService, setSparePartsContext } from '#lib/features/spare-parts/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
@@ -69,7 +65,6 @@
   setWishlistContext(wishlistState);
   setDashboardContext(dashboardState);
   setDepotContext(depotState);
-  setSceneryInventoryContext(new SceneryInventoryService());
   setSparePartsContext(new SparePartsService());
   setPublicationsContext(publicationsState);
 
