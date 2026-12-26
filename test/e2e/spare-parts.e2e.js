@@ -22,6 +22,20 @@ async function expectStock(pieces) {
   await expect(row.$('./td[3]')).toHaveText(String(pieces));
 }
 
+describe('Log service without vehicles', () => {
+  before(async () => {
+    await startApp();
+  });
+
+  it('leads to the collection', async () => {
+    await goTo('/dashboard');
+    await press($('//main//button[normalize-space()="Log Maintenance"]'));
+    await press($('//*[@role="dialog"]//a[normalize-space()="Go to the collection"]'));
+    await browser.waitUntil(async () => new URL(await browser.getUrl()).pathname === '/collection');
+    await expect($('[role="dialog"]')).not.toBeExisting();
+  });
+});
+
 describe('Spare parts', () => {
   let manufacturer;
 
