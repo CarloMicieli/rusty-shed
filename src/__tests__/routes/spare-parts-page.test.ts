@@ -19,9 +19,12 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
-  getDashboardContext: () => ({ dueMaintenance: [] })
-}));
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('#lib/features/dashboard/DashboardState.svelte.ts')>();
+  const dashboard = new original.DashboardState();
+  return { ...original, getDashboardContext: () => dashboard };
+});
 import SparePartsPage from '../../routes/spare-parts/+page.svelte';
 import { makeHistory, makeSpareProduct, stockError } from '../lib/features/spare-parts/fixtures';
 

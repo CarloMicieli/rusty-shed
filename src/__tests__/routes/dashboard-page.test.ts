@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
   (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
 );
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -21,10 +22,7 @@ vi.mock('#lib/toaster.ts', () => ({
 
 const { mockDashboardState, mockWishlistState } = vi.hoisted(() => ({
   mockDashboardState: {
-    isLoading: false,
-    data: null as null | { totals: null; purchaseGroups: [] },
-    budgetData: null as null | object,
-    load: vi.fn().mockResolvedValue(undefined),
+    budget: null as null | object,
     loadBudget: vi.fn().mockResolvedValue(undefined),
     dueMaintenance: [] as unknown[],
     dueMaintenanceFailed: false,
@@ -44,8 +42,7 @@ const { mockDashboardState, mockWishlistState } = vi.hoisted(() => ({
 
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: vi.fn(() => mockDashboardState),
-  setDashboardContext: vi.fn(),
-  createDashboardState: vi.fn(() => mockDashboardState)
+  setDashboardContext: vi.fn()
 }));
 
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
@@ -60,15 +57,14 @@ vi.mock('#lib/components/PageHeader.svelte', () => ({
 }));
 // ── Test target ───────────────────────────────────────────────
 
+import { createCollectionState, setCollectionContext } from '#lib/features/collecting/index.ts';
 import { GlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
 import DashboardPageHarness from './DashboardPageHarness.svelte';
 
 describe('routes/dashboard/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockDashboardState.isLoading = false;
-    mockDashboardState.data = null;
-    mockDashboardState.budgetData = null;
+    mockDashboardState.budget = null;
     mockDashboardState.dueMaintenance = [];
     mockDashboardState.dueMaintenanceFailed = false;
   });
@@ -95,12 +91,12 @@ describe('routes/dashboard/+page.svelte', () => {
       })),
       yearlySpending: []
     });
-    mockDashboardState.budgetData = spending(0);
+    mockDashboardState.budget = spending(0);
     const { unmount } = render(DashboardPageHarness);
     expect(screen.queryByRole('link', { name: /budget_spent_year/ })).not.toBeInTheDocument();
     unmount();
 
-    mockDashboardState.budgetData = spending(1000);
+    mockDashboardState.budget = spending(1000);
     render(DashboardPageHarness);
     const chart = screen.getByRole('link', { name: /budget_spent_year/ });
     expect(chart).toHaveAttribute('href', '/finance');
@@ -110,7 +106,7 @@ describe('routes/dashboard/+page.svelte', () => {
   });
 
   it('charts the spending of the previous years', () => {
-    mockDashboardState.budgetData = {
+    mockDashboardState.budget = {
       currency: 'EUR',
       remainingAmount: null,
       totalAvailable: null,
@@ -123,20 +119,45 @@ describe('routes/dashboard/+page.svelte', () => {
     expect(screen.getByRole('region', { name: 'home_yearly_spending' })).toBeInTheDocument();
   });
 
-  it('shows a loading skeleton while isLoading is true', () => {
-    mockDashboardState.isLoading = true;
-    const { container } = render(DashboardPageHarness);
-    // Loading state renders skeleton divs
-    const skeletons = container.querySelectorAll('.skeleton, .animate-pulse, [class*="animate"]');
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
+  describe('with a collection that is loaded', () => {
+    const useCollection = () => {
+      const collection = createCollectionState();
+      setCollectionContext(collection);
+      return collection;
+    };
 
-  it('shows empty-acquisitions message when data has no purchase groups', async () => {
-    mockDashboardState.isLoading = false;
-    mockDashboardState.data = { totals: null, purchaseGroups: [] };
-    render(DashboardPageHarness);
-    await waitFor(() => {
-      expect(screen.getByText('dashboard_empty_acquisitions')).toBeInTheDocument();
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      return () => {
+        invoke.mockReset();
+        useCollection();
+      };
+    });
+
+    it('shows a skeleton first, and then that there are no models', async () => {
+      let answer = (_collection: unknown) => {};
+      invoke.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const loading = useCollection().forceRefresh();
+      const { container } = render(DashboardPageHarness);
+      expect(container.querySelector('.animate-pulse')).not.toBeNull();
+      expect(screen.queryByText('dashboard_empty_acquisitions')).not.toBeInTheDocument();
+
+      answer({ items: [], totalValue: null });
+      await loading;
+      expect(await screen.findByText('dashboard_empty_acquisitions')).toBeInTheDocument();
+      expect(container.querySelector('.animate-pulse')).toBeNull();
+    });
+
+    it('does not look empty when the collection could not be read, and tries again', async () => {
+      invoke.mockRejectedValueOnce({ DatabaseError: { message: 'locked', error_id: 'e-1' } });
+      await useCollection().forceRefresh();
+      render(DashboardPageHarness);
+      expect(screen.getByText('errors_dashboard_title')).toBeInTheDocument();
+      expect(screen.queryByText('dashboard_empty_acquisitions')).not.toBeInTheDocument();
+
+      invoke.mockResolvedValue({ items: [], totalValue: null });
+      await fireEvent.click(screen.getByRole('button', { name: 'errors_retry_page' }));
+      expect(await screen.findByText('dashboard_empty_acquisitions')).toBeInTheDocument();
     });
   });
 

@@ -7,7 +7,7 @@
   import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import SpareProductDetailsDrawer from '#lib/features/spare-parts/components/SpareProductDetailsDrawer.svelte';
   import SpareProductDrawer from '#lib/features/spare-parts/components/SpareProductDrawer.svelte';
   import SpareProductTable from '#lib/features/spare-parts/components/SpareProductTable.svelte';
@@ -25,7 +25,6 @@
     type NormalizedError,
     type SafeResult
   } from '#lib/shared/domain/index.ts';
-  import { financeState } from '#lib/state/finance.svelte.ts';
   import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
@@ -97,7 +96,7 @@
       failure: (err) => sparePartsErrorMessage(err, m.track_purchase_delete_failed()),
       run: async () => {
         const result = await spareParts.deletePurchase(product.id, id);
-        if (result.ok) void financeState.refresh();
+        if (result.ok) void dashboard.loadBudget();
         return result;
       }
     };
@@ -238,7 +237,7 @@
   bind:open={purchaseOpen}
   purchase={editedPurchase}
   productId={purchasedProductId}
-  onSaved={() => void financeState.refresh()}
+  onSaved={() => void dashboard.loadBudget()}
 />
 
 {#if confirmation}
