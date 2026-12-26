@@ -32,6 +32,18 @@ describe('Library', () => {
     await goTo('/settings');
   });
 
+  it('shows a wrong website at its field', async () => {
+    await press($('//main//button[@role="tab"][normalize-space()="Library"]'));
+    await pressUntil('//main//button[normalize-space()="Add New"]', () =>
+      $('#quick-add-name').isExisting()
+    );
+    await $('#quick-add-name').setValue('E2E Shop');
+    await $('#quick-add-website').setValue('not a url');
+    await press(buttonIn($(form), 'Save'));
+    await expect($('#quick-add-website + #quick-add-website-error')).toHaveText('Invalid URL');
+    await browser.refresh();
+  });
+
   for (const [tab, kind] of [
     ['Sellers', 'seller'],
     ['Manufacturers', 'manufacturer']

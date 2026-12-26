@@ -24,6 +24,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   quick_add_field_country: () => 'Country',
   quick_add_country_none: () => 'No country',
   quick_add_country_unknown: () => 'Unknown country.',
+  seller_form_validation_website_invalid: () => 'Invalid URL',
   quick_add_cancel: () => 'Cancel',
   quick_add_save: () => 'Save',
   settings_saving_button: () => 'Saving...'
@@ -137,6 +138,23 @@ describe('QuickAddEntityForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
+  });
+
+  it('shows at the website field that its address is wrong', async () => {
+    const user = userEvent.setup();
+    render(QuickAddEntityForm, {
+      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+    });
+
+    await user.type(screen.getByLabelText('Name'), 'Model Shop');
+    await user.type(screen.getByLabelText('Website'), 'not a url');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByLabelText('Website')).toBeInvalid();
+    expect(screen.getByLabelText('Website')).toHaveAccessibleDescription('Invalid URL');
+    expect(screen.getByLabelText('Name')).not.toBeInvalid();
+    expect(screen.getByLabelText('Country')).not.toBeInvalid();
+    expect(createSeller).not.toHaveBeenCalled();
   });
 
   it('calls onCancel when cancel is pressed', async () => {

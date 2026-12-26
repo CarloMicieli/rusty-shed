@@ -47,8 +47,8 @@
   let countryCode = $derived((initialValues.countryCode ?? '').trim().toUpperCase());
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
-  let fieldError = $state<string | null>(null);
   let nameError = $state<string | null>(null);
+  let websiteError = $state<string | null>(null);
   let countryError = $state<string | null>(null);
 
   const entityLabel = $derived.by(() => {
@@ -109,8 +109,8 @@
   }
 
   async function handleSave() {
-    fieldError = null;
     nameError = null;
+    websiteError = null;
     countryError = null;
     saveError = null;
 
@@ -122,12 +122,10 @@
 
     const validation = quickAddFormSchema.safeParse(payload);
     if (!validation.success) {
-      const issue = validation.error.issues[0];
-      if (issue?.path[0] === 'countryCode') {
-        countryError = issue.message;
-      } else {
-        fieldError = issue?.message ?? m.quick_add_name_required();
-      }
+      const { fieldErrors } = validation.error.flatten();
+      nameError = fieldErrors.name?.[0] ?? null;
+      websiteError = fieldErrors.websiteUrl?.[0] ?? null;
+      countryError = fieldErrors.countryCode?.[0] ?? null;
       return;
     }
 
@@ -197,7 +195,7 @@
       placeholder={m.quick_add_name_placeholder()}
       value={name}
       oninput={(event) => (name = (event.currentTarget as HTMLInputElement).value)}
-      aria-invalid={nameError || fieldError ? 'true' : undefined}
+      aria-invalid={nameError ? 'true' : undefined}
       aria-describedby={nameError ? 'quick-add-name-error' : undefined}
     />
     {#if nameError}
@@ -217,7 +215,14 @@
       placeholder={m.quick_add_website_placeholder()}
       value={websiteUrl}
       oninput={(event) => (websiteUrl = (event.currentTarget as HTMLInputElement).value)}
+      aria-invalid={websiteError ? 'true' : undefined}
+      aria-describedby={websiteError ? 'quick-add-website-error' : undefined}
     />
+    {#if websiteError}
+      <p id="quick-add-website-error" class="text-xs text-destructive" role="alert">
+        {websiteError}
+      </p>
+    {/if}
   </div>
 
   <div class="space-y-1">
@@ -244,10 +249,6 @@
     <p class="text-warning text-xs">
       {m.quick_add_duplicate_warning({ entity: entityLabel })}
     </p>
-  {/if}
-
-  {#if fieldError}
-    <p class="text-xs text-destructive">{fieldError}</p>
   {/if}
 
   {#if saveError}
