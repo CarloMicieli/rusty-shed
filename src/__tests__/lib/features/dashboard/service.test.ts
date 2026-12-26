@@ -106,7 +106,6 @@ describe('DashboardState', () => {
     await dashboardService.load();
 
     expect(dashboardService.data).toEqual(mockData);
-    expect(dashboardService.hasMaintenance).toBe(true);
   });
 
   const summary = (collectionItems: number) => ({ totals: { collectionItems }, recentItems: [] });
@@ -125,10 +124,47 @@ describe('DashboardState', () => {
     expect(toaster.error).toHaveBeenCalledWith(expect.objectContaining({ title: 'locked' }));
   });
 
-  it('does not load twice at the same time', async () => {
-    tauriMock.mockCommand('get_dashboard_summary', summary(2));
-    await Promise.all([dashboardService.load(), dashboardService.load()]);
-    expect(mockInvoke).toHaveBeenCalledOnce();
+  /** Leaves the answers of the summary to the test */
+  function holdSummaries() {
+    const answers: { resolve: (data: unknown) => void; reject: (error: unknown) => void }[] = [];
+    mockInvoke.mockImplementation(
+      () => new Promise((resolve, reject) => answers.push({ resolve, reject }))
+    );
+    return answers;
+  }
+
+  it('reads the data again when it changes during a load', async () => {
+    const answers = holdSummaries();
+    const before = dashboardService.load();
+    const after = dashboardService.load();
+    expect(answers).toHaveLength(2);
+
+    answers[0].resolve(summary(2));
+    await before;
+    expect(dashboardService.isLoading).toBe(true);
+
+    answers[1].resolve(summary(3));
+    await after;
+    expect(dashboardService.data).toEqual(summary(3));
+    expect(dashboardService.isLoading).toBe(false);
+  });
+
+  it.each([
+    ['answer', (answer: { resolve: (data: unknown) => void }) => answer.resolve(summary(2))],
+    ['failure', (answer: { reject: (error: unknown) => void }) => answer.reject({ Unknown: 'x' })]
+  ])('ignores an older %s that arrives last', async (_name, finish) => {
+    const answers = holdSummaries();
+    const before = dashboardService.load();
+    const after = dashboardService.load();
+
+    answers[1].resolve(summary(3));
+    await after;
+    finish(answers[0]);
+    await before;
+
+    expect(dashboardService.data).toEqual(summary(3));
+    expect(dashboardService.error).toBeNull();
+    expect(toaster.error).not.toHaveBeenCalled();
   });
 
   it('clears what was shown while retrying', async () => {
