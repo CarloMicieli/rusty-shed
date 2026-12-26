@@ -17,6 +17,7 @@
     spareProductSchema,
     toSpareProductArgs
   } from '$lib/schemas/spare-parts-forms';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { getSparePartsContext } from '../services/SparePartsService.svelte';
   import { isConflict, sparePartsErrorMessage, sparePartTypeOptions } from '../utils/spare-parts';
 
@@ -38,6 +39,7 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(spareProductForm(null), validators),
@@ -76,7 +78,11 @@
     error = null;
     try {
       const { valid, data } = await validateForm({ update: true });
-      const args = valid ? toSpareProductArgs(data) : null;
+      if (!valid) {
+        void focusFirstError(formElement);
+        return;
+      }
+      const args = toSpareProductArgs(data);
       if (!args) return;
       const id = await service.saveProduct(product?.id ?? null, args);
       open = false;
@@ -113,7 +119,7 @@
   {#if isLoading}
     <PurchaseLoadingState />
   {:else if !loadFailed}
-    <form class="space-y-5" novalidate onsubmit={handleSubmit}>
+    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <FormInput
@@ -173,12 +179,16 @@
         </label>
         <textarea
           id="spare-product-description"
-          class="flex min-h-20 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          class="flex min-h-20 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:border-destructive"
           bind:value={$form.description}
           disabled={isSaving}
+          aria-invalid={$errors.description ? 'true' : undefined}
+          aria-describedby={$errors.description ? 'spare-product-description-error' : undefined}
         ></textarea>
         {#if $errors.description}
-          <p class="text-xs text-destructive">{$errors.description[0]}</p>
+          <p id="spare-product-description-error" class="text-xs text-destructive">
+            {$errors.description[0]}
+          </p>
         {/if}
       </div>
     </form>

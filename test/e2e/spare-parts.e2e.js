@@ -47,6 +47,10 @@ describe('Spare parts', () => {
     await goTo('/spare-parts');
     await press($('//main//button[normalize-space()="New product"]'));
     const product = dialog('New product');
+    await press(buttonIn(product, 'Save'));
+    await browser.waitUntil(() => $('#spare-product-name').isFocused(), {
+      timeoutMsg: 'The focus did not go to the first wrong field'
+    });
     await $('#spare-product-name').setValue('Close couplers');
     await pick('spare-product-manufacturer', manufacturer);
     await $('#spare-product-package-size').setValue('50');

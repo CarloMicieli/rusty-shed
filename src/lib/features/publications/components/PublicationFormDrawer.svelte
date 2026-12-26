@@ -24,6 +24,7 @@
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { toaster } from '$lib/toaster';
   import { localeState } from '$lib/stores/locale.svelte';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
   import type { CoverFile } from '../PublicationsState.svelte';
@@ -49,6 +50,7 @@
 
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   /** Whether the name of the magazine is typed instead of chosen */
   let isNewSeries = $state(false);
   let cover = $state.raw<CoverFile | null>(null);
@@ -105,7 +107,10 @@
     error = null;
     try {
       const result = await validateForm({ update: true });
-      if (!result.valid) return;
+      if (!result.valid) {
+        void focusFirstError(formElement);
+        return;
+      }
       const args = toPublicationArgs(result.data);
       let id = publication?.id;
       if (id) await publications.update(id, args);
@@ -143,7 +148,7 @@
     />
   {/snippet}
 
-  <form class="space-y-6" novalidate onsubmit={handleSubmit}>
+  <form bind:this={formElement} class="space-y-6" novalidate onsubmit={handleSubmit}>
     <!-- Lets Enter submit the form, as the footer is outside of it -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
 

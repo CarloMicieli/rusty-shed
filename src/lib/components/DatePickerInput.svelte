@@ -16,6 +16,8 @@
     align?: 'start' | 'center' | 'end';
     id?: string;
     class?: string;
+    'aria-invalid'?: 'true';
+    'aria-describedby'?: string;
   }
 
   let {
@@ -27,7 +29,9 @@
     disabled = false,
     align = 'end',
     id,
-    class: className = ''
+    class: className = '',
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedby
   }: Props = $props();
 
   function isoToCalendarDate(iso: string): CalendarDate {
@@ -60,7 +64,9 @@
   <Popover.Trigger
     {disabled}
     {id}
-    class="flex h-9 w-full min-w-0 cursor-pointer items-center justify-between rounded-sm border border-border bg-background px-3 text-sm transition-all duration-150 ease-out outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 {className}"
+    aria-invalid={ariaInvalid}
+    aria-describedby={ariaDescribedby}
+    class="flex h-9 w-full min-w-0 cursor-pointer items-center justify-between rounded-sm border border-border bg-background px-3 text-sm transition-all duration-150 ease-out outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive {className}"
   >
     {#if value}
       <span class="min-w-0 truncate pr-2 text-left font-mono text-sm text-foreground">

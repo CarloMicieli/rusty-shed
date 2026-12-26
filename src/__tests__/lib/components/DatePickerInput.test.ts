@@ -45,6 +45,12 @@ describe('DatePickerInput', () => {
     expect(container).toBeInTheDocument();
   });
 
+  it('can be marked as wrong', () => {
+    render(DatePickerInput, { props: { 'aria-invalid': 'true', 'aria-describedby': 'message' } });
+    expect(screen.getByRole('button')).toBeInvalid();
+    expect(screen.getByRole('button')).toHaveAttribute('aria-describedby', 'message');
+  });
+
   it('renders with default placeholder prop value', () => {
     render(DatePickerInput, {
       props: {}

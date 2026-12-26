@@ -20,6 +20,7 @@
   } from '$lib/schemas/scenery-forms';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { localeState } from '$lib/stores/locale.svelte';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';
@@ -42,6 +43,7 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   let language = $state<Language>(localeState.activeLocale);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
@@ -102,6 +104,7 @@
         // Texts in the other languages are out of sight
         const failing = SCENERY_LANGUAGES.filter((lang) => textErrors[lang]);
         if (failing.length > 0 && !failing.includes(language)) language = failing[0];
+        void focusFirstError(formElement);
         return;
       }
       const id = await service.saveProduct(productId, toSceneryProductArgs(result.data));
@@ -137,7 +140,7 @@
   {#if isLoading}
     <PurchaseLoadingState />
   {:else if !loadFailed}
-    <form class="space-y-6" novalidate onsubmit={handleSubmit}>
+    <form bind:this={formElement} class="space-y-6" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <div class="grid gap-4 sm:grid-cols-2">
