@@ -26,23 +26,8 @@
     onRestore?.(backup.id);
   }
 
-  function formatDate(isoString: string): string {
-    try {
-      const date = new Date(isoString);
-      return new Intl.DateTimeFormat(regionalManager.locale, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      }).format(date);
-    } catch {
-      return isoString;
-    }
-  }
-
   function formatRecordCount(value: number): string {
-    const count = value.toLocaleString(regionalManager.locale);
+    const count = regionalManager.formatNumber(value);
     return value === 1
       ? m.cloud_backup_record_count_single({ count })
       : m.cloud_backup_record_count_multiple({ count });
@@ -73,7 +58,7 @@
         <li class="flex items-center justify-between gap-4 py-3">
           <div class="min-w-0">
             <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
-              {formatDate(backup.createdAt)}
+              {regionalManager.formatDateTime(backup.createdAt)}
               {#if backup.isInitial}
                 <Badge variant="secondary">{m.cloud_backup_initial_badge()}</Badge>
               {/if}

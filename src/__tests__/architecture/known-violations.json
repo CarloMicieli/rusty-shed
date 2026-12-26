@@ -49,8 +49,6 @@
     "src/lib/features/wishlists/components/WishlistTableRow.svelte -> commands",
     "src/lib/state/finance.svelte.ts -> @tauri-apps/api/event",
     "src/lib/state/finance.svelte.ts -> commands",
-    "src/lib/state/regional.svelte.ts -> commands",
-    "src/lib/state/theme.svelte.ts -> commands",
     "src/lib/utils/model-image.ts -> @tauri-apps/plugin-fs",
     "src/lib/utils/model-image.ts -> commands",
     "src/routes/+layout.svelte -> @tauri-apps/api/event",
@@ -134,7 +132,6 @@
     "prototypes -> collection"
   ],
   "componentsWithoutServices": [
-    "src/lib/features/onboarding/WelcomeWizard.svelte -> src/lib/services/settings.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/track-inventory/services/TrackInventoryService.svelte.ts",
@@ -153,7 +150,6 @@
     "src/routes/+layout.svelte -> src/lib/features/track-inventory/services/TrackInventoryService.svelte.ts",
     "src/routes/accessories/scenery/+page.svelte -> src/lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts",
     "src/routes/accessories/tracks/+page.svelte -> src/lib/features/track-inventory/services/TrackInventoryService.svelte.ts",
-    "src/routes/settings/+page.svelte -> src/lib/services/settings.ts",
     "src/routes/spare-parts/+page.svelte -> src/lib/features/spare-parts/services/SparePartsService.svelte.ts"
   ],
   "noLegacyModules": [
@@ -179,9 +175,6 @@
     "src/lib/services/index.ts -> src/lib/services/errors.ts",
     "src/lib/services/index.ts -> src/lib/services/tauri.ts",
     "src/lib/services/purchase-errors.ts -> src/lib/services/tauri.ts",
-    "src/lib/services/settings.ts -> src/lib/services/errors.ts",
-    "src/lib/services/settings.ts -> src/lib/services/tauri.ts",
-    "src/lib/state/settings.svelte.ts -> safeInvoke",
     "src/routes/+layout.svelte -> safeInvoke",
     "src/routes/settings/+page.svelte -> src/lib/services/errors.ts"
   ]

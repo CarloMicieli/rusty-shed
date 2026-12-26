@@ -1,7 +1,7 @@
 /**
  * Formations service — typed wrappers around the tauri-specta bindings.
  *
- * Uses a `safeCmd` helper to convert tauri-specta command responses
+ * Uses the `safeCmd` helper to convert tauri-specta command responses
  * to the application `SafeResult<T>` (`{ ok: true, data } | { ok: false, error }`).
  */
 
@@ -24,15 +24,8 @@ import type {
   CreateFormationCategoryArgs
 } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { normalizeError, type SafeResult } from '#lib/services/index.ts';
-
-async function safeCmd<T>(fn: () => Promise<T>): Promise<SafeResult<T>> {
-  try {
-    return { ok: true, data: await fn() };
-  } catch (error) {
-    return { ok: false, error: normalizeError(error) };
-  }
-}
+import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { safeCmd } from '#lib/shared/services/safe-cmd.ts';
 
 // ── Train Formation commands ──────────────────────────────────────────────────
 

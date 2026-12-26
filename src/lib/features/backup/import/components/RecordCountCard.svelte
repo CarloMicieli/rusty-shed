@@ -12,7 +12,6 @@
 
   const { title, counts, hint, highlighted = false }: Props = $props();
 
-  const numberFormat = $derived(new Intl.NumberFormat(regionalManager.locale));
   const lines = $derived(recordCountLines(counts));
 </script>
 
@@ -24,7 +23,7 @@
 >
   <h3 class="text-sm font-medium text-muted-foreground">{title}</h3>
   <p class="text-3xl font-semibold text-foreground tabular-nums">
-    {numberFormat.format(totalRecords(counts))}
+    {regionalManager.formatNumber(totalRecords(counts))}
   </p>
   {#if hint}<p class="text-sm text-muted-foreground">{hint}</p>{/if}
   {#if lines.length > 0}
@@ -32,7 +31,7 @@
       {#each lines as line (line.key)}
         <div class="flex justify-between gap-4">
           <dt class="text-muted-foreground">{line.label}</dt>
-          <dd class="tabular-nums">{numberFormat.format(line.count)}</dd>
+          <dd class="tabular-nums">{regionalManager.formatNumber(line.count)}</dd>
         </div>
       {/each}
     </dl>

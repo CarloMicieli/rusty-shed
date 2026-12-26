@@ -1,6 +1,6 @@
 <script lang="ts">
   import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
-  import { currencySchema } from '#lib/schemas/common.ts';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount, untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
@@ -34,7 +34,7 @@
 
   // ── Form state ───────────────────────────────────────────────────────────────
   let priceAmount = $state<number | null>(untrack(() => initialPriceAmount));
-  let priceCurrency = $state<Currency>('EUR');
+  let priceCurrency = $state<Currency>(preferredCurrency());
   let purchaseDate = $state(todayIsoDate());
   let selectedSellerId = $state('');
   let selectedPurchaseCondition = $state('');
@@ -54,10 +54,7 @@
   onMount(async () => {
     loadingSellers = true;
     try {
-      const [sellersResult, settingsResult]: [unknown, unknown] = await Promise.all([
-        commands.getSellers(),
-        commands.getSettings()
-      ]);
+      const sellersResult: unknown = await commands.getSellers();
       if (Array.isArray(sellersResult)) {
         sellers = sellersResult;
       } else if (
@@ -72,15 +69,6 @@
       } else {
         sellers = [];
       }
-      const settings =
-        settingsResult &&
-        typeof settingsResult === 'object' &&
-        'status' in settingsResult &&
-        settingsResult.status === 'ok' &&
-        'data' in settingsResult
-          ? (settingsResult.data as { currency?: string })
-          : (settingsResult as { currency?: string });
-      priceCurrency = currencySchema.catch('EUR').parse(settings.currency);
     } catch (e) {
       console.warn('Failed to load purchase dialog data', e);
     } finally {

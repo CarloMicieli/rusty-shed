@@ -10,7 +10,6 @@
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { commands } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import CollectionItemConditions from './CollectionItemConditions.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
@@ -45,13 +44,6 @@
 
   let sellers = $state<SellerView[]>([]);
   let sellersFailed = $state(false);
-
-  function formatPrice(amount: number, currency: string): string {
-    return new Intl.NumberFormat(getLocale(), {
-      style: 'currency',
-      currency
-    }).format(Number(amount) / 100);
-  }
 
   const purchasedInfo = $derived(
     item.purchaseInfo?.kind === 'purchased' ? item.purchaseInfo.data : null
@@ -251,16 +243,25 @@
       {/if}
       {@render row(
         m.collection_item_preorder_total(),
-        formatPrice(preorderedInfo.totalPrice.amount, preorderedInfo.totalPrice.currency)
+        regionalManager.formatCurrencyWith(
+          preorderedInfo.totalPrice.amount,
+          preorderedInfo.totalPrice.currency
+        )
       )}
       {@render row(
         m.collection_item_preorder_deposit(),
-        formatPrice(preorderedInfo.deposit.amount, preorderedInfo.deposit.currency)
+        regionalManager.formatCurrencyWith(
+          preorderedInfo.deposit.amount,
+          preorderedInfo.deposit.currency
+        )
       )}
       {#if preorderRemainingBalance !== null && preorderRemainingBalance > 0}
         {@render row(
           m.collection_item_preorder_remaining_balance(),
-          formatPrice(preorderRemainingBalance, preorderedInfo.totalPrice.currency),
+          regionalManager.formatCurrencyWith(
+            preorderRemainingBalance,
+            preorderedInfo.totalPrice.currency
+          ),
           true
         )}
       {/if}
@@ -313,7 +314,10 @@
           <div class="-mx-1 flex min-h-8 items-center rounded px-1">
             {#if acquisitionPrice}
               <span class="text-base font-semibold text-foreground">
-                {formatPrice(acquisitionPrice.amount, acquisitionPrice.currency)}
+                {regionalManager.formatCurrencyWith(
+                  acquisitionPrice.amount,
+                  acquisitionPrice.currency
+                )}
               </span>
             {:else}
               <span class="text-xs text-muted-foreground italic">—</span>
@@ -327,7 +331,10 @@
           >
             {#if acquisitionPrice}
               <span class="text-base font-semibold text-foreground">
-                {formatPrice(acquisitionPrice.amount, acquisitionPrice.currency)}
+                {regionalManager.formatCurrencyWith(
+                  acquisitionPrice.amount,
+                  acquisitionPrice.currency
+                )}
               </span>
             {:else}
               <span class="text-xs text-muted-foreground italic">—</span>
@@ -368,7 +375,9 @@
       {const { value, rate, rateDate } = $derived(item.conversion)}
       <p class="pb-3 text-xs text-muted-foreground">
         <span class="font-semibold text-foreground">
-          {m.collection_item_conversion({ value: formatPrice(value.amount, value.currency) })}
+          {m.collection_item_conversion({
+            value: regionalManager.formatCurrencyWith(value.amount, value.currency)
+          })}
         </span>
         {m.collection_item_conversion_rate({
           from: acquisitionPrice.currency,
@@ -395,7 +404,10 @@
       {@render row(
         m.collection_item_sale_price(),
         soldInfo?.salePrice
-          ? formatPrice(soldInfo.salePrice.amount, soldInfo.salePrice.currency)
+          ? regionalManager.formatCurrencyWith(
+              soldInfo.salePrice.amount,
+              soldInfo.salePrice.currency
+            )
           : '—'
       )}
       {#if soldInfo?.salePrice && purchaseValue?.currency === soldInfo.salePrice.currency}
@@ -404,7 +416,7 @@
         )}
         {@render row(
           m.collection_item_profit_loss_title(),
-          `${profitLoss > 0 ? '+' : ''}${formatPrice(profitLoss, soldInfo.salePrice.currency)}`,
+          `${profitLoss > 0 ? '+' : ''}${regionalManager.formatCurrencyWith(profitLoss, soldInfo.salePrice.currency)}`,
           true
         )}
       {/if}

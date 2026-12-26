@@ -1,53 +1,28 @@
-import type { Currency, Language } from '#lib/bindings.ts';
-import type { ThemeValue } from '#lib/types/theme.ts';
-export type { ThemeValue };
-import type { SafeResult } from './errors';
-import { safeInvoke } from './tauri';
+import {
+  commands,
+  type UpdateSettingsInput_Deserialize,
+  type UserSettings_Serialize
+} from '#lib/bindings.ts';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { safeCmd } from '#lib/shared/services/safe-cmd.ts';
 
-export type { Currency };
-export type MeasureUnit = 'Metric' | 'Imperial';
-export type PowerMethod = 'AC' | 'DC' | 'TRIX_EXPRESS';
-export type Scale = 'H0' | 'H0m' | 'H0e' | 'N' | 'TT' | 'Z' | 'G' | '1' | '0' | '00';
-
-export interface SettingsDto {
-  currency: Currency;
-  language: Language;
-  theme: ThemeValue;
-  measureUnit: MeasureUnit;
-  favouriteScale: Scale;
-  powerMethod: PowerMethod;
-  has_completed_onboarding: boolean;
-  catalogueBaseUrl: string;
+export function getSettings(): Promise<SafeResult<UserSettings_Serialize>> {
+  return safeCmd(() => commands.getSettings());
 }
 
-export type UpdateSettingsPayload = Partial<SettingsDto> & {
-  hasCompletedOnboarding?: boolean;
-};
-
-export async function fetchSettings(): Promise<SafeResult<SettingsDto>> {
-  return safeInvoke<SettingsDto>('get_settings');
+/** Reads the settings, creating them on the first run */
+export function initializeSettings(): Promise<SafeResult<UserSettings_Serialize>> {
+  return safeCmd(() => commands.initializeSettings());
 }
 
-export async function saveSettings(
-  payload: UpdateSettingsPayload
-): Promise<SafeResult<SettingsDto>> {
-  return safeInvoke<SettingsDto>('update_settings', { input: payload });
+/** Saves the settings that are given, and returns all of them */
+export function updateSettings(
+  input: UpdateSettingsInput_Deserialize
+): Promise<SafeResult<UserSettings_Serialize>> {
+  return safeCmd(() => commands.updateSettings(input));
 }
 
-export interface OnboardingSettingsPayload {
-  language: Language;
-  theme: ThemeValue;
-  measureUnit: MeasureUnit;
-  favouriteScale: Scale;
-  powerMethod: PowerMethod;
-}
-
-export async function saveOnboardingSettings(
-  payload: OnboardingSettingsPayload
-): Promise<SafeResult<SettingsDto>> {
-  return saveSettings(payload);
-}
-
-export async function markOnboardingCompleted(): Promise<SafeResult<SettingsDto>> {
-  return saveSettings({ hasCompletedOnboarding: true });
+/** The locale of the operating system, such as `it-IT`, when it is known */
+export function getSystemLocale(): Promise<SafeResult<string | null>> {
+  return safeCmd(() => commands.getLocale());
 }

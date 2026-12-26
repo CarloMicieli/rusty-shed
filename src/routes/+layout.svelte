@@ -238,7 +238,7 @@
         await regionalManager.init();
 
         // 1. Initialize theme from settings.
-        await themeState.initializeFromSettings();
+        themeState.apply(settingsState.settings.theme);
 
         if (needsOnboarding) {
           loading = false;

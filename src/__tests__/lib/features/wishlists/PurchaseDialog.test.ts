@@ -45,13 +45,11 @@ vi.mock('#lib/paraglide/messages.js', () => ({
 
 // ── Bindings (commands) ──────────────────────────────────────────────────────
 const mockGetSellers = vi.fn();
-const mockGetSettings = vi.fn();
 const mockPurchaseWishlistItem = vi.fn();
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getSellers: () => mockGetSellers(),
-    getSettings: () => mockGetSettings(),
     purchaseWishlistItem: (args: unknown) => mockPurchaseWishlistItem(args)
   }
 }));
@@ -60,6 +58,8 @@ const mockForceRefresh = vi.hoisted(() => vi.fn());
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: mockForceRefresh }
 }));
+
+import { settingsState } from '#lib/state/settings.svelte.ts';
 
 const baseProps = {
   open: true,
@@ -74,7 +74,7 @@ describe('PurchaseDialog.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetSellers.mockResolvedValue({ status: 'ok', data: [] });
-    mockGetSettings.mockResolvedValue({ status: 'ok', data: { currency: 'EUR' } });
+    settingsState.settings.currency = 'EUR';
   });
 
   it('renders dialog when open=true', async () => {
@@ -82,6 +82,12 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
+  });
+
+  it('starts with the currency of the settings', async () => {
+    settingsState.settings.currency = 'USD';
+    render(PurchaseDialog, { props: baseProps });
+    expect(await screen.findByLabelText('Currency')).toHaveTextContent('USD');
   });
 
   it('explains that the exchange rate is missing', async () => {

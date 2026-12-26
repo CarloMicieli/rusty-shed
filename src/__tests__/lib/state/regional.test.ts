@@ -19,6 +19,19 @@ describe('resolveLocale', () => {
   });
 });
 
+describe('regionalManager numbers and moments', () => {
+  it('formats a number and a moment as the language does', () => {
+    settingsState.settings.language = 'it';
+    expect(regionalManager.formatNumber(12345.5)).toBe('12.345,5');
+    // Without a zone the time is the one here
+    expect(regionalManager.formatDateTime('2025-12-26T10:30:00')).toBe('26 dic 2025, 10:30');
+  });
+
+  it('shows a wrong moment as it is', () => {
+    expect(regionalManager.formatDateTime('soon')).toBe('soon');
+  });
+});
+
 describe('regionalManager dates', () => {
   beforeEach(() => {
     settingsState.settings.language = 'en';

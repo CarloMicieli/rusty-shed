@@ -11,9 +11,6 @@ const mockController = vi.hoisted(() => ({
 vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
   getCloudBackupController: () => mockController
 }));
-vi.mock('#lib/state/regional.svelte.ts', () => ({
-  regionalManager: { locale: 'en-US' }
-}));
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   const mocked = Object.fromEntries(
