@@ -5,8 +5,8 @@ import {
   toOwnership,
   toPublicationArgs,
   type PublicationForm
-} from '#lib/schemas/publication-forms.ts';
-import { makeBook, makeIssue } from '../features/publications/fixtures';
+} from '#lib/features/publications/schemas/publication-forms.ts';
+import { makeBook, makeIssue } from './fixtures';
 
 const book = publicationForm(makeBook('Steam').publication);
 const issue = publicationForm(

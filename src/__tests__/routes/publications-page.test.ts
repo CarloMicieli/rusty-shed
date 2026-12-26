@@ -50,6 +50,7 @@ vi.mock('cropperjs', () => {
 });
 
 import { PublicationsState } from '#lib/features/publications/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { makeBook, makeIssue, owned, wanted } from '../lib/features/publications/fixtures';
 import Harness from './PublicationsPageHarness.svelte';
 
@@ -295,6 +296,23 @@ describe('routes/publications/+page.svelte', () => {
       );
     });
 
+    it('is not lost when saving it fails, nor when the sellers are missing', async () => {
+      commands.getSellers.mockRejectedValue(new Error('Database unavailable'));
+      commands.setPublicationPurchase.mockRejectedValueOnce(new Error('Disk full'));
+      commands.getPublications.mockResolvedValue([{ ...views[0], purchase }]);
+      await renderPage();
+      const details = await openDetails('Steam');
+      await fireEvent.click(details.getByRole('button', { name: m.publications_purchase_edit() }));
+      const dialog = within(
+        await screen.findByRole('dialog', { name: m.publications_purchase_edit() })
+      );
+      expect(await dialog.findByRole('alert')).toHaveTextContent(m.scenery_error_load_form());
+      await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(dialog.getByRole('alert')).toHaveTextContent(m.scenery_error_save_purchase())
+      );
+    });
+
     it('is shown, and removed after a confirmation', async () => {
       commands.getPublications.mockResolvedValue([{ ...views[0], purchase }]);
       await renderPage();
@@ -368,6 +386,36 @@ describe('routes/publications/+page.svelte', () => {
         ownership: { status: 'OWNED', acquiredAt: null, notes: 'From the fair' }
       })
     );
+  });
+
+  it('keeps the status dialog open when saving fails', async () => {
+    commands.setPublicationOwnership.mockRejectedValueOnce(new Error('Disk full'));
+    await renderPage();
+    const details = await openDetails('iTreni no. 100');
+    await fireEvent.click(details.getByRole('button', { name: 'Mark as owned' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Mark as owned' }));
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(m.publications_error_status());
+
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Mark as owned' })).not.toBeInTheDocument()
+    );
+  });
+
+  it('tells when a publication could not be deleted', async () => {
+    commands.deletePublication.mockRejectedValueOnce(new Error('Disk full'));
+    await renderPage();
+    const details = await openDetails('Steam');
+    await fireEvent.click(details.getByRole('button', { name: 'Delete publication' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    await fireEvent.click(question.getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledExactlyOnceWith({
+        title: m.publications_error_delete()
+      })
+    );
+    expect(titles()).toContain('Steam');
   });
 
   it('adds to the want list and takes off it without asking', async () => {

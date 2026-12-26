@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { Ownership, Publication, PublicationArgs, PublicationPeriod } from '#lib/bindings.ts';
-import { toIsbn13 } from '#lib/features/publications/utils/isbn.ts';
+import { toIsbn13 } from '../utils/isbn';
 import * as m from '#lib/paraglide/messages.js';
-import { purchaseDateSchema } from './common';
+import { purchaseDateSchema } from '#lib/schemas/common.ts';
 
 const MAX_PAGES = 2_147_483_647;
 

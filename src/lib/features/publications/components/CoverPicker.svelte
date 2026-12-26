@@ -1,7 +1,7 @@
 <script lang="ts">
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import type { CoverFile } from '../PublicationsState.svelte';
+  import type { CoverFile } from '../services/PublicationsService';
 
   interface Props {
     /** Stored by whoever saves the publication, which has no id before that */

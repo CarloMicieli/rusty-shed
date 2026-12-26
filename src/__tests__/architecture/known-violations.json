@@ -18,8 +18,6 @@
     "src/lib/features/backup/import/components/ImportDropZone.svelte -> @tauri-apps/plugin-dialog",
     "src/lib/features/cloud-backup/controllers/cloudBackup.svelte.ts -> @tauri-apps/api/event",
     "src/lib/features/cloud-backup/controllers/cloudBackup.svelte.ts -> commands",
-    "src/lib/features/publications/PublicationsState.svelte.ts -> commands",
-    "src/lib/features/publications/components/PurchaseDialog.svelte -> commands",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> commands",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> commands",
     "src/lib/features/quick-add/QuickAddEntityForm.svelte -> commands",
@@ -46,8 +44,7 @@
     "src/lib/components/model-details/components/SharedClassDrawer.svelte -> src/lib/features/prototypes/index.ts",
     "src/lib/components/model-details/components/unit-fields.ts -> src/lib/features/rolling-stock-edit/specs-sections.ts",
     "src/lib/schemas/collection-form.ts -> src/lib/features/collecting/types/AddModelFormTypes.ts",
-    "src/lib/schemas/maintenance-form.ts -> src/lib/features/spare-parts/utils/spare-parts.ts",
-    "src/lib/schemas/publication-forms.ts -> src/lib/features/publications/utils/isbn.ts"
+    "src/lib/schemas/maintenance-form.ts -> src/lib/features/spare-parts/utils/spare-parts.ts"
   ],
   "featuresThroughIndex": [
     "src/lib/components/BottomNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
@@ -57,7 +54,6 @@
     "src/lib/features/onboarding/steps/ImportStep.svelte -> src/lib/features/backup/import/import.controller.svelte.ts",
     "src/lib/features/onboarding/steps/ImportStep.svelte -> src/lib/features/backup/import/index.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
-    "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/publications/utils/publications.ts",
     "src/lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/features/quick-add/types.ts",

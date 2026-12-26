@@ -2,8 +2,7 @@ import { commands } from '#lib/bindings.ts';
 import type { Manufacturer, Seller } from '#lib/bindings.ts';
 import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
 import { decoderLabel, interfaceLabel } from '#lib/features/dcc-management/index.ts';
-import type { PublicationsState } from '#lib/features/publications/index.ts';
-import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
+import { publicationTitle, type PublicationsState } from '#lib/features/publications/index.ts';
 import {
   createSceneryInventory,
   getSceneryInventories,
@@ -75,7 +74,7 @@ export class PurchaseOptions {
       this.#state.load()
     ]);
     // The state keeps its failure instead of throwing it
-    if (this.#state.error) throw new Error(this.#state.error);
+    if (this.#state.error) throw new Error(getErrorMessage(this.#state.error));
     this.manufacturers = manufacturers;
     this.sellers = sellers;
     const nameOf = (id: string) => manufacturers.find((other) => other.id === id)?.name ?? id;
