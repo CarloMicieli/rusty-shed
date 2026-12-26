@@ -12,7 +12,7 @@
   import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
   import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
   import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isMobilePlatform } from '#lib/platform.ts';

@@ -26,7 +26,7 @@
     type SafeResult
   } from '#lib/shared/domain/index.ts';
   import { financeState } from '#lib/state/finance.svelte.ts';
-  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 

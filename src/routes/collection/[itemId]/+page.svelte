@@ -16,7 +16,7 @@
   import DeleteModelButton from '#lib/features/collection/components/DeleteModelButton.svelte';
   import ServiceHistory from '#lib/features/collection/components/ServiceHistory.svelte';
   import ServiceDueNotice from '#lib/features/collection/components/ServiceDueNotice.svelte';
-  import { isOwnedItem } from '#lib/features/collection/utils/cardDataMapper.ts';
+  import { isOwnedItem } from '#lib/utils/collection-item.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import { modelTitle } from '#lib/components/model-details/components/rolling-stock-summary.ts';
   import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';

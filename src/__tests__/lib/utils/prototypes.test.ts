@@ -5,9 +5,9 @@ import {
   groupByCompany,
   hasServiceLevel,
   prototypeName
-} from '#lib/features/prototypes/utils/prototypes.ts';
+} from '#lib/utils/prototypes.ts';
 import { isConflict } from '#lib/shared/services/index.ts';
-import { coach, e646, e656, makeLivery } from './fixtures';
+import { coach, e646, e656, makeLivery } from '../features/prototypes/fixtures';
 
 const all = [e646, coach, e656];
 const ids = (items: { id: string }[]) => items.map(({ id }) => id);

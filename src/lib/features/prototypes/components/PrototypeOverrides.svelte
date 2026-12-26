@@ -6,9 +6,9 @@
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
-  } from '../utils/vehicle-options';
+  } from '#lib/utils/vehicle-options.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { hasServiceLevel } from '../utils/prototypes';
+  import { hasServiceLevel } from '#lib/utils/prototypes.ts';
 
   interface Props {
     id: string;

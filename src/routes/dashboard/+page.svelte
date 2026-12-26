@@ -26,7 +26,7 @@
     ownedItems
   } from '#lib/features/dashboard/home-items.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
 

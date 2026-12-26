@@ -9,7 +9,7 @@
   import { Button, Skeleton } from '#lib/components/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/index.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import MaintenanceDetailState, {
     setMaintenanceDetailState

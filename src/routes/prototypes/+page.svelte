@@ -5,10 +5,7 @@
   import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import {
-    getCategoryOptions,
-    getSubcategoryOptions
-  } from '#lib/features/prototypes/utils/vehicle-options.ts';
+  import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
@@ -20,7 +17,7 @@
     filterPrototypes,
     groupByCompany,
     prototypeName
-  } from '#lib/features/prototypes/utils/prototypes.ts';
+  } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 

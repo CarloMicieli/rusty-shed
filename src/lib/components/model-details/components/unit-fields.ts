@@ -1,5 +1,5 @@
 import type { LiveryView, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
-import { filterLiveries, hasServiceLevel } from '#lib/features/prototypes/utils/prototypes.ts';
+import { filterLiveries, hasServiceLevel } from '#lib/utils/prototypes.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
 import * as m from '#lib/paraglide/messages.js';
@@ -11,7 +11,7 @@ import {
   getServiceLevelOptions,
   getSubcategoryOptions,
   type LabelledOption
-} from '#lib/features/prototypes/utils/vehicle-options.ts';
+} from '#lib/utils/vehicle-options.ts';
 import type { Field, FieldEdit } from './fields';
 import { isCarCategory, seriesLabel, type SharedFacts } from './rolling-stock-summary';
 import type { InstalledParts } from './rolling-stock-unit-specs-form-state';

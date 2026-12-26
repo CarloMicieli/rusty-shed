@@ -22,7 +22,7 @@
     setSceneryInventoryContext
   } from '#lib/features/scenery-inventory/SceneryInventoryState.svelte.ts';
   import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
-  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';

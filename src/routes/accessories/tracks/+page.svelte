@@ -22,7 +22,7 @@
   } from '#lib/features/track-inventory/TrackInventoryState.svelte.ts';
   import { trackTitle } from '#lib/features/track-inventory/utils/track-items.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
-  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 

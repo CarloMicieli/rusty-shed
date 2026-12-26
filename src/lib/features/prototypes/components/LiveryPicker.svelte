@@ -3,7 +3,7 @@
   import type { LiveryView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
-  import { filterLiveries } from '../utils/prototypes';
+  import { filterLiveries } from '#lib/utils/prototypes.ts';
   import LibraryPicker from './LibraryPicker.svelte';
   import LiveryFormDrawer from './LiveryFormDrawer.svelte';
 

@@ -11,7 +11,7 @@
     VEHICLE_KINDS,
     type VehicleKind
   } from '../utils/formation-vehicles';
-  import { filterPrototypes, groupByCompany } from '#lib/features/prototypes/utils/prototypes.ts';
+  import { filterPrototypes, groupByCompany } from '#lib/utils/prototypes.ts';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import PrototypeForm from './PrototypeForm.svelte';
   import VehicleShape from './VehicleShape.svelte';

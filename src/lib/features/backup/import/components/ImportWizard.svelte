@@ -1,7 +1,7 @@
 <script lang="ts">
   /** The three steps of an import: choose the archive, check it, read the outcome. */
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { ImportController } from '../import.controller.svelte';
   import ImportDropZone from './ImportDropZone.svelte';
