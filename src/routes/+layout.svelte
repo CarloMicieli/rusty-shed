@@ -286,10 +286,10 @@
     }}
   />
 {:else if loading}
+  <!-- No outro: until it ended, this would push the app that replaces it below the window -->
   <div
     class="flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-background font-sans text-foreground"
     in:fade={{ delay: 1 }}
-    out:fade
   >
     <div class="flex flex-col items-center gap-4">
       <div class="flex items-center gap-3">
