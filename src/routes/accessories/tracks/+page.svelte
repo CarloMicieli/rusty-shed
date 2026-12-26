@@ -11,26 +11,19 @@
     PurchaseHistory,
     RenameInventoryDialog
   } from '#lib/features/accessories/index.ts';
-  import { getTrackInventoryContext } from '#lib/features/track-inventory/index.ts';
-  import type {
-    TrackInventoryItemView,
-    TrackInventoryListItem,
-    TrackInventoryView
-  } from '#lib/features/track-inventory/index.ts';
-  import type { TrackPurchaseView } from '#lib/bindings.ts';
+  import type { TrackInventoryItemView, TrackPurchaseView } from '#lib/bindings.ts';
   import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import QuantitiesDialog from '#lib/features/track-inventory/components/QuantitiesDialog.svelte';
   import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
   import TrackTable from '#lib/features/track-inventory/components/TrackTable.svelte';
   import {
-    groupItems,
-    matchesQuery,
-    trackTitle
-  } from '#lib/features/track-inventory/utils/track-items.ts';
-  import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
+    setTrackInventoryContext,
+    TrackInventoryState
+  } from '#lib/features/track-inventory/TrackInventoryState.svelte.ts';
+  import { trackTitle } from '#lib/features/track-inventory/utils/track-items.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
@@ -38,39 +31,22 @@
     message: string;
     action: string;
     failure: string;
-    run: () => Promise<void>;
+    run: () => Promise<SafeResult<unknown>>;
   }
 
-  const service = getTrackInventoryContext();
+  const tracks = new TrackInventoryState();
+  setTrackInventoryContext(tracks);
 
-  let inventories = $state.raw<TrackInventoryListItem[] | null>(null);
-  let activeId = $state<string | null>(null);
-  let inventory = $state.raw<TrackInventoryView | null>(null);
-  let error = $state<string | null>(null);
-  let query = $state('');
+  const activeId = $derived(tracks.activeId);
+  const inventories = $derived(tracks.inventories);
+  const inventory = $derived(tracks.inventory);
 
   let createOpen = $state(false);
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
   let editedPurchase = $state.raw<TrackPurchaseView | null>(null);
-  let shownTrackId = $state<string | null>(null);
   let toEdit = $state.raw<TrackInventoryItemView | null>(null);
   let confirmation = $state.raw<Confirmation | null>(null);
-
-  const groups = $derived(
-    groupItems((inventory?.items ?? []).filter((item) => matchesQuery(item, query)))
-  );
-
-  const shownItem = $derived(inventory?.items.find((item) => item.track_id === shownTrackId));
-  const shownPurchases = $derived(
-    (inventory?.purchases ?? []).filter(
-      (purchase) => purchase.track_product.track_id === shownTrackId
-    )
-  );
-  /** Still known from its purchases when none are left in stock */
-  const shownProduct = $derived(
-    shownItem?.track_product ?? shownPurchases[0]?.track_product ?? null
-  );
 
   function toRow(purchase: TrackPurchaseView) {
     return {
@@ -83,72 +59,10 @@
     };
   }
 
-  /** Reads the list and the inventory on screen, or the first one when that is gone */
-  async function load(id: string | null = activeId) {
-    error = null;
-    try {
-      const list = await service.fetchInventories();
-      const next = list.some((other) => other.id === id) ? id : (list[0]?.id ?? null);
-      inventories = list;
-      await select(next);
-    } catch (err) {
-      console.error('[Tracks] Failed to load:', err);
-      error = normalizeError(err).message;
-    }
-  }
-
-  async function select(id: string | null) {
-    if (id !== activeId) {
-      inventory = null;
-      shownTrackId = null;
-      query = '';
-    }
-    activeId = id;
-    error = null;
-    if (id === null) return;
-    try {
-      const view = await service.fetchInventory(id, localeState.activeLocale);
-      // Another one may have been selected in the meantime
-      if (activeId === id) inventory = view;
-    } catch (err) {
-      console.error('[Tracks] Failed to load the inventory:', err);
-      if (activeId === id) error = normalizeError(err).message;
-    }
-  }
-
-  async function handleCreate(name: string, description: string) {
-    await load(await service.createInventory({ name, description }));
-  }
-
-  async function handleRename(newName: string) {
-    if (!activeId) return;
-    await service.renameInventory({ id: activeId, newName });
-    await load();
-  }
-
-  async function handleSaveQuantities(
-    item: TrackInventoryItemView,
-    quantity: number,
-    required: number
-  ) {
-    if (!activeId) return;
-    if (quantity !== item.quantity) {
-      await service.setItemQuantity({ inventoryId: activeId, trackId: item.track_id, quantity });
-    }
-    if (required !== item.required) {
-      await service.setItemRequired(activeId, item.track_id, required);
-    }
-    await load();
-  }
-
   /** Opens the drawer on a purchase, or empty to add one */
   function openPurchase(purchase: TrackPurchaseView | null = null) {
     editedPurchase = purchase;
     purchaseOpen = true;
-  }
-
-  function findPurchase(id: string): TrackPurchaseView | null {
-    return inventory?.purchases.find((purchase) => purchase.id === id) ?? null;
   }
 
   function confirmDeletePurchase(purchase: TrackPurchaseView | null) {
@@ -162,7 +76,7 @@
       }),
       action: m.track_purchase_delete(),
       failure: m.track_purchase_delete_failed(),
-      run: () => service.deletePurchase({ inventoryId: id, purchaseId: purchase.id })
+      run: () => tracks.deletePurchase(id, purchase.id)
     };
   }
 
@@ -174,7 +88,7 @@
       message: m.track_inventory_delete_confirm_message(),
       action: m.track_inventory_delete_confirm(),
       failure: m.track_error_delete(),
-      run: () => service.deleteInventory(id)
+      run: () => tracks.delete(id)
     };
   }
 
@@ -188,7 +102,7 @@
       }),
       action: m.track_remove_item(),
       failure: m.track_inventory_delete_item_failed(),
-      run: () => service.removeItem(id, item.track_id)
+      run: () => tracks.removeTrack(id, item.track_id)
     };
   }
 
@@ -196,20 +110,17 @@
     const confirmed = confirmation;
     confirmation = null;
     if (!confirmed) return;
-    try {
-      await confirmed.run();
-    } catch (err) {
-      console.error('[Tracks] Failed to delete:', err);
+    const result = await confirmed.run();
+    if (!result.ok) {
+      console.error('[Tracks] Failed to delete:', result.error);
       toaster.error({ title: confirmed.failure });
-      return;
     }
-    await load();
   }
 
   // Loads again what was bought from the menu while this page is open
   $effect(() => {
     void recordedPurchases.count;
-    untrack(() => void load());
+    untrack(() => void tracks.load());
   });
 </script>
 
@@ -241,21 +152,23 @@
           quantity: total_quantity
         }))}
         {activeId}
-        onSelect={(id) => void select(id)}
+        onSelect={(id) => void tracks.select(id)}
         onCreate={() => (createOpen = true)}
         onRename={() => (renameOpen = true)}
         onDelete={confirmDelete}
       />
     {/if}
 
-    {#if error}
+    {#if tracks.error}
       <div
         class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"
         role="alert"
       >
         <p class="font-semibold text-destructive">{m.track_error_load()}</p>
-        <p class="text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" onclick={() => void load()}>{m.maintenance_error_retry()}</Button>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(tracks.error)}</p>
+        <Button variant="outline" onclick={() => void tracks.load()}>
+          {m.maintenance_error_retry()}
+        </Button>
       </div>
     {:else if inventories?.length === 0}
       <EmptyState
@@ -290,12 +203,12 @@
           class="h-11 w-full md:h-9 md:max-w-xl"
           aria-label={m.track_search()}
           placeholder={m.track_search()}
-          bind:value={query}
+          bind:value={tracks.query}
         />
-        {#if groups.length > 0}
+        {#if tracks.groups.length > 0}
           <TrackTable
-            {groups}
-            onShow={(item) => (shownTrackId = item.track_id)}
+            groups={tracks.groups}
+            onShow={(item) => (tracks.shownTrackId = item.track_id)}
             onEdit={(item) => (toEdit = item)}
             onRemove={confirmRemove}
           />
@@ -304,7 +217,7 @@
             class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
           >
             <p class="text-lg font-semibold">{m.depot_no_results()}</p>
-            <Button variant="outline" onclick={() => (query = '')}>
+            <Button variant="outline" onclick={() => (tracks.query = '')}>
               {m.collection_clear_filters()}
             </Button>
           </div>
@@ -314,8 +227,8 @@
       <div class="pt-6">
         <PurchaseHistory
           purchases={inventory.purchases.map(toRow)}
-          onEdit={(id) => openPurchase(findPurchase(id))}
-          onDelete={(id) => confirmDeletePurchase(findPurchase(id))}
+          onEdit={(id) => openPurchase(tracks.findPurchase(id))}
+          onDelete={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
         />
       </div>
     {/if}
@@ -326,36 +239,38 @@
   bind:open={createOpen}
   title={m.track_inventory_create_dialog_title()}
   descriptionPlaceholder={m.create_inventory_desc_placeholder()}
-  onCreate={handleCreate}
+  onCreate={(name, description) => tracks.create(name, description)}
 />
 <RenameInventoryDialog
   bind:open={renameOpen}
   title={m.track_inventory_rename_dialog_title()}
   currentName={inventory?.name}
-  onRename={handleRename}
+  onRename={async (newName) => {
+    if (activeId) return tracks.rename(activeId, newName);
+  }}
 />
 
 <TrackDetailsDrawer
-  product={shownProduct}
-  item={shownItem}
-  purchases={shownPurchases.map(toRow)}
-  onClose={() => (shownTrackId = null)}
-  onEditQuantities={() => (toEdit = shownItem ?? null)}
-  onEditPurchase={(id) => openPurchase(findPurchase(id))}
-  onDeletePurchase={(id) => confirmDeletePurchase(findPurchase(id))}
+  product={tracks.shownProduct}
+  item={tracks.shownItem}
+  purchases={tracks.shownPurchases.map(toRow)}
+  onClose={() => (tracks.shownTrackId = null)}
+  onEditQuantities={() => (toEdit = tracks.shownItem ?? null)}
+  onEditPurchase={(id) => openPurchase(tracks.findPurchase(id))}
+  onDeletePurchase={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
 />
 <AddTracksPurchaseDrawer
   bind:open={purchaseOpen}
   inventoryId={activeId ?? ''}
   purchase={editedPurchase}
-  onPurchaseSaved={() => void load()}
 />
 
-{#if toEdit}
+{#if toEdit && activeId}
   {const item = $derived(toEdit)}
+  {const inventoryId = $derived(activeId)}
   <QuantitiesDialog
     {item}
-    onSave={(quantity, required) => handleSaveQuantities(item, quantity, required)}
+    onSave={(quantity, required) => tracks.setQuantities(inventoryId, item, quantity, required)}
     onClose={() => (toEdit = null)}
   />
 {/if}

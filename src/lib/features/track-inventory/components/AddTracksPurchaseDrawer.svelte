@@ -2,17 +2,11 @@
   import { untrack } from 'svelte';
   import { fromAction } from 'svelte/attachments';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type {
-    TrackProductView,
-    TrackPurchaseView,
-    SellerView,
-    Currency,
-    Manufacturer
-  } from '#lib/bindings.ts';
-  import { commands } from '#lib/bindings.ts';
-  import { getTrackInventoryContext } from '#lib/features/track-inventory/index.ts';
+  import type { TrackPurchaseView } from '#lib/bindings.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { getTrackInventoryContext } from '../TrackInventoryState.svelte';
+  import { TrackPurchaseOptions } from './TrackPurchaseOptions.svelte';
   import {
     DrawerShell,
     DrawerHeader,
@@ -26,8 +20,10 @@
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';
-  import { localeState } from '#lib/state/locale.svelte.ts';
+  import {
+    trackPurchaseSchema,
+    type TrackPurchaseFormData
+  } from '#lib/schemas/track-purchase-form.ts';
 
   interface Props {
     open?: boolean;
@@ -35,36 +31,25 @@
     /** The purchase to edit; a new one is added when missing */
     purchase?: TrackPurchaseView | null;
     onClose?: () => void;
-    onPurchaseSaved?: () => void;
   }
 
-  let {
-    open = $bindable(false),
-    inventoryId,
-    purchase = null,
-    onClose,
-    onPurchaseSaved
-  }: Props = $props();
+  let { open = $bindable(false), inventoryId, purchase = null, onClose }: Props = $props();
 
-  const service = getTrackInventoryContext();
+  const tracks = getTrackInventoryContext();
+  const options = new TrackPurchaseOptions();
 
-  let products = $state<TrackProductView[]>([]);
-  let sellers = $state<SellerView[]>([]);
-  let manufacturers = $state<Manufacturer[]>([]);
-  let loadingData = $state(false);
-  let loadFailed = $state(false);
   let showCreateProduct = $state(false);
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
   let formEl: HTMLFormElement | undefined = $state();
 
   /** When editing, the price field holds the total: it is what gets stored */
-  function getInitialData() {
+  function getInitialData(): TrackPurchaseFormData {
     if (purchase) {
       return {
         selectedProductId: purchase.track_product.track_id,
         quantity: purchase.quantity,
-        priceAmount: purchase.price.amount as number | null,
+        priceAmount: purchase.price.amount,
         priceCurrency: purchase.price.currency,
         selectedSellerId: purchase.seller_id ?? '',
         purchaseDate: purchase.purchase_date
@@ -73,114 +58,81 @@
     return {
       selectedProductId: '',
       quantity: 1,
-      priceAmount: null as number | null,
+      priceAmount: null,
       priceCurrency: preferredCurrency(),
       selectedSellerId: '',
       purchaseDate: today(getLocalTimeZone()).toString()
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { form, errors, tainted, enhance, reset, isTainted } = superForm(getInitialData() as any, {
+  const { form, errors, tainted, enhance, reset, isTainted } = superForm(getInitialData(), {
     SPA: true,
     dataType: 'json',
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    validators: zod(trackPurchaseSchema as any),
+    validators: zod(trackPurchaseSchema),
     onUpdate: async ({ form: fd, cancel }) => {
-      if (!fd.valid) return;
+      const { selectedProductId: trackId, quantity, priceAmount, purchaseDate } = $form;
+      if (!fd.valid || isSubmitting) return;
       isSubmitting = true;
       asyncError = null;
-      try {
-        const values = {
-          trackId: $form.selectedProductId,
-          quantity: $form.quantity,
-          sellerId: $form.selectedSellerId || null,
-          purchaseDate: $form.purchaseDate
-        };
-        const amount = $form.priceAmount as number;
-        const currency = $form.priceCurrency as Currency;
-        if (purchase) {
-          await service.updatePurchase({
+      const values = {
+        trackId,
+        quantity,
+        sellerId: $form.selectedSellerId || null,
+        purchaseDate
+      };
+      const amount = priceAmount ?? 0;
+      const currency = $form.priceCurrency;
+      const result = purchase
+        ? await tracks.updatePurchase({
             ...values,
             inventoryId,
             purchaseId: purchase.id,
             price: { amount, currency }
-          });
-        } else {
-          await service.addPurchase({
+          })
+        : await tracks.addPurchase({
             ...values,
             id: inventoryId,
-            price: { amount: amount * $form.quantity, currency }
+            price: { amount: amount * quantity, currency }
           });
-        }
+      isSubmitting = false;
 
-        try {
-          await onPurchaseSaved?.();
-        } catch {
-          // callback errors must not block the drawer from closing
-        }
-
+      if (result.ok) {
         close();
-      } catch (err) {
-        console.error('Failed to save the purchase:', err);
-        const fallback = purchase
-          ? m.track_purchase_update_failed()
-          : m.track_purchase_toast_error();
-        asyncError = purchaseErrorMessage(err, err instanceof Error ? err.message : fallback);
-        // Keep what was entered, so that it can be submitted again
-        cancel();
-      } finally {
-        isSubmitting = false;
+        return;
       }
+      console.error('[Tracks] Failed to save the purchase:', result.error);
+      const failure = purchase ? m.track_purchase_update_failed() : m.track_purchase_toast_error();
+      const reason = getErrorMessage(result.error);
+      // A missing exchange rate can be worked around, and its message tells how
+      asyncError = result.error.kind === 'exchange_rate' ? reason : `${failure}: ${reason}`;
+      // Keep what was entered, so that it can be submitted again
+      cancel();
     }
   });
 
   const hasChanges = $derived(isTainted($tainted));
   const formError = $derived(
     asyncError ??
-      (($errors.selectedProductId?.[0] ??
-        $errors.quantity?.[0] ??
-        $errors.priceAmount?.[0] ??
-        $errors.purchaseDate?.[0]) as string | undefined) ??
+      $errors.selectedProductId?.[0] ??
+      $errors.quantity?.[0] ??
+      $errors.priceAmount?.[0] ??
+      $errors.purchaseDate?.[0] ??
       null
   );
 
   $effect.pre(() => {
     if (open) {
       asyncError = null;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      reset({ data: getInitialData() as any });
+      reset({ data: getInitialData() });
     }
   });
 
   $effect(() => {
     if (open) {
       // What the load changes must not start it again
-      untrack(() => void loadData());
+      untrack(() => void options.load());
     }
   });
-
-  async function loadData() {
-    if (loadingData) return;
-    loadingData = true;
-    loadFailed = false;
-    try {
-      const [productsResult, sellersResult, manufacturersResult] = await Promise.all([
-        commands.getRailwayTrackProducts(localeState.activeLocale),
-        commands.getSellers(),
-        commands.getManufacturers()
-      ]);
-
-      products = productsResult;
-      sellers = sellersResult;
-      manufacturers = manufacturersResult;
-    } catch (err) {
-      console.error('Failed to load data:', err);
-      loadFailed = true;
-    } finally {
-      loadingData = false;
-    }
-  }
 
   function close() {
     open = false;
@@ -195,7 +147,11 @@
   async function handleProductCreated(productId: string) {
     showCreateProduct = false;
     // Only the products changed; the rest of the form stays as it is
-    products = await commands.getRailwayTrackProducts(localeState.activeLocale);
+    const result = await options.reloadProducts();
+    if (!result.ok) {
+      asyncError = m.scenery_error_load_form();
+      return;
+    }
     $form.selectedProductId = productId;
   }
 
@@ -222,17 +178,17 @@
     />
   {/snippet}
 
-  {#if loadingData}
+  {#if options.isLoading}
     <PurchaseLoadingState />
-  {:else if loadFailed}
-    <DrawerLoadError onRetry={() => void loadData()} />
+  {:else if options.hasFailed}
+    <DrawerLoadError onRetry={() => void options.load()} />
   {:else}
     <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <PurchaseFormFields
-        {products}
-        {sellers}
+        products={options.products}
+        sellers={options.sellers}
         priceIsTotal={purchase !== null}
         bind:selectedProductId={$form.selectedProductId}
         bind:quantity={$form.quantity}
@@ -253,14 +209,14 @@
       onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}
-      disabled={loadingData || loadFailed}
+      disabled={options.isLoading || options.hasFailed}
     />
   {/snippet}
 </DrawerShell>
 
 <CreateProductDialog
   bind:open={showCreateProduct}
-  manufacturers={manufacturers.map((mfr) => ({ id: mfr.id, name: mfr.name }))}
+  manufacturers={options.manufacturers.map((mfr) => ({ id: mfr.id, name: mfr.name }))}
   onClose={() => (showCreateProduct = false)}
   onProductCreated={handleProductCreated}
 />

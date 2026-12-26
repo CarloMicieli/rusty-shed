@@ -88,11 +88,6 @@ vi.mock('#lib/features/depot/DepotState.svelte.ts', () => ({
   setDepotContext: vi.fn()
 }));
 
-vi.mock('#lib/features/track-inventory/index.ts', () => ({
-  TrackInventoryService: class TrackInventoryService {},
-  setTrackInventoryContext: vi.fn()
-}));
-
 vi.mock('#lib/services/error-id.ts', () => ({
   generateErrorId: vi.fn(() => 'test-error-id')
 }));

@@ -30,10 +30,6 @@
   } from '#lib/features/scenery-inventory/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { SparePartsService, setSparePartsContext } from '#lib/features/spare-parts/index.ts';
-  import {
-    TrackInventoryService,
-    setTrackInventoryContext
-  } from '#lib/features/track-inventory/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
   import { onMount } from 'svelte';
@@ -68,13 +64,11 @@
   const dashboardState = createDashboardState();
   const depotState = createDepotState();
   const publicationsState = new PublicationsState();
-  const trackInventoryService = new TrackInventoryService();
 
   setGlobalDrawers(drawers);
   setWishlistContext(wishlistState);
   setDashboardContext(dashboardState);
   setDepotContext(depotState);
-  setTrackInventoryContext(trackInventoryService);
   setSceneryInventoryContext(new SceneryInventoryService());
   setSparePartsContext(new SparePartsService());
   setPublicationsContext(publicationsState);

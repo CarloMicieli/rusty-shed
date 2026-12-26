@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import * as m from '#lib/paraglide/messages.js';
-import { isPastOrToday, MAX_COUNT } from './common';
+import { currencySchema, isPastOrToday, MAX_COUNT } from './common';
 
 // ---------------------------------------------------------------------------
 // Track purchase form schema
@@ -16,7 +16,7 @@ export const trackPurchaseSchema = z.object({
     .number(m.track_purchase_validation_price())
     .nullable()
     .refine((v) => v !== null && v > 0, m.track_purchase_validation_price()),
-  priceCurrency: z.string().default('EUR'),
+  priceCurrency: currencySchema.default('EUR'),
   selectedSellerId: z.string().default(''),
   purchaseDate: z
     .string()

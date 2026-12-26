@@ -12,7 +12,7 @@ vi.mock('#lib/bindings.ts', () => ({
     getManufacturers: vi.fn().mockResolvedValue([])
   }
 }));
-vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts', () => ({
+vi.mock('#lib/features/track-inventory/TrackInventoryState.svelte.ts', () => ({
   getTrackInventoryContext: () => service
 }));
 
@@ -22,7 +22,10 @@ import { makeTrackPurchase } from './fixtures';
 // Uses the real superforms, which empties a form once it is submitted successfully
 it('keeps the values when the purchase cannot be saved', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  service.updatePurchase.mockRejectedValue(new Error('refused'));
+  service.updatePurchase.mockResolvedValue({
+    ok: false,
+    error: { kind: 'unknown', message: 'refused', retryable: false }
+  });
   render(AddTracksPurchaseDrawer, {
     open: true,
     inventoryId: 'main',

@@ -10,7 +10,7 @@ const commands = vi.hoisted(() => ({
 
 vi.mock('$app/forms', () => import('../../../mocks/submittable-forms'));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
-vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts', () => ({
+vi.mock('#lib/features/track-inventory/TrackInventoryState.svelte.ts', () => ({
   getTrackInventoryContext: () => ({})
 }));
 

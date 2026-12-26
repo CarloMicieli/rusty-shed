@@ -5,12 +5,12 @@
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_COUNT } from '#lib/schemas/common.ts';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { trackTitle } from '../utils/track-items';
 
   interface Props {
     item: TrackInventoryItemView;
-    /** Rejects when the quantities could not be saved */
-    onSave: (quantity: number, required: number) => Promise<void>;
+    onSave: (quantity: number, required: number) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -37,14 +37,13 @@
     }
     isSaving = true;
     error = null;
-    try {
-      await onSave(have, need);
+    const result = await onSave(have, need);
+    isSaving = false;
+    if (result.ok) {
       onClose();
-    } catch (err) {
-      console.error('[Tracks] Failed to save the quantities:', err);
+    } else {
+      console.error('[Tracks] Failed to save the quantities:', result.error);
       error = m.track_error_save_quantities();
-    } finally {
-      isSaving = false;
     }
   }
 </script>

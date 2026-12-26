@@ -1,14 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockTrackContext = vi.hoisted(() => ({
-  setItemRequired: vi.fn().mockResolvedValue(undefined),
-  removeItem: vi.fn().mockResolvedValue(undefined)
-}));
-
-vi.mock('#lib/features/track-inventory/index.ts', () => ({
-  getTrackInventoryContext: () => mockTrackContext
-}));
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
@@ -73,5 +65,22 @@ describe('CreateInventoryDialog', () => {
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
     expect(await screen.findByText('Database write failed')).toBeInTheDocument();
+  });
+
+  it('stays open and shows a failure that the callback returns', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onCreate = vi.fn().mockResolvedValue({
+      ok: false,
+      error: { kind: 'database', message: 'Database write failed', retryable: true }
+    });
+    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onCreate } });
+
+    await fireEvent.input(screen.getByLabelText('track_inventory_create_field_name'), {
+      target: { value: 'Main Layout' }
+    });
+    await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
+
+    expect(await screen.findByText(/Database write failed/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

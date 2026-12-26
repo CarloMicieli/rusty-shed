@@ -7,15 +7,10 @@
     setSceneryInventoryContext
   } from '#lib/features/scenery-inventory/index.ts';
   import { SparePartsService, setSparePartsContext } from '#lib/features/spare-parts/index.ts';
-  import {
-    TrackInventoryService,
-    setTrackInventoryContext
-  } from '#lib/features/track-inventory/index.ts';
 
   const { onClose, onSaved }: { onClose: () => void; onSaved: () => void } = $props();
 
   setPublicationsContext(new PublicationsState());
-  setTrackInventoryContext(new TrackInventoryService());
   setSceneryInventoryContext(new SceneryInventoryService());
   setSparePartsContext(new SparePartsService());
 </script>
