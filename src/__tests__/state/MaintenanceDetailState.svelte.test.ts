@@ -158,13 +158,27 @@ describe('MaintenanceDetailState', () => {
       expect(eventIds(state)).toEqual(['e1', 'e2']);
     });
 
-    it('puts back an event that was not deleted, in its place', async () => {
+    it('keeps an event that was not deleted, in its place', async () => {
       const state = await openCard();
       mockSafeInvoke.mockResolvedValueOnce(failure);
       const deletion = state.deleteEvent('e1');
-      expect(eventIds(state)).toEqual(['e2']);
+      expect(eventIds(state)).toEqual(['e1', 'e2']);
       await expect(deletion).rejects.toThrow('locked');
       expect(eventIds(state)).toEqual(['e1', 'e2']);
+    });
+
+    it('keeps an event that was loaded while a deletion was failing', async () => {
+      const state = await openCard();
+      let fail = () => {};
+      mockSafeInvoke.mockReturnValueOnce(new Promise((resolve) => (fail = () => resolve(failure))));
+      const deletion = state.deleteEvent('e1');
+      const events = [event('e3'), event('e1'), event('e2')];
+      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: { ...makeCard('card-1'), events } });
+      await state.loadCard('card-1');
+
+      fail();
+      await expect(deletion).rejects.toThrow('locked');
+      expect(eventIds(state)).toEqual(['e3', 'e1', 'e2']);
     });
   });
 });

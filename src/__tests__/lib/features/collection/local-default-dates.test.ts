@@ -93,13 +93,15 @@ it('receives a preorder on the local date', async () => {
   await fireEvent.click(screen.getByRole('button', { name: m.collection_item_receive_action() }));
   expect(receive).toHaveBeenCalledWith({ itemId: 'i', receivedDate: '2026-06-16' });
 });
-it('shows the local date on a wishlist item while it is being added', async () => {
+it('leaves the date of a new wishlist item to the backend', async () => {
   freeze();
   invoke.mockReset();
   invoke.mockReturnValue(new Promise(() => {}));
   const wishlists = createWishlistState();
   wishlists.itemsByWishlist['w'] = [];
   void wishlists.addItem('w', 'model');
-  await waitFor(() => expect(wishlists.itemsByWishlist['w']).toHaveLength(1));
-  expect(wishlists.itemsByWishlist['w'][0].addedDate).toBe('2026-06-16');
+  await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+  expect(invoke.mock.calls[0][1].input.addedDate).toBeNull();
+  // Nothing dated by the page is on screen in the meantime
+  expect(wishlists.itemsByWishlist['w']).toEqual([]);
 });

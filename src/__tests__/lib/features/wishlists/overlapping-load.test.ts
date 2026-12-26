@@ -52,6 +52,17 @@ class Backend {
     const index = this.#waiting.findIndex((request) => request.command === command);
     this.#waiting.splice(index, 1)[0].answer();
   }
+
+  /** Answers everything that is asked until the work is over */
+  async finish(...work: Promise<unknown>[]) {
+    let isOver = false;
+    const all = Promise.all(work).finally(() => (isOver = true));
+    while (!isOver) {
+      this.#waiting.shift()?.answer();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    await all;
+  }
 }
 
 describe('a load of the wishlists that overlaps a change', () => {
@@ -69,11 +80,7 @@ describe('a load of the wishlists that overlaps a change', () => {
     const load = state.fetchWishlists();
     const change = state.createWishlist('New');
     await backend.answer('create_wishlist');
-    await change;
-
-    await backend.answer('get_wishlists');
-    await backend.answer('get_wishlists');
-    await load;
+    await backend.finish(load, change);
 
     expect(ids()).toEqual(['old', 'new']);
   });
@@ -83,10 +90,7 @@ describe('a load of the wishlists that overlaps a change', () => {
     const change = state.createWishlist('New');
     await backend.answer('get_wishlists');
     await backend.answer('create_wishlist');
-    await change;
-
-    await backend.answer('get_wishlists');
-    await load;
+    await backend.finish(load, change);
 
     expect(ids()).toEqual(['old', 'new']);
   });
@@ -97,9 +101,7 @@ describe('a load of the wishlists that overlaps a change', () => {
     expect(safeInvoke).not.toHaveBeenCalledWith('get_wishlists');
 
     await backend.answer('create_wishlist');
-    await change;
-    await backend.answer('get_wishlists');
-    await load;
+    await backend.finish(load, change);
 
     expect(ids()).toEqual(['old', 'new']);
   });
@@ -108,11 +110,7 @@ describe('a load of the wishlists that overlaps a change', () => {
     const load = state.fetchWishlists();
     const change = state.deleteWishlist('old');
     await backend.answer('delete_wishlist');
-    await change;
-
-    await backend.answer('get_wishlists');
-    await backend.answer('get_wishlists');
-    await load;
+    await backend.finish(load, change);
 
     expect(ids()).toEqual([]);
   });

@@ -23,8 +23,8 @@ beforeEach(() => {
     async (cmd: string, args: { id: string; input: { itemId: string } }) => {
       if (cmd === 'get_wishlists')
         return [
-          { id: 'a', name: 'A', isDefault: true, count: 1 },
-          { id: 'b', name: 'B', isDefault: false, count: 2 }
+          { id: 'a', name: 'A', isDefault: true, count: lists.a.length },
+          { id: 'b', name: 'B', isDefault: false, count: lists.b.length }
         ];
       if (cmd === 'get_wishlist_by_id') return { id: args.id, items: lists[args.id] };
       if (cmd === 'move_item_to_list') {
@@ -101,7 +101,7 @@ it('shows the moved model when the list was opened before the move was saved', a
   expect(ids(s)).toEqual(['a1', 'b1', 'b2']);
 });
 
-it('restores both lists when a move to an unopened list fails', async () => {
+it('keeps both lists when a move to an unopened list fails', async () => {
   const s = createWishlistState();
   await s.fetchWishlists();
   invoke.mockRejectedValueOnce({ DatabaseError: 'cannot move' });
