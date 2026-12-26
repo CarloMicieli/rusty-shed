@@ -16,6 +16,7 @@
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
   import { formationMatches } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const formations = new TrainFormationState();
@@ -34,30 +35,40 @@
     void formations.loadCategories();
   });
 
-  async function openEditor(formation: TrainFormationSummary) {
+  /** The formation whose drawer is about to open */
+  let openingId: string | null = null;
+
+  async function openEditor({ id }: TrainFormationSummary) {
+    openingId = id;
     // The list doesn't have everything that can be edited
-    await formations.loadDetail(formation.id);
-    if (formations.detail) drawer = { formation: formations.detail };
-    else toaster.error(formations.detailError ?? m.formations_error_load());
+    await formations.loadDetail(id);
+    // Another one was chosen in the meantime
+    if (openingId !== id) return;
+    const { detail, detailError } = formations;
+    // An older answer could undo what was changed since
+    if (detailError) toaster.error(getErrorMessage(detailError));
+    else if (detail) drawer = { formation: detail };
   }
 
-  async function handleSave(args: CreateTrainFormationArgs): Promise<boolean> {
+  async function handleSave(args: CreateTrainFormationArgs): Promise<SafeResult<unknown>> {
     const edited = drawer?.formation;
     if (edited) return formations.update(edited.id, args);
-    const id = await formations.create(args);
-    if (id === null) return false;
+    const result = await formations.create(args);
+    if (!result.ok) return result;
     // The drawer would ask about its changes, which are saved by now
     drawer = null;
     await tick();
     // A new train is empty, so the next step is to add its vehicles
-    await goto(resolve(`train-formations/${encodeURIComponent(id)}`));
-    return true;
+    await goto(resolve(`train-formations/${encodeURIComponent(result.data)}`));
+    return result;
   }
 
   async function handleDelete() {
     const formation = toDelete;
     toDelete = null;
-    if (formation) await formations.delete(formation.id);
+    if (!formation) return;
+    const result = await formations.delete(formation.id);
+    if (!result.ok) toaster.error(getErrorMessage(result.error));
   }
 </script>
 
@@ -99,8 +110,12 @@
         role="alert"
       >
         <p class="font-semibold text-destructive">{m.formations_error_load()}</p>
-        <p class="text-sm text-muted-foreground">{formations.error}</p>
-        <Button variant="outline" onclick={() => void formations.load()}>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(formations.error)}</p>
+        <Button
+          variant="outline"
+          disabled={formations.isLoading}
+          onclick={() => void formations.load()}
+        >
           {m.maintenance_error_retry()}
         </Button>
       </div>

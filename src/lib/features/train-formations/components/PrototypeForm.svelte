@@ -6,9 +6,7 @@
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { getErrorMessage } from '#lib/services/index.ts';
-  import { toaster } from '#lib/toaster.ts';
-  import { getRailwayCompanies } from '../services/formations.service';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import { kindLabel, VEHICLE_KINDS, type VehicleKind } from '../utils/formation-vehicles';
 
@@ -32,6 +30,7 @@
 
   let companies = $state.raw<RailwayCompany[]>([]);
   let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
   let motorizedChoice = $state<boolean | null>(null);
 
   const form = createDrawerForm({
@@ -61,9 +60,9 @@
   });
 
   onMount(async () => {
-    const result = await getRailwayCompanies();
+    const result = await formations.loadCompanies();
     if (result.ok) companies = result.data;
-    else toaster.error(getErrorMessage(result.error));
+    else error = getErrorMessage(result.error);
   });
 
   async function handleSubmit() {
@@ -71,19 +70,18 @@
     form.touch();
     if (!form.isValid) return;
     isSubmitting = true;
-    try {
-      const prototype = await formations.createPrototype({
-        railwayCompanyId: form.values.companyId,
-        category: form.values.kind,
-        seriesCode: form.values.seriesCode.trim(),
-        isMotorized,
-        defaultIsDummy: false,
-        texts: { friendlyName: { [getLocale()]: form.values.friendlyName.trim() || null } }
-      });
-      if (prototype) await onCreated(prototype);
-    } finally {
-      isSubmitting = false;
-    }
+    error = null;
+    const result = await formations.createPrototype({
+      railwayCompanyId: form.values.companyId,
+      category: form.values.kind,
+      seriesCode: form.values.seriesCode.trim(),
+      isMotorized,
+      defaultIsDummy: false,
+      texts: { friendlyName: { [getLocale()]: form.values.friendlyName.trim() || null } }
+    });
+    if (result.ok) await onCreated(result.data);
+    else error = getErrorMessage(result.error);
+    isSubmitting = false;
   }
 </script>
 
@@ -131,6 +129,7 @@
     />
     {m.formations_motorized()}
   </label>
+  {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
   <div class="flex justify-end gap-3">
     <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={onCancel}>
       {m.common_cancel()}

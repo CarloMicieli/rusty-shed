@@ -5,6 +5,7 @@
   import { Button, Input, Skeleton } from '#lib/components/index.ts';
   import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import {
     kindLabel,
     prototypeDetails,
@@ -20,7 +21,7 @@
     formations: TrainFormationState;
     /** The vehicles in the train so far */
     elements: FormationElementView[];
-    onAdd: (prototype: PrototypeView) => Promise<void>;
+    onAdd: (prototype: PrototypeView) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -31,11 +32,11 @@
   let isCreating = $state(false);
   let isFormDirty = $state(false);
   let isAdding = $state(false);
+  let error = $state<string | null>(null);
 
   const groups = $derived(
-    groupByCompany(filterPrototypes(formations.prototypes, { query, category: kind }))
+    groupByCompany(filterPrototypes(formations.prototypes ?? [], { query, category: kind }))
   );
-  const isLoading = $derived(formations.isPrototypesLoading && formations.prototypes.length === 0);
 
   onMount(() => {
     void formations.loadPrototypes();
@@ -47,11 +48,10 @@
   async function add(prototype: PrototypeView) {
     if (isAdding) return;
     isAdding = true;
-    try {
-      await onAdd(prototype);
-    } finally {
-      isAdding = false;
-    }
+    error = null;
+    const result = await onAdd(prototype);
+    isAdding = false;
+    if (!result.ok) error = getErrorMessage(result.error);
   }
 
   function closeForm() {
@@ -60,7 +60,14 @@
   }
 </script>
 
-<DrawerShell open {onClose} size="md" hasChanges={isFormDirty} labelledby="add-vehicle-title">
+<DrawerShell
+  open
+  {onClose}
+  {error}
+  size="md"
+  hasChanges={isFormDirty}
+  labelledby="add-vehicle-title"
+>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="add-vehicle-title"
@@ -111,7 +118,14 @@
         {/each}
       </div>
 
-      {#if isLoading}
+      {#if formations.prototypes === null && formations.prototypesError}
+        <div class="space-y-4 p-4 text-center" role="alert">
+          <p class="text-destructive">{getErrorMessage(formations.prototypesError)}</p>
+          <Button variant="outline" onclick={() => void formations.loadPrototypes()}>
+            {m.maintenance_error_retry()}
+          </Button>
+        </div>
+      {:else if formations.prototypes === null}
         <div class="space-y-2" role="status" aria-label={m.app_loading()}>
           {#each { length: 5 }, i (i)}
             <Skeleton class="h-14 w-full" />

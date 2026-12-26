@@ -6,7 +6,7 @@ import type {
   SellerView
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
-import { log } from '#lib/tauri-logger.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/DccService';
 import {
   groupVehicles,
@@ -77,7 +77,7 @@ export class DccManagementState {
 
   async #load(request: number): Promise<void> {
     this.#isLoading = true;
-    const result = await logged('load the roster', service.getRoster());
+    const result = await logged('[Dcc] Failed to load the roster', service.getRoster());
     if (request !== this.#request) return this.#latestLoad;
 
     this.#isLoading = false;
@@ -92,11 +92,11 @@ export class DccManagementState {
 
   /** Every known decoder, with the names of their manufacturers */
   loadDecoders(): Promise<SafeResult<service.NamedDecoder[]>> {
-    return logged('load the decoders', service.getNamedDecoders());
+    return logged('[Dcc] Failed to load the decoders', service.getNamedDecoders());
   }
 
   loadSellers(): Promise<SafeResult<SellerView[]>> {
-    return logged('load the sellers', service.getSellers());
+    return logged('[Dcc] Failed to load the sellers', service.getSellers());
   }
 
   /** Saves what changed */
@@ -110,7 +110,10 @@ export class DccManagementState {
         service.installDecoder(vehicle.id, decoderId, address)
       );
     }
-    const result = await logged('change the decoder', this.#update(vehicle, decoderId, address));
+    const result = await logged(
+      '[Dcc] Failed to change the decoder',
+      this.#update(vehicle, decoderId, address)
+    );
     // Even when it failed: the decoder can still be refused after the address was saved
     await this.load();
     return result;
@@ -146,17 +149,8 @@ export class DccManagementState {
   }
 
   async #thenLoad<T>(action: string, change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await logged(action, change);
+    const result = await logged(`[Dcc] Failed to ${action}`, change);
     if (result.ok) await this.load();
     return result;
   }
-}
-
-async function logged<T>(action: string, request: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-  const result = await request;
-  if (!result.ok) {
-    const { message, errorId } = result.error;
-    log.error(`[Dcc] Failed to ${action}: ${message}`, errorId ?? '');
-  }
-  return result;
 }

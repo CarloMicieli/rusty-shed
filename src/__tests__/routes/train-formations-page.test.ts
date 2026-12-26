@@ -157,8 +157,10 @@ describe('routes/train-formations/+page.svelte', () => {
     expect(commands.createTrainFormation).not.toHaveBeenCalled();
     await fireEvent.input(screen.getByLabelText('End Year'), { target: { value: '1985' } });
     await click('Save');
-    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Name taken'));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      'Name taken'
+    );
+    expect(toaster.error).not.toHaveBeenCalled();
   });
 
   it('keeps the notes when editing from the list', async () => {
@@ -175,11 +177,26 @@ describe('routes/train-formations/+page.svelte', () => {
     );
   });
 
+  it('opens only the last formation chosen for editing', async () => {
+    let answerFirst = (_value: unknown) => {};
+    const slowAnswer = new Promise((resolve) => (answerFirst = resolve));
+    commands.getTrainFormation.mockReturnValue(slowAnswer);
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    commands.getTrainFormation.mockResolvedValue(makeDetail({ id: 'local', name: 'Local' }));
+    await chooseAction(/More actions: Local/, 'Edit Formation');
+    answerFirst(makeDetail({ id: 'tee', name: 'TEE Settebello' }));
+    expect(await screen.findByLabelText(/Name/)).toHaveValue('Local');
+    expect(toaster.error).not.toHaveBeenCalled();
+  });
+
   it('asks before deleting a formation', async () => {
     commands.deleteTrainFormation.mockResolvedValue(null);
     await renderPage(FormationsPage);
     await chooseAction(/More actions: Local/, 'Delete Formation');
     expect(commands.deleteTrainFormation).not.toHaveBeenCalled();
+    commands.getTrainFormations.mockResolvedValue([makeSummary({ id: 'tee', name: 'TEE' })]);
     await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'Local' })).not.toBeInTheDocument()
@@ -290,10 +307,12 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
   });
 
   it('warns once the only locomotive is not counted as powered', async () => {
-    commands.setTractionOverride.mockResolvedValue(
-      makeElement({ ...elements[0], traction_override: -1, is_traction_slot: false })
-    );
+    const unpowered = { ...elements[0], traction_override: -1, is_traction_slot: false };
+    commands.setTractionOverride.mockResolvedValue(unpowered);
     await renderPage(FormationPage);
+    commands.getTrainFormation.mockResolvedValue(
+      makeDetail({ id: 'tee', elements: [unpowered, ...elements.slice(1)] })
+    );
     await chooseAction(/More actions: 1,/, "Don't count as powered");
     expect(commands.setTractionOverride).toHaveBeenCalledWith(
       'loco-slot',
@@ -303,6 +322,39 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       'en'
     );
     expect(await screen.findByText('No motorised vehicle')).toBeInTheDocument();
+  });
+
+  it('says when a vehicle was removed, or why it was not', async () => {
+    commands.removeFormationElement.mockRejectedValueOnce(new Error('Locked'));
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 2,/, 'Remove from formation');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Locked'));
+    expect(toaster.success).not.toHaveBeenCalled();
+
+    commands.removeFormationElement.mockResolvedValue(null);
+    await chooseAction(/More actions: 2,/, 'Remove from formation');
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
+  });
+
+  it('says that the train is out of date when it cannot be loaded after a change', async () => {
+    commands.setTractionOverride.mockResolvedValue(elements[0]);
+    await renderPage(FormationPage);
+    commands.getTrainFormation.mockRejectedValue(new Error('Refresh failed'));
+    await chooseAction(/More actions: 1,/, "Don't count as powered");
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Refresh failed'));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('TEE Settebello');
+  });
+
+  it('tries again when the prototypes cannot be loaded, and tells why one was not added', async () => {
+    commands.getPrototypes.mockRejectedValueOnce(new Error('Prototypes unavailable'));
+    commands.addFormationElement.mockRejectedValue(new Error('Not added'));
+    await renderPage(FormationPage);
+    await click('Add vehicle');
+    const drawer = within(screen.getByRole('dialog'));
+    expect(await drawer.findByRole('alert')).toHaveTextContent('Prototypes unavailable');
+    await click('Retry');
+    await fireEvent.click(await screen.findByRole('button', { name: /Gran Confort.*In train: 2/ }));
+    expect(await drawer.findByRole('alert')).toHaveTextContent('Not added');
   });
 
   it('adds vehicles one after the other', async () => {
