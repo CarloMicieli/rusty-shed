@@ -9,6 +9,9 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(vi.fn())
 }));
 
+const mockAppWindow = vi.hoisted(() => ({ onCloseRequested: vi.fn() }));
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => mockAppWindow }));
+
 // Use the same async importOriginal pattern as other test files.
 // A plain Proxy returning a function for *every* key (including ES module
 // symbols like Symbol.toStringTag) confuses Vitest's module introspection
@@ -204,6 +207,7 @@ describe('routes/+layout.svelte', () => {
     // Remove any leftover #app-loading nodes
     document.getElementById('app-loading')?.remove();
 
+    mockAppWindow.onCloseRequested.mockResolvedValue(() => {});
     mockFinanceState.ensureLoaded = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.startListening = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.stopListening = vi.fn();
@@ -220,6 +224,20 @@ describe('routes/+layout.svelte', () => {
   it('renders without throwing', () => {
     mockSafeInvoke.mockImplementation(pendingPromise);
     expect(() => render(Layout, { children: createChildrenSnippet() })).not.toThrow();
+  });
+
+  it('listens to the requests to close the window until it is removed', async () => {
+    const stop = vi.fn();
+    mockAppWindow.onCloseRequested.mockResolvedValue(stop);
+    mockSafeInvoke.mockImplementation(pendingPromise);
+
+    const { unmount } = render(Layout, { children: createChildrenSnippet() });
+    expect(mockAppWindow.onCloseRequested).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stop).not.toHaveBeenCalled();
+
+    unmount();
+    expect(stop).toHaveBeenCalledOnce();
   });
 
   it('shows a loading spinner during application initialisation', () => {

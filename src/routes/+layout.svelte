@@ -12,7 +12,7 @@
   import { appState } from '$lib/stores/app.svelte';
   import { applyLanguage, localeState } from '$lib/stores/locale.svelte';
   import { themeState } from '$lib/stores/themeStore.svelte';
-  import { holdNavigation } from '$lib/navigation-guard';
+  import { holdNavigation, holdWindowClose } from '$lib/navigation-guard';
   import { log } from '$lib/tauri-logger';
   import * as m from '$lib/paraglide/messages.js';
   import { generateErrorId } from '$lib/services/error-id';
@@ -178,6 +178,28 @@
       unlistenPurchase?.();
       unlistenMaintenance?.();
       financeState.stopListening();
+    };
+  });
+
+  $effect(() => {
+    let cancelled = false;
+    let stopHolding: (() => void) | undefined;
+
+    void (async () => {
+      try {
+        if (isTauriHosted()) await waitForTauriBridge();
+        const stop = await holdWindowClose();
+        if (cancelled) stop();
+        else stopHolding = stop;
+      } catch (err) {
+        // Without it, the window closes as usual
+        log.warn(`Unsaved changes are not checked when the window closes: ${String(err)}`);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      stopHolding?.();
     };
   });
 
