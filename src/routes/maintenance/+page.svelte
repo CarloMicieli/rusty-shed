@@ -6,7 +6,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
-  import { collectionState } from '#lib/features/collection/index.ts';
+  import { collectionState } from '#lib/features/collecting/index.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import MaintenanceState, {
     setMaintenanceState

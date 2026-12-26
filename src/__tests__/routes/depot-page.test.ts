@@ -10,7 +10,7 @@ vi.mock('#lib/services/index.ts', () => ({
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
-vi.mock('#lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
   default: vi.fn()
 }));
 vi.mock('#lib/features/depot/DepotState.svelte.ts', async (importOriginal) => {

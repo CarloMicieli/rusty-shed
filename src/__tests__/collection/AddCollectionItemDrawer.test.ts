@@ -148,7 +148,7 @@ vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 
@@ -160,7 +160,7 @@ vi.mock('#lib/toaster.ts', () => ({
   toaster: mockToaster
 }));
 
-vi.mock('#lib/features/collection/components/ModelSearchSection.svelte', async () => {
+vi.mock('#lib/features/collecting/components/ModelSearchSection.svelte', async () => {
   const mod = await import('./ModelSearchSection.mock.svelte');
   return { default: mod.default };
 });
@@ -170,9 +170,9 @@ vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
   return { default: mod.default };
 });
 
-import AddCollectionItemDrawer from '#lib/features/collection/components/AddCollectionItemDrawer.svelte';
+import AddCollectionItemDrawer from '#lib/features/collecting/components/AddCollectionItemDrawer.svelte';
 import { commands } from '#lib/bindings.ts';
-import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 
 describe('AddCollectionItemDrawer', () => {
   beforeEach(() => {

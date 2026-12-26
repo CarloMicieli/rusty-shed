@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { AddModelFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
+  import type { AddModelFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
 
-  import { emptyRollingStock } from '#lib/features/collection/utils/catalogueMapper.ts';
+  import { emptyRollingStock } from '#lib/features/collecting/utils/catalogueMapper.ts';
 
   interface Props {
     form: AddModelFormState;

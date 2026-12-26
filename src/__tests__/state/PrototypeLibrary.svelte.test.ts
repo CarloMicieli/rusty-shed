@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { collectionState } from '#lib/features/collection/index.ts';
+import { collectionState } from '#lib/features/collecting/index.ts';
 import { PrototypeLibrary } from '#lib/features/prototypes/PrototypeLibrary.svelte.ts';
 import { e646, e656 } from '../lib/features/prototypes/fixtures';
 

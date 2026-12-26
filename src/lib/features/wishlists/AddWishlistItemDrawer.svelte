@@ -19,7 +19,7 @@
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { existingModelMessage } from '#lib/features/catalogue/index.ts';
+  import { existingModelMessage } from '#lib/features/catalog/index.ts';
   import { wishlistFormSchema, type WishlistFormValues } from '#lib/schemas/wishlist-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';

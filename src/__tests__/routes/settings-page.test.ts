@@ -52,7 +52,7 @@ vi.mock('#lib/state/theme.svelte.ts', () => ({
 }));
 
 const mockForceRefresh = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: mockForceRefresh }
 }));
 

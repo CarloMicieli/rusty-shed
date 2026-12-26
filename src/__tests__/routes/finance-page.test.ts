@@ -16,7 +16,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import FinancePage from '../../routes/finance/+page.svelte';
 import { makeBootstrap, makeConfig, makeExtra, makeRecord } from '../lib/features/budget/fixtures';

@@ -40,7 +40,7 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: vi.fn(() => mockWishlistContext)
 }));
 
-vi.mock('#lib/features/collection/utils/modelViewMapper.ts', () => ({
+vi.mock('#lib/features/collecting/utils/modelViewMapper.ts', () => ({
   toRailwayModel: vi.fn((model: unknown) => model)
 }));
 

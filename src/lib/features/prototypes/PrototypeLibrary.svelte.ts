@@ -1,5 +1,5 @@
 import type { LiveryView, LocalizedText, PrototypeArgs, PrototypeView } from '#lib/bindings.ts';
-import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import * as service from './services/PrototypesService';
 

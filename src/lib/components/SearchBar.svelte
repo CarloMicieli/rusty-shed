@@ -8,7 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Input } from '#lib/components/ui/input/index.ts';
   import { commands, type RailwayModelView } from '#lib/bindings.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 
   let isExpanded = $state(false);
   let query = $state('');

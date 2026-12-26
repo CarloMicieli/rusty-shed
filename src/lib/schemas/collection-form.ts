@@ -4,7 +4,7 @@ import type {
   CatalogueExtras,
   NewPrototype,
   PurchaseFormState
-} from '#lib/features/collection/types/AddModelFormTypes.ts';
+} from '#lib/features/collecting/types/AddModelFormTypes.ts';
 import type { RollingStockCategory, RollingStockDetails_Serialize } from '#lib/bindings.ts';
 import {
   currencySchema,
