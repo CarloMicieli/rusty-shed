@@ -36,6 +36,7 @@ vi.mock('#lib/services/index.ts', () => ({
 vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     initialize: vi.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({ ok: true }),
     markOnboardingCompleted: vi.fn().mockResolvedValue(undefined),
     settings: {
       currency: 'EUR',
@@ -49,17 +50,9 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
   }
 }));
 
-vi.mock('#lib/services/settings.ts', async () => {
-  const { settingsState } = await import('#lib/state/settings.svelte.ts');
-  return {
-    saveOnboardingSettings: vi.fn(async () => ({ ok: true, data: settingsState.settings }))
-  };
-});
-
 vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
-    initializeFromSettings: vi.fn().mockResolvedValue(undefined),
-    setTheme: vi.fn().mockResolvedValue(undefined)
+    apply: vi.fn()
   }
 }));
 

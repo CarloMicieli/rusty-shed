@@ -7,7 +7,7 @@
  */
 
 import { settingsState } from './settings.svelte';
-import { commands } from '#lib/bindings.ts';
+import { getSystemLocale } from '#lib/services/settings.ts';
 import { log } from '#lib/tauri-logger.ts';
 import { InvalidInputError, parsePositiveNumber } from '#lib/utils/user-input.ts';
 import * as m from '#lib/paraglide/messages.js';
@@ -38,6 +38,10 @@ class RegionalManager {
 
   // Reactive formatter instances — rebuilt whenever locale or currency changes
   #dateFormatter = $derived(new Intl.DateTimeFormat(this.locale, { dateStyle: 'medium' }));
+  #dateTimeFormatter = $derived(
+    new Intl.DateTimeFormat(this.locale, { dateStyle: 'medium', timeStyle: 'short' })
+  );
+  #numberFormatter = $derived(new Intl.NumberFormat(this.locale));
   #currencyFormatter = $derived(
     new Intl.NumberFormat(this.locale, {
       style: 'currency',
@@ -49,11 +53,11 @@ class RegionalManager {
 
   /** Call once at app startup (after settingsState.initialize()). */
   async init(): Promise<void> {
-    try {
-      const locale = await commands.getLocale();
-      if (locale) this.#systemLocale = locale;
-    } catch (e) {
-      log.warn(`RegionalManager: could not detect OS locale, using default. ${e}`);
+    const result = await getSystemLocale();
+    if (!result.ok) {
+      log.warn(`Could not detect the locale of the system: ${result.error.message}`);
+    } else if (result.data) {
+      this.#systemLocale = result.data;
     }
   }
 
@@ -70,6 +74,16 @@ class RegionalManager {
           })()
         : dateOrIso;
     return this.#dateFormatter.format(date);
+  }
+
+  /** A moment, such as `2025-12-26T10:30:00Z`, with its time here; a wrong one stays as it is */
+  formatDateTime(isoDateTime: string): string {
+    const date = new Date(isoDateTime);
+    return Number.isNaN(date.getTime()) ? isoDateTime : this.#dateTimeFormatter.format(date);
+  }
+
+  formatNumber(value: number): string {
+    return this.#numberFormatter.format(value);
   }
 
   /**

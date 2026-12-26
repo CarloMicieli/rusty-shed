@@ -28,12 +28,12 @@ describe('sonner wrapper', () => {
   });
 
   it('follows the theme of the app', async () => {
-    themeState.preview('steampunk-dark');
+    themeState.apply('steampunk-dark');
     render(Sonner);
     const root = screen.getByTestId('sonner-root');
     expect(root).toHaveAttribute('data-theme', 'dark');
 
-    themeState.preview('steampunk-light');
+    themeState.apply('steampunk-light');
     await tick();
     expect(root).toHaveAttribute('data-theme', 'light');
   });

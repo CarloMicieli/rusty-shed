@@ -2,8 +2,6 @@
  * Settings types
  */
 
-export type MeasureUnit = 'Metric' | 'Imperial';
-
 export type EntityStatusBadge =
   { kind: 'protected' } | { kind: 'in-use'; usageCount: number } | { kind: 'unused' };
 

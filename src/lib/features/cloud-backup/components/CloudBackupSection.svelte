@@ -19,10 +19,7 @@
   const lastSync = $derived(
     controller.lastSyncAt
       ? m.cloud_backup_last_sync({
-          timestamp: new Intl.DateTimeFormat(regionalManager.locale, {
-            dateStyle: 'medium',
-            timeStyle: 'short'
-          }).format(new Date(controller.lastSyncAt))
+          timestamp: regionalManager.formatDateTime(controller.lastSyncAt)
         })
       : m.cloud_backup_never_synced()
   );

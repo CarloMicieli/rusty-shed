@@ -9,9 +9,9 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
 });
 
 const mocks = vi.hoisted(() => ({
-  saveOnboardingSettings: vi.fn(),
+  updateSettings: vi.fn(),
   safeInvoke: vi.fn(),
-  preview: vi.fn(),
+  applyTheme: vi.fn(),
   applyLanguage: vi.fn(),
   markOnboardingCompleted: vi.fn(),
   settings: {
@@ -40,11 +40,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ onDragDropEvent: vi.fn().mockResolvedValue(vi.fn()) })
 }));
-vi.mock('#lib/services/settings.ts', () => ({
-  saveOnboardingSettings: mocks.saveOnboardingSettings
-}));
 vi.mock('#lib/services/index.ts', () => ({ safeInvoke: mocks.safeInvoke }));
-vi.mock('#lib/state/theme.svelte.ts', () => ({ themeState: { preview: mocks.preview } }));
+vi.mock('#lib/state/theme.svelte.ts', () => ({ themeState: { apply: mocks.applyTheme } }));
 vi.mock('#lib/state/locale.svelte.ts', () => ({
   applyLanguage: mocks.applyLanguage,
   localeState: { activeLocale: 'it' }
@@ -52,6 +49,7 @@ vi.mock('#lib/state/locale.svelte.ts', () => ({
 vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     settings: mocks.settings,
+    update: mocks.updateSettings,
     markOnboardingCompleted: mocks.markOnboardingCompleted
   }
 }));
@@ -81,7 +79,7 @@ describe('WelcomeWizard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsMobilePlatform.mockReturnValue(false);
-    mocks.saveOnboardingSettings.mockResolvedValue({ ok: true, data: mocks.settings });
+    mocks.updateSettings.mockResolvedValue({ ok: true, data: mocks.settings });
     mocks.safeInvoke.mockResolvedValue({ ok: true, data: undefined });
     mocks.applyLanguage.mockResolvedValue(undefined);
     mocks.markOnboardingCompleted.mockResolvedValue(undefined);
@@ -98,7 +96,7 @@ describe('WelcomeWizard', () => {
     expect(radio(/settings_theme_dark/)).toBeChecked();
 
     await goToStep(2);
-    expect(mocks.saveOnboardingSettings).toHaveBeenCalledWith({
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
       language: 'it',
       theme: 'steampunk-dark',
       measureUnit: 'Metric',
@@ -114,11 +112,11 @@ describe('WelcomeWizard', () => {
     await fireEvent.click(radio(/settings_theme_light/));
 
     expect(mocks.applyLanguage).toHaveBeenCalledWith('de');
-    expect(mocks.preview).toHaveBeenCalledWith('steampunk-light');
+    expect(mocks.applyTheme).toHaveBeenCalledWith('steampunk-light');
     await waitFor(() => expect(radio(/Deutsch/)).toHaveFocus());
 
     await goToStep(2);
-    expect(mocks.saveOnboardingSettings).toHaveBeenCalledWith(
+    expect(mocks.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ language: 'de', theme: 'steampunk-light' })
     );
   });
@@ -133,14 +131,14 @@ describe('WelcomeWizard', () => {
     await fireEvent.click(button(/onboarding_continue/));
     await screen.findByText('onboarding_step_3_title');
 
-    expect(mocks.saveOnboardingSettings).toHaveBeenLastCalledWith(
+    expect(mocks.updateSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ favouriteScale: 'N', powerMethod: 'AC', measureUnit: 'Imperial' })
     );
     await waitFor(() => expect(screen.getByText('onboarding_step_3_title')).toHaveFocus());
   });
 
   it('stays on the step and tells when the settings cannot be saved', async () => {
-    mocks.saveOnboardingSettings.mockResolvedValue({
+    mocks.updateSettings.mockResolvedValue({
       ok: false,
       error: { code: 'UNKNOWN', message: 'disk full' }
     });

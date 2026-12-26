@@ -1,15 +1,13 @@
 <script lang="ts">
   /** The first screen of a new installation: preferences, then how the collection begins. */
   import { tick, untrack } from 'svelte';
-  import type { Language } from '#lib/bindings.ts';
+  import type { AppTheme, Language } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getToastMessage } from '#lib/services/errors.ts';
-  import { saveOnboardingSettings } from '#lib/services/settings.ts';
   import { applyLanguage, localeState } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
-  import type { ThemeValue } from '#lib/types/theme.ts';
   import {
     createOnboardingConfig,
     createOnboardingFlowState,
@@ -52,7 +50,7 @@
 
     flow.isBusy = true;
     flow.errorMessage = null;
-    const result = await saveOnboardingSettings($state.snapshot(config));
+    const result = await settingsState.update($state.snapshot(config));
     flow.isBusy = false;
 
     if (!result.ok) {
@@ -60,7 +58,6 @@
       return;
     }
 
-    settingsState.settings = result.data;
     nextStep(flow, config);
     await showStep();
   }
@@ -79,9 +76,9 @@
     page?.querySelector<HTMLElement>('input[name="onboarding-language"]:checked')?.focus();
   }
 
-  function handleThemeChange(theme: ThemeValue) {
+  function handleThemeChange(theme: AppTheme) {
     config.theme = theme;
-    themeState.preview(theme);
+    themeState.apply(theme);
   }
 </script>
 

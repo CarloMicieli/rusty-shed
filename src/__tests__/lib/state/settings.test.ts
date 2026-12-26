@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const safeInvokeMock = vi.hoisted(() => vi.fn());
-const logMocks = vi.hoisted(() => ({
-  debug: vi.fn(),
-  error: vi.fn()
+const commandMocks = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  updateSettings: vi.fn(),
+  initializeSettings: vi.fn()
 }));
+const logMocks = vi.hoisted(() => ({ debug: vi.fn(), error: vi.fn(), warn: vi.fn() }));
 
-vi.mock('#lib/services/index.ts', () => ({ safeInvoke: safeInvokeMock }));
+vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
 vi.mock('#lib/tauri-logger.ts', () => ({ log: logMocks }));
 
-import { SettingsState } from '#lib/state/settings.svelte.ts';
-import type { UpdateSettingsInput, UserSettings_Serialize } from '#lib/bindings.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
+import { SettingsState, settingsState } from '#lib/state/settings.svelte.ts';
+import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+import type { UserSettings_Serialize } from '#lib/bindings.ts';
 
 const baseSettings: UserSettings_Serialize = {
   currency: 'EUR',
@@ -28,79 +31,87 @@ describe('SettingsState', () => {
     vi.clearAllMocks();
   });
 
-  it('loads settings and resets loading/error state', async () => {
-    safeInvokeMock.mockResolvedValue({ ok: true, data: baseSettings });
+  it('loads the settings', async () => {
+    commandMocks.getSettings.mockResolvedValue(baseSettings);
     const state = new SettingsState();
 
-    await state.load();
-
+    expect(await state.load()).toEqual({ ok: true, data: baseSettings });
     expect(state.settings).toEqual(baseSettings);
-    expect(state.loading).toBe(false);
-    expect(state.error).toBeNull();
   });
 
-  it('records backend load errors and throws', async () => {
-    safeInvokeMock.mockResolvedValue({
+  it('returns a load failure and keeps the settings', async () => {
+    commandMocks.getSettings.mockRejectedValue(new Error('Cannot read settings'));
+    const state = new SettingsState();
+    const original = { ...state.settings };
+
+    expect(await state.load()).toMatchObject({
       ok: false,
-      error: { kind: 'database', message: 'Cannot read settings' }
+      error: { message: 'Cannot read settings' }
     });
-    const state = new SettingsState();
-
-    await expect(state.load()).rejects.toThrow('Cannot read settings');
-    expect(state.error).toBe('Cannot read settings');
-    expect(state.loading).toBe(false);
+    expect(state.settings).toEqual(original);
+    expect(logMocks.error).toHaveBeenCalledOnce();
   });
 
-  it('updates partial settings and replaces the loaded settings', async () => {
-    const updated = { ...baseSettings, currency: 'USD' as const };
-    safeInvokeMock.mockResolvedValue({ ok: true, data: updated });
+  it('saves some settings and keeps what the backend returns', async () => {
+    commandMocks.updateSettings.mockResolvedValue({ ...baseSettings, currency: 'USD' });
     const state = new SettingsState();
-    const input: UpdateSettingsInput = { currency: 'USD' };
 
-    await state.update(input);
+    const result = await state.update({ currency: 'USD' });
 
-    expect(safeInvokeMock).toHaveBeenCalledWith('update_settings', { input });
+    expect(result.ok).toBe(true);
+    expect(commandMocks.updateSettings).toHaveBeenCalledWith({ currency: 'USD' });
     expect(state.settings.currency).toBe('USD');
-    expect(state.loading).toBe(false);
   });
 
-  it('records update failures and throws', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: false,
-      error: { kind: 'validation', message: 'Invalid settings' }
-    });
+  it('returns a save failure and keeps the settings', async () => {
+    commandMocks.updateSettings.mockRejectedValue(new Error('Invalid settings'));
     const state = new SettingsState();
 
-    await expect(state.update({ currency: 'JPY' })).rejects.toThrow('Invalid settings');
-    expect(state.error).toBe('Invalid settings');
-    expect(state.loading).toBe(false);
+    expect(await state.update({ currency: 'JPY' })).toMatchObject({
+      ok: false,
+      error: { message: 'Invalid settings' }
+    });
+    expect(state.settings.currency).toBe('EUR');
   });
 
-  it('initializes settings and markOnboardingCompleted updates the settings flag', async () => {
-    safeInvokeMock.mockResolvedValueOnce({ ok: true, data: baseSettings }).mockResolvedValueOnce({
-      ok: true,
-      data: { ...baseSettings, has_completed_onboarding: true }
+  it('initializes the settings, then marks the onboarding as completed', async () => {
+    commandMocks.initializeSettings.mockResolvedValue(baseSettings);
+    commandMocks.updateSettings.mockResolvedValue({
+      ...baseSettings,
+      has_completed_onboarding: true
     });
     const state = new SettingsState();
 
     await state.initialize();
-    await state.markOnboardingCompleted();
+    expect(state.settings).toEqual(baseSettings);
 
+    await state.markOnboardingCompleted();
     expect(state.settings.has_completed_onboarding).toBe(true);
-    expect(safeInvokeMock).toHaveBeenCalledWith('update_settings', {
-      input: { hasCompletedOnboarding: true }
-    });
+    expect(commandMocks.updateSettings).toHaveBeenCalledWith({ hasCompletedOnboarding: true });
   });
 
-  it('throws initialization errors without changing settings', async () => {
-    safeInvokeMock.mockResolvedValue({
-      ok: false,
-      error: { kind: 'database', message: 'Initialization failed' }
-    });
+  it('throws when the settings cannot be initialized, without changing them', async () => {
+    commandMocks.initializeSettings.mockRejectedValue(new Error('Initialization failed'));
     const state = new SettingsState();
     const original = { ...state.settings };
 
     await expect(state.initialize()).rejects.toThrow('Initialization failed');
     expect(state.settings).toEqual(original);
+  });
+
+  it('throws when the onboarding cannot be marked as completed', async () => {
+    commandMocks.updateSettings.mockRejectedValue(new Error('disk full'));
+
+    await expect(new SettingsState().markOnboardingCompleted()).rejects.toThrow('disk full');
+  });
+
+  it('shows a saved currency in every amount, and starts new purchases with it', async () => {
+    commandMocks.updateSettings.mockResolvedValue({ ...baseSettings, currency: 'USD' });
+    expect(regionalManager.formatCurrency(1250)).toContain('€');
+
+    await settingsState.update({ currency: 'USD' });
+
+    expect(regionalManager.formatCurrency(1250)).toBe('$12.50');
+    expect(preferredCurrency()).toBe('USD');
   });
 });
