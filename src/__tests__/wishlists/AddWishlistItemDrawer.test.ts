@@ -61,12 +61,17 @@ const DEFAULT_FORM_STATE: FormState = {
 const mockWishlistService = vi.hoisted(() => ({
   wishlists: [{ id: 'default-wishlist', name: 'Default', isDefault: true }],
   defaultWishlist: { id: 'default-wishlist', name: 'Default', isDefault: true },
-  createWishlist: vi.fn().mockResolvedValue({ id: 'created-wishlist' }),
-  addRailwayModelToWishlist: vi.fn().mockResolvedValue(true)
+  createWishlist: vi.fn(),
+  addRailwayModelToWishlist: vi.fn()
 }));
 
 const mockGetManufacturers = vi.hoisted(() => vi.fn());
 const mockToasterSuccess = vi.hoisted(() => vi.fn());
+const mockToasterInfo = vi.hoisted(() => vi.fn());
+const failure = {
+  ok: false,
+  error: { kind: 'database', message: 'locked', retryable: true }
+};
 
 const mockSuperForm = vi.hoisted(() => {
   const form = createMockStore<FormState>({
@@ -154,7 +159,8 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
 
 vi.mock('#lib/toaster.ts', () => ({
   toaster: {
-    success: (...args: unknown[]) => mockToasterSuccess(...args)
+    success: (...args: unknown[]) => mockToasterSuccess(...args),
+    info: (...args: unknown[]) => mockToasterInfo(...args)
   }
 }));
 
@@ -171,6 +177,8 @@ function makeFormState(overrides: Partial<FormState> = {}): FormState {
     manufacturerId: 'man-1',
     productCode: 'PC-123',
     description: 'Freight Wagon',
+    category: 'FREIGHT_CARS',
+    epoch: 'IV',
     ...overrides
   };
 }
@@ -182,8 +190,14 @@ describe('AddWishlistItemDrawer', () => {
     mockGetManufacturers.mockResolvedValue([
       { id: 'man-1', name: 'ACME Rail' }
     ] satisfies Manufacturer[]);
-    mockWishlistService.createWishlist.mockResolvedValue({ id: 'created-wishlist' });
-    mockWishlistService.addRailwayModelToWishlist.mockResolvedValue(true);
+    mockWishlistService.createWishlist.mockResolvedValue({
+      ok: true,
+      data: { id: 'created-wishlist' }
+    });
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValue({
+      ok: true,
+      data: { modelAlreadyExisted: false, filledDetails: [] }
+    });
     mockSuperForm.validateForm.mockResolvedValue({ valid: true });
     mockSuperForm.form.set({ ...DEFAULT_FORM_STATE });
     mockSuperForm.errors.set({});
@@ -283,7 +297,7 @@ describe('AddWishlistItemDrawer', () => {
   });
 
   it('shows an async error when addRailwayModelToWishlist fails', async () => {
-    mockWishlistService.addRailwayModelToWishlist.mockResolvedValueOnce(false);
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValueOnce(failure);
     const onClose = vi.fn();
     const onSaved = vi.fn();
     const user = userEvent.setup();
@@ -297,10 +311,57 @@ describe('AddWishlistItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'wishlist_modal_save' }));
 
     await waitFor(() => {
-      expect(screen.getByText('wishlist_modal_add_failed')).toBeInTheDocument();
+      expect(screen.getByText(/^wishlist_modal_add_failed: ./)).toBeInTheDocument();
     });
 
     expect(onSaved).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('tells what was filled in when the model was already in the catalogue', async () => {
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValueOnce({
+      ok: true,
+      data: { modelAlreadyExisted: true, filledDetails: ['deliveryDate'] }
+    });
+    const onSaved = vi.fn();
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved } });
+    mockSuperForm.form.set(makeFormState());
+    await userEvent.setup().click(screen.getByRole('button', { name: 'wishlist_modal_save' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mockToasterInfo).toHaveBeenCalledWith('add_model_missing_details_filled', {
+      duration: 8000
+    });
+    expect(mockToasterSuccess).not.toHaveBeenCalled();
+  });
+
+  it('creates a new list once, also when the model is saved at the second attempt', async () => {
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValueOnce(failure);
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved } });
+    mockSuperForm.form.set(makeFormState({ newListName: 'Christmas' }));
+
+    await user.click(screen.getByRole('button', { name: 'wishlist_modal_save' }));
+    await screen.findByText(/^wishlist_modal_add_failed/);
+    await user.click(screen.getByRole('button', { name: 'wishlist_modal_save' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mockWishlistService.createWishlist).toHaveBeenCalledExactlyOnceWith('Christmas');
+    expect(mockWishlistService.addRailwayModelToWishlist).toHaveBeenLastCalledWith(
+      expect.objectContaining({ wishlistId: 'created-wishlist' })
+    );
+  });
+
+  it('keeps the form open when the new list is not created', async () => {
+    mockWishlistService.createWishlist.mockResolvedValueOnce(failure);
+    const onSaved = vi.fn();
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved } });
+    mockSuperForm.form.set(makeFormState({ newListName: 'Christmas' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'wishlist_modal_save' }));
+
+    expect(await screen.findByText(/^wishlist_modal_create_failed: ./)).toBeInTheDocument();
+    expect(mockWishlistService.addRailwayModelToWishlist).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

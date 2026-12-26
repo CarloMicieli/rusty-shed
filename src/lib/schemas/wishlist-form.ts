@@ -34,3 +34,6 @@ export const wishlistFormSchema = z.object({
 });
 
 export type WishlistFormData = z.infer<typeof wishlistFormSchema>;
+
+/** What the form holds while it is being filled in, when a required choice can still be missing */
+export type WishlistFormValues = Required<z.input<typeof wishlistFormSchema>>;

@@ -82,7 +82,7 @@ describe('WishlistState', () => {
   describe('fetchWishlists', () => {
     it('should load wishlists', async () => {
       const mockList = [
-        { id: '1', name: 'Main', is_default: true, count: 0, updated_at: '', total_value: {} }
+        { id: '1', name: 'Main', isDefault: true, count: 0, updatedAt: '', totalValue: {} }
       ];
       tauriMock.mockCommand('get_wishlists', mockList);
 
@@ -99,10 +99,10 @@ describe('WishlistState', () => {
       const result = {
         id: 'real-id',
         name: inputName,
-        is_default: false,
+        isDefault: false,
         count: 0,
-        updated_at: '',
-        total_value: {}
+        updatedAt: '',
+        totalValue: {}
       };
 
       tauriMock.mockCommandWithDelay('create_wishlist', 50, result);

@@ -9,14 +9,14 @@
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Rows3 from '@lucide/svelte/icons/rows-3';
-  import { commands, type WishlistItem, type WishlistPreview } from '#lib/bindings.ts';
+  import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import DisclosureSection from '#lib/components/DisclosureSection.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import AddWishlistItemDrawer from './AddWishlistItemDrawer.svelte';
   import MoveModelModal from './components/MoveModelModal.svelte';
   import PurchaseDialog from './components/PurchaseDialog.svelte';
@@ -24,6 +24,8 @@
   import WishlistTableView from './components/WishlistTableView.svelte';
   import WishlistTabs from './components/WishlistTabs.svelte';
   import WishlistTotals from './components/WishlistTotals.svelte';
+  import { announceChange } from './change-messages';
+  import { ItemModel } from './ItemModel.svelte';
   import { getWishlistContext } from './WishlistState.svelte';
   import { groupWishlistItems } from './utils/wishlist-items';
 
@@ -34,14 +36,20 @@
     | { kind: 'remove'; item: WishlistItem; name: string }
     | { kind: 'deleteList'; wishlist: WishlistPreview };
 
-  const wishlistService = getWishlistContext();
+  interface Props {
+    /** A model was bought, and is now in the collection */
+    onPurchased?: () => void;
+  }
+
+  const { onPurchased }: Props = $props();
+  const wishlistState = getWishlistContext();
   // The table needs more width than a phone has, so phones always get the compact rows
   const fitsTable = new MediaQuery('min-width: 768px');
 
-  const wishlists = $derived(wishlistService.wishlists);
-  const activeWishlist = $derived(wishlistService.activeWishlist);
-  const activeWishlistId = $derived(wishlistService.activeWishlistId);
-  const items = $derived(wishlistService.wishlistItems);
+  const wishlists = $derived(wishlistState.wishlists);
+  const activeWishlist = $derived(wishlistState.activeWishlist);
+  const activeWishlistId = $derived(wishlistState.activeWishlistId);
+  const items = $derived(wishlistState.wishlistItems);
   const groups = $derived(groupWishlistItems(items));
   const otherTargets = $derived(wishlists.filter((w) => w.id !== activeWishlistId));
 
@@ -54,17 +62,17 @@
   let isSwitching = $state(false);
   let dialog = $state.raw<OpenDialog | null>(null);
 
-  const isLoading = $derived((wishlistService.isLoading || isSwitching) && items.length === 0);
+  const isLoading = $derived((wishlistState.isLoading || isSwitching) && items.length === 0);
 
   onMount(async () => {
-    await wishlistService.fetchWishlists();
+    await wishlistState.fetchWishlists();
     await selectFallback();
   });
 
   async function handleSelect(id: string) {
     isSwitching = true;
     try {
-      await wishlistService.selectWishlist(id);
+      await wishlistState.selectWishlist(id);
     } finally {
       isSwitching = false;
     }
@@ -72,8 +80,8 @@
 
   /** Without a selected list (no default one, or it was just deleted), opens another. */
   async function selectFallback() {
-    if (wishlistService.activeWishlistId) return;
-    const next = wishlistService.defaultWishlist ?? wishlistService.wishlists[0];
+    if (wishlistState.activeWishlistId) return;
+    const next = wishlistState.defaultWishlist ?? wishlistState.wishlists[0];
     if (next) await handleSelect(next.id);
   }
 
@@ -86,17 +94,15 @@
   }
 
   async function handleCreate() {
-    const created = await wishlistService.createWishlist(getNextWishlistName());
-    if (created) await handleSelect(created.id);
+    const name = getNextWishlistName();
+    const created = await announceChange(() => wishlistState.createWishlist(name));
+    if (created.ok) await handleSelect(created.data.id);
   }
 
   async function getModelName(item: WishlistItem): Promise<string> {
-    try {
-      const model = await commands.getRailwayModelById(item.railwayModelId, getLocale());
-      return model?.description ?? item.railwayModelId;
-    } catch {
-      return item.railwayModelId;
-    }
+    const itemModel = new ItemModel();
+    await itemModel.load(item.railwayModelId);
+    return itemModel.model?.description ?? item.railwayModelId;
   }
 
   async function openItemDialog(kind: 'purchase' | 'move' | 'remove', itemId: string) {
@@ -111,24 +117,27 @@
 
   function handleMove(toId: string) {
     if (dialog?.kind !== 'move' || !activeWishlistId) return;
-    void wishlistService.moveItemToList(dialog.item.id, activeWishlistId, toId);
+    const itemId = dialog.item.id;
+    const fromId = activeWishlistId;
+    void announceChange(() => wishlistState.moveItemToList(itemId, fromId, toId));
     closeDialog();
   }
 
   async function handleConfirm() {
     const confirmed = dialog;
     closeDialog();
-    if (confirmed?.kind === 'remove' && activeWishlistId) {
-      await wishlistService.removeItem(activeWishlistId, confirmed.item.id);
+    const listId = activeWishlistId;
+    if (confirmed?.kind === 'remove' && listId) {
+      await announceChange(() => wishlistState.removeItem(listId, confirmed.item.id));
     } else if (confirmed?.kind === 'deleteList') {
-      await wishlistService.deleteWishlist(confirmed.wishlist.id);
+      await announceChange(() => wishlistState.deleteWishlist(confirmed.wishlist.id));
       await selectFallback();
     }
   }
 
-  async function handlePurchaseSuccess() {
-    closeDialog();
-    if (activeWishlistId) await wishlistService.onPurchaseSuccess(activeWishlistId);
+  async function handleRetry() {
+    await wishlistState.retry();
+    await selectFallback();
   }
 
   function setViewMode(mode: 'grid' | 'table') {
@@ -205,10 +214,23 @@
         {activeWishlist}
         onSelect={(id) => void handleSelect(id)}
         onCreate={() => void handleCreate()}
-        onRename={(id, name) => void wishlistService.renameWishlist(id, name)}
-        onSetDefault={(id) => void wishlistService.setDefaultWishlist(id)}
+        onRename={(id, name) => void announceChange(() => wishlistState.renameWishlist(id, name))}
+        onSetDefault={(id) => void announceChange(() => wishlistState.setDefaultWishlist(id))}
         onDelete={(wishlist) => (dialog = { kind: 'deleteList', wishlist })}
       />
+    {/if}
+
+    {#if wishlistState.error && !isLoading}
+      <div
+        class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center"
+        role="alert"
+      >
+        <p class="font-semibold text-destructive">{m.wishlists_error_load()}</p>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(wishlistState.error)}</p>
+        <Button variant="outline" onclick={() => void handleRetry()}>
+          {m.maintenance_error_retry()}
+        </Button>
+      </div>
     {/if}
 
     {#if isLoading}
@@ -229,13 +251,16 @@
       </div>
 
       {#if items.length === 0}
-        <EmptyState
-          icon={PackagePlus}
-          title={m.wishlists_no_model_title()}
-          description={m.wishlists_no_model_description()}
-          ctaLabel={m.wishlists_add_model_button()}
-          onCta={() => (showAddModelDrawer = true)}
-        />
+        <!-- After a failed load, nobody knows whether the list is empty -->
+        {#if !wishlistState.error}
+          <EmptyState
+            icon={PackagePlus}
+            title={m.wishlists_no_model_title()}
+            description={m.wishlists_no_model_description()}
+            ctaLabel={m.wishlists_add_model_button()}
+            onCta={() => (showAddModelDrawer = true)}
+          />
+        {/if}
       {:else if groups.open.length === 0}
         <p class="py-6 text-center text-sm text-muted-foreground">{m.wishlists_all_closed()}</p>
       {:else}
@@ -251,7 +276,7 @@
           {@render ItemList(groups.closed)}
         </DisclosureSection>
       {/if}
-    {:else if wishlists.length === 0}
+    {:else if wishlists.length === 0 && !wishlistState.error}
       <EmptyState
         icon={Heart}
         title={m.wishlists_empty_title()}
@@ -285,7 +310,10 @@
     itemName={dialog.name}
     initialPriceAmount={dialog.item.desiredPrice ? Number(dialog.item.desiredPrice.amount) : null}
     onClose={closeDialog}
-    onSuccess={handlePurchaseSuccess}
+    onSuccess={() => {
+      closeDialog();
+      onPurchased?.();
+    }}
   />
 {/if}
 

@@ -5,12 +5,12 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { commands, type RailwayModelView, type WishlistItem } from '#lib/bindings.ts';
+  import type { WishlistItem } from '#lib/bindings.ts';
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { ItemModel } from '../ItemModel.svelte';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
@@ -24,15 +24,10 @@
 
   const { item, wishlistId, viewMode = 'grid', onRemove, onMove, onPurchase }: Props = $props();
 
-  let model = $state.raw<RailwayModelView | null>(null);
+  const itemModel = new ItemModel();
+  const model = $derived(itemModel.model);
 
-  onMount(async () => {
-    try {
-      model = await commands.getRailwayModelById(item.railwayModelId, getLocale());
-    } catch (e) {
-      console.warn('Failed to load model details for wishlist table row', e);
-    }
-  });
+  onMount(() => void itemModel.load(item.railwayModelId));
 
   const isOpen = $derived(isOpenItem(item));
 

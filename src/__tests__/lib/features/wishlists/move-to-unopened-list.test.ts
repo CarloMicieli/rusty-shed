@@ -11,7 +11,8 @@ const item = (id: string) => ({
   railway_model_id: 'm-' + id,
   priority: 'NORMAL',
   status: 'WANTED',
-  added_date: '2026-01-01'
+  added_date: '2026-01-01',
+  tracked_prices: []
 });
 beforeEach(() => {
   const lists: Record<string, ReturnType<typeof item>[]> = {

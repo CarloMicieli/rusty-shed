@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const safeInvoke = vi.hoisted(() => vi.fn());
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke,
-  getErrorMessage: String,
-  isRetryableError: () => false
-}));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('#lib/toaster.ts', () => ({
   toaster: { loading: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() }
 }));
@@ -27,19 +23,19 @@ class Backend {
   #waiting: { command: string; answer: () => void }[] = [];
 
   invoke = (command: string, args?: { input?: { name: string }; id?: string }) => {
-    if (command === 'get_wishlist_by_id') return Promise.resolve({ ok: true, data: list('any') });
+    if (command === 'get_wishlist_by_id') return Promise.resolve(list('any'));
     return new Promise((resolve) => {
       // A read sees what is stored when it is asked, a change is stored when it is answered
       const read = this.stored.map((wishlist) => ({ ...wishlist }));
       const answer = () => {
-        if (command === 'get_wishlists') return resolve({ ok: true, data: read });
+        if (command === 'get_wishlists') return resolve(read);
         if (command === 'delete_wishlist') {
           this.stored = this.stored.filter(({ id }) => id !== args?.id);
-          return resolve({ ok: true, data: null });
+          return resolve(null);
         }
         const created = list('new', args?.input?.name);
         this.stored = [...this.stored, created];
-        resolve({ ok: true, data: created });
+        resolve(created);
       };
       this.#waiting.push({ command, answer });
     });
@@ -72,7 +68,7 @@ describe('a load of the wishlists that overlaps a change', () => {
 
   beforeEach(() => {
     backend = new Backend();
-    safeInvoke.mockReset().mockImplementation(backend.invoke);
+    invoke.mockReset().mockImplementation(backend.invoke);
     state = new WishlistState();
   });
 
@@ -98,7 +94,7 @@ describe('a load of the wishlists that overlaps a change', () => {
   it('waits for a change that was already being saved', async () => {
     const change = state.createWishlist('New');
     const load = state.fetchWishlists();
-    expect(safeInvoke).not.toHaveBeenCalledWith('get_wishlists');
+    expect(invoke.mock.calls.map(([command]) => command)).not.toContain('get_wishlists');
 
     await backend.answer('create_wishlist');
     await backend.finish(load, change);
@@ -121,8 +117,6 @@ describe('a load of the wishlists that overlaps a change', () => {
     await load;
 
     expect(ids()).toEqual(['old']);
-    expect(safeInvoke.mock.calls.filter(([command]) => command === 'get_wishlists')).toHaveLength(
-      1
-    );
+    expect(invoke.mock.calls.filter(([command]) => command === 'get_wishlists')).toHaveLength(1);
   });
 });

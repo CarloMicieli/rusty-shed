@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount, untrack } from 'svelte';
-  import X from '@lucide/svelte/icons/x';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { commands } from '#lib/bindings.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
-  import type { Currency, SellerView } from '#lib/bindings.ts';
+  import type { Currency } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import { createSellerOptions } from '../FormOptions.svelte';
+  import { getWishlistContext } from '../WishlistState.svelte';
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
 
   interface Props {
@@ -19,6 +21,7 @@
     itemName: string;
     initialPriceAmount?: number | null;
     onClose: () => void;
+    /** The model is now in the collection too, which has to be loaded again */
     onSuccess: () => void;
   }
 
@@ -32,6 +35,10 @@
     onSuccess
   }: Props = $props();
 
+  const wishlistState = getWishlistContext();
+  const sellers = createSellerOptions();
+  onMount(() => void sellers.load());
+
   // ── Form state ───────────────────────────────────────────────────────────────
   let priceAmount = $state<number | null>(untrack(() => initialPriceAmount));
   let priceCurrency = $state<Currency>(preferredCurrency());
@@ -43,24 +50,8 @@
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
 
-  // ── Data state ───────────────────────────────────────────────────────────────
-  let sellers = $state<SellerView[]>([]);
-  let loadingSellers = $state(false);
-
   // ── Computed today's date for max date validation ────────────────────────────
   const today = todayIsoDate();
-
-  // ── Load initial data ─────────────────────────────────────────────────────────
-  onMount(async () => {
-    loadingSellers = true;
-    try {
-      sellers = await commands.getSellers();
-    } catch (e) {
-      console.warn('Failed to load purchase dialog data', e);
-    } finally {
-      loadingSellers = false;
-    }
-  });
 
   // ── Reset form on close ───────────────────────────────────────────────────────
   function resetForm() {
@@ -80,13 +71,6 @@
     onClose();
   }
 
-  function handleKeydown(e: KeyboardEvent) {
-    // An open list or calendar takes the key first
-    if (e.key === 'Escape' && !e.defaultPrevented && open && !isSubmitting) {
-      handleClose();
-    }
-  }
-
   // ── Submit ────────────────────────────────────────────────────────────────────
   async function handleSubmit(e: Event) {
     e.preventDefault();
@@ -100,140 +84,87 @@
     // The field tells that the text can't be read
     if (Number.isNaN(priceAmount)) return;
 
-    const amountCents = priceAmount;
-
     if (purchaseDate > today) {
       error = m.purchase_dialog_error_future_date_forbidden();
       return;
     }
 
     isSubmitting = true;
-    try {
-      await commands.purchaseWishlistItem({
-        wishlistId,
-        wishlistItemId,
-        priceAmount: amountCents as number,
-        priceCurrency,
-        purchaseDate,
-        sellerId: selectedSellerId || null,
-        purchaseCondition: selectedPurchaseCondition || null,
-        modelCondition: selectedModelCondition || null,
-        boxCondition: selectedBoxCondition || null
-      });
+    const result = await wishlistState.purchaseItem({
+      wishlistId,
+      wishlistItemId,
+      priceAmount,
+      priceCurrency,
+      purchaseDate,
+      sellerId: selectedSellerId || null,
+      purchaseCondition: selectedPurchaseCondition || null,
+      modelCondition: selectedModelCondition || null,
+      boxCondition: selectedBoxCondition || null
+    });
+    isSubmitting = false;
 
-      // The model is now in the collection too, whose pages keep what they have loaded
-      void collectionState.forceRefresh();
-      resetForm();
-      onSuccess();
-    } catch (e) {
-      console.error('Purchase failed:', e);
-      error = purchaseErrorMessage(e, m.purchase_dialog_error_save_failed());
-    } finally {
-      isSubmitting = false;
+    if (!result.ok) {
+      console.error('[Wishlist] Failed to save the purchase:', result.error);
+      error = purchaseFailureMessage(result.error, m.purchase_dialog_error_save_failed());
+      return;
     }
+    resetForm();
+    toaster.success(m.purchase_dialog_success(), { duration: 2000 });
+    onSuccess();
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<Dialog.Root bind:open={() => open, (isOpen) => !isOpen && handleClose()}>
+  <Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+    <Dialog.Header>
+      <Dialog.Title class="flex items-center gap-2">
+        <ShoppingCart size={20} class="text-primary" aria-hidden="true" />
+        {m.purchase_dialog_title()}
+      </Dialog.Title>
+      <Dialog.Description>{itemName}</Dialog.Description>
+    </Dialog.Header>
 
-{#if open}
-  <!-- Overlay -->
-  <div
-    class="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md transition-all duration-300"
-    onclick={handleClose}
-    aria-hidden="true"
-  ></div>
+    <form onsubmit={handleSubmit} class="space-y-5">
+      <PurchasePaymentFields
+        bind:priceAmount
+        bind:priceCurrency
+        bind:purchaseDate
+        bind:selectedSellerId
+        bind:selectedPurchaseCondition
+        bind:selectedModelCondition
+        bind:selectedBoxCondition
+        sellers={sellers.items}
+        sellersError={sellers.hasFailed ? m.wishlist_price_error_load_sellers() : undefined}
+        {isSubmitting}
+        {today}
+      />
 
-  <!-- Dialog -->
-  <div
-    class="fixed top-1/2 left-1/2 z-[101] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 p-4"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="purchase-dialog-title"
-  >
-    <div
-      class="flex flex-col overflow-hidden rounded-2xl border border-amber-500/20 bg-layout-surface shadow-2xl"
-    >
-      <!-- Header -->
-      <div class="flex items-center justify-between border-b border-white/5 p-6">
-        <div class="flex items-center gap-3">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"
-          >
-            <ShoppingCart size={20} />
-          </div>
-          <div>
-            <h2 id="purchase-dialog-title" class="text-xl font-bold tracking-tight text-zinc-100">
-              {m.purchase_dialog_title()}
-            </h2>
-            <p class="truncate text-sm text-zinc-500">{itemName}</p>
-          </div>
-        </div>
-        <button
-          onclick={handleClose}
-          class="rounded-lg p-2 text-zinc-500 transition-colors hover:bg-white/5 hover:text-white"
-          disabled={isSubmitting}
-          type="button"
-          aria-label={m.purchase_dialog_cancel()}
+      {#if error}
+        <p
+          class="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
         >
-          <X size={20} />
-        </button>
+          {error}
+        </p>
+      {/if}
+
+      <div class="flex justify-end gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          class="h-11 md:h-9"
+          disabled={isSubmitting}
+          onclick={handleClose}
+        >
+          {m.purchase_dialog_cancel()}
+        </Button>
+        <Button type="submit" class="h-11 md:h-9" disabled={isSubmitting}>
+          {#if isSubmitting}
+            <Loader2 size={16} class="animate-spin" aria-hidden="true" />
+          {/if}
+          {m.purchase_dialog_submit()}
+        </Button>
       </div>
-
-      <!-- Form -->
-      <div class="p-6">
-        {#if loadingSellers}
-          <div class="flex items-center justify-center py-10">
-            <Loader2 size={28} class="animate-spin text-amber-500" />
-          </div>
-        {:else}
-          <form onsubmit={handleSubmit} class="space-y-5">
-            <PurchasePaymentFields
-              bind:priceAmount
-              bind:priceCurrency
-              bind:purchaseDate
-              bind:selectedSellerId
-              bind:selectedPurchaseCondition
-              bind:selectedModelCondition
-              bind:selectedBoxCondition
-              {sellers}
-              {isSubmitting}
-              {today}
-            />
-
-            <!-- Error message -->
-            {#if error}
-              <p
-                class="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
-              >
-                {error}
-              </p>
-            {/if}
-
-            <!-- Actions -->
-            <div class="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onclick={handleClose}
-                disabled={isSubmitting}
-                class="rounded-xl border border-white/10 bg-transparent px-5 py-2.5 text-sm font-bold text-zinc-400 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50"
-              >
-                {m.purchase_dialog_cancel()}
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                class="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-black transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {#if isSubmitting}
-                  <Loader2 size={16} class="animate-spin" />
-                {/if}
-                {m.purchase_dialog_submit()}
-              </button>
-            </div>
-          </form>
-        {/if}
-      </div>
-    </div>
-  </div>
-{/if}
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

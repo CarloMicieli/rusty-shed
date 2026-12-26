@@ -17,6 +17,8 @@
     selectedModelCondition: string;
     selectedBoxCondition: string;
     sellers: SellerView[];
+    /** Shown when the sellers could not be loaded */
+    sellersError?: string;
     isSubmitting: boolean;
     today: string;
   }
@@ -30,6 +32,7 @@
     selectedModelCondition = $bindable(),
     selectedBoxCondition = $bindable(),
     sellers,
+    sellersError,
     isSubmitting,
     today
   }: Props = $props();
@@ -83,7 +86,7 @@
 <div class="space-y-2">
   <label
     for="purchase-price"
-    class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+    class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase"
   >
     {m.purchase_dialog_price_label()}
   </label>
@@ -101,12 +104,7 @@
   </div>
 </div>
 
-<FormCurrency
-  id="purchase-currency"
-  bind:value={priceCurrency}
-  disabled={isSubmitting}
-  contentClass="z-[200]"
-/>
+<FormCurrency id="purchase-currency" bind:value={priceCurrency} disabled={isSubmitting} />
 
 <!-- Purchase Date -->
 <div class="space-y-2">
@@ -125,7 +123,7 @@
 <div class="space-y-2">
   <label
     for="purchase-seller"
-    class="ml-1 text-[10px] font-bold tracking-[0.2em] text-zinc-500 uppercase"
+    class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase"
   >
     {m.purchase_dialog_seller_label()}
   </label>
@@ -133,13 +131,14 @@
     id="purchase-seller"
     bind:value={selectedSellerId}
     disabled={isSubmitting}
-    class="h-12 w-full appearance-none rounded-xl border border-white/10 bg-zinc-950 px-4 text-sm text-zinc-100 focus:border-white/20 focus:outline-none"
+    class="h-10 w-full rounded-md border border-layout-border bg-layout-surface px-3 text-sm text-foreground focus-visible:border-primary/60 focus-visible:ring-[3px] focus-visible:ring-primary/20 focus-visible:outline-none"
   >
     <option value="">{m.purchase_dialog_seller_placeholder()}</option>
     {#each sellers as seller (seller.id)}
       <option value={seller.id}>{seller.name}</option>
     {/each}
   </select>
+  {#if sellersError}<p class="text-xs text-destructive">{sellersError}</p>{/if}
 </div>
 
 <!-- Condition inputs (2×2: Purchase + Model on row 1, Box spanning row 2) -->
@@ -165,7 +164,7 @@
         {purchaseConditionLabel}
       </Select.Trigger>
       <Select.Content
-        class="z-[200] border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
+        class="border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
       >
         {#each PURCHASE_CONDITION_OPTIONS as opt (opt.value)}
           <Select.Item value={opt.value} label={opt.label} />
@@ -195,7 +194,7 @@
         {modelConditionLabel}
       </Select.Trigger>
       <Select.Content
-        class="z-[200] border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
+        class="border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
       >
         {#each MODEL_CONDITION_OPTIONS as opt (opt.value)}
           <Select.Item value={opt.value} label={opt.label} />
@@ -225,7 +224,7 @@
         {boxConditionLabel}
       </Select.Trigger>
       <Select.Content
-        class="z-[200] border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
+        class="border-layout-border bg-layout-surface text-foreground [&_[data-highlighted]]:bg-primary/10 [&_[data-highlighted]]:text-primary"
       >
         {#each BOX_CONDITION_OPTIONS as opt (opt.value)}
           <Select.Item value={opt.value} label={opt.label} />

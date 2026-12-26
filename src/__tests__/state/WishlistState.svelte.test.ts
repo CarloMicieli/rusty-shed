@@ -22,13 +22,15 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   railway_model_field_delivery_date: () => 'Delivery Date',
   add_model_missing_details_filled: ({ code, details }: { code: string; details: string }) =>
     `${code} completed: ${details}`,
-  purchase_dialog_success: () => 'Purchase recorded'
+  wishlist_item_not_found: () => 'Item not found'
 }));
 
 import { invoke } from '@tauri-apps/api/core';
 import { toaster } from '#lib/toaster.ts';
 import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
-import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
+import { announceChange } from '#lib/features/wishlists/change-messages.ts';
+import { toWishlistItem } from '#lib/features/wishlists/utils/wishlist-items.ts';
+import type { WishlistItem, WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
 
 const mockInvoke = vi.mocked(invoke);
 
@@ -58,6 +60,22 @@ function makeItem(id: string, railwayModelId = 'model-1'): WishlistItem {
     desiredPrice: null,
     purchasedPrice: null,
     trackedPrices: []
+  };
+}
+
+/** An item as the backend sends it with its list */
+function makeView(id: string): WishlistItemView {
+  return {
+    id,
+    railway_model_id: 'model-1',
+    priority: 'NORMAL',
+    status: 'WANTED',
+    added_date: '2026-01-01',
+    removed_date: null,
+    notes: null,
+    desired_price: null,
+    purchased_price: null,
+    tracked_prices: []
   };
 }
 
@@ -123,9 +141,8 @@ describe('WishlistState', () => {
   describe('$derived wishlistItems', () => {
     it('returns items for the active wishlist', async () => {
       const previews = [makePreview('w1')];
-      const item = makeItem('i1');
       mockInvoke.mockResolvedValueOnce(previews);
-      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [item] });
+      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeView('i1')] });
 
       const state = createWishlistState();
       await state.fetchWishlists();
@@ -182,7 +199,10 @@ describe('WishlistState', () => {
       await state.fetchWishlists();
 
       expect(state.activeWishlistId).toBe('single');
-      expect(mockInvoke).toHaveBeenCalledWith('get_wishlist_by_id', { id: 'single' });
+      expect(mockInvoke.mock.calls[1].slice(0, 2)).toEqual([
+        'get_wishlist_by_id',
+        { id: 'single' }
+      ]);
     });
   });
 
@@ -235,7 +255,7 @@ describe('WishlistState', () => {
 
       expect(state.wishlists).toHaveLength(1);
       expect(state.wishlists[0].id).toBe('w-new');
-      expect(result).toBeTruthy();
+      expect(result).toMatchObject({ ok: true });
     });
 
     it('adds no wishlist on failure', async () => {
@@ -245,7 +265,7 @@ describe('WishlistState', () => {
       const result = await state.createWishlist('Bad Wishlist');
 
       expect(state.wishlists).toHaveLength(0);
-      expect(result).toBeNull();
+      expect(result).toMatchObject({ ok: false, error: { kind: 'unknown' } });
     });
   });
 
@@ -282,7 +302,7 @@ describe('WishlistState', () => {
       const realItem = makeItem('real-id', 'model-42');
       mockInvoke
         .mockResolvedValueOnce(realItem)
-        .mockResolvedValueOnce({ id: 'w1', items: [realItem] })
+        .mockResolvedValueOnce({ id: 'w1', items: [makeView('real-id')] })
         .mockResolvedValueOnce([makePreview('w1')]);
 
       const state = createWishlistState();
@@ -290,7 +310,7 @@ describe('WishlistState', () => {
       const result = await state.addItem('w1', 'model-42');
 
       expect(state.itemsByWishlist['w1']).toHaveLength(1);
-      expect(result).toBeTruthy();
+      expect(result).toMatchObject({ ok: true });
     });
 
     it('adds no item on failure', async () => {
@@ -306,9 +326,8 @@ describe('WishlistState', () => {
   describe('removeItem', () => {
     it('removes the item once it is saved', async () => {
       const previews = [makePreview('w1')];
-      const item = makeItem('i1');
       mockInvoke.mockResolvedValueOnce(previews);
-      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [item] });
+      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeView('i1')] });
       mockInvoke.mockResolvedValueOnce(null); // remove_from_wishlist
 
       const state = createWishlistState();
@@ -321,9 +340,8 @@ describe('WishlistState', () => {
 
     it('keeps the item on failure', async () => {
       const previews = [makePreview('w1')];
-      const item = makeItem('i1');
       mockInvoke.mockResolvedValueOnce(previews);
-      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [item] });
+      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeView('i1')] });
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'Removal failed' });
 
       const state = createWishlistState();
@@ -339,7 +357,9 @@ describe('WishlistState', () => {
     it('does nothing when source item is missing', async () => {
       const state = createWishlistState();
 
-      await state.moveItemToList('missing-item', 'wl-from', 'wl-to');
+      const result = await state.moveItemToList('missing-item', 'wl-from', 'wl-to');
+
+      expect(result).toMatchObject({ ok: false, error: { kind: 'not_found' } });
 
       expect(mockInvoke).not.toHaveBeenCalled();
       expect(state.itemsByWishlist['wl-from']).toBeUndefined();
@@ -355,7 +375,7 @@ describe('WishlistState', () => {
       mockInvoke
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'wl-from', items: [] })
-        .mockResolvedValueOnce({ id: 'wl-to', items: [makeItem('i-1')] })
+        .mockResolvedValueOnce({ id: 'wl-to', items: [makeView('i-1')] })
         .mockResolvedValueOnce([makePreview('wl-from'), { ...makePreview('wl-to'), count: 1 }]);
 
       await state.moveItemToList('i-1', 'wl-from', 'wl-to');
@@ -392,9 +412,12 @@ describe('WishlistState', () => {
       await state.renameWishlist('w1', 'Renamed');
 
       expect(state.wishlists[0].name).toBe('Renamed');
-      expect(mockInvoke).toHaveBeenCalledWith('rename_wishlist', {
-        input: { wishlistId: 'w1', name: 'Renamed' }
-      });
+      expect(mockInvoke.mock.calls[0].slice(0, 2)).toEqual([
+        'rename_wishlist',
+        {
+          input: { wishlistId: 'w1', name: 'Renamed' }
+        }
+      ]);
     });
 
     it('keeps the name when backend returns an error', async () => {
@@ -434,7 +457,7 @@ describe('WishlistState', () => {
         .mockResolvedValueOnce(previews) // fetch wishlists
         .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [] }) // load selected list
         .mockResolvedValueOnce({ modelAlreadyExisted: false, filledDetails: [] }) // add_railway_model_to_wish_list
-        .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeItem('i1')] }) // refresh active items
+        .mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeView('i1')] }) // refresh active items
         .mockResolvedValueOnce(previews); // refresh wishlists
 
       const state = createWishlistState();
@@ -460,7 +483,7 @@ describe('WishlistState', () => {
         addedDate: null
       });
 
-      expect(ok).toBe(true);
+      expect(ok).toMatchObject({ ok: true });
       expect(state.itemsByWishlist['w1']).toHaveLength(1);
     });
 
@@ -488,120 +511,58 @@ describe('WishlistState', () => {
         addedDate: null
       });
 
-      expect(ok).toBe(false);
+      expect(ok).toMatchObject({ ok: false });
       expect(mockInvoke).toHaveBeenCalledTimes(1);
     });
-
-    it('tells the user what was filled in when the model was already in the catalogue', async () => {
-      mockInvoke
-        .mockResolvedValueOnce({ modelAlreadyExisted: true, filledDetails: ['deliveryDate'] }) // add_railway_model_to_wish_list
-        .mockResolvedValueOnce([makePreview('w1', true)]); // refresh wishlists
-      const state = createWishlistState();
-
-      const ok = await state.addRailwayModelToWishlist({
-        railwayModel: {
-          manufacturerId: 'm-1',
-          productCode: 'P1',
-          description: { en: 'Model' },
-          category: 'LOCOMOTIVE',
-          scale: 'H0',
-          epoch: 'IV',
-          powerMethod: 'DC',
-          rollingStocks: []
-        },
-        wishlistId: 'w1',
-        priority: 'NORMAL',
-        status: null,
-        desiredPriceAmount: null,
-        desiredPriceCurrency: null,
-        notes: null,
-        addedDate: null
-      });
-
-      expect(ok).toBe(true);
-      expect(toaster.info).toHaveBeenCalledWith('P1 completed: Delivery Date', { duration: 8000 });
-      expect(toaster.success).not.toHaveBeenCalled();
-    });
   });
 
-  describe('onPurchaseSuccess and preview normalization', () => {
-    it('reloads items and confirms purchase success', async () => {
-      mockInvoke.mockResolvedValueOnce({ id: 'w1', name: 'Wishlist w1', items: [makeItem('i-1')] });
-      const state = createWishlistState();
-
-      await state.onPurchaseSuccess('w1');
-
-      expect(state.itemsByWishlist['w1']).toHaveLength(1);
+  it.each([
+    ['purchaseItem', 'purchase_wishlist_item'],
+    ['updateItem', 'update_wishlist_item'],
+    ['trackPrice', 'track_wishlist_price'],
+    ['removePrice', 'remove_wishlist_price']
+  ] as const)('%s loads the items of the list again', async (method, command) => {
+    mockInvoke.mockImplementation(async (name) => {
+      if (name === 'get_wishlists') return [makePreview('w1')];
+      return name === 'get_wishlist_by_id' ? { id: 'w1', items: [makeView('i-1')] } : null;
     });
+    const state = createWishlistState();
+    state.itemsByWishlist['w1'] = [];
 
-    it('normalizes preview with snake_case fallback fields', () => {
-      const state = createWishlistState();
-      const normalized = state._normalizePreview({
-        id: 'w1',
-        name: 'Wishlist',
-        notes: null,
-        is_default: true,
-        count: 2,
-        updated_at: '2026-03-01T00:00:00Z',
-        total_value: { EUR: 25 }
-      });
+    const change = state[method] as (args: { wishlistId: string }) => Promise<unknown>;
+    expect(await change.call(state, { wishlistId: 'w1' })).toMatchObject({ ok: true });
 
-      expect(normalized.isDefault).toBe(true);
-      expect(normalized.updatedAt).toBe('2026-03-01T00:00:00Z');
-      expect(normalized.totalValue).toEqual({ EUR: 25 });
-    });
+    expect(mockInvoke.mock.calls[0][0]).toBe(command);
+    expect(state.itemsByWishlist['w1']).toHaveLength(1);
   });
 
-  describe('_normalizeItem', () => {
-    it('normalizes camelCase fields', () => {
-      const state = createWishlistState();
-      const normalized = state._normalizeItem({
-        id: 'i1',
-        railwayModelId: 'model-1',
-        priority: 'HIGH',
-        status: 'WANTED',
-        addedDate: '2026-01-01',
-        removedDate: null,
-        notes: 'test',
-        desiredPrice: null,
-        purchasedPrice: null,
-        trackedPrices: []
-      });
-      expect(normalized.id).toBe('i1');
-      expect(normalized.railwayModelId).toBe('model-1');
-      expect(normalized.priority).toBe('HIGH');
-    });
-
-    it('normalizes snake_case fields from backend', () => {
-      const state = createWishlistState();
-      const normalized = state._normalizeItem({
-        id: 'i2',
-        railway_model_id: 'model-2',
-        priority: 'NORMAL',
-        status: 'WANTED',
-        added_date: '2026-02-01',
-        removed_date: null,
-        notes: null,
-        desired_price: null,
-        purchased_price: null,
-        tracked_prices: [{ id: 'p1' }]
-      });
-      expect(normalized.trackedPrices).toEqual([{ id: 'p1' }]);
-      expect(normalized.id).toBe('i2');
-      expect(normalized.railwayModelId).toBe('model-2');
-      expect(normalized.addedDate).toBe('2026-02-01');
+  it('reads the items as the backend sends them', () => {
+    const view = {
+      ...makeView('i2'),
+      tracked_prices: [
+        {
+          id: 'p1',
+          sellerId: 's1',
+          price: { amount: 100, currency: 'EUR' },
+          observedOn: '2026-02-01'
+        }
+      ]
+    } as WishlistItemView;
+    expect(toWishlistItem(view)).toEqual({
+      ...makeItem('i2'),
+      trackedPrices: view.tracked_prices
     });
   });
 
   /** Only the open list has its items loaded; the others are known by name and count */
   describe('with lists that were never opened', () => {
-    const stored: Record<string, WishlistItem[]> = {};
+    const stored: Record<string, WishlistItemView[]> = {};
     let lists: WishlistPreview[];
     let failing: string | null;
 
     beforeEach(() => {
-      stored.a = [makeItem('a1'), makeItem('a2')];
-      stored.b = [makeItem('b1')];
+      stored.a = [makeView('a1'), makeView('a2')];
+      stored.b = [makeView('b1')];
       lists = [
         { ...makePreview('a', true), count: 2 },
         { ...makePreview('b'), count: 1 }
@@ -677,6 +638,38 @@ describe('WishlistState', () => {
       expect(state.wishlistItems.map(({ id }) => id)).toEqual(['b1']);
     });
 
+    it('tells why the lists did not load, and keeps the ones on screen', async () => {
+      const state = await openApp();
+      failing = 'get_wishlists';
+      await state.fetchWishlists();
+      expect(state.error?.kind).toBe('database');
+      expect(state.wishlists).toHaveLength(2);
+
+      failing = null;
+      await state.retry();
+      expect(state.error).toBeNull();
+    });
+
+    it('tells why the open list did not load, but not about another one', async () => {
+      const state = await openApp();
+      failing = 'get_wishlist_by_id';
+      await state.selectWishlist('b');
+      expect(state.error?.kind).toBe('database');
+      await state.selectWishlist('a');
+      expect(state.error).toBeNull();
+
+      failing = null;
+      await state.selectWishlist('b');
+      expect(state.error).toBeNull();
+    });
+
+    it('is saved even when the lists cannot be read again after it', async () => {
+      const state = await openApp();
+      failing = 'get_wishlists';
+      expect(await state.renameWishlist('b', 'Christmas')).toMatchObject({ ok: true });
+      expect(state.error?.kind).toBe('database');
+    });
+
     it('closes the open list when it is deleted, and only then', async () => {
       const state = await openApp();
       await state.deleteWishlist('b');
@@ -704,7 +697,7 @@ describe('WishlistState', () => {
     it('offers to repeat a change that failed because the database was busy', async () => {
       const state = await openApp();
       failing = 'rename_wishlist';
-      await state.renameWishlist('b', 'Christmas');
+      await announceChange(() => state.renameWishlist('b', 'Christmas'));
       expect(state.wishlists[1].name).toBe('Wishlist b');
 
       failing = null;
@@ -731,7 +724,7 @@ describe('WishlistState', () => {
     it('keeps a change saved before a failed one is repeated', async () => {
       const state = await openApp();
       failing = 'rename_wishlist';
-      await state.renameWishlist('a', 'A');
+      await announceChange(() => state.renameWishlist('a', 'A'));
       failing = null;
       await state.renameWishlist('b', 'C');
 

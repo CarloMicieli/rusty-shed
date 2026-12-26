@@ -10,14 +10,15 @@ const mockWishlistState = vi.hoisted(() => ({
   wishlistItems: [] as unknown[],
   isLoading: false,
   fetchWishlists: vi.fn().mockResolvedValue(undefined),
-  createWishlist: vi.fn().mockResolvedValue(undefined),
+  createWishlist: vi.fn().mockResolvedValue({ ok: true, data: { id: 'new' } }),
   selectWishlist: vi.fn().mockResolvedValue(undefined),
-  deleteWishlist: vi.fn().mockResolvedValue(undefined),
-  renameWishlist: vi.fn().mockResolvedValue(undefined),
-  setDefaultWishlist: vi.fn().mockResolvedValue(undefined),
-  removeItem: vi.fn().mockResolvedValue(undefined),
-  moveItemToList: vi.fn().mockResolvedValue(undefined),
-  onPurchaseSuccess: vi.fn().mockResolvedValue(undefined)
+  deleteWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  renameWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  setDefaultWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  removeItem: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  moveItemToList: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  retry: vi.fn().mockResolvedValue(undefined),
+  error: null as unknown
 }));
 const mockGoto = vi.hoisted(() => vi.fn());
 const mockGridView = vi.hoisted(() => vi.fn());
@@ -68,6 +69,7 @@ describe('WishlistsDashboard', () => {
     mockWishlistState.defaultWishlist = null;
     mockWishlistState.wishlistItems = [];
     mockWishlistState.isLoading = false;
+    mockWishlistState.error = null;
     Object.assign(page, {
       url: new URL('http://localhost/wishlists'),
       params: {},
@@ -97,6 +99,16 @@ describe('WishlistsDashboard', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'wishlists_create_button' }));
     expect(mockWishlistState.createWishlist).toHaveBeenCalledWith('wishlists_default_name (1)');
+  });
+
+  it('offers to load again after a failure, instead of a first list', async () => {
+    mockWishlistState.error = { kind: 'database', message: 'locked', retryable: true };
+    render(WishlistsDashboard);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('wishlists_error_load');
+    expect(screen.queryByText('wishlists_empty_title')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'maintenance_error_retry' }));
+    expect(mockWishlistState.retry).toHaveBeenCalledOnce();
   });
 
   it('shows active-wishlist content in grid mode', () => {

@@ -74,7 +74,9 @@ export async function addLocomotive({ productCode, description, ...vehicle }) {
 }
 
 export const dialog = (title) =>
-  $(`//*[@role="dialog"][@aria-labelledby=//h2[normalize-space()="${title}"]/@id]`);
+  $(
+    `//*[@role="dialog"][@aria-labelledby=//*[self::h2 or @role="heading"][normalize-space()="${title}"]/@id]`
+  );
 export const buttonIn = (parent, name) => parent.$(`.//button[normalize-space()="${name}"]`);
 
 /** Whether a click on an element would land on something else */

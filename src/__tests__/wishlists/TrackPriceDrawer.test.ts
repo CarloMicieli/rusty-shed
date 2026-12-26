@@ -3,8 +3,15 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const commands = vi.hoisted(() => ({ trackWishlistPrice: vi.fn(), createSeller: vi.fn() }));
+const commands = vi.hoisted(() => ({
+  trackWishlistPrice: vi.fn(),
+  createSeller: vi.fn(),
+  getWishlists: vi.fn().mockResolvedValue([])
+}));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/wishlist-context')).withWishlistContext(importOriginal)
+);
 
 import TrackPriceDrawer from '#lib/features/wishlists/components/TrackPriceDrawer.svelte';
 import * as m from '#lib/paraglide/messages.js';

@@ -12,7 +12,7 @@ import type {
   AddRailwayModelToCollectionArgs,
   ReceivePreorderArgs
 } from '#lib/bindings.ts';
-import { existingModelMessage } from '#lib/features/catalogue/existing-model-message.ts';
+import { existingModelMessage } from '#lib/features/catalogue/index.ts';
 import { safeInvoke, getErrorMessage } from '#lib/services/index.ts';
 import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { isDeletedItem, isOwnedItem, isSoldItem } from './utils/cardDataMapper';
