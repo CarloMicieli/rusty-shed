@@ -92,31 +92,32 @@ Unit of Work; read operations use a CQRS-style query path where appropriate.
 Database writes are staged in a transaction and committed only after the use case
 succeeds.
 
-The frontend follows the same dependency direction in feature modules:
+The frontend has fewer layers, as the business rules and use cases are in Rust:
 
 ```text
-Presentation / Svelte components
+Components and pages / Svelte 5
         |
         v
-Application / state and use cases
+State / classes with runes
         |
         v
-Domain / frontend-specific types and rules
-        ^
+Services / the only code that calls Tauri
         |
-Infrastructure / Tauri/Specta adapters
+        v
+Generated Specta bindings
 ```
 
-Svelte 5 runes are used for feature state and reactive UI. Tauri IPC calls are
-isolated behind feature services and repository/adaptor code. Frontend domain
-and application logic is kept testable without a running Tauri instance.
+Pure functions for filtering, sorting and mapping can be used by every layer, and
+so can the types of the bindings. Everything above the services is tested without a
+running Tauri instance. Some of the existing code doesn't follow this structure yet:
+see the [known gaps](frontend-architecture.md#14-known-gaps).
 
 Relevant architecture documents:
 
 - [ADR index](adr/README.md)
 - [Feature implementation](feature-implementation.md)
 - [Query system](query-system.md)
-- [Frontend architecture standards](frontend-architecture.md)
+- [Frontend architecture](frontend-architecture.md)
 - [Architecture test safeguards](architecture-tests.md)
 
 ## Technical stack
@@ -144,6 +145,6 @@ localized frontend messages.
 - [Architecture decision records](adr/README.md)
 - [Backend feature implementation](feature-implementation.md)
 - [Backend query system](query-system.md)
-- [Frontend architecture standards](frontend-architecture.md)
+- [Frontend architecture](frontend-architecture.md)
 - [Architecture tests](architecture-tests.md)
-- [Design system](../DESIGN_SYSTEM.md)
+- [Design system](ux/design-system.md)
