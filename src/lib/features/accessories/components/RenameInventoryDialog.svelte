@@ -2,7 +2,11 @@
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import {
+    getErrorMessage,
+    type NormalizedError,
+    type SafeResult
+  } from '#lib/shared/domain/index.ts';
   import { Input, Button } from '#lib/components/index.ts';
 
   interface Props {
@@ -10,11 +14,20 @@
     title: string;
     currentName?: string;
     onClose?: () => void;
-    /** Returns the failure to show here; a caller without a `SafeResult` rejects instead */
+    /** A failure that it returns is shown here */
     onRename?: (newName: string) => Promise<SafeResult<unknown> | void>;
+    failureMessage?: (error: NormalizedError) => string;
   }
 
-  let { open = $bindable(false), title, currentName = '', onClose, onRename }: Props = $props();
+  let {
+    open = $bindable(false),
+    title,
+    currentName = '',
+    onClose,
+    onRename,
+    failureMessage = (failure) =>
+      `${m.track_inventory_rename_toast_error()}: ${getErrorMessage(failure)}`
+  }: Props = $props();
 
   let name = $state('');
   let submitting = $state(false);
@@ -57,22 +70,12 @@
       return;
     }
 
-    try {
-      submitting = true;
-      error = null;
-      const result = await onRename?.(name.trim());
-      if (result && !result.ok) {
-        console.error('[Accessories] Failed to rename the inventory:', result.error);
-        error = `${m.track_inventory_rename_toast_error()}: ${getErrorMessage(result.error)}`;
-        return;
-      }
-      close();
-    } catch (err) {
-      console.error('Failed to rename inventory:', err);
-      error = err instanceof Error ? err.message : m.track_inventory_rename_toast_error();
-    } finally {
-      submitting = false;
-    }
+    submitting = true;
+    error = null;
+    const result = await onRename?.(name.trim());
+    submitting = false;
+    if (result && !result.ok) error = failureMessage(result.error);
+    else close();
   }
 
   function handleKeydown(e: KeyboardEvent) {

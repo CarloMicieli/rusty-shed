@@ -1,16 +1,17 @@
 import { createContext } from 'svelte';
-import { commands } from '#lib/bindings.ts';
 import type {
   MagazineSeriesView,
   Ownership,
   PublicationArgs,
   PublicationPurchase,
-  PublicationView
+  PublicationView,
+  SellerView
 } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/state/regional.svelte.ts';
-import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import { clearCachedImage } from '#lib/state/image-cache.ts';
-import { uploadImage } from '#lib/utils/model-image.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
+import * as service from './services/PublicationsService';
 import {
   filterPublications,
   groupBySeries,
@@ -20,22 +21,17 @@ import {
   type TypeFilter
 } from './utils/publications';
 
-/** A cover that was chosen, but not stored yet */
-export interface CoverFile {
-  fileName: string;
-  fileData: number[];
-}
-
 /**
  * The books and magazine issues, with the filters of their page.
  *
  * The root layout keeps it, so the filters are still there after visiting other pages.
  */
 export class PublicationsState {
-  /** Null until they are loaded for the first time */
-  publications = $state.raw<PublicationView[] | null>(null);
-  series = $state.raw<MagazineSeriesView[]>([]);
-  error = $state<string | null>(null);
+  #library = $state.raw<service.Library | null>(null);
+  #error = $state.raw<NormalizedError | null>(null);
+  #isLoading = $state(false);
+  #request = 0;
+  #latestLoad: Promise<void> = Promise.resolve();
 
   query = $state('');
   type = $state<TypeFilter>('ALL');
@@ -45,7 +41,7 @@ export class PublicationsState {
 
   readonly visible = $derived(
     sortPublications(
-      filterPublications(this.publications ?? [], {
+      filterPublications(this.#library?.publications ?? [], {
         query: this.query,
         type: this.type,
         status: this.status
@@ -56,24 +52,38 @@ export class PublicationsState {
   );
   readonly groups = $derived(groupBySeries(this.visible, this.series, regionalManager.locale));
 
-  #lastLoad = 0;
+  /** Null until they are loaded for the first time */
+  get publications(): PublicationView[] | null {
+    return this.#library?.publications ?? null;
+  }
 
-  /** Failures are kept in `error`, not thrown */
-  async load(): Promise<void> {
-    const id = ++this.#lastLoad;
-    try {
-      const [publications, series] = await Promise.all([
-        commands.getPublications(),
-        commands.getMagazineSeries()
-      ]);
-      if (id !== this.#lastLoad) return;
-      this.publications = publications;
-      this.series = series;
-      this.error = null;
-    } catch (err) {
-      console.error('[Publications] Failed to load:', err);
-      if (id === this.#lastLoad) this.error = getErrorMessage(normalizeError(err));
-    }
+  get series(): MagazineSeriesView[] {
+    return this.#library?.series ?? [];
+  }
+
+  /** Why the last load failed. The publications of the load before are kept. */
+  get error(): NormalizedError | null {
+    return this.#error;
+  }
+
+  get isLoading(): boolean {
+    return this.#isLoading;
+  }
+
+  load(): Promise<void> {
+    this.#latestLoad = this.#load(++this.#request);
+    return this.#latestLoad;
+  }
+
+  async #load(request: number): Promise<void> {
+    this.#isLoading = true;
+    const result = await logged('[Publications] Failed to load', service.getLibrary());
+    // Callers read the state afterwards, so they wait for the newer load that replaced this one
+    if (request !== this.#request) return this.#latestLoad;
+
+    this.#isLoading = false;
+    this.#error = result.ok ? null : result.error;
+    if (result.ok) this.#library = result.data;
   }
 
   clearFilters(): void {
@@ -82,56 +92,60 @@ export class PublicationsState {
     this.status = 'ALL';
   }
 
-  // The changes below reject when they fail, and otherwise load everything again
+  loadSellers(): Promise<SafeResult<SellerView[]>> {
+    return logged('[Publications] Failed to load the sellers', service.getSellers());
+  }
 
-  /** @returns Whether everything was saved: the publication is kept when only its cover fails */
+  // The changes below load everything again once they are saved
+
+  /** `isComplete` is false when only the cover could not be saved: the publication is kept */
   async create(
     publication: PublicationArgs,
     ownership: Ownership | null,
-    cover: CoverFile | null
-  ): Promise<{ id: string; isComplete: boolean }> {
-    const id = await commands.createPublication({ publication, ownership });
-    const isComplete = cover === null || (await this.#uploadCover(id, cover));
+    cover: service.CoverFile | null
+  ): Promise<SafeResult<{ id: string; isComplete: boolean }>> {
+    const created = await logged(
+      '[Publications] Failed to create',
+      service.createPublication(publication, ownership)
+    );
+    if (!created.ok) return created;
+
+    const id = created.data;
+    const uploaded =
+      cover &&
+      (await logged('[Publications] Failed to save the cover', service.uploadCover(id, cover)));
     await this.load();
-    return { id, isComplete };
+    return { ok: true, data: { id, isComplete: uploaded?.ok ?? true } };
   }
 
-  async #uploadCover(id: string, { fileName, fileData }: CoverFile): Promise<boolean> {
-    try {
-      await uploadImage({ kind: 'publication', id }, fileName, fileData);
-      return true;
-    } catch (err) {
-      console.error('[Publications] Failed to save the cover:', err);
-      return false;
-    }
+  update(id: string, publication: PublicationArgs): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('update', service.updatePublication(id, publication));
   }
 
-  async update(id: string, publication: PublicationArgs): Promise<void> {
-    await commands.updatePublication(id, publication);
-    await this.load();
-  }
-
-  async setOwnership(id: string, ownership: Ownership | null): Promise<void> {
-    await commands.setPublicationOwnership({ id, ownership });
-    await this.load();
+  setOwnership(id: string, ownership: Ownership | null): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('change the status', service.setOwnership(id, ownership));
   }
 
   /** Corrects the purchase of an owned publication, or removes it */
-  async setPurchase(id: string, purchase: PublicationPurchase | null): Promise<void> {
-    await commands.setPublicationPurchase({ id, purchase });
-    await this.load();
+  setPurchase(id: string, purchase: PublicationPurchase | null): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('change the purchase', service.setPurchase(id, purchase));
   }
 
-  async delete(id: string): Promise<void> {
-    await commands.deletePublication(id);
+  async delete(id: string): Promise<SafeResult<unknown>> {
+    const result = await this.#thenLoad('delete', service.deletePublication(id));
     // A publication added later may get the same id
-    clearCachedImage(id);
-    await this.load();
+    if (result.ok) clearCachedImage(id);
+    return result;
   }
 
-  async renameSeries(id: string, newName: string): Promise<void> {
-    await commands.renameMagazineSeries({ id, newName });
-    await this.load();
+  renameSeries(id: string, newName: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('rename the magazine', service.renameSeries(id, newName));
+  }
+
+  async #thenLoad<T>(what: string, change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
+    const result = await logged(`[Publications] Failed to ${what}`, change);
+    if (result.ok) await this.load();
+    return result;
   }
 }
 

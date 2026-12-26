@@ -1,28 +1,29 @@
 <script lang="ts">
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { onMount, untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import { commands } from '#lib/bindings.ts';
   import type { PublicationPurchase, PublicationView } from '#lib/bindings.ts';
   import { Button, DatePickerInput } from '#lib/components/index.ts';
   import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { publicationPurchaseSchema } from '#lib/schemas/publication-forms.ts';
+  import { publicationPurchaseSchema } from '../schemas/publication-forms';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
+  import { getPublicationsContext } from '../PublicationsState.svelte';
   import { publicationTitle } from '../utils/publications';
 
   interface Props {
     item: PublicationView;
-    /** Rejects when the purchase could not be saved */
-    onSave: (purchase: PublicationPurchase) => Promise<void>;
+    onSave: (purchase: PublicationPurchase) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
   const { item, onSave, onClose }: Props = $props();
 
   const id = $props.id();
+  const publications = getPublicationsContext();
   const current = untrack(() => item.purchase);
   let currency = $state(current?.price.currency ?? preferredCurrency());
 
@@ -45,13 +46,9 @@
     isSubmitted ? result.error?.issues.find(({ path }) => path[0] === field)?.message : undefined;
 
   onMount(async () => {
-    try {
-      const all = await commands.getSellers();
-      sellers = all.map(({ id: value, name: label }) => ({ value, label }));
-    } catch (err) {
-      console.error('[Publications] Failed to load the sellers:', err);
-      error = m.scenery_error_load_form();
-    }
+    const result = await publications.loadSellers();
+    if (result.ok) sellers = result.data.map(({ id: value, name: label }) => ({ value, label }));
+    else error = m.scenery_error_load_form();
   });
 
   async function handleSubmit(event: SubmitEvent) {
@@ -61,19 +58,14 @@
     if (!result.success || price === null) return;
     isSaving = true;
     error = null;
-    try {
-      await onSave({
-        price: { amount: price, currency },
-        sellerId: sellerId || null,
-        purchaseDate
-      });
-      onClose();
-    } catch (err) {
-      console.error('[Publications] Failed to save the purchase:', err);
-      error = purchaseErrorMessage(err, m.scenery_error_save_purchase());
-    } finally {
-      isSaving = false;
-    }
+    const saved = await onSave({
+      price: { amount: price, currency },
+      sellerId: sellerId || null,
+      purchaseDate
+    });
+    isSaving = false;
+    if (saved.ok) onClose();
+    else error = purchaseFailureMessage(saved.error, m.scenery_error_save_purchase());
   }
 </script>
 
