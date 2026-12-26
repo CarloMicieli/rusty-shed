@@ -263,8 +263,7 @@ describe('routes/+layout.svelte', () => {
 
     render(Layout, { children: createChildrenSnippet() });
 
-    // Advance fake timers so the onMount async chain and the out:fade microtask
-    // sequence both complete before waitFor starts polling the DOM.
+    // Advance fake timers so the onMount async chain completes before waitFor starts polling the DOM.
     await vi.advanceTimersByTimeAsync(100);
 
     await waitFor(() => expect(screen.getByText('signal_failure_headline')).toBeInTheDocument(), {
@@ -282,6 +281,20 @@ describe('routes/+layout.svelte', () => {
       },
       { timeout: 2000 }
     );
+  });
+
+  it('leaves nothing of the loading screen above the application shell', async () => {
+    // Animations that never end, to see what is on the page while they run
+    const animate = vi
+      .spyOn(Element.prototype, 'animate')
+      .mockImplementation(
+        () => ({ cancel: vi.fn(), currentTime: 0, onfinish: null }) as unknown as Animation
+      );
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await screen.findByTestId('layout-slot');
+    expect(screen.queryByText('app_loading_message')).toBeNull();
+    animate.mockRestore();
   });
 
   it('calls init_database during startup', async () => {
