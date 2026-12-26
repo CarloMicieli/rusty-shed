@@ -28,10 +28,7 @@
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getSparePartsContext, SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
-  import {
-    CreateProductDialog,
-    getTrackInventoryContext
-  } from '#lib/features/track-inventory/index.ts';
+  import { CreateProductDialog } from '#lib/features/track-inventory/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     itemAmount,
@@ -62,7 +59,6 @@
   const options = new PurchaseOptions(
     {
       publications,
-      tracks: getTrackInventoryContext(),
       scenery: getSceneryInventoryContext(),
       spareParts: getSparePartsContext()
     },

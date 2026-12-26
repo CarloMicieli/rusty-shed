@@ -2,7 +2,8 @@
   import * as m from '#lib/paraglide/messages.js';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
-  import { getTrackInventoryContext } from '../services/TrackInventoryService.svelte';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { NewTrackProduct } from './TrackPurchaseOptions.svelte';
   import ProductFormFields from './ProductFormFields.svelte';
   import ProductDialogHeader from './ProductDialogHeader.svelte';
   import ProductActionFooter from './ProductActionFooter.svelte';
@@ -17,7 +18,8 @@
 
   let { open = $bindable(false), manufacturers, onClose, onProductCreated }: Props = $props();
 
-  const service = getTrackInventoryContext();
+  const product = new NewTrackProduct();
+  const submitting = $derived(product.isSaving);
 
   let manufacturerId = $state<string>('');
   let productCode = $state('');
@@ -27,7 +29,6 @@
   let withRoadbed = $state(false);
   let length = $state('');
   let radius = $state('');
-  let submitting = $state(false);
   let error = $state<string | null>(null);
 
   function handleClose() {
@@ -65,31 +66,26 @@
       return;
     }
 
-    try {
-      submitting = true;
-      error = null;
-
-      const productId = await service.createProduct({
-        lang: localeState.activeLocale,
-        manufacturerId: manufacturerId as ManufacturerId,
-        productCode: productCode.trim(),
-        description: description.trim(),
-        details: null,
-        trackType,
-        trackCode,
-        withRoadbed,
-        length: length ? { Millimeters: length } : null,
-        radius: radius ? { Millimeters: radius } : null
-      });
-
-      resetForm();
-      onProductCreated?.(productId);
-    } catch (err) {
-      console.error('Failed to create product:', err);
-      error = err instanceof Error ? err.message : m.track_product_toast_error();
-    } finally {
-      submitting = false;
+    error = null;
+    const result = await product.save({
+      lang: localeState.activeLocale,
+      manufacturerId,
+      productCode: productCode.trim(),
+      description: description.trim(),
+      details: null,
+      trackType,
+      trackCode,
+      withRoadbed,
+      length: length ? { Millimeters: length } : null,
+      radius: radius ? { Millimeters: radius } : null
+    });
+    if (!result.ok) {
+      console.error('[Tracks] Failed to create the product:', result.error);
+      error = `${m.track_product_toast_error()}: ${getErrorMessage(result.error)}`;
+      return;
     }
+    resetForm();
+    onProductCreated?.(result.data);
   }
 
   $effect(() => {

@@ -38,27 +38,30 @@ vi.mock('#lib/bindings.ts', () => ({
     getManufacturers: vi.fn().mockResolvedValue([])
   }
 }));
-vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts', () => ({
+vi.mock('#lib/features/track-inventory/TrackInventoryState.svelte.ts', () => ({
   getTrackInventoryContext: () => service
 }));
 
 import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+import { normalizeError } from '#lib/shared/services/index.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import { makeTrackPurchase } from './fixtures';
 
 describe('AddTracksPurchaseDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    service.addPurchase.mockResolvedValue({ ok: true, data: 'trn:track-purchase:new' });
+    service.updatePurchase.mockResolvedValue({ ok: true, data: null });
     validation.errors = {};
   });
 
   it('updates the edited purchase with its total price unchanged', async () => {
-    const onPurchaseSaved = vi.fn();
+    const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, {
       open: true,
       inventoryId: 'main',
       purchase: makeTrackPurchase('42410', '2026-01-31', 1001),
-      onPurchaseSaved
+      onClose
     });
 
     await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
@@ -73,11 +76,10 @@ describe('AddTracksPurchaseDrawer', () => {
       purchaseDate: '2026-01-31'
     });
     expect(service.addPurchase).not.toHaveBeenCalled();
-    await waitFor(() => expect(onPurchaseSaved).toHaveBeenCalled());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('closes once the purchase is saved', async () => {
-    service.addPurchase.mockResolvedValue(undefined);
     const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
 
@@ -88,8 +90,11 @@ describe('AddTracksPurchaseDrawer', () => {
 
   it('starts in the currency of the settings and explains a missing exchange rate', async () => {
     settingsState.settings.currency = 'CHF';
-    service.addPurchase.mockRejectedValue({
-      ExchangeRateUnavailable: { reason: 'NO_RATE', message: '', error_id: 'ERR-1' }
+    service.addPurchase.mockResolvedValue({
+      ok: false,
+      error: normalizeError({
+        ExchangeRateUnavailable: { reason: 'NO_RATE', message: '', error_id: 'ERR-1' }
+      })
     });
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
 
@@ -112,7 +117,10 @@ describe('AddTracksPurchaseDrawer', () => {
   });
 
   it('shows why saving failed outside the scrolling form', async () => {
-    service.addPurchase.mockRejectedValue(new Error('refused'));
+    service.addPurchase.mockResolvedValue({
+      ok: false,
+      error: { kind: 'unknown', message: 'refused', retryable: false }
+    });
     const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
 

@@ -50,22 +50,6 @@ vi.mock('cropperjs', () => {
     }
   };
 });
-vi.mock('#lib/features/track-inventory/index.ts', async () => {
-  const { TrackInventoryService } =
-    await import('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts');
-  return { getTrackInventoryContext: () => new TrackInventoryService() };
-});
-
-vi.mock(
-  '#lib/features/track-inventory/services/TrackInventoryService.svelte.ts',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts')
-      >();
-    return { ...actual, getTrackInventoryContext: () => new actual.TrackInventoryService() };
-  }
-);
 
 import RailwayTracksPage from '../../routes/accessories/tracks/+page.svelte';
 import { makeTrackItem, makeTrackPurchase } from '../lib/features/track-inventory/fixtures';
@@ -213,6 +197,27 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     finishYard();
     await Promise.resolve();
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('shows the last answer when an inventory is selected again before its first one', async () => {
+    await renderPage();
+    const answer = commands.getRailwayTrackInventory.getMockImplementation()!;
+    const answers: (() => void)[] = [];
+    commands.getRailwayTrackInventory.mockImplementation(async (id: string) => {
+      const view = await answer(id);
+      const description = `${id} answer ${answers.length + 1}`;
+      return new Promise((resolve) => answers.push(() => resolve({ ...view, description })));
+    });
+    for (const name of [/Yard/, /Main layout/, /Yard/]) {
+      await fireEvent.click(screen.getByRole('button', { name }));
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    answers[2]();
+    expect(await screen.findByText('yard answer 3')).toBeInTheDocument();
+    answers[0]();
+    answers[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.getByText('yard answer 3')).toBeInTheDocument();
   });
 
   it('searches and clears a search that finds nothing', async () => {

@@ -2,6 +2,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { Input, Textarea, Button } from '#lib/components/index.ts';
 
   interface Props {
@@ -9,7 +10,8 @@
     title: string;
     descriptionPlaceholder?: string;
     onClose?: () => void;
-    onCreate?: (name: string, description: string) => void;
+    /** Returns the failure to show here; a caller without a `SafeResult` rejects instead */
+    onCreate?: (name: string, description: string) => Promise<SafeResult<unknown> | void>;
   }
 
   let {
@@ -60,7 +62,12 @@
     try {
       submitting = true;
       error = null;
-      await onCreate?.(name.trim(), description.trim());
+      const result = await onCreate?.(name.trim(), description.trim());
+      if (result && !result.ok) {
+        console.error('[Accessories] Failed to create the inventory:', result.error);
+        error = `${m.track_inventory_create_toast_error()}: ${getErrorMessage(result.error)}`;
+        return;
+      }
       open = false;
       resetForm();
     } catch (err) {

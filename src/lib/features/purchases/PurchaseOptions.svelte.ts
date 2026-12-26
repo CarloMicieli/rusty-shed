@@ -11,16 +11,20 @@ import type { SceneryInventoryService } from '#lib/features/scenery-inventory/in
 import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
 import type { SparePartsService } from '#lib/features/spare-parts/index.ts';
 import { spareProductTitle } from '#lib/features/spare-parts/utils/spare-parts.ts';
-import type { TrackInventoryService } from '#lib/features/track-inventory/index.ts';
-import { trackTitle } from '#lib/features/track-inventory/utils/track-items.ts';
+import {
+  createTrackInventory,
+  getTrackInventories,
+  getTrackProducts,
+  trackTitle
+} from '#lib/features/track-inventory/index.ts';
 import type { PurchaseKind } from '#lib/schemas/purchase-form.ts';
+import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 
 type ProductKind = Exclude<PurchaseKind, 'RAILWAY_MODEL'>;
 type StockKind = 'TRACK' | 'SCENERY';
 
 interface Services {
   publications: PublicationsState;
-  tracks: TrackInventoryService;
   scenery: SceneryInventoryService;
   spareParts: SparePartsService;
 }
@@ -29,6 +33,13 @@ const toOption = ({ id, name }: { id: string; name: string }): SelectOption => (
   value: id,
   label: name
 });
+
+/** The other calls of this class reject, so a failure of the tracks does the same */
+async function orThrow<T>(call: Promise<SafeResult<T>>): Promise<T> {
+  const result = await call;
+  if (!result.ok) throw new Error(getErrorMessage(result.error));
+  return result.data;
+}
 
 /** What can be chosen in a purchase */
 export class PurchaseOptions {
@@ -113,26 +124,29 @@ export class PurchaseOptions {
   }
 
   async loadInventories(kind: StockKind): Promise<void> {
-    const { tracks, scenery } = this.#services;
-    const service = kind === 'TRACK' ? tracks : scenery;
-    const inventories = (await service.fetchInventories()).map(toOption);
-    this.#inventories = { ...this.#inventories, [kind]: inventories };
+    const inventories: { id: string; name: string }[] =
+      kind === 'TRACK'
+        ? await orThrow(getTrackInventories())
+        : await this.#services.scenery.fetchInventories();
+    this.#inventories = { ...this.#inventories, [kind]: inventories.map(toOption) };
   }
 
   /** Returns the id of the new inventory */
   async createInventory(kind: StockKind, name: string, description: string): Promise<string> {
-    const { tracks, scenery } = this.#services;
-    const service = kind === 'TRACK' ? tracks : scenery;
-    const id = await service.createInventory({ name, description: description || null });
+    const args = { name, description: description || null };
+    const id =
+      kind === 'TRACK'
+        ? await orThrow(createTrackInventory(args))
+        : await this.#services.scenery.createInventory(args);
     await this.loadInventories(kind);
     return id;
   }
 
   async #loadProducts(kind: 'TRACK' | 'SCENERY' | 'SPARE_PART'): Promise<SelectOption[]> {
-    const { tracks, scenery, spareParts } = this.#services;
+    const { scenery, spareParts } = this.#services;
     switch (kind) {
       case 'TRACK':
-        return (await tracks.fetchProducts(this.#lang)).map((product) => ({
+        return (await orThrow(getTrackProducts())).map((product) => ({
           value: product.track_id,
           label: trackTitle(product)
         }));

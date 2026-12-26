@@ -2,6 +2,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { Input, Button } from '#lib/components/index.ts';
 
   interface Props {
@@ -9,7 +10,8 @@
     title: string;
     currentName?: string;
     onClose?: () => void;
-    onRename?: (newName: string) => void;
+    /** Returns the failure to show here; a caller without a `SafeResult` rejects instead */
+    onRename?: (newName: string) => Promise<SafeResult<unknown> | void>;
   }
 
   let { open = $bindable(false), title, currentName = '', onClose, onRename }: Props = $props();
@@ -58,7 +60,12 @@
     try {
       submitting = true;
       error = null;
-      await onRename?.(name.trim());
+      const result = await onRename?.(name.trim());
+      if (result && !result.ok) {
+        console.error('[Accessories] Failed to rename the inventory:', result.error);
+        error = `${m.track_inventory_rename_toast_error()}: ${getErrorMessage(result.error)}`;
+        return;
+      }
       close();
     } catch (err) {
       console.error('Failed to rename inventory:', err);
