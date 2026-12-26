@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZodType } from 'zod';
 import { decoderPurchaseSchema } from '#lib/schemas/decoder-purchase-form.ts';
-import { publicationPurchaseSchema } from '#lib/schemas/publication-forms.ts';
+import { publicationPurchaseSchema } from '#lib/features/publications/schemas/publication-forms.ts';
 import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
 import { sparePurchaseSchema } from '#lib/schemas/spare-parts-forms.ts';
 import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';

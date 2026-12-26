@@ -4,7 +4,8 @@
   import { Button } from '#lib/components/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { toOwnership } from '#lib/schemas/publication-forms.ts';
+  import { toOwnership } from '../schemas/publication-forms';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { publicationTitle } from '../utils/publications';
   import OwnershipFields from './OwnershipFields.svelte';
 
@@ -12,8 +13,7 @@
     item: PublicationView;
     /** The status it gets, which may be the one it has */
     status: PublicationStatus;
-    /** Rejects when the status could not be saved */
-    onSave: (ownership: Ownership | null) => Promise<void>;
+    onSave: (ownership: Ownership | null) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -37,15 +37,10 @@
     if (isSaving) return;
     isSaving = true;
     error = null;
-    try {
-      await onSave(toOwnership({ status, acquiredAt, notes }));
-      onClose();
-    } catch (err) {
-      console.error('[Publications] Failed to save the status:', err);
-      error = m.publications_error_status();
-    } finally {
-      isSaving = false;
-    }
+    const result = await onSave(toOwnership({ status, acquiredAt, notes }));
+    isSaving = false;
+    if (result.ok) onClose();
+    else error = m.publications_error_status();
   }
 </script>
 

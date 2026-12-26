@@ -4,3 +4,4 @@ export {
   getPublicationsContext,
   setPublicationsContext
 } from './PublicationsState.svelte';
+export { publicationTitle } from './utils/publications';

@@ -2,7 +2,7 @@
   import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { PublicationForm } from '#lib/schemas/publication-forms.ts';
+  import type { PublicationForm } from '../schemas/publication-forms';
   import { monthOptions } from '../utils/publications';
 
   interface Props {

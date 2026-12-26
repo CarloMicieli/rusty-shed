@@ -83,7 +83,10 @@ describe('RenameInventoryDialog', () => {
   });
 
   it('shows rename callback failures', async () => {
-    const onRename = vi.fn().mockRejectedValue(new Error('Rename failed'));
+    const onRename = vi.fn().mockResolvedValue({
+      ok: false,
+      error: { kind: 'unknown', message: 'Rename failed', retryable: false }
+    });
     render(RenameInventoryDialog, {
       props: { open: true, title: 'Rename', currentName: 'Main Layout', onRename }
     });
@@ -93,7 +96,7 @@ describe('RenameInventoryDialog', () => {
     });
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
-    expect(await screen.findByText('Rename failed')).toBeInTheDocument();
+    expect(await screen.findByText(/: Rename failed$/)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

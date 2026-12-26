@@ -23,8 +23,11 @@
   import SeriesHeader from '#lib/features/publications/components/SeriesHeader.svelte';
   import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { publicationForm, type PublicationForm } from '#lib/schemas/publication-forms.ts';
-  import { isConflict } from '#lib/shared/services/index.ts';
+  import {
+    publicationForm,
+    type PublicationForm
+  } from '#lib/features/publications/schemas/publication-forms.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
@@ -32,7 +35,7 @@
     message: string;
     action: string;
     failure: string;
-    run: () => Promise<void>;
+    run: () => Promise<SafeResult<unknown>>;
   }
 
   const publications = getPublicationsContext();
@@ -91,29 +94,9 @@
     renameOpen = true;
   }
 
-  async function handleRename(newName: string) {
-    if (!renamed) return;
-    try {
-      await publications.renameSeries(renamed.id, newName);
-      renameOpen = false;
-    } catch (err) {
-      console.error('[Publications] Failed to rename the magazine:', err);
-      const isTaken = isConflict(err);
-      // The dialog shows the message
-      throw new Error(
-        isTaken ? m.publications_error_rename_duplicate() : m.publications_error_rename(),
-        { cause: err }
-      );
-    }
-  }
-
   async function setOwnership(id: string, ownership: Ownership | null) {
-    try {
-      await publications.setOwnership(id, ownership);
-    } catch (err) {
-      console.error('[Publications] Failed to change the status:', err);
-      toaster.error({ title: m.publications_error_status() });
-    }
+    const result = await publications.setOwnership(id, ownership);
+    if (!result.ok) toaster.error({ title: m.publications_error_status() });
   }
 
   function removeOwnership({ publication, ownership, purchase }: PublicationView) {
@@ -158,12 +141,8 @@
     const confirmed = confirmation;
     confirmation = null;
     if (!confirmed) return;
-    try {
-      await confirmed.run();
-    } catch (err) {
-      console.error('[Publications] Failed to delete:', err);
-      toaster.error({ title: confirmed.failure });
-    }
+    const result = await confirmed.run();
+    if (!result.ok) toaster.error({ title: confirmed.failure });
   }
 
   onMount(() => {
@@ -206,8 +185,12 @@
       role="alert"
     >
       <p class="font-semibold text-destructive">{m.publications_error_load()}</p>
-      <p class="text-sm text-muted-foreground">{publications.error}</p>
-      <Button variant="outline" onclick={() => void publications.load()}>
+      <p class="text-sm text-muted-foreground">{getErrorMessage(publications.error)}</p>
+      <Button
+        variant="outline"
+        disabled={publications.isLoading}
+        onclick={() => void publications.load()}
+      >
         {m.maintenance_error_retry()}
       </Button>
     </div>
@@ -283,7 +266,11 @@
   bind:open={renameOpen}
   title={m.publications_series_rename()}
   currentName={renamed?.name}
-  onRename={handleRename}
+  onRename={async (newName) => {
+    if (renamed) return publications.renameSeries(renamed.id, newName);
+  }}
+  failureMessage={({ kind }) =>
+    kind === 'conflict' ? m.publications_error_rename_duplicate() : m.publications_error_rename()}
 />
 
 {#if statusChange}

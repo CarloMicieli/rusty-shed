@@ -2,7 +2,7 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Publication } from '#lib/bindings.ts';
+  import type { Publication, PublicationArgs } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -20,15 +20,14 @@
     toOwnership,
     toPublicationArgs,
     type PublicationForm
-  } from '#lib/schemas/publication-forms.ts';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { isConflict } from '#lib/shared/services/index.ts';
+  } from '../schemas/publication-forms';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
-  import type { CoverFile } from '../PublicationsState.svelte';
+  import type { CoverFile } from '../services/PublicationsService';
   import AuthorFields from './AuthorFields.svelte';
   import CoverPicker from './CoverPicker.svelte';
   import OwnershipFields from './OwnershipFields.svelte';
@@ -92,13 +91,18 @@
     $form.seriesName = '';
   }
 
-  function errorMessage(err: unknown): string {
-    if (isConflict(err)) {
+  function failureMessage(failure: NormalizedError): string {
+    if (failure.kind === 'conflict') {
       return $form.type === 'BOOK'
         ? m.publications_error_duplicate_isbn()
         : m.publications_error_duplicate_issue();
     }
-    return `${m.publications_error_save()}: ${getErrorMessage(normalizeError(err))}`;
+    return `${m.publications_error_save()}: ${getErrorMessage(failure)}`;
+  }
+
+  async function update(id: string, args: PublicationArgs) {
+    const result = await publications.update(id, args);
+    return result.ok ? { ok: true as const, data: { id, isComplete: true } } : result;
   }
 
   async function handleSubmit(event?: SubmitEvent) {
@@ -113,18 +117,16 @@
         return;
       }
       const args = toPublicationArgs(result.data);
-      let id = publication?.id;
-      if (id) await publications.update(id, args);
-      else {
-        const created = await publications.create(args, toOwnership(result.data), cover);
-        id = created.id;
-        if (!created.isComplete) toaster.error({ title: m.publications_error_cover() });
+      const saved = publication
+        ? await update(publication.id, args)
+        : await publications.create(args, toOwnership(result.data), cover);
+      if (!saved.ok) {
+        error = failureMessage(saved.error);
+        return;
       }
+      if (!saved.data.isComplete) toaster.error({ title: m.publications_error_cover() });
       open = false;
-      onSaved?.(id);
-    } catch (err) {
-      console.error('[Publications] Failed to save:', err);
-      error = errorMessage(err);
+      onSaved?.(saved.data.id);
     } finally {
       isSaving = false;
     }
