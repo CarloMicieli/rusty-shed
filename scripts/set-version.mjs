@@ -7,7 +7,7 @@ const semverPattern =
 const version = process.argv[2];
 
 if (!version || !semverPattern.test(version)) {
-  console.error('Usage: pnpm release:version <semver>');
+  console.error('Usage: bun run release:version <semver>');
   process.exit(1);
 }
 

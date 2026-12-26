@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 # ============================================================
 # Local CI - mirrors .github/workflows/ci.yml
-# Requirements: Node.js 26, pnpm, Rust 1.101.0
+# Requirements: Node.js 26, Bun, Rust 1.101.0
 # Distro: Debian / Ubuntu
 # ============================================================
 
@@ -68,11 +68,11 @@ check_environment() {
         fi
     fi
 
-    # pnpm
-    if ! command -v pnpm >/dev/null 2>&1; then
-        errors+=("pnpm is not installed")
+    # Bun
+    if ! command -v bun >/dev/null 2>&1; then
+        errors+=("bun is not installed")
     else
-        echo "  [OK] pnpm $(pnpm --version)"
+        echo "  [OK] Bun $(bun --version)"
     fi
 
     # Rust
@@ -158,8 +158,8 @@ check_environment() {
         errors+=("package.json not found")
     fi
 
-    if [[ ! -f pnpm-lock.yaml ]]; then
-        errors+=("pnpm-lock.yaml not found")
+    if [[ ! -f bun.lock ]]; then
+        errors+=("bun.lock not found")
     fi
 
     if [[ ! -f src-tauri/Cargo.toml ]]; then
@@ -235,7 +235,7 @@ check_bindings() {
         echo "TypeScript bindings are out of sync!"
         echo
         echo "Please run:"
-        echo "  pnpm specta:generate"
+        echo "  bun run specta:generate"
         echo
         echo "Then commit the generated changes."
         echo
@@ -277,22 +277,22 @@ main() {
     echo "================ FRONTEND ================="
 
     run_step "Install frontend dependencies" \
-        pnpm install --frozen-lockfile
+        bun install --frozen-lockfile
 
     run_step "Check formatting (Prettier)" \
-        pnpm format:check
+        bun run format:check
 
     run_step "Lint (ESLint)" \
-        pnpm lint
+        bun run lint
 
     run_step "Type check (TypeScript)" \
-        pnpm check
+        bun run check
 
     run_step "Build frontend" \
-        pnpm build
+        bun run build
 
     run_step "Run frontend coverage" \
-        pnpm test:frontend:coverage
+        bun run test:frontend:coverage
 
     # --------------------------------------------------------
     # Backend
@@ -320,7 +320,7 @@ main() {
             --all-targets --all-features --keep-going -- -D warnings
 
     run_step "Run backend coverage (Rust tests)" \
-        pnpm test:backend:coverage
+        bun run test:backend:coverage
 
     # --------------------------------------------------------
     # End-to-end
@@ -330,7 +330,7 @@ main() {
     echo "================ E2E TESTS ================="
 
     run_step "Run native E2E tests (Xvfb)" \
-        xvfb-run pnpm test:e2e
+        xvfb-run bun run test:e2e
 
     # --------------------------------------------------------
     # Summary

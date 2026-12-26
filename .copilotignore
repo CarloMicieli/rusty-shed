@@ -29,7 +29,7 @@ build/
 
 # --- 4. Package Manager Files ---
 # Lock files are huge and rarely needed for context
-pnpm-lock.yaml
+bun.lock
 package-lock.json
 yarn.lock
 # Dependencies folder
