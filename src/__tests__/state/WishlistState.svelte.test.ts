@@ -225,10 +225,10 @@ describe('WishlistState', () => {
     });
   });
 
-  describe('createWishlist optimistic update', () => {
-    it('adds wishlist optimistically and confirms on success', async () => {
+  describe('createWishlist', () => {
+    it('adds the wishlist once it is saved', async () => {
       const created = makePreview('w-new');
-      mockInvoke.mockResolvedValueOnce(created);
+      mockInvoke.mockResolvedValueOnce(created).mockResolvedValueOnce([created]);
 
       const state = createWishlistState();
       const result = await state.createWishlist('New Wishlist');
@@ -238,7 +238,7 @@ describe('WishlistState', () => {
       expect(result).toBeTruthy();
     });
 
-    it('reverts optimistic wishlist on failure', async () => {
+    it('adds no wishlist on failure', async () => {
       mockInvoke.mockRejectedValueOnce({ Unknown: 'Server error' });
 
       const state = createWishlistState();
@@ -249,11 +249,12 @@ describe('WishlistState', () => {
     });
   });
 
-  describe('deleteWishlist optimistic update', () => {
-    it('removes wishlist optimistically and confirms on success', async () => {
+  describe('deleteWishlist', () => {
+    it('removes the wishlist once it is deleted', async () => {
       const previews = [makePreview('w1'), makePreview('w2')];
       mockInvoke.mockResolvedValueOnce(previews);
       mockInvoke.mockResolvedValueOnce(null); // delete_wishlist
+      mockInvoke.mockResolvedValueOnce([previews[1]]);
 
       const state = createWishlistState();
       await state.fetchWishlists();
@@ -263,7 +264,7 @@ describe('WishlistState', () => {
       expect(state.wishlists[0].id).toBe('w2');
     });
 
-    it('reverts deleted wishlist on failure', async () => {
+    it('keeps the wishlist on failure', async () => {
       const previews = [makePreview('w1'), makePreview('w2')];
       mockInvoke.mockResolvedValueOnce(previews);
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'Constraint error' });
@@ -276,10 +277,13 @@ describe('WishlistState', () => {
     });
   });
 
-  describe('addItem optimistic update', () => {
-    it('adds item optimistically then replaces with real data', async () => {
+  describe('addItem', () => {
+    it('adds the item once it is saved', async () => {
       const realItem = makeItem('real-id', 'model-42');
-      mockInvoke.mockResolvedValueOnce(realItem);
+      mockInvoke
+        .mockResolvedValueOnce(realItem)
+        .mockResolvedValueOnce({ id: 'w1', items: [realItem] })
+        .mockResolvedValueOnce([makePreview('w1')]);
 
       const state = createWishlistState();
       state.itemsByWishlist['w1'] = [];
@@ -289,7 +293,7 @@ describe('WishlistState', () => {
       expect(result).toBeTruthy();
     });
 
-    it('reverts item on failure', async () => {
+    it('adds no item on failure', async () => {
       mockInvoke.mockRejectedValueOnce({ Unknown: 'Not allowed' });
 
       const state = createWishlistState();
@@ -299,8 +303,8 @@ describe('WishlistState', () => {
     });
   });
 
-  describe('removeItem optimistic update', () => {
-    it('removes item optimistically and confirms on success', async () => {
+  describe('removeItem', () => {
+    it('removes the item once it is saved', async () => {
       const previews = [makePreview('w1')];
       const item = makeItem('i1');
       mockInvoke.mockResolvedValueOnce(previews);
@@ -315,7 +319,7 @@ describe('WishlistState', () => {
       expect(state.itemsByWishlist['w1']).toHaveLength(0);
     });
 
-    it('reverts item removal on failure', async () => {
+    it('keeps the item on failure', async () => {
       const previews = [makePreview('w1')];
       const item = makeItem('i1');
       mockInvoke.mockResolvedValueOnce(previews);
@@ -348,7 +352,11 @@ describe('WishlistState', () => {
       state.wishlists[0].count = 1;
       state.itemsByWishlist['wl-from'] = [makeItem('i-1')];
       state.itemsByWishlist['wl-to'] = [];
-      mockInvoke.mockResolvedValueOnce(null);
+      mockInvoke
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'wl-from', items: [] })
+        .mockResolvedValueOnce({ id: 'wl-to', items: [makeItem('i-1')] })
+        .mockResolvedValueOnce([makePreview('wl-from'), { ...makePreview('wl-to'), count: 1 }]);
 
       await state.moveItemToList('i-1', 'wl-from', 'wl-to');
 
@@ -358,7 +366,7 @@ describe('WishlistState', () => {
       expect(state.wishlists.find((w) => w.id === 'wl-to')?.count).toBe(1);
     });
 
-    it('reverts move when backend call fails', async () => {
+    it('moves nothing when backend call fails', async () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('wl-from'), makePreview('wl-to'));
       state.wishlists[0].count = 1;
@@ -374,10 +382,12 @@ describe('WishlistState', () => {
   });
 
   describe('renameWishlist and setDefaultWishlist', () => {
-    it('renames wishlist optimistically and persists on success', async () => {
+    it('shows the new name once it is saved', async () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('w1'));
-      mockInvoke.mockResolvedValueOnce(null);
+      mockInvoke
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce([{ ...makePreview('w1'), name: 'Renamed' }]);
 
       await state.renameWishlist('w1', 'Renamed');
 
@@ -387,7 +397,7 @@ describe('WishlistState', () => {
       });
     });
 
-    it('reverts rename when backend returns an error', async () => {
+    it('keeps the name when backend returns an error', async () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('w1'));
       mockInvoke.mockRejectedValueOnce({ Unknown: 'rename failed' });
@@ -397,10 +407,13 @@ describe('WishlistState', () => {
       expect(state.wishlists[0].name).toBe('Wishlist w1');
     });
 
-    it('sets default wishlist and reverts on failure', async () => {
+    it('sets default wishlist and keeps it on failure', async () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('w1', true), makePreview('w2'));
-      mockInvoke.mockResolvedValueOnce(null);
+      mockInvoke
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce([makePreview('w1'), makePreview('w2', true)])
+        .mockResolvedValueOnce({ id: 'w2', items: [] });
 
       await state.setDefaultWishlist('w2');
       expect(state.wishlists.find((w) => w.id === 'w2')?.isDefault).toBe(true);
@@ -583,19 +596,27 @@ describe('WishlistState', () => {
   /** Only the open list has its items loaded; the others are known by name and count */
   describe('with lists that were never opened', () => {
     const stored: Record<string, WishlistItem[]> = {};
+    let lists: WishlistPreview[];
     let failing: string | null;
 
     beforeEach(() => {
       stored.a = [makeItem('a1'), makeItem('a2')];
       stored.b = [makeItem('b1')];
+      lists = [
+        { ...makePreview('a', true), count: 2 },
+        { ...makePreview('b'), count: 1 }
+      ];
       failing = null;
       mockInvoke.mockImplementation(async (command, args) => {
         if (command === failing) throw { DatabaseError: { message: 'locked', error_id: 'e1' } };
         if (command === 'get_wishlists') {
-          return [
-            { ...makePreview('a', true), count: 2 },
-            { ...makePreview('b'), count: 1 }
-          ];
+          return lists.map((list) => ({ ...list }));
+        }
+        if (command === 'rename_wishlist') {
+          const { input } = args as { input: { wishlistId: string; name: string } };
+          lists = lists.map((list) =>
+            list.id === input.wishlistId ? { ...list, name: input.name } : list
+          );
         }
         if (command === 'get_wishlist_by_id') {
           const { id } = args as { id: string };
@@ -604,6 +625,15 @@ describe('WishlistState', () => {
         return null;
       });
     });
+
+    /** Selects Retry in the message of the first failure */
+    function selectRetry() {
+      const [, options] = vi.mocked(toaster.error).mock.calls[0] as unknown as [
+        string,
+        { action: { label: string; onClick: () => void } }
+      ];
+      options.action.onClick();
+    }
 
     async function openApp() {
       const state = createWishlistState();
@@ -662,6 +692,7 @@ describe('WishlistState', () => {
       stored.c = [];
       const created = makePreview('c', true);
       mockInvoke.mockResolvedValueOnce(created);
+      lists = [...lists.map((list) => ({ ...list, isDefault: false })), created];
       await state.createWishlist('C', true);
 
       expect(state.wishlists.filter(({ isDefault }) => isDefault).map(({ id }) => id)).toEqual([
@@ -677,12 +708,35 @@ describe('WishlistState', () => {
       expect(state.wishlists[1].name).toBe('Wishlist b');
 
       failing = null;
-      const [, options] = vi.mocked(toaster.error).mock.calls[0] as unknown as [
-        string,
-        { action: { label: string; onClick: () => void } }
-      ];
-      options.action.onClick();
+      selectRetry();
       await vi.waitFor(() => expect(state.wishlists[1].name).toBe('Christmas'));
+    });
+
+    it('keeps a change saved while another one was failing', async () => {
+      const state = await openApp();
+      let fail = () => {};
+      mockInvoke.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = () => reject({ DatabaseError: { message: 'locked', error_id: 'e1' } });
+        })
+      );
+      const failed = state.renameWishlist('a', 'A');
+      const saved = state.renameWishlist('b', 'B');
+      fail();
+      await Promise.all([failed, saved]);
+
+      expect(state.wishlists.map(({ name }) => name)).toEqual(['Wishlist a', 'B']);
+    });
+
+    it('keeps a change saved before a failed one is repeated', async () => {
+      const state = await openApp();
+      failing = 'rename_wishlist';
+      await state.renameWishlist('a', 'A');
+      failing = null;
+      await state.renameWishlist('b', 'C');
+
+      selectRetry();
+      await vi.waitFor(() => expect(state.wishlists.map(({ name }) => name)).toEqual(['A', 'C']));
     });
   });
 });

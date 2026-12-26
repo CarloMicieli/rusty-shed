@@ -94,7 +94,7 @@ describe('WishlistState', () => {
   });
 
   describe('createWishlist', () => {
-    it('should optimistically create wishlist', async () => {
+    it('should show the wishlist once it is saved', async () => {
       const inputName = 'New List';
       const result = {
         id: 'real-id',
@@ -109,9 +109,10 @@ describe('WishlistState', () => {
 
       const promise = wishlistService.createWishlist(inputName);
 
-      expect(wishlistService.wishlists.length).toBe(1);
-      expect(wishlistService.wishlists[0].id).toMatch(/^temp-/);
+      expect(wishlistService.wishlists).toEqual([]);
 
+      tauriMock.mockCommand('get_wishlists', [result]);
+      tauriMock.mockCommand('get_wishlist_by_id', { ...result, items: [] });
       await promise;
 
       expect(wishlistService.wishlists.length).toBe(1);
