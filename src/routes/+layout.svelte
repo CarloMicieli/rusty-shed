@@ -23,7 +23,7 @@
     createDashboardState,
     setDashboardContext
   } from '#lib/features/dashboard/DashboardState.svelte.ts';
-  import { createDepotState, setDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
+  import { createDepotState, setDepotContext } from '#lib/features/depot/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';

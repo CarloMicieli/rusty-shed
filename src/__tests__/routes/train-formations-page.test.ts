@@ -261,6 +261,21 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     );
   });
 
+  it('tries again when the models to assign cannot be loaded', async () => {
+    getDepot.mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'database', message: 'Depot unavailable', retryable: true }
+    });
+    await renderPage(FormationPage);
+    await fireEvent.click(screen.getAllByRole('button', { name: /^Assign a model/ })[0]);
+    const drawer = within(screen.getByRole('dialog'));
+    expect(await drawer.findByRole('alert')).toHaveTextContent('Depot unavailable');
+
+    getDepot.mockResolvedValueOnce({ ok: true, data: { rollingStocks: [] } });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(drawer.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
   it('moves a vehicle from the menu', async () => {
     commands.reorderFormationElements.mockResolvedValue({});
     await renderPage(FormationPage);

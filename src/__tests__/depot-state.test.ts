@@ -1,17 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const safeInvokeMock = vi.hoisted(() => vi.fn());
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke: safeInvokeMock,
-  getErrorMessage: (error: { message: string }) => error.message
-}));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
 import { createDepotState } from '#lib/features/depot/DepotState.svelte.ts';
 import type { DepotRollingStockView } from '#lib/bindings.ts';
 import { makeVehicle } from './lib/features/depot/fixtures';
 
 async function loadedState(...rollingStocks: DepotRollingStockView[]) {
-  safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks } });
+  invoke.mockResolvedValue({ rollingStocks });
   const state = createDepotState();
   await state.load();
   return state;
@@ -22,7 +19,8 @@ const titles = (state: ReturnType<typeof createDepotState>) =>
 
 describe('DepotState', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    invoke.mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('does not call the depot empty before it has loaded', async () => {
@@ -30,7 +28,7 @@ describe('DepotState', () => {
     expect(state.hasLoaded).toBe(false);
 
     const loaded = await loadedState();
-    expect(safeInvokeMock).toHaveBeenCalledWith('get_depot', { lang: 'en' });
+    expect(invoke.mock.calls[0].slice(0, 2)).toEqual(['get_depot', { lang: 'en' }]);
     expect(loaded.hasLoaded).toBe(true);
     expect(loaded.isEmpty).toBe(true);
   });
@@ -56,7 +54,7 @@ describe('DepotState', () => {
       makeVehicle('3', { category: 'FREIGHT_CAR', railwayCompanyName: 'SBB' })
     );
 
-    state.setQuery('fs');
+    state.query = 'fs';
     expect(state.resultCount).toBe(1);
     expect(state.groupOptions).toEqual([
       { id: 'locomotives', count: 1, selected: false },
@@ -78,7 +76,7 @@ describe('DepotState', () => {
     state.toggleGroup('locomotives');
     expect(state.groups.map((group) => group.id)).toEqual(['freightCars']);
 
-    state.setQuery('nothing');
+    state.query = 'nothing';
     expect(state.resultCount).toBe(0);
     state.clearFilters();
     expect(state.query).toBe('');
@@ -89,7 +87,7 @@ describe('DepotState', () => {
     const state = await loadedState(makeVehicle('1'), makeVehicle('2', { category: 'RAILCAR' }));
     state.toggleGroup('railcarsAndMultipleUnits');
 
-    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [makeVehicle('1')] } });
+    invoke.mockResolvedValue({ rollingStocks: [makeVehicle('1')] });
     await state.load();
     expect(state.resultCount).toBe(1);
   });
@@ -109,23 +107,39 @@ describe('DepotState', () => {
     expect(state.sort).toEqual({ key: 'title', descending: false });
   });
 
-  it('records backend failures and recovers on retry', async () => {
-    safeInvokeMock.mockResolvedValue({ ok: false, error: { message: 'Depot unavailable' } });
-    const state = createDepotState();
-    await state.load();
-    expect(state.error).toBe('Depot unavailable');
-    expect(state.isLoading).toBe(false);
+  it('keeps the vehicles when loading again fails, until it works', async () => {
+    const state = await loadedState(makeVehicle('1'));
 
-    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [] } });
+    invoke.mockRejectedValue(new Error('Depot unavailable'));
+    await state.load();
+    expect(state.error).toMatchObject({ message: 'Depot unavailable' });
+    expect(state.isLoading).toBe(false);
+    expect(state.vehicles).toHaveLength(1);
+
+    invoke.mockResolvedValue({ rollingStocks: [] });
     await state.load();
     expect(state.error).toBeNull();
+    expect(state.isEmpty).toBe(true);
   });
 
-  it('converts thrown JavaScript failures to an error message', async () => {
-    safeInvokeMock.mockRejectedValue(new Error('IPC crashed'));
+  it('ignores the answer of a load that is out of date', async () => {
+    let answerFirst = (_value: unknown) => {};
+    invoke.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)));
     const state = createDepotState();
-    await state.load();
-    expect(state.error).toBe('IPC crashed');
+    const first = state.load();
+
+    let answerSecond = (_value: unknown) => {};
+    invoke.mockImplementationOnce(() => new Promise((resolve) => (answerSecond = resolve)));
+    const second = state.load();
+
+    answerFirst({ rollingStocks: [makeVehicle('1'), makeVehicle('2')] });
+    await first;
+    expect(state.hasLoaded).toBe(false);
+    expect(state.isLoading).toBe(true);
+
+    answerSecond({ rollingStocks: [makeVehicle('3')] });
+    await second;
+    expect(state.vehicles.map((vehicle) => vehicle.id)).toEqual([makeVehicle('3').id]);
     expect(state.isLoading).toBe(false);
   });
 });

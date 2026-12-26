@@ -1,6 +1,6 @@
-import { setContext, getContext } from 'svelte';
-import { getErrorMessage } from '#lib/services/index.ts';
+import { createContext } from 'svelte';
 import type { DepotView } from '#lib/bindings.ts';
+import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { getDepot } from './services/DepotService';
 import {
   DEPOT_GROUPS,
@@ -10,22 +10,25 @@ import {
   toDepotVehicle,
   type DepotGroupId,
   type DepotSort,
-  type DepotSortKey
+  type DepotSortKey,
+  type DepotVehicle
 } from './utils/depot-vehicles';
 
 export class DepotState {
   #depot = $state.raw<DepotView | null>(null);
+  #error = $state.raw<NormalizedError | null>(null);
   #isLoading = $state(false);
-  #error = $state<string | null>(null);
-  #query = $state('');
+  #request = 0;
   #selectedGroups = $state.raw<DepotGroupId[]>([]);
   #sort = $state.raw<DepotSort>({ key: 'title', descending: false });
 
+  query = $state('');
+
   #vehicles = $derived((this.#depot?.rollingStocks ?? []).map(toDepotVehicle));
-  #matching = $derived(this.#vehicles.filter((vehicle) => matchesQuery(vehicle, this.#query)));
+  #matching = $derived(this.#vehicles.filter((vehicle) => matchesQuery(vehicle, this.query)));
 
   /** The kinds of vehicle in the depot, with how many of each match the search */
-  groupOptions = $derived(
+  readonly groupOptions = $derived(
     DEPOT_GROUPS.filter((id) => this.#vehicles.some((vehicle) => vehicle.group === id)).map(
       (id) => ({
         id,
@@ -40,7 +43,7 @@ export class DepotState {
     this.groupOptions.filter((option) => option.selected).map((option) => option.id)
   );
 
-  groups = $derived(
+  readonly groups = $derived(
     groupVehicles(
       sortVehicles(
         this.#matching.filter(
@@ -51,53 +54,46 @@ export class DepotState {
     )
   );
 
-  resultCount = $derived(this.groups.reduce((count, group) => count + group.vehicles.length, 0));
+  readonly resultCount = $derived(
+    this.groups.reduce((count, group) => count + group.vehicles.length, 0)
+  );
 
-  get isLoading() {
+  /** Every vehicle, whatever the filters are */
+  get vehicles(): DepotVehicle[] {
+    return this.#vehicles;
+  }
+
+  get isLoading(): boolean {
     return this.#isLoading;
   }
 
   /** False until the first successful load, when an empty list doesn't mean an empty depot */
-  get hasLoaded() {
+  get hasLoaded(): boolean {
     return this.#depot !== null;
   }
 
-  get isEmpty() {
+  get isEmpty(): boolean {
     return this.#vehicles.length === 0;
   }
 
-  get error() {
+  get error(): NormalizedError | null {
     return this.#error;
   }
 
-  get query() {
-    return this.#query;
-  }
-
-  get sort() {
+  get sort(): DepotSort {
     return this.#sort;
   }
 
-  async load() {
+  async load(): Promise<void> {
+    const request = ++this.#request;
     this.#isLoading = true;
-    this.#error = null;
+    const result = await getDepot();
+    // A newer load has started in the meantime, and its answer is the one to show
+    if (request !== this.#request) return;
 
-    try {
-      const result = await getDepot();
-      if (result.ok) {
-        this.#depot = result.data;
-      } else {
-        this.#error = getErrorMessage(result.error);
-      }
-    } catch (err) {
-      this.#error = err instanceof Error ? err.message : String(err);
-    } finally {
-      this.#isLoading = false;
-    }
-  }
-
-  setQuery(query: string) {
-    this.#query = query;
+    this.#isLoading = false;
+    this.#error = result.ok ? null : result.error;
+    if (result.ok) this.#depot = result.data;
   }
 
   toggleGroup(id: DepotGroupId) {
@@ -107,7 +103,7 @@ export class DepotState {
   }
 
   clearFilters() {
-    this.#query = '';
+    this.query = '';
     this.#selectedGroups = [];
   }
 
@@ -117,22 +113,8 @@ export class DepotState {
   }
 }
 
-const DEPOT_CONTEXT_KEY = Symbol('depot-context');
-
 export function createDepotState() {
   return new DepotState();
 }
 
-export function setDepotContext(state: DepotState) {
-  setContext(DEPOT_CONTEXT_KEY, state);
-}
-
-export function getDepotContext(): DepotState {
-  const state = getContext<DepotState>(DEPOT_CONTEXT_KEY);
-  if (!state) {
-    throw new Error(
-      'DepotContext not provided. Ensure component is within a DepotContext provider.'
-    );
-  }
-  return state;
-}
+export const [getDepotContext, setDepotContext] = createContext<DepotState>();

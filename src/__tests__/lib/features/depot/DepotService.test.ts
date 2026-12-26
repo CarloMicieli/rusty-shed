@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const safeInvoke = vi.hoisted(() => vi.fn());
+const invoke = vi.hoisted(() => vi.fn());
 const getLocale = vi.hoisted(() => vi.fn());
-vi.mock('#lib/services/index.ts', () => ({ safeInvoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale }));
 
 import { getDepot } from '#lib/features/depot/services/DepotService.ts';
@@ -10,22 +10,27 @@ import { makeVehicle } from './fixtures';
 
 describe('getDepot', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    invoke.mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     getLocale.mockReturnValue('it');
   });
 
   it('asks for the depot in the language of the app', async () => {
-    const result = { ok: true, data: { rollingStocks: [makeVehicle('1')] } };
-    safeInvoke.mockResolvedValue(result);
+    const data = { rollingStocks: [makeVehicle('1')] };
+    invoke.mockResolvedValue(data);
 
-    expect(await getDepot()).toEqual(result);
-    expect(safeInvoke).toHaveBeenCalledWith('get_depot', { lang: 'it' });
+    expect(await getDepot()).toEqual({ ok: true, data });
+    expect(invoke.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['get_depot', { lang: 'it' }]
+    ]);
   });
 
   it('returns the failure of the command', async () => {
-    const result = { ok: false, error: { kind: 'database', message: 'Depot unavailable' } };
-    safeInvoke.mockResolvedValue(result);
+    invoke.mockRejectedValue(new Error('Depot unavailable'));
 
-    expect(await getDepot()).toEqual(result);
+    expect(await getDepot()).toMatchObject({
+      ok: false,
+      error: { message: 'Depot unavailable' }
+    });
   });
 });
