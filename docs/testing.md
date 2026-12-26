@@ -217,6 +217,23 @@ other tests.
   `support.js`.
 - A new spec must be added to the list in `wdio.conf.js`.
 
+### Architecture test
+
+`src/__tests__/architecture/` checks the [layer rules](frontend-architecture.md#what-checks-the-rules)
+on the imports of the whole frontend. It runs with the other tests; to run it alone:
+
+```bash
+pnpm test src/__tests__/architecture
+```
+
+- **A new violation** fails the test of the rule that it breaks. Change the import. Don't add it to
+  `known-violations.json`, which is only for the code that is older than the test.
+- **A corrected violation** fails too, until its line is removed from `known-violations.json`. This
+  way it can't come back.
+- **A moved file** changes its lines in the list.
+- **A new rule** goes in `rules.ts`, with sources that it refuses and accepts in
+  `architecture.test.ts`. A rule that never matches anything would pass as well.
+
 ## Running Tests
 
 ### Watch Mode (Development)

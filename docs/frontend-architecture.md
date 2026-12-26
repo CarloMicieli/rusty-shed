@@ -420,11 +420,24 @@ How to write them is in the [testing guide](testing.md).
 | Bindings up to date                                                               | CI                        |
 | `shared/` doesn't import features                                                 | ESLint                    |
 | No imports of `components/`, `services/` or `domain/` of a feature through `#lib` | ESLint                    |
+| Layers and feature boundaries, as listed below                                    | `pnpm test`               |
 | Formatting, tests, production build                                               | CI                        |
 | Everything else in this document                                                  | Code review               |
 
-Layer rules should move from review to a check that also stops the known gaps from growing, as the
-[Rust architecture tests](architecture-tests.md) do. ESLint replaces the options of a rule when two
+The [architecture test](testing.md#architecture-test) reads the imports of every source file and
+checks that:
+
+- only services and app-level adapters import `commands` and `@tauri-apps/*`
+- shared folders don't import features, apart from the shell
+- other features and the shell import a feature through its `index.ts`
+- features don't depend on each other in a circle
+- components and pages don't import services
+- nothing uses Svelte stores, calls a command by its name, or imports the old re-exports
+
+The code that broke these rules before the test existed is listed, and the list can only get
+shorter. The test doesn't know which feature a page shows, so what pages import is left to review.
+
+ESLint replaces the options of a rule when two
 blocks match the same file, so a new `no-restricted-imports` block must repeat the patterns of the
 existing one.
 
@@ -436,7 +449,8 @@ same exception is needed again, change this document instead.
 ## 14. Known gaps
 
 The code is older than these rules. New code follows them; existing code changes when it is worked
-on or in a planned migration.
+on or in a planned migration. `src/__tests__/architecture/known-violations.json` lists the files of
+the gaps that the architecture test checks.
 
 - Many state classes and components call `commands` directly.
 - Services use `safeInvoke` with the name of the command as text.
