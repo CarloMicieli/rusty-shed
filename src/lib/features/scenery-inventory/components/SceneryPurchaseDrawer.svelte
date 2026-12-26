@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { untrack } from 'svelte';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -22,11 +22,11 @@
   import * as m from '#lib/paraglide/messages.js';
   import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
   import type { SceneryPurchaseForm } from '#lib/schemas/scenery-forms.ts';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { localeState } from '#lib/state/locale.svelte.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
-  import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
+  import { getSceneryInventoryContext } from '../SceneryInventoryState.svelte';
   import { sceneryTitle } from '../utils/scenery-items';
+  import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
 
   interface Props {
@@ -36,35 +36,18 @@
     purchase?: SceneryPurchaseView | null;
     /** The product already chosen for a new purchase */
     productId?: string;
-    onSaved: () => void;
-    /** A product was created or changed, whether or not the purchase is saved */
-    onProductSaved: () => void;
   }
 
-  interface Option {
-    value: string;
-    label: string;
-  }
-
-  let {
-    open = $bindable(false),
-    inventoryId,
-    purchase = null,
-    productId = '',
-    onSaved,
-    onProductSaved
-  }: Props = $props();
+  let { open = $bindable(false), inventoryId, purchase = null, productId = '' }: Props = $props();
 
   const formId = $props.id();
-  const service = getSceneryInventoryContext();
+  const scenery = getSceneryInventoryContext();
+  const options = new SceneryPurchaseOptions();
   const validators = zod(sceneryPurchaseSchema());
 
-  let products = $state.raw<Option[]>([]);
-  let sellers = $state.raw<Option[]>([]);
-  let isLoading = $state(false);
-  let loadFailed = $state(false);
   let isSaving = $state(false);
-  let error = $state<string | null>(null);
+  let saveError = $state<string | null>(null);
+  const error = $derived(options.hasFailed ? m.scenery_error_load_form() : saveError);
   let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let editedProductId = $state<string | null>(null);
@@ -90,36 +73,14 @@
 
   $effect.pre(() => {
     if (!open) return;
-    error = null;
+    saveError = null;
     reset({ data: initialValues() });
   });
 
   $effect(() => {
-    if (open) void load();
+    // What the load changes must not start it again
+    if (open) untrack(() => void options.load());
   });
-
-  async function loadProducts() {
-    const views = await service.fetchProducts(localeState.activeLocale);
-    products = views.map((product) => ({
-      value: product.id,
-      label: `${sceneryTitle(product)} · ${product.manufacturerName} ${product.productCode}`
-    }));
-  }
-
-  async function load() {
-    isLoading = true;
-    loadFailed = false;
-    try {
-      const [all] = await Promise.all([service.fetchSellers(), loadProducts()]);
-      sellers = all.map(({ id: value, name: label }) => ({ value, label }));
-    } catch (err) {
-      console.error('[Scenery] Failed to load the purchase form:', err);
-      loadFailed = true;
-      error = m.scenery_error_load_form();
-    } finally {
-      isLoading = false;
-    }
-  }
 
   function openProduct(id: string | null) {
     editedProductId = id;
@@ -127,50 +88,57 @@
   }
 
   async function handleProductSaved(id: string) {
-    onProductSaved();
-    try {
-      await loadProducts();
+    // Whether or not the purchase is saved, the page shows the product as it is now
+    void scenery.load();
+    const result = await options.reloadProducts();
+    if (result.ok) {
       $form.sceneryId = id;
-    } catch (err) {
-      console.error('[Scenery] Failed to load the products:', err);
-      error = m.scenery_error_load_form();
+    } else {
+      console.error('[Scenery] Failed to load the products:', result.error);
+      saveError = m.scenery_error_load_form();
     }
   }
 
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
-    if (isSaving || isLoading || loadFailed) return;
+    if (isSaving || options.isLoading || options.hasFailed) return;
     isSaving = true;
-    error = null;
-    try {
-      const { valid, data } = await validateForm({ update: true });
-      if (!valid) {
-        void focusFirstError(formElement);
-        return;
-      }
-      if (data.quantity === null || data.price === null) return;
-      await service.savePurchase(purchase?.id ?? null, {
-        inventoryId,
-        sceneryId: data.sceneryId,
-        quantity: data.quantity,
-        price: {
-          amount: purchase ? data.price : data.price * data.quantity,
-          currency: data.currency
-        },
-        sellerId: data.sellerId || null,
-        purchaseDate: data.purchaseDate
-      });
-      open = false;
-      onSaved();
-    } catch (err) {
-      console.error('[Scenery] Failed to save the purchase:', err);
-      error = purchaseErrorMessage(
-        err,
-        `${m.scenery_error_save_purchase()}: ${getErrorMessage(normalizeError(err))}`
-      );
-    } finally {
+    saveError = null;
+    await save();
+    isSaving = false;
+  }
+
+  async function save() {
+    const { valid, data } = await validateForm({ update: true });
+    if (!valid) {
+      // A disabled field can't take the focus
       isSaving = false;
+      void focusFirstError(formElement);
+      return;
     }
+    if (data.quantity === null || data.price === null) return;
+    const result = await scenery.savePurchase(purchase?.id ?? null, {
+      inventoryId,
+      sceneryId: data.sceneryId,
+      quantity: data.quantity,
+      price: {
+        amount: purchase ? data.price : data.price * data.quantity,
+        currency: data.currency
+      },
+      sellerId: data.sellerId || null,
+      purchaseDate: data.purchaseDate
+    });
+    if (result.ok) {
+      open = false;
+      return;
+    }
+    console.error('[Scenery] Failed to save the purchase:', result.error);
+    const reason = getErrorMessage(result.error);
+    // A missing exchange rate can be worked around, and its message tells how
+    saveError =
+      result.error.kind === 'exchange_rate'
+        ? reason
+        : `${m.scenery_error_save_purchase()}: ${reason}`;
   }
 </script>
 
@@ -192,9 +160,9 @@
     />
   {/snippet}
 
-  {#if isLoading}
+  {#if options.isLoading}
     <PurchaseLoadingState />
-  {:else if !loadFailed}
+  {:else if !options.hasFailed}
     <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
@@ -202,7 +170,10 @@
         <FormSelect
           id="scenery-purchase-product"
           label={m.scenery_product()}
-          options={products}
+          options={options.products.map((product) => ({
+            value: product.id,
+            label: `${sceneryTitle(product)} · ${product.manufacturerName} ${product.productCode}`
+          }))}
           bind:value={$form.sceneryId}
           placeholder={m.scenery_product_placeholder()}
           error={$errors.sceneryId?.[0]}
@@ -267,7 +238,7 @@
       <FormSelect
         id="scenery-purchase-seller"
         label={m.track_purchase_field_seller()}
-        options={sellers}
+        options={options.sellers.map(({ id: value, name: label }) => ({ value, label }))}
         bind:value={$form.sellerId}
         emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
         disabled={isSaving}
@@ -304,7 +275,7 @@
       onCancel={requestClose}
       onSubmit={() => void handleSubmit()}
       submitting={isSaving}
-      disabled={isLoading || loadFailed}
+      disabled={options.isLoading || options.hasFailed}
     />
   {/snippet}
 </DrawerShell>

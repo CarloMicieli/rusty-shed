@@ -53,17 +53,6 @@ vi.mock('cropperjs', () => {
     }
   };
 });
-vi.mock(
-  '#lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('#lib/features/scenery-inventory/services/SceneryInventoryService.svelte.ts')
-      >();
-    return { ...actual, getSceneryInventoryContext: () => new actual.SceneryInventoryService() };
-  }
-);
-
 import SceneryPage from '../../routes/accessories/scenery/+page.svelte';
 import {
   makeFullProduct,
@@ -199,6 +188,28 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('tells each time a search fails', async () => {
+    commands.searchSceneryKitProducts.mockRejectedValue(new Error('locked'));
+    await renderPage();
+    for (const [index, value] of ['sta', 'stat'].entries()) {
+      await fireEvent.input(screen.getByRole('searchbox'), { target: { value } });
+      await waitFor(() => expect(toaster.error).toHaveBeenCalledTimes(index + 1));
+    }
+    expect(toaster.error).toHaveBeenCalledWith({ title: 'The search failed' });
+    expect(screen.getAllByRole('rowheader')).toHaveLength(2);
+  });
+
+  it('keeps the purchase open with the reason when it could not be saved', async () => {
+    commands.updateSceneryKitPurchase.mockRejectedValue(new Error('locked'));
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Station paint/ }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Edit scenery purchase' }));
+    await drawer.findByLabelText(/Quantity/);
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    expect(await drawer.findByText(/locked/)).toBeInTheDocument();
+    expect(drawer.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('shows the purchases of one product in its details', async () => {

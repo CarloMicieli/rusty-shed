@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Package from '@lucide/svelte/icons/package';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -18,13 +19,12 @@
     sceneryProductSchema,
     toSceneryProductArgs
   } from '#lib/schemas/scenery-forms.ts';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { isConflict } from '#lib/shared/services/index.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
-  import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';
+  import { SceneryProductEditor } from './SceneryFormStates.svelte';
 
   interface Props {
     open?: boolean;
@@ -36,14 +36,12 @@
   let { open = $bindable(false), productId = null, onSaved }: Props = $props();
 
   const formId = $props.id();
-  const service = getSceneryInventoryContext();
+  const editor = new SceneryProductEditor();
   const validators = zod(sceneryProductSchema(localeState.activeLocale));
 
-  let manufacturers = $state.raw<{ value: string; label: string }[]>([]);
-  let isLoading = $state(false);
-  let loadFailed = $state(false);
   let isSaving = $state(false);
-  let error = $state<string | null>(null);
+  let saveError = $state<string | null>(null);
+  const error = $derived(editor.hasFailed ? m.scenery_error_load_form() : saveError);
   let formElement = $state<HTMLFormElement>();
   let language = $state<Language>(localeState.activeLocale);
 
@@ -62,61 +60,48 @@
   );
 
   $effect(() => {
-    if (open) void load(productId);
+    if (!open) return;
+    const id = productId;
+    untrack(() => {
+      saveError = null;
+      language = localeState.activeLocale;
+      void editor.load(id, (product) => reset({ data: sceneryProductForm(product) }));
+    });
   });
 
-  async function load(id: string | null) {
-    isLoading = true;
-    loadFailed = false;
-    error = null;
-    language = localeState.activeLocale;
-    try {
-      const [all, product] = await Promise.all([
-        service.fetchManufacturers(),
-        id === null ? null : service.fetchProduct(id)
-      ]);
-      // It may have been closed or opened on another product in the meantime
-      if (!open || id !== productId) return;
-      manufacturers = all.map(({ id: value, name: label }) => ({ value, label }));
-      reset({ data: sceneryProductForm(product) });
-    } catch (err) {
-      console.error('[Scenery] Failed to load the product:', err);
-      loadFailed = true;
-      error = m.scenery_error_load_form();
-    }
-    isLoading = false;
-  }
-
-  function errorMessage(err: unknown): string {
-    if (isConflict(err)) {
-      return m.scenery_error_duplicate_code();
-    }
-    return `${m.scenery_error_save_product()}: ${getErrorMessage(normalizeError(err))}`;
+  function errorMessage(failure: NormalizedError): string {
+    if (failure.kind === 'conflict') return m.scenery_error_duplicate_code();
+    return `${m.scenery_error_save_product()}: ${getErrorMessage(failure)}`;
   }
 
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
-    if (isSaving || isLoading || loadFailed) return;
+    if (isSaving || editor.isLoading || editor.hasFailed) return;
     isSaving = true;
-    error = null;
-    try {
-      const result = await validateForm({ update: true });
-      if (!result.valid) {
-        // Texts in the other languages are out of sight
-        const failing = SCENERY_LANGUAGES.filter((lang) => textErrors[lang]);
-        if (failing.length > 0 && !failing.includes(language)) language = failing[0];
-        void focusFirstError(formElement);
-        return;
-      }
-      const id = await service.saveProduct(productId, toSceneryProductArgs(result.data));
-      open = false;
-      onSaved(id);
-    } catch (err) {
-      console.error('[Scenery] Failed to save the product:', err);
-      error = errorMessage(err);
-    } finally {
+    saveError = null;
+    await save();
+    isSaving = false;
+  }
+
+  async function save() {
+    const { valid, data } = await validateForm({ update: true });
+    if (!valid) {
+      // Texts in the other languages are out of sight
+      const failing = SCENERY_LANGUAGES.filter((lang) => textErrors[lang]);
+      if (failing.length > 0 && !failing.includes(language)) language = failing[0];
+      // A disabled field can't take the focus
       isSaving = false;
+      void focusFirstError(formElement);
+      return;
     }
+    const result = await editor.save(productId, toSceneryProductArgs(data));
+    if (!result.ok) {
+      console.error('[Scenery] Failed to save the product:', result.error);
+      saveError = errorMessage(result.error);
+      return;
+    }
+    open = false;
+    onSaved(result.data);
   }
 </script>
 
@@ -138,9 +123,9 @@
     />
   {/snippet}
 
-  {#if isLoading}
+  {#if editor.isLoading}
     <PurchaseLoadingState />
-  {:else if !loadFailed}
+  {:else if !editor.hasFailed}
     <form bind:this={formElement} class="space-y-6" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
@@ -148,7 +133,7 @@
         <FormSelect
           id="scenery-manufacturer"
           label={m.scenery_manufacturer()}
-          options={manufacturers}
+          options={editor.manufacturers.map(({ id: value, name: label }) => ({ value, label }))}
           bind:value={$form.manufacturerId}
           placeholder={m.wishlist_modal_manufacturer_placeholder()}
           error={$errors.manufacturerId?.[0]}
@@ -235,7 +220,7 @@
       onCancel={requestClose}
       onSubmit={() => void handleSubmit()}
       submitting={isSaving}
-      disabled={isLoading || loadFailed}
+      disabled={editor.isLoading || editor.hasFailed}
     />
   {/snippet}
 </DrawerShell>

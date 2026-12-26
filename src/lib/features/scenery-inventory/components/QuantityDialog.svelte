@@ -5,12 +5,12 @@
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_COUNT } from '#lib/schemas/common.ts';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
     item: SceneryInventoryItemView;
-    /** Rejects when the quantity could not be saved */
-    onSave: (quantity: number) => Promise<void>;
+    onSave: (quantity: number) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -33,16 +33,19 @@
       error = m.spare_parts_validation_count();
       return;
     }
+    if (units === item.quantity) {
+      onClose();
+      return;
+    }
     isSaving = true;
     error = null;
-    try {
-      await onSave(units);
+    const result = await onSave(units);
+    isSaving = false;
+    if (result.ok) {
       onClose();
-    } catch (err) {
-      console.error('[Scenery] Failed to save the quantity:', err);
+    } else {
+      console.error('[Scenery] Failed to save the quantity:', result.error);
       error = m.scenery_error_save_quantity();
-    } finally {
-      isSaving = false;
     }
   }
 </script>
