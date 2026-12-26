@@ -3,30 +3,25 @@
   import { Button } from '#lib/components/index.ts';
   import { DrawerInput } from '#lib/components/drawer/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
-  import { quickAddFormSchema, type QuickAddFormValues } from '#lib/schemas/quick-add-form.ts';
+  import { quickAddFormSchema } from '#lib/schemas/quick-add-form.ts';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { normalizeError } from '#lib/services/index.ts';
+  import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
   import { countryOptions, isCountryCode } from '#lib/utils/countries.ts';
-  import type { QuickAddMode, QuickAddTarget } from './types';
+  import { QuickAddState } from './QuickAddState.svelte';
+  import type { QuickAddEntity, QuickAddMode, QuickAddTarget, QuickAddValues } from './types';
 
   interface Props {
     target: QuickAddTarget;
     mode?: QuickAddMode;
     existingNames: string[];
-    initialValues?: Partial<QuickAddFormState>;
+    initialValues?: Partial<QuickAddValues>;
     submitLabel?: string;
-    onSubmit?: (values: QuickAddFormState) => Promise<Manufacturer | Seller>;
-    onSuccess: (entity: Manufacturer | Seller) => void;
+    /** Saves the values, instead of creating what they describe */
+    onSubmit?: (values: QuickAddValues) => Promise<SafeResult<QuickAddEntity>>;
+    onSuccess: (entity: QuickAddEntity) => void;
     onCancel: () => void;
     onError?: (message: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
-  }
-
-  interface QuickAddFormState {
-    name: string;
-    websiteUrl: string;
-    countryCode: string;
   }
 
   let {
@@ -42,10 +37,11 @@
     onDirtyChange
   }: Props = $props();
 
+  const quickAdd = new QuickAddState();
+
   let name = $derived(initialValues.name ?? '');
   let websiteUrl = $derived(initialValues.websiteUrl ?? '');
   let countryCode = $derived((initialValues.countryCode ?? '').trim().toUpperCase());
-  let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let nameError = $state<string | null>(null);
   let websiteError = $state<string | null>(null);
@@ -84,27 +80,21 @@
     onDirtyChange?.(isDirty);
   });
 
-  const canSave = $derived(name.trim().length > 0 && !isDuplicate && !isSaving);
+  const canSave = $derived(name.trim().length > 0 && !isDuplicate && !quickAdd.isSaving);
 
-  /**
-   * Saves the entity. A name or a country that the backend refuses is reported next to its field
-   * and gives `null`; any other failure is thrown.
-   */
-  async function saveEntity(
-    request: Promise<Manufacturer | Seller>
-  ): Promise<Manufacturer | Seller | null> {
-    try {
-      return await request;
-    } catch (error) {
-      const refused = normalizeError(error).fields;
-      if (refused?.name === 'error_name_without_letters_or_digits') {
-        nameError = m.quick_add_name_symbols_only();
-      } else if (refused?.countryCode) {
-        countryError = m.quick_add_country_unknown();
-      } else {
-        throw error;
-      }
-      return null;
+  /** Tells next to its field that a name or a country was refused, and otherwise below the form */
+  function showFailure({ kind, fields }: NormalizedError) {
+    if (fields?.name === 'error_name_without_letters_or_digits') {
+      nameError = m.quick_add_name_symbols_only();
+    } else if (fields?.countryCode) {
+      countryError = m.quick_add_country_unknown();
+    } else {
+      // The id comes from the name: different names can clash, e.g. "My Shop" and "My-Shop"
+      saveError =
+        kind === 'conflict'
+          ? m.quick_add_name_conflict({ entity: entityLabel })
+          : m.quick_add_save_failed();
+      onError?.(saveError);
     }
   }
 
@@ -114,13 +104,8 @@
     countryError = null;
     saveError = null;
 
-    const payload: QuickAddFormValues = {
-      name,
-      websiteUrl,
-      countryCode
-    };
-
-    const validation = quickAddFormSchema.safeParse(payload);
+    const values: QuickAddValues = { name, websiteUrl, countryCode };
+    const validation = quickAddFormSchema.safeParse(values);
     if (!validation.success) {
       const { fieldErrors } = validation.error.flatten();
       nameError = fieldErrors.name?.[0] ?? null;
@@ -129,54 +114,9 @@
       return;
     }
 
-    isSaving = true;
-    try {
-      if (onSubmit) {
-        const entity = await saveEntity(onSubmit({ name, websiteUrl, countryCode }));
-        if (entity) onSuccess(entity);
-        return;
-      }
-
-      if (target === 'manufacturer') {
-        const result = await saveEntity(
-          commands.createManufacturer({
-            name: name.trim(),
-            websiteUrl: websiteUrl.trim() || null,
-            countryCode: countryCode || null
-          })
-        );
-        if (result) onSuccess(result);
-        return;
-      } else {
-        const result = await saveEntity(
-          commands.createSeller({
-            name: name.trim(),
-            sellerType: 'SHOP',
-            email: null,
-            phone: null,
-            websiteUrl: websiteUrl.trim() || null,
-            streetAddress: null,
-            extendedAddress: null,
-            city: null,
-            stateRegion: null,
-            postalCode: null,
-            countryCode: countryCode || null
-          })
-        );
-        if (result) onSuccess(result);
-        return;
-      }
-    } catch (error) {
-      // The id comes from the name: different names can clash, e.g. "My Shop" and "My-Shop"
-      const message =
-        normalizeError(error).kind === 'conflict'
-          ? m.quick_add_name_conflict({ entity: entityLabel })
-          : m.quick_add_save_failed();
-      saveError = message;
-      onError?.(message);
-    } finally {
-      isSaving = false;
-    }
+    const result = await quickAdd.save(target, values, onSubmit);
+    if (result.ok) onSuccess(result.data);
+    else showFailure(result.error);
   }
 
   function handleCancel() {
@@ -270,7 +210,7 @@
       onclick={handleSave}
       disabled={!canSave}
     >
-      {isSaving ? m.settings_saving_button() : (submitLabel ?? m.quick_add_save())}
+      {quickAdd.isSaving ? m.settings_saving_button() : (submitLabel ?? m.quick_add_save())}
     </Button>
   </div>
 </div>

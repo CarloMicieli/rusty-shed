@@ -42,7 +42,7 @@
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
-  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
 
   const collectionState = getCollectionContext();
   const prototypeLibrary = getPrototypeLibrary();

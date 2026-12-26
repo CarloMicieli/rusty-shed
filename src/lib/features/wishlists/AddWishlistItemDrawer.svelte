@@ -22,7 +22,7 @@
   import { existingModelMessage } from '#lib/features/catalog/index.ts';
   import { wishlistFormSchema, type WishlistFormValues } from '#lib/schemas/wishlist-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
 
   import { POWER_METHODS, SCALES } from './constants';
   import { createManufacturerOptions } from './FormOptions.svelte';

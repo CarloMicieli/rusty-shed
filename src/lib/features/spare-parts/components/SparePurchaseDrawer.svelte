@@ -18,7 +18,7 @@
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
-  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {

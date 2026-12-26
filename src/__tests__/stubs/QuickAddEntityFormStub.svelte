@@ -9,7 +9,7 @@
     target: 'manufacturer' | 'seller' | 'buyer';
     initialValues?: Partial<FormValues>;
     submitLabel?: string;
-    onSubmit?: (values: FormValues) => Promise<unknown>;
+    onSubmit?: (values: FormValues) => Promise<{ ok: boolean; data?: unknown }>;
     onSuccess: (entity: unknown) => void;
     onCancel: () => void;
     onDirtyChange?: (dirty: boolean) => void;
@@ -27,12 +27,12 @@
 
   async function triggerSuccess() {
     if (onSubmit) {
-      const entity = await onSubmit({
+      const result = await onSubmit({
         name: `${initialValues.name ?? 'entity'} updated`,
         websiteUrl: initialValues.websiteUrl ?? '',
         countryCode: initialValues.countryCode ?? 'IT'
       });
-      onSuccess(entity);
+      if (result.ok) onSuccess(result.data);
       return;
     }
 

@@ -20,7 +20,7 @@
     getPublicationsContext,
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
-  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';

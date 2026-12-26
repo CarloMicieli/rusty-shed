@@ -5,8 +5,7 @@
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { QuickAddShell } from '#lib/components/drawer/index.ts';
-  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
-  import type { QuickAddTarget } from '#lib/features/quick-add/types.ts';
+  import { QuickAddEntityForm, type QuickAddTarget } from '#lib/features/quick-add/index.ts';
   import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
   import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
   import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
@@ -17,7 +16,7 @@
     getSellers,
     type LibraryEntityRow
   } from '#lib/services/entityLibrary.ts';
-  import { mapFormToUpdatePayload, mapSellerToForm } from '#lib/services/sellerAdapter.ts';
+  import { mapSellerToForm } from '#lib/services/sellerAdapter.ts';
   import DeleteEntityDialog from './DeleteEntityDialog.svelte';
   import MergeEntityDialog from './MergeEntityDialog.svelte';
   import EntitySearch from './EntitySearch.svelte';
@@ -373,37 +372,6 @@
     }
   }
 
-  async function handleQuickSubmit(values: {
-    name: string;
-    websiteUrl: string;
-    countryCode: string;
-  }): Promise<Manufacturer | Seller> {
-    if (quickFormIntent !== 'edit' || !editingRow || !quickAddTarget) {
-      throw new Error(m.settings_library_edit_error_missing_target());
-    }
-
-    if (quickAddTarget === 'manufacturer') {
-      return commands.updateManufacturer({
-        id: editingRow.id,
-        name: values.name.trim(),
-        websiteUrl: values.websiteUrl.trim() || null,
-        countryCode: values.countryCode.trim().toUpperCase() || null
-      });
-    }
-
-    // The update replaces the whole seller: start from the stored values the form doesn't show
-    const payload = mapFormToUpdatePayload({
-      sellerType: 'SHOP',
-      ...editingRow.seller,
-      id: editingRow.id,
-      name: values.name.trim(),
-      websiteUrl: values.websiteUrl.trim() || null,
-      countryCode: values.countryCode.trim().toUpperCase() || null
-    });
-
-    return commands.updateSeller(payload);
-  }
-
   onMount(() => {
     void loadLibraryRows();
   });
@@ -492,13 +460,15 @@
 
 <QuickAddShell open={quickAddTarget !== null} title={quickAddTitle} onDismiss={closeQuickAdd}>
   {#if quickAddTarget}
+    {const target = $derived(quickAddTarget)}
+    {const edited = $derived(editingRow)}
     <QuickAddEntityForm
-      target={quickAddTarget}
+      {target}
       mode="FULL"
       existingNames={quickAddNames}
       initialValues={quickFormInitialValues}
       submitLabel={quickSubmitLabel}
-      onSubmit={quickFormIntent === 'edit' ? handleQuickSubmit : undefined}
+      onSubmit={edited ? (values) => libraryState.updateEntity(target, edited, values) : undefined}
       onSuccess={handleQuickAddSuccess}
       onCancel={closeQuickAdd}
       onError={handleQuickAddError}
