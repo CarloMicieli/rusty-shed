@@ -55,18 +55,6 @@ describe('CreateInventoryDialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('surfaces create callback failures', async () => {
-    const onCreate = vi.fn().mockRejectedValue(new Error('Database write failed'));
-    render(CreateInventoryDialog, { props: { open: true, title: 'Create', onCreate } });
-
-    await fireEvent.input(screen.getByLabelText('track_inventory_create_field_name'), {
-      target: { value: 'Main Layout' }
-    });
-    await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
-
-    expect(await screen.findByText('Database write failed')).toBeInTheDocument();
-  });
-
   it('stays open and shows a failure that the callback returns', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onCreate = vi.fn().mockResolvedValue({

@@ -18,8 +18,6 @@
     "src/lib/features/backup/import/components/ImportDropZone.svelte -> @tauri-apps/plugin-dialog",
     "src/lib/features/cloud-backup/controllers/cloudBackup.svelte.ts -> @tauri-apps/api/event",
     "src/lib/features/cloud-backup/controllers/cloudBackup.svelte.ts -> commands",
-    "src/lib/features/purchases/PurchaseDrawer.svelte -> commands",
-    "src/lib/features/purchases/PurchaseOptions.svelte.ts -> commands",
     "src/lib/features/quick-add/QuickAddEntityForm.svelte -> commands",
     "src/lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte -> commands",
     "src/lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte -> commands",
@@ -83,7 +81,6 @@
     "src/lib/services/database-backup.ts -> src/lib/services/tauri.ts",
     "src/lib/services/index.ts -> src/lib/services/errors.ts",
     "src/lib/services/index.ts -> src/lib/services/tauri.ts",
-    "src/lib/services/purchase-errors.ts -> src/lib/services/tauri.ts",
     "src/routes/settings/+page.svelte -> src/lib/services/errors.ts"
   ]
 }

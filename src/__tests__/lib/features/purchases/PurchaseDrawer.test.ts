@@ -289,11 +289,20 @@ describe('PurchaseDrawer', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
   });
 
-  it('cannot be saved when the choices are missing', async () => {
-    commands.getSellers.mockRejectedValue(new Error('Database unavailable'));
+  it.each([
+    'getSellers',
+    'getPublications',
+    'getRailwayTrackInventories',
+    'getSceneryKitProducts'
+  ] as const)('cannot be saved when a list is missing, until it is loaded: %s', async (list) => {
+    commands[list].mockRejectedValueOnce(new Error('Database unavailable'));
     render(Harness, { onClose, onSaved });
     expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
     expect(button('Save purchase')).toBeDisabled();
+
+    await click('Retry');
+    expect(await screen.findByRole('listitem', { name: 'Item 1' })).toBeInTheDocument();
+    expect(button('Save purchase')).toBeEnabled();
   });
 
   it('offers a publication only once', async () => {
@@ -324,17 +333,17 @@ describe('PurchaseDrawer', () => {
 
   it('creates an inventory where there is none', async () => {
     commands.getRailwayTrackInventories.mockResolvedValue([]);
-    commands.createRailwayTrackInventory.mockImplementation(() => {
-      commands.getRailwayTrackInventories.mockResolvedValue([
-        { id: 'trn:track-inventory:new', name: 'Attic' }
-      ]);
-      return Promise.resolve('trn:track-inventory:new');
-    });
+    commands.createRailwayTrackInventory
+      .mockRejectedValueOnce(new Error('Disk full'))
+      .mockResolvedValue('trn:track-inventory:new');
     await open();
     await select('Product type *', 'Track');
     await click('New inventory');
     const dialog = within(await screen.findByRole('dialog', { name: /Create Track Inventory/i }));
     await fireEvent.input(dialog.getAllByRole('textbox')[0], { target: { value: 'Attic' } });
+    await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
+    expect(await dialog.findByText(/Disk full/)).toBeInTheDocument();
+
     await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
     await waitFor(() => expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Attic'));
   });
@@ -375,6 +384,28 @@ describe('PurchaseDrawer', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Product *')).toHaveTextContent('Short couplers')
     );
+  });
+
+  it('tells when a created product cannot be listed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    commands.createSpareProduct.mockImplementation(() => {
+      commands.getSpareProducts.mockRejectedValue(new Error('Database unavailable'));
+      return Promise.resolve('trn:spare-product:new');
+    });
+    await open();
+    await select('Product type *', 'Spare part');
+    await click('New product');
+    const drawer = within(await screen.findByRole('dialog', { name: 'New product' }));
+    await fireEvent.input(await drawer.findByLabelText('Name *'), { target: { value: 'New' } });
+    await fireEvent.click(drawer.getByLabelText('Manufacturer *'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Roco' }));
+    await fireEvent.input(drawer.getByLabelText('Pieces per package *'), {
+      target: { value: '10' }
+    });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
+    // What was entered is still there
+    expect(screen.getByLabelText('Product *')).toBeInTheDocument();
   });
 
   it('chooses the manufacturer and the seller that were just added', async () => {
