@@ -1,7 +1,3 @@
-<script module lang="ts">
-  let dashboardInitInFlight: Promise<void> | null = null;
-</script>
-
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -25,7 +21,7 @@
     latestArrivals,
     ownedItems
   } from '#lib/features/dashboard/home-items.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
@@ -39,9 +35,9 @@
   const drawers = getGlobalDrawers();
 
   const items = $derived(collectionState.rawItems);
-  const isLoading = $derived(
-    dashboard.isLoading || (collectionState.isLoading && items.length === 0)
-  );
+  const isLoading = $derived(collectionState.isLoading && items.length === 0);
+  // An empty home page would look as if the collection were empty
+  const hasFailed = $derived(collectionState.error !== null && collectionState.collection === null);
   const arrivals = $derived(latestArrivals(items, ARRIVALS_SHOWN));
   const attention = $derived(attentionItems(items, dashboard.dueMaintenance));
   const hiddenServices = $derived(
@@ -49,7 +45,7 @@
   );
 
   const glance = $derived.by(() => {
-    const budget = dashboard.budgetData;
+    const { budget } = dashboard;
     const format = regionalManager.formatCurrencyWith.bind(regionalManager);
     const rows: { label: string; value: string; note?: string }[] = [
       { label: m.home_models(), value: String(ownedItems(items).length) }
@@ -70,14 +66,6 @@
   onMount(() => {
     void dashboard.loadDueMaintenance();
     void dashboard.loadBudget();
-
-    if (dashboardInitInFlight) return;
-
-    if (dashboard.isCurrent || dashboard.isLoading) return;
-
-    dashboardInitInFlight = dashboard.load().finally(() => {
-      dashboardInitInFlight = null;
-    });
   });
 
   function handleAddWishlistItem() {
@@ -93,14 +81,14 @@
   <title>{m.app_name()} | {m.app_home()}</title>
 </svelte:head>
 
-{#if dashboard.error}
+{#if hasFailed}
   <Card class="border-destructive/40 bg-destructive/5">
     <CardContent class="flex flex-col items-center justify-center p-12 text-center">
       <div class="mb-4 rounded-full bg-destructive/15 p-3 text-destructive"><RefreshCw /></div>
       <h2 class="h2 font-bold">{m.errors_dashboard_title()}</h2>
       <p class="mt-2 text-muted-foreground">{m.errors_dashboard_message()}</p>
       <div class="mt-6 flex gap-4">
-        <Button variant="default" size="lg" onclick={() => dashboard.retry()}>
+        <Button variant="default" size="lg" onclick={() => void collectionState.forceRefresh()}>
           {m.errors_retry_page()}
         </Button>
 
@@ -162,14 +150,14 @@
               </div>
             {/each}
           </dl>
-          {#if dashboard.budgetData}
+          {#if dashboard.budget}
             <SpendingChart
-              spending={dashboard.budgetData.monthlySpending}
-              currency={dashboard.budgetData.currency}
+              spending={dashboard.budget.monthlySpending}
+              currency={dashboard.budget.currency}
             />
             <YearlySpendingChart
-              spending={dashboard.budgetData.yearlySpending}
-              currency={dashboard.budgetData.currency}
+              spending={dashboard.budget.yearlySpending}
+              currency={dashboard.budget.currency}
             />
           {/if}
         </div>

@@ -58,14 +58,6 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
   }
 }));
 
-const { mockFinanceState } = vi.hoisted(() => ({
-  mockFinanceState: {
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
-    startListening: vi.fn().mockResolvedValue(undefined),
-    stopListening: vi.fn()
-  }
-}));
-
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   createWishlistState: vi.fn(() => ({
     fetchWishlists: vi.fn().mockResolvedValue(undefined),
@@ -75,12 +67,10 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
 }));
 
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
-  createDashboardState: vi.fn(() => ({})),
+  DashboardState: class {
+    loadBudget = vi.fn().mockResolvedValue(undefined);
+  },
   setDashboardContext: vi.fn()
-}));
-
-vi.mock('#lib/state/finance.svelte.ts', () => ({
-  financeState: mockFinanceState
 }));
 
 vi.mock('#lib/features/depot/DepotState.svelte.ts', () => ({

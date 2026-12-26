@@ -110,29 +110,13 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: vi.fn(() => ({ wishlists: [], fetchWishlists: vi.fn() }))
 }));
 
+const loadBudget = vi.hoisted(() => vi.fn());
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
-  createDashboardState: vi.fn(() => ({
-    load: vi.fn().mockResolvedValue(undefined),
-    loadBudget: vi.fn().mockResolvedValue(undefined),
-    retry: vi.fn().mockResolvedValue(undefined),
-    data: null,
-    isLoading: false,
-    error: null
-  })),
+  DashboardState: class {
+    loadBudget = loadBudget;
+  },
   setDashboardContext: vi.fn(),
   getDashboardContext: vi.fn(() => ({}))
-}));
-
-const { mockFinanceState } = vi.hoisted(() => ({
-  mockFinanceState: {
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
-    startListening: vi.fn().mockResolvedValue(undefined),
-    stopListening: vi.fn()
-  }
-}));
-
-vi.mock('#lib/state/finance.svelte.ts', () => ({
-  financeState: mockFinanceState
 }));
 
 vi.mock('#lib/features/depot/DepotState.svelte.ts', () => ({
@@ -204,9 +188,7 @@ describe('routes/+layout.svelte', () => {
     document.getElementById('app-loading')?.remove();
 
     mockAppWindow.onCloseRequested.mockResolvedValue(() => {});
-    mockFinanceState.ensureLoaded = vi.fn().mockResolvedValue(undefined);
-    mockFinanceState.startListening = vi.fn().mockResolvedValue(undefined);
-    mockFinanceState.stopListening = vi.fn();
+    loadBudget.mockResolvedValue(undefined);
 
     const { settingsState } = await import('#lib/state/settings.svelte.ts');
     settingsState.initialize = vi.fn().mockResolvedValue(undefined);
@@ -386,12 +368,12 @@ describe('routes/+layout.svelte', () => {
     await waitFor(() => expect(settingsState.initialize).toHaveBeenCalled(), { timeout: 2000 });
   });
 
-  it('hydrates finance state during successful startup', async () => {
+  it('loads the budget of the home page during startup', async () => {
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
 
     await waitFor(() => {
-      expect(mockFinanceState.ensureLoaded).toHaveBeenCalledTimes(1);
+      expect(loadBudget).toHaveBeenCalledTimes(1);
     });
   });
 

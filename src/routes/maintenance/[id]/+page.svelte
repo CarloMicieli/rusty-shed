@@ -10,7 +10,7 @@
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import MaintenanceDetailState, {
     setMaintenanceDetailState
   } from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';

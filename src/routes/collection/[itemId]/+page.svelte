@@ -18,7 +18,7 @@
   import ServiceHistory from '#lib/features/collecting/components/ServiceHistory.svelte';
   import ServiceDueNotice from '#lib/features/collecting/components/ServiceDueNotice.svelte';
   import { isOwnedItem } from '#lib/utils/collection-item.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { modelTitle } from '#lib/components/model-details/components/rolling-stock-summary.ts';
   import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
   import * as Popover from '#lib/components/ui/popover/index.ts';

@@ -18,10 +18,7 @@
     createWishlistState,
     setWishlistContext
   } from '#lib/features/wishlists/WishlistState.svelte.ts';
-  import {
-    createDashboardState,
-    setDashboardContext
-  } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { DashboardState, setDashboardContext } from '#lib/features/dashboard/index.ts';
   import { createDepotState, setDepotContext } from '#lib/features/depot/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
@@ -35,7 +32,6 @@
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
-  import { financeState } from '#lib/state/finance.svelte.ts';
   import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
 
   let sidebarCollapsed = $state(false);
@@ -61,7 +57,7 @@
   // The collection shows the names of prototypes and liveries
   const prototypeLibrary = new PrototypeLibrary(() => collectionState.invalidate());
   const wishlistState = createWishlistState();
-  const dashboardState = createDashboardState();
+  const dashboardState = new DashboardState();
   const depotState = createDepotState();
   const publicationsState = new PublicationsState();
 
@@ -75,10 +71,9 @@
 
   const startup = new AppStartup(() =>
     Promise.all([
-      dashboardState.load(),
+      dashboardState.loadBudget(),
       collectionState.fetchCollection(),
-      wishlistState.fetchWishlists(),
-      financeState.ensureLoaded()
+      wishlistState.fetchWishlists()
     ])
   );
 
@@ -88,10 +83,6 @@
     if (error) untrack(() => toaster.error(getErrorMessage(error), { duration: 5000 }));
   });
   $effect(() => guardWindowClose());
-  $effect(() => {
-    void financeState.startListening();
-    return () => financeState.stopListening();
-  });
 
   onMount(() => {
     void startup.start();
@@ -196,9 +187,7 @@
           onClose={() => drawers.closePurchase()}
           onSaved={() => {
             void collectionState.forceRefresh();
-            void dashboardState.load();
             void dashboardState.loadBudget();
-            void financeState.refresh();
             void publicationsState.load();
             recordedPurchases.announce();
           }}

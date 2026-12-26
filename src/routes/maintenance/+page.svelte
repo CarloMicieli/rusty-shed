@@ -7,7 +7,7 @@
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import MaintenanceState, {
     setMaintenanceState
   } from '#lib/features/maintenance/MaintenanceState.svelte.ts';

@@ -1,133 +1,55 @@
-import { setContext, getContext } from 'svelte';
-import { getLocale } from '#lib/paraglide/runtime.js';
-import { toaster } from '#lib/toaster.ts';
-import { safeInvoke, getErrorMessage } from '#lib/services/index.ts';
-import type { DashboardSummary, MaintenanceCardView, QueryCriteria } from '#lib/bindings.ts';
-import { financeState } from '#lib/state/finance.svelte.ts';
-
-function toastError(message?: string) {
-  toaster.error({
-    id: 'dashboard-error',
-    title: message || 'Dashboard failed to load',
-    description: 'Please check your connection or try again.',
-    duration: 4000
-  });
-}
+import { createContext } from 'svelte';
+import type { BudgetDashboardSummary, MaintenanceCardView } from '#lib/bindings.ts';
+import { logged } from '#lib/shared/services/index.ts';
+import * as service from './services/DashboardService';
 
 /**
- * DashboardState loads dashboard data and handles state transitions
+ * What the home page shows besides the collection.
+ *
+ * The root layout keeps it: other pages also show the vehicles that need a service.
  */
 export class DashboardState {
-  // 1. Reactive State
-  #data = $state<DashboardSummary | null>(null);
-  /** The language of the texts in the data */
-  #language: string | null = null;
-  #isLoading = $state(false);
-  /** The number of the latest load: the answers of the others are out of date */
-  #latestLoad = 0;
-  #error = $state<string | null>(null);
+  #budget = $state.raw<BudgetDashboardSummary | null>(null);
   #dueMaintenance = $state.raw<MaintenanceCardView[]>([]);
   #dueMaintenanceFailed = $state(false);
+  #budgetRequest = 0;
+  #maintenanceRequest = 0;
 
-  // 2. Getters (providing read-only reactive access)
-  get data() {
-    return this.#data;
+  /** Null until it is loaded for the first time */
+  get budget(): BudgetDashboardSummary | null {
+    return this.#budget;
   }
-  /** False as well when the data is in another language than the one in use */
-  get isCurrent() {
-    return this.#data !== null && this.#language === getLocale();
-  }
-  get budgetData() {
-    return financeState.data;
-  }
-  get isLoading() {
-    return this.#isLoading;
-  }
-  get error() {
-    return this.#error;
-  }
-  get dueMaintenance() {
+
+  /** A new list after every load, also when nothing changed: pages load again when they see it */
+  get dueMaintenance(): MaintenanceCardView[] {
     return this.#dueMaintenance;
   }
-  get dueMaintenanceFailed() {
+
+  /** Whether the last load failed, and the list may be out of date */
+  get dueMaintenanceFailed(): boolean {
     return this.#dueMaintenanceFailed;
   }
 
-  // 3. Derived Logic (equivalent to Svelte 4 derived stores)
-  recentItemsCount = $derived(this.#data?.recentItems.length ?? 0);
-
-  /**
-   * Loads dashboard data and handles state transitions
-   */
-  async load(criteria: QueryCriteria | null = null) {
-    const load = ++this.#latestLoad;
-    this.#isLoading = true;
-    this.#error = null;
-
-    const lang = getLocale();
-    console.debug('Invoking get_dashboard_summary with criteria:', criteria);
-    const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', { criteria, lang });
-    if (load !== this.#latestLoad) return;
-
-    if (result.ok) {
-      this.#data = result.data;
-      this.#language = lang;
-    } else {
-      const errorMsg = getErrorMessage(result.error);
-      console.error('Dashboard Store Error:', errorMsg, { raw: result.error, result });
-      this.#error = 'dashboard_load_failed';
-      toastError(errorMsg);
-    }
-
-    this.#isLoading = false;
-  }
-
-  /**
-   * Loads the maintenance cards that are due. The totals in the summary don't count them.
-   */
-  async loadDueMaintenance() {
-    const result = await safeInvoke<MaintenanceCardView[]>('get_maintenance_dashboard');
-    this.#dueMaintenanceFailed = !result.ok;
-    if (result.ok) {
-      this.#dueMaintenance = result.data;
-    } else {
-      console.error('Failed to load due maintenance:', getErrorMessage(result.error));
-    }
-  }
-
-  /**
-   * Loads budget dashboard data, which changes with every purchase
-   */
-  async loadBudget() {
-    await financeState.refresh();
-  }
-
-  /**
-   * Public alias for load to be used in UI retry buttons
-   */
-  async retry() {
-    this.#data = null; // Clear old data on manual retry to trigger skeletons
-    await this.load();
-    await financeState.refresh();
-  }
-}
-
-const DASHBOARD_CONTEXT_KEY = Symbol('dashboard-context');
-
-export function createDashboardState() {
-  return new DashboardState();
-}
-
-export function setDashboardContext(state: DashboardState) {
-  setContext(DASHBOARD_CONTEXT_KEY, state);
-}
-
-export function getDashboardContext(): DashboardState {
-  const state = getContext<DashboardState>(DASHBOARD_CONTEXT_KEY);
-  if (!state) {
-    throw new Error(
-      'DashboardContext not provided. Ensure component is within a DashboardContext provider.'
+  /** The budget changes with every purchase. When it can't be loaded, the last one stays. */
+  async loadBudget(): Promise<void> {
+    const request = ++this.#budgetRequest;
+    const result = await logged(
+      '[Dashboard] Failed to load the budget',
+      service.getBudgetSummary()
     );
+    if (request === this.#budgetRequest && result.ok) this.#budget = result.data;
   }
-  return state;
+
+  async loadDueMaintenance(): Promise<void> {
+    const request = ++this.#maintenanceRequest;
+    const result = await logged(
+      '[Dashboard] Failed to load the due services',
+      service.getDueMaintenance()
+    );
+    if (request !== this.#maintenanceRequest) return;
+    this.#dueMaintenanceFailed = !result.ok;
+    if (result.ok) this.#dueMaintenance = result.data;
+  }
 }
+
+export const [getDashboardContext, setDashboardContext] = createContext<DashboardState>();
