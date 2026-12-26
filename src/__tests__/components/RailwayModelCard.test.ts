@@ -3,11 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
 import type { RailwayModel } from '$lib/types/railway-model';
 
-// Mock Tiptap and marked (pulled in transitively by RichTextEditor)
+// Mock Tiptap (pulled in transitively by RichTextEditor)
 vi.mock('@tiptap/core', () => ({ Editor: vi.fn() }));
 vi.mock('@tiptap/starter-kit', () => ({ default: {} }));
 vi.mock('@tiptap/markdown', () => ({ Markdown: {} }));
-vi.mock('marked', () => ({ marked: { parse: vi.fn((s: string) => `<p>${s}</p>`) } }));
 
 // Mock cropperjs — ImageCropDialog uses it but happy-dom has no canvas/img decoding
 vi.mock('cropperjs', () => {

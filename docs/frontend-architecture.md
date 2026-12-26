@@ -407,7 +407,8 @@ How to write them is in the [testing guide](testing.md).
 - Frontend validation is not a security boundary.
 - Secrets and tokens stay in Rust. They MUST NOT be sent to the frontend, stored in the browser or
   logged.
-- `{@html}` MUST NOT receive text that was not sanitized, including what the user wrote.
+- `{@html}` MUST NOT receive text that was not sanitized, including what the user wrote. For
+  Markdown, use `renderMarkdown` of `$lib/utils/markdown`.
 - A new plugin permission in `src-tauri/capabilities/` SHOULD be as narrow as possible, and is
   explained in the pull request.
 
@@ -445,7 +446,6 @@ on or in a planned migration.
 - Application state is in `stores/`, `state/`, `shared/services/` and `features/settings/`.
 - Some feature states are exported instances, such as `collectionState`.
 - `connectivity.ts` in `cloud-backup` is a Svelte store.
-- `RichTextEditor` shows Markdown with `{@html}` without sanitizing it.
 - Pages read the route from `$app/stores`. The tests have no mock of `$app/state` yet.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.

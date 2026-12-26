@@ -14,12 +14,6 @@ vi.mock('$lib/paraglide/messages', () => ({
   toolbar_ordered_list: () => 'Ordered List'
 }));
 
-vi.mock('marked', () => ({
-  marked: {
-    parse: vi.fn((content: string) => `<p>${content}</p>`)
-  }
-}));
-
 vi.mock('@tiptap/starter-kit', () => ({ default: {} }));
 
 vi.mock('@tiptap/markdown', () => ({
@@ -103,8 +97,18 @@ describe('RichTextEditor - Display Mode', () => {
     });
     const prose = container.querySelector('.prose');
     expect(prose).not.toBeNull();
-    // marked.parse mock wraps content in <p>
-    expect(prose?.innerHTML).toContain('**Bold text**');
+    expect(prose?.querySelector('strong')).toHaveTextContent('Bold text');
+  });
+
+  it.each([
+    '<img src=x onerror=alert(1)>',
+    '<style>body{display:none}</style>',
+    '[a](javascript:alert(1))'
+  ])('adds no markup of the text to the page: %s', (value) => {
+    const { container } = render(RichTextEditor, { props: { value, onSave: vi.fn() } });
+    const prose = container.querySelector('.prose');
+    expect(prose).toHaveTextContent(value.startsWith('[') ? 'a' : value);
+    expect(prose?.querySelector('img, style, a')).toBeNull();
   });
 
   it('shows placeholder <p> when value is null', () => {

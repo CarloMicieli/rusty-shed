@@ -3,7 +3,7 @@
   import { Editor } from '@tiptap/core';
   import StarterKit from '@tiptap/starter-kit';
   import { Markdown } from '@tiptap/markdown';
-  import { marked } from 'marked';
+  import { renderMarkdown } from '$lib/utils/markdown';
   import RichTextToolbar from './RichTextToolbar.svelte';
 
   interface Props {
@@ -54,7 +54,7 @@
     }
   });
 
-  const displayHtml = $derived(localValue ? (marked.parse(localValue) as string) : '');
+  const displayHtml = $derived(localValue ? renderMarkdown(localValue) : '');
 
   function startEditing() {
     if (!editable || isEditing) return;
@@ -152,7 +152,7 @@
     </div>
   {:else if localValue}
     <div class="prose max-w-none px-1 py-0.5 text-sm prose-invert">
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- renderMarkdown lets no HTML through -->
       {@html displayHtml}
     </div>
   {:else}
