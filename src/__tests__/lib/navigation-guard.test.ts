@@ -4,7 +4,10 @@ import type { BeforeNavigate } from '@sveltejs/kit';
 const goto = vi.hoisted(() => vi.fn());
 vi.mock('$app/navigation', () => ({ goto }));
 
-import { guardNavigation, holdNavigation } from '$lib/navigation-guard';
+const appWindow = vi.hoisted(() => ({ close: vi.fn(), onCloseRequested: vi.fn() }));
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => appWindow }));
+
+import { guardNavigation, holdNavigation, holdWindowClose } from '$lib/navigation-guard';
 
 const url = new URL('http://localhost/wishlists');
 
@@ -97,5 +100,32 @@ describe('navigation guard', () => {
     expect(holdNavigation(unload)).toBe(false);
     expect(cancel).not.toHaveBeenCalled();
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  describe('when the window is asked to close', () => {
+    /** Asks to close the window, and tells whether it was kept open */
+    async function requestClose(): Promise<boolean> {
+      await holdWindowClose();
+      const preventDefault = vi.fn();
+      appWindow.onCloseRequested.mock.lastCall![0]({ preventDefault });
+      return preventDefault.mock.calls.length > 0;
+    }
+
+    it('lets it close when nothing has changes', async () => {
+      const ask = addGuard(false);
+
+      expect(await requestClose()).toBe(false);
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('keeps it open to ask about changes, and closes it when asked to', async () => {
+      const ask = addGuard(true);
+
+      expect(await requestClose()).toBe(true);
+      expect(appWindow.close).not.toHaveBeenCalled();
+
+      ask.mock.calls[0][0]();
+      expect(appWindow.close).toHaveBeenCalledOnce();
+    });
   });
 });
