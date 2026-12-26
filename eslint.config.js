@@ -120,7 +120,8 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['#lib/features/**', '../features/**', '../../features/**']
+          // The patterns have the syntax of .gitignore, where a `#` at the start is a comment
+          patterns: ['\\#lib/features/**', '../features/**', '../../features/**']
         }
       ]
     }
@@ -132,9 +133,9 @@ export default defineConfig(
         'error',
         {
           patterns: [
-            '#lib/features/*/components/**',
-            '#lib/features/*/services/**',
-            '#lib/features/*/domain/**'
+            '\\#lib/features/*/components/**',
+            '\\#lib/features/*/services/**',
+            '\\#lib/features/*/domain/**'
           ]
         }
       ]
