@@ -3,7 +3,7 @@
   import ChartGrid from '#lib/components/charts/ChartGrid.svelte';
   import { chartScale } from '#lib/components/charts/chart-scale.ts';
   import { share } from '#lib/features/budget/utils/budget-year.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {

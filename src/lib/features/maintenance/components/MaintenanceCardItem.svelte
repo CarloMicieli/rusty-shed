@@ -3,7 +3,7 @@
   import TrainFront from '@lucide/svelte/icons/train-front';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isDue, type MaintenanceEntry } from '../utils/maintenance-entries';
 

@@ -3,7 +3,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import Heart from '@lucide/svelte/icons/heart';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import { commands } from '#lib/bindings.ts';
   import type { Manufacturer, WishlistPriority } from '#lib/bindings.ts';
   import { SCALES, POWER_METHODS } from '#lib/features/wishlists/constants.ts';

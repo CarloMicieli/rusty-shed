@@ -1,5 +1,5 @@
 import type { SceneryProductView, SceneryScale } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { SCALE_DISPLAY_MAP, scaleOptions } from '#lib/utils/enum-options.ts';
 

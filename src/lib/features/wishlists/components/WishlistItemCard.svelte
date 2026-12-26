@@ -11,7 +11,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {

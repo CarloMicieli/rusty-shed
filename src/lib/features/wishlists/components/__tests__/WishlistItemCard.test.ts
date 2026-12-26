@@ -37,7 +37,7 @@ vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en')
 }));
 
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: {
     formatCurrencyWith: vi.fn(
       (cents: number, currency: string) => `${currency} ${(cents / 100).toFixed(2)}`

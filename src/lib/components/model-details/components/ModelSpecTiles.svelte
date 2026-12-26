@@ -18,7 +18,7 @@
     type Scale
   } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type { RailwayModel } from '#lib/types/railway-model.ts';
   import {
     POWER_METHODS,

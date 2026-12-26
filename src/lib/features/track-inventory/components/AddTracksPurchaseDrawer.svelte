@@ -27,7 +27,7 @@
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { trackPurchaseSchema } from '#lib/schemas/track-purchase-form.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface Props {
     open?: boolean;

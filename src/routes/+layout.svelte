@@ -9,9 +9,9 @@
   import SignalFailureView from '#lib/components/signal-failure/SignalFailureView.svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { fade } from 'svelte/transition';
-  import { appState } from '#lib/stores/app.svelte.ts';
-  import { applyLanguage, localeState } from '#lib/stores/locale.svelte.ts';
-  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import { appState } from '#lib/state/app.svelte.ts';
+  import { applyLanguage, localeState } from '#lib/state/locale.svelte.ts';
+  import { themeState } from '#lib/state/theme.svelte.ts';
   import { holdNavigation, holdWindowClose } from '#lib/navigation-guard.ts';
   import { log } from '#lib/tauri-logger.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -39,8 +39,8 @@
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
   import { safeInvoke } from '#lib/services/index.ts';
   import { onMount, setContext } from 'svelte';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import { listen } from '@tauri-apps/api/event';
   import PurchaseDrawer from '#lib/features/purchases/PurchaseDrawer.svelte';

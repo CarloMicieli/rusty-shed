@@ -18,12 +18,12 @@
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
   import type { SceneryPurchaseForm } from '#lib/schemas/scenery-forms.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryTitle } from '../utils/scenery-items';

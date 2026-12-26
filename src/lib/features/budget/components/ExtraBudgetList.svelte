@@ -3,7 +3,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { ExtraBudgetDto } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { monthNames } from '../utils/budget-year';
 

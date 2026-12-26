@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import Sonner from '#lib/components/ui/sonner/sonner.svelte';
-import { themeState } from '#lib/stores/themeStore.svelte.ts';
+import { themeState } from '#lib/state/theme.svelte.ts';
 
 vi.mock('svelte-sonner', async () => {
   const module = await import('../../../../stubs/SonnerToasterStub.svelte');

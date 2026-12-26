@@ -9,7 +9,7 @@
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { monthNames } from '../utils/budget-year';
 

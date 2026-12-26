@@ -2,7 +2,7 @@
   import type { LocalizedText_Serialize } from '#lib/bindings.ts';
   import { DrawerInput } from '#lib/components/drawer/index.ts';
   import { Textarea } from '#lib/components/index.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { LANGUAGES, languageName } from '#lib/utils/localized-text.ts';
 
   interface Props {

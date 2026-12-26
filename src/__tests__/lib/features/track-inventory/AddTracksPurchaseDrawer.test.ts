@@ -43,7 +43,7 @@ vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts'
 }));
 
 import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 import { makeTrackPurchase } from './fixtures';
 
 describe('AddTracksPurchaseDrawer', () => {

@@ -19,7 +19,7 @@ vi.mock('#lib/toaster.ts', () => ({
 }));
 
 import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
 
 const failure = { DatabaseError: { message: 'locked', error_id: 'd-1' } };
 
@@ -49,8 +49,8 @@ const seller = {
 describe('Library save errors', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    settingsState.setLibrarySearchQuery('');
-    settingsState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
+    libraryState.setLibrarySearchQuery('');
+    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     mockCommands.getManufacturers.mockResolvedValue([manufacturer]);
     mockCommands.getSellers.mockResolvedValue([seller]);
     mockCommands.createSeller.mockRejectedValue(failure);
@@ -69,7 +69,7 @@ describe('Library save errors', () => {
     { tab: 'manufacturers', name: 'ACME' },
     { tab: 'sellers', name: 'Model Shop' }
   ] as const)('says that $name could not be updated', async ({ tab, name }) => {
-    settingsState.setLibraryTab(tab);
+    libraryState.setLibraryTab(tab);
     render(LibrarySection);
     const [edit] = await screen.findAllByRole('button', { name: `Edit ${name}` });
     await fireEvent.click(edit);
@@ -78,7 +78,7 @@ describe('Library save errors', () => {
   });
 
   it('says that a new seller could not be created', async () => {
-    settingsState.setLibraryTab('sellers');
+    libraryState.setLibraryTab('sellers');
     render(LibrarySection);
     await fireEvent.click(await screen.findByRole('button', { name: 'Add New' }));
 

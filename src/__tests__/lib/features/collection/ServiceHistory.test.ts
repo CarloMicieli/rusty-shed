@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
 
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => date }
 }));
 

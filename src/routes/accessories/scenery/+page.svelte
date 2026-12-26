@@ -27,7 +27,7 @@
   import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {

@@ -16,7 +16,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: {
     locale: 'en-US',
     getCurrencySymbol: () => 'EUR ',

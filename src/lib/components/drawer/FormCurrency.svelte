@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Currency } from '#lib/bindings.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { currencyOptions } from '#lib/utils/enum-options.ts';
   import FormSelect from './FormSelect.svelte';

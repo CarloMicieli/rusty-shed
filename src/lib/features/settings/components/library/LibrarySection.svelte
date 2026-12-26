@@ -7,7 +7,7 @@
   import { QuickAddShell } from '#lib/components/drawer/index.ts';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
   import type { QuickAddTarget } from '#lib/features/quick-add/types.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
   import { commands, type CommandError, type Manufacturer, type Seller } from '#lib/bindings.ts';
   import { toaster } from '#lib/toaster.ts';
   import {
@@ -34,29 +34,29 @@
   let itemsPerPage = $state(10);
   let previousPaginationResetKey = $state('');
 
-  const query = $derived(settingsState.librarySearchQuery.trim().toLowerCase());
+  const query = $derived(libraryState.librarySearchQuery.trim().toLowerCase());
 
   const filteredManufacturers = $derived.by(() =>
-    settingsState.libraryManufacturers.filter((row) =>
+    libraryState.libraryManufacturers.filter((row) =>
       `${row.name} ${row.countryCode ?? ''}`.toLowerCase().includes(query)
     )
   );
 
   const filteredSellers = $derived.by(() =>
-    settingsState.librarySellers.filter((row) =>
+    libraryState.librarySellers.filter((row) =>
       `${row.name} ${row.countryCode ?? ''}`.toLowerCase().includes(query)
     )
   );
 
   const mergeCandidates = $derived.by(() => {
-    if (settingsState.libraryActiveTab === 'manufacturers') {
-      return settingsState.libraryManufacturers;
+    if (libraryState.libraryActiveTab === 'manufacturers') {
+      return libraryState.libraryManufacturers;
     }
-    return settingsState.librarySellers;
+    return libraryState.librarySellers;
   });
 
   const visibleRows = $derived.by(() => {
-    if (settingsState.libraryActiveTab === 'manufacturers') {
+    if (libraryState.libraryActiveTab === 'manufacturers') {
       return filteredManufacturers;
     }
 
@@ -108,20 +108,20 @@
     const editingId = editingRow?.id ?? null;
 
     if (quickAddTarget === 'manufacturer') {
-      return settingsState.libraryManufacturers
+      return libraryState.libraryManufacturers
         .filter((row) => row.id !== editingId)
         .map((row) => row.name);
     }
 
     const merged = [
-      ...settingsState.librarySellers.filter((row) => row.id !== editingId).map((row) => row.name),
-      ...settingsState.libraryBuyers.filter((row) => row.id !== editingId).map((row) => row.name)
+      ...libraryState.librarySellers.filter((row) => row.id !== editingId).map((row) => row.name),
+      ...libraryState.libraryBuyers.filter((row) => row.id !== editingId).map((row) => row.name)
     ];
     return [...new Set(merged)];
   });
 
   $effect(() => {
-    const paginationResetKey = `${settingsState.libraryActiveTab}:${settingsState.librarySearchQuery}`;
+    const paginationResetKey = `${libraryState.libraryActiveTab}:${libraryState.librarySearchQuery}`;
     if (paginationResetKey !== previousPaginationResetKey) {
       previousPaginationResetKey = paginationResetKey;
       currentPage = 1;
@@ -146,8 +146,8 @@
   }
 
   async function loadLibraryRows(): Promise<void> {
-    settingsState.libraryLoading = true;
-    settingsState.libraryError = null;
+    libraryState.libraryLoading = true;
+    libraryState.libraryError = null;
 
     const [manufacturerRes, sellerRes, buyerRes] = await Promise.all([
       getManufacturers(),
@@ -155,7 +155,7 @@
       getBuyers()
     ]);
 
-    settingsState.setLibraryRows({
+    libraryState.setLibraryRows({
       manufacturers: manufacturerRes.status === 'ok' ? manufacturerRes.data : [],
       sellers: sellerRes.status === 'ok' ? sellerRes.data : [],
       buyers: buyerRes.status === 'ok' ? buyerRes.data : []
@@ -165,17 +165,17 @@
       (result) => result.status === 'error'
     );
     if (firstError && firstError.status === 'error') {
-      settingsState.libraryError = getCommandErrorMessage(firstError.error);
+      libraryState.libraryError = getCommandErrorMessage(firstError.error);
     }
 
-    settingsState.libraryLoading = false;
+    libraryState.libraryLoading = false;
   }
 
   function openQuickAdd(): void {
     quickFormIntent = 'create';
     editingRow = null;
 
-    if (settingsState.libraryActiveTab === 'manufacturers') {
+    if (libraryState.libraryActiveTab === 'manufacturers') {
       quickAddTarget = 'manufacturer';
       return;
     }
@@ -193,7 +193,7 @@
     quickFormIntent = 'edit';
     editingRow = row;
 
-    if (settingsState.libraryActiveTab === 'manufacturers') {
+    if (libraryState.libraryActiveTab === 'manufacturers') {
       quickAddTarget = 'manufacturer';
       return;
     }
@@ -228,7 +228,7 @@
     const row = toLibraryRow(entity);
 
     if (quickAddTarget === 'manufacturer') {
-      settingsState.upsertLibraryManufacturer(row);
+      libraryState.upsertLibraryManufacturer(row);
       toaster.success(
         quickFormIntent === 'edit'
           ? m.settings_library_update_success_manufacturer({ name: row.name })
@@ -238,7 +238,7 @@
       return;
     }
 
-    settingsState.upsertCanonicalParty(row);
+    libraryState.upsertCanonicalParty(row);
 
     if (quickFormIntent === 'edit') {
       if (quickAddTarget === 'buyer') {
@@ -325,14 +325,14 @@
     const targetId = pendingMergeTargetId;
     try {
       const result =
-        settingsState.libraryActiveTab === 'manufacturers'
+        libraryState.libraryActiveTab === 'manufacturers'
           ? await commands.mergeManufacturers({ sourceId: source.id, targetId })
           : await commands.mergeSellers({ sourceId: source.id, targetId });
 
-      if (settingsState.libraryActiveTab === 'manufacturers') {
-        settingsState.mergeLibraryManufacturer(source.id);
+      if (libraryState.libraryActiveTab === 'manufacturers') {
+        libraryState.mergeLibraryManufacturer(source.id);
       } else {
-        settingsState.mergeCanonicalParty(source.id);
+        libraryState.mergeCanonicalParty(source.id);
       }
 
       toaster.success(
@@ -365,16 +365,16 @@
 
     const row = pendingDeleteRow;
     try {
-      if (settingsState.libraryActiveTab === 'manufacturers') {
+      if (libraryState.libraryActiveTab === 'manufacturers') {
         await commands.deleteManufacturer(row.id);
       } else {
         await commands.deleteSeller(row.id);
       }
 
-      if (settingsState.libraryActiveTab === 'manufacturers') {
-        settingsState.removeLibraryManufacturer(row.id);
+      if (libraryState.libraryActiveTab === 'manufacturers') {
+        libraryState.removeLibraryManufacturer(row.id);
       } else {
-        settingsState.removeCanonicalParty(row.id);
+        libraryState.removeCanonicalParty(row.id);
       }
       toaster.success(m.settings_library_delete_success({ name: row.name }));
       pendingDeleteRow = null;
@@ -467,23 +467,23 @@
   </div>
 
   <EntitySearch
-    value={settingsState.librarySearchQuery}
-    onChange={(value) => settingsState.setLibrarySearchQuery(value)}
+    value={libraryState.librarySearchQuery}
+    onChange={(value) => libraryState.setLibrarySearchQuery(value)}
   />
 
-  {#if settingsState.libraryError}
+  {#if libraryState.libraryError}
     <div
       class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm"
       role="alert"
     >
-      <p>{settingsState.libraryError}</p>
+      <p>{libraryState.libraryError}</p>
       <Button variant="outline" onclick={() => void loadLibraryRows()}>
         {m.errors_retry_page()}
       </Button>
     </div>
   {/if}
 
-  {#if settingsState.libraryLoading && mergeCandidates.length === 0}
+  {#if libraryState.libraryLoading && mergeCandidates.length === 0}
     <div class="space-y-3" role="status" aria-label={m.settings_loading()}>
       {#each { length: 6 }, i (i)}
         <Skeleton class="h-12 w-full" />
@@ -491,8 +491,8 @@
     </div>
   {:else}
     <EntityTabs
-      activeTab={settingsState.libraryActiveTab}
-      onTabChange={(tab) => settingsState.setLibraryTab(tab)}
+      activeTab={libraryState.libraryActiveTab}
+      onTabChange={(tab) => libraryState.setLibraryTab(tab)}
       onEdit={openQuickEdit}
       onDelete={openDeleteDialog}
       onMerge={openMergeDialog}

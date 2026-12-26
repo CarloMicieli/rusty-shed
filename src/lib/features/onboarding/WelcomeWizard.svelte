@@ -3,12 +3,12 @@
   import { tick, untrack } from 'svelte';
   import type { Language } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getToastMessage } from '#lib/services/errors.ts';
   import { saveOnboardingSettings } from '#lib/services/settings.ts';
-  import { applyLanguage, localeState } from '#lib/stores/locale.svelte.ts';
-  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import { applyLanguage, localeState } from '#lib/state/locale.svelte.ts';
+  import { themeState } from '#lib/state/theme.svelte.ts';
   import type { ThemeValue } from '#lib/types/theme.ts';
   import {
     createOnboardingConfig,

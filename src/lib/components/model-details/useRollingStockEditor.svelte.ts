@@ -8,7 +8,7 @@ import type {
 } from '#lib/bindings.ts';
 import { commands } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
 

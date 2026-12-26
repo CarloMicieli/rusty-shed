@@ -15,7 +15,7 @@
   import { toaster } from '#lib/toaster.ts';
   import { CalendarDate } from '@internationalized/date';
   import { CurrencyInput } from '#lib/components/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
   import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
   import { cn } from '#lib/utils.js';

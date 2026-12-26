@@ -33,7 +33,7 @@ vi.mock('#lib/services/index.ts', () => ({
   getErrorMessage: vi.fn((e: unknown) => String(e))
 }));
 
-vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
+vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     initialize: vi.fn().mockResolvedValue(undefined),
     markOnboardingCompleted: vi.fn().mockResolvedValue(undefined),
@@ -50,20 +50,20 @@ vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
 }));
 
 vi.mock('#lib/services/settings.ts', async () => {
-  const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+  const { settingsState } = await import('#lib/state/settings.svelte.ts');
   return {
     saveOnboardingSettings: vi.fn(async () => ({ ok: true, data: settingsState.settings }))
   };
 });
 
-vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
+vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
     initializeFromSettings: vi.fn().mockResolvedValue(undefined),
     setTheme: vi.fn().mockResolvedValue(undefined)
   }
 }));
 
-vi.mock('#lib/stores/app.svelte.ts', () => ({
+vi.mock('#lib/state/app.svelte.ts', () => ({
   appState: {
     version: '',
     setVersion: vi.fn()
@@ -153,7 +153,7 @@ describe('onboarding gate integration', () => {
   });
 
   it('clicking Skip and Start Fresh marks onboarding complete and loads main shell', async () => {
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
 
     render(Layout, { children: createChildrenSnippet() });
 

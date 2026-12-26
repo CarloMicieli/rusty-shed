@@ -71,8 +71,8 @@ src/lib/features/depot/
 
 - A feature MUST have the same name as its Rust module, in kebab case (see
   [Feature names](feature-implementation.md#feature-names)).
-- New code MUST NOT be added to `src/lib/stores/`, or import the re-exports in
-  `#lib/services/tauri.ts` and `#lib/services/errors.ts`. Use `#lib/shared/services/index.ts` and
+- New code MUST NOT import the re-exports in `#lib/services/tauri.ts` and
+  `#lib/services/errors.ts`. Use `#lib/shared/services/index.ts` and
   `#lib/shared/domain/index.ts`.
 - Code goes to a shared folder when a second feature needs it, not before.
 
@@ -454,10 +454,8 @@ the gaps that the architecture test checks.
 
 - Many state classes and components call `commands` directly.
 - Services use `safeInvoke` with the name of the command as text.
-- Features import from inside other features. `RegionalManager` is the most common case: it is
-  application state, and belongs in `src/lib/state/` with the settings that it reads.
+- Features import from inside other features.
 - Some shared components, schemas and utilities import from features.
-- Application state is in `stores/`, `state/`, `shared/services/` and `features/settings/`.
 - Some feature states are exported instances, such as `collectionState`.
 - `connectivity.ts` in `cloud-backup` is a Svelte store.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.

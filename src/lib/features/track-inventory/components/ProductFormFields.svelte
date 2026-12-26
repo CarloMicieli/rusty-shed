@@ -7,7 +7,7 @@
   import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
   import { Input } from '#lib/components/index.ts';
   import { FormSelect } from '#lib/components/drawer/index.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface Props {
     manufacturerId?: string;

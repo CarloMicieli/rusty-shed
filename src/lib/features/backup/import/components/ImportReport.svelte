@@ -3,7 +3,7 @@
   import CircleX from '@lucide/svelte/icons/circle-x';
   import type { ImportResultResponse } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { describeIssue } from '../utils/import-issues';
   import { totalRecords } from '../utils/record-counts';

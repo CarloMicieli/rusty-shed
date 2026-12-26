@@ -44,12 +44,12 @@ vi.mock('#lib/services/settings.ts', () => ({
   saveOnboardingSettings: mocks.saveOnboardingSettings
 }));
 vi.mock('#lib/services/index.ts', () => ({ safeInvoke: mocks.safeInvoke }));
-vi.mock('#lib/stores/themeStore.svelte.ts', () => ({ themeState: { preview: mocks.preview } }));
-vi.mock('#lib/stores/locale.svelte.ts', () => ({
+vi.mock('#lib/state/theme.svelte.ts', () => ({ themeState: { preview: mocks.preview } }));
+vi.mock('#lib/state/locale.svelte.ts', () => ({
   applyLanguage: mocks.applyLanguage,
   localeState: { activeLocale: 'it' }
 }));
-vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
+vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     settings: mocks.settings,
     markOnboardingCompleted: mocks.markOnboardingCompleted

@@ -60,7 +60,7 @@ vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
 });
 
 import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
 
 const manufacturerRow = {
   id: 'trn:manufacturer:acme',
@@ -99,10 +99,10 @@ const sellerRow = {
 describe('LibrarySection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    settingsState.setLibraryTab('manufacturers');
-    settingsState.setLibrarySearchQuery('');
-    settingsState.libraryError = null;
-    settingsState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
+    libraryState.setLibraryTab('manufacturers');
+    libraryState.setLibrarySearchQuery('');
+    libraryState.libraryError = null;
+    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
 
     mockGetManufacturers.mockResolvedValue({ status: 'ok', data: [manufacturerRow] });
     mockGetSellers.mockResolvedValue({ status: 'ok', data: [sellerRow] });
@@ -203,7 +203,7 @@ describe('LibrarySection', () => {
   });
 
   it('applies seller edit updates in sellers tab', async () => {
-    settingsState.setLibraryTab('sellers');
+    libraryState.setLibraryTab('sellers');
     render(LibrarySection);
 
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe('LibrarySection', () => {
   });
 
   it('keeps the stored seller values that the edit form does not show', async () => {
-    settingsState.setLibraryTab('sellers');
+    libraryState.setLibraryTab('sellers');
     render(LibrarySection);
 
     const [editButton] = await screen.findAllByRole('button', {

@@ -45,7 +45,7 @@ vi.mock('$app/forms', () => ({
 }));
 
 import Harness from './AddCollectionItemDrawerHarness.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 
 /** Opens the drawer and picks ACME 1680, leaving the rest empty. */
 async function openWithModelCode() {

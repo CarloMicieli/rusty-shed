@@ -39,7 +39,7 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
 }));
 
 // Mock localeStore with runes-based singleton
-vi.mock('#lib/stores/locale.svelte.ts', () => ({
+vi.mock('#lib/state/locale.svelte.ts', () => ({
   localeState: {
     activeLocale: 'en',
     setActiveLocale: vi.fn()

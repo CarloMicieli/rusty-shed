@@ -7,7 +7,7 @@ import type {
 } from '#lib/bindings.ts';
 import { getControlOptions } from '#lib/components/model-details/components/constants.ts';
 import { getServiceLevelOptions } from '#lib/features/prototypes/utils/vehicle-options.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 
 const MM_PER_INCH = 25.4;

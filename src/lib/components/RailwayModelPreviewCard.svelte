@@ -93,7 +93,7 @@
   import Users from '@lucide/svelte/icons/users';
   import Layers from '@lucide/svelte/icons/layers';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { readFile } from '@tauri-apps/plugin-fs';
   import PreviewCardActions from '#lib/components/model-details/components/PreviewCardActions.svelte';
   import { getCachedImage, setCachedImage } from '#lib/state/image-cache.ts';

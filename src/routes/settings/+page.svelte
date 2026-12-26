@@ -9,7 +9,7 @@
   import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
   import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isMobilePlatform } from '#lib/platform.ts';
   import {
@@ -21,8 +21,8 @@
     type UpdateSettingsPayload
   } from '#lib/services/index.ts';
   import { getToastMessage } from '#lib/services/errors.ts';
-  import { applyLanguage } from '#lib/stores/locale.svelte.ts';
-  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import { applyLanguage } from '#lib/state/locale.svelte.ts';
+  import { themeState } from '#lib/state/theme.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   let settings = $state.raw<SettingsDto | null>(null);

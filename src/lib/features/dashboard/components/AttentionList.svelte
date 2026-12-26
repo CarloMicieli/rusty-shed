@@ -4,7 +4,7 @@
   import Wrench from '@lucide/svelte/icons/wrench';
   import * as m from '#lib/paraglide/messages.js';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type { AttentionItem } from '../home-items';
 
   interface Props {

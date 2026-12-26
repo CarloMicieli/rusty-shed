@@ -5,7 +5,7 @@ import type {
   TrackProductView,
   TrackType
 } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 
 /** What is still to buy comes first */

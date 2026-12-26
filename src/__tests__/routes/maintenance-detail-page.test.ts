@@ -27,7 +27,7 @@ vi.mock('#lib/features/maintenance/MaintenanceDetailState.svelte.ts', () => ({
   },
   setMaintenanceDetailState: vi.fn()
 }));
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn().mockResolvedValue(undefined) }));

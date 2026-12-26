@@ -17,7 +17,7 @@ vi.mock('#lib/toaster.ts', () => ({
 }));
 
 import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
 
 const website = 'https://www.example.com/';
 
@@ -54,8 +54,8 @@ const seller = {
 describe('Library edit form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    settingsState.setLibrarySearchQuery('');
-    settingsState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
+    libraryState.setLibrarySearchQuery('');
+    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     mockCommands.getManufacturers.mockResolvedValue([manufacturer]);
     mockCommands.getSellers.mockResolvedValue([seller]);
     mockCommands.updateManufacturer.mockResolvedValue(manufacturer);
@@ -66,7 +66,7 @@ describe('Library edit form', () => {
     { tab: 'manufacturers', name: 'ACME', update: mockCommands.updateManufacturer },
     { tab: 'sellers', name: 'Model Shop', update: mockCommands.updateSeller }
   ] as const)('shows, keeps and clears the stored website of $tab', async (entity) => {
-    settingsState.setLibraryTab(entity.tab);
+    libraryState.setLibraryTab(entity.tab);
     render(LibrarySection);
 
     const openForm = async () => {

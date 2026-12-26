@@ -5,7 +5,7 @@ import { CalendarDate } from '@internationalized/date';
 import { baseLocale, overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
 // Mock the regionalManager to control date formatting
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: {
     locale: 'it-IT',
     formatDate: (iso: string) => {

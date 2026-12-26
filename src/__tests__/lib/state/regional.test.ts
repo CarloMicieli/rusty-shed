@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const commandMocks = vi.hoisted(() => ({ getLocale: vi.fn() }));
 vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
 
-import { regionalManager, resolveLocale } from '#lib/features/settings/RegionalManager.svelte.ts';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { regionalManager, resolveLocale } from '#lib/state/regional.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 import { InvalidInputError } from '#lib/utils/user-input.ts';
 
 describe('resolveLocale', () => {

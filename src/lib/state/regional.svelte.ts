@@ -6,7 +6,7 @@
  * formatters for dates, currency amounts, and lengths.
  */
 
-import { settingsState } from './SettingsState.svelte';
+import { settingsState } from './settings.svelte';
 import { commands } from '#lib/bindings.ts';
 import { log } from '#lib/tauri-logger.ts';
 import { InvalidInputError, parsePositiveNumber } from '#lib/utils/user-input.ts';

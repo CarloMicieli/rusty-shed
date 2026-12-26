@@ -4,7 +4,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Button } from '#lib/components/index.ts';
   import { FormSelect } from '#lib/components/drawer/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     hasQuantity,
