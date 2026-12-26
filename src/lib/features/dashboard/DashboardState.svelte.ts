@@ -23,6 +23,8 @@ export class DashboardState {
   /** The language of the texts in the data */
   #language: string | null = null;
   #isLoading = $state(false);
+  /** The number of the latest load: the answers of the others are out of date */
+  #latestLoad = 0;
   #error = $state<string | null>(null);
   #dueMaintenance = $state.raw<MaintenanceCardView[]>([]);
   #dueMaintenanceFailed = $state(false);
@@ -52,26 +54,20 @@ export class DashboardState {
   }
 
   // 3. Derived Logic (equivalent to Svelte 4 derived stores)
-  hasMaintenance = $derived(
-    (this.#data?.totals?.maintenanceDue ??
-      ((this.#data?.totals as Record<string, unknown>)['maintenance_due'] as number | undefined) ??
-      0) > 0
-  );
   recentItemsCount = $derived(this.#data?.recentItems.length ?? 0);
 
   /**
    * Loads dashboard data and handles state transitions
    */
   async load(criteria: QueryCriteria | null = null) {
-    // Prevent double-loading if already in progress
-    if (this.#isLoading) return;
-
+    const load = ++this.#latestLoad;
     this.#isLoading = true;
     this.#error = null;
 
     const lang = getLocale();
     console.debug('Invoking get_dashboard_summary with criteria:', criteria);
     const result = await safeInvoke<DashboardSummary>('get_dashboard_summary', { criteria, lang });
+    if (load !== this.#latestLoad) return;
 
     if (result.ok) {
       this.#data = result.data;
