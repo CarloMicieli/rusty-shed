@@ -1,10 +1,7 @@
 import { commands } from '#lib/bindings.ts';
 import type { Manufacturer, Seller } from '#lib/bindings.ts';
 import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
-import {
-  decoderLabel,
-  interfaceLabel
-} from '#lib/features/dcc-management/utils/digital-vehicles.ts';
+import { decoderLabel, interfaceLabel } from '#lib/features/dcc-management/index.ts';
 import type { PublicationsState } from '#lib/features/publications/index.ts';
 import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
 import {

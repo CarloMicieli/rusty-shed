@@ -22,6 +22,7 @@
   } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
   import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const roster = new DccManagementState();
@@ -89,25 +90,17 @@
       toaster.error({ title: m.decoder_purchase_in_use() });
       return;
     }
-    try {
-      await roster.deletePurchase(purchase.id);
-    } catch (err) {
-      console.error('[DccManagement] Failed to delete the purchase:', err);
-      toaster.error({ title: m.track_purchase_delete_failed() });
-    }
+    const result = await roster.deletePurchase(purchase.id);
+    if (!result.ok) toaster.error({ title: m.track_purchase_delete_failed() });
   }
 
   async function handleRemove() {
     const vehicle = toRemove;
     toRemove = null;
     if (!vehicle) return;
-    try {
-      await roster.removeDecoder(vehicle);
-      toaster.success({ title: m.dcc_management_success_removed(), duration: 3000 });
-    } catch (err) {
-      console.error('[DccManagement] Failed to remove the decoder:', err);
-      toaster.error({ title: m.dcc_management_error_remove() });
-    }
+    const result = await roster.removeDecoder(vehicle);
+    if (result.ok) toaster.success({ title: m.dcc_management_success_removed(), duration: 3000 });
+    else toaster.error({ title: m.dcc_management_error_remove() });
   }
 </script>
 
@@ -156,8 +149,8 @@
         role="alert"
       >
         <p class="font-semibold text-destructive">{m.dcc_management_error_load()}</p>
-        <p class="text-sm text-muted-foreground">{roster.error}</p>
-        <Button variant="outline" onclick={() => void roster.load()}>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(roster.error)}</p>
+        <Button variant="outline" disabled={roster.isLoading} onclick={() => void roster.load()}>
           {m.maintenance_error_retry()}
         </Button>
       </div>

@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
-const safeInvokeMock = vi.hoisted(() => vi.fn());
+const invoke = vi.hoisted(() => vi.fn());
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke: safeInvokeMock,
-  getErrorMessage: (error: { message: string }) => error.message
-}));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 
@@ -32,12 +29,14 @@ let answers: Record<string, unknown>;
 
 /** Commands that change something, in the order they were sent */
 const changes = () =>
-  safeInvokeMock.mock.calls.filter(([command]) => !String(command).startsWith('get_'));
+  invoke.mock.calls
+    .filter(([command]) => !String(command).startsWith('get_'))
+    .map((call) => call.slice(0, 2));
 
 function fail(command: string, message: string) {
-  const answer = safeInvokeMock.getMockImplementation();
-  safeInvokeMock.mockImplementation((name: string) =>
-    name === command ? Promise.resolve({ ok: false, error: { message } }) : answer?.(name)
+  const answer = invoke.getMockImplementation();
+  invoke.mockImplementation((name: string) =>
+    name === command ? Promise.reject(new Error(message)) : answer?.(name)
   );
 }
 
@@ -59,12 +58,14 @@ const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 describe('routes/dcc-management/+page.svelte', () => {
   it('asks for the vehicles in the language in use', async () => {
     await renderPage();
-    expect(safeInvokeMock).toHaveBeenCalledWith('get_digital_rolling_stocks', { lang: 'en' });
-    expect(safeInvokeMock).toHaveBeenCalledWith('get_installable_rolling_stocks', { lang: 'en' });
+    const calls = invoke.mock.calls.map((call) => call.slice(0, 2));
+    expect(calls).toContainEqual(['get_digital_rolling_stocks', { lang: 'en' }]);
+    expect(calls).toContainEqual(['get_installable_rolling_stocks', { lang: 'en' }]);
   });
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     answers = {
       get_digital_summary: { total_non_dummy: 4, digital_count: 2, percentage: 50 },
       get_digital_rolling_stocks: [makeDigital('001', { dcc_address: 44 })],
@@ -85,24 +86,22 @@ describe('routes/dcc-management/+page.svelte', () => {
       get_decoder_inventory: [makeStock('59020', 2, 1), makeStock('59029', 1, 0, 'MTC_21')],
       get_decoder_purchases: [makePurchase('59020')]
     };
-    safeInvokeMock.mockImplementation((command: string) =>
-      Promise.resolve({ ok: true, data: answers[command] ?? null })
-    );
+    invoke.mockImplementation((command: string) => Promise.resolve(answers[command] ?? null));
   });
 
   it('announces that the roster is loading', () => {
-    safeInvokeMock.mockReturnValue(new Promise(() => {}));
+    invoke.mockReturnValue(new Promise(() => {}));
     render(DigitalPage);
     expect(screen.getByRole('status', { name: 'Loading the digital roster...' })).toBeVisible();
   });
 
   it('shows a failed load and tries again', async () => {
-    const answer = safeInvokeMock.getMockImplementation();
+    const answer = invoke.getMockImplementation();
     fail('get_digital_summary', 'Database error');
     render(DigitalPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Database error');
 
-    safeInvokeMock.mockImplementation(answer!);
+    invoke.mockImplementation(answer!);
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
@@ -250,6 +249,21 @@ describe('routes/dcc-management/+page.svelte', () => {
     expect(toaster.success).not.toHaveBeenCalled();
   });
 
+  it('says when a decoder could not be removed', async () => {
+    await renderPage();
+    fail('remove_decoder', 'Database error');
+    const menu = screen.getByRole('button', { name: 'More actions: E.444 001' });
+    await fireEvent.pointerDown(menu, { button: 0 });
+    await fireEvent.click(menu);
+    const item = await screen.findByRole('menuitem', { name: 'Remove decoder' });
+    await fireEvent.pointerUp(item);
+    await fireEvent.click(item);
+    const dialog = await screen.findByRole('alertdialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove decoder' }));
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    expect(toaster.success).not.toHaveBeenCalled();
+  });
+
   it('asks before it removes a decoder', async () => {
     await renderPage();
     const menu = screen.getByRole('button', { name: 'More actions: E.444 001' });
@@ -351,6 +365,14 @@ describe('routes/dcc-management/+page.svelte', () => {
           }
         }
       ]);
+    });
+
+    it('cannot save a purchase when the sellers were not loaded', async () => {
+      await openDecoders();
+      fail('get_sellers', 'Sellers unavailable');
+      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      expect(await screen.findByText('Sellers unavailable')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
 
     it('corrects a purchase, but keeps the units that are installed', async () => {

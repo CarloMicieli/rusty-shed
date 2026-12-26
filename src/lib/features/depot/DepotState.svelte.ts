@@ -1,6 +1,7 @@
 import { createContext } from 'svelte';
 import type { DepotView } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
+import { log } from '#lib/tauri-logger.ts';
 import { getDepot } from './services/DepotService';
 import {
   DEPOT_GROUPS,
@@ -93,7 +94,12 @@ export class DepotState {
 
     this.#isLoading = false;
     this.#error = result.ok ? null : result.error;
-    if (result.ok) this.#depot = result.data;
+    if (result.ok) {
+      this.#depot = result.data;
+    } else {
+      const { message, errorId } = result.error;
+      log.error(`[Depot] Failed to load: ${message}`, errorId ?? '');
+    }
   }
 
   toggleGroup(id: DepotGroupId) {
