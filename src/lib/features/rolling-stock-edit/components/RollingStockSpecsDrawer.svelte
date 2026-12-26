@@ -16,8 +16,12 @@
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
-  import { Button } from '#lib/components/index.ts';
+  import {
+    DrawerShell,
+    DrawerHeader,
+    DrawerFooter,
+    DrawerLoadError
+  } from '#lib/components/drawer/index.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import {
@@ -362,12 +366,7 @@
       ></div>
     </div>
   {:else if loadFailed}
-    <div class="space-y-4 p-4 text-center" role="alert">
-      <p class="text-destructive">{m.specs_drawer_error_load()}</p>
-      <Button variant="outline" onclick={() => void loadData()}>
-        {m.maintenance_error_retry()}
-      </Button>
-    </div>
+    <DrawerLoadError message={m.specs_drawer_error_load()} onRetry={() => void loadData()} />
   {:else}
     <div class="space-y-3">
       <RollingStockPrototypeSection

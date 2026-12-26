@@ -200,6 +200,22 @@ describe('AddCollectionItemDrawer', () => {
     });
   });
 
+  it('offers to try again when the reference data cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockCommands.getSellers.mockRejectedValueOnce(new Error('locked'));
+    render(AddCollectionItemDrawer, {
+      props: { open: true, onClose: vi.fn(), onSuccess: vi.fn() }
+    });
+
+    expect(await screen.findByText('scenery_error_load_form')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'add_model_submit' })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'maintenance_error_retry' }));
+
+    await waitFor(() => expect(screen.getByTestId('loading-state')).toHaveTextContent('ready'));
+    expect(screen.queryByText('scenery_error_load_form')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'add_model_submit' })).toBeEnabled();
+  });
+
   it('adds and removes rolling stock entries through callbacks', async () => {
     const user = userEvent.setup();
     render(AddCollectionItemDrawer, {

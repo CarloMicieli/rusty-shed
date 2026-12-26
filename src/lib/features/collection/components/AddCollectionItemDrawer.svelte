@@ -12,6 +12,7 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
+    DrawerLoadError,
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
@@ -60,6 +61,7 @@
   // UI state
   let isSubmitting = $state(false);
   let isLoadingData = $state(false);
+  let loadFailed = $state(false);
   let showPurchaseSection = $state(false);
   let isRollingStockExpanded = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
@@ -151,14 +153,18 @@
     }
   });
 
-  async function handleOpen() {
+  function handleOpen() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     reset({ data: createDefaultFormState() as any });
     showPurchaseSection = false;
     isRollingStockExpanded = false;
+    void loadOptions();
+  }
 
-    // Load all reference data from backend to ensure IDs match database
+  /** Loads what can be chosen from the backend, so that the ids match the database */
+  async function loadOptions() {
     isLoadingData = true;
+    loadFailed = false;
     try {
       const [mfgResult, sellerResult] = await Promise.all([
         commands.getManufacturers(),
@@ -170,6 +176,7 @@
       sellers = sellerResult;
     } catch (e) {
       console.error('Error loading reference data:', e);
+      loadFailed = true;
     } finally {
       isLoadingData = false;
     }
@@ -329,29 +336,33 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} {@attach fromAction(enhance)} class="space-y-6">
-    <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-    <ModelSearchSection
-      bind:form={$form as AddModelFormState}
-      {manufacturers}
-      {sellers}
-      bind:showPurchaseSection
-      bind:isRollingStockExpanded
-      validationErrors={mappedErrors}
-      isLoading={isLoadingData}
-      onCatalogueModelFound={handleCatalogueModelFound}
-      onAddRollingStock={handleAddRollingStock}
-      onRemoveRollingStock={handleRemoveRollingStock}
-      onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
-      onQuickAddManufacturer={() => {
-        if (!quickAddTarget) quickAddTarget = 'manufacturer';
-      }}
-      onQuickAddSeller={() => {
-        if (!quickAddTarget) quickAddTarget = 'seller';
-      }}
-    />
-  </form>
+  {#if loadFailed}
+    <DrawerLoadError onRetry={() => void loadOptions()} />
+  {:else}
+    <form bind:this={formEl} {@attach fromAction(enhance)} class="space-y-6">
+      <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
+      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+      <ModelSearchSection
+        bind:form={$form as AddModelFormState}
+        {manufacturers}
+        {sellers}
+        bind:showPurchaseSection
+        bind:isRollingStockExpanded
+        validationErrors={mappedErrors}
+        isLoading={isLoadingData}
+        onCatalogueModelFound={handleCatalogueModelFound}
+        onAddRollingStock={handleAddRollingStock}
+        onRemoveRollingStock={handleRemoveRollingStock}
+        onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
+        onQuickAddManufacturer={() => {
+          if (!quickAddTarget) quickAddTarget = 'manufacturer';
+        }}
+        onQuickAddSeller={() => {
+          if (!quickAddTarget) quickAddTarget = 'seller';
+        }}
+      />
+    </form>
+  {/if}
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
@@ -361,6 +372,7 @@
       onSubmit={handleSubmit}
       submitting={isSubmitting}
       isLoading={isLoadingData}
+      disabled={loadFailed}
     />
   {/snippet}
 </DrawerShell>

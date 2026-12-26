@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { fromAction } from 'svelte/attachments';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
@@ -12,7 +13,12 @@
   } from '#lib/bindings.ts';
   import { commands } from '#lib/bindings.ts';
   import { getTrackInventoryContext } from '#lib/features/track-inventory/index.ts';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerShell,
+    DrawerHeader,
+    DrawerFooter,
+    DrawerLoadError
+  } from '#lib/components/drawer/index.ts';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import CreateProductDialog from './CreateProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
@@ -46,7 +52,7 @@
   let sellers = $state<SellerView[]>([]);
   let manufacturers = $state<Manufacturer[]>([]);
   let loadingData = $state(false);
-  let dataFetched = $state(false);
+  let loadFailed = $state(false);
   let showCreateProduct = $state(false);
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
@@ -142,7 +148,6 @@
   $effect.pre(() => {
     if (open) {
       asyncError = null;
-      dataFetched = false;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       reset({ data: getInitialData() as any });
     }
@@ -150,14 +155,16 @@
 
   $effect(() => {
     if (open) {
-      void loadData();
+      // What the load changes must not start it again
+      untrack(() => void loadData());
     }
   });
 
   async function loadData() {
-    if (loadingData || dataFetched) return;
+    if (loadingData) return;
+    loadingData = true;
+    loadFailed = false;
     try {
-      loadingData = true;
       const [productsResult, sellersResult, manufacturersResult] = await Promise.all([
         commands.getRailwayTrackProducts(localeState.activeLocale),
         commands.getSellers(),
@@ -167,9 +174,9 @@
       products = productsResult;
       sellers = sellersResult;
       manufacturers = manufacturersResult;
-      dataFetched = true;
     } catch (err) {
       console.error('Failed to load data:', err);
+      loadFailed = true;
     } finally {
       loadingData = false;
     }
@@ -217,6 +224,8 @@
 
   {#if loadingData}
     <PurchaseLoadingState />
+  {:else if loadFailed}
+    <DrawerLoadError onRetry={() => void loadData()} />
   {:else}
     <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
@@ -244,6 +253,7 @@
       onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}
+      disabled={loadingData || loadFailed}
     />
   {/snippet}
 </DrawerShell>

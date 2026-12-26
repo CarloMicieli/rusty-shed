@@ -13,7 +13,7 @@ const mockWishlistService = vi.hoisted(() => ({
 
 vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  commands: { getManufacturers: vi.fn().mockResolvedValue({ status: 'ok', data: [] }) }
+  commands: { getManufacturers: vi.fn().mockResolvedValue([]) }
 }));
 
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({

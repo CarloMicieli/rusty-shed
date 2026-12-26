@@ -44,6 +44,7 @@
   let showSellDialog = $state(false);
 
   let sellers = $state<SellerView[]>([]);
+  let sellersFailed = $state(false);
 
   function formatPrice(amount: number, currency: string): string {
     return new Intl.NumberFormat(getLocale(), {
@@ -85,19 +86,17 @@
     return Number(preorderedInfo.totalPrice.amount) - Number(preorderedInfo.deposit.amount);
   });
 
-  onMount(async () => {
-    const result: unknown = await commands.getSellers();
-    sellers = Array.isArray(result)
-      ? (result as typeof sellers)
-      : result !== null &&
-          typeof result === 'object' &&
-          'status' in result &&
-          result.status === 'ok' &&
-          'data' in result &&
-          Array.isArray(result.data)
-        ? (result.data as typeof sellers)
-        : [];
-  });
+  onMount(() => void loadSellers());
+
+  async function loadSellers() {
+    sellersFailed = false;
+    try {
+      sellers = await commands.getSellers();
+    } catch (err) {
+      console.error('[CollectionItemDetails] Failed to load the sellers:', err);
+      sellersFailed = true;
+    }
+  }
 
   async function saveUpdate(update: CollectionItemUpdateArgs): Promise<void> {
     try {
@@ -426,6 +425,14 @@
       </dd>
     </div>
   </dl>
+  {#if sellersFailed}
+    <div class="flex items-center justify-between gap-4 pb-2 text-xs" role="alert">
+      <p class="text-destructive">{m.wishlist_price_error_load_sellers()}</p>
+      <Button variant="outline" size="sm" onclick={() => void loadSellers()}>
+        {m.maintenance_error_retry()}
+      </Button>
+    </div>
+  {/if}
 
   {#if item.addedDate}
     <dl class="border-t border-border text-sm text-foreground">

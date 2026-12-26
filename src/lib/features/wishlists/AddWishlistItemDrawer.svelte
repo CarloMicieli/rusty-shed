@@ -11,6 +11,7 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
+    DrawerLoadError,
     QuickAddShell,
     ModelInfoSection,
     WishlistPickerSection,
@@ -56,6 +57,7 @@
 
   let manufacturers = $state<Manufacturer[]>([]);
   let isLoadingData = $state(false);
+  let loadFailed = $state(false);
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
@@ -109,21 +111,20 @@
     }
   });
 
-  onMount(async () => {
+  onMount(() => void loadManufacturers());
+
+  async function loadManufacturers() {
     isLoadingData = true;
-    const result: unknown = await commands.getManufacturers();
-    manufacturers = Array.isArray(result)
-      ? (result as typeof manufacturers)
-      : result !== null &&
-          typeof result === 'object' &&
-          'status' in result &&
-          result.status === 'ok' &&
-          'data' in result &&
-          Array.isArray(result.data)
-        ? (result.data as typeof manufacturers)
-        : [];
-    isLoadingData = false;
-  });
+    loadFailed = false;
+    try {
+      manufacturers = await commands.getManufacturers();
+    } catch (err) {
+      console.error('[AddWishlistItemDrawer] Failed to load the manufacturers:', err);
+      loadFailed = true;
+    } finally {
+      isLoadingData = false;
+    }
+  }
 
   function resetAndClose() {
     onClose();
@@ -235,45 +236,49 @@
     />
   {/snippet}
 
-  <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
-    <div class="space-y-6">
-      <!-- Section 1: Choose or Create Wishlist -->
-      <WishlistPickerSection
-        bind:wishlistId={$form.wishlistId}
-        bind:newListName={$form.newListName}
-        {wishlists}
-        disabled={isSubmitting}
-        disableWishlistSelection={lockWishlist}
-      />
+  {#if loadFailed}
+    <DrawerLoadError onRetry={() => void loadManufacturers()} />
+  {:else}
+    <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
+      <div class="space-y-6">
+        <!-- Section 1: Choose or Create Wishlist -->
+        <WishlistPickerSection
+          bind:wishlistId={$form.wishlistId}
+          bind:newListName={$form.newListName}
+          {wishlists}
+          disabled={isSubmitting}
+          disableWishlistSelection={lockWishlist}
+        />
 
-      <!-- Section 2: Model Details -->
-      <ModelInfoSection
-        bind:manufacturerId={$form.manufacturerId}
-        bind:productCode={$form.productCode}
-        bind:description={$form.description}
-        bind:category={$form.category}
-        bind:scale={$form.scale}
-        bind:powerMethod={$form.powerMethod}
-        bind:epoch={$form.epoch}
-        {manufacturers}
-        errors={mappedErrors}
-        isLoading={isLoadingData}
-        disabled={isSubmitting}
-        onQuickAddManufacturer={() => {
-          if (!quickAddOpen) quickAddOpen = true;
-        }}
-      />
+        <!-- Section 2: Model Details -->
+        <ModelInfoSection
+          bind:manufacturerId={$form.manufacturerId}
+          bind:productCode={$form.productCode}
+          bind:description={$form.description}
+          bind:category={$form.category}
+          bind:scale={$form.scale}
+          bind:powerMethod={$form.powerMethod}
+          bind:epoch={$form.epoch}
+          {manufacturers}
+          errors={mappedErrors}
+          isLoading={isLoadingData}
+          disabled={isSubmitting}
+          onQuickAddManufacturer={() => {
+            if (!quickAddOpen) quickAddOpen = true;
+          }}
+        />
 
-      <!-- Section 3: Wishlist Preferences -->
-      <WishlistPreferencesSection
-        bind:priority={$form.priority}
-        bind:desiredPrice={$form.desiredPrice}
-        {currency}
-        errors={mappedErrors}
-        disabled={isSubmitting}
-      />
-    </div>
-  </form>
+        <!-- Section 3: Wishlist Preferences -->
+        <WishlistPreferencesSection
+          bind:priority={$form.priority}
+          bind:desiredPrice={$form.desiredPrice}
+          {currency}
+          errors={mappedErrors}
+          disabled={isSubmitting}
+        />
+      </div>
+    </form>
+  {/if}
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
@@ -282,6 +287,7 @@
       onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}
+      disabled={loadFailed}
     />
   {/snippet}
 </DrawerShell>

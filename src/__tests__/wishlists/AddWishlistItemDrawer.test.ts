@@ -179,10 +179,9 @@ describe('AddWishlistItemDrawer', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    mockGetManufacturers.mockResolvedValue({
-      status: 'ok',
-      data: [{ id: 'man-1', name: 'ACME Rail' }] satisfies Manufacturer[]
-    });
+    mockGetManufacturers.mockResolvedValue([
+      { id: 'man-1', name: 'ACME Rail' }
+    ] satisfies Manufacturer[]);
     mockWishlistService.createWishlist.mockResolvedValue({ id: 'created-wishlist' });
     mockWishlistService.addRailwayModelToWishlist.mockResolvedValue(true);
     mockSuperForm.validateForm.mockResolvedValue({ valid: true });
@@ -192,11 +191,6 @@ describe('AddWishlistItemDrawer', () => {
   });
 
   it('renders only when open and loads manufacturers on mount', async () => {
-    mockGetManufacturers.mockResolvedValueOnce({
-      status: 'ok',
-      data: [{ id: 'man-1', name: 'ACME Rail' }]
-    });
-
     const onClose = vi.fn();
     const onSaved = vi.fn();
     const { rerender } = render(AddWishlistItemDrawer, {
@@ -210,6 +204,22 @@ describe('AddWishlistItemDrawer', () => {
     await waitFor(() => {
       expect(mockGetManufacturers).toHaveBeenCalledOnce();
     });
+  });
+
+  it('offers to try again when the manufacturers cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetManufacturers.mockRejectedValueOnce(new Error('locked'));
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved: vi.fn() } });
+
+    expect(await screen.findByText('scenery_error_load_form')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'wishlist_modal_save' })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'maintenance_error_retry' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'wishlist_modal_save' })).toBeEnabled()
+    );
+    expect(screen.queryByText('scenery_error_load_form')).not.toBeInTheDocument();
+    expect(mockGetManufacturers).toHaveBeenCalledTimes(2);
   });
 
   it('does not submit when validation fails', async () => {
