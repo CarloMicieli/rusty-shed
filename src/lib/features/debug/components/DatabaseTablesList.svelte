@@ -2,8 +2,8 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import { Table, TableBody, TableCell, TableHeader, TableRow } from '#lib/components/index.ts';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type { DatabaseTableStat } from '#lib/bindings.ts';
   import { formatBytes, type DbSort, type DbSortKey } from '../utils/db-stats';
 
@@ -15,7 +15,6 @@
 
   const { stats, sort, onSort }: Props = $props();
 
-  const locale = $derived(getLocale());
   const columns = $derived([
     { key: 'name', label: m.debug_database_column_table(), align: 'left' },
     { key: 'rows', label: m.debug_database_column_rows(), align: 'right' },
@@ -23,7 +22,9 @@
   ] as const);
 
   function size(stat: DatabaseTableStat): string {
-    return stat.estimatedBytes == null ? '—' : formatBytes(stat.estimatedBytes, locale);
+    return stat.estimatedBytes == null
+      ? '—'
+      : formatBytes(stat.estimatedBytes, regionalManager.locale);
   }
 
   function ariaSort(key: DbSortKey): 'ascending' | 'descending' | 'none' {
@@ -42,7 +43,7 @@
         {stat.tableName}
       </span>
       <span class="shrink-0 font-mono text-sm text-muted-foreground tabular-nums">
-        {stat.rowCount.toLocaleString(locale)} · {size(stat)}
+        {regionalManager.formatNumber(stat.rowCount)} · {size(stat)}
       </span>
     </li>
   {/each}
@@ -89,7 +90,7 @@
             {stat.tableName}
           </TableCell>
           <TableCell class="px-3 py-3 text-right font-mono text-sm tabular-nums">
-            {stat.rowCount.toLocaleString(locale)}
+            {regionalManager.formatNumber(stat.rowCount)}
           </TableCell>
           <TableCell
             class="px-3 py-3 text-right font-mono text-sm text-muted-foreground tabular-nums"

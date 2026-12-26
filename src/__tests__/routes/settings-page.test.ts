@@ -26,9 +26,13 @@ const { mockFetchSettings, mockSaveSettings } = vi.hoisted(() => ({
   mockSaveSettings: vi.fn()
 }));
 
+vi.mock('#lib/services/settings.ts', () => ({
+  getSettings: mockFetchSettings,
+  updateSettings: mockSaveSettings,
+  initializeSettings: vi.fn()
+}));
+
 vi.mock('#lib/services/index.ts', () => ({
-  fetchSettings: mockFetchSettings,
-  saveSettings: mockSaveSettings,
   getErrorMessage: vi.fn((e: unknown) => String(e)),
   normalizeError: vi.fn((e: unknown) => e),
   safeInvoke: vi.fn()
@@ -43,8 +47,7 @@ vi.mock('#lib/state/locale.svelte.ts', () => ({ applyLanguage: mockApplyLanguage
 
 vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
-    setTheme: vi.fn().mockResolvedValue(undefined),
-    initializeFromSettings: vi.fn().mockResolvedValue(undefined)
+    apply: vi.fn()
   }
 }));
 
@@ -78,6 +81,7 @@ vi.mock('#lib/components/PageHeader.svelte', () => ({
 import { invoke } from '@tauri-apps/api/core';
 import SettingsPage from '../../routes/settings/+page.svelte';
 import { settingsState } from '#lib/state/settings.svelte.ts';
+import { themeState } from '#lib/state/theme.svelte.ts';
 import { toaster } from '#lib/toaster.ts';
 
 const MOCK_SETTINGS = {
@@ -106,7 +110,7 @@ describe('routes/settings/+page.svelte', () => {
     expect(loadingElement).not.toBeNull();
   });
 
-  it('shows an error message when fetchSettings fails', async () => {
+  it('shows an error message when the settings cannot be loaded', async () => {
     mockFetchSettings.mockResolvedValue({ ok: false, error: 'Failed to load settings' });
 
     render(SettingsPage);
@@ -139,6 +143,8 @@ describe('routes/settings/+page.svelte', () => {
 
     await waitFor(() => expect(mockApplyLanguage).toHaveBeenCalledWith('de'));
     expect(settingsState.settings.currency).toBe('USD');
+    expect(themeState.apply).toHaveBeenCalledWith('steampunk-dark');
+    expect(mockSaveSettings).toHaveBeenCalledOnce();
     expect(toaster.success).toHaveBeenCalledWith({ title: 'settings_saved_toast' });
   });
 
@@ -189,7 +195,7 @@ describe('routes/settings/+page.svelte', () => {
     expect(mockApplyLanguage).not.toHaveBeenCalled();
   });
 
-  it('calls fetchSettings on mount', async () => {
+  it('loads the settings on mount', async () => {
     mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
 
     render(SettingsPage);

@@ -69,8 +69,7 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
 
 vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
-    initializeFromSettings: vi.fn().mockResolvedValue(undefined),
-    setTheme: vi.fn().mockResolvedValue(undefined)
+    apply: vi.fn()
   }
 }));
 

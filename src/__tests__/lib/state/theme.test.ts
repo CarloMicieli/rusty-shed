@@ -1,156 +1,61 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-
-// Mock Tauri bindings
-vi.mock('#lib/bindings.ts', () => ({
-  commands: {
-    getSettings: vi.fn(),
-    updateSettings: vi.fn()
-  }
-}));
-
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { themeState } from '#lib/state/theme.svelte.ts';
-import { commands } from '#lib/bindings.ts';
 
-const mockGetSettings = vi.mocked(commands.getSettings);
-const mockUpdateSettings = vi.mocked(commands.updateSettings);
+describe('themeState', () => {
+  let systemIsDark: boolean;
+  let listeners: Set<() => void>;
 
-// ─── tests ────────────────────────────────────────────────────────────────
+  function changeSystemTheme(dark: boolean) {
+    systemIsDark = dark;
+    for (const listener of listeners) listener();
+  }
 
-describe('themeState (runes-based)', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    // Reset store to initial state
-    themeState.current = 'system';
-    themeState.resolved = 'dark';
-    themeState.isLoading = true;
+    systemIsDark = true;
+    listeners = new Set();
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return systemIsDark;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener)
+    }));
   });
 
-  describe('initial state', () => {
-    it('starts with system theme preference', () => {
-      expect(themeState.current).toBe('system');
-    });
-
-    it('starts with dark resolved theme', () => {
-      expect(themeState.resolved).toBe('dark');
-    });
-
-    it('starts with isLoading=true', () => {
-      expect(themeState.isLoading).toBe(true);
-    });
+  afterEach(() => {
+    // Stops following the system of this test
+    themeState.apply('steampunk-dark');
+    vi.unstubAllGlobals();
   });
 
-  describe('getState synchronous access', () => {
-    it('returns current state object', () => {
-      themeState.current = 'steampunk-light';
-      themeState.resolved = 'light';
-      themeState.isLoading = false;
+  it.each([
+    ['steampunk-light', 'light'],
+    ['steampunk-dark', 'dark']
+  ] as const)('shows %s', (theme, resolved) => {
+    themeState.apply(theme);
 
-      const state = themeState.getState();
-      expect(state.current).toBe('steampunk-light');
-      expect(state.resolved).toBe('light');
-      expect(state.isLoading).toBe(false);
-    });
+    expect(themeState.current).toBe(theme);
+    expect(themeState.resolved).toBe(resolved);
+    expect(document.body.dataset.theme).toBe(theme);
+    expect(document.documentElement.style.colorScheme).toBe(resolved);
   });
 
-  describe('initializeFromSettings', () => {
-    it('sets theme from Tauri settings on success', async () => {
-      mockGetSettings.mockResolvedValueOnce({
-        status: 'ok',
-        data: { theme: 'steampunk-light' }
-      } as never);
+  it('follows the system, also when it changes', () => {
+    themeState.apply('system');
+    expect(themeState.current).toBe('system');
+    expect(themeState.resolved).toBe('dark');
 
-      await themeState.initializeFromSettings();
-
-      expect(themeState.current).toBe('steampunk-light');
-      expect(themeState.resolved).toBe('light');
-      expect(themeState.isLoading).toBe(false);
-    });
-
-    it('applies steampunk-dark theme correctly', async () => {
-      mockGetSettings.mockResolvedValueOnce({
-        status: 'ok',
-        data: { theme: 'steampunk-dark' }
-      } as never);
-
-      await themeState.initializeFromSettings();
-
-      expect(themeState.current).toBe('steampunk-dark');
-      expect(themeState.resolved).toBe('dark');
-      expect(themeState.isLoading).toBe(false);
-    });
-
-    it('falls back to dark theme on error', async () => {
-      mockGetSettings.mockRejectedValueOnce(new Error('Tauri not available'));
-
-      await themeState.initializeFromSettings();
-
-      expect(themeState.resolved).toBe('dark');
-      expect(themeState.isLoading).toBe(false);
-    });
-
-    it('falls back to dark when status is not ok', async () => {
-      mockGetSettings.mockResolvedValueOnce({ status: 'error', error: 'E_SETTINGS' } as never);
-
-      await themeState.initializeFromSettings();
-
-      expect(themeState.isLoading).toBe(false);
-    });
-
-    it('uses system preference when theme field is absent', async () => {
-      mockGetSettings.mockResolvedValueOnce({
-        status: 'ok',
-        data: {} // no theme field
-      } as never);
-
-      await themeState.initializeFromSettings();
-
-      expect(themeState.current).toBe('system');
-      expect(themeState.isLoading).toBe(false);
-    });
-
-    it('applies theme to DOM (sets body data-theme)', async () => {
-      mockGetSettings.mockResolvedValueOnce({
-        status: 'ok',
-        data: { theme: 'steampunk-light' }
-      } as never);
-
-      await themeState.initializeFromSettings();
-
-      expect(document.body.dataset.theme).toBe('steampunk-light');
-      expect(document.documentElement.style.colorScheme).toBe('light');
-    });
+    changeSystemTheme(false);
+    expect(themeState.resolved).toBe('light');
+    expect(document.body.dataset.theme).toBe('steampunk-light');
   });
 
-  describe('setTheme', () => {
-    it('updates state and persists via Tauri on success', async () => {
-      mockGetSettings.mockResolvedValueOnce({ status: 'ok', data: {} } as never);
-      mockUpdateSettings.mockResolvedValueOnce({
-        status: 'ok',
-        data: { theme: 'steampunk-dark' }
-      } as never);
+  it('listens to the system once, and no longer when a theme is chosen', () => {
+    themeState.apply('system');
+    themeState.apply('system');
+    expect(listeners.size).toBe(1);
 
-      await themeState.setTheme('steampunk-dark');
-
-      expect(themeState.current).toBe('steampunk-dark');
-      expect(themeState.resolved).toBe('dark');
-    });
-
-    it('silently swallows errors on failure', async () => {
-      mockGetSettings.mockRejectedValueOnce(new Error('Tauri unavailable'));
-
-      // Should not throw
-      await expect(themeState.setTheme('steampunk-light')).resolves.toBeUndefined();
-    });
-  });
-
-  describe('getState', () => {
-    it('returns current state synchronously', () => {
-      themeState.current = 'steampunk-dark';
-      themeState.resolved = 'dark';
-      themeState.isLoading = false;
-
-      const state = themeState.getState();
-      expect(state.current).toBe('steampunk-dark');
-    });
+    themeState.apply('steampunk-dark');
+    expect(listeners.size).toBe(0);
   });
 });

@@ -12,26 +12,27 @@
   import * as Select from '#lib/components/ui/select/index.ts';
   import { guardNavigation } from '#lib/navigation-guard.ts';
   import { currencyOptions, scaleOptions as getScaleOptions } from '#lib/utils/enum-options.ts';
-  import type { Language, PurchaseCurrencyStatus } from '#lib/bindings.ts';
   import type {
-    SettingsDto,
-    UpdateSettingsPayload,
+    AppTheme,
     Currency,
+    Language,
     MeasureUnit,
     PowerMethod,
+    PurchaseCurrencyStatus,
     Scale,
-    ThemeValue
-  } from '#lib/services/index.ts';
+    UpdateSettingsInput_Deserialize,
+    UserSettings_Serialize
+  } from '#lib/bindings.ts';
 
   interface Props {
-    settings: SettingsDto;
+    settings: UserSettings_Serialize;
     saving?: boolean;
     /** How many purchases depend on the currency; unknown until it is loaded */
     currencyStatus?: PurchaseCurrencyStatus | null;
     converting?: boolean;
     onconvert?: () => void;
     /** Saves the settings and tells whether it worked */
-    onsubmit: (payload: UpdateSettingsPayload) => Promise<boolean>;
+    onsubmit: (payload: UpdateSettingsInput_Deserialize) => Promise<boolean>;
   }
 
   const {
@@ -99,7 +100,7 @@
     })
   );
 
-  async function save(payload: UpdateSettingsPayload, leave: (() => void) | null) {
+  async function save(payload: UpdateSettingsInput_Deserialize, leave: (() => void) | null) {
     if (await onsubmit(payload)) leave?.();
   }
 
@@ -135,7 +136,7 @@
 
   const scaleOptions = getScaleOptions();
 
-  const themeOptions: { label: string; value: ThemeValue }[] = [
+  const themeOptions: { label: string; value: AppTheme }[] = [
     { label: m.settings_theme_system(), value: 'system' },
     { label: m.settings_theme_light(), value: 'steampunk-light' },
     { label: m.settings_theme_dark(), value: 'steampunk-dark' }
@@ -252,7 +253,7 @@
         $form.theme,
         themeOptions,
         $errors.theme,
-        (value) => ($form.theme = value as ThemeValue)
+        (value) => ($form.theme = value as AppTheme)
       )}
     </div>
   </section>

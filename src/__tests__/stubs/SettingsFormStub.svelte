@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { UpdateSettingsPayload } from '#lib/services/index.ts';
+  import type { UpdateSettingsInput_Deserialize } from '#lib/bindings.ts';
 
   interface Props {
-    onsubmit: (payload: UpdateSettingsPayload) => void;
+    onsubmit: (payload: UpdateSettingsInput_Deserialize) => void;
     onconvert?: () => void;
   }
 

@@ -1,15 +1,16 @@
-/**
- * Settings state management using Svelte 5 runes
- *
- * Provides reactive settings state and methods to load/update settings.
- */
-
-import { safeInvoke } from '#lib/services/index.ts';
-import type { UpdateSettingsInput, UserSettings_Serialize } from '#lib/bindings.ts';
+import type { UpdateSettingsInput_Deserialize, UserSettings_Serialize } from '#lib/bindings.ts';
+import { getSettings, initializeSettings, updateSettings } from '#lib/services/settings.ts';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { log } from '#lib/tauri-logger.ts';
 
+type Settings = UserSettings_Serialize;
+
+/**
+ * The settings of the user, for the whole app. Everything reads and saves them here, so that a
+ * change is seen everywhere at once.
+ */
 export class SettingsState {
-  settings = $state<UserSettings_Serialize>({
+  settings = $state<Settings>({
     currency: 'EUR',
     language: 'en',
     theme: 'steampunk-dark',
@@ -20,76 +21,37 @@ export class SettingsState {
     catalogueBaseUrl: ''
   });
 
-  loading = $state(false);
-  error = $state<string | null>(null);
-
-  /**
-   * Load settings from backend
-   */
-  async load(): Promise<void> {
-    log.debug('SettingsState: load() called');
-    this.loading = true;
-    this.error = null;
-
-    try {
-      log.debug('SettingsState: Calling get_settings command...');
-      const result = await safeInvoke<UserSettings_Serialize>('get_settings');
-      if (result.ok) {
-        log.debug('SettingsState: Settings received');
-        this.settings = result.data;
-      } else {
-        this.error = result.error.message;
-        log.error(`SettingsState: Failed to load settings: ${result.error.message}`);
-        throw new Error(result.error.message);
-      }
-    } finally {
-      this.loading = false;
-    }
+  /** Reads the settings again */
+  load(): Promise<SafeResult<Settings>> {
+    return this.#keep('load', getSettings());
   }
 
-  /**
-   * Update settings (partial update supported)
-   */
-  async update(input: UpdateSettingsInput): Promise<void> {
-    log.debug('SettingsState: Updating settings');
-    this.loading = true;
-    this.error = null;
-
-    try {
-      log.debug('SettingsState: Calling update_settings command...');
-      const result = await safeInvoke<UserSettings_Serialize>('update_settings', {
-        input
-      } as Record<string, unknown>);
-      if (result.ok) {
-        log.debug('SettingsState: Update successful');
-        this.settings = result.data;
-      } else {
-        this.error = result.error.message;
-        log.error(`SettingsState: Failed to update settings: ${result.error.message}`);
-        throw new Error(result.error.message);
-      }
-    } finally {
-      this.loading = false;
-    }
+  /** Saves the settings that are given; the others stay as they are */
+  update(input: UpdateSettingsInput_Deserialize): Promise<SafeResult<Settings>> {
+    return this.#keep('update', updateSettings(input));
   }
 
-  /**
-   * Initialize settings on first run
-   */
+  /** Reads the settings when the app starts, which can't go on without them */
   async initialize(): Promise<void> {
-    const result = await safeInvoke<UserSettings_Serialize>('initialize_settings');
-    if (result.ok) {
-      this.settings = result.data;
-    } else {
-      log.error(`Failed to initialize settings: ${result.error.message}`);
-      throw new Error(result.error.message);
-    }
+    const result = await this.#keep('initialize', initializeSettings());
+    if (!result.ok) throw new Error(result.error.message);
   }
 
   async markOnboardingCompleted(): Promise<void> {
-    await this.update({ hasCompletedOnboarding: true });
+    const result = await this.update({ hasCompletedOnboarding: true });
+    if (!result.ok) throw new Error(result.error.message);
+  }
+
+  /** Keeps what the backend returns; a failure leaves the settings as they were */
+  async #keep(
+    action: string,
+    request: Promise<SafeResult<Settings>>
+  ): Promise<SafeResult<Settings>> {
+    const result = await request;
+    if (result.ok) this.settings = result.data;
+    else log.error(`Failed to ${action} the settings: ${result.error.message}`);
+    return result;
   }
 }
 
-// Export singleton instance
 export const settingsState = new SettingsState();

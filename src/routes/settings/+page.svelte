@@ -1,7 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { commands } from '#lib/bindings.ts';
-  import type { PurchaseCurrencyStatus } from '#lib/bindings.ts';
+  import type {
+    PurchaseCurrencyStatus,
+    UpdateSettingsInput_Deserialize,
+    UserSettings_Serialize
+  } from '#lib/bindings.ts';
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import SettingsForm from '#lib/components/SettingsForm.svelte';
@@ -12,20 +16,13 @@
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isMobilePlatform } from '#lib/platform.ts';
-  import {
-    fetchSettings,
-    getErrorMessage,
-    normalizeError,
-    saveSettings,
-    type SettingsDto,
-    type UpdateSettingsPayload
-  } from '#lib/services/index.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { getToastMessage } from '#lib/services/errors.ts';
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
-  let settings = $state.raw<SettingsDto | null>(null);
+  let settings = $state.raw<UserSettings_Serialize | null>(null);
   let loading = $state(true);
   let saving = $state(false);
   let error = $state<string | null>(null);
@@ -80,7 +77,7 @@
 
   async function loadSettings() {
     loading = true;
-    const result = await fetchSettings();
+    const result = await settingsState.load();
     if (result.ok) {
       settings = result.data;
       error = null;
@@ -91,14 +88,12 @@
   }
 
   /** Tells whether the settings were saved */
-  async function handleSubmit(payload: UpdateSettingsPayload): Promise<boolean> {
+  async function handleSubmit(payload: UpdateSettingsInput_Deserialize): Promise<boolean> {
     saving = true;
-    const result = await saveSettings(payload);
+    const result = await settingsState.update(payload);
     if (result.ok) {
       settings = result.data;
-      // Amounts, dates and lengths follow the shared settings
-      settingsState.settings = result.data;
-      await themeState.setTheme(result.data.theme);
+      themeState.apply(result.data.theme);
       // Last, as a new language redraws the app, this page included
       await applyLanguage(result.data.language);
       toaster.success({ title: m.settings_saved_toast() });

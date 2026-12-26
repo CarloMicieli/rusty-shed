@@ -3,10 +3,10 @@ import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { get, writable, type Writable } from 'svelte/store';
 import SettingsForm from '#lib/components/SettingsForm.svelte';
 import { DEFAULT_CATALOGUE_BASE_URL } from '#lib/bindings.ts';
-import type { SettingsDto, UpdateSettingsPayload } from '#lib/services/index.ts';
+import type { UpdateSettingsInput_Deserialize, UserSettings_Serialize } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 
-type FormShape = UpdateSettingsPayload;
+type FormShape = UpdateSettingsInput_Deserialize;
 
 const mockSuperFormState = vi.hoisted(() => {
   let latestFormStore: Writable<FormShape> | null = null;
@@ -121,7 +121,7 @@ vi.mock('#lib/components/ui/select/index.ts', () => ({
   Item: function SelectItem() {}
 }));
 
-const baseSettings: SettingsDto = {
+const baseSettings: UserSettings_Serialize = {
   currency: 'EUR',
   measureUnit: 'Metric',
   favouriteScale: 'H0',

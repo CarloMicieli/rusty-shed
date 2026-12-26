@@ -14,18 +14,8 @@ export {
   isNotFoundError,
   isRetryableError
 } from './errors';
-export { fetchSettings, saveSettings } from './settings';
 export { fetchDbStats, fetchRecentLogs } from './debug';
 export type { DatabaseTableStat } from './debug';
-export type {
-  SettingsDto,
-  UpdateSettingsPayload,
-  Currency,
-  MeasureUnit,
-  PowerMethod,
-  Scale,
-  ThemeValue
-} from './settings';
 export { exportDatabase } from './database-backup';
 export type { ExportDatabaseResponse } from './database-backup';
 export { getManufacturers, getSellers, getBuyers } from './entityLibrary';

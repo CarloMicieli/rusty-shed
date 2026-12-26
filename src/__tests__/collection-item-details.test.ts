@@ -16,13 +16,13 @@ vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
-vi.mock('#lib/state/regional.svelte.ts', () => ({
-  regionalManager: {
-    locale: 'en-US',
-    getCurrencySymbol: () => 'EUR ',
-    formatDate: (date: string) => date
-  }
-}));
+vi.mock('#lib/state/regional.svelte.ts', async (importOriginal) => {
+  const { regionalManager } =
+    await importOriginal<typeof import('#lib/state/regional.svelte.ts')>();
+  regionalManager.getCurrencySymbol = () => 'EUR ';
+  regionalManager.formatDate = (date) => String(date);
+  return { regionalManager };
+});
 vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en-US' }));
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
