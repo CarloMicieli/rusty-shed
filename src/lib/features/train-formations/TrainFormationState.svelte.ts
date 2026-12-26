@@ -1,277 +1,278 @@
-/**
- * Train Formation feature state — Svelte 5 reactive class.
- *
- * Manages the list of formations and the currently active detail view.
- * All mutations go through the service layer and update local state
- * optimistically where possible.
- */
-
-import { toaster } from '#lib/toaster.ts';
-import * as m from '#lib/paraglide/messages.js';
 import type {
-  TrainFormationSummary,
-  TrainFormationDetail,
-  FormationElementView,
-  FormationCategoryView,
-  PrototypeView,
-  CreateTrainFormationArgs,
-  UpdateTrainFormationArgs,
   AddFormationElementArgs,
-  ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
-  SetTractionOverrideArgs,
-  PrototypeArgs
+  CreateTrainFormationArgs,
+  FormationCategoryView,
+  FormationElementView,
+  PrototypeArgs,
+  PrototypeView,
+  RailwayCompany,
+  TrainFormationDetail,
+  TrainFormationSummary,
+  UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
-import { getErrorMessage, isNotFoundError } from '#lib/services/index.ts';
-import * as svc from './services/formations.service.js';
-import { hasTraction } from './domain/traction.js';
+import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
+import { hasTraction } from './domain/traction';
+import * as service from './services/formations.service';
 
+/**
+ * The formations, and the one that is open.
+ *
+ * A change loads again what it affects once it is saved, and returns its result for the component
+ * to show. The change is saved even when that load fails, which `error` and `detailError` tell.
+ */
 export class TrainFormationState {
-  /** Null until the first successful load, when an empty list doesn't mean no formations */
   #summaries = $state.raw<TrainFormationSummary[] | null>(null);
-  #error = $state<string | null>(null);
-  #detail = $state.raw<TrainFormationDetail | null>(null);
-  #detailError = $state<string | null>(null);
-  #isDetailMissing = $state(false);
-  /** The formation on screen, which a slower answer about another one must not replace */
-  #activeId: string | null = null;
-  #categories = $state<FormationCategoryView[]>([]);
-  #prototypes = $state.raw<PrototypeView[]>([]);
-  #isPrototypesLoading = $state(false);
+  #error = $state.raw<NormalizedError | null>(null);
+  #isLoading = $state(false);
+  #request = 0;
 
-  // ── Derived ──────────────────────────────────────────────────────────────
+  #detail = $state.raw<TrainFormationDetail | null>(null);
+  #detailError = $state.raw<NormalizedError | null>(null);
+  #isDetailLoading = $state(false);
+  #detailRequest = 0;
+  #latestDetailLoad: Promise<void> = Promise.resolve();
+  #lastMove = 0;
+
+  #categories = $state.raw<FormationCategoryView[]>([]);
+
+  #prototypes = $state.raw<PrototypeView[] | null>(null);
+  #prototypesError = $state.raw<NormalizedError | null>(null);
+  #prototypesRequest = 0;
+
+  /** Whether something pulls the train that is open */
+  readonly hasTraction: boolean = $derived(hasTraction(this.#detail?.elements ?? []));
 
   get summaries(): TrainFormationSummary[] {
     return this.#summaries ?? [];
+  }
+
+  /** False until the first successful load, when an empty list doesn't mean no formations */
+  get hasLoaded(): boolean {
+    return this.#summaries !== null;
+  }
+
+  get error(): NormalizedError | null {
+    return this.#error;
+  }
+
+  get isLoading(): boolean {
+    return this.#isLoading;
   }
 
   get detail(): TrainFormationDetail | null {
     return this.#detail;
   }
 
-  get categories(): FormationCategoryView[] {
-    return this.#categories;
-  }
-
-  get prototypes(): PrototypeView[] {
-    return this.#prototypes;
-  }
-
-  get hasLoaded(): boolean {
-    return this.#summaries !== null;
-  }
-
-  get error(): string | null {
-    return this.#error;
-  }
-
-  get detailError(): string | null {
+  /** Why the formation could not be read the last time, even when an older answer is shown */
+  get detailError(): NormalizedError | null {
     return this.#detailError;
+  }
+
+  get isDetailLoading(): boolean {
+    return this.#isDetailLoading;
   }
 
   /** Whether the formation doesn't exist, such as after going back to a deleted one */
   get isDetailMissing(): boolean {
-    return this.#isDetailMissing;
+    return this.#detail === null && this.#detailError?.kind === 'not_found';
   }
 
-  get isPrototypesLoading(): boolean {
-    return this.#isPrototypesLoading;
+  get categories(): FormationCategoryView[] {
+    return this.#categories;
   }
 
-  /** Whether the current detail view has at least one traction slot. */
-  hasTraction = $derived(hasTraction(this.#detail?.elements ?? []));
+  /** Null until the first successful load */
+  get prototypes(): PrototypeView[] | null {
+    return this.#prototypes;
+  }
 
-  // ── List operations ───────────────────────────────────────────────────────
+  get prototypesError(): NormalizedError | null {
+    return this.#prototypesError;
+  }
 
   async load(): Promise<void> {
-    this.#error = null;
-    const result = await svc.getTrainFormations();
-    if (result.ok) {
-      this.#summaries = result.data;
-    } else {
-      this.#error = getErrorMessage(result.error);
-    }
+    const request = ++this.#request;
+    this.#isLoading = true;
+    const result = await logged('[Formations] Failed to load', service.getTrainFormations());
+    if (request !== this.#request) return;
+
+    this.#isLoading = false;
+    this.#error = result.ok ? null : result.error;
+    if (result.ok) this.#summaries = result.data;
   }
 
-  async create(args: CreateTrainFormationArgs): Promise<string | null> {
-    const result = await svc.createTrainFormation(args);
-    if (result.ok) {
-      await this.load();
-      return result.data.id;
+  /** Resolves once the newest load has ended, as callers read the formation afterwards */
+  loadDetail(id: string): Promise<void> {
+    if (this.#detail?.id !== id) {
+      this.#detail = null;
+      this.#detailError = null;
     }
-    toaster.error(getErrorMessage(result.error));
-    return null;
+    this.#latestDetailLoad = this.#loadDetail(id, ++this.#detailRequest);
+    return this.#latestDetailLoad;
   }
 
-  async update(id: string, args: UpdateTrainFormationArgs): Promise<boolean> {
-    const result = await svc.updateTrainFormation(id, args);
+  async #loadDetail(id: string, request: number): Promise<void> {
+    this.#isDetailLoading = true;
+    const result = await logged(
+      '[Formations] Failed to load the formation',
+      service.getTrainFormation(id)
+    );
+    if (request !== this.#detailRequest) return this.#latestDetailLoad;
+
+    this.#isDetailLoading = false;
+    this.#detailError = result.ok ? null : result.error;
+    if (result.ok) this.#detail = result.data;
+  }
+
+  /** Returns the id of the new formation */
+  async create(args: CreateTrainFormationArgs): Promise<SafeResult<string>> {
+    const result = await logged(
+      '[Formations] Failed to create the formation',
+      service.createTrainFormation(args)
+    );
+    if (!result.ok) return result;
+    await this.#reloadList();
+    return { ok: true, data: result.data.id };
+  }
+
+  async update(id: string, args: UpdateTrainFormationArgs): Promise<SafeResult<unknown>> {
+    const result = await logged(
+      '[Formations] Failed to update the formation',
+      service.updateTrainFormation(id, args)
+    );
     if (result.ok) {
-      await this.load();
+      await Promise.all([
+        this.#reloadList(),
+        this.#detail?.id === id ? this.loadDetail(id) : undefined
+      ]);
+    }
+    return result;
+  }
+
+  async delete(id: string): Promise<SafeResult<null>> {
+    const result = await logged(
+      '[Formations] Failed to delete the formation',
+      service.deleteTrainFormation(id)
+    );
+    if (result.ok) {
       if (this.#detail?.id === id) {
-        await this.loadDetail(id);
-      }
-      return true;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return false;
-  }
-
-  async delete(id: string): Promise<boolean> {
-    const result = await svc.deleteTrainFormation(id);
-    if (result.ok) {
-      this.#summaries = this.summaries.filter((s) => s.id !== id);
-      if (this.#detail?.id === id) {
+        this.#cancelDetailLoad();
         this.#detail = null;
+        this.#detailError = null;
       }
-      return true;
+      await this.#reloadList();
     }
-    toaster.error(getErrorMessage(result.error));
-    return false;
+    return result;
   }
 
-  // ── Detail operations ─────────────────────────────────────────────────────
-
-  async loadDetail(id: string): Promise<void> {
-    this.#activeId = id;
-    this.#detailError = null;
-    this.#isDetailMissing = false;
-    if (this.#detail?.id !== id) this.#detail = null;
-    const result = await svc.getTrainFormation(id);
-    if (this.#activeId !== id) return;
-    if (result.ok) {
-      this.#detail = result.data;
-    } else if (this.#detail) {
-      // Keep what is on screen when only refreshing it failed
-      toaster.error(getErrorMessage(result.error));
-    } else {
-      this.#isDetailMissing = isNotFoundError(result.error);
-      this.#detailError = getErrorMessage(result.error);
-    }
+  addElement(formationId: string, args: AddFormationElementArgs): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('add the vehicle', service.addFormationElement(formationId, args));
   }
 
-  // ── Element operations ────────────────────────────────────────────────────
-
-  async addElement(formationId: string, args: AddFormationElementArgs): Promise<boolean> {
-    const result = await svc.addFormationElement(formationId, args);
-    if (result.ok) {
-      if (this.#detail?.id === formationId) {
-        await this.loadDetail(formationId);
-      }
-      return true;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return false;
+  removeElement(elementId: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('remove the vehicle', service.removeFormationElement(elementId));
   }
 
-  async removeElement(elementId: string): Promise<boolean> {
-    const result = await svc.removeFormationElement(elementId);
-    if (result.ok) {
-      if (this.#detail) {
-        this.#detail = {
-          ...this.#detail,
-          elements: this.#detail.elements.filter((e) => e.id !== elementId)
-        };
-        toaster.success(m.formations_element_removed());
-      }
-      return true;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return false;
-  }
-
-  async reorderElements(
-    formationId: string,
-    orderedElements: FormationElementView[]
-  ): Promise<void> {
-    // Apply optimistic local state
-    if (this.#detail?.id === formationId) {
-      this.#detail = { ...this.#detail, elements: orderedElements };
-    }
-
-    const args: ReorderFormationElementsArgs = {
-      element_ids: orderedElements.map((e) => e.id)
-    };
-    const result = await svc.reorderFormationElements(formationId, args);
-    if (!result.ok) {
-      // Revert by reloading
-      await this.loadDetail(formationId);
-      toaster.error(getErrorMessage(result.error));
-    }
-  }
-
-  // ── Category operations ───────────────────────────────────────────────────
-
-  async loadCategories(): Promise<void> {
-    const result = await svc.getFormationCategories();
-    if (result.ok) {
-      this.#categories = result.data;
-    }
-  }
-
-  async createCategory(name: string): Promise<FormationCategoryView | null> {
-    const result = await svc.createFormationCategory({ name });
-    if (result.ok) {
-      this.#categories = [...this.#categories, result.data];
-      return result.data;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return null;
-  }
-
-  // ── Prototypes ────────────────────────────────────────────────────────────
-
-  async loadPrototypes(): Promise<void> {
-    this.#isPrototypesLoading = true;
-    const result = await svc.getPrototypes();
-    this.#isPrototypesLoading = false;
-    if (result.ok) {
-      this.#prototypes = result.data;
-    } else {
-      toaster.error(getErrorMessage(result.error));
-    }
-  }
-
-  async createPrototype(args: PrototypeArgs): Promise<PrototypeView | null> {
-    const result = await svc.createPrototype(args);
-    if (result.ok) {
-      return result.data;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return null;
-  }
-
-  // ── Ownership ─────────────────────────────────────────────────────────────
-
-  async assignRollingStock(
+  /** A null vehicle leaves the place without a model */
+  assignRollingStock(
     elementId: string,
     args: AssignRollingStockToElementArgs
-  ): Promise<boolean> {
-    const result = await svc.assignRollingStockToElement(elementId, args);
-    if (result.ok) {
-      if (this.#detail) {
-        this.#detail = {
-          ...this.#detail,
-          elements: this.#detail.elements.map((e) => (e.id === elementId ? result.data : e))
-        };
-      }
-      return true;
-    }
-    toaster.error(getErrorMessage(result.error));
-    return false;
+  ): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'assign the model',
+      service.assignRollingStockToElement(elementId, args)
+    );
   }
 
-  // ── Traction override ─────────────────────────────────────────────────────
+  setTractionOverride(elementId: string, override: number): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'change the traction',
+      service.setTractionOverride(elementId, { traction_override: override })
+    );
+  }
 
-  async setTractionOverride(elementId: string, override: number): Promise<void> {
-    const args: SetTractionOverrideArgs = { traction_override: override };
-    const result = await svc.setTractionOverride(elementId, args);
-    if (result.ok && this.#detail) {
-      this.#detail = {
-        ...this.#detail,
-        elements: this.#detail.elements.map((e) => (e.id === elementId ? result.data : e))
-      };
-    } else if (!result.ok) {
-      toaster.error(getErrorMessage(result.error));
+  /** Shows the new order at once, and the saved one again when it is refused */
+  async reorderElements(
+    formationId: string,
+    elements: FormationElementView[]
+  ): Promise<SafeResult<unknown>> {
+    if (this.#detail?.id === formationId) {
+      // An answer from before the move has the old order
+      this.#cancelDetailLoad();
+      this.#detail = { ...this.#detail, elements };
     }
+    const move = ++this.#lastMove;
+    const result = await logged(
+      '[Formations] Failed to move the vehicle',
+      service.reorderFormationElements(formationId, { element_ids: elements.map(({ id }) => id) })
+    );
+    // A newer move has the whole order, and loads it again itself
+    if (move === this.#lastMove) await this.#reloadDetail();
+    return result;
+  }
+
+  /** The forms work without the categories, so a failure is only logged */
+  async loadCategories(): Promise<void> {
+    const result = await logged(
+      '[Formations] Failed to load the categories',
+      service.getFormationCategories()
+    );
+    if (result.ok) this.#categories = result.data;
+  }
+
+  async createCategory(name: string): Promise<SafeResult<FormationCategoryView>> {
+    const result = await logged(
+      '[Formations] Failed to create the category',
+      service.createFormationCategory({ name })
+    );
+    if (result.ok) await this.loadCategories();
+    return result;
+  }
+
+  async loadPrototypes(): Promise<void> {
+    const request = ++this.#prototypesRequest;
+    const result = await logged(
+      '[Formations] Failed to load the prototypes',
+      service.getPrototypes()
+    );
+    if (request !== this.#prototypesRequest) return;
+
+    this.#prototypesError = result.ok ? null : result.error;
+    if (result.ok) this.#prototypes = result.data;
+  }
+
+  createPrototype(args: PrototypeArgs): Promise<SafeResult<PrototypeView>> {
+    return logged('[Formations] Failed to create the prototype', service.createPrototype(args));
+  }
+
+  /** The companies that a new prototype can have */
+  loadCompanies(): Promise<SafeResult<RailwayCompany[]>> {
+    return logged(
+      '[Formations] Failed to load the railway companies',
+      service.getRailwayCompanies()
+    );
+  }
+
+  /** The page of one formation never shows the list, so it doesn't load it either */
+  async #reloadList(): Promise<void> {
+    if (this.#summaries) await this.load();
+  }
+
+  async #reloadDetail(): Promise<void> {
+    if (this.#detail) await this.loadDetail(this.#detail.id);
+  }
+
+  #cancelDetailLoad(): void {
+    this.#detailRequest += 1;
+    this.#latestDetailLoad = Promise.resolve();
+    this.#isDetailLoading = false;
+  }
+
+  async #thenLoadDetail<T>(action: string, change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
+    const result = await logged(`[Formations] Failed to ${action}`, change);
+    if (result.ok) await this.#reloadDetail();
+    return result;
   }
 }

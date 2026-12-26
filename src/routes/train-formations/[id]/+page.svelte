@@ -23,6 +23,8 @@
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
   import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   const formations = new TrainFormationState();
 
@@ -53,23 +55,39 @@
     void formations.loadCategories();
   });
 
+  /** Tells why a change without a form failed, or that what is on screen is out of date */
+  async function report(change: Promise<SafeResult<unknown>>): Promise<boolean> {
+    const result = await change;
+    const error = result.ok ? formations.detailError : result.error;
+    if (error) toaster.error(getErrorMessage(error));
+    return result.ok;
+  }
+
+  async function removeVehicle(element: FormationElementView) {
+    if (await report(formations.removeElement(element.id))) {
+      toaster.success(m.formations_element_removed());
+    }
+  }
+
   async function saveNotes(notes: string) {
     if (!formation) return;
-    const saved = await formations.update(formation.id, {
-      name: null,
-      category_id: formation.category?.id ?? null,
-      start_year: formation.start_year,
-      end_year: formation.end_year,
-      epoch: formation.epoch,
-      notes: notes.trim() || null
-    });
+    const saved = await report(
+      formations.update(formation.id, {
+        name: null,
+        category_id: formation.category?.id ?? null,
+        start_year: formation.start_year,
+        end_year: formation.end_year,
+        epoch: formation.epoch,
+        notes: notes.trim() || null
+      })
+    );
     // The editor stays open, with the text, when saving is rejected
     if (!saved) throw new Error('The notes were not saved');
   }
 
   async function handleDelete() {
     isDeleting = false;
-    if (formation && (await formations.delete(formation.id))) {
+    if (formation && (await report(formations.delete(formation.id)))) {
       await goto(resolve('train-formations'));
     }
   }
@@ -147,13 +165,18 @@
           <TrainStrip elements={formation.elements} />
           <VehicleList
             elements={formation.elements}
-            onReorder={(elements) => void formations.reorderElements(formation.id, elements)}
+            onReorder={(elements) =>
+              void report(formations.reorderElements(formation.id, elements))}
             onAssign={(element) => (toAssign = element)}
             onUnassign={(element) =>
-              void formations.assignRollingStock(element.id, { owned_rolling_stock_id: null })}
+              void report(
+                formations.assignRollingStock(element.id, { owned_rolling_stock_id: null })
+              )}
             onToggleTraction={(element) =>
-              void formations.setTractionOverride(element.id, toggledTractionOverride(element))}
-            onRemove={(element) => void formations.removeElement(element.id)}
+              void report(
+                formations.setTractionOverride(element.id, toggledTractionOverride(element))
+              )}
+            onRemove={(element) => void removeVehicle(element)}
           />
         </section>
       {/if}
@@ -185,8 +208,12 @@
       role="alert"
     >
       <p class="font-semibold text-destructive">{m.formations_error_load()}</p>
-      <p class="text-sm text-muted-foreground">{formations.detailError}</p>
-      <Button variant="outline" onclick={() => void formations.loadDetail(id)}>
+      <p class="text-sm text-muted-foreground">{getErrorMessage(formations.detailError)}</p>
+      <Button
+        variant="outline"
+        disabled={formations.isDetailLoading}
+        onclick={() => void formations.loadDetail(id)}
+      >
         {m.maintenance_error_retry()}
       </Button>
     </div>
@@ -211,12 +238,11 @@
     <AddVehicleDrawer
       {formations}
       elements={formation.elements}
-      onAdd={async (prototype) => {
-        await formations.addElement(formation.id, {
+      onAdd={(prototype) =>
+        formations.addElement(formation.id, {
           prototype_id: prototype.id,
           owned_rolling_stock_id: null
-        });
-      }}
+        })}
       onClose={() => (isAdding = false)}
     />
   {/if}

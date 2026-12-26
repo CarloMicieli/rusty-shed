@@ -6,6 +6,7 @@
 
 // Infrastructure Services
 export { safeCmd } from './safe-cmd';
+export { logged } from './logged';
 export {
   safeInvoke,
   invokeOrThrow,

@@ -7,15 +7,15 @@
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { createDepotState, matchesQuery, type DepotVehicle } from '#lib/features/depot/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { assignableVehicles } from '../utils/formation-vehicles';
 
   interface Props {
     /** The place in the train to fill */
     element: FormationElementView;
     elements: FormationElementView[];
-    /** Resolves to whether the model was assigned; the drawer stays open when it wasn't */
-    onAssign: (vehicleId: string) => Promise<boolean>;
+    /** The drawer stays open, with the reason, when the model wasn't assigned */
+    onAssign: (vehicleId: string) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -26,6 +26,7 @@
 
   let query = $state('');
   let isSaving = $state(false);
+  let error = $state<string | null>(null);
 
   const candidates = $derived(assignableVehicles(element.prototype, depot.vehicles, elements));
   const hasCandidates = $derived(candidates.sameSeries.length + candidates.others.length > 0);
@@ -51,15 +52,15 @@
   async function assign(vehicle: DepotVehicle) {
     if (isSaving) return;
     isSaving = true;
-    try {
-      if (await onAssign(vehicle.id)) onClose();
-    } finally {
-      isSaving = false;
-    }
+    error = null;
+    const result = await onAssign(vehicle.id);
+    isSaving = false;
+    if (result.ok) onClose();
+    else error = getErrorMessage(result.error);
   }
 </script>
 
-<DrawerShell open {onClose} size="md" labelledby="assign-model-title">
+<DrawerShell open {onClose} {error} size="md" labelledby="assign-model-title">
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="assign-model-title"

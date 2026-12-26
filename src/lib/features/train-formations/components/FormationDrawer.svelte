@@ -15,13 +15,14 @@
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 
   interface Props {
     categories: FormationCategoryView[];
     /** The formation to edit, or null for a new one */
     formation: TrainFormationDetail | null;
-    /** Resolves to whether it was saved; the drawer stays open when it wasn't */
-    onSave: (args: CreateTrainFormationArgs) => Promise<boolean>;
+    /** The drawer stays open, with the reason, when it wasn't saved */
+    onSave: (args: CreateTrainFormationArgs) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -33,6 +34,7 @@
   const MAX_NAME_LENGTH = 100;
 
   let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
 
   function yearError(year: number | null): string | undefined {
     if (year === null) return undefined;
@@ -81,23 +83,29 @@
     if (!form.isValid) return;
     const { name, categoryId, startYear, endYear, epoch } = form.values;
     isSubmitting = true;
-    try {
-      const saved = await onSave({
-        name: name.trim(),
-        category_id: categoryId || null,
-        start_year: startYear,
-        end_year: endYear,
-        epoch,
-        notes: formation?.notes ?? null
-      });
-      if (saved) onClose();
-    } finally {
-      isSubmitting = false;
-    }
+    error = null;
+    const result = await onSave({
+      name: name.trim(),
+      category_id: categoryId || null,
+      start_year: startYear,
+      end_year: endYear,
+      epoch,
+      notes: formation?.notes ?? null
+    });
+    isSubmitting = false;
+    if (result.ok) onClose();
+    else error = getErrorMessage(result.error);
   }
 </script>
 
-<DrawerShell open {onClose} size="md" hasChanges={form.isDirty} labelledby="formation-drawer-title">
+<DrawerShell
+  open
+  {onClose}
+  {error}
+  size="md"
+  hasChanges={form.isDirty}
+  labelledby="formation-drawer-title"
+>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="formation-drawer-title"

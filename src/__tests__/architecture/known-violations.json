@@ -78,8 +78,7 @@
   "noFeatureCycles": [],
   "componentsWithoutServices": [
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/entityLibrary.ts",
-    "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/sellerAdapter.ts",
-    "src/lib/features/train-formations/components/PrototypeForm.svelte -> src/lib/features/train-formations/services/formations.service.ts"
+    "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/sellerAdapter.ts"
   ],
   "noLegacyModules": [
     "src/lib/features/backup/export/export.controller.svelte.ts -> safeInvoke",
