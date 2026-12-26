@@ -79,7 +79,8 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         label: () => m.app_dcc_management(),
         icon: Cpu,
         href: '/dcc-management',
-        isPrimary: false
+        isPrimary: false,
+        inSidebarMore: true
       }
     ]
   },
@@ -93,6 +94,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Blocks,
         href: '/accessories',
         isPrimary: false,
+        inSidebarMore: true,
         usePrefixMatch: true
       },
       {
@@ -101,6 +103,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Combine,
         href: '/train-formations',
         isPrimary: false,
+        inSidebarMore: true,
         usePrefixMatch: true
       }
     ]
@@ -114,14 +117,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         label: () => m.app_publications(),
         icon: LibraryBig,
         href: '/publications',
-        isPrimary: false
+        isPrimary: false,
+        inSidebarMore: true
       },
       {
         id: 'prototypes',
         label: () => m.app_prototypes(),
         icon: TramFront,
         href: '/prototypes',
-        isPrimary: false
+        isPrimary: false,
+        inSidebarMore: true
       }
     ]
   },
@@ -144,6 +149,19 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
  * Every navigation item, in display order
  */
 export const NAVIGATION_ITEMS: NavigationItem[] = NAVIGATION_GROUPS.flatMap((group) => group.items);
+
+/**
+ * Filter helper: Get the items that go in the More menu of the sidebar on low windows
+ */
+export const SIDEBAR_MORE_ITEMS = NAVIGATION_ITEMS.filter((item) => item.inSidebarMore);
+
+/**
+ * The groups of the sidebar without the items in its More menu
+ */
+export const SIDEBAR_SHORT_GROUPS: NavigationGroup[] = NAVIGATION_GROUPS.map((group) => ({
+  ...group,
+  items: group.items.filter((item) => !item.inSidebarMore)
+})).filter((group) => group.items.length > 0);
 
 /**
  * Filter helper: Get primary navigation items (mobile bottom bar)

@@ -10,8 +10,9 @@
   import { Badge } from '$lib/components/ui/badge';
   import { appState } from '$lib/stores/app.svelte';
   import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
-  import { NAVIGATION_GROUPS } from './navigation/config';
-  import { isActive } from './navigation/utils';
+  import { NAVIGATION_GROUPS, SIDEBAR_MORE_ITEMS, SIDEBAR_SHORT_GROUPS } from './navigation/config';
+  import { isActive, isMoreButtonActive } from './navigation/utils';
+  import SidebarMoreMenu from './navigation/SidebarMoreMenu.svelte';
   import type { SidebarNavigationProps } from './navigation/types';
   import AppLogo from './AppLogo.svelte';
 
@@ -22,7 +23,24 @@
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
   const pathname = $derived(($page.url.pathname as string) || '');
 
-  /** The list is longer than the default window: brings the item of the open page into view */
+  let content = $state<HTMLElement>();
+  let availableHeight = $state(0);
+  /** How high the whole list is, once it was on screen: with labels, or with the icons only */
+  let fullHeight = $state.raw<{ expanded?: number; collapsed?: number }>({});
+
+  const mode = $derived(collapsed ? 'collapsed' : 'expanded');
+  const isShort = $derived((fullHeight[mode] ?? 0) > availableHeight);
+  const groups = $derived(isShort ? SIDEBAR_SHORT_GROUPS : NAVIGATION_GROUPS);
+
+  // Before the first paint, as the whole list has to be there to be measured. Its lines never wrap,
+  // so the height stays the same while the sidebar changes its width.
+  $effect(() => {
+    // No height: the sidebar is hidden on small screens
+    if (!content || availableHeight === 0 || fullHeight[mode] !== undefined) return;
+    fullHeight = { ...fullHeight, [mode]: content.offsetHeight };
+  });
+
+  /** For windows too low even for the short list: brings the item of the open page into view */
   function reveal(link: HTMLElement) {
     // Collapsing moves the items, so it runs again then
     void collapsed;
@@ -33,6 +51,12 @@
     return active
       ? 'bg-sidebar-primary/10 text-sidebar-primary'
       : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground';
+  }
+
+  function itemClass(active: boolean): string {
+    return `flex min-h-10 w-full scroll-my-4 items-center rounded-lg py-2 text-sm font-medium transition-colors ${
+      collapsed ? 'justify-center px-2' : 'justify-start gap-3 px-4'
+    } ${navLinkClass(active)}`;
   }
 </script>
 
@@ -56,48 +80,64 @@
     </div>
 
     <!-- Nav items -->
-    <div class="min-h-0 flex-1 overflow-y-auto pb-4 {collapsed ? 'space-y-2' : 'space-y-3'}">
-      {#each NAVIGATION_GROUPS as group, index (group.id)}
-        {#if collapsed}
-          {#if index > 0}
-            <div class="border-t border-sidebar-border"></div>
+    <div class="min-h-0 flex-1 overflow-y-auto" bind:clientHeight={availableHeight}>
+      <div bind:this={content} class="pb-4 {collapsed ? 'space-y-2' : 'space-y-3'}">
+        {#each groups as group, index (group.id)}
+          {#if collapsed}
+            {#if index > 0}
+              <div class="border-t border-sidebar-border"></div>
+            {/if}
+          {:else}
+            <p
+              id="nav-group-{group.id}"
+              class="mb-1 truncate px-4 text-xs text-sidebar-muted-foreground"
+            >
+              {group.label()}
+            </p>
           {/if}
-        {:else}
-          <p id="nav-group-{group.id}" class="mb-1 px-4 text-xs text-sidebar-muted-foreground">
-            {group.label()}
-          </p>
-        {/if}
-        <ul
-          class="space-y-0.5"
-          aria-label={collapsed ? group.label() : undefined}
-          aria-labelledby={collapsed ? undefined : `nav-group-${group.id}`}
-        >
-          {#each group.items as item (item.id)}
-            <li class="relative overflow-hidden">
-              {#if isActive(item, pathname)}
-                <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
-              {/if}
-              <a
-                href={resolve(item.href as '/dashboard')}
-                {@attach isActive(item, pathname) && reveal}
-                class="flex min-h-10 w-full scroll-my-4 items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
-                  ? 'justify-center px-2'
-                  : 'justify-start gap-3 px-4'} {navLinkClass(isActive(item, pathname))}"
-                aria-current={isActive(item, pathname) ? 'page' : undefined}
-                title={collapsed ? item.label() : undefined}
-              >
-                <item.icon size={20} class="shrink-0" />
-                {#if !collapsed}
-                  <span class="tracking-wide">{item.label()}</span>
-                  {#if item.id === 'wishlists' && defaultWishlist}
-                    <Badge variant="outline" class="ml-auto">{defaultWishlist.count}</Badge>
-                  {/if}
+          <ul
+            class="space-y-0.5"
+            aria-label={collapsed ? group.label() : undefined}
+            aria-labelledby={collapsed ? undefined : `nav-group-${group.id}`}
+          >
+            {#each group.items as item (item.id)}
+              <li class="relative overflow-hidden">
+                {#if isActive(item, pathname)}
+                  <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
                 {/if}
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/each}
+                <a
+                  href={resolve(item.href as '/dashboard')}
+                  {@attach isActive(item, pathname) && reveal}
+                  class={itemClass(isActive(item, pathname))}
+                  aria-current={isActive(item, pathname) ? 'page' : undefined}
+                  title={collapsed ? item.label() : undefined}
+                >
+                  <item.icon size={20} class="shrink-0" />
+                  {#if !collapsed}
+                    <span class="truncate tracking-wide">{item.label()}</span>
+                    {#if item.id === 'wishlists' && defaultWishlist}
+                      <Badge variant="outline" class="ml-auto">{defaultWishlist.count}</Badge>
+                    {/if}
+                  {/if}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/each}
+        {#if isShort}
+          <div class="relative overflow-hidden">
+            {#if isMoreButtonActive(SIDEBAR_MORE_ITEMS, pathname)}
+              <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
+            {/if}
+            <SidebarMoreMenu
+              items={SIDEBAR_MORE_ITEMS}
+              {pathname}
+              {collapsed}
+              linkClass={itemClass}
+            />
+          </div>
+        {/if}
+      </div>
     </div>
 
     <!-- Footer -->

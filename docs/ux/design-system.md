@@ -951,7 +951,8 @@ interface NavItem {
 
 - The mobile bottom bar holds Home, Collection, Add, Wishlists and More. Add opens a sheet to add a model, wishlist item or service.
 - Desktop sidebar items are grouped under labelled headings (Your models, Workshop, Layout, Money).
-- The “More” action opens a secondary submenu containing the remaining entries, including Settings.
+- When the window is too low for the whole sidebar, the least used entries move to a “More” item that opens a menu next to it. `inSidebarMore` in `navigation/config.ts` chooses them. The sidebar has no scrollbar at the default window size, 1024x768.
+- On mobile, the “More” action opens a secondary submenu containing the remaining entries, including Settings.
 - The same pattern may be used in compact desktop layouts when space is constrained, but the desktop shell should remain a true sidebar rather than a mobile-like bottom bar.
 
 **Collection-scale workflows:**

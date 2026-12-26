@@ -3,32 +3,77 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openInstance } from './driver.js';
-import { goTo, press, pressUntil, startApp } from './support.js';
+import { goTo, invoke, press, pressUntil, sidebarMore, startApp } from './support.js';
 
-/** Whether a link is inside the visible part of the list of the sidebar, which scrolls */
-const isInView = (path) =>
-  browser.execute((href) => {
-    const link = document.querySelector(`nav ul a[href="${href}"]`);
-    const list = link.closest('ul').parentElement.getBoundingClientRect();
-    const { top, bottom } = link.getBoundingClientRect();
-    return top >= list.top && bottom <= list.bottom;
-  }, path);
+/** How the list of the sidebar fits in the space it has */
+const measureSidebar = () =>
+  browser.execute(() => {
+    const list = document.querySelector('nav ul').parentElement.parentElement;
+    return {
+      window: `${window.innerWidth}x${window.innerHeight}`,
+      overflow: list.scrollHeight - list.clientHeight,
+      isExpanded: document.querySelector('nav h1') !== null
+    };
+  });
 
 describe('Navigation', () => {
   before(async () => {
     await startApp();
+    await browser.refresh();
   });
 
-  it('shows the open page in the sidebar when it is reached without it', async () => {
-    await goTo('/finance');
+  after(async () => {
+    await invoke('update_settings', { input: { language: 'en' } });
+    await browser.refresh();
+  });
+
+  it('opens a page of the More menu with the keyboard', async () => {
     await goTo('/dashboard');
-    await browser.waitUntil(() => isInView('/dashboard'));
-    expect(await isInView('/finance')).toBe(false);
+    const more = $(sidebarMore);
+    await expect(more).not.toHaveAttribute('aria-current');
+    await browser.execute((selector) => document.querySelector(selector).focus(), sidebarMore);
+    await browser.keys('Enter');
+    await $('[role="menu"]').waitForExist();
+    await browser.keys('Escape');
+    await $('[role="menu"]').waitForExist({ reverse: true });
+    await browser.waitUntil(() => more.isFocused());
 
-    await browser.back();
-    await expect($('nav ul a[href="/finance"][aria-current="page"]')).toBeExisting();
-    await browser.waitUntil(() => isInView('/finance'));
+    await browser.keys('Enter');
+    const publications = $('[role="menuitem"][href="/publications"]');
+    await publications.waitForExist();
+    await browser.waitUntil(async () => {
+      if (await publications.isFocused()) return true;
+      await browser.keys('ArrowDown');
+      return false;
+    });
+    await browser.keys('Enter');
+    await browser.waitUntil(
+      async () => new URL(await browser.getUrl()).pathname === '/publications'
+    );
+    await expect(more).toHaveAttribute('aria-current', 'true');
   });
+
+  const languages = { en: 'More', it: 'Altro', de: 'Mehr', fr: 'Plus' };
+  for (const [language, more] of Object.entries(languages)) {
+    it(`has a sidebar without a scrollbar (${language})`, async () => {
+      await invoke('update_settings', { input: { language } });
+      await browser.refresh();
+      await $(sidebarMore).waitForExist();
+      // WebDriver finds no visible text in the button, although it is there
+      await expect($(sidebarMore)).toHaveElementProperty(
+        'textContent',
+        expect.stringContaining(more)
+      );
+      const expanded = await measureSidebar();
+      expect(expanded).toMatchObject({ window: '1024x768', overflow: 0, isExpanded: true });
+
+      await press($('nav:has(h1) button:not([aria-haspopup])'));
+      await browser.waitUntil(async () => !(await measureSidebar()).isExpanded);
+      await expect($(sidebarMore)).toBeExisting();
+      expect(await measureSidebar()).toMatchObject({ overflow: 0 });
+      await expect($('nav a[href="/finance"]')).toBeExisting();
+    });
+  }
 });
 
 describe('Closing the window', () => {

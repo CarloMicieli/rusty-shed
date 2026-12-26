@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   NAVIGATION_GROUPS,
   NAVIGATION_ITEMS,
-  PRIMARY_ITEMS
+  PRIMARY_ITEMS,
+  SIDEBAR_MORE_ITEMS,
+  SIDEBAR_SHORT_GROUPS
 } from '$lib/components/navigation/config';
 import { isActive } from '$lib/components/navigation/utils';
 
@@ -49,5 +51,20 @@ describe('Navigation config - groups', () => {
 
   it('keeps home, collection and wishlists in the mobile bar', () => {
     expect(PRIMARY_ITEMS.map((i) => i.id)).toEqual(['home', 'collection', 'wishlists']);
+  });
+
+  it('has every item either in the short sidebar or in its More menu', () => {
+    const short = SIDEBAR_SHORT_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+    const more = SIDEBAR_MORE_ITEMS.map((i) => i.id);
+    expect(short).toEqual([
+      'home',
+      'collection',
+      'wishlists',
+      'spare-parts',
+      'maintenance',
+      'depot',
+      'finance'
+    ]);
+    expect([...short, ...more].sort()).toEqual(NAVIGATION_ITEMS.map((i) => i.id).sort());
   });
 });

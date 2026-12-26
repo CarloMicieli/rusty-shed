@@ -136,11 +136,21 @@ export async function confirm(action) {
   await $('[role="alertdialog"]').waitForExist({ reverse: true });
 }
 
-export async function goTo(path) {
-  await pressUntil(
-    `nav a[href="${path}"]`,
-    async () => new URL(await browser.getUrl()).pathname === path
+/** The item of the sidebar with the pages that don't fit */
+export const sidebarMore = 'nav button[aria-haspopup="menu"]';
+
+/** Opens a page from the navigation. `landing` is where it leads, for a link that redirects. */
+export async function goTo(path, landing = path) {
+  const isThere = async () => new URL(await browser.getUrl()).pathname === landing;
+  const link = `nav a[href="${path}"]`;
+  const inMenu = `[role="menuitem"][href="${path}"]`;
+  await browser.waitUntil(
+    async () => (await $(link).isExisting()) || (await $(sidebarMore).isExisting())
   );
+  if (await $(link).isExisting()) return pressUntil(link, isThere);
+  await pressUntil(sidebarMore, () => $(inMenu).isExisting());
+  await press($(inMenu));
+  await browser.waitUntil(isThere);
 }
 
 /** Opens a searchable list and picks the option with a text */

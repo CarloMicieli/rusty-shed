@@ -1,14 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/svelte';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import SidebarNavigation from '$lib/components/SidebarNavigation.svelte';
 
 // Mock $app/stores
+const route = vi.hoisted(() => ({ pathname: '/dashboard' }));
 vi.mock('$app/stores', () => ({
   page: {
     subscribe: vi.fn((cb) => {
       cb({
         url: {
-          pathname: '/dashboard'
+          pathname: route.pathname
         }
       });
       return () => {};
@@ -44,6 +46,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   app_prototypes: () => 'Prototypes',
   app_settings: () => 'Settings',
   app_debug: () => 'Debug',
+  app_more: () => 'More',
   app_version_prefix: () => 'v.',
   app_sidebar_expand: () => 'Expand sidebar',
   app_sidebar_collapse: () => 'Collapse sidebar'
@@ -210,5 +213,77 @@ describe('SidebarNavigation', () => {
     await rerender({ collapsed: true });
     expect(scroll.mock.contexts).toEqual([home, home]);
     scroll.mockRestore();
+  });
+
+  describe('when the window is low', () => {
+    const inMenu = [
+      'Digital (DCC)',
+      'Accessories',
+      'Train Formations',
+      'Publications',
+      'Prototypes'
+    ];
+
+    /** There is no layout in these tests, so the heights are given */
+    function setHeights(available: number, list: number) {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(available);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(list);
+    }
+
+    afterEach(() => {
+      route.pathname = '/dashboard';
+    });
+
+    it('has no More item when everything fits', () => {
+      setHeights(700, 660);
+      render(SidebarNavigation);
+      expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Prototypes' })).toBeInTheDocument();
+    });
+
+    it.each([false, true])(
+      'moves the least used items to More (collapsed: %s)',
+      async (collapsed) => {
+        setHeights(520, 660);
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        render(SidebarNavigation, { props: { collapsed } });
+        const more = await screen.findByRole('button', { name: 'More' });
+        expect(more).not.toHaveAttribute('aria-current');
+        for (const name of inMenu) {
+          expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+        }
+        // A group with all its items in the menu is left out
+        expect(screen.queryByRole('list', { name: 'Library' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Finance' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+
+        more.focus();
+        await user.keyboard('{Enter}');
+        const items = await screen.findAllByRole('menuitem');
+        expect(items.map((item) => item.textContent?.trim())).toEqual(inMenu);
+        expect(items[1]).toHaveAttribute('href', '/accessories');
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+        await waitFor(() => expect(more).toHaveFocus());
+      }
+    );
+
+    it('shows More as active when the open page is in it', async () => {
+      route.pathname = '/accessories/tracks';
+      setHeights(520, 660);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(SidebarNavigation);
+      const more = await screen.findByRole('button', { name: 'More' });
+      expect(more).toHaveAttribute('aria-current', 'true');
+      expect(more).toHaveClass('text-sidebar-primary');
+
+      more.focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('menuitem', { name: 'Accessories' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+    });
   });
 });
