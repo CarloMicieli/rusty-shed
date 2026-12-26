@@ -686,6 +686,65 @@ describe('RollingStockSpecsDrawer', () => {
     });
   });
 
+  describe('Failed load', () => {
+    const OTHER_ID = 'trn:rolling-stock:rs-002' as RollingStockId;
+    const other = { ...mockLocomotive, id: OTHER_ID, roadNumber: '656 002', depot: 'Verona' };
+    const props = {
+      railwayModelId: RAILWAY_MODEL_ID,
+      rollingStockId: ROLLING_STOCK_ID,
+      ownedRollingStockId: 'owned-rs-1',
+      onClose: vi.fn()
+    };
+    const model = { ...mockRailwayModelView, rollingStock: [mockLocomotive, other] } as never;
+
+    beforeEach(() => {
+      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.getRailwayModelById).mockResolvedValue(model);
+    });
+
+    it('never offers the values of the vehicle that was open before', async () => {
+      const { rerender } = render(RollingStockSpecsDrawer, { props: { ...props, open: true } });
+      await screen.findByDisplayValue('656 001');
+      await rerender({ open: false });
+
+      vi.mocked(commands.getRailwayModelById).mockRejectedValueOnce(new Error('locked'));
+      await rerender({ open: true, rollingStockId: OTHER_ID, ownedRollingStockId: 'owned-rs-2' });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Could not load the specifications'
+      );
+      expect(screen.queryByDisplayValue('656 001')).toBeNull();
+      const save = screen.getByRole('button', { name: 'Save' });
+      expect(save).toBeDisabled();
+      await fireEvent.click(save);
+      expect(commands.updateRollingStockSpecifications).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await screen.findByDisplayValue('656 002');
+      await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(commands.updateRollingStockSpecifications).toHaveBeenCalledWith(
+          expect.objectContaining({ rollingStockId: OTHER_ID, roadNumber: '656 002' })
+        )
+      );
+    });
+
+    it('ignores the late answer for the vehicle that was open before', async () => {
+      let answerFirst: (value: never) => void = () => {};
+      vi.mocked(commands.getRailwayModelById).mockReturnValueOnce(
+        new Promise((resolve) => (answerFirst = resolve))
+      );
+      const { rerender } = render(RollingStockSpecsDrawer, { props: { ...props, open: true } });
+      await rerender({ open: false });
+      await rerender({ open: true, rollingStockId: OTHER_ID, ownedRollingStockId: 'owned-rs-2' });
+      await screen.findByDisplayValue('656 002');
+
+      answerFirst(model);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(screen.getByDisplayValue('656 002')).toBeInTheDocument();
+      expect(screen.queryByDisplayValue('656 001')).toBeNull();
+    });
+  });
+
   describe('Closed state', () => {
     it('renders nothing when open=false', () => {
       const { container } = render(RollingStockSpecsDrawer, {
