@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/index.ts';
   import { getMaintenanceState } from '../MaintenanceState.svelte';
   import RollingStockSelector from './RollingStockSelector.svelte';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Props {
@@ -31,30 +32,25 @@
     isSubmitting = true;
     error = null;
 
-    try {
-      await maintenanceState.createMaintenanceCard(selectedRollingStockId);
+    const result = await maintenanceState.createMaintenanceCard(selectedRollingStockId);
+    isSubmitting = false;
 
-      // Show success toast
-      toaster.success({
-        id: crypto.randomUUID(),
-        title: m.maintenance_create_card_success(),
-        duration: 3000
-      });
-
-      // Reset and close
-      selectedRollingStockId = null;
-      onClose();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.toLowerCase().includes('already exists') || msg.toLowerCase().includes('conflict')) {
-        error = m.maintenance_card_already_exists();
-      } else {
-        error = msg || m.maintenance_create_card_error();
-      }
-      console.error('[AddMaintenanceCardModal] Submit error:', err);
-    } finally {
-      isSubmitting = false;
+    if (!result.ok) {
+      console.error('[AddMaintenanceCardModal] Submit error:', result.error);
+      error =
+        result.error.kind === 'conflict'
+          ? m.maintenance_card_already_exists()
+          : getErrorMessage(result.error) || m.maintenance_create_card_error();
+      return;
     }
+
+    toaster.success({
+      id: crypto.randomUUID(),
+      title: m.maintenance_create_card_success(),
+      duration: 3000
+    });
+    selectedRollingStockId = null;
+    onClose();
   }
 
   function handleClose() {

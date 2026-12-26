@@ -27,7 +27,9 @@
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
   import { collectionState } from '#lib/features/collection/index.ts';
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
@@ -75,6 +77,10 @@
   );
 
   $effect(() => drawers.followMenu());
+  $effect(() => {
+    const { error } = collectionState;
+    if (error) untrack(() => toaster.error(getErrorMessage(error), { duration: 5000 }));
+  });
   $effect(() => guardWindowClose());
   $effect(() => {
     void financeState.startListening();

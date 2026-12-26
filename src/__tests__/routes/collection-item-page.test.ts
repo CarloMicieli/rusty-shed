@@ -2,11 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCollectionState = vi.hoisted(() => ({
+  error: null as object | null,
   fetchCollection: vi.fn().mockResolvedValue(undefined),
   forceRefresh: vi.fn().mockResolvedValue(undefined),
   getItemById: vi.fn(),
   deleteItem: vi.fn()
 }));
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const goto = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const mockDashboard = vi.hoisted(() => ({
   dueMaintenance: [] as unknown[],
@@ -31,6 +33,7 @@ vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => date }
 }));
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 vi.mock('#lib/features/collection/utils/modelViewMapper.ts', () => ({
   toRailwayModel: vi.fn(() => ({ id: 'model-1' }))
@@ -74,6 +77,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     cleanup();
     vi.clearAllMocks();
     mockDashboard.dueMaintenance = [];
+    mockCollectionState.error = null;
     mockCommands.getCollectionItemMaintenance.mockResolvedValue([]);
     Object.assign(page, {
       url: new URL('http://localhost/collection/item-1'),
@@ -104,12 +108,14 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   });
 
   it('shows unexpected load errors', async () => {
-    mockCollectionState.fetchCollection.mockRejectedValue(new Error('Collection unavailable'));
+    mockCollectionState.getItemById.mockReturnValue(undefined);
+    mockCollectionState.error = { kind: 'database', message: 'Collection unavailable' };
     render(CollectionItemPage);
 
     await waitFor(() => {
       expect(screen.getByText('Collection unavailable')).toBeInTheDocument();
     });
+    expect(screen.queryByText('collection_item_not_found')).toBeNull();
   });
 
   it('loads item details and renders the detail layout', async () => {
@@ -205,7 +211,11 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     { outcome: 'goes back to the collection', deleted: true },
     { outcome: 'stays on the page', deleted: false }
   ])('$outcome when deleting the model gives $deleted', async ({ deleted }) => {
-    mockCollectionState.deleteItem.mockResolvedValue(deleted);
+    mockCollectionState.deleteItem.mockResolvedValue(
+      deleted
+        ? { ok: true, data: collectionItem.id }
+        : { ok: false, error: { kind: 'database', message: 'locked', retryable: true } }
+    );
     renderItem(collectionItem);
 
     const button = await screen.findByRole('button', { name: 'components_deleteButton' });
@@ -217,6 +227,8 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     await waitFor(() => expect(button).toBeEnabled());
     if (deleted) expect(goto).toHaveBeenCalledWith('/collection', { replace: true });
     else expect(goto).not.toHaveBeenCalled();
+    expect(toaster.success).toHaveBeenCalledTimes(deleted ? 1 : 0);
+    expect(toaster.error).toHaveBeenCalledTimes(deleted ? 0 : 1);
   });
 
   it('does not offer to delete a sold model', async () => {

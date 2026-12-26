@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 
 const commands = vi.hoisted(() => ({
   getBudgetBootstrap: vi.fn(),
+  getCollection: vi.fn(),
   getExtraBudgets: vi.fn(),
   setBudgetConfig: vi.fn(),
   addExtraBudget: vi.fn(),
@@ -170,7 +171,7 @@ describe('routes/finance/+page.svelte', () => {
 
   it('shows new numbers after a purchase', async () => {
     await renderPage();
-    invoke.mockResolvedValue({ items: [], summary: null });
+    commands.getCollection.mockResolvedValue({ items: [], summary: null });
     const before = commands.getBudgetBootstrap.mock.calls.length;
     await collectionState.forceRefresh();
     await waitFor(() =>

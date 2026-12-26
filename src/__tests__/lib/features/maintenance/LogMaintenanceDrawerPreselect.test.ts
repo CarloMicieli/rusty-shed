@@ -5,15 +5,7 @@ import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMainte
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getMaintenanceCards: vi.fn().mockResolvedValue([]),
-    getSpareProducts: vi.fn().mockResolvedValue([])
-  }
-}));
-
-vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
-  safeInvoke: vi.fn().mockResolvedValue({
-    ok: true,
-    data: {
+    getCollection: vi.fn().mockResolvedValue({
       items: [
         {
           rollingStocks: [
@@ -21,8 +13,10 @@ vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
           ]
         }
       ]
-    }
-  })
+    }),
+    getMaintenanceCards: vi.fn().mockResolvedValue([]),
+    getSpareProducts: vi.fn().mockResolvedValue([])
+  }
 }));
 
 const LABEL = 'FS - E.444 - E.444.005';

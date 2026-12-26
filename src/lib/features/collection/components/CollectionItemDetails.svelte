@@ -2,13 +2,14 @@
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { currencyOptions } from '#lib/utils/enum-options.ts';
   import { onMount } from 'svelte';
   import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
   import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
   import { Badge } from '#lib/components/ui/badge/index.ts';
-  import { commands } from '#lib/bindings.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import CollectionItemConditions from './CollectionItemConditions.svelte';
@@ -20,7 +21,8 @@
     CollectionItemUpdateArgs,
     SellerView
   } from '#lib/bindings.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { collectionState } from '../CollectionState.svelte';
+  import { SellerOptions } from './CollectionFormStates.svelte';
 
   interface Props {
     item: CollectionItemView;
@@ -30,7 +32,6 @@
 
   let { item, seller, onItemUpdated }: Props = $props();
 
-  const collectionService = collectionState;
   let isReceiving = $state(false);
 
   let isPriceEditing = $state(false);
@@ -42,8 +43,7 @@
   let dateAttempt = $state(0);
   let showSellDialog = $state(false);
 
-  let sellers = $state<SellerView[]>([]);
-  let sellersFailed = $state(false);
+  const sellerChoice = new SellerOptions();
 
   const purchasedInfo = $derived(
     item.purchaseInfo?.kind === 'purchased' ? item.purchaseInfo.data : null
@@ -78,31 +78,19 @@
     return Number(preorderedInfo.totalPrice.amount) - Number(preorderedInfo.deposit.amount);
   });
 
-  onMount(() => void loadSellers());
+  onMount(() => void sellerChoice.load());
 
-  async function loadSellers() {
-    sellersFailed = false;
-    try {
-      sellers = await commands.getSellers();
-    } catch (err) {
-      console.error('[CollectionItemDetails] Failed to load the sellers:', err);
-      sellersFailed = true;
-    }
+  async function saveUpdate(update: CollectionItemUpdateArgs): Promise<SafeResult<null>> {
+    const result = await collectionState.updateItem(item.id, update);
+    if (result.ok) await onItemUpdated?.();
+    else console.error('[CollectionItemDetails] Failed to save:', result.error);
+    return result;
   }
 
-  async function saveUpdate(update: CollectionItemUpdateArgs): Promise<void> {
-    try {
-      await commands.updateCollectionItem({
-        collectionItemId: item.id,
-        update
-      });
-      if (onItemUpdated) {
-        await onItemUpdated();
-      }
-    } catch (e) {
-      console.error('[CollectionItemDetails] Exception during saveUpdate:', e);
-      throw e;
-    }
+  /** For the editors in place: throwing keeps them open, with their message */
+  async function saveOrThrow(update: CollectionItemUpdateArgs): Promise<void> {
+    const result = await saveUpdate(update);
+    if (!result.ok) throw new Error(result.error.message);
   }
 
   async function savePurchaseDate(purchaseDate: string | null): Promise<void> {
@@ -112,18 +100,19 @@
       dateAttempt += 1;
       return;
     }
-    try {
-      await saveUpdate({ kind: 'purchaseDate', data: { purchase_date: purchaseDate } });
-    } catch (e) {
-      dateError = purchaseErrorMessage(e, m.collection_item_error());
-      // The picker shows the day that was chosen: it goes back to the one that is saved
-      dateAttempt += 1;
-    }
+    const result = await saveUpdate({
+      kind: 'purchaseDate',
+      data: { purchase_date: purchaseDate }
+    });
+    if (result.ok) return;
+    dateError = purchaseFailureMessage(result.error, m.collection_item_error());
+    // The picker shows the day that was chosen: it goes back to the one that is saved
+    dateAttempt += 1;
   }
 
   async function saveNotes(value: string): Promise<void> {
     const notes = value.trim();
-    await saveUpdate({
+    await saveOrThrow({
       kind: 'notes',
       data: { notes: notes.length > 0 ? notes : null }
     });
@@ -148,65 +137,53 @@
   }
 
   async function savePrice(): Promise<void> {
-    if (isSavingPrice || !isPriceEditing) return;
+    if (isSavingPrice || !isPriceEditing || isSold) return;
     // The field tells that the text can't be read
     if (Number.isNaN(priceDraftCents)) return;
 
-    // We use a local capture to avoid race conditions during async calls
-    const amountToSave = priceDraftCents;
-    const currencyToSave = priceCurrencyDraft;
+    priceError = null;
+    if (priceDraftCents !== null && priceDraftCents < 0) {
+      priceError = m.collection_item_error();
+      return;
+    }
 
     isSavingPrice = true;
-    priceError = null;
+    const result = await saveUpdate({
+      kind: 'price',
+      data:
+        priceDraftCents === null
+          ? { amount: null, currency: null }
+          : { amount: priceDraftCents, currency: priceCurrencyDraft }
+    });
+    isSavingPrice = false;
 
-    try {
-      if (isSold) {
-        return;
-      }
-
-      if (amountToSave === null) {
-        await saveUpdate({ kind: 'price', data: { amount: null, currency: null } });
-      } else {
-        if (amountToSave < 0) {
-          priceError = m.collection_item_error();
-          isSavingPrice = false;
-          return;
-        }
-
-        const amount = amountToSave as number;
-        await saveUpdate({ kind: 'price', data: { amount, currency: currencyToSave } });
-      }
-
-      isPriceEditing = false;
-      priceDraftCents = null;
-    } catch (e) {
-      console.error('[CollectionItemDetails] Error in savePrice:', e);
-      priceError = purchaseErrorMessage(e, m.collection_item_error());
-    } finally {
-      isSavingPrice = false;
+    if (!result.ok) {
+      priceError = purchaseFailureMessage(result.error, m.collection_item_error());
+      return;
     }
+    isPriceEditing = false;
+    priceDraftCents = null;
   }
 
   const sellerOptions = $derived([
     { value: '', label: m.collection_item_not_recorded() },
-    ...sellers.map((s) => ({ value: s.id, label: s.name }))
+    ...sellerChoice.sellers.map((s) => ({ value: s.id, label: s.name }))
   ]);
 
   async function handleReceivePreorder() {
     if (isReceiving) return;
     isReceiving = true;
-    try {
-      const today = todayIsoDate();
-      const success = await collectionService.receivePreorder({
-        itemId: item.id,
-        receivedDate: today
-      });
-      if (success && onItemUpdated) {
-        await onItemUpdated();
-      }
-    } finally {
-      isReceiving = false;
+    const result = await collectionState.receivePreorder({
+      itemId: item.id,
+      receivedDate: todayIsoDate()
+    });
+    if (result.ok) {
+      toaster.success(m.collection_item_receive_action(), { duration: 3000 });
+      await onItemUpdated?.();
+    } else {
+      toaster.error(getErrorMessage(result.error), { duration: 5000 });
     }
+    isReceiving = false;
   }
 </script>
 
@@ -432,15 +409,15 @@
           displayLabel={seller?.name ?? m.collection_item_not_recorded()}
           options={sellerOptions}
           placeholder={m.collection_item_not_recorded()}
-          onSave={(id) => saveUpdate({ kind: 'seller', data: { seller_id: id || null } })}
+          onSave={(id) => saveOrThrow({ kind: 'seller', data: { seller_id: id || null } })}
         />
       </dd>
     </div>
   </dl>
-  {#if sellersFailed}
+  {#if sellerChoice.hasFailed}
     <div class="flex items-center justify-between gap-4 pb-2 text-xs" role="alert">
       <p class="text-destructive">{m.wishlist_price_error_load_sellers()}</p>
-      <Button variant="outline" size="sm" onclick={() => void loadSellers()}>
+      <Button variant="outline" size="sm" onclick={() => void sellerChoice.load()}>
         {m.maintenance_error_retry()}
       </Button>
     </div>
@@ -483,7 +460,7 @@
   itemId={item.id}
   defaultCurrency={preferredCurrency()}
   purchaseDate={acquisitionDate}
-  buyers={sellers}
+  buyers={sellerChoice.sellers}
   onClose={() => (showSellDialog = false)}
   onSold={onItemUpdated}
 />

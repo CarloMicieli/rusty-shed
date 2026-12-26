@@ -1,0 +1,122 @@
+import type {
+  LogMaintenanceArgs,
+  MaintenanceCardId,
+  MaintenanceCardView,
+  OwnedRollingStockView,
+  SpareProductView
+} from '#lib/bindings.ts';
+import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import * as service from '../services/MaintenanceService';
+import { serviceableVehicles } from '../utils/maintenance-entries';
+
+/** The vehicles that can get a maintenance card */
+export class ServiceableVehicles {
+  #vehicles = $state.raw<OwnedRollingStockView[]>([]);
+  #isLoading = $state(false);
+  #error = $state<string | null>(null);
+  #request = 0;
+
+  get vehicles(): OwnedRollingStockView[] {
+    return this.#vehicles;
+  }
+
+  get isLoading(): boolean {
+    return this.#isLoading;
+  }
+
+  get error(): string | null {
+    return this.#error;
+  }
+
+  async load(): Promise<void> {
+    const request = ++this.#request;
+    this.#isLoading = true;
+    this.#error = null;
+    const result = await service.getCollectionItems();
+    if (request !== this.#request) return;
+    this.#isLoading = false;
+    if (result.ok) {
+      this.#vehicles = serviceableVehicles(result.data);
+    } else {
+      console.error('[Maintenance] Failed to load the vehicles:', result.error);
+      this.#error = getErrorMessage(result.error);
+    }
+  }
+}
+
+/** What the form of a service offers, and how it is saved */
+export class LogMaintenanceForm {
+  #vehicles = $state.raw<OwnedRollingStockView[]>([]);
+  #cards = $state.raw<MaintenanceCardView[]>([]);
+  #spareProducts = $state.raw<SpareProductView[]>([]);
+  #isLoading = $state(false);
+  #isLoaded = $state(false);
+  #hasFailed = $state(false);
+  #sparePartsFailed = $state(false);
+  #vehiclesRequest = 0;
+  #sparePartsRequest = 0;
+
+  get vehicles(): OwnedRollingStockView[] {
+    return this.#vehicles;
+  }
+
+  get cards(): MaintenanceCardView[] {
+    return this.#cards;
+  }
+
+  get spareProducts(): SpareProductView[] {
+    return this.#spareProducts;
+  }
+
+  get isLoading(): boolean {
+    return this.#isLoading;
+  }
+
+  /** Whether the vehicles are loaded, so that an empty list means that there are none */
+  get isLoaded(): boolean {
+    return this.#isLoaded;
+  }
+
+  /** Without the cards, a vehicle that has one would look as if it had none */
+  get hasFailed(): boolean {
+    return this.#hasFailed;
+  }
+
+  /** The service can still be logged without the spare parts */
+  get sparePartsFailed(): boolean {
+    return this.#sparePartsFailed;
+  }
+
+  /** `vehicleId` is offered although it may be sold or deleted */
+  async loadVehicles(vehicleId: string | null): Promise<void> {
+    const request = ++this.#vehiclesRequest;
+    this.#isLoading = true;
+    this.#isLoaded = false;
+    this.#hasFailed = false;
+    const result = await service.getServiceFormData();
+    if (request !== this.#vehiclesRequest) return;
+    this.#isLoading = false;
+    this.#isLoaded = result.ok;
+    this.#hasFailed = !result.ok;
+    if (!result.ok) {
+      console.error('[Maintenance] Failed to load the vehicles and their cards:', result.error);
+      return;
+    }
+    this.#vehicles = serviceableVehicles(result.data.items, vehicleId);
+    this.#cards = result.data.cards;
+  }
+
+  async loadSpareProducts(): Promise<void> {
+    const request = ++this.#sparePartsRequest;
+    this.#sparePartsFailed = false;
+    const result = await service.getSpareProducts();
+    if (request !== this.#sparePartsRequest) return;
+    this.#sparePartsFailed = !result.ok;
+    if (result.ok) this.#spareProducts = result.data;
+    else console.error('[Maintenance] Failed to load the spare parts:', result.error);
+  }
+
+  save(args: LogMaintenanceArgs): Promise<SafeResult<MaintenanceCardId>> {
+    return service.logMaintenance(args);
+  }
+}

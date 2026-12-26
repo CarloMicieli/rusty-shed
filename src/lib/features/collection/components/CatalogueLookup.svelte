@@ -2,9 +2,10 @@
   import { onDestroy } from 'svelte';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import Search from '@lucide/svelte/icons/search';
-  import { commands, type CatalogueModelView_Serialize } from '#lib/bindings.ts';
+  import type { CatalogueModelView_Serialize } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { lookupErrorMessage } from '#lib/features/collection/utils/catalogueMapper.ts';
+  import { CatalogueLookupState } from './CollectionFormStates.svelte';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
@@ -16,44 +17,10 @@
 
   let { manufacturerId, productCode, onFound }: Props = $props();
 
-  type Outcome = { status: 'loading' | 'success' } | { status: 'error'; message: string };
+  const lookup = new CatalogueLookupState(() => ({ manufacturerId, productCode }));
+  const outcome = $derived(lookup.outcome);
 
-  // The outcome belongs to the model it was asked for: it no longer shows, or
-  // applies, once the manufacturer or the product code are changed
-  let lookup = $state.raw<{ key: string; outcome: Outcome } | null>(null);
-  let destroyed = false;
-
-  const key = $derived(`${manufacturerId ?? ''}/${productCode.trim()}`);
-  const canLookUp = $derived(!!manufacturerId && !!productCode.trim());
-  const outcome = $derived(lookup?.key === key ? lookup.outcome : null);
-  const isLoading = $derived(outcome?.status === 'loading');
-
-  onDestroy(() => {
-    destroyed = true;
-  });
-
-  async function lookUp() {
-    if (!manufacturerId || !canLookUp || isLoading) return;
-
-    const request = { key, outcome: { status: 'loading' } as const };
-    lookup = request;
-    const isStale = () => destroyed || lookup !== request || key !== request.key;
-
-    try {
-      const model = await commands.lookupCatalogueModel({
-        manufacturerId,
-        productCode: productCode.trim()
-      });
-      if (isStale()) return;
-      lookup = onFound(model) ? { key: request.key, outcome: { status: 'success' } } : null;
-    } catch (error) {
-      if (isStale()) return;
-      lookup = {
-        key: request.key,
-        outcome: { status: 'error', message: lookupErrorMessage(error) }
-      };
-    }
-  }
+  onDestroy(() => lookup.stop());
 </script>
 
 <div class="flex flex-wrap items-center gap-3">
@@ -61,10 +28,10 @@
     type="button"
     variant="outline"
     size="sm"
-    disabled={!canLookUp || isLoading}
-    onclick={lookUp}
+    disabled={!lookup.canLookUp || lookup.isLoading}
+    onclick={() => void lookup.lookUp(onFound)}
   >
-    {#if isLoading}
+    {#if lookup.isLoading}
       <LoaderCircle size={16} class="animate-spin" />
     {:else}
       <Search size={16} />
@@ -84,8 +51,8 @@
     {:else if outcome?.status === 'success'}
       {m.catalogue_lookup_success()}
     {:else if outcome?.status === 'error'}
-      {outcome.message}
-    {:else if !canLookUp}
+      {lookupErrorMessage(outcome.error)}
+    {:else if !lookup.canLookUp}
       {m.catalogue_lookup_hint()}
     {/if}
   </p>

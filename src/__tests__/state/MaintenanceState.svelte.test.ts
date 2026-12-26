@@ -1,15 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
-  safeInvoke: vi.fn()
-}));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
 import MaintenanceState from '#lib/features/maintenance/MaintenanceState.svelte.ts';
-import { MaintenanceService } from '#lib/features/maintenance/services/MaintenanceService.ts';
 import type { MaintenanceCardView } from '#lib/bindings.ts';
-
-const mockSafeInvoke = vi.mocked(safeInvoke);
 
 // ─── helpers ──────────────────────────────────────────────────────────────
 
@@ -32,7 +27,8 @@ function makeCard(id: string, overrides: Partial<MaintenanceCardView> = {}): Mai
 
 describe('MaintenanceState', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('starts with empty state', () => {
@@ -46,7 +42,7 @@ describe('MaintenanceState', () => {
   describe('loadCards', () => {
     it('populates cards on success', async () => {
       const cards = [makeCard('mc-1'), makeCard('mc-2')];
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cards });
+      invoke.mockResolvedValueOnce(cards);
 
       const state = new MaintenanceState();
       await state.loadCards();
@@ -58,10 +54,7 @@ describe('MaintenanceState', () => {
     });
 
     it('sets error on failure', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'database', message: 'DB error', retryable: true }
-      });
+      invoke.mockRejectedValueOnce({ DatabaseError: { message: 'DB error', error_id: 'e1' } });
 
       const state = new MaintenanceState();
       await state.loadCards();
@@ -72,7 +65,7 @@ describe('MaintenanceState', () => {
     });
 
     it('sets isLoading=false after unexpected exception', async () => {
-      mockSafeInvoke.mockRejectedValueOnce(new Error('Network timeout'));
+      invoke.mockRejectedValueOnce(new Error('Network timeout'));
 
       const state = new MaintenanceState();
       await state.loadCards();
@@ -83,12 +76,9 @@ describe('MaintenanceState', () => {
 
     it('clears previous error on successful reload', async () => {
       // First call fails
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'unknown', message: 'Oops', retryable: false }
-      });
+      invoke.mockRejectedValueOnce(new Error('Oops'));
       // Second call succeeds
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [makeCard('mc-1')] });
+      invoke.mockResolvedValueOnce([makeCard('mc-1')]);
       // Third call (retry's loadCards inside createMaintenanceCard) not needed here
 
       const state = new MaintenanceState();
@@ -103,14 +93,14 @@ describe('MaintenanceState', () => {
 
   describe('hasCards', () => {
     it('returns true when cards are loaded', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [makeCard('mc-1')] });
+      invoke.mockResolvedValueOnce([makeCard('mc-1')]);
       const state = new MaintenanceState();
       await state.loadCards();
       expect(state.hasCards).toBe(true);
     });
 
     it('returns false when cards array is empty', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
+      invoke.mockResolvedValueOnce([]);
       const state = new MaintenanceState();
       await state.loadCards();
       expect(state.hasCards).toBe(false);
@@ -124,9 +114,9 @@ describe('MaintenanceState', () => {
       } as unknown as import('#lib/bindings.ts').MaintenanceCardId;
       const dashboardCards = [makeCard('mc-1')];
 
-      mockSafeInvoke
-        .mockResolvedValueOnce({ ok: true, data: cardId }) // add_maintenance_card
-        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_cards
+      invoke
+        .mockResolvedValueOnce(cardId) // add_maintenance_card
+        .mockResolvedValueOnce(dashboardCards); // get_maintenance_cards
 
       const state = new MaintenanceState();
       await state.createMaintenanceCard({
@@ -136,18 +126,15 @@ describe('MaintenanceState', () => {
       expect(state.cards).toHaveLength(1);
     });
 
-    it('throws error when creation fails', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'validation', message: 'Invalid RS ID', retryable: false }
-      });
+    it('returns the error when creation fails', async () => {
+      invoke.mockRejectedValueOnce(new Error('Invalid RS ID'));
 
       const state = new MaintenanceState();
-      await expect(
-        state.createMaintenanceCard({
-          value: 'bad-id'
-        } as unknown as import('#lib/bindings.ts').OwnedRollingStockId)
-      ).rejects.toThrow('Invalid RS ID');
+      const result = await state.createMaintenanceCard({
+        value: 'bad-id'
+      } as unknown as import('#lib/bindings.ts').OwnedRollingStockId);
+      expect(result).toMatchObject({ ok: false, error: { message: 'Invalid RS ID' } });
+      expect(invoke).toHaveBeenCalledOnce();
     });
   });
 
@@ -155,9 +142,9 @@ describe('MaintenanceState', () => {
     it('adds event and refreshes dashboard', async () => {
       const dashboardCards = [makeCard('mc-1')];
 
-      mockSafeInvoke
-        .mockResolvedValueOnce({ ok: true, data: null }) // add_maintenance_event
-        .mockResolvedValueOnce({ ok: true, data: dashboardCards }); // get_maintenance_cards
+      invoke
+        .mockResolvedValueOnce(null) // add_maintenance_event
+        .mockResolvedValueOnce(dashboardCards); // get_maintenance_cards
 
       const state = new MaintenanceState();
       await state.addMaintenanceEvent({
@@ -171,43 +158,58 @@ describe('MaintenanceState', () => {
       expect(state.cards).toHaveLength(1);
     });
 
-    it('throws error when event fails', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'not_found', message: 'Card not found', retryable: false }
-      });
+    it('returns the error when the event fails', async () => {
+      invoke.mockRejectedValueOnce(new Error('Card not found'));
 
       const state = new MaintenanceState();
-      await expect(
-        state.addMaintenanceEvent({
-          maintenanceCardId: 'bad-id',
-          datePerformed: '2026-01-15',
-          maintenanceType: null,
-          notes: null,
-          nextMaintenanceDate: null
-        })
-      ).rejects.toThrow('Card not found');
+      const result = await state.addMaintenanceEvent({
+        maintenanceCardId: 'bad-id',
+        datePerformed: '2026-01-15',
+        maintenanceType: null,
+        notes: null,
+        nextMaintenanceDate: null
+      });
+      expect(result).toMatchObject({ ok: false, error: { message: 'Card not found' } });
+      expect(invoke).toHaveBeenCalledOnce();
     });
   });
 
   describe('retry', () => {
     it('calls loadCards again', async () => {
-      mockSafeInvoke.mockResolvedValue({ ok: true, data: [] });
+      invoke.mockResolvedValue([]);
       const state = new MaintenanceState();
       await state.retry();
-      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_cards');
+      expect(invoke.mock.calls.map(([command]) => command)).toEqual(['get_maintenance_cards']);
     });
   });
 
-  describe('with injected service', () => {
-    it('accepts a custom service via constructor', async () => {
-      const mockService = {
-        getCards: vi.fn().mockResolvedValue([makeCard('custom-1')])
-      };
-      const state = new MaintenanceState(mockService as unknown as MaintenanceService);
+  it('shows the newest cards when an older load answers last', async () => {
+    let answerFirst = (_cards: MaintenanceCardView[]) => {};
+    invoke
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce([makeCard('new')]);
+    const state = new MaintenanceState();
+
+    const first = state.loadCards();
+    await state.loadCards();
+    answerFirst([makeCard('old-1'), makeCard('old-2')]);
+    await first;
+
+    expect(state.cards.map(({ id }) => id)).toEqual([{ value: 'new' }]);
+  });
+
+  it('does not show the spinner for a load that a newer one replaced', async () => {
+    vi.useFakeTimers();
+    try {
+      invoke.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce([]);
+      const state = new MaintenanceState();
+      void state.loadCards();
       await state.loadCards();
-      expect(state.cards).toHaveLength(1);
-      expect(mockService.getCards).toHaveBeenCalledOnce();
-    });
+
+      await vi.advanceTimersByTimeAsync(200);
+      expect(state.isLoading).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

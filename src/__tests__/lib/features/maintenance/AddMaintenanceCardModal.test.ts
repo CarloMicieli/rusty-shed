@@ -72,9 +72,10 @@ describe('AddMaintenanceCardModal', () => {
     await user.click(submit());
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(invoke).toHaveBeenCalledWith('add_maintenance_card', { ownedRollingStockId: 'owned-1' });
+    const calls = invoke.mock.calls.map(([command, args]) => [command, args]);
+    expect(calls).toContainEqual(['add_maintenance_card', { ownedRollingStockId: 'owned-1' }]);
     // The list behind the dialog shows the new card
-    expect(invoke).toHaveBeenCalledWith('get_maintenance_cards', {});
+    expect(calls.at(-1)?.[0]).toBe('get_maintenance_cards');
     expect(toaster.success).toHaveBeenCalledOnce();
   });
 

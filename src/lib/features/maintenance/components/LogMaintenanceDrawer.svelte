@@ -1,18 +1,9 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { untrack } from 'svelte';
   import { slide } from 'svelte/transition';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import {
-    commands,
-    type MaintenanceType,
-    type MaintenanceCardView,
-    type OwnedRollingStockView,
-    type SpareProductView,
-    type CollectionView
-  } from '#lib/bindings.ts';
-  import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
-  import { normalizeError } from '#lib/shared/services/index.ts';
+  import type { MaintenanceType } from '#lib/bindings.ts';
   import { toaster } from '#lib/toaster.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
@@ -33,7 +24,7 @@
     spareProductTitle,
     sparePartsErrorMessage
   } from '#lib/features/spare-parts/utils/spare-parts.ts';
-  import { serviceableVehicles } from '../utils/maintenance-entries';
+  import { LogMaintenanceForm } from './MaintenanceFormStates.svelte';
   import { getMaintenanceTypes } from '#lib/utils/maintenance-types.ts';
 
   interface Props {
@@ -68,15 +59,8 @@
   }
 
   let isSubmitting = $state(false);
-  let isLoadingRs = $state(false);
-  let vehiclesLoaded = $state(false);
-  /** Without the cards, a vehicle that has one would look as if it had none */
-  let loadFailed = $state(false);
+  const serviceForm = new LogMaintenanceForm();
   let error = $state<string | null>(null);
-  let rollingStocks = $state<OwnedRollingStockView[]>([]);
-  let maintenanceCards = $state<MaintenanceCardView[]>([]);
-  let spareProducts = $state.raw<SpareProductView[]>([]);
-  let sparePartsFailed = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
 
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(
@@ -94,7 +78,7 @@
 
   // Searchable combobox options derived from loaded rolling stocks
   const rsOptions = $derived(
-    rollingStocks.map((rs) => ({
+    serviceForm.vehicles.map((rs) => ({
       value: rs.id,
       label: [rs.railwayCompanyName, rs.series, rs.roadNumber].filter(Boolean).join(' - ') || rs.id
     }))
@@ -102,12 +86,12 @@
 
   // The vehicle of a card can be selected although its model is gone
   const hasNoVehicles = $derived(
-    vehiclesLoaded && rollingStocks.length === 0 && !$form.selectedLocoId
+    serviceForm.isLoaded && serviceForm.vehicles.length === 0 && !$form.selectedLocoId
   );
 
   // Cross-reference selected loco against existing maintenance cards
   const existingCardForLoco = $derived(
-    maintenanceCards.find(
+    serviceForm.cards.find(
       (c) => c.ownedRollingStockId === ($form.selectedLocoId as string | null)
     ) ?? null
   );
@@ -118,7 +102,7 @@
   // Spare parts are optional: a service can be logged without tracking the stock
   const sparePart = $derived(acceptedSparePart($form.maintenanceType as string | null));
   const spareOptions = $derived(
-    spareProducts
+    serviceForm.spareProducts
       .filter((product) => product.partType === sparePart)
       .map((product) => ({
         value: product.id,
@@ -130,7 +114,7 @@
   );
 
   const spareProduct = $derived(
-    spareProducts.find(
+    serviceForm.spareProducts.find(
       (product) => product.id === ($form.spareProductId as string) && product.partType === sparePart
     ) ?? null
   );
@@ -161,8 +145,10 @@
   // Load reference data after render (async is fine here).
   $effect(() => {
     if (open) {
-      void loadVehicles();
-      void loadSpareProducts();
+      untrack(() => {
+        void serviceForm.loadVehicles(initialLocoId);
+        void serviceForm.loadSpareProducts();
+      });
     }
   });
 
@@ -170,41 +156,6 @@
   $effect(() => {
     if ($form.selectedLocoId) error = null;
   });
-
-  async function loadVehicles() {
-    isLoadingRs = true;
-    loadFailed = false;
-    vehiclesLoaded = false;
-    try {
-      const [collection, cards] = await Promise.all([
-        safeInvoke<CollectionView>('get_collection', { lang: getLocale() }),
-        // Every card, not just the due ones: a vehicle can be serviced ahead of its date
-        commands.getMaintenanceCards()
-      ]);
-      if (!collection.ok) {
-        throw new Error(JSON.stringify(collection.error));
-      }
-      rollingStocks = serviceableVehicles(collection.data.items, initialLocoId);
-      maintenanceCards = cards;
-      vehiclesLoaded = true;
-    } catch (err) {
-      console.error('[LogMaintenanceDrawer] Failed to load the vehicles and their cards:', err);
-      loadFailed = true;
-    } finally {
-      isLoadingRs = false;
-    }
-  }
-
-  async function loadSpareProducts() {
-    sparePartsFailed = false;
-    try {
-      spareProducts = await commands.getSpareProducts();
-    } catch (err) {
-      // The service can still be logged without them
-      console.error('[LogMaintenanceDrawer] Failed to load spare parts:', err);
-      sparePartsFailed = true;
-    }
-  }
 
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
@@ -228,7 +179,7 @@
       const nextMaintenanceDate =
         (($form.nextMaintenanceDate as string | null) ?? '').trim() || null;
 
-      await commands.logMaintenance({
+      const result = await serviceForm.save({
         ownedRollingStockId: $form.selectedLocoId as string,
         datePerformed: $form.datePerformed as string,
         maintenanceType: $form.maintenanceType as MaintenanceType | null,
@@ -239,6 +190,11 @@
           quantity: $form.sparePieces as number
         }
       });
+      if (!result.ok) {
+        console.error('[LogMaintenanceDrawer] Submit error:', result.error);
+        error = sparePartsErrorMessage(result.error, m.maintenance_add_event_error());
+        return;
+      }
 
       toaster.success({
         id: crypto.randomUUID(),
@@ -248,9 +204,6 @@
 
       onSuccess?.();
       onClose();
-    } catch (err) {
-      error = sparePartsErrorMessage(normalizeError(err), m.maintenance_add_event_error());
-      console.error('[LogMaintenanceDrawer] Submit error:', err);
     } finally {
       isSubmitting = false;
     }
@@ -280,8 +233,8 @@
       <p class="font-medium text-foreground">{m.maintenance_create_card_no_vehicles()}</p>
       <p class="text-muted-foreground">{m.log_maintenance_no_vehicles_hint()}</p>
     </div>
-  {:else if loadFailed}
-    <DrawerLoadError onRetry={() => void loadVehicles()} />
+  {:else if serviceForm.hasFailed}
+    <DrawerLoadError onRetry={() => void serviceForm.loadVehicles(initialLocoId)} />
   {:else}
     <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
@@ -295,7 +248,7 @@
         >
           {m.log_maintenance_select_loco_label()}
         </label>
-        {#if isLoadingRs}
+        {#if serviceForm.isLoading}
           <div class="flex h-12 items-center px-4 text-sm text-muted-foreground">
             <span
               class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"
@@ -457,7 +410,7 @@
 
           <!-- Spare parts, only for the services that use them -->
           {#if sparePart}
-            {#if sparePartsFailed}
+            {#if serviceForm.sparePartsFailed}
               <p class="text-xs text-destructive" role="alert">{m.spare_parts_error_load()}</p>
             {:else if spareOptions.length > 0}
               <FormSelect
@@ -526,7 +479,7 @@
         onCancel={requestClose}
         onSubmit={() => void handleSubmit()}
         submitting={isSubmitting}
-        disabled={loadFailed || missingPieces > 0}
+        disabled={serviceForm.hasFailed || missingPieces > 0}
       />
     {/if}
   {/snippet}

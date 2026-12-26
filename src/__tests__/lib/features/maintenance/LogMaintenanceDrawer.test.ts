@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
+  getCollection: vi.fn(),
   getMaintenanceCards: vi.fn(),
   getSpareProducts: vi.fn(),
   logMaintenance: vi.fn()
@@ -10,15 +11,7 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
-vi.mock('#lib/shared/services/TauriAdapter.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shared/services/TauriAdapter.ts')>()),
-  safeInvoke: vi.fn().mockResolvedValue({
-    ok: true,
-    data: { items: [{ rollingStocks: [{ id: 'owned-1', series: 'E.444' }] }] }
-  })
-}));
 
-import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
 import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 import { makeSpareProduct, stockError } from '../spare-parts/fixtures';
 
@@ -49,6 +42,9 @@ const logButton = () => screen.getByRole('button', { name: 'Log Event' });
 describe('LogMaintenanceDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    commands.getCollection.mockResolvedValue({
+      items: [{ rollingStocks: [{ id: 'owned-1', series: 'E.444' }] }]
+    });
     commands.getMaintenanceCards.mockResolvedValue([]);
     commands.getSpareProducts.mockResolvedValue([close]);
     commands.logMaintenance.mockResolvedValue('card-1');
@@ -56,7 +52,7 @@ describe('LogMaintenanceDrawer', () => {
 
   describe('when no model has a vehicle', () => {
     const openWithout = (initialLocoId: string | null) => {
-      vi.mocked(safeInvoke).mockResolvedValueOnce({ ok: true, data: { items: [] } });
+      commands.getCollection.mockResolvedValueOnce({ items: [] });
       render(LogMaintenanceDrawer, { props: { open: true, initialLocoId, onClose: vi.fn() } });
     };
 
@@ -81,7 +77,7 @@ describe('LogMaintenanceDrawer', () => {
 
   it('does not say that there are no vehicles when they cannot be loaded', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(safeInvoke).mockRejectedValueOnce(new Error('database is locked'));
+    commands.getCollection.mockRejectedValueOnce(new Error('database is locked'));
     render(LogMaintenanceDrawer, { props: { open: true, onClose: vi.fn() } });
     expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
     expect(screen.queryByText('Your collection has no vehicles yet')).not.toBeInTheDocument();

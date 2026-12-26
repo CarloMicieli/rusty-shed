@@ -42,7 +42,10 @@ const mockCommands = vi.hoisted(() => ({
 }));
 
 const mockCollectionState = vi.hoisted(() => ({
-  addRailwayModel: vi.fn().mockResolvedValue(true)
+  addRailwayModel: vi.fn().mockResolvedValue({
+    ok: true,
+    data: { modelAlreadyExisted: false, filledDetails: [] }
+  })
 }));
 
 const mockToaster = vi.hoisted(() => ({
@@ -312,7 +315,10 @@ describe('AddCollectionItemDrawer', () => {
   it('keeps drawer open and does not call onSuccess when submit fails', async () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
-    vi.mocked(collectionState.addRailwayModel).mockRejectedValueOnce(new Error('save failed'));
+    vi.mocked(collectionState.addRailwayModel).mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'database', message: 'save failed', retryable: true }
+    });
 
     render(AddCollectionItemDrawer, {
       props: {
@@ -327,8 +333,9 @@ describe('AddCollectionItemDrawer', () => {
 
     await waitFor(() => {
       expect(collectionState.addRailwayModel).toHaveBeenCalledOnce();
-      expect(onSuccess).not.toHaveBeenCalled();
+      expect(mockToaster.error).toHaveBeenCalledWith('save failed', { duration: 5000 });
     });
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it('quick-add manufacturer updates submit payload manufacturerId', async () => {

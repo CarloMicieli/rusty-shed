@@ -1,11 +1,6 @@
-/**
- * MaintenanceDetailState - Reactive state for a single maintenance card detail view.
- *
- * Manages loading, error, and optimistic event insertion for the detail page.
- */
-
 import { setContext, getContext } from 'svelte';
-import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import * as service from './services/MaintenanceService';
 import type {
   MaintenanceCardView,
   AddMaintenanceArgs,
@@ -14,10 +9,13 @@ import type {
 
 const STATE_KEY = Symbol('maintenance-detail-state');
 
+/** One maintenance card with its services, for its page */
 export default class MaintenanceDetailState {
-  #card = $state<MaintenanceCardView | null>(null);
+  #card = $state.raw<MaintenanceCardView | null>(null);
   #isLoading = $state(false);
   #error = $state<string | null>(null);
+  #latestLoad: Promise<void> = Promise.resolve();
+  #request = 0;
 
   get card(): MaintenanceCardView | null {
     return this.#card;
@@ -31,37 +29,34 @@ export default class MaintenanceDetailState {
     return this.#error;
   }
 
-  async loadCard(id: string): Promise<void> {
+  loadCard(id: string): Promise<void> {
+    this.#latestLoad = this.#load(id, ++this.#request);
+    return this.#latestLoad;
+  }
+
+  async #load(id: string, request: number): Promise<void> {
     this.#isLoading = true;
     this.#error = null;
+    const result = await service.getCard(id);
+    // Whoever waits for this load looks for the card next, and leaves the page when there is none
+    if (request !== this.#request) return this.#latestLoad;
 
-    try {
-      const result = await safeInvoke<MaintenanceCardView | null>('get_maintenance_card', {
-        cardId: id
-      });
-      if (!result.ok) {
-        this.#error = result.error.message;
-        return;
-      }
-      this.#card = result.data;
-    } catch (err) {
-      this.#error = err instanceof Error ? err.message : String(err);
-    } finally {
-      this.#isLoading = false;
-    }
+    this.#isLoading = false;
+    if (result.ok) this.#card = result.data;
+    else this.#error = getErrorMessage(result.error);
   }
 
-  async deleteEvent(eventId: string): Promise<void> {
-    if (!this.#card) return;
+  async deleteEvent(eventId: string): Promise<SafeResult<null>> {
+    if (!this.#card) return { ok: true, data: null };
 
-    const result = await safeInvoke<null>('delete_maintenance_event', { eventId });
-    if (!result.ok) throw new Error(result.error.message);
-
-    await this.loadCard(this.#card?.id ?? '');
+    const cardId = this.#card.id;
+    const result = await service.deleteEvent(eventId);
+    if (result.ok) await this.loadCard(cardId);
+    return result;
   }
 
-  async addEvent(args: AddMaintenanceArgs): Promise<void> {
-    if (!this.#card) return;
+  async addEvent(args: AddMaintenanceArgs): Promise<SafeResult<null>> {
+    if (!this.#card) return { ok: true, data: null };
 
     // Optimistically prepend the new event before awaiting the backend
     const optimisticId = crypto.randomUUID();
@@ -76,7 +71,7 @@ export default class MaintenanceDetailState {
       events: [optimisticEvent, ...this.#card.events]
     };
 
-    const result = await safeInvoke<null>('add_maintenance_event', { input: args });
+    const result = await service.addEvent(args);
     if (!result.ok) {
       // Rollback optimistic update
       if (this.#card) {
@@ -85,11 +80,12 @@ export default class MaintenanceDetailState {
           events: this.#card.events.filter((e) => e.id !== optimisticId)
         };
       }
-      throw new Error(result.error.message);
+      return result;
     }
 
     // Reload card to get the server-updated state (next_maintenance_date etc.)
     await this.loadCard(this.#card?.id ?? args.maintenanceCardId);
+    return result;
   }
 }
 

@@ -2,16 +2,19 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCommands = vi.hoisted(() => ({
-  getSellers: vi.fn(),
-  updateCollectionItem: vi.fn()
+  getSellers: vi.fn()
 }));
 const datePicker = vi.hoisted(() => ({
   props: null as { value: string | null; onSelect: (iso: string | null) => void } | null
 }));
 const mockCollectionState = vi.hoisted(() => ({
-  receivePreorder: vi.fn()
+  receivePreorder: vi.fn(),
+  updateItem: vi.fn()
 }));
 
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
@@ -67,8 +70,8 @@ describe('CollectionItemDetails', () => {
     vi.clearAllMocks();
     datePicker.props = null;
     mockCommands.getSellers.mockResolvedValue([]);
-    mockCommands.updateCollectionItem.mockResolvedValue(undefined);
-    mockCollectionState.receivePreorder.mockResolvedValue(true);
+    mockCollectionState.updateItem.mockResolvedValue({ ok: true, data: null });
+    mockCollectionState.receivePreorder.mockResolvedValue({ ok: true, data: null });
   });
 
   it('renders owned status and sell action', async () => {
@@ -126,6 +129,16 @@ describe('CollectionItemDetails', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'collection_item_receive_action' }));
     await waitFor(() => expect(mockCollectionState.receivePreorder).toHaveBeenCalled());
+    await waitFor(() => expect(onItemUpdated).toHaveBeenCalledOnce());
+    expect(toaster.success).toHaveBeenCalledOnce();
+
+    mockCollectionState.receivePreorder.mockResolvedValue({
+      ok: false,
+      error: { kind: 'database', message: 'locked', retryable: true }
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'collection_item_receive_action' }));
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('locked', { duration: 5000 }));
+    expect(onItemUpdated).toHaveBeenCalledOnce();
   });
 
   it('renders sold status and positive profit/loss', () => {
@@ -248,8 +261,9 @@ describe('CollectionItemDetails', () => {
   });
 
   it('changes the currency, and explains why it could not be saved', async () => {
-    mockCommands.updateCollectionItem.mockRejectedValue({
-      ExchangeRateUnavailable: { reason: 'NO_RATE', message: '', error_id: 'ERR-1' }
+    mockCollectionState.updateItem.mockResolvedValue({
+      ok: false,
+      error: { kind: 'exchange_rate', message: 'error_exchange_rate_missing', retryable: true }
     });
     renderItem({
       purchaseInfo: {
@@ -263,9 +277,9 @@ describe('CollectionItemDetails', () => {
     await fireEvent.keyDown(currency, { key: 'Enter' });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('error_exchange_rate_missing');
-    expect(mockCommands.updateCollectionItem).toHaveBeenCalledExactlyOnceWith({
-      collectionItemId: 'item-1',
-      update: { kind: 'price', data: { amount: 2500, currency: 'USD' } }
+    expect(mockCollectionState.updateItem).toHaveBeenCalledExactlyOnceWith('item-1', {
+      kind: 'price',
+      data: { amount: 2500, currency: 'USD' }
     });
     expect(currency).toBeInTheDocument();
   });
@@ -298,13 +312,13 @@ describe('CollectionItemDetails', () => {
       expect(datePicker.props?.value).toBe('2026-12-24');
 
       datePicker.props?.onSelect('2026-11-11');
-      expect(mockCommands.updateCollectionItem).not.toHaveBeenCalled();
+      expect(mockCollectionState.updateItem).not.toHaveBeenCalled();
 
       datePicker.props?.onSelect('2026-11-10');
       await waitFor(() =>
-        expect(mockCommands.updateCollectionItem).toHaveBeenCalledExactlyOnceWith({
-          collectionItemId: 'item-1',
-          update: { kind: 'purchaseDate', data: { purchase_date: '2026-11-10' } }
+        expect(mockCollectionState.updateItem).toHaveBeenCalledExactlyOnceWith('item-1', {
+          kind: 'purchaseDate',
+          data: { purchase_date: '2026-11-10' }
         })
       );
     });

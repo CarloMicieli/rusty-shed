@@ -1,7 +1,7 @@
 <script lang="ts">
   import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { commands } from '#lib/bindings.ts';
+  import { collectionState } from '../CollectionState.svelte';
   import type {
     CollectionItemView,
     CollectionItemUpdateArgs,
@@ -86,10 +86,9 @@
   }
 
   async function saveUpdate(update: CollectionItemUpdateArgs): Promise<void> {
-    await commands.updateCollectionItem({
-      collectionItemId: item.id,
-      update
-    });
+    const result = await collectionState.updateItem(item.id, update);
+    // Throwing keeps the editor open, with its message
+    if (!result.ok) throw new Error(result.error.message);
     await onItemUpdated?.();
   }
 

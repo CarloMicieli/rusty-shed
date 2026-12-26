@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { getLocale } from '#lib/paraglide/runtime.js';
-  import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
-  import type { OwnedRollingStockView, CollectionView } from '#lib/bindings.ts';
+  import { onMount } from 'svelte';
+  import type { OwnedRollingStockView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { serviceableVehicles } from '../utils/maintenance-entries';
+  import { ServiceableVehicles } from './MaintenanceFormStates.svelte';
 
   type Props = {
     selectedId: string | null;
@@ -13,33 +12,12 @@
   };
   let { selectedId = $bindable(), isEmpty = $bindable(false), onSelect }: Props = $props();
 
-  let rollingStocks = $state<OwnedRollingStockView[]>([]);
-  let isLoading = $state(false);
-  let error = $state<string | null>(null);
+  const choice = new ServiceableVehicles();
 
-  // Load rolling stocks on mount
-  $effect(() => {
-    loadRollingStocks();
+  onMount(async () => {
+    await choice.load();
+    isEmpty = !choice.error && choice.vehicles.length === 0;
   });
-
-  async function loadRollingStocks() {
-    isLoading = true;
-    error = null;
-
-    try {
-      const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-      rollingStocks = serviceableVehicles(result.data.items);
-      isEmpty = rollingStocks.length === 0;
-    } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load rolling stocks';
-      console.error('[RollingStockSelector] Load error:', err);
-    } finally {
-      isLoading = false;
-    }
-  }
 
   function handleChange(event: Event) {
     const target = event.target as HTMLSelectElement;
@@ -68,14 +46,14 @@
     >
       {m.maintenance_create_card_select_rolling_stock()}
     </label>
-    {#if isLoading}
+    {#if choice.isLoading}
       <div class="flex h-10 items-center px-3 text-sm text-muted-foreground">
         <span class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"
         ></span>
         {m.app_loading()}
       </div>
-    {:else if error}
-      <p class="text-xs font-medium text-destructive">{error}</p>
+    {:else if choice.error}
+      <p class="text-xs font-medium text-destructive">{choice.error}</p>
     {:else}
       <select
         id="rolling-stock-select"
@@ -84,7 +62,7 @@
         onchange={handleChange}
       >
         <option value="" disabled>{m.maintenance_create_card_placeholder()}</option>
-        {#each rollingStocks as rs (rs.id)}
+        {#each choice.vehicles as rs (rs.id)}
           <option value={rs.id} class="bg-card text-foreground">
             {formatRollingStock(rs)}
           </option>
