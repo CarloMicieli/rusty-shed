@@ -17,6 +17,7 @@
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '$lib/components/drawer';
+  import { Button } from '$lib/components';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import {
@@ -92,6 +93,10 @@
   });
   let originalForm = $state<FormState>({ ...emptyForm });
   let isLoading = $state(false);
+  let loadFailed = $state(false);
+  /** The vehicle whose values are in the form: only that one can be saved */
+  let loadedVehicleId = $state<string | null>(null);
+  let latestLoad = 0;
   let isSaving = $state(false);
   let inlineError = $state<string | null>(null);
   let expandTechnical = $state(false);
@@ -203,6 +208,14 @@
   });
 
   async function loadData() {
+    // The drawer stays mounted between two vehicles, which these may change to during the load
+    const vehicleId = rollingStockId;
+    const load = ++latestLoad;
+
+    reset({ data: { ...emptyForm } });
+    originalForm = { ...emptyForm };
+    loadedVehicleId = null;
+    loadFailed = false;
     isLoading = true;
     inlineError = null;
     expandTechnical = false;
@@ -212,27 +225,27 @@
         commands.getCouplerTypes(null),
         prototypeLibrary.load()
       ]);
+      if (load !== latestLoad) return;
 
-      if (!modelResult) {
-        toaster.error(m.specs_drawer_save_error());
+      const rs = modelResult?.rollingStock.find(({ id }) => id === vehicleId);
+      if (!rs) {
+        toaster.error(m.specs_drawer_error_load());
         onClose();
         return;
       }
 
       allCouplers = couplersResult;
-
-      const rs = modelResult.rollingStock.find(({ id }) => id === rollingStockId);
-      if (!rs) {
-        toaster.error(m.specs_drawer_save_error());
-        onClose();
-        return;
-      }
       const data = toFormState(rs);
       reset({ data: { ...data } });
       originalForm = { ...data };
+      loadedVehicleId = vehicleId;
       if (prototypeLibrary.error) inlineError = m.prototypes_error_load();
+    } catch (error) {
+      if (load !== latestLoad) return;
+      console.error('[RollingStockSpecsDrawer] loadData error:', error);
+      loadFailed = true;
     } finally {
-      isLoading = false;
+      if (load === latestLoad) isLoading = false;
     }
   }
 
@@ -245,6 +258,7 @@
 
   // ── Save ────────────────────────────────────────────────────────────────────
   async function handleSave() {
+    if (loadedVehicleId !== rollingStockId) return;
     isSaving = true;
     inlineError = null;
     try {
@@ -347,6 +361,13 @@
         class="h-6 w-6 animate-spin rounded-full border-2 border-amber-400 border-t-transparent"
       ></div>
     </div>
+  {:else if loadFailed}
+    <div class="space-y-4 p-4 text-center" role="alert">
+      <p class="text-destructive">{m.specs_drawer_error_load()}</p>
+      <Button variant="outline" onclick={() => void loadData()}>
+        {m.maintenance_error_retry()}
+      </Button>
+    </div>
   {:else}
     <div class="space-y-3">
       <RollingStockPrototypeSection
@@ -399,7 +420,7 @@
       onSubmit={handleSave}
       submitting={isSaving}
       {isLoading}
-      disabled={!$form.prototypeId}
+      disabled={!$form.prototypeId || loadedVehicleId !== rollingStockId}
     />
   {/snippet}
 </DrawerShell>

@@ -1056,6 +1056,7 @@
   "specs_drawer_unsaved_message": "Vous avez des modifications non enregistrées. Les abandonner ?",
   "specs_drawer_unsaved_confirm": "Abandonner",
   "specs_drawer_save_success": "Caractéristiques enregistrées",
+  "specs_drawer_error_load": "Impossible de charger les caractéristiques",
   "specs_drawer_save_error": "Impossible d'enregistrer les caractéristiques. Veuillez réessayer.",
   "details_placeholder": "Ajoutez des notes sur ce modèle...",
   "details_save_failed": "Impossible d'enregistrer les détails. Veuillez réessayer.",

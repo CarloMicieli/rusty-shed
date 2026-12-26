@@ -1036,6 +1036,7 @@
   "specs_drawer_unsaved_message": "Hai modifiche non salvate. Scartarle?",
   "specs_drawer_unsaved_confirm": "Scarta",
   "specs_drawer_save_success": "Specifiche salvate",
+  "specs_drawer_error_load": "Impossibile caricare le specifiche",
   "specs_drawer_save_error": "Salvataggio delle specifiche fallito. Riprova.",
   "translation_section_english": "Inglese",
   "translation_section_italian": "Italiano",
