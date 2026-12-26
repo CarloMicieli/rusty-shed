@@ -1,4 +1,4 @@
-// What other features may use of the depot
-export { getDepot } from './services/DepotService';
-export { matchesQuery, toDepotVehicle } from './utils/depot-vehicles';
+// What other features and the shell may use of the depot
+export { createDepotState, setDepotContext } from './DepotState.svelte';
+export { matchesQuery } from './utils/depot-vehicles';
 export type { DepotGroupId, DepotVehicle } from './utils/depot-vehicles';

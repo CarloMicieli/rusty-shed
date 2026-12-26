@@ -9,6 +9,7 @@
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
   import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
 
   const depot = getDepotContext();
 
@@ -42,8 +43,8 @@
         role="alert"
       >
         <p class="font-semibold text-destructive">{m.depot_error_load()}</p>
-        <p class="text-sm text-muted-foreground">{depot.error}</p>
-        <Button variant="outline" onclick={() => void depot.load()}>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(depot.error)}</p>
+        <Button variant="outline" disabled={depot.isLoading} onclick={() => void depot.load()}>
           {m.maintenance_error_retry()}
         </Button>
       </div>
@@ -67,8 +68,7 @@
         class="h-11 w-full md:h-9 md:max-w-xl"
         aria-label={m.depot_search_placeholder()}
         placeholder={m.depot_search_placeholder()}
-        value={depot.query}
-        oninput={(event) => depot.setQuery(event.currentTarget.value)}
+        bind:value={depot.query}
       />
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

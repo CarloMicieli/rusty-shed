@@ -5,14 +5,9 @@
   import { Button, Input, Skeleton } from '#lib/components/index.ts';
   import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import {
-    getDepot,
-    matchesQuery,
-    toDepotVehicle,
-    type DepotVehicle
-  } from '#lib/features/depot/index.ts';
+  import { createDepotState, matchesQuery, type DepotVehicle } from '#lib/features/depot/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { assignableVehicles } from '../utils/formation-vehicles';
 
   interface Props {
@@ -26,12 +21,13 @@
 
   const { element, elements, onAssign, onClose }: Props = $props();
 
-  let vehicles = $state.raw<DepotVehicle[] | null>(null);
-  let error = $state<string | null>(null);
+  // Its own, so that the search of the depot page stays as it is
+  const depot = createDepotState();
+
   let query = $state('');
   let isSaving = $state(false);
 
-  const candidates = $derived(assignableVehicles(element.prototype, vehicles ?? [], elements));
+  const candidates = $derived(assignableVehicles(element.prototype, depot.vehicles, elements));
   const hasCandidates = $derived(candidates.sameSeries.length + candidates.others.length > 0);
   const sections = $derived(
     [
@@ -48,15 +44,8 @@
     ].filter((section) => section.vehicles.length > 0)
   );
 
-  async function load() {
-    error = null;
-    const result = await getDepot();
-    if (result.ok) vehicles = result.data.rollingStocks.map(toDepotVehicle);
-    else error = getErrorMessage(result.error);
-  }
-
   onMount(() => {
-    void load();
+    void depot.load();
   });
 
   async function assign(vehicle: DepotVehicle) {
@@ -81,12 +70,14 @@
     />
   {/snippet}
 
-  {#if error}
+  {#if depot.error}
     <div class="space-y-4 p-4 text-center" role="alert">
-      <p class="text-destructive">{error}</p>
-      <Button variant="outline" onclick={() => void load()}>{m.maintenance_error_retry()}</Button>
+      <p class="text-destructive">{getErrorMessage(depot.error)}</p>
+      <Button variant="outline" disabled={depot.isLoading} onclick={() => void depot.load()}>
+        {m.maintenance_error_retry()}
+      </Button>
     </div>
-  {:else if vehicles === null}
+  {:else if !depot.hasLoaded}
     <div class="space-y-2" role="status" aria-label={m.app_loading()}>
       {#each { length: 5 }, i (i)}
         <Skeleton class="h-14 w-full" />
