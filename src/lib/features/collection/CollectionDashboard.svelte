@@ -5,8 +5,9 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getContext, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { collectionState, availableScales } from './CollectionState.svelte';
@@ -35,9 +36,7 @@
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
 
-  const openLogMaintenanceDrawer = getContext<((ownedRollingStockId?: string) => void) | undefined>(
-    'openLogMaintenanceDrawer'
-  );
+  const drawers = getGlobalDrawers();
 
   // Matches the breakpoint where the navigation sidebar appears
   const isWide = new MediaQuery('min-width: 1024px');
@@ -403,7 +402,7 @@
             <CollectionItemPanel
               item={selectedItem}
               onOpen={openItem}
-              onLogMaintenance={openLogMaintenanceDrawer}
+              onLogMaintenance={drawers.logMaintenance}
               onDelete={({ id }) => void collectionService.deleteItem(id)}
             />
           </div>

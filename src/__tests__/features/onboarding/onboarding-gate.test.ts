@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+const mockInvoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(vi.fn())
 }));
@@ -25,12 +26,6 @@ vi.mock('#lib/tauri-logger.ts', () => ({
     error: vi.fn(),
     trace: vi.fn()
   }
-}));
-
-const mockSafeInvoke = vi.hoisted(() => vi.fn());
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke: mockSafeInvoke,
-  getErrorMessage: vi.fn((e: unknown) => String(e))
 }));
 
 vi.mock('#lib/state/settings.svelte.ts', () => ({
@@ -137,11 +132,11 @@ describe('onboarding gate integration', () => {
     cleanup();
     vi.clearAllMocks();
 
-    mockSafeInvoke.mockImplementation(async (command: string) => {
-      if (command === 'show_main_window') return { ok: true, data: undefined };
-      if (command === 'get_app_version') return { ok: true, data: '1.0.0' };
-      if (command === 'init_database') return { ok: true, data: undefined };
-      return { ok: true, data: undefined };
+    mockInvoke.mockImplementation(async (command: string) => {
+      if (command === 'show_main_window') return null;
+      if (command === 'get_app_version') return '1.0.0';
+      if (command === 'init_database') return null;
+      return null;
     });
   });
 

@@ -1,5 +1,7 @@
 import { goto, type BeforeNavigate } from '$app/navigation';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { mayLackTauriBridge, waitForTauriBridge } from '#lib/tauri-bridge.ts';
+import { log } from '#lib/tauri-logger.ts';
 
 /** Something that leaving the page would lose, such as a form being filled in */
 export interface NavigationGuard {
@@ -54,4 +56,26 @@ export function holdWindowClose(): Promise<() => void> {
   return appWindow.onCloseRequested((event) => {
     if (askAboutChanges(() => void appWindow.close())) event.preventDefault();
   });
+}
+
+/** Holds the window from now on, also when Tauri isn't ready yet. Returns the function that stops. */
+export function guardWindowClose(): () => void {
+  let stopped = false;
+  let stop: (() => void) | undefined;
+
+  void (async () => {
+    try {
+      if (mayLackTauriBridge()) await waitForTauriBridge();
+      stop = await holdWindowClose();
+      if (stopped) stop();
+    } catch (error) {
+      // Without it, the window closes as usual
+      log.warn(`Unsaved changes are not checked when the window closes: ${String(error)}`);
+    }
+  })();
+
+  return () => {
+    stopped = true;
+    stop?.();
+  };
 }

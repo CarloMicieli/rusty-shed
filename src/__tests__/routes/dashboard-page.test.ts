@@ -57,6 +57,7 @@ vi.mock('#lib/components/PageHeader.svelte', () => ({
 }));
 // ── Test target ───────────────────────────────────────────────
 
+import { GlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
 import DashboardPageHarness from './DashboardPageHarness.svelte';
 
 describe('routes/dashboard/+page.svelte', () => {
@@ -137,31 +138,31 @@ describe('routes/dashboard/+page.svelte', () => {
   });
 
   it('opens the purchase drawer from command center action', async () => {
-    const openPurchaseDrawer = vi.fn();
+    const drawers = new GlobalDrawers();
 
-    render(DashboardPageHarness, { openPurchaseDrawer });
+    render(DashboardPageHarness, { drawers });
 
     const buttons = screen.getAllByRole('button', { name: 'purchase_add' });
     await fireEvent.click(buttons[0]);
 
-    expect(openPurchaseDrawer).toHaveBeenCalledTimes(1);
+    expect(drawers.isPurchaseOpen).toBe(true);
   });
 
   it('opens wishlist drawer and preloads wishlists when empty', async () => {
-    const openWishlistDrawer = vi.fn();
+    const drawers = new GlobalDrawers();
     mockWishlistState.wishlists = [];
 
-    render(DashboardPageHarness, { openWishlistDrawer });
+    render(DashboardPageHarness, { drawers });
 
     const buttons = screen.getAllByRole('button', { name: 'actions_add_wishlist_item' });
     await fireEvent.click(buttons[0]);
 
     expect(mockWishlistState.fetchWishlists).toHaveBeenCalledTimes(1);
-    expect(openWishlistDrawer).toHaveBeenCalledTimes(1);
+    expect(drawers.isWishlistItemOpen).toBe(true);
   });
 
   it('checks for due services and logs one for the vehicle that needs it', async () => {
-    const openLogMaintenanceDrawer = vi.fn();
+    const drawers = new GlobalDrawers();
     mockDashboardState.dueMaintenance = [
       {
         id: 'card-1',
@@ -172,11 +173,12 @@ describe('routes/dashboard/+page.svelte', () => {
         displayInfo: { seriesCode: 'E.444', roadNumber: 'E.444.005' }
       }
     ];
-    render(DashboardPageHarness, { openLogMaintenanceDrawer });
+    render(DashboardPageHarness, { drawers });
 
     expect(mockDashboardState.loadDueMaintenance).toHaveBeenCalledOnce();
     await fireEvent.click(screen.getByRole('button', { name: /log_service: E\.444 E\.444\.005/ }));
-    expect(openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
+    expect(drawers.isMaintenanceOpen).toBe(true);
+    expect(drawers.vehicleId).toBe('owned-1');
   });
 
   it('does not claim all is well when the due services could not be read', () => {

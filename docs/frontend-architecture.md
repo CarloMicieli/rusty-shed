@@ -337,11 +337,12 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 
 ### 9.3 Application shell
 
-`src/routes/+layout.svelte` owns the shell and the startup:
+`src/routes/+layout.svelte` owns the shell and the startup. The steps are in `AppStartup`, in
+`src/lib/state/`, for both a new installation and an existing one:
 
 - It shows pages only once the database is ready, so a page can load as soon as it mounts.
 - It creates the feature states that survive navigation, and sets their contexts.
-- It has the drawers that open from more than one page. Pages open them through context.
+- It has the drawers that open from more than one page. Pages open them with `getGlobalDrawers()`.
 - Navigation is the sidebar from `lg` up, and the bottom navigation below. A new page needs an
   entry in both, or a page that leads to it.
 - Messages are not reactive, so a new language draws the whole app again. State in a component is

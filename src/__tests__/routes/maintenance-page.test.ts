@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => context.drawers
+}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
@@ -17,7 +20,7 @@ vi.mock('#lib/toaster.ts', () => ({
 }));
 
 const context = vi.hoisted(() => ({
-  openLogMaintenanceDrawer: vi.fn(),
+  drawers: { logMaintenance: vi.fn() },
   collection: { rawItems: [] as unknown[] }
 }));
 
@@ -55,10 +58,7 @@ vi.mock('#lib/features/maintenance/MaintenanceState.svelte.ts', () => ({
 
 import MaintenancePage from '../../routes/maintenance/+page.svelte';
 
-const renderPage = () =>
-  render(MaintenancePage, {
-    context: new Map([['openLogMaintenanceDrawer', context.openLogMaintenanceDrawer]])
-  });
+const renderPage = () => render(MaintenancePage);
 
 const card = (id: string, nextMaintenanceDate: string | null) => ({
   id,
@@ -133,7 +133,7 @@ describe('routes/maintenance/+page.svelte', () => {
     showCards(card('1', '2020-01-01'));
     renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^collection_panel_log_service: / }));
-    expect(context.openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
+    expect(context.drawers.logMaintenance).toHaveBeenCalledWith('owned-1');
   });
 
   it('calls loadCards on mount', async () => {

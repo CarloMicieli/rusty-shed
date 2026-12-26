@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { getContext, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import ClipboardPlus from '@lucide/svelte/icons/clipboard-plus';
   import Wrench from '@lucide/svelte/icons/wrench';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
@@ -19,9 +20,7 @@
   setMaintenanceState(maintenanceState);
 
   const dashboard = getDashboardContext();
-  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
-    'openLogMaintenanceDrawer'
-  );
+  const drawers = getGlobalDrawers();
 
   const groups = $derived(groupMaintenance(maintenanceState.cards, collectionState.rawItems));
   const hasEntries = $derived(Object.values(groups).some((entries) => entries.length > 0));
@@ -59,7 +58,7 @@
               variant="rusty"
               class="h-11 md:h-9"
               aria-label={m.collection_panel_log_service()}
-              onclick={() => openLogMaintenanceDrawer()}
+              onclick={() => drawers.logMaintenance()}
             >
               <Wrench size={18} aria-hidden="true" />
               <!-- The full label leaves no room for the menu on phones in some languages -->
@@ -101,7 +100,7 @@
         </Button>
       </div>
     {:else if hasEntries}
-      <MaintenanceCardList {groups} onLogService={openLogMaintenanceDrawer} />
+      <MaintenanceCardList {groups} onLogService={drawers.logMaintenance} />
     {:else}
       <EmptyMaintenanceState onCreate={() => (showAddCardModal = true)} />
     {/if}

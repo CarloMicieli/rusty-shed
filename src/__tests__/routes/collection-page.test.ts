@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 
 // ── Mocks ────────────────────────────────────────────────────
 
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => ({ logMaintenance: vi.fn() })
+}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {

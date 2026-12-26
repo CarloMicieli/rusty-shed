@@ -10,10 +10,13 @@ const mockState = vi.hoisted(() => ({
 }));
 
 const context = vi.hoisted(() => ({
-  openLogMaintenanceDrawer: vi.fn(),
+  drawers: { logMaintenance: vi.fn() },
   collection: { rawItems: [] as unknown[] }
 }));
 
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => context.drawers
+}));
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
@@ -48,10 +51,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import MaintenanceDetailPage from '../../routes/maintenance/[id]/+page.svelte';
 
-const renderPage = () =>
-  render(MaintenanceDetailPage, {
-    context: new Map([['openLogMaintenanceDrawer', context.openLogMaintenanceDrawer]])
-  });
+const renderPage = () => render(MaintenanceDetailPage);
 
 describe('routes/maintenance/[id]/+page.svelte', () => {
   beforeEach(() => {
@@ -133,6 +133,6 @@ describe('routes/maintenance/[id]/+page.svelte', () => {
 
     expect(screen.getByText('<2027-01-15>')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'collection_panel_log_service' }));
-    expect(context.openLogMaintenanceDrawer).toHaveBeenCalledWith('owned-1');
+    expect(context.drawers.logMaintenance).toHaveBeenCalledWith('owned-1');
   });
 });

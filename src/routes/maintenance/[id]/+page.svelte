@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { getContext, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import Wrench from '@lucide/svelte/icons/wrench';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, Skeleton } from '#lib/components/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
@@ -26,9 +27,7 @@
   setMaintenanceDetailState(maintenanceDetailState);
 
   const dashboard = getDashboardContext();
-  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
-    'openLogMaintenanceDrawer'
-  );
+  const drawers = getGlobalDrawers();
   const cardId = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const card = $derived(maintenanceDetailState.card);
   const entry = $derived(
@@ -136,7 +135,7 @@
         </dl>
         <Button
           class="h-11 max-sm:w-full md:h-9"
-          onclick={() => openLogMaintenanceDrawer(card.ownedRollingStockId)}
+          onclick={() => drawers.logMaintenance(card.ownedRollingStockId)}
         >
           <Wrench aria-hidden="true" />
           {m.collection_panel_log_service()}

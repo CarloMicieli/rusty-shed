@@ -45,6 +45,9 @@ const collectionState = vi.hoisted(() => ({
   deleteItem: vi.fn().mockResolvedValue(undefined)
 }));
 
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => ({ logMaintenance: vi.fn() })
+}));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/bindings.ts', () => ({ commands: { getImage: vi.fn().mockResolvedValue(null) } }));
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
