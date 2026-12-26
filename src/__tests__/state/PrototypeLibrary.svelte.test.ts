@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { collectionState } from '#lib/features/collecting/index.ts';
 import { PrototypeLibrary } from '#lib/features/prototypes/PrototypeLibrary.svelte.ts';
 import { e646, e656 } from '../lib/features/prototypes/fixtures';
 
@@ -31,24 +30,27 @@ describe('PrototypeLibrary', () => {
     expect(library.prototypes).toEqual([e656]);
   });
 
-  it('loads again and marks the collection as out of date once a change is saved', async () => {
-    const invalidate = vi.spyOn(collectionState, 'invalidate');
+  it('loads again and tells about it once a change is saved', async () => {
+    const onChanged = vi.fn();
     invoke.mockResolvedValueOnce(null);
 
-    expect(await new PrototypeLibrary().deleteLivery('livery-1')).toEqual({ ok: true, data: null });
+    expect(await new PrototypeLibrary(onChanged).deleteLivery('livery-1')).toEqual({
+      ok: true,
+      data: null
+    });
     expect(commandNames()).toEqual(['delete_livery', 'get_prototypes', 'get_liveries']);
-    expect(invalidate).toHaveBeenCalledOnce();
+    expect(onChanged).toHaveBeenCalledOnce();
   });
 
   it('returns why a change was refused, and loads nothing', async () => {
-    const invalidate = vi.spyOn(collectionState, 'invalidate');
+    const onChanged = vi.fn();
     invoke.mockRejectedValueOnce({ Conflict: { message: 'taken', error_id: 'e1' } });
 
-    expect(await new PrototypeLibrary().createLivery('fs', { en: 'Red' })).toMatchObject({
+    expect(await new PrototypeLibrary(onChanged).createLivery('fs', { en: 'Red' })).toMatchObject({
       ok: false,
       error: { kind: 'conflict' }
     });
     expect(commandNames()).toEqual(['create_livery']);
-    expect(invalidate).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });

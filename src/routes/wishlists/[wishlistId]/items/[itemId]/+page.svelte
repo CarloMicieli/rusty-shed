@@ -4,7 +4,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import * as m from '#lib/paraglide/messages.js';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { collectionState, toRailwayModel } from '#lib/features/collecting/index.ts';
+  import { getCollectionContext, toRailwayModel } from '#lib/features/collecting/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
   import WishlistItemSidebar from '#lib/features/wishlists/components/WishlistItemSidebar.svelte';
@@ -15,6 +15,8 @@
   import { toaster } from '#lib/toaster.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import type { Currency, Seller } from '#lib/bindings.ts';
+
+  const collectionState = getCollectionContext();
 
   const wishlistId = page.params.wishlistId as string;
   const itemId = page.params.itemId as string;

@@ -75,10 +75,8 @@ vi.mock('$app/navigation', () => ({ goto: mockGoto }));
 // Provide a stable mock context so CollectionDashboard renders without the
 // full context hierarchy from the layout.
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: mockCollectionState,
-  getCollectionContext: vi.fn(() => mockCollectionState),
+  getCollectionContext: () => mockCollectionState,
   setCollectionContext: vi.fn(),
-  createCollectionState: vi.fn(() => ({})),
   availableScales: []
 }));
 

@@ -17,7 +17,7 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: mockCollectionState
+  getCollectionContext: () => mockCollectionState
 }));
 vi.mock('#lib/state/regional.svelte.ts', async (importOriginal) => {
   const { regionalManager } =

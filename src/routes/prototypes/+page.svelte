@@ -8,7 +8,7 @@
   import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
-  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import LibraryTable from '#lib/features/prototypes/components/LibraryTable.svelte';
   import LiveryFormDrawer from '#lib/features/prototypes/components/LiveryFormDrawer.svelte';
   import PrototypeFormDrawer from '#lib/features/prototypes/components/PrototypeFormDrawer.svelte';
@@ -21,6 +21,8 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   type Tab = 'prototypes' | 'liveries';
   /** What is being edited; the item is null for a new one */

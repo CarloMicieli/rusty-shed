@@ -5,10 +5,12 @@
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import type { SellerView } from '#lib/bindings.ts';
-  import { collectionState } from '../CollectionState.svelte';
+  import { getCollectionContext } from '../CollectionState.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
+
+  const collectionState = getCollectionContext();
 
   interface Props {
     open: boolean;

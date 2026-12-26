@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 
 const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn() }));
 
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
 import SellCollectionItemDialog from '#lib/features/collecting/components/SellCollectionItemDialog.svelte';

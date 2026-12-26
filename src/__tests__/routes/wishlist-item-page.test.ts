@@ -3,6 +3,9 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {

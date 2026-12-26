@@ -1,5 +1,5 @@
+import { createContext } from 'svelte';
 import type { LiveryView, LocalizedText, PrototypeArgs, PrototypeView } from '#lib/bindings.ts';
-import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import * as service from './services/PrototypesService';
 
@@ -8,13 +8,30 @@ import * as service from './services/PrototypesService';
  * management page share.
  */
 export class PrototypeLibrary {
-  /** Null until they are loaded for the first time */
-  prototypes = $state.raw<PrototypeView[] | null>(null);
-  liveries = $state.raw<LiveryView[] | null>(null);
-  error = $state<string | null>(null);
-
+  #prototypes = $state.raw<PrototypeView[] | null>(null);
+  #liveries = $state.raw<LiveryView[] | null>(null);
+  #error = $state<string | null>(null);
+  readonly #onChanged: () => void;
   #latestLoad: Promise<void> = Promise.resolve();
   #request = 0;
+
+  /** `onChanged` is called after a change is saved: other features show these names too */
+  constructor(onChanged: () => void = () => {}) {
+    this.#onChanged = onChanged;
+  }
+
+  /** Null until they are loaded for the first time */
+  get prototypes(): PrototypeView[] | null {
+    return this.#prototypes;
+  }
+
+  get liveries(): LiveryView[] | null {
+    return this.#liveries;
+  }
+
+  get error(): string | null {
+    return this.#error;
+  }
 
   /** Failures are kept in `error`, not thrown */
   load(): Promise<void> {
@@ -28,20 +45,20 @@ export class PrototypeLibrary {
     if (request !== this.#request) return this.#latestLoad;
     if (!result.ok) {
       console.error('[Prototypes] Failed to load:', result.error);
-      this.error = getErrorMessage(result.error);
+      this.#error = getErrorMessage(result.error);
       return;
     }
-    this.prototypes = result.data.prototypes;
-    this.liveries = result.data.liveries;
-    this.error = null;
+    this.#prototypes = result.data.prototypes;
+    this.#liveries = result.data.liveries;
+    this.#error = null;
   }
 
   findPrototype(id: string | null | undefined): PrototypeView | null {
-    return this.prototypes?.find((prototype) => prototype.id === id) ?? null;
+    return this.#prototypes?.find((prototype) => prototype.id === id) ?? null;
   }
 
   findLivery(id: string | null | undefined): LiveryView | null {
-    return this.liveries?.find((livery) => livery.id === id) ?? null;
+    return this.#liveries?.find((livery) => livery.id === id) ?? null;
   }
 
   // The changes below load everything again once they are saved
@@ -70,12 +87,11 @@ export class PrototypeLibrary {
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
     const result = await change;
     if (result.ok) {
-      // The collection shows the names of prototypes and liveries
-      collectionState.invalidate();
+      this.#onChanged();
       await this.load();
     }
     return result;
   }
 }
 
-export const prototypeLibrary = new PrototypeLibrary();
+export const [getPrototypeLibrary, setPrototypeLibrary] = createContext<PrototypeLibrary>();

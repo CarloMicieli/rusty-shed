@@ -5,6 +5,9 @@ import { createRawSnippet } from 'svelte';
 // ── Mocks ────────────────────────────────────────────────────
 
 const mockInvoke = vi.hoisted(() => vi.fn());
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(vi.fn())
@@ -85,17 +88,16 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
 
 // ── Feature contexts ──
 
+const collectionState = vi.hoisted(() => ({
+  error: null as object | null,
+  fetchCollection: vi.fn().mockResolvedValue(undefined),
+  forceRefresh: vi.fn().mockResolvedValue(undefined),
+  invalidate: vi.fn()
+}));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: {
-    get error() {
-      return null;
-    },
-    fetchCollection: vi.fn().mockResolvedValue(undefined),
-    forceRefresh: vi.fn().mockResolvedValue(undefined)
-  },
-  createCollectionState: vi.fn(() => ({})),
+  createCollectionState: () => collectionState,
   setCollectionContext: vi.fn(),
-  getCollectionContext: vi.fn(() => ({})),
+  getCollectionContext: () => collectionState,
   availableScales: []
 }));
 
@@ -169,7 +171,7 @@ vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
 
 // ── Test target ───────────────────────────────────────────────
 
-import { collectionState } from '#lib/features/collecting/index.ts';
+import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import { toaster } from '#lib/toaster.ts';
 import Layout from '../../routes/+layout.svelte';
 
@@ -280,13 +282,23 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('tells why the collection could not be loaded', async () => {
-    const error = { kind: 'database', message: 'locked', retryable: true } as const;
-    const failed = vi.spyOn(collectionState, 'error', 'get').mockReturnValue(error);
+    collectionState.error = { kind: 'database', message: 'locked', retryable: true };
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
     await screen.findByTestId('layout-slot');
     expect(toaster.error).toHaveBeenCalledExactlyOnceWith('locked', { duration: 5000 });
-    failed.mockRestore();
+    collectionState.error = null;
+  });
+
+  it('marks the collection as out of date when a prototype or a livery changes', async () => {
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await screen.findByTestId('layout-slot');
+    expect(collectionState.invalidate).not.toHaveBeenCalled();
+
+    // The library that the layout gives to the pages
+    await getPrototypeLibrary().deleteLivery('livery-1');
+    expect(collectionState.invalidate).toHaveBeenCalledOnce();
   });
 
   it('leaves nothing of the loading screen above the application shell', async () => {

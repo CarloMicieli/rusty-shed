@@ -12,11 +12,14 @@ const commands = vi.hoisted(() => ({
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const invoke = vi.hoisted(() => vi.fn());
 
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
+import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import FinancePage from '../../routes/finance/+page.svelte';
 import { makeBootstrap, makeConfig, makeExtra, makeRecord } from '../lib/features/budget/fixtures';
@@ -173,7 +176,7 @@ describe('routes/finance/+page.svelte', () => {
     await renderPage();
     commands.getCollection.mockResolvedValue({ items: [], summary: null });
     const before = commands.getBudgetBootstrap.mock.calls.length;
-    await collectionState.forceRefresh();
+    await getCollectionContext().forceRefresh();
     await waitFor(() =>
       expect(commands.getBudgetBootstrap.mock.calls.length).toBeGreaterThan(before)
     );

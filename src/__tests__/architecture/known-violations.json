@@ -61,7 +61,6 @@
     "src/lib/features/maintenance/components/LogMaintenanceDrawer.svelte -> src/lib/features/spare-parts/utils/spare-parts.ts",
     "src/lib/features/onboarding/steps/ImportStep.svelte -> src/lib/features/backup/import/import.controller.svelte.ts",
     "src/lib/features/onboarding/steps/ImportStep.svelte -> src/lib/features/backup/import/index.ts",
-    "src/lib/features/prototypes/PrototypeLibrary.svelte.ts -> src/lib/features/collecting/CollectionState.svelte.ts",
     "src/lib/features/purchases/PurchaseDrawer.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/dcc-management/utils/digital-vehicles.ts",
     "src/lib/features/purchases/PurchaseOptions.svelte.ts -> src/lib/features/publications/utils/publications.ts",
@@ -78,7 +77,7 @@
     "src/routes/+layout.svelte -> src/lib/features/wishlists/AddWishlistItemDrawer.svelte",
     "src/routes/+layout.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts"
   ],
-  "noFeatureCycles": ["collecting -> prototypes", "prototypes -> collecting"],
+  "noFeatureCycles": [],
   "componentsWithoutServices": [
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/entityLibrary.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/sellerAdapter.ts",

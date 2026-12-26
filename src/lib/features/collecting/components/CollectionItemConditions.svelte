@@ -1,7 +1,7 @@
 <script lang="ts">
   import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { collectionState } from '../CollectionState.svelte';
+  import { getCollectionContext } from '../CollectionState.svelte';
   import type {
     CollectionItemView,
     CollectionItemUpdateArgs,
@@ -9,6 +9,8 @@
     BoxCondition,
     PurchaseCondition
   } from '#lib/bindings.ts';
+
+  const collectionState = getCollectionContext();
 
   interface Props {
     item: CollectionItemView;

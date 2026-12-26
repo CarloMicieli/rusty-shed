@@ -10,12 +10,12 @@
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
-  import { collectionState, availableScales } from './CollectionState.svelte';
+  import { getCollectionContext, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
   import { Button, Badge, Input } from '#lib/components/index.ts';
   import PageHeader from '#lib/components/PageHeader.svelte';
 
-  const collectionService = collectionState;
+  const collectionService = getCollectionContext();
 
   import type { Category, CollectionItemView } from '#lib/bindings.ts';
   import { categoryLabel } from '#lib/utils/enum-options.ts';

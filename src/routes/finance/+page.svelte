@@ -21,9 +21,11 @@
     spentInYear,
     yearTotal
   } from '#lib/features/budget/utils/budget-year.ts';
-  import { collectionState } from '#lib/features/collecting/index.ts';
+  import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+
+  const collectionState = getCollectionContext();
 
   const YEARS_SHOWN = 5;
 

@@ -24,7 +24,7 @@ vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
   getGlobalDrawers: () => drawers
 }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: mockCollectionState
+  getCollectionContext: () => mockCollectionState
 }));
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => mockDashboard

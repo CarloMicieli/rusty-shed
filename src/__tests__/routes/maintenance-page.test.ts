@@ -28,7 +28,7 @@ vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: context.collection
+  getCollectionContext: () => context.collection
 }));
 
 // Mutable shared state object so individual tests can tweak behaviour

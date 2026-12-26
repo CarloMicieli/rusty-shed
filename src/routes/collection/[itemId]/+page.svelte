@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
+  import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
   import { CollectionItemState } from '#lib/features/collecting/CollectionItemState.svelte.ts';
   import { showDeleteResult } from '#lib/features/collecting/utils/delete-message.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
@@ -22,6 +22,8 @@
   import { modelTitle } from '#lib/components/model-details/components/rolling-stock-summary.ts';
   import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
   import * as Popover from '#lib/components/ui/popover/index.ts';
+
+  const collectionState = getCollectionContext();
 
   const itemId = `trn:collection-item:${page.params.itemId}`;
 

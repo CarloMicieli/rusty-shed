@@ -54,7 +54,7 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
   }
 }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: { forceRefresh: vi.fn() }
+  getCollectionContext: () => ({ forceRefresh: vi.fn() })
 }));
 vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
   getCloudBackupController: () => mocks.cloud

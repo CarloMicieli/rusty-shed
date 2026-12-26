@@ -11,6 +11,9 @@ const commands = vi.hoisted(() => ({
   setRollingStockCoupler: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 

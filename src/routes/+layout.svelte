@@ -30,7 +30,8 @@
   import { onMount, untrack } from 'svelte';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { collectionState } from '#lib/features/collecting/index.ts';
+  import { createCollectionState, setCollectionContext } from '#lib/features/collecting/index.ts';
+  import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
@@ -56,12 +57,17 @@
 
   // Create and provide contexts
   const drawers = new GlobalDrawers();
+  const collectionState = createCollectionState();
+  // The collection shows the names of prototypes and liveries
+  const prototypeLibrary = new PrototypeLibrary(() => collectionState.invalidate());
   const wishlistState = createWishlistState();
   const dashboardState = createDashboardState();
   const depotState = createDepotState();
   const publicationsState = new PublicationsState();
 
   setGlobalDrawers(drawers);
+  setCollectionContext(collectionState);
+  setPrototypeLibrary(prototypeLibrary);
   setWishlistContext(wishlistState);
   setDashboardContext(dashboardState);
   setDepotContext(depotState);

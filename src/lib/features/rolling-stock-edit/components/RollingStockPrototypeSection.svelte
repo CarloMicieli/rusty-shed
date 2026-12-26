@@ -6,10 +6,12 @@
   import { DrawerSectionCard, FormInput } from '#lib/components/drawer/index.ts';
   import {
     LiveryPicker,
-    prototypeLibrary,
+    getPrototypeLibrary,
     PrototypeOverrides,
     PrototypePicker
   } from '#lib/features/prototypes/index.ts';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     prototypeId: string;

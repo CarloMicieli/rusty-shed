@@ -4,9 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RollingStockEntry from '#lib/features/collecting/components/RollingStockEntry.svelte';
 import type { RollingStockFormEntry } from '#lib/features/collecting/types/AddModelFormTypes.ts';
 import { emptyRollingStock } from '#lib/features/collecting/utils/catalogueMapper.ts';
-import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { coach, e646, e656, makeLivery } from '../prototypes/fixtures';
+
+const commands = vi.hoisted(() => ({ getPrototypes: vi.fn(), getLiveries: vi.fn() }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 
 const livery = makeLivery();
 
@@ -21,10 +27,11 @@ const prototypeField = () => screen.getByLabelText(/^Prototype/);
 const liveryField = () => screen.getByLabelText('Livery');
 
 describe('RollingStockEntry', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    prototypeLibrary.prototypes = [e646, e656, coach];
-    prototypeLibrary.liveries = [livery];
+    commands.getPrototypes.mockResolvedValue([e646, e656, coach]);
+    commands.getLiveries.mockResolvedValue([livery]);
+    await getPrototypeLibrary().load();
   });
 
   it('asks for the prototype first, as it tells which liveries there are', () => {
