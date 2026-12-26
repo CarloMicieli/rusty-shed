@@ -1,36 +1,25 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { untrack } from 'svelte';
   import { page, navigating } from '$app/state';
   import { goto } from '$app/navigation';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import * as m from '#lib/paraglide/messages.js';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { setSearchContext } from '#lib/features/search/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { isSearchable, SearchState } from '#lib/features/search/SearchState.svelte.ts';
   import SearchResultCard from '#lib/features/search/components/SearchResultCard.svelte';
   import SearchEmptyState from '#lib/features/search/components/SearchEmptyState.svelte';
-  import type { GlobalSearchResultView } from '#lib/bindings.ts';
+  import { resultPath } from '#lib/features/search/utils/search-results.ts';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
 
-  const service = setSearchContext();
+  const search = new SearchState();
 
   /** Current query from URL */
-  const query = $derived(page.url.searchParams.get('q') ?? '');
+  const query = $derived((page.url.searchParams.get('q') ?? '').trim());
 
   $effect(() => {
-    if (query.length >= 2) {
-      void service.search(query, getLocale());
-    } else {
-      service.reset();
-    }
+    const text = query;
+    untrack(() => void search.search(text));
   });
-
-  function navigate(result: GlobalSearchResultView) {
-    if (result.source === 'collection') {
-      goto(resolve(`collection/${result.itemId.split(':').pop()}`));
-    } else {
-      // Unlike the one of the collection, the page of a wishlist item takes the full id
-      goto(resolve(`wishlists/${result.parentId ?? ''}/items/${result.itemId}`));
-    }
-  }
 
   const isNavigating = $derived(!!navigating.to);
 </script>
@@ -46,9 +35,9 @@
       <h1 class="text-xl font-semibold text-foreground">
         {m.search_results_for({ query })}
       </h1>
-      {#if !service.isLoading && !isNavigating && service.results.length > 0}
+      {#if !search.isLoading && !isNavigating && search.results.length > 0}
         <p class="mt-1 text-sm text-muted-foreground">
-          {m.search_result_count({ count: service.results.length })}
+          {m.search_result_count({ count: search.results.length })}
         </p>
       {/if}
     {:else}
@@ -58,28 +47,33 @@
   </header>
 
   <!-- Loading state -->
-  {#if service.isLoading || isNavigating}
+  {#if search.isLoading || isNavigating}
     <div class="flex items-center justify-center py-16">
       <Loader2 class="animate-spin text-primary" size={32} />
       <span class="ml-3 text-sm text-muted-foreground">{m.search_loading()}</span>
     </div>
 
     <!-- Error state -->
-  {:else if service.error}
-    <p class="py-8 text-center text-sm text-destructive">{service.error}</p>
+  {:else if search.error}
+    <div class="space-y-4 py-8 text-center" role="alert">
+      <p class="text-sm text-destructive">{getToastMessage(search.error)}</p>
+      <Button variant="outline" onclick={() => void search.search(query)}>
+        {m.maintenance_error_retry()}
+      </Button>
+    </div>
 
     <!-- Results -->
-  {:else if service.results.length > 0}
+  {:else if search.results.length > 0}
     <ol class="space-y-2">
-      {#each service.results as result (result.itemId)}
+      {#each search.results as result (result.itemId)}
         <li>
-          <SearchResultCard {result} onclick={() => navigate(result)} />
+          <SearchResultCard {result} onclick={() => void goto(resultPath(result))} />
         </li>
       {/each}
     </ol>
 
     <!-- Empty state (only shown after a real search) -->
-  {:else if query.length >= 2}
+  {:else if isSearchable(query)}
     <SearchEmptyState {query} />
   {/if}
 </div>

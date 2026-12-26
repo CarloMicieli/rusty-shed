@@ -5,7 +5,6 @@
   import './layout.css';
   import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
   import BottomNavigation from '#lib/components/BottomNavigation.svelte';
-  import SearchBar from '#lib/components/SearchBar.svelte';
   import SignalFailureView from '#lib/components/signal-failure/SignalFailureView.svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { fade } from 'svelte/transition';
@@ -31,6 +30,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import { createCollectionState, setCollectionContext } from '#lib/features/collecting/index.ts';
+  import { SearchBar } from '#lib/features/search/index.ts';
   import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';

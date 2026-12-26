@@ -2,7 +2,6 @@
   "tauriOnlyInServices": [
     "src/lib/components/RailwayModelCard.svelte -> commands",
     "src/lib/components/RailwayModelPreviewCard.svelte -> @tauri-apps/plugin-fs",
-    "src/lib/components/SearchBar.svelte -> commands",
     "src/lib/components/SettingsForm.svelte -> commands",
     "src/lib/components/image/ImageEditor.svelte -> @tauri-apps/api/core",
     "src/lib/components/image/ImageEditor.svelte -> @tauri-apps/api/path",
@@ -35,7 +34,6 @@
     "src/routes/settings/+page.svelte -> commands"
   ],
   "sharedWithoutFeatures": [
-    "src/lib/components/SearchBar.svelte -> src/lib/features/collecting/CollectionState.svelte.ts",
     "src/lib/components/drawer/PriorityToggle.svelte -> src/lib/features/wishlists/constants.ts",
     "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/DccManagementState.svelte.ts",
     "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/components/DecoderDrawer.svelte",

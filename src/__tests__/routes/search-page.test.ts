@@ -1,152 +1,79 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import type { GlobalSearchResultView } from '#lib/bindings.ts';
 
-// ── Mocks ────────────────────────────────────────────────────
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-
-vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
-  );
-});
-
-vi.mock('#lib/paraglide/runtime.js', () => ({
-  getLocale: vi.fn(() => 'en')
-}));
-
-// Create a mutable fake service so individual tests can control its state
-const fakeService = vi.hoisted(() => ({
-  results: [] as {
-    itemId: string;
-    source: string;
-    displayName: string;
-    manufacturerName: string;
-    railwayModelId: string;
-    parentId: null;
-  }[],
-  isLoading: false,
-  error: null as string | null,
-  search: vi.fn().mockResolvedValue(undefined),
-  reset: vi.fn()
-}));
-
-vi.mock('#lib/features/search/index.ts', () => ({
-  setSearchContext: vi.fn(() => fakeService),
-  getSearchContext: vi.fn(() => fakeService)
-}));
-
-vi.mock('#lib/features/search/components/SearchResultCard.svelte', () => ({
-  default: function SearchResultCardStub() {}
-}));
-vi.mock('#lib/features/search/components/SearchEmptyState.svelte', () => ({
-  default: function SearchEmptyStateStub() {}
-}));
-
-// ── $app/state: use the alias mock directly (vitest.config resolves $app →
-// src/__tests__/mocks/sveltekit which exports reactive page/navigating state)
 import { page } from '$app/state';
-
-// ── Helpers ───────────────────────────────────────────────────
-
-function setSearchQuery(query: string) {
-  Object.assign(page, {
-    url: new URL(`http://localhost/search?q=${encodeURIComponent(query)}`),
-    params: {},
-    route: { id: '/search' },
-    status: 200,
-    error: null,
-    data: {},
-    state: {},
-    form: undefined
-  });
-}
-
-function clearSearchQuery() {
-  Object.assign(page, {
-    url: new URL('http://localhost/search'),
-    params: {},
-    route: { id: '/search' },
-    status: 200,
-    error: null,
-    data: {},
-    state: {},
-    form: undefined
-  });
-}
-
-// ── Test target ───────────────────────────────────────────────
-
+import * as m from '#lib/paraglide/messages.js';
 import SearchPage from '../../routes/search/+page.svelte';
+
+function open(search: string) {
+  Object.assign(page, { url: new URL(`http://localhost/search${search}`) });
+  return render(SearchPage);
+}
+
+const result: GlobalSearchResultView = {
+  railwayModelId: 'trn:railway-model:acme:1',
+  source: 'collection',
+  itemId: 'trn:collection-item:1',
+  parentId: null,
+  displayName: 'Test locomotive',
+  manufacturerName: 'ACME'
+};
 
 describe('routes/search/+page.svelte', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    fakeService.results = [];
-    fakeService.isLoading = false;
-    fakeService.error = null;
-    clearSearchQuery();
+    invoke.mockReset();
+    invoke.mockResolvedValue([]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  it('renders without throwing', () => {
-    expect(() => render(SearchPage)).not.toThrow();
+  it('tells how to search when there is no text', () => {
+    open('');
+    expect(screen.getByRole('heading', { name: m.search_page_title() })).toBeInTheDocument();
+    expect(screen.getByText(m.search_min_length_hint())).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
-  it('shows the default heading when there is no query', () => {
-    render(SearchPage);
-    expect(screen.getByText('search_page_title')).toBeInTheDocument();
+  it.each(['?q=a', '?q=%20%20%20'])(
+    'does not search for a text that is too short: %s',
+    (search) => {
+      open(search);
+      expect(invoke).not.toHaveBeenCalled();
+      expect(screen.queryByText(m.search_no_results_title())).not.toBeInTheDocument();
+    }
+  );
+
+  it('searches for the text in the address', async () => {
+    invoke.mockResolvedValue([result]);
+    const { container } = open('?q=steam');
+    expect(container.querySelector('.animate-spin')).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { name: m.search_results_for({ query: 'steam' }) })
+    ).toBeInTheDocument();
+
+    expect(await screen.findByRole('button', { name: /Test locomotive/ })).toBeInTheDocument();
+    expect(screen.getByText(m.search_result_count({ count: 1 }))).toBeInTheDocument();
+    expect(container.querySelector('.animate-spin')).toBeNull();
+    expect(invoke.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['global_search', { args: { query: 'steam', lang: 'en' } }]
+    ]);
   });
 
-  it('shows the hint text when there is no query', () => {
-    render(SearchPage);
-    expect(screen.getByText('search_min_length_hint')).toBeInTheDocument();
+  it('says when nothing was found', async () => {
+    open('?q=steam');
+    expect(await screen.findByText(m.search_no_results_title())).toBeInTheDocument();
   });
 
-  it('shows results-for heading when query is present', () => {
-    setSearchQuery('steam');
-    const { container } = render(SearchPage);
-    flushSync();
-    expect(container.textContent).toContain('search_results_for');
-  });
+  it('shows a failure and tries again', async () => {
+    invoke.mockRejectedValueOnce({ DatabaseError: { message: 'boom', error_id: 'e-1' } });
+    open('?q=steam');
+    expect(await screen.findByRole('alert')).toHaveTextContent(m.error_toast_database());
 
-  it('shows a loading spinner when isLoading is true', () => {
-    fakeService.isLoading = true;
-    setSearchQuery('loco');
-    const { container } = render(SearchPage);
-    flushSync();
-    const spinner = container.querySelector('.animate-spin');
-    expect(spinner).not.toBeNull();
-  });
-
-  it('shows error text when service has an error', () => {
-    fakeService.error = 'Search backend unavailable';
-    setSearchQuery('test');
-    render(SearchPage);
-    flushSync();
-    expect(screen.getByText('Search backend unavailable')).toBeInTheDocument();
-  });
-
-  it('calls service.search after rendering with a long-enough query', () => {
-    setSearchQuery('BR');
-    render(SearchPage);
-    // flushSync drains the Svelte 5 $effect queue synchronously
-    flushSync();
-    expect(fakeService.search).toHaveBeenCalledWith('BR', 'en');
-  });
-
-  it('calls service.reset after rendering with no query', () => {
-    clearSearchQuery();
-    render(SearchPage);
-    flushSync();
-    expect(fakeService.reset).toHaveBeenCalled();
-  });
-
-  it('calls service.reset after rendering with a short query', () => {
-    setSearchQuery('a');
-    render(SearchPage);
-    flushSync();
-    expect(fakeService.reset).toHaveBeenCalled();
+    invoke.mockResolvedValue([result]);
+    await fireEvent.click(screen.getByRole('button', { name: m.maintenance_error_retry() }));
+    expect(await screen.findByRole('button', { name: /Test locomotive/ })).toBeInTheDocument();
   });
 });
