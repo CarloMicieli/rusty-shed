@@ -154,6 +154,7 @@ describe('routes/publications/+page.svelte', () => {
     await fireEvent.click(form.getByRole('button', { name: 'Save' }));
     expect(await form.findByText('Title is required')).toBeInTheDocument();
     expect(form.getByText('Enter at least one author')).toBeInTheDocument();
+    await waitFor(() => expect(form.getByLabelText('Title *')).toHaveFocus());
     expect(commands.createPublication).not.toHaveBeenCalled();
 
     await type(form.getByLabelText('Title *'), 'Diesel');

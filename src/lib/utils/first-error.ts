@@ -7,7 +7,9 @@ import { tick } from 'svelte';
 export async function focusFirstError(form: HTMLElement | undefined): Promise<void> {
   // The fields are marked as wrong once the errors are on screen
   await tick();
-  const field = form?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+  const fields = form?.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+  // Those of the other tabs are in the page, but can't take the focus
+  const field = [...(fields ?? [])].find((candidate) => !candidate.closest('[hidden]'));
   if (!field) return;
   // In the middle, as the message is below the field
   field.scrollIntoView({ block: 'center' });

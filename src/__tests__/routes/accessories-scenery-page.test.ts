@@ -310,6 +310,43 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     expect(commands.createSceneryKitProduct).not.toHaveBeenCalled();
   });
 
+  it('goes to the first wrong field of a purchase', async () => {
+    await renderPage();
+    const drawer = await openPurchase();
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
+    await waitFor(() => expect(drawer.getByLabelText('Product *')).toHaveFocus());
+    expect(commands.addSceneryKitPurchase).not.toHaveBeenCalled();
+  });
+
+  it('goes to the missing description of the language in sight', async () => {
+    await renderPage();
+    const drawer = await openNewProduct();
+    const write = (id: string, value: string) =>
+      fireEvent.input(document.getElementById(id)!, { target: { value } });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(drawer.getByLabelText(/Manufacturer/)).toHaveFocus());
+
+    await fireEvent.click(drawer.getByLabelText(/Manufacturer/));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Faller' }));
+    const scale = drawer.getByLabelText(/Scale/);
+    await fireEvent.pointerDown(scale, { button: 0, pointerType: 'mouse' });
+    await fireEvent.pointerUp(await screen.findByRole('option', { name: 'Neutral (no scale)' }));
+    await write('scenery-product-code', '120');
+    // English is wrong too, but Italian is the one on screen
+    await write('scenery-details-en', 'Details');
+    await write('scenery-details-it', 'Dettagli');
+    const italian = drawer.getByRole('tab', { name: 'Italiano' });
+    await fireEvent.click(italian);
+    await waitFor(() => expect(italian).toHaveAttribute('aria-selected', 'true'));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(document.getElementById('scenery-description-it')).toHaveFocus());
+
+    // Once Italian is right, the form shows the language that is not
+    await write('scenery-description-it', 'Acqua');
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(document.getElementById('scenery-description-en')).toHaveFocus());
+  });
+
   it('creates a product after its missing fields are filled in', async () => {
     commands.createSceneryKitProduct.mockResolvedValue('trn:scenery:faller:120');
     await renderPage();

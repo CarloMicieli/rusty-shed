@@ -103,6 +103,28 @@ describe('routes/spare-parts/+page.svelte', () => {
     );
   });
 
+  it('goes to the first wrong field of a product, up to the last one', async () => {
+    commands.getSpareProducts.mockResolvedValue([]);
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'New product' }));
+    const drawer = await dialog('New product');
+    const save = () => fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    const name = await drawer.findByLabelText(/Name/);
+    const description = drawer.getByLabelText(/Description/);
+    await fireEvent.input(description, { target: { value: 'x'.repeat(2001) } });
+    await save();
+    await waitFor(() => expect(name).toHaveFocus());
+
+    await fireEvent.input(name, { target: { value: 'NEM 362' } });
+    await fireEvent.click(drawer.getByLabelText(/Manufacturer/));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Roco' }));
+    await fireEvent.input(drawer.getByLabelText(/Pieces per package/), { target: { value: '50' } });
+    await save();
+    await waitFor(() => expect(description).toHaveFocus());
+    expect(description).toBeInvalid();
+    expect(commands.createSpareProduct).not.toHaveBeenCalled();
+  });
+
   it('explains a name already in use', async () => {
     commands.updateSpareProduct.mockRejectedValue({ Conflict: { message: 'x', error_id: 'x' } });
     await renderPage();
@@ -128,6 +150,7 @@ describe('routes/spare-parts/+page.svelte', () => {
     // Without a seller it is not saved
     await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
     expect(await drawer.findByText('Choose a seller')).toBeInTheDocument();
+    await waitFor(() => expect(drawer.getByLabelText('Seller *')).toHaveFocus());
     expect(commands.addSparePurchase).not.toHaveBeenCalled();
 
     await fireEvent.click(drawer.getByLabelText('Seller *'));

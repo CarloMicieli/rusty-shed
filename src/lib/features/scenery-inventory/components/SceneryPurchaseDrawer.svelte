@@ -24,6 +24,7 @@
   import type { SceneryPurchaseForm } from '$lib/schemas/scenery-forms';
   import { getErrorMessage, normalizeError } from '$lib/services';
   import { localeState } from '$lib/stores/locale.svelte';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
   import { sceneryTitle } from '../utils/scenery-items';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
@@ -64,6 +65,7 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let editedProductId = $state<string | null>(null);
 
@@ -142,7 +144,11 @@
     error = null;
     try {
       const { valid, data } = await validateForm({ update: true });
-      if (!valid || data.quantity === null || data.price === null) return;
+      if (!valid) {
+        void focusFirstError(formElement);
+        return;
+      }
+      if (data.quantity === null || data.price === null) return;
       await service.savePurchase(purchase?.id ?? null, {
         inventoryId,
         sceneryId: data.sceneryId,
@@ -189,7 +195,7 @@
   {#if isLoading}
     <PurchaseLoadingState />
   {:else if !loadFailed}
-    <form class="space-y-5" novalidate onsubmit={handleSubmit}>
+    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <div>
@@ -279,9 +285,13 @@
           bind:value={$form.purchaseDate}
           maxValue={today(getLocalTimeZone())}
           disabled={isSaving}
+          aria-invalid={$errors.purchaseDate ? 'true' : undefined}
+          aria-describedby={$errors.purchaseDate ? 'scenery-purchase-date-error' : undefined}
         />
         {#if $errors.purchaseDate}
-          <p class="text-xs text-destructive">{$errors.purchaseDate[0]}</p>
+          <p id="scenery-purchase-date-error" class="text-xs text-destructive">
+            {$errors.purchaseDate[0]}
+          </p>
         {/if}
       </div>
     </form>

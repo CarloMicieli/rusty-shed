@@ -33,6 +33,7 @@
     toSparePurchaseArgs
   } from '$lib/schemas/spare-parts-forms';
   import type { SparePurchaseForm } from '$lib/schemas/spare-parts-forms';
+  import { focusFirstError } from '$lib/utils/first-error';
   import { getSparePartsContext } from '../services/SparePartsService.svelte';
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import SpareProductDrawer from './SpareProductDrawer.svelte';
@@ -66,6 +67,7 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let sellerOpen = $state(false);
   let sellerDirty = $state(false);
@@ -158,7 +160,11 @@
     error = null;
     try {
       const { valid, data } = await validateForm({ update: true });
-      const args = valid ? toSparePurchaseArgs(data) : null;
+      if (!valid) {
+        void focusFirstError(formElement);
+        return;
+      }
+      const args = toSparePurchaseArgs(data);
       if (!args) return;
       await service.savePurchase(data.spareProductId, purchase?.id ?? null, args);
       open = false;
@@ -196,7 +202,7 @@
   {#if isLoading}
     <PurchaseLoadingState />
   {:else if !loadFailed}
-    <form class="space-y-5" novalidate onsubmit={handleSubmit}>
+    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <!-- A purchase cannot move to another product, as its pieces may be in use -->
@@ -271,9 +277,13 @@
           bind:value={$form.purchaseDate}
           maxValue={today(getLocalTimeZone())}
           disabled={isSaving}
+          aria-invalid={$errors.purchaseDate ? 'true' : undefined}
+          aria-describedby={$errors.purchaseDate ? 'spare-purchase-date-error' : undefined}
         />
         {#if $errors.purchaseDate}
-          <p class="text-xs text-destructive">{$errors.purchaseDate[0]}</p>
+          <p id="spare-purchase-date-error" class="text-xs text-destructive">
+            {$errors.purchaseDate[0]}
+          </p>
         {/if}
       </div>
     </form>
