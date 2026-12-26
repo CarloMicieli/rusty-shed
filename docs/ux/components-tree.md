@@ -403,7 +403,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Summary:** Dashboard for the user's collection.
   - **Children:**
     - **CollectionDashboard**  
-      _Location:_ src/lib/features/collection/CollectionDashboard.svelte  
+      _Location:_ src/lib/features/collecting/CollectionDashboard.svelte  
       _Summary:_ Main dashboard for collection overview.
 
 ---

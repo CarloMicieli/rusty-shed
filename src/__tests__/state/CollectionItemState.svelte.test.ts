@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { CollectionItemState } from '#lib/features/collection/CollectionItemState.svelte.ts';
-import { createCollectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { CollectionItemState } from '#lib/features/collecting/CollectionItemState.svelte.ts';
+import { createCollectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 
 const item = (notes = '') => ({
   id: 'item-1',

@@ -53,7 +53,7 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
     markOnboardingCompleted: mocks.markOnboardingCompleted
   }
 }));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: vi.fn() }
 }));
 vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({

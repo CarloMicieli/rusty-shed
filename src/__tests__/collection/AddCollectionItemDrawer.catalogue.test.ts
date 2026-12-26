@@ -20,7 +20,7 @@ vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/bindings.ts')>()),
   commands
 }));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({ collectionState }));
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({ collectionState }));
 
 // Submits for real, unlike the shared mock, so that Superforms validates the form
 vi.mock('$app/forms', () => ({

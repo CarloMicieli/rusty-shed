@@ -7,7 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { createCollectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import { createCollectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 import type { CollectionView, Scale } from '#lib/bindings.ts';
 const mockInvoke = vi.mocked(invoke);
 type CollectionItem = CollectionView['items'][number];

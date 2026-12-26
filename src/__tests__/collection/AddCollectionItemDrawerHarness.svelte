@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
-  import AddCollectionItemDrawer from '#lib/features/collection/components/AddCollectionItemDrawer.svelte';
+  import AddCollectionItemDrawer from '#lib/features/collecting/components/AddCollectionItemDrawer.svelte';
 
   let { onSuccess }: { onSuccess: () => void } = $props();
 </script>

@@ -27,7 +27,7 @@ const context = vi.hoisted(() => ({
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: context.collection
 }));
 

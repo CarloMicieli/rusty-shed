@@ -74,7 +74,7 @@ vi.mock('$app/navigation', () => ({ goto: mockGoto }));
 
 // Provide a stable mock context so CollectionDashboard renders without the
 // full context hierarchy from the layout.
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState,
   getCollectionContext: vi.fn(() => mockCollectionState),
   setCollectionContext: vi.fn(),
@@ -82,11 +82,11 @@ vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   availableScales: []
 }));
 
-vi.mock('#lib/features/collection/components/AddCollectionItemDrawer.svelte', () => ({
+vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
   default: function AddCollectionItemDrawerStub() {}
 }));
 
-vi.mock('#lib/features/collection/components/CollectionItemPanel.svelte', () => ({
+vi.mock('#lib/features/collecting/components/CollectionItemPanel.svelte', () => ({
   default: function CollectionItemPanelStub() {}
 }));
 
@@ -102,7 +102,7 @@ vi.mock('#lib/components/VirtualGrid.svelte', () => ({
   default: function VirtualGridStub() {}
 }));
 
-vi.mock('#lib/features/collection/components/CollectionTableView.svelte', () => ({
+vi.mock('#lib/features/collecting/components/CollectionTableView.svelte', () => ({
   default: function CollectionTableViewStub() {}
 }));
 

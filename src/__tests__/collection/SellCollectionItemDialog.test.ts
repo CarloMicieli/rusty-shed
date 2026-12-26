@@ -6,7 +6,7 @@ const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn() }));
 
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
-import SellCollectionItemDialog from '#lib/features/collection/components/SellCollectionItemDialog.svelte';
+import SellCollectionItemDialog from '#lib/features/collecting/components/SellCollectionItemDialog.svelte';
 
 /** Opens the dialog as the app does: mounted closed, then opened */
 async function renderDialog(props: { purchaseDate?: string | null } = {}) {

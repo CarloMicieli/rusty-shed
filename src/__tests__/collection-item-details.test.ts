@@ -16,7 +16,7 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 vi.mock('#lib/state/regional.svelte.ts', async (importOriginal) => {
@@ -50,11 +50,11 @@ vi.mock('#lib/components/DatePickerInput.svelte', () => ({
 vi.mock('#lib/components/CurrencyInput.svelte', () => ({
   default: function CurrencyInputStub() {}
 }));
-vi.mock('#lib/features/collection/components/SellCollectionItemDialog.svelte', () => ({
+vi.mock('#lib/features/collecting/components/SellCollectionItemDialog.svelte', () => ({
   default: function SellCollectionItemDialogStub() {}
 }));
 
-import CollectionItemDetails from '#lib/features/collection/components/CollectionItemDetails.svelte';
+import CollectionItemDetails from '#lib/features/collecting/components/CollectionItemDetails.svelte';
 import type { CollectionItemView } from '#lib/bindings.ts';
 
 const ownedItem = {

@@ -30,7 +30,7 @@
   import { onMount, untrack } from 'svelte';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { collectionState } from '#lib/features/collection/index.ts';
+  import { collectionState } from '#lib/features/collecting/index.ts';
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';

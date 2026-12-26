@@ -85,7 +85,7 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
 
 // ── Feature contexts ──
 
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: {
     get error() {
       return null;
@@ -169,7 +169,7 @@ vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
 
 // ── Test target ───────────────────────────────────────────────
 
-import { collectionState } from '#lib/features/collection/index.ts';
+import { collectionState } from '#lib/features/collecting/index.ts';
 import { toaster } from '#lib/toaster.ts';
 import Layout from '../../routes/+layout.svelte';
 

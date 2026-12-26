@@ -23,7 +23,7 @@ const drawers = vi.hoisted(() => ({ logMaintenance: vi.fn() }));
 vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
   getGlobalDrawers: () => drawers
 }));
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
@@ -35,7 +35,7 @@ vi.mock('#lib/state/regional.svelte.ts', () => ({
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
-vi.mock('#lib/features/collection/utils/modelViewMapper.ts', () => ({
+vi.mock('#lib/features/collecting/utils/modelViewMapper.ts', () => ({
   toRailwayModel: vi.fn(() => ({ id: 'model-1' }))
 }));
 vi.mock('$app/navigation', () => ({ goto }));
@@ -54,7 +54,7 @@ vi.mock('#lib/components/RailwayModelCard.svelte', () => ({
 vi.mock('#lib/components/DetailBackLink.svelte', () => ({
   default: function DetailBackLinkStub() {}
 }));
-vi.mock('#lib/features/collection/components/CollectionItemSidebar.svelte', () => ({
+vi.mock('#lib/features/collecting/components/CollectionItemSidebar.svelte', () => ({
   default: function CollectionItemSidebarStub() {}
 }));
 

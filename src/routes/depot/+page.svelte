@@ -4,7 +4,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
-  import { AddCollectionItemDrawer } from '#lib/features/collection/index.ts';
+  import { AddCollectionItemDrawer } from '#lib/features/collecting/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';

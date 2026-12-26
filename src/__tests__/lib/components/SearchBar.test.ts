@@ -32,7 +32,7 @@ vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 
