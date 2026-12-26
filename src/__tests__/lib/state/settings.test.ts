@@ -9,7 +9,7 @@ const logMocks = vi.hoisted(() => ({
 vi.mock('#lib/services/index.ts', () => ({ safeInvoke: safeInvokeMock }));
 vi.mock('#lib/tauri-logger.ts', () => ({ log: logMocks }));
 
-import { SettingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { SettingsState } from '#lib/state/settings.svelte.ts';
 import type { UpdateSettingsInput, UserSettings_Serialize } from '#lib/bindings.ts';
 
 const baseSettings: UserSettings_Serialize = {
@@ -102,72 +102,5 @@ describe('SettingsState', () => {
 
     await expect(state.initialize()).rejects.toThrow('Initialization failed');
     expect(state.settings).toEqual(original);
-  });
-
-  it('updates library tab/query and replaces library rows', () => {
-    const state = new SettingsState();
-    state.setLibraryTab('sellers');
-    state.setLibrarySearchQuery('Roco');
-    state.setLibraryRows({
-      manufacturers: [
-        { id: 'mfr-1', name: 'Roco', countryCode: null, usageCount: 1, isSystemSeeded: false }
-      ],
-      sellers: [
-        {
-          id: 'seller-1',
-          name: 'Model Shop',
-          countryCode: null,
-          usageCount: 1,
-          isSystemSeeded: false
-        }
-      ],
-      buyers: []
-    });
-
-    expect(state.libraryActiveTab).toBe('sellers');
-    expect(state.librarySearchQuery).toBe('Roco');
-    expect(state.libraryManufacturers).toHaveLength(1);
-    expect(state.librarySellers[0].id).toBe('seller-1');
-  });
-
-  it('upserts and removes library entities without mutating unrelated rows', () => {
-    const state = new SettingsState();
-    state.setLibraryRows({
-      manufacturers: [
-        { id: 'mfr-1', name: 'Roco', countryCode: null, usageCount: 1, isSystemSeeded: false }
-      ],
-      sellers: [
-        { id: 'party-1', name: 'Old Name', countryCode: null, usageCount: 1, isSystemSeeded: false }
-      ],
-      buyers: [
-        { id: 'party-1', name: 'Old Name', countryCode: null, usageCount: 1, isSystemSeeded: false }
-      ]
-    });
-
-    state.upsertLibraryManufacturer({
-      id: 'mfr-1',
-      name: 'Roco Updated',
-      countryCode: null,
-      usageCount: 1,
-      isSystemSeeded: false
-    });
-    state.upsertCanonicalParty({
-      id: 'party-1',
-      name: 'New Name',
-      countryCode: null,
-      usageCount: 1,
-      isSystemSeeded: false
-    });
-    state.removeLibraryManufacturer('missing');
-
-    expect(state.libraryManufacturers[0].name).toBe('Roco Updated');
-    expect(state.librarySellers[0].name).toBe('New Name');
-    expect(state.libraryBuyers[0].name).toBe('New Name');
-
-    state.mergeLibraryManufacturer('mfr-1');
-    state.mergeCanonicalParty('party-1');
-    expect(state.libraryManufacturers).toHaveLength(0);
-    expect(state.librarySellers).toHaveLength(0);
-    expect(state.libraryBuyers).toHaveLength(0);
   });
 });

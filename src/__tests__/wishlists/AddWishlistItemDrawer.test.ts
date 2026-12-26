@@ -142,7 +142,7 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => mockWishlistService
 }));
 
-vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
+vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     settings: {
       currency: 'EUR',

@@ -8,7 +8,7 @@
   import { Button, DatePickerInput } from '#lib/components/index.ts';
   import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { publicationPurchaseSchema } from '#lib/schemas/publication-forms.ts';
   import { publicationTitle } from '../utils/publications';

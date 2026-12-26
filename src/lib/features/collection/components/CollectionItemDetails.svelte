@@ -14,7 +14,7 @@
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import CollectionItemConditions from './CollectionItemConditions.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type {
     Currency,
     CollectionItemView,

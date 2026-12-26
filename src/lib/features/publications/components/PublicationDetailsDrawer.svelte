@@ -8,7 +8,7 @@
   import { Button } from '#lib/components/index.ts';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import { ProductImage } from '#lib/features/accessories/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { languageName, periodLabel, publicationTitle } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';

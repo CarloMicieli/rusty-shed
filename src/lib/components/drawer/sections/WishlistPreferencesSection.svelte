@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as m from '#lib/paraglide/messages.js';
   import { DrawerSectionCard, FormPrice, PriorityToggle } from '#lib/components/drawer/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type { WishlistPriority } from '#lib/bindings.ts';
 
   interface Props {

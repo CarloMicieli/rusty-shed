@@ -10,7 +10,7 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
     ])
   );
 });
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: {
     getCurrencySymbol: () => 'EUR '
   }

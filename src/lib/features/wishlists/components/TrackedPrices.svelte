@@ -5,7 +5,7 @@
   import type { SellerView, TrackedPriceView, WishlistItem } from '#lib/bindings.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 

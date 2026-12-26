@@ -4,7 +4,7 @@
   import * as Select from '#lib/components/ui/select/index.ts';
   import { CurrencyInput } from '#lib/components/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { CalendarDate } from '@internationalized/date';
   import type { Currency, SellerView } from '#lib/bindings.ts';
 

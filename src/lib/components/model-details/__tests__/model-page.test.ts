@@ -21,7 +21,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
 import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
 import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
 

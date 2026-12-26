@@ -25,7 +25,7 @@
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     isSparePartCount,

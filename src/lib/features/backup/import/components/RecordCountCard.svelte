@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RecordCounts } from '#lib/bindings.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { recordCountLines, totalRecords } from '../utils/record-counts';
 
   interface Props {

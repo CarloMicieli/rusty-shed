@@ -6,7 +6,7 @@
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import { commands, type SellerView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
 
   interface Props {

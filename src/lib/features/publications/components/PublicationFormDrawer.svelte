@@ -12,7 +12,7 @@
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     publicationForm,
@@ -23,7 +23,7 @@
   } from '#lib/schemas/publication-forms.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';

@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import type { CollectionItemView } from '#lib/bindings.ts';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { arrivalDate } from '../home-items';
 
   interface Props {

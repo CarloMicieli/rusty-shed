@@ -4,7 +4,7 @@
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
   import type { BackupListItem } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
 
   /**
    * Props for BackupList component

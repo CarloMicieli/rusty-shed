@@ -8,7 +8,7 @@ vi.mock('#lib/bindings.ts', () => ({
   }
 }));
 
-import { themeState } from '#lib/stores/themeStore.svelte.ts';
+import { themeState } from '#lib/state/theme.svelte.ts';
 import { commands } from '#lib/bindings.ts';
 
 const mockGetSettings = vi.mocked(commands.getSettings);

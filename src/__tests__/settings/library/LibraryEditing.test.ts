@@ -15,7 +15,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
 import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
 
 const maker = (id: string, name: string, countryCode: string | null = null) => ({
   id: `trn:manufacturer:${id}`,
@@ -43,10 +43,10 @@ describe('editing the library', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    settingsState.setLibraryTab('manufacturers');
-    settingsState.setLibrarySearchQuery('');
-    settingsState.libraryError = null;
-    settingsState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
+    libraryState.setLibraryTab('manufacturers');
+    libraryState.setLibrarySearchQuery('');
+    libraryState.libraryError = null;
+    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     commands.getManufacturers.mockResolvedValue([
       maker('acme', 'ACME', 'IT'),
       maker('roco', 'Roco')

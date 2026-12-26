@@ -60,7 +60,7 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
 }));
 
 // Mock locale store
-vi.mock('#lib/stores/locale.svelte.ts', () => ({
+vi.mock('#lib/state/locale.svelte.ts', () => ({
   localeState: {
     activeLocale: 'en',
     setActiveLocale: vi.fn()
@@ -68,7 +68,7 @@ vi.mock('#lib/stores/locale.svelte.ts', () => ({
 }));
 
 // Mock app store
-vi.mock('#lib/stores/app.svelte.ts', () => ({
+vi.mock('#lib/state/app.svelte.ts', () => ({
   appState: {
     version: '0.1.0',
     setVersion: vi.fn()

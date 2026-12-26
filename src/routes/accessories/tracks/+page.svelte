@@ -30,7 +30,7 @@
   import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
   import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {

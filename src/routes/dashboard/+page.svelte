@@ -27,7 +27,7 @@
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
 
   const ARRIVALS_SHOWN = 4;
   const ATTENTION_SHOWN = 5;

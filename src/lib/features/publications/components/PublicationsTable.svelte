@@ -6,7 +6,7 @@
   import type { Publication, PublicationView } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { loadPublicationImage } from '#lib/utils/model-image.ts';
   import { periodLabel, publicationTitle } from '../utils/publications';

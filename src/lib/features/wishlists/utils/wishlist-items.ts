@@ -1,5 +1,5 @@
 import type { MonetaryAmount, WishlistItem, WishlistPriority } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 
 const PRIORITY_ORDER: Record<WishlistPriority, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
 

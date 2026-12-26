@@ -6,7 +6,7 @@
   import { Textarea, CurrencyInput } from '#lib/components/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
   import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { isDepositAboveTotal } from '#lib/schemas/collection-form.ts';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';

@@ -16,7 +16,7 @@ vi.mock('#lib/toaster.ts', () => ({ toaster: mockToaster }));
 
 import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
 import MergeEntityDialog from '#lib/features/settings/components/library/MergeEntityDialog.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
 
 describe('MergeEntities', () => {
   it('requires selecting a target before merge confirm is enabled', () => {
@@ -127,9 +127,9 @@ describe.each([
 
   beforeEach(() => {
     vi.resetAllMocks();
-    settingsState.setLibrarySearchQuery('');
-    settingsState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
-    settingsState.setLibraryTab(tab);
+    libraryState.setLibrarySearchQuery('');
+    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
+    libraryState.setLibraryTab(tab);
     mockCommands.getManufacturers.mockResolvedValue([source, target]);
     mockCommands.getSellers.mockResolvedValue([source, target]);
   });

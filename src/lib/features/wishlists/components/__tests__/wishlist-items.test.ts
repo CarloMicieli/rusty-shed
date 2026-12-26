@@ -7,7 +7,7 @@ import {
   sumTargetPrices
 } from '../../utils/wishlist-items';
 
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: {
     formatCurrencyWith: (cents: number, currency: string) => `${currency} ${cents / 100}`
   }

@@ -4,8 +4,8 @@ import RailwayModelPreviewCard, {
   type ModelCategory
 } from '#lib/components/RailwayModelPreviewCard.svelte';
 import { commands } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 
 // Mock Paraglide messages
 vi.mock('#lib/paraglide/messages.js', () => ({

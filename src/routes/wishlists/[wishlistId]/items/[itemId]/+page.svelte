@@ -5,7 +5,7 @@
   import { commands } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import type { Currency } from '#lib/bindings.ts';
   import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
   import { getImage } from '#lib/utils/model-image.ts';

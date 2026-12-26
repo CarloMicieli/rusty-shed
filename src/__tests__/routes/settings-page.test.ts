@@ -39,9 +39,9 @@ vi.mock('#lib/services/errors.ts', () => ({
 }));
 
 const mockApplyLanguage = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('#lib/stores/locale.svelte.ts', () => ({ applyLanguage: mockApplyLanguage }));
+vi.mock('#lib/state/locale.svelte.ts', () => ({ applyLanguage: mockApplyLanguage }));
 
-vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
+vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
     setTheme: vi.fn().mockResolvedValue(undefined),
     initializeFromSettings: vi.fn().mockResolvedValue(undefined)
@@ -77,7 +77,7 @@ vi.mock('#lib/components/PageHeader.svelte', () => ({
 
 import { invoke } from '@tauri-apps/api/core';
 import SettingsPage from '../../routes/settings/+page.svelte';
-import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 import { toaster } from '#lib/toaster.ts';
 
 const MOCK_SETTINGS = {

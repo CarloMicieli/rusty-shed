@@ -8,7 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { ImportWizard } from '#lib/features/backup/import/index.ts';
   import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isMobilePlatform } from '#lib/platform.ts';
   import { safeInvoke } from '#lib/services/index.ts';

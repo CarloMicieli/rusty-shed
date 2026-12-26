@@ -15,7 +15,7 @@
     DrawerLoadError,
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import type {
     AddModelFormState,

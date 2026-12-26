@@ -19,7 +19,7 @@
     isDue,
     toMaintenanceEntry
   } from '#lib/features/maintenance/utils/maintenance-entries.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const maintenanceDetailState = new MaintenanceDetailState();

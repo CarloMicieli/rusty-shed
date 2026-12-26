@@ -7,7 +7,7 @@ vi.mock('$app/paths', () => ({
   resolve: (value: string) => (value.startsWith('/') ? value : `/${value}`)
 }));
 
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 

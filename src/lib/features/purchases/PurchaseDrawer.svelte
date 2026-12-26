@@ -25,8 +25,8 @@
     getSceneryInventoryContext,
     SceneryProductDrawer
   } from '#lib/features/scenery-inventory/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
-  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getSparePartsContext, SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
   import {
     CreateProductDialog,
@@ -43,7 +43,7 @@
     type PurchaseItemForm
   } from '#lib/schemas/purchase-form.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
   import PurchaseSharedFields from './components/PurchaseSharedFields.svelte';

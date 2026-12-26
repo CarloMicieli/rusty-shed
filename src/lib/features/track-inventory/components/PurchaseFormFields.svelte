@@ -9,7 +9,7 @@
   import { Input, Button } from '#lib/components/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
   import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
 
   interface Props {

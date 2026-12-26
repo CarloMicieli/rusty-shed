@@ -149,7 +149,7 @@ vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 
-vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
+vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: { settings: { currency: 'EUR' } }
 }));
 

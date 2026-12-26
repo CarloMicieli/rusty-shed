@@ -1,6 +1,6 @@
 import type { LiveryView, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
 import { filterLiveries, hasServiceLevel } from '#lib/features/prototypes/utils/prototypes.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { RollingStock } from '#lib/types/railway-model.ts';

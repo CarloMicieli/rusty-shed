@@ -7,7 +7,7 @@ import type {
   PublicationPurchase,
   PublicationView
 } from '#lib/bindings.ts';
-import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
 import { clearCachedImage } from '#lib/state/image-cache.ts';
 import { uploadImage } from '#lib/utils/model-image.ts';

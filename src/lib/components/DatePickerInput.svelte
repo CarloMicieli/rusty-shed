@@ -3,7 +3,7 @@
   import { Calendar } from '#lib/components/ui/calendar/index.ts';
   import { CalendarDate } from '@internationalized/date';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import CalendarIcon from '@lucide/svelte/icons/calendar';
 
   interface Props {

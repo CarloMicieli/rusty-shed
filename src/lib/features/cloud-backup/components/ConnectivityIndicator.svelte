@@ -3,7 +3,7 @@
   import WifiOff from '@lucide/svelte/icons/wifi-off';
   import { connectivityStore } from '../stores/connectivity';
   import * as m from '#lib/paraglide/messages.js';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
 
   interface Props {
     testId?: string;

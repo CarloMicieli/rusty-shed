@@ -49,7 +49,7 @@ vi.mock('#lib/toaster.ts', () => ({
 
 // ── Settings state ──
 
-vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
+vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     initialize: vi.fn().mockResolvedValue(undefined),
     markOnboardingCompleted: vi.fn().mockResolvedValue(undefined),
@@ -67,7 +67,7 @@ vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
 
 // ── Theme store ──
 
-vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
+vi.mock('#lib/state/theme.svelte.ts', () => ({
   themeState: {
     initializeFromSettings: vi.fn().mockResolvedValue(undefined),
     setTheme: vi.fn().mockResolvedValue(undefined)
@@ -76,7 +76,7 @@ vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
 
 // ── App state store ──
 
-vi.mock('#lib/stores/app.svelte.ts', () => ({
+vi.mock('#lib/state/app.svelte.ts', () => ({
   appState: {
     version: '',
     setVersion: vi.fn()
@@ -212,7 +212,7 @@ describe('routes/+layout.svelte', () => {
     mockFinanceState.startListening = vi.fn().mockResolvedValue(undefined);
     mockFinanceState.stopListening = vi.fn();
 
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
     settingsState.initialize = vi.fn().mockResolvedValue(undefined);
     settingsState.settings.has_completed_onboarding = true;
   });
@@ -329,7 +329,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('never mounts the page before the onboarding wizard on a first launch', async () => {
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
     settingsState.settings.has_completed_onboarding = false;
     let finishSettings: () => void = () => {};
     settingsState.initialize = vi.fn(
@@ -362,7 +362,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('calls settingsState.initialize on mount', async () => {
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
     await waitFor(() => expect(settingsState.initialize).toHaveBeenCalled(), { timeout: 2000 });
@@ -388,7 +388,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('keeps dashboard shell unmounted while onboarding status is unresolved', async () => {
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
     settingsState.initialize = vi.fn(
       () => new Promise<void>((resolve) => setTimeout(() => resolve(), 60_000))
     );
@@ -401,7 +401,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('defaults to onboarding wizard when has_completed_onboarding is false', async () => {
-    const { settingsState } = await import('#lib/features/settings/SettingsState.svelte.ts');
+    const { settingsState } = await import('#lib/state/settings.svelte.ts');
     settingsState.settings.has_completed_onboarding = false;
 
     mockSuccessfulStartup();

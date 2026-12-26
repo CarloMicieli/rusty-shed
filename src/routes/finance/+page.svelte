@@ -22,7 +22,7 @@
     yearTotal
   } from '#lib/features/budget/utils/budget-year.ts';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
 
   const YEARS_SHOWN = 5;

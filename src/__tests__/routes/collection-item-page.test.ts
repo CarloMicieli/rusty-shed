@@ -23,7 +23,7 @@ vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => mockDashboard
 }));
-vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
+vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => date }
 }));
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));

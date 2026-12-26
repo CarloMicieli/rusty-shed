@@ -4,7 +4,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { categoryLabel, controlLabel } from '#lib/utils/enum-options.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { collectionItemToCardData, isOwnedItem } from '../utils/cardDataMapper';
   import DeleteModelButton from './DeleteModelButton.svelte';

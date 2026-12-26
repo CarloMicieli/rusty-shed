@@ -6,7 +6,7 @@
   import ProductFormFields from './ProductFormFields.svelte';
   import ProductDialogHeader from './ProductDialogHeader.svelte';
   import ProductActionFooter from './ProductActionFooter.svelte';
-  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface Props {
     open?: boolean;

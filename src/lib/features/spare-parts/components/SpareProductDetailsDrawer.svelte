@@ -6,7 +6,7 @@
   import { Button } from '#lib/components/index.ts';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import { PurchaseHistory } from '#lib/features/accessories/index.ts';
-  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { sparePartTypeLabel } from '../utils/spare-parts';
 
