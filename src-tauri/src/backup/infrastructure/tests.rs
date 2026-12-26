@@ -907,6 +907,70 @@ mod roundtrip {
         assert_eq!(same_name, 1);
     }
 
+    /// The names of the wishlists, each with how many models it has.
+    async fn wishlist_names(pool: &sqlx::SqlitePool) -> Vec<(String, i64)> {
+        sqlx::query_as(
+            "SELECT name, (SELECT COUNT(*) FROM wishlist_items WHERE wishlist_id = wishlists.id) \
+             FROM wishlists ORDER BY name",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("query wishlists")
+    }
+
+    async fn add_wishlist(pool: &sqlx::SqlitePool, id: &str, name: &str) {
+        sqlx::query("INSERT INTO wishlists (id, name) VALUES (?, ?)")
+            .bind(id)
+            .bind(name)
+            .execute(pool)
+            .await
+            .expect("add wishlist");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_number_an_imported_wishlist_whose_name_is_taken(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let local = fresh_import_pool().await;
+        add_wishlist(&local, "local-list", "TEST wishlist ").await;
+
+        let first = run_import(&local, &archive_path, media_dir.path()).await;
+        assert_eq!(first.added.wishlists, 1);
+        let expected = vec![
+            ("TEST wishlist ".to_string(), 0),
+            ("Test Wishlist (2)".to_string(), 1),
+        ];
+        assert_eq!(wishlist_names(&local).await, expected);
+
+        // It no longer has the name of the backup, but it is still the same list
+        let second = run_import(&local, &archive_path, media_dir.path()).await;
+        assert_eq!(second.added.wishlists, 0);
+        assert_eq!(second.skipped.wishlists, 1);
+        assert_eq!(wishlist_names(&local).await, expected);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_number_wishlists_with_the_same_name_in_a_backup(pool: sqlx::SqlitePool) {
+        for id in ["list-1", "list-2", "list-3"] {
+            add_wishlist(&pool, id, "Christmas").await;
+        }
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let local = fresh_import_pool().await;
+
+        let first = run_import(&local, &archive_path, media_dir.path()).await;
+        assert_eq!(first.added.wishlists, 3);
+        let expected = ["Christmas", "Christmas (2)", "Christmas (3)"]
+            .map(|name| (name.to_string(), 0))
+            .to_vec();
+        assert_eq!(wishlist_names(&local).await, expected);
+
+        let second = run_import(&local, &archive_path, media_dir.path()).await;
+        assert_eq!(second.skipped.wishlists, 3);
+        assert_eq!(wishlist_names(&local).await, expected);
+    }
+
     /// Track products and decoders of a manufacturer known under another id.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_link_imported_tracks_and_decoders_to_local_records(pool: sqlx::SqlitePool) {

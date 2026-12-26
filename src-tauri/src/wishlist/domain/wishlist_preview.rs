@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
 use crate::wishlist::domain::wishlist_id::WishlistId;
+use crate::wishlist::domain::wishlist_name::is_same_name;
 
 /// Lightweight preview information for a wishlist.
 ///
@@ -39,10 +40,9 @@ impl WishlistPreview {
         id: &WishlistId,
         name: &str,
     ) -> Result<(), DomainError> {
-        let name = name.trim().to_lowercase();
         let is_taken = wishlists
             .iter()
-            .any(|other| other.id != *id && other.name.trim().to_lowercase() == name);
+            .any(|other| other.id != *id && is_same_name(&other.name, name));
 
         if is_taken {
             return Err(DomainError::conflict(

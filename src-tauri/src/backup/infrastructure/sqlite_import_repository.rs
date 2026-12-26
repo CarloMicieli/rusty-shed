@@ -22,6 +22,7 @@ use crate::maintenance::domain::SpareMovementId;
 use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
 use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
+use crate::wishlist::domain::wishlist_name::TakenNames;
 use async_trait::async_trait;
 use chrono::Datelike;
 use sqlx::{Sqlite, SqlitePool, Transaction};
@@ -1884,6 +1885,7 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
+    /// Two wishlists can't have the same name, so one whose name is taken gets a number.
     async fn persist_wishlists(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
@@ -1891,13 +1893,19 @@ impl SqliteImportRepository {
         log: &mut IssueLog,
     ) -> Result<u32, BackupError> {
         let mut added = 0u32;
+        let mut names: TakenNames = sqlx::query_scalar::<_, String>("SELECT name FROM wishlists")
+            .fetch_all(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?
+            .into_iter()
+            .collect();
 
         for wishlist in data
             .wishlists
             .iter()
             .filter(|w| new_ids.wishlist_ids.contains(&w.id))
         {
-            let label = wishlist.name.clone();
+            let label = names.take(&wishlist.name);
             // Only one wishlist can be the default: one already stored keeps its place.
             let result = sqlx::query(
                 "INSERT INTO wishlists \
@@ -1907,7 +1915,7 @@ impl SqliteImportRepository {
                          0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             )
             .bind(&wishlist.id)
-            .bind(&wishlist.name)
+            .bind(&label)
             .bind(&wishlist.notes)
             .bind(wishlist.is_default)
             .execute(&mut **tx)

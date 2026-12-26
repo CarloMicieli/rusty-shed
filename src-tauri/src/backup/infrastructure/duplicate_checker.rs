@@ -523,48 +523,18 @@ impl DuplicateChecker {
         })
     }
 
-    /// Check for duplicate wishlists by name (case-sensitive).
+    /// Check for duplicate wishlists by id, or by exactly the same name.
+    ///
+    /// A list that was given a number when it was restored is found again by its id.
     pub async fn check_wishlists(
         &self,
         wishlists: &[WishlistRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
-        if wishlists.is_empty() {
-            return Ok(DuplicateCheckResult::default());
-        }
-
-        let names: Vec<String> = wishlists.iter().map(|w| w.name.clone()).collect();
-
-        let query = format!(
-            "SELECT name FROM wishlists WHERE name IN ({})",
-            names.iter().map(|_| "?").collect::<Vec<_>>().join(", ")
-        );
-
-        let mut query_builder = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(query));
-        for name in &names {
-            query_builder = query_builder.bind(name);
-        }
-
-        let existing_names: HashSet<String> = query_builder
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .collect();
-
-        let mut duplicate_ids = Vec::new();
-        let mut new_ids = Vec::new();
-
-        for wishlist in wishlists {
-            if existing_names.contains(&wishlist.name) {
-                duplicate_ids.push(wishlist.id.clone());
-            } else {
-                new_ids.push(wishlist.id.clone());
-            }
-        }
-
-        Ok(DuplicateCheckResult {
-            duplicate_ids,
-            new_ids,
-        })
+        let keys = wishlists
+            .iter()
+            .map(|wishlist| (wishlist.id.as_str(), wishlist.name.clone()));
+        self.check_by_id_or_key("SELECT id, name FROM wishlists", keys)
+            .await
     }
 
     /// Check for duplicate prototypes by id, or by company, class, sub-series and category.
