@@ -17,6 +17,10 @@ const mockCommands = vi.hoisted(() => ({
   getCollectionItemMaintenance: vi.fn()
 }));
 
+const drawers = vi.hoisted(() => ({ logMaintenance: vi.fn() }));
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => drawers
+}));
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
@@ -128,7 +132,6 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
   });
 
   function renderItem(item: object) {
-    const openLogMaintenanceDrawer = vi.fn();
     mockCollectionState.fetchCollection.mockResolvedValue(undefined);
     mockCollectionState.getItemById.mockReturnValue(item);
     mockCommands.getCollectionItemDetails.mockResolvedValue({
@@ -136,10 +139,8 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
       image_path: null,
       seller: null
     });
-    render(CollectionItemPage, {
-      context: new Map([['openLogMaintenanceDrawer', openLogMaintenanceDrawer]])
-    });
-    return openLogMaintenanceDrawer;
+    render(CollectionItemPage);
+    return drawers.logMaintenance;
   }
 
   const dueCard = {

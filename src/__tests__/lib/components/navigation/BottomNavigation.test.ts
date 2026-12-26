@@ -4,6 +4,15 @@ import BottomNavigation from '#lib/components/BottomNavigation.svelte';
 
 const mockFetchWishlists = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
+const drawers = vi.hoisted(() => ({
+  addPurchase: vi.fn(),
+  addWishlistItem: vi.fn(),
+  logMaintenance: vi.fn()
+}));
+vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
+  getGlobalDrawers: () => drawers
+}));
+
 // Mock $app/state
 vi.mock('$app/state', () => ({
   page: {
@@ -155,17 +164,16 @@ describe('BottomNavigation', () => {
   });
 
   it.each([
-    ['Purchase', 'openPurchaseDrawer'],
-    ['Wishlist item', 'openWishlistDrawer'],
-    ['Service', 'openLogMaintenanceDrawer']
-  ])('opens the right drawer when adding: %s', async (label, contextKey) => {
-    const open = vi.fn();
-    render(BottomNavigation, { context: new Map([[contextKey, open]]) });
+    ['Purchase', 'addPurchase'],
+    ['Wishlist item', 'addWishlistItem'],
+    ['Service', 'logMaintenance']
+  ] as const)('opens the right drawer when adding: %s', async (label, method) => {
+    render(BottomNavigation);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label}`) }));
 
-    expect(open).toHaveBeenCalledOnce();
+    expect(drawers[method]).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mockFetchWishlists).toHaveBeenCalledTimes(label === 'Wishlist item' ? 1 : 0);
   });

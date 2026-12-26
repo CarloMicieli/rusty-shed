@@ -2,10 +2,11 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { getContext, onMount, untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
   import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import { commands } from '#lib/bindings.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
@@ -40,9 +41,7 @@
   const displayModel = $derived(model ? toRailwayModel(model, collectionItem, imagePath) : null);
 
   const dashboard = getDashboardContext();
-  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
-    'openLogMaintenanceDrawer'
-  );
+  const drawers = getGlobalDrawers();
 
   /** Vehicles on the shelf: a preorder hasn't arrived and a sold one is someone else's to service */
   const serviceableIds = $derived(
@@ -57,7 +56,7 @@
 
   function logServiceFor(ownedRollingStockId: string) {
     vehiclePickerOpen = false;
-    openLogMaintenanceDrawer(ownedRollingStockId);
+    drawers.logMaintenance(ownedRollingStockId);
   }
 
   const dueCards = $derived(
@@ -239,7 +238,7 @@
     {#if dueCards.length > 0}
       <div class="mb-4 space-y-2">
         {#each dueCards as card (card.id)}
-          <ServiceDueNotice item={collectionItem} {card} onLogService={openLogMaintenanceDrawer} />
+          <ServiceDueNotice item={collectionItem} {card} onLogService={drawers.logMaintenance} />
         {/each}
       </div>
     {/if}

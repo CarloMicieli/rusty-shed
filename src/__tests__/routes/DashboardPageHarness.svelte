@@ -1,22 +1,15 @@
 <script lang="ts">
-  import { setContext } from 'svelte';
+  import { untrack } from 'svelte';
+  import { GlobalDrawers, setGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import DashboardPage from '../../routes/dashboard/+page.svelte';
 
   interface Props {
-    openPurchaseDrawer?: () => void;
-    openWishlistDrawer?: () => void;
-    openLogMaintenanceDrawer?: (ownedRollingStockId?: string) => void;
+    drawers?: GlobalDrawers;
   }
 
-  let {
-    openPurchaseDrawer = () => {},
-    openWishlistDrawer = () => {},
-    openLogMaintenanceDrawer = () => {}
-  }: Props = $props();
+  const { drawers = new GlobalDrawers() }: Props = $props();
 
-  setContext('openPurchaseDrawer', () => openPurchaseDrawer());
-  setContext('openWishlistDrawer', () => openWishlistDrawer());
-  setContext('openLogMaintenanceDrawer', (id?: string) => openLogMaintenanceDrawer(id));
+  setGlobalDrawers(untrack(() => drawers));
 </script>
 
 <DashboardPage />

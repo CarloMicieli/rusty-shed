@@ -83,15 +83,3 @@ export function nextStep(state: OnboardingFlowState, config: OnboardingConfig): 
 export function previousStep(state: OnboardingFlowState): void {
   state.currentStep = clampStep(state.currentStep - 1);
 }
-
-export function bootstrapNeedsOnboarding(settings: {
-  has_completed_onboarding?: boolean | null;
-}): boolean {
-  return !settings.has_completed_onboarding;
-}
-
-export async function completeOnboardingStatus(settingsState: {
-  markOnboardingCompleted: () => Promise<void>;
-}): Promise<void> {
-  await settingsState.markOnboardingCompleted();
-}

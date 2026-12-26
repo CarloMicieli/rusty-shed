@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { getContext } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Plus from '@lucide/svelte/icons/plus';
   import Bug from '@lucide/svelte/icons/bug';
   import Settings from '@lucide/svelte/icons/settings';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
@@ -16,9 +16,7 @@
   import MoreMenu from './navigation/MoreMenu.svelte';
 
   const wishlistService = getWishlistContext();
-  const openPurchaseDrawer = getContext<() => void>('openPurchaseDrawer');
-  const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
-  const openLogMaintenanceDrawer = getContext<() => void>('openLogMaintenanceDrawer');
+  const drawers = getGlobalDrawers();
 
   const defaultWishlist = $derived(wishlistService.defaultWishlist);
   const pathname = $derived(page.url.pathname as string);
@@ -54,7 +52,7 @@
 
   function addWishlistItem() {
     if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
-    openWishlistDrawer();
+    drawers.addWishlistItem();
   }
 
   const slotClass =
@@ -141,9 +139,9 @@
   <AddMenu
     open={addMenuOpen}
     onClose={() => (addMenuOpen = false)}
-    onAddPurchase={() => openPurchaseDrawer()}
+    onAddPurchase={() => drawers.addPurchase()}
     onAddWishlistItem={addWishlistItem}
-    onLogMaintenance={() => openLogMaintenanceDrawer()}
+    onLogMaintenance={() => drawers.logMaintenance()}
   />
 
   <MoreMenu open={moreMenuOpen} onClose={() => (moreMenuOpen = false)} items={moreItems} />

@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { getContext, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Heart from '@lucide/svelte/icons/heart';
@@ -11,6 +11,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import House from '@lucide/svelte/icons/house';
   import Wrench from '@lucide/svelte/icons/wrench';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, Card, CardContent, Skeleton } from '#lib/components/index.ts';
   import PageHeader from '#lib/components/PageHeader.svelte';
@@ -34,11 +35,7 @@
 
   const dashboard = getDashboardContext();
   const wishlistService = getWishlistContext();
-  const openPurchaseDrawer = getContext<() => void>('openPurchaseDrawer');
-  const openWishlistDrawer = getContext<() => void>('openWishlistDrawer');
-  const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
-    'openLogMaintenanceDrawer'
-  );
+  const drawers = getGlobalDrawers();
 
   const items = $derived(collectionState.rawItems);
   const isLoading = $derived(
@@ -84,7 +81,7 @@
 
   function handleAddWishlistItem() {
     if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
-    openWishlistDrawer();
+    drawers.addWishlistItem();
   }
 
   const linkClass =
@@ -124,7 +121,7 @@
       />
       <!-- Smaller screens have these under Add in the bottom bar -->
       <div class="mt-4 hidden flex-wrap gap-2 lg:flex">
-        <Button onclick={() => openPurchaseDrawer()}>
+        <Button onclick={() => drawers.addPurchase()}>
           <ShoppingBag aria-hidden="true" />
           {m.purchase_add()}
         </Button>
@@ -132,7 +129,7 @@
           <Heart aria-hidden="true" />
           {m.actions_add_wishlist_item()}
         </Button>
-        <Button variant="outline" onclick={() => openLogMaintenanceDrawer()}>
+        <Button variant="outline" onclick={() => drawers.logMaintenance()}>
           <Wrench aria-hidden="true" />
           {m.actions_log_maintenance()}
         </Button>
@@ -200,7 +197,7 @@
               <p class="mt-2 mb-5 text-sm text-muted-foreground">
                 {m.dashboard_empty_acquisitions_message()}
               </p>
-              <Button onclick={() => openPurchaseDrawer()}>
+              <Button onclick={() => drawers.addPurchase()}>
                 <ShoppingBag aria-hidden="true" />
                 {m.purchase_add()}
               </Button>
@@ -219,7 +216,7 @@
         {#if attention.length > 0}
           <AttentionList
             items={attention.slice(0, ATTENTION_SHOWN)}
-            onLogService={openLogMaintenanceDrawer}
+            onLogService={drawers.logMaintenance}
           />
         {:else if !dashboard.dueMaintenanceFailed}
           <p class="text-muted-foreground">{m.home_attention_empty()}</p>

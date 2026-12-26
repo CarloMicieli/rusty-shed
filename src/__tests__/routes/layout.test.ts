@@ -4,7 +4,8 @@ import { createRawSnippet } from 'svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+const mockInvoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(vi.fn())
 }));
@@ -80,14 +81,6 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
     version: '',
     setVersion: vi.fn()
   }
-}));
-
-// ── safeInvoke from #lib/services ──
-
-const mockSafeInvoke = vi.hoisted(() => vi.fn());
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke: mockSafeInvoke,
-  getErrorMessage: vi.fn((e: unknown) => String(e))
 }));
 
 // ── Feature contexts ──
@@ -181,13 +174,13 @@ vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
 
 import Layout from '../../routes/+layout.svelte';
 
-// Helper to set up default successful safeInvoke responses
+// Helper to set up a startup where every command succeeds
 function mockSuccessfulStartup() {
-  mockSafeInvoke.mockImplementation(async (command: string) => {
-    if (command === 'show_main_window') return { ok: true, data: undefined };
-    if (command === 'get_app_version') return { ok: true, data: '1.0.0' };
-    if (command === 'init_database') return { ok: true, data: undefined };
-    return { ok: true, data: undefined };
+  mockInvoke.mockImplementation(async (command: string) => {
+    if (command === 'show_main_window') return null;
+    if (command === 'get_app_version') return '1.0.0';
+    if (command === 'init_database') return null;
+    return null;
   });
 }
 
@@ -198,6 +191,9 @@ function createChildrenSnippet() {
     setup: () => {}
   }));
 }
+
+/** The commands that were called, in order */
+const invoked = () => mockInvoke.mock.calls.map(([command]) => command);
 
 describe('routes/+layout.svelte', () => {
   beforeEach(async () => {
@@ -221,14 +217,14 @@ describe('routes/+layout.svelte', () => {
   const pendingPromise = () => new Promise<never>((resolve) => setTimeout(resolve, 60_000));
 
   it('renders without throwing', () => {
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
     expect(() => render(Layout, { children: createChildrenSnippet() })).not.toThrow();
   });
 
   it('listens to the requests to close the window until it is removed', async () => {
     const stop = vi.fn();
     mockAppWindow.onCloseRequested.mockResolvedValue(stop);
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
 
     const { unmount } = render(Layout, { children: createChildrenSnippet() });
     expect(mockAppWindow.onCloseRequested).toHaveBeenCalledOnce();
@@ -240,24 +236,26 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('shows a loading spinner during application initialisation', () => {
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
     const { container } = render(Layout, { children: createChildrenSnippet() });
     const spinner = container.querySelector('.animate-spin');
     expect(spinner).not.toBeNull();
   });
 
   it('shows app brand during loading', () => {
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
     render(Layout, { children: createChildrenSnippet() });
     expect(screen.getByText('app_name')).toBeInTheDocument();
   });
 
   it('shows a "Startup Failed" error when init_database fails', async () => {
-    mockSafeInvoke.mockImplementation(async (command: string) => {
-      if (command === 'show_main_window') return { ok: true, data: undefined };
-      if (command === 'get_app_version') return { ok: true, data: '1.0.0' };
-      if (command === 'init_database') return { ok: false, error: { message: 'DB init error' } };
-      return { ok: true, data: undefined };
+    mockInvoke.mockImplementation(async (command: string) => {
+      if (command === 'show_main_window') return null;
+      if (command === 'get_app_version') return '1.0.0';
+      if (command === 'init_database') {
+        throw { DatabaseError: { message: 'DB init error', error_id: 'e-1' } };
+      }
+      return null;
     });
 
     render(Layout, { children: createChildrenSnippet() });
@@ -299,21 +297,21 @@ describe('routes/+layout.svelte', () => {
   it('calls init_database during startup', async () => {
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
-    await waitFor(() => expect(mockSafeInvoke).toHaveBeenCalledWith('init_database'), {
+    await waitFor(() => expect(invoked()).toContain('init_database'), {
       timeout: 2000
     });
   });
 
   it('keeps the page unmounted until init_database completes', async () => {
-    let finishInit: (result: { ok: true; data: undefined }) => void = () => {};
-    mockSafeInvoke.mockImplementation((command: string) =>
+    let finishInit: (result: null) => void = () => {};
+    mockInvoke.mockImplementation((command: string) =>
       command === 'init_database'
         ? new Promise((resolve) => (finishInit = resolve))
-        : Promise.resolve({ ok: true, data: undefined })
+        : Promise.resolve(null)
     );
 
     render(Layout, { children: createChildrenSnippet() });
-    await waitFor(() => expect(mockSafeInvoke).toHaveBeenCalledWith('init_database'), {
+    await waitFor(() => expect(invoked()).toContain('init_database'), {
       timeout: 2000
     });
 
@@ -321,7 +319,7 @@ describe('routes/+layout.svelte', () => {
     expect(screen.queryByTestId('layout-slot')).not.toBeInTheDocument();
     expect(screen.getByText('app_loading_message')).toBeInTheDocument();
 
-    finishInit({ ok: true, data: undefined });
+    finishInit(null);
     await waitFor(() => expect(screen.getByTestId('layout-slot')).toBeInTheDocument(), {
       timeout: 2000
     });
@@ -377,7 +375,7 @@ describe('routes/+layout.svelte', () => {
   });
 
   it('mounts initialization surface within 100ms in test environment', () => {
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
     const start = performance.now();
     const { container } = render(Layout, { children: createChildrenSnippet() });
     const elapsed = performance.now() - start;
@@ -392,7 +390,7 @@ describe('routes/+layout.svelte', () => {
       () => new Promise<void>((resolve) => setTimeout(() => resolve(), 60_000))
     );
 
-    mockSafeInvoke.mockImplementation(pendingPromise);
+    mockInvoke.mockImplementation(pendingPromise);
     render(Layout, { children: createChildrenSnippet() });
 
     expect(screen.queryByTestId('layout-slot')).not.toBeInTheDocument();
@@ -410,7 +408,7 @@ describe('routes/+layout.svelte', () => {
       timeout: 2000
     });
 
-    expect(mockSafeInvoke).not.toHaveBeenCalledWith('init_database');
+    expect(invoked()).not.toContain('init_database');
 
     settingsState.settings.has_completed_onboarding = true;
   });
