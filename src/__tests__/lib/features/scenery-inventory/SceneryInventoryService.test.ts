@@ -25,7 +25,9 @@ const stock = { inventoryId: 'inv-1', sceneryId: 's-1', quantity: 0 };
 const calls = () => invoke.mock.calls.map(([command, args]) => [command, args]);
 
 describe('SceneryInventoryService', () => {
-  beforeEach(() => invoke.mockReset());
+  beforeEach(() => {
+    invoke.mockReset();
+  });
 
   it.each([
     ['get_scenery_kit_inventories', () => service.getSceneryInventories(), undefined],

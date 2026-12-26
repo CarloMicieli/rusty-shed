@@ -11,6 +11,7 @@ import {
   toSpareProductArgs,
   toSparePurchaseArgs
 } from '#lib/schemas/spare-parts-forms.ts';
+import { normalizeError } from '#lib/shared/services/index.ts';
 import { makeSpareProduct, stockError } from './fixtures';
 
 const product = {
@@ -48,13 +49,14 @@ describe('spare parts utilities', () => {
   });
 
   it('explains a stock that is not enough', () => {
-    expect(sparePartsErrorMessage(stockError('error_insufficient_stock', 3, 1), 'Failed')).toBe(
+    const message = (error: unknown) => sparePartsErrorMessage(normalizeError(error), 'Failed');
+    expect(message(stockError('error_insufficient_stock', 3, 1))).toBe(
       'Not enough in stock: 3 available, 1 more needed'
     );
-    expect(sparePartsErrorMessage(stockError('error_pieces_already_used', 3, 47), 'Failed')).toBe(
+    expect(message(stockError('error_pieces_already_used', 3, 47))).toBe(
       'These pieces were already used by a service: 47 would be missing'
     );
-    expect(sparePartsErrorMessage(new Error('Disk full'), 'Failed')).toBe('Failed: Disk full');
+    expect(message(new Error('Disk full'))).toBe('Failed: Disk full');
   });
 });
 

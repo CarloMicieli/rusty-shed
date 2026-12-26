@@ -24,7 +24,7 @@
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { getSparePartsContext, SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
+  import { SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
   import { CreateProductDialog } from '#lib/features/track-inventory/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -53,7 +53,7 @@
   type Creating = 'MANUFACTURER' | 'PRODUCT' | 'INVENTORY';
 
   const publications = getPublicationsContext();
-  const options = new PurchaseOptions({ publications, spareParts: getSparePartsContext() });
+  const options = new PurchaseOptions(publications);
   /** Buying it is what makes it owned */
   const newPublication = { status: 'NONE' } as const;
 

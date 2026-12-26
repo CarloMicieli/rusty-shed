@@ -1,17 +1,11 @@
 <script lang="ts">
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type {
-    Manufacturer,
-    Seller,
-    SellerView,
-    SpareProductView,
-    SparePurchaseView
-  } from '#lib/bindings.ts';
+  import type { Manufacturer, Seller, SparePurchaseView } from '#lib/bindings.ts';
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -33,9 +27,11 @@
     toSparePurchaseArgs
   } from '#lib/schemas/spare-parts-forms.ts';
   import type { SparePurchaseForm } from '#lib/schemas/spare-parts-forms.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
-  import { getSparePartsContext } from '../services/SparePartsService.svelte';
+  import { getSparePartsContext } from '../SparePartsState.svelte';
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
+  import { SparePurchaseOptions } from './SparePartsFormStates.svelte';
   import SpareProductDrawer from './SpareProductDrawer.svelte';
 
   interface Props {
@@ -44,29 +40,20 @@
     purchase?: SparePurchaseView | null;
     /** The product of the purchase, or the one already chosen for a new purchase */
     productId?: string;
+    /** The purchase was saved, so what was spent has changed */
     onSaved: () => void;
-    /** A product was created, whether or not the purchase is saved */
-    onProductSaved: () => void;
   }
 
-  let {
-    open = $bindable(false),
-    purchase = null,
-    productId = '',
-    onSaved,
-    onProductSaved
-  }: Props = $props();
+  let { open = $bindable(false), purchase = null, productId = '', onSaved }: Props = $props();
 
   const formId = $props.id();
-  const service = getSparePartsContext();
+  const spareParts = getSparePartsContext();
+  const options = new SparePurchaseOptions();
   const validators = zod(sparePurchaseSchema());
 
-  let products = $state.raw<SpareProductView[]>([]);
-  let sellers = $state.raw<Pick<SellerView, 'id' | 'name'>[]>([]);
-  let isLoading = $state(false);
-  let loadFailed = $state(false);
   let isSaving = $state(false);
-  let error = $state<string | null>(null);
+  let saveError = $state<string | null>(null);
+  const error = $derived(options.hasFailed ? m.scenery_error_load_form() : saveError);
   let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let sellerOpen = $state(false);
@@ -80,7 +67,7 @@
   /** A past purchase keeps the package size it was made with */
   const packageSize = $derived(
     purchase?.packageSize ??
-      products.find((product) => product.id === $form.spareProductId)?.packageSize
+      options.products.find((product) => product.id === $form.spareProductId)?.packageSize
   );
   const summary = $derived(
     packageSize && isSparePartCount($form.quantity) && $form.unitPrice
@@ -107,36 +94,24 @@
 
   $effect.pre(() => {
     if (!open) return;
-    error = null;
+    saveError = null;
     reset({ data: initialValues() });
   });
 
   $effect(() => {
-    if (open) void load();
+    // What the load changes must not start it again
+    if (open) untrack(() => void options.load());
   });
 
-  async function load() {
-    isLoading = true;
-    loadFailed = false;
-    try {
-      [sellers, products] = await Promise.all([service.fetchSellers(), service.fetchProducts()]);
-    } catch (err) {
-      console.error('[SpareParts] Failed to load the purchase form:', err);
-      loadFailed = true;
-      error = m.scenery_error_load_form();
-    } finally {
-      isLoading = false;
-    }
-  }
-
   async function handleProductSaved(id: string) {
-    onProductSaved();
-    try {
-      products = await service.fetchProducts();
+    // Whether or not the purchase is saved, the page shows the new product
+    void spareParts.load();
+    const result = await options.reloadProducts();
+    if (result.ok) {
       $form.spareProductId = id;
-    } catch (err) {
-      console.error('[SpareParts] Failed to load the products:', err);
-      error = m.scenery_error_load_form();
+    } else {
+      console.error('[SpareParts] Failed to load the products:', result.error);
+      saveError = m.scenery_error_load_form();
     }
   }
 
@@ -147,7 +122,7 @@
   }
 
   function handleSellerSaved({ id, name }: Manufacturer | Seller) {
-    sellers = [...sellers, { id, name }];
+    options.addSeller({ id, name });
     $form.sellerId = id;
     sellerOpen = false;
     sellerDirty = false;
@@ -155,29 +130,35 @@
 
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
-    if (isSaving || isLoading || loadFailed) return;
+    if (isSaving || options.isLoading || options.hasFailed) return;
     isSaving = true;
-    error = null;
-    try {
-      const { valid, data } = await validateForm({ update: true });
-      if (!valid) {
-        void focusFirstError(formElement);
-        return;
-      }
-      const args = toSparePurchaseArgs(data);
-      if (!args) return;
-      await service.savePurchase(data.spareProductId, purchase?.id ?? null, args);
+    saveError = null;
+    await save();
+    isSaving = false;
+  }
+
+  async function save() {
+    const { valid, data } = await validateForm({ update: true });
+    if (!valid) {
+      // A disabled field can't take the focus
+      isSaving = false;
+      void focusFirstError(formElement);
+      return;
+    }
+    const args = toSparePurchaseArgs(data);
+    if (!args) return;
+    const result = await spareParts.savePurchase(data.spareProductId, purchase?.id ?? null, args);
+    if (result.ok) {
       open = false;
       onSaved();
-    } catch (err) {
-      console.error('[SpareParts] Failed to save the purchase:', err);
-      error = purchaseErrorMessage(
-        err,
-        sparePartsErrorMessage(err, m.scenery_error_save_purchase())
-      );
-    } finally {
-      isSaving = false;
+      return;
     }
+    console.error('[SpareParts] Failed to save the purchase:', result.error);
+    // A missing exchange rate can be worked around, and its message tells how
+    saveError =
+      result.error.kind === 'exchange_rate'
+        ? getErrorMessage(result.error)
+        : sparePartsErrorMessage(result.error, m.scenery_error_save_purchase());
   }
 </script>
 
@@ -199,9 +180,9 @@
     />
   {/snippet}
 
-  {#if isLoading}
+  {#if options.isLoading}
     <PurchaseLoadingState />
-  {:else if !loadFailed}
+  {:else if !options.hasFailed}
     <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
@@ -209,7 +190,7 @@
       <FormSelect
         id="spare-purchase-product"
         label={m.scenery_product()}
-        options={products.map((product) => ({
+        options={options.products.map((product) => ({
           value: product.id,
           label: spareProductTitle(product)
         }))}
@@ -255,7 +236,7 @@
       <FormSelect
         id="spare-purchase-seller"
         label={m.track_purchase_field_seller()}
-        options={sellers.map(({ id: value, name: label }) => ({ value, label }))}
+        options={options.sellers.map(({ id: value, name: label }) => ({ value, label }))}
         bind:value={$form.sellerId}
         placeholder={m.spare_parts_seller_placeholder()}
         error={$errors.sellerId?.[0]}
@@ -296,7 +277,7 @@
       onCancel={requestClose}
       onSubmit={() => void handleSubmit()}
       submitting={isSaving}
-      disabled={isLoading || loadFailed}
+      disabled={options.isLoading || options.hasFailed}
     />
   {/snippet}
 </DrawerShell>
@@ -307,7 +288,7 @@
   {#if sellerOpen}
     <QuickAddEntityForm
       target="seller"
-      existingNames={sellers.map(({ name }) => name)}
+      existingNames={options.sellers.map(({ name }) => name)}
       onSuccess={handleSellerSaved}
       onCancel={closeSeller}
       onDirtyChange={(dirty) => (sellerDirty = dirty)}

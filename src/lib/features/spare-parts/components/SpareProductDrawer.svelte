@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Bolt from '@lucide/svelte/icons/bolt';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -18,9 +19,8 @@
     toSpareProductArgs
   } from '#lib/schemas/spare-parts-forms.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
-  import { getSparePartsContext } from '../services/SparePartsService.svelte';
-  import { isConflict } from '#lib/shared/services/index.ts';
   import { sparePartsErrorMessage, sparePartTypeOptions } from '../utils/spare-parts';
+  import { SpareProductEditor } from './SparePartsFormStates.svelte';
 
   interface Props {
     open?: boolean;
@@ -32,14 +32,12 @@
   let { open = $bindable(false), product = null, onSaved }: Props = $props();
 
   const formId = $props.id();
-  const service = getSparePartsContext();
+  const editor = new SpareProductEditor();
   const validators = zod(spareProductSchema());
 
-  let manufacturers = $state.raw<{ value: string; label: string }[]>([]);
-  let isLoading = $state(false);
-  let loadFailed = $state(false);
   let isSaving = $state(false);
-  let error = $state<string | null>(null);
+  let saveError = $state<string | null>(null);
+  const error = $derived(editor.hasFailed ? m.scenery_error_load_form() : saveError);
   let formElement = $state<HTMLFormElement>();
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
@@ -49,53 +47,45 @@
 
   $effect.pre(() => {
     if (!open) return;
-    error = null;
+    saveError = null;
     reset({ data: spareProductForm(product) });
   });
 
   $effect(() => {
-    if (open) void load();
+    // What the load changes must not start it again
+    if (open) untrack(() => void editor.load());
   });
-
-  async function load() {
-    isLoading = true;
-    loadFailed = false;
-    try {
-      const all = await service.fetchManufacturers();
-      manufacturers = all.map(({ id: value, name: label }) => ({ value, label }));
-    } catch (err) {
-      console.error('[SpareParts] Failed to load the product form:', err);
-      loadFailed = true;
-      error = m.scenery_error_load_form();
-    } finally {
-      isLoading = false;
-    }
-  }
 
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
-    if (isSaving || isLoading || loadFailed) return;
+    if (isSaving || editor.isLoading || editor.hasFailed) return;
     isSaving = true;
-    error = null;
-    try {
-      const { valid, data } = await validateForm({ update: true });
-      if (!valid) {
-        void focusFirstError(formElement);
-        return;
-      }
-      const args = toSpareProductArgs(data);
-      if (!args) return;
-      const id = await service.saveProduct(product?.id ?? null, args);
-      open = false;
-      onSaved(id);
-    } catch (err) {
-      console.error('[SpareParts] Failed to save the product:', err);
-      error = isConflict(err)
-        ? m.spare_parts_error_duplicate_name()
-        : sparePartsErrorMessage(err, m.scenery_error_save_product());
-    } finally {
+    saveError = null;
+    await save();
+    isSaving = false;
+  }
+
+  async function save() {
+    const { valid, data } = await validateForm({ update: true });
+    if (!valid) {
+      // A disabled field can't take the focus
       isSaving = false;
+      void focusFirstError(formElement);
+      return;
     }
+    const args = toSpareProductArgs(data);
+    if (!args) return;
+    const result = await editor.save(product?.id ?? null, args);
+    if (!result.ok) {
+      console.error('[SpareParts] Failed to save the product:', result.error);
+      saveError =
+        result.error.kind === 'conflict'
+          ? m.spare_parts_error_duplicate_name()
+          : sparePartsErrorMessage(result.error, m.scenery_error_save_product());
+      return;
+    }
+    open = false;
+    onSaved(result.data);
   }
 </script>
 
@@ -117,9 +107,9 @@
     />
   {/snippet}
 
-  {#if isLoading}
+  {#if editor.isLoading}
     <PurchaseLoadingState />
-  {:else if !loadFailed}
+  {:else if !editor.hasFailed}
     <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
@@ -134,7 +124,7 @@
       <FormSelect
         id="spare-product-manufacturer"
         label={m.scenery_manufacturer()}
-        options={manufacturers}
+        options={editor.manufacturers.map(({ id: value, name: label }) => ({ value, label }))}
         bind:value={$form.manufacturerId}
         placeholder={m.wishlist_modal_manufacturer_placeholder()}
         error={$errors.manufacturerId?.[0]}
@@ -202,7 +192,7 @@
       onCancel={requestClose}
       onSubmit={() => void handleSubmit()}
       submitting={isSaving}
-      disabled={isLoading || loadFailed}
+      disabled={editor.isLoading || editor.hasFailed}
     />
   {/snippet}
 </DrawerShell>

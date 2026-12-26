@@ -33,7 +33,9 @@ const none = { inventoryId: 'inv-1', trackId: 'track-1', quantity: 0 };
 const calls = () => invoke.mock.calls.map(([command, args]) => [command, args]);
 
 describe('TrackInventoryService', () => {
-  beforeEach(() => invoke.mockReset());
+  beforeEach(() => {
+    invoke.mockReset();
+  });
 
   it.each([
     ['get_railway_track_inventories', () => service.getTrackInventories(), undefined],
