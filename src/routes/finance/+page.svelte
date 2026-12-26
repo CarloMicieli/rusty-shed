@@ -24,6 +24,8 @@
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, getToastMessage } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   const collectionState = getCollectionContext();
 
@@ -59,7 +61,10 @@
   async function handleRemove() {
     const extra = toRemove;
     toRemove = null;
-    if (extra) await budget.removeExtra(extra.id);
+    if (!extra) return;
+    const result = await budget.removeExtra(extra.id);
+    if (result.ok) toaster.success({ title: m.budget_extra_removed() });
+    else toaster.error({ title: getToastMessage(result.error) });
   }
 </script>
 
@@ -121,8 +126,8 @@
         role="alert"
       >
         <p class="font-semibold text-destructive">{m.budget_error_load()}</p>
-        <p class="text-sm text-muted-foreground">{budget.error}</p>
-        <Button variant="outline" onclick={() => void budget.load()}>
+        <p class="text-sm text-muted-foreground">{getErrorMessage(budget.error)}</p>
+        <Button variant="outline" disabled={budget.isLoading} onclick={() => void budget.load()}>
           {m.budget_error_retry()}
         </Button>
       </div>
@@ -221,7 +226,7 @@
     year={data.year}
     initialMonth={currentMonth ?? 12}
     currency={data.currency}
-    onSave={(extra) => budget.addExtra({ year: budget.year, ...extra })}
+    onSave={(extra) => budget.addExtra(extra)}
     onClose={() => (extraDrawerOpen = false)}
   />
 {/if}

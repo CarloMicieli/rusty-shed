@@ -3,7 +3,7 @@
   import type { BudgetDashboardSummary } from '#lib/bindings.ts';
   import ChartGrid from '#lib/components/charts/ChartGrid.svelte';
   import { chartScale } from '#lib/components/charts/chart-scale.ts';
-  import { monthNames, share } from '#lib/features/budget/utils/budget-year.ts';
+  import { monthNames, share } from '#lib/features/budget/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
 

@@ -1,12 +1,8 @@
-import {
-  commands,
-  type AddExtraBudgetArgs_Deserialize,
-  type SetBudgetConfigArgs_Deserialize
-} from '#lib/bindings.ts';
-import * as m from '#lib/paraglide/messages.js';
-import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-import { toaster } from '#lib/toaster.ts';
-import { toBudgetYear, type BudgetYear } from './utils/budget-year';
+import type { AddExtraBudgetArgs, SetBudgetConfigArgs } from '#lib/bindings.ts';
+import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
+import * as service from './services/BudgetService';
+import type { BudgetYear } from './utils/budget-year';
 
 /**
  * The budget and spending of the year on screen.
@@ -16,7 +12,8 @@ import { toBudgetYear, type BudgetYear } from './utils/budget-year';
 export class BudgetYearState {
   #year = $state(0);
   #data = $state.raw<BudgetYear | null>(null);
-  #error = $state<string | null>(null);
+  #error = $state.raw<NormalizedError | null>(null);
+  #isLoading = $state(false);
   #request = 0;
 
   constructor(year: number) {
@@ -32,57 +29,55 @@ export class BudgetYearState {
     return this.#data;
   }
 
-  get error(): string | null {
+  /** Why the last load of the selected year failed */
+  get error(): NormalizedError | null {
     return this.#error;
+  }
+
+  get isLoading(): boolean {
+    return this.#isLoading;
   }
 
   async load(year: number = this.#year): Promise<void> {
     const request = ++this.#request;
-    if (year !== this.#year) this.#data = null;
-    this.#year = year;
-    this.#error = null;
-    try {
-      const [bootstrap, extras] = await Promise.all([
-        commands.getBudgetBootstrap({ year }),
-        commands.getExtraBudgets({ year })
-      ]);
-      // Another year or a newer answer may have been asked for in the meantime
-      if (request === this.#request) this.#data = toBudgetYear(year, bootstrap, extras);
-    } catch (err) {
-      console.error('[Finance] Failed to load:', err);
-      if (request === this.#request) this.#error = getErrorMessage(normalizeError(err));
+    if (year !== this.#year) {
+      this.#year = year;
+      this.#data = null;
+      this.#error = null;
     }
+    this.#isLoading = true;
+    const result = await logged('[Budget] Failed to load', service.getBudgetYear(year));
+    // Another year or a newer answer may have been asked for in the meantime
+    if (request !== this.#request) return;
+
+    this.#isLoading = false;
+    this.#error = result.ok ? null : result.error;
+    if (result.ok) this.#data = result.data;
   }
+
+  // The changes below load the year again once they are saved
 
   /** The budget takes the currency from the settings, as the purchases do */
-  saveBudget(args: Omit<SetBudgetConfigArgs_Deserialize, 'currency'>): Promise<boolean> {
-    return this.#change(() => commands.setBudgetConfig(args), m.budget_config_saved());
+  saveBudget(budget: Omit<SetBudgetConfigArgs, 'currency'>): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('save the budget', service.setBudget(budget));
   }
 
-  addExtra(args: Omit<AddExtraBudgetArgs_Deserialize, 'currency'>): Promise<boolean> {
-    // Only extras in the currency of the budget add to it
-    const currency = this.#data?.currency;
-    return this.#change(
-      () => commands.addExtraBudget({ ...args, currency }),
-      m.budget_extra_saved_toast()
+  /** Adds money to a month of the selected year */
+  addExtra(extra: Omit<AddExtraBudgetArgs, 'currency' | 'year'>): Promise<SafeResult<unknown>> {
+    return this.#thenLoad(
+      'add the extra budget',
+      // Only extras in the currency of the budget add to it
+      service.addExtraBudget({ ...extra, year: this.#year, currency: this.#data?.currency })
     );
   }
 
-  removeExtra(id: string): Promise<boolean> {
-    return this.#change(() => commands.removeExtraBudget({ id }), m.budget_extra_removed());
+  removeExtra(id: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoad('remove the extra budget', service.removeExtraBudget(id));
   }
 
-  /** Resolves to whether the change was saved */
-  async #change(run: () => Promise<unknown>, success: string): Promise<boolean> {
-    try {
-      await run();
-    } catch (err) {
-      console.error('[Finance] Failed to save:', err);
-      toaster.error({ title: getErrorMessage(normalizeError(err)) });
-      return false;
-    }
-    toaster.success({ title: success });
-    await this.load();
-    return true;
+  async #thenLoad<T>(what: string, change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
+    const result = await logged(`[Budget] Failed to ${what}`, change);
+    if (result.ok) await this.load();
+    return result;
   }
 }

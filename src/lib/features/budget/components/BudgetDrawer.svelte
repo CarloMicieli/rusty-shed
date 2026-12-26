@@ -10,18 +10,21 @@
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Props {
     /** The budget to edit, or null for the first one */
     config: BudgetConfigDto | null;
-    /** Resolves to whether it was saved; the drawer stays open when it wasn't */
-    onSave: (budget: { mode: BudgetMode; baseAmount: number }) => Promise<boolean>;
+    /** The drawer stays open and shows the failure when it was not saved */
+    onSave: (budget: { mode: BudgetMode; baseAmount: number }) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
   const { config, onSave, onClose }: Props = $props();
 
   let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
 
   const form = createDrawerForm<
     { mode: BudgetMode; amount: number | null },
@@ -55,15 +58,26 @@
     const { mode, amount } = form.values;
     if (!form.isValid || amount === null) return;
     isSubmitting = true;
-    try {
-      if (await onSave({ mode, baseAmount: amount })) onClose();
-    } finally {
-      isSubmitting = false;
+    error = null;
+    const result = await onSave({ mode, baseAmount: amount });
+    isSubmitting = false;
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
     }
+    toaster.success({ title: m.budget_config_saved() });
+    onClose();
   }
 </script>
 
-<DrawerShell open {onClose} size="md" hasChanges={form.isDirty} labelledby="budget-drawer-title">
+<DrawerShell
+  open
+  {onClose}
+  {error}
+  size="md"
+  hasChanges={form.isDirty}
+  labelledby="budget-drawer-title"
+>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="budget-drawer-title"
