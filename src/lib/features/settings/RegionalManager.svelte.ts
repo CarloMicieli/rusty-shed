@@ -7,10 +7,10 @@
  */
 
 import { settingsState } from './SettingsState.svelte';
-import { commands } from '$lib/bindings';
-import { log } from '$lib/tauri-logger';
-import { InvalidInputError, parsePositiveNumber } from '$lib/utils/user-input';
-import * as m from '$lib/paraglide/messages';
+import { commands } from '#lib/bindings.ts';
+import { log } from '#lib/tauri-logger.ts';
+import { InvalidInputError, parsePositiveNumber } from '#lib/utils/user-input.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 const MM_PER_INCH = 25.4;
 
@@ -99,7 +99,7 @@ class RegionalManager {
 
   /**
    * Return the symbol character for any currency code using the current locale.
-   * Replaces getCurrencySymbol() from $lib/utils/currency.
+   * Replaces getCurrencySymbol() from #lib/utils/currency.
    */
   getCurrencySymbol(currency: string): string {
     try {

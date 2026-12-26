@@ -5,8 +5,8 @@ import {
   PRIMARY_ITEMS,
   SIDEBAR_MORE_ITEMS,
   SIDEBAR_SHORT_GROUPS
-} from '$lib/components/navigation/config';
-import { isActive } from '$lib/components/navigation/utils';
+} from '#lib/components/navigation/config.ts';
+import { isActive } from '#lib/components/navigation/utils.ts';
 
 /**
  * Tests for navigation config changes introduced in feature 027-wishlist-item-detail.

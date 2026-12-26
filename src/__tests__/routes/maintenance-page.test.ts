@@ -5,14 +5,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 
@@ -21,10 +21,10 @@ const context = vi.hoisted(() => ({
   collection: { rawItems: [] as unknown[] }
 }));
 
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: context.collection
 }));
 
@@ -43,7 +43,7 @@ const mockStateInstance = vi.hoisted(() => ({
   retry: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/features/maintenance/MaintenanceState.svelte', () => ({
+vi.mock('#lib/features/maintenance/MaintenanceState.svelte.ts', () => ({
   default: function MockMaintenanceState() {
     return mockStateInstance;
   },

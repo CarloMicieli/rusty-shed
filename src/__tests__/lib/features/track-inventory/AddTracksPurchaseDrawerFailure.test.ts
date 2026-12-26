@@ -1,22 +1,22 @@
 import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 const service = vi.hoisted(() => ({ addPurchase: vi.fn(), updatePurchase: vi.fn() }));
 
 vi.mock('$app/forms', () => import('../../../mocks/submittable-forms'));
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayTrackProducts: vi.fn().mockResolvedValue([]),
     getSellers: vi.fn().mockResolvedValue([]),
     getManufacturers: vi.fn().mockResolvedValue([])
   }
 }));
-vi.mock('$lib/features/track-inventory/services/TrackInventoryService.svelte', () => ({
+vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts', () => ({
   getTrackInventoryContext: () => service
 }));
 
-import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
 import { makeTrackPurchase } from './fixtures';
 
 // Uses the real superforms, which empties a form once it is submitted successfully

@@ -8,7 +8,7 @@
  */
 
 import { setContext, getContext } from 'svelte';
-import { setLocale, getLocale, locales } from '$lib/paraglide/runtime.js';
+import { setLocale, getLocale, locales } from '#lib/paraglide/runtime.js';
 
 // Type for available language tags (from Paraglide)
 export type AvailableLanguageTag = (typeof locales)[number];

@@ -1,16 +1,19 @@
-import { commands } from '$lib/bindings';
-import type { Language, Manufacturer, Seller } from '$lib/bindings';
-import type { SelectOption } from '$lib/components/SearchableSelect.svelte';
-import { decoderLabel, interfaceLabel } from '$lib/features/dcc-management/utils/digital-vehicles';
-import type { PublicationsState } from '$lib/features/publications';
-import { publicationTitle } from '$lib/features/publications/utils/publications';
-import type { SceneryInventoryService } from '$lib/features/scenery-inventory';
-import { sceneryTitle } from '$lib/features/scenery-inventory/utils/scenery-items';
-import type { SparePartsService } from '$lib/features/spare-parts';
-import { spareProductTitle } from '$lib/features/spare-parts/utils/spare-parts';
-import type { TrackInventoryService } from '$lib/features/track-inventory';
-import { trackTitle } from '$lib/features/track-inventory/utils/track-items';
-import type { PurchaseKind } from '$lib/schemas/purchase-form';
+import { commands } from '#lib/bindings.ts';
+import type { Language, Manufacturer, Seller } from '#lib/bindings.ts';
+import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+import {
+  decoderLabel,
+  interfaceLabel
+} from '#lib/features/dcc-management/utils/digital-vehicles.ts';
+import type { PublicationsState } from '#lib/features/publications/index.ts';
+import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
+import type { SceneryInventoryService } from '#lib/features/scenery-inventory/index.ts';
+import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
+import type { SparePartsService } from '#lib/features/spare-parts/index.ts';
+import { spareProductTitle } from '#lib/features/spare-parts/utils/spare-parts.ts';
+import type { TrackInventoryService } from '#lib/features/track-inventory/index.ts';
+import { trackTitle } from '#lib/features/track-inventory/utils/track-items.ts';
+import type { PurchaseKind } from '#lib/schemas/purchase-form.ts';
 
 type ProductKind = Exclude<PurchaseKind, 'RAILWAY_MODEL'>;
 type StockKind = 'TRACK' | 'SCENERY';

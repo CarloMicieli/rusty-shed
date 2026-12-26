@@ -1,9 +1,9 @@
 <script lang="ts">
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { MagazineSeriesView, MissingIssues } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { MagazineSeriesView, MissingIssues } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { missingLabel } from '../utils/publications';
 
   interface Props {

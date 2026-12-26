@@ -10,7 +10,7 @@ import type {
   RollingStockCategory,
   RollingStockDetails_Serialize,
   ServiceLevel
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 /**
  * What the catalogue says about a model beyond the fields of the form.

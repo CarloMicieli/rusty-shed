@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { IconComponent } from '$lib/config/icons';
+  import type { IconComponent } from '#lib/config/icons.ts';
 
   interface Props {
     icon: IconComponent;

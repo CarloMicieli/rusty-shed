@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import * as m from '$lib/paraglide/messages.js';
-import type { RailwayModelId } from '$lib/bindings';
+import * as m from '#lib/paraglide/messages.js';
+import type { RailwayModelId } from '#lib/bindings.ts';
 
 vi.mock('$app/forms', () => import('../mocks/submittable-forms'));
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     addRollingStockToModel: vi.fn(),
     setRollingStockCoupler: vi.fn(),
@@ -13,11 +13,11 @@ vi.mock('$lib/bindings', () => ({
     getLiveries: vi.fn()
   }
 }));
-vi.mock('$lib/toaster', () => ({ toaster: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('#lib/toaster.ts', () => ({ toaster: { error: vi.fn(), success: vi.fn() } }));
 
-import { commands } from '$lib/bindings';
-import { toaster } from '$lib/toaster';
-import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+import { commands } from '#lib/bindings.ts';
+import { toaster } from '#lib/toaster.ts';
+import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
 import { e646, e656 } from '../lib/features/prototypes/fixtures';
 
 const lengthLabel = `${m.rolling_stock_field_length()} (mm)`;

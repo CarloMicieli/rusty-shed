@@ -2,25 +2,25 @@
   import { getContext, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button, Skeleton } from '$lib/components';
-  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button, Skeleton } from '#lib/components/index.ts';
+  import DetailBackLink from '#lib/components/DetailBackLink.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import MaintenanceDetailState, {
     setMaintenanceDetailState
-  } from '$lib/features/maintenance/MaintenanceDetailState.svelte';
-  import MaintenanceEventTimeline from '$lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
+  } from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
+  import MaintenanceEventTimeline from '#lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
   import {
     findVehicleItem,
     isDue,
     toMaintenanceEntry
-  } from '$lib/features/maintenance/utils/maintenance-entries';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/maintenance/utils/maintenance-entries.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   const maintenanceDetailState = new MaintenanceDetailState();
   setMaintenanceDetailState(maintenanceDetailState);
@@ -29,8 +29,7 @@
   const openLogMaintenanceDrawer = getContext<(ownedRollingStockId?: string) => void>(
     'openLogMaintenanceDrawer'
   );
-
-  const cardId = $derived(decodeURIComponent($page.params['id'] ?? ''));
+  const cardId = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const card = $derived(maintenanceDetailState.card);
   const entry = $derived(
     card
@@ -41,6 +40,7 @@
       : null
   );
   const due = $derived(card !== null && isDue(card));
+
   const product = $derived(
     [card?.displayInfo?.manufacturerName, card?.displayInfo?.productCode].filter(Boolean).join(' ')
   );
@@ -52,7 +52,7 @@
     await maintenanceDetailState.loadCard(id);
     // No card and no error: it doesn't exist any more
     if (!maintenanceDetailState.card && !maintenanceDetailState.error) {
-      await goto(resolve('/maintenance'));
+      await goto(resolve('maintenance'));
     }
   }
 
@@ -100,7 +100,7 @@
           {/if}
           {#if entry.item}
             <a
-              href={resolve(`/collection/${entry.item.id.split(':').pop()}`)}
+              href={resolve(`collection/${entry.item.id.split(':').pop()}`)}
               class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[color:var(--primary-text,var(--primary))] hover:underline md:min-h-0"
             >
               {m.maintenance_open_model()}

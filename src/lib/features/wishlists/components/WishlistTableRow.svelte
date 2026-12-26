@@ -5,12 +5,12 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { commands, type RailwayModelView, type WishlistItem } from '$lib/bindings';
-  import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { commands, type RailwayModelView, type WishlistItem } from '#lib/bindings.ts';
+  import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
@@ -84,7 +84,7 @@
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
 
   function openItem() {
-    void goto(resolve(`/wishlists/${wishlistId}/items/${item.id}?view=${viewMode}`));
+    void goto(resolve(`wishlists/${wishlistId}/items/${item.id}?view=${viewMode}`));
   }
 </script>
 

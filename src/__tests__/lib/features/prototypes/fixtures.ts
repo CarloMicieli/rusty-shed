@@ -1,4 +1,4 @@
-import type { LiveryView, PrototypeView } from '$lib/bindings';
+import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
 
 const noText = { en: null, it: null, de: null, fr: null };
 

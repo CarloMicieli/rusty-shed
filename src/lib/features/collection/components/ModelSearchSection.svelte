@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { CatalogueModelView_Serialize, Manufacturer, SellerView } from '$lib/bindings';
-  import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { CatalogueModelView_Serialize, Manufacturer, SellerView } from '#lib/bindings.ts';
+  import type { AddModelFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { Collapsible as CollapsiblePrimitive } from 'bits-ui';
-  import { Button } from '$lib/components';
-  import ModelInfoSection from '$lib/components/drawer/sections/ModelInfoSection.svelte';
+  import { Button } from '#lib/components/index.ts';
+  import ModelInfoSection from '#lib/components/drawer/sections/ModelInfoSection.svelte';
   import CatalogueLookup from './CatalogueLookup.svelte';
   import RollingStockEntry from './RollingStockEntry.svelte';
   import PurchaseSection from './PurchaseSection.svelte';

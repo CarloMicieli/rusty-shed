@@ -3,7 +3,7 @@ import type {
   SceneryProduct,
   SceneryProductView,
   SceneryPurchaseView
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 export function makeProduct(
   code: string,

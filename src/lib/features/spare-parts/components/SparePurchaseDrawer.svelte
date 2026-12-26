@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import { defaults, superForm } from 'sveltekit-superforms';
@@ -11,8 +11,8 @@
     SellerView,
     SpareProductView,
     SparePurchaseView
-  } from '$lib/bindings';
-  import { DatePickerInput } from '$lib/components';
+  } from '#lib/bindings.ts';
+  import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -22,18 +22,18 @@
     FormPrice,
     FormSelect,
     QuickAddShell
-  } from '$lib/components/drawer';
-  import { PurchaseLoadingState } from '$lib/features/accessories';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     isSparePartCount,
     sparePurchaseSchema,
     toSparePurchaseArgs
-  } from '$lib/schemas/spare-parts-forms';
-  import type { SparePurchaseForm } from '$lib/schemas/spare-parts-forms';
-  import { focusFirstError } from '$lib/utils/first-error';
+  } from '#lib/schemas/spare-parts-forms.ts';
+  import type { SparePurchaseForm } from '#lib/schemas/spare-parts-forms.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSparePartsContext } from '../services/SparePartsService.svelte';
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import SpareProductDrawer from './SpareProductDrawer.svelte';

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
-import SearchResultCard from '$lib/features/search/components/SearchResultCard.svelte';
-import type { GlobalSearchResultView } from '$lib/bindings';
+import SearchResultCard from '#lib/features/search/components/SearchResultCard.svelte';
+import type { GlobalSearchResultView } from '#lib/bindings.ts';
 
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   search_source_collection: () => 'Collection',
   search_source_wishlist: () => 'Wishlist'
 }));

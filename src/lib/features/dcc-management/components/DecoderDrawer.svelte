@@ -1,16 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
-  import { Button } from '$lib/components';
-  import { DrawerFooter, DrawerHeader, DrawerShell, FormInput } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import { Button } from '#lib/components/index.ts';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    FormInput
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     decoderInstallSchema,
     type DecoderInstallFormData
-  } from '$lib/schemas/decoder-install-form';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/schemas/decoder-install-form.ts';
+  import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import { decoderLabel, findAddressOwner, interfaceLabel } from '../utils/digital-vehicles';
   import type { DigitalVehicle } from '../utils/digital-vehicles';

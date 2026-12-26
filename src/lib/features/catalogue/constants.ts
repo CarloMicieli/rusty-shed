@@ -1,4 +1,4 @@
-import type { ConstantItem as BaseConstantItem } from '$lib/types/constant_item';
+import type { ConstantItem as BaseConstantItem } from '#lib/types/constant_item.ts';
 
 export type ConstantItem = BaseConstantItem;
 

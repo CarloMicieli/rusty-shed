@@ -1,4 +1,4 @@
-import type { Category, Scale, PowerMethod, WishlistPriority } from '$lib/bindings';
+import type { Category, Scale, PowerMethod, WishlistPriority } from '#lib/bindings.ts';
 
 /**
  * Form state for rolling stock entry within the railway model form

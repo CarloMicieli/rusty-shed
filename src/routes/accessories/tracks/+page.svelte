@@ -2,36 +2,36 @@
   import { untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import { Button, EmptyState, Input, Skeleton } from '$lib/components';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import { Button, EmptyState, Input, Skeleton } from '#lib/components/index.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import {
     AccessoriesHeader,
     CreateInventoryDialog,
     InventoryTabs,
     PurchaseHistory,
     RenameInventoryDialog
-  } from '$lib/features/accessories';
-  import { getTrackInventoryContext } from '$lib/features/track-inventory';
+  } from '#lib/features/accessories/index.ts';
+  import { getTrackInventoryContext } from '#lib/features/track-inventory/index.ts';
   import type {
     TrackInventoryItemView,
     TrackInventoryListItem,
     TrackInventoryView
-  } from '$lib/features/track-inventory';
-  import type { TrackPurchaseView } from '$lib/bindings';
-  import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
-  import QuantitiesDialog from '$lib/features/track-inventory/components/QuantitiesDialog.svelte';
-  import TrackDetailsDrawer from '$lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
-  import TrackTable from '$lib/features/track-inventory/components/TrackTable.svelte';
+  } from '#lib/features/track-inventory/index.ts';
+  import type { TrackPurchaseView } from '#lib/bindings.ts';
+  import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+  import QuantitiesDialog from '#lib/features/track-inventory/components/QuantitiesDialog.svelte';
+  import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
+  import TrackTable from '#lib/features/track-inventory/components/TrackTable.svelte';
   import {
     groupItems,
     matchesQuery,
     trackTitle
-  } from '$lib/features/track-inventory/utils/track-items';
-  import { normalizeError } from '$lib/shared/services/TauriAdapter';
-  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/track-inventory/utils/track-items.ts';
+  import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
+  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
     title: string;
@@ -352,7 +352,7 @@
 />
 
 {#if toEdit}
-  {@const item = toEdit}
+  {const item = $derived(toEdit)}
   <QuantitiesDialog
     {item}
     onSave={(quantity, required) => handleSaveQuantities(item, quantity, required)}

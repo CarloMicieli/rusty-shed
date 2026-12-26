@@ -12,8 +12,8 @@
 <script lang="ts">
   import { DropdownMenu } from 'bits-ui';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
-  import { buttonVariants } from '$lib/components/ui/button';
-  import { cn } from '$lib/utils.js';
+  import { buttonVariants } from '#lib/components/ui/button/index.ts';
+  import { cn } from '#lib/utils.js';
 
   interface Props {
     /** Accessible name of the button that opens the menu */
@@ -44,7 +44,7 @@
       class="z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-hidden"
     >
       {#each actions as action (action.label)}
-        {@const Icon = action.icon}
+        {const Icon = $derived(action.icon)}
         <DropdownMenu.Item
           onSelect={action.onSelect}
           class={[

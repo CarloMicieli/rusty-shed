@@ -4,11 +4,11 @@ import type {
   DecoderType,
   DigitalRollingStockView,
   InstallableRollingStockView
-} from '$lib/bindings';
-import { getDccInterfaceOptions } from '$lib/components/model-details/components/constants';
-import * as m from '$lib/paraglide/messages.js';
-import { controlLabel } from '$lib/utils/enum-options';
-import { vehicleName } from '$lib/utils/vehicle-name';
+} from '#lib/bindings.ts';
+import { getDccInterfaceOptions } from '#lib/components/model-details/components/constants.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { controlLabel } from '#lib/utils/enum-options.ts';
+import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 /** Running vehicles first, then what is still to set up */
 export const DIGITAL_GROUPS = ['addressed', 'unaddressed', 'ready'] as const;

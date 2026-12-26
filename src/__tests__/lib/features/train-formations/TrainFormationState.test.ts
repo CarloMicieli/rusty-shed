@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
+import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
 import { makeCategory, makeDetail, makeElement, makePrototype, makeSummary } from './fixtures';
 
 const mockedToaster = vi.hoisted(() => ({
@@ -7,13 +7,13 @@ const mockedToaster = vi.hoisted(() => ({
   success: vi.fn()
 }));
 
-vi.mock('$lib/toaster', () => ({ toaster: mockedToaster }));
+vi.mock('#lib/toaster.ts', () => ({ toaster: mockedToaster }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   formations_element_removed: () => 'Element removed'
 }));
 
-vi.mock('$lib/features/train-formations/services/formations.service.js', () => ({
+vi.mock('#lib/features/train-formations/services/formations.service.js', () => ({
   getTrainFormations: vi.fn(),
   getTrainFormation: vi.fn(),
   createTrainFormation: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('$lib/features/train-formations/services/formations.service.js', () => (
   setTractionOverride: vi.fn()
 }));
 
-import * as svc from '$lib/features/train-formations/services/formations.service.js';
+import * as svc from '#lib/features/train-formations/services/formations.service.js';
 
 describe('TrainFormationState', () => {
   beforeEach(() => {

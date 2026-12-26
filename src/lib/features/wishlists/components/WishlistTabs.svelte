@@ -3,11 +3,11 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Star from '@lucide/svelte/icons/star';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { WishlistPreview } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
+  import type { WishlistPreview } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
 
   interface Props {
     wishlists: WishlistPreview[];
@@ -105,7 +105,7 @@
       class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-0.5"
     >
       {#each wishlists as wishlist (wishlist.id)}
-        {@const active = wishlist.id === activeWishlist?.id}
+        {const active = $derived(wishlist.id === activeWishlist?.id)}
         <button
           type="button"
           aria-pressed={active}

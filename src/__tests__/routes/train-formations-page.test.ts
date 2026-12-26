@@ -21,14 +21,13 @@ const getDepot = vi.hoisted(() => vi.fn());
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const goto = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/features/depot/services/DepotService', () => ({ getDepot }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/features/depot/services/DepotService.ts', () => ({ getDepot }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$app/stores', async () => {
-  const { readable } = await import('svelte/store');
-  return { page: readable({ params: { id: 'tee' }, url: new URL('http://localhost/') }) };
-});
+vi.mock('$app/state', () => ({
+  page: { params: { id: 'tee' }, url: new URL('http://localhost/') }
+}));
 
 import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
 import FormationsPage from '../../routes/train-formations/+page.svelte';

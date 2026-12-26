@@ -1,4 +1,4 @@
-import type { OwnValues, RollingStockCategory, ServiceLevel } from '$lib/bindings';
+import type { OwnValues, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
 
 /** Form slice used by the rolling-stock tab spec grid (mirrors editor state). */
 export interface RollingStockUnitSpecsFormState {

@@ -3,10 +3,10 @@ import type {
   PrototypeView,
   TrainFormationDetail,
   TrainFormationSummary
-} from '$lib/bindings';
-import type { DepotGroupId, DepotVehicle } from '$lib/features/depot';
-import * as m from '$lib/paraglide/messages.js';
-import { vehicleName } from '$lib/utils/vehicle-name';
+} from '#lib/bindings.ts';
+import type { DepotGroupId, DepotVehicle } from '#lib/features/depot/index.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 export const VEHICLE_KINDS = [
   'LOCOMOTIVE',

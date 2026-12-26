@@ -1,6 +1,6 @@
 import { setContext, getContext } from 'svelte';
-import { toaster } from '$lib/toaster';
-import * as m from '$lib/paraglide/messages.js';
+import { toaster } from '#lib/toaster.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type {
   WishlistView,
   WishlistItem,
@@ -8,9 +8,14 @@ import type {
   WishlistItemView,
   AddRailwayModelResult,
   AddRailwayModelToWishListArgs
-} from '$lib/bindings';
-import { existingModelMessage } from '$lib/features/catalogue/existing-model-message';
-import { safeInvoke, getErrorMessage, isRetryableError, type NormalizedError } from '$lib/services';
+} from '#lib/bindings.ts';
+import { existingModelMessage } from '#lib/features/catalogue/existing-model-message.ts';
+import {
+  safeInvoke,
+  getErrorMessage,
+  isRetryableError,
+  type NormalizedError
+} from '#lib/services/index.ts';
 
 // Using WishlistPreview from bindings directly
 export type { WishlistPreview as WishlistPreviewLite };

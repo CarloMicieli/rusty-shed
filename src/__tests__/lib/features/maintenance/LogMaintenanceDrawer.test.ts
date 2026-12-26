@@ -8,18 +8,18 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
-vi.mock('$lib/shared/services/TauriAdapter', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/shared/services/TauriAdapter')>()),
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
+vi.mock('#lib/shared/services/TauriAdapter.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/shared/services/TauriAdapter.ts')>()),
   safeInvoke: vi.fn().mockResolvedValue({
     ok: true,
     data: { items: [{ rollingStocks: [{ id: 'owned-1', series: 'E.444' }] }] }
   })
 }));
 
-import { safeInvoke } from '$lib/shared/services/TauriAdapter';
-import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 import { makeSpareProduct, stockError } from '../spare-parts/fixtures';
 
 const close = makeSpareProduct('close', { name: 'Close couplers', stock: 3 });

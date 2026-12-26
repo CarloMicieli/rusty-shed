@@ -1,5 +1,5 @@
-import type { Language, LocalizedText, LocalizedText_Serialize } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { Language, LocalizedText, LocalizedText_Serialize } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export const LANGUAGES = ['en', 'it', 'de', 'fr'] as const satisfies readonly Language[];
 

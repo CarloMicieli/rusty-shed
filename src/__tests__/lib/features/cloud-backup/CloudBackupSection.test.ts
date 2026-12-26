@@ -19,11 +19,11 @@ const controller = vi.hoisted(() => ({
   clearError: vi.fn()
 }));
 
-vi.mock('$lib/features/cloud-backup/controllers/cloudBackup.svelte', () => ({
+vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
   getCloudBackupController: () => controller
 }));
 
-import CloudBackupSection from '$lib/features/cloud-backup/components/CloudBackupSection.svelte';
+import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
 
 describe('CloudBackupSection', () => {
   beforeEach(() => {

@@ -3,20 +3,20 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { commands, type RollingStockId } from '$lib/bindings';
-  import { Button } from '$lib/components/ui/button';
-  import DecoderDrawer from '$lib/features/dcc-management/components/DecoderDrawer.svelte';
-  import { DccManagementState } from '$lib/features/dcc-management/DccManagementState.svelte';
-  import type { DigitalVehicle } from '$lib/features/dcc-management/utils/digital-vehicles';
-  import { prototypeLibrary } from '$lib/features/prototypes';
-  import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
-  import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
-  import * as m from '$lib/paraglide/messages';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { toaster } from '$lib/toaster';
-  import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
-  import { getFlag } from '$lib/utils/flags';
+  import { commands, type RollingStockId } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import DecoderDrawer from '#lib/features/dcc-management/components/DecoderDrawer.svelte';
+  import { DccManagementState } from '#lib/features/dcc-management/DccManagementState.svelte.ts';
+  import type { DigitalVehicle } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
+  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+  import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
+  import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { toaster } from '#lib/toaster.ts';
+  import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
+  import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './components/EditableValue.svelte';
   import type { Field } from './components/fields';
   import { seriesLabel, sharedFacts } from './components/rolling-stock-summary';
@@ -222,6 +222,7 @@
           {/if}
           {#each sharedFields as field (field.id)}
             <span aria-hidden="true">·</span>
+
             <EditableValue {field} addLabel={m.spec_add_named({ name: field.label })} />
           {/each}
         </div>
@@ -252,7 +253,7 @@
   {/if}
 
   {#if isSingle}
-    {@const { unit, fields } = unitsWithFields[0]}
+    {const { unit, fields } = $derived(unitsWithFields[0])}
     <RollingStockSingleUnit
       {unit}
       {fields}
@@ -322,6 +323,6 @@
     {roster}
     vehicle={decoderVehicle}
     onClose={() => void closeDecoder()}
-    onRecordPurchase={() => void goto(resolve('/dcc-management'))}
+    onRecordPurchase={() => void goto(resolve('dcc-management'))}
   />
 {/if}

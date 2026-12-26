@@ -1,10 +1,10 @@
 <script lang="ts">
   import Settings from '@lucide/svelte/icons/settings';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as m from '$lib/paraglide/messages';
-  import type { RollingStock } from '$lib/types/railway-model';
+  import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { RollingStock } from '#lib/types/railway-model.ts';
 
   interface Props {
     unit: RollingStock;

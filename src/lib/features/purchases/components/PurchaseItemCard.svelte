@@ -2,10 +2,10 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Button } from '$lib/components';
-  import { FormSelect } from '$lib/components/drawer';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button } from '#lib/components/index.ts';
+  import { FormSelect } from '#lib/components/drawer/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     hasQuantity,
     itemAmount,
@@ -14,7 +14,7 @@
     type PurchaseErrors,
     type PurchaseItemForm,
     type PurchaseKind
-  } from '$lib/schemas/purchase-form';
+  } from '#lib/schemas/purchase-form.ts';
   import type { PurchaseOptions } from '../PurchaseOptions.svelte';
   import { purchaseKindLabel, purchaseKindOptions } from '../utils';
   import PurchaseModelFields from './PurchaseModelFields.svelte';

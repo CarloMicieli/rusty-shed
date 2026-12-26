@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CurrencyInput from '$lib/components/CurrencyInput.svelte';
+  import CurrencyInput from '#lib/components/CurrencyInput.svelte';
 
   interface Props {
     label: string;
@@ -25,8 +25,9 @@
   <label
     for={fieldId}
     class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</label
   >
+    {label}{required ? ' *' : ''}
+  </label>
   <CurrencyInput
     bind:value
     {label}

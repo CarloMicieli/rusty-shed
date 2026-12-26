@@ -2,17 +2,17 @@
   import { Portal } from 'bits-ui';
   import { untrack } from 'svelte';
   import Palette from '@lucide/svelte/icons/palette';
-  import type { LiveryView } from '$lib/bindings';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { getErrorMessage, normalizeError } from '$lib/services';
+  import type { LiveryView } from '#lib/bindings.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
-  import { localizedText } from '$lib/utils/localized-text';
+  import { localizedText } from '#lib/utils/localized-text.ts';
   import { isConflict } from '../utils/prototypes';
   import CompanySelect from './CompanySelect.svelte';
-  import LocalizedFields from '$lib/components/LocalizedFields.svelte';
+  import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 
   interface Props {
     /** The livery to rename; a new one is added when missing */

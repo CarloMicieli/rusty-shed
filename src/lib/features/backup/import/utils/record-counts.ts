@@ -1,5 +1,5 @@
-import type { RecordCounts } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { RecordCounts } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export interface RecordCountLine {
   key: keyof RecordCounts;

@@ -5,16 +5,16 @@ const { mockFetchDbStats, mockFetchRecentLogs } = vi.hoisted(() => ({
   mockFetchRecentLogs: vi.fn()
 }));
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   fetchDbStats: mockFetchDbStats,
   fetchRecentLogs: mockFetchRecentLogs
 }));
 
-vi.mock('$lib/services/errors', () => ({
+vi.mock('#lib/services/errors.ts', () => ({
   getToastMessage: vi.fn((error: unknown) => String(error))
 }));
 
-import { DebugState } from '$lib/features/debug/DebugState.svelte';
+import { DebugState } from '#lib/features/debug/DebugState.svelte.ts';
 
 const line = (level: string, message: string) =>
   `[2026-12-20][19:14:08][rusty_shed_lib::a][${level}] ${message}`;

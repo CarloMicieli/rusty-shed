@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 /** Built when the form is created: the messages follow the language in use */
 export function trackedPriceSchema() {

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Checkbox, Input } from '$lib/components';
-  import * as Select from '$lib/components/ui/select';
-  import FilterChip from '$lib/components/FilterChip.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Checkbox, Input } from '#lib/components/index.ts';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import FilterChip from '#lib/components/FilterChip.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import type { PublicationSort, StatusFilter, TypeFilter } from '../utils/publications';
 

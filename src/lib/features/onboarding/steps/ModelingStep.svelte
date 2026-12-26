@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { MeasureUnit, PowerMethod } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { scaleOptions } from '$lib/utils/enum-options';
+  import type { MeasureUnit, PowerMethod } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { scaleOptions } from '#lib/utils/enum-options.ts';
   import ChoiceGroup from '../components/ChoiceGroup.svelte';
   import type { OnboardingConfig } from '../onboarding-state.svelte';
 

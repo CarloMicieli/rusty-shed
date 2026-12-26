@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { ImageKind } from '$lib/bindings';
-  import ImageEditor from '$lib/components/image/ImageEditor.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { deleteImage, getImage, uploadImage } from '$lib/utils/model-image';
+  import type { ImageKind } from '#lib/bindings.ts';
+  import ImageEditor from '#lib/components/image/ImageEditor.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { deleteImage, getImage, uploadImage } from '#lib/utils/model-image.ts';
 
   interface Props {
     /** Render it again, with `{#key}`, to show another product */

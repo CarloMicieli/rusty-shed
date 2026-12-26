@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import EntityTable from '$lib/features/settings/components/library/EntityTable.svelte';
+import EntityTable from '#lib/features/settings/components/library/EntityTable.svelte';
 
 describe('EditEntityProtection', () => {
   it('disables edit action for protected entities', () => {

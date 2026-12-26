@@ -1,5 +1,5 @@
-import * as m from '$lib/paraglide/messages.js';
-import { PURCHASE_KINDS, type PurchaseKind } from '$lib/schemas/purchase-form';
+import * as m from '#lib/paraglide/messages.js';
+import { PURCHASE_KINDS, type PurchaseKind } from '#lib/schemas/purchase-form.ts';
 
 export function purchaseKindLabel(kind: PurchaseKind): string {
   switch (kind) {

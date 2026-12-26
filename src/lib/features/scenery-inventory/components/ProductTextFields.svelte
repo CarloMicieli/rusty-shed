@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { Language } from '$lib/bindings';
-  import { Textarea } from '$lib/components';
-  import { FormInput } from '$lib/components/drawer';
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-  import * as m from '$lib/paraglide/messages.js';
-  import { SCENERY_LANGUAGES } from '$lib/schemas/scenery-forms';
-  import type { SceneryProductForm } from '$lib/schemas/scenery-forms';
+  import type { Language } from '#lib/bindings.ts';
+  import { Textarea } from '#lib/components/index.ts';
+  import { FormInput } from '#lib/components/drawer/index.ts';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { SCENERY_LANGUAGES } from '#lib/schemas/scenery-forms.ts';
+  import type { SceneryProductForm } from '#lib/schemas/scenery-forms.ts';
 
   interface Props {
     texts: SceneryProductForm['translations'];

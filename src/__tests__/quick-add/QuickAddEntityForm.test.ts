@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'svelte';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   searchable_select_search_placeholder: () => 'Search...',
   form_new_model_select_placeholder: () => 'Select...',
   app_search_no_results: () => 'No results',
@@ -33,14 +33,14 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 const createManufacturer = vi.fn();
 const createSeller = vi.fn();
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     createManufacturer: (...args: unknown[]) => createManufacturer(...args),
     createSeller: (...args: unknown[]) => createSeller(...args)
   }
 }));
 
-import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
+import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 import QuickAddShellHarness from './QuickAddShellHarness.svelte';
 
 describe('QuickAddEntityForm', () => {

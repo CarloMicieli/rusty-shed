@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import { Textarea } from '$lib/components/ui/textarea';
-  import { Input } from '$lib/components/ui/input';
-  import { Label } from '$lib/components/ui/label';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Textarea } from '#lib/components/ui/textarea/index.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import { Label } from '#lib/components/ui/label/index.ts';
 
   interface Props {
     lang: 'en' | 'it';
@@ -37,11 +37,11 @@
   <div class="flex items-center gap-2">
     <Label class="text-sm font-medium">{label}</Label>
     <span
-      class="rounded px-1.5 py-0.5 text-xs font-semibold"
-      class:bg-amber-500={lang === 'en'}
-      class:text-black={lang === 'en'}
-      class:bg-zinc-700={lang === 'it'}
-      class:text-zinc-300={lang === 'it'}
+      class={[
+        'rounded px-1.5 py-0.5 text-xs font-semibold',
+        lang === 'en' && 'bg-amber-500 text-black',
+        lang === 'it' && 'bg-zinc-700 text-zinc-300'
+      ]}
     >
       {langLabel}
     </span>

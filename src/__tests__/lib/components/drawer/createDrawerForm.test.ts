@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
 
 describe('createDrawerForm', () => {
   it('hides validation errors until touch() is called', () => {

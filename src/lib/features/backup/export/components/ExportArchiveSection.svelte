@@ -2,10 +2,10 @@
   import Download from '@lucide/svelte/icons/download';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import Upload from '@lucide/svelte/icons/upload';
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import { exportController } from '../export.controller.svelte';
-  import { ImportDrawer } from '$lib/features/backup/import';
-  import * as m from '$lib/paraglide/messages.js';
+  import { ImportDrawer } from '#lib/features/backup/import/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   let importDrawerOpen = $state(false);
 </script>

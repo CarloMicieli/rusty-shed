@@ -15,11 +15,11 @@ const { commandMocks, adapterMocks } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: commandMocks
 }));
 
-vi.mock('$lib/services/sellerAdapter', () => ({
+vi.mock('#lib/services/sellerAdapter.ts', () => ({
   __esModule: true,
   default: adapterMocks
 }));
@@ -30,7 +30,7 @@ import {
   createSeller,
   updateSeller,
   deleteSeller
-} from '$lib/services/sellerService';
+} from '#lib/services/sellerService.ts';
 
 describe('sellerService', () => {
   beforeEach(() => {

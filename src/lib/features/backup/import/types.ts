@@ -1,4 +1,4 @@
-import type { ArchiveFormat } from '$lib/bindings';
+import type { ArchiveFormat } from '#lib/bindings.ts';
 
 export type ImportSessionState =
   'pending' | 'analyzed' | 'validated' | 'previewed' | 'importing' | 'completed' | 'failed';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CollectionItemView, SellerView } from '$lib/bindings';
+  import type { CollectionItemView, SellerView } from '#lib/bindings.ts';
   import CollectionItemDetails from './CollectionItemDetails.svelte';
 
   interface Props {

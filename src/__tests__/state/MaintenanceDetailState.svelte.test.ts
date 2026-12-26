@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('$lib/shared/services/TauriAdapter', () => ({
+vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
   safeInvoke: vi.fn()
 }));
 
-import { safeInvoke } from '$lib/shared/services/TauriAdapter';
-import MaintenanceDetailState from '$lib/features/maintenance/MaintenanceDetailState.svelte';
-import type { MaintenanceCardView } from '$lib/bindings';
+import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+import MaintenanceDetailState from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
+import type { MaintenanceCardView } from '#lib/bindings.ts';
 
 const mockSafeInvoke = vi.mocked(safeInvoke);
 

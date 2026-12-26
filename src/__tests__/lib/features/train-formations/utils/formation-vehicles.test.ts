@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { DepotVehicle } from '$lib/features/depot/utils/depot-vehicles';
+import type { DepotVehicle } from '#lib/features/depot/utils/depot-vehicles.ts';
 import {
   assignableVehicles,
   moveItem,
   yearRange
-} from '$lib/features/train-formations/utils/formation-vehicles';
+} from '#lib/features/train-formations/utils/formation-vehicles.ts';
 import { makeDetail, makeElement, makePrototype } from '../fixtures';
 
 const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): DepotVehicle => ({

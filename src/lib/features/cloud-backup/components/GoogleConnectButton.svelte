@@ -1,8 +1,8 @@
 <script lang="ts">
   /** Connects the Google Drive account, or disconnects the connected one. */
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import Loader2 from '@lucide/svelte/icons/loader-2';
 
   interface Props {

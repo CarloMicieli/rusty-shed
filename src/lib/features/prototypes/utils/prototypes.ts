@@ -1,4 +1,9 @@
-import type { CommandError, LiveryView, PrototypeView, RollingStockCategory } from '$lib/bindings';
+import type {
+  CommandError,
+  LiveryView,
+  PrototypeView,
+  RollingStockCategory
+} from '#lib/bindings.ts';
 
 /** What identifies the vehicle within its company: "E.646 · First series" */
 export function prototypeName(prototype: Pick<PrototypeView, 'seriesCode' | 'seriesLabel'>) {

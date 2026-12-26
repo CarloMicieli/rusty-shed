@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -9,10 +10,10 @@
   import Zap from '@lucide/svelte/icons/zap';
   import { flip } from 'svelte/animate';
   import { dragHandle, dragHandleZone, type DndEvent } from 'svelte-dnd-action';
-  import type { FormationElementView } from '$lib/bindings';
-  import ActionMenu, { type MenuAction } from '$lib/components/ActionMenu.svelte';
-  import { Button } from '$lib/components';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { FormationElementView } from '#lib/bindings.ts';
+  import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
+  import { Button } from '#lib/components/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { isTractionSlot } from '../domain/traction';
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
   import VehicleShape from './VehicleShape.svelte';
@@ -58,12 +59,27 @@
         icon: Zap,
         onSelect: () => onToggleTraction(element)
       },
+
       ...(index > 0
-        ? [{ label: m.formations_move_forward(), icon: ArrowUp, onSelect: move(index - 1) }]
+        ? [
+            {
+              label: m.formations_move_forward(),
+              icon: ArrowUp,
+              onSelect: move(index - 1)
+            }
+          ]
         : []),
+
       ...(index < elements.length - 1
-        ? [{ label: m.formations_move_back(), icon: ArrowDown, onSelect: move(index + 1) }]
+        ? [
+            {
+              label: m.formations_move_back(),
+              icon: ArrowDown,
+              onSelect: move(index + 1)
+            }
+          ]
         : []),
+
       {
         label: m.formations_remove_vehicle(),
         icon: Trash2,
@@ -77,14 +93,14 @@
 <ol
   class="@container"
   aria-label={m.formations_vehicles()}
-  use:dragHandleZone={{
+  {@attach fromAction(dragHandleZone, () => ({
     items,
     flipDurationMs: FLIP_MS,
     type: 'formation-vehicle',
     dropTargetStyle: {},
     // Its instructions are in English only; the menu moves vehicles without dragging
     autoAriaDisabled: true
-  }}
+  }))}
   onconsider={(event: CustomEvent<DndEvent<FormationElementView>>) => (items = event.detail.items)}
   onfinalize={(event: CustomEvent<DndEvent<FormationElementView>>) => {
     items = event.detail.items;
@@ -92,14 +108,14 @@
   }}
 >
   {#each items as element, index (element.id)}
-    {@const series = element.prototype.seriesCode}
-    {@const assigned = assignedVehicleLabel(element)}
+    {const series = $derived(element.prototype.seriesCode)}
+    {const assigned = $derived(assignedVehicleLabel(element))}
     <li
       animate:flip={{ duration: FLIP_MS }}
       class="flex items-center gap-2 border-b border-border bg-background py-3 sm:gap-4"
     >
       <span
-        use:dragHandle
+        {@attach fromAction(dragHandle)}
         aria-hidden="true"
         tabindex="-1"
         class="flex min-h-11 shrink-0 touch-none items-center gap-1 text-muted-foreground"
@@ -135,7 +151,7 @@
         {#if element.assigned_vehicle}
           <a
             href={resolve(
-              `/collection/${element.assigned_vehicle.collection_item_id.split(':').pop() ?? ''}`
+              `collection/${element.assigned_vehicle.collection_item_id.split(':').pop() ?? ''}`
             )}
             aria-label={`${m.maintenance_open_model()}: ${assigned}`}
             class="inline-flex min-h-11 items-center rounded-sm font-medium text-[color:var(--primary-text,var(--primary))] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"

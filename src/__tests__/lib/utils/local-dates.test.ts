@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocalTimeZone, resetLocalTimeZone, today } from '@internationalized/date';
-import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
-import { attentionItems } from '$lib/features/dashboard/home-items';
-import { groupMaintenance, isDue } from '$lib/features/maintenance/utils/maintenance-entries';
-import { getUrgencyLevel } from '$lib/features/maintenance/utils/urgency';
+import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
+import { attentionItems } from '#lib/features/dashboard/home-items.ts';
+import { groupMaintenance, isDue } from '#lib/features/maintenance/utils/maintenance-entries.ts';
+import { getUrgencyLevel } from '#lib/features/maintenance/utils/urgency.ts';
 
 const card = (nextMaintenanceDate: string) =>
   ({

@@ -1,24 +1,24 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-  import { Button } from '$lib/components/ui/button';
-  import * as Popover from '$lib/components/ui/popover';
-  import { Calendar } from '$lib/components/ui/calendar';
-  import { commands } from '$lib/bindings';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
+  import { Calendar } from '#lib/components/ui/calendar/index.ts';
+  import { commands } from '#lib/bindings.ts';
   import type {
     Currency,
     SellerView,
     WishlistItem,
     WishlistPriority,
     WishlistStatus
-  } from '$lib/bindings';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/bindings.ts';
+  import { toaster } from '#lib/toaster.ts';
   import { CalendarDate } from '@internationalized/date';
-  import { CurrencyInput } from '$lib/components';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import InPlaceEdit from '$lib/components/InPlaceEdit.svelte';
-  import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
-  import { cn } from '$lib/utils.js';
+  import { CurrencyInput } from '#lib/components/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
+  import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
+  import { cn } from '#lib/utils.js';
   import { isOpenItem } from '../utils/wishlist-items';
   import TrackedPrices from './TrackedPrices.svelte';
 
@@ -337,8 +337,9 @@
             {formatPrice(item.desiredPrice.amount, item.desiredPrice.currency)}
           </span>
         {:else}
-          <span class="text-sm text-muted-foreground italic">{m.wishlist_item_price_not_set()}</span
-          >
+          <span class="text-sm text-muted-foreground italic">
+            {m.wishlist_item_price_not_set()}
+          </span>
         {/if}
       </button>
     {/if}

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CollectionItemView, RailwayModelView } from '$lib/bindings';
+import type { CollectionItemView, RailwayModelView } from '#lib/bindings.ts';
 
 const mockedGoto = vi.hoisted(() => vi.fn());
 
@@ -17,26 +17,26 @@ vi.mock('$app/navigation', () => ({
   goto: mockedGoto
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   app_search_placeholder: () => 'app_search_placeholder',
   app_search_instruction: () => 'app_search_instruction',
   app_search_mobile_placeholder: () => 'app_search_mobile_placeholder',
   app_search_no_results: () => 'No results found'
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en')
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: mockCollectionState
 }));
 
-import SearchBar from '$lib/components/SearchBar.svelte';
+import SearchBar from '#lib/components/SearchBar.svelte';
 
 function makeModelView(overrides: Partial<RailwayModelView> = {}): RailwayModelView {
   return {

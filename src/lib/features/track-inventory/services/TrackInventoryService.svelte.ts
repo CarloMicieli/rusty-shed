@@ -10,8 +10,8 @@ import type {
   AddTrackPurchaseArgs,
   UpdateTrackPurchaseArgs,
   DeleteTrackPurchaseArgs
-} from '$lib/bindings';
-import { commands } from '$lib/bindings';
+} from '#lib/bindings.ts';
+import { commands } from '#lib/bindings.ts';
 import { getContext, setContext } from 'svelte';
 
 const TRACK_INVENTORY_CONTEXT_KEY = Symbol('track-inventory-service');

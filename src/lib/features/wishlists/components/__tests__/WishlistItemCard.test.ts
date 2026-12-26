@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { RailwayModelView_Serialize, WishlistItem } from '$lib/bindings';
+import type { RailwayModelView_Serialize, WishlistItem } from '#lib/bindings.ts';
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayModelById: vi.fn().mockResolvedValue({
       id: 'trn:railway-model:acme:37858',
@@ -33,11 +33,11 @@ vi.mock('$app/navigation', () => ({
   goto: (...args: unknown[]) => mockGoto(...args)
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en')
 }));
 
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     formatCurrencyWith: vi.fn(
       (cents: number, currency: string) => `${currency} ${(cents / 100).toFixed(2)}`
@@ -45,7 +45,7 @@ vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
   }
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   wishlist_item_card_high_priority: () => 'High priority',
   wishlist_item_card_move: () => 'Move',
   wishlist_item_card_purchase: () => 'Purchase',
@@ -59,7 +59,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 import WishlistItemCard from '../WishlistItemCard.svelte';
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 
 function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
   return {

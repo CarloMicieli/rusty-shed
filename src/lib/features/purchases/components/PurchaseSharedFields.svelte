@@ -1,11 +1,11 @@
 <script lang="ts">
   import { getLocalTimeZone, today } from '@internationalized/date';
-  import type { PowerMethod, Scale } from '$lib/bindings';
-  import { DatePickerInput } from '$lib/components';
-  import { FormCurrency, FormSelect } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { PurchaseErrors, PurchaseForm } from '$lib/schemas/purchase-form';
-  import { powerMethodOptions, scaleOptions } from '$lib/utils/enum-options';
+  import type { PowerMethod, Scale } from '#lib/bindings.ts';
+  import { DatePickerInput } from '#lib/components/index.ts';
+  import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { PurchaseErrors, PurchaseForm } from '#lib/schemas/purchase-form.ts';
+  import { powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
 
   interface Props {
     values: PurchaseForm;

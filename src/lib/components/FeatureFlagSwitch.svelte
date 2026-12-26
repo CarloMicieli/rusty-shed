@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { type FeatureFlag } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages';
+  import { type FeatureFlag } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     id?: string;
@@ -58,12 +58,12 @@
 
 {#snippet statusLamp(state: FeatureFlag | null | undefined)}
   <div
-    class="relative h-4 w-4 rounded-full border border-zinc-700/50 transition-all duration-300 ease-out"
-    class:bg-primary={state === 'YES'}
-    class:shadow-[0_0_12px_theme(colors.primary.DEFAULT)]={state === 'YES'}
-    class:bg-zinc-900={state === 'NO'}
-    class:bg-zinc-800={state === 'NOT_APPLICABLE'}
-    class:opacity-30={state === 'NOT_APPLICABLE'}
+    class={[
+      'relative h-4 w-4 rounded-full border border-zinc-700/50 transition-all duration-300 ease-out',
+      state === 'YES' && 'bg-primary shadow-[0_0_12px_theme(colors.primary.DEFAULT)]',
+      state === 'NO' && 'bg-zinc-900',
+      state === 'NOT_APPLICABLE' && 'bg-zinc-800 opacity-30'
+    ]}
   >
     {#if state === 'NOT_APPLICABLE'}
       <div class="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full">

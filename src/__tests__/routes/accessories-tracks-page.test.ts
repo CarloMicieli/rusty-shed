@@ -20,8 +20,8 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
 }));
@@ -50,18 +50,18 @@ vi.mock('cropperjs', () => {
     }
   };
 });
-vi.mock('$lib/features/track-inventory', async () => {
+vi.mock('#lib/features/track-inventory/index.ts', async () => {
   const { TrackInventoryService } =
-    await import('$lib/features/track-inventory/services/TrackInventoryService.svelte');
+    await import('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts');
   return { getTrackInventoryContext: () => new TrackInventoryService() };
 });
 
 vi.mock(
-  '$lib/features/track-inventory/services/TrackInventoryService.svelte',
+  '#lib/features/track-inventory/services/TrackInventoryService.svelte.ts',
   async (importOriginal) => {
     const actual =
       await importOriginal<
-        typeof import('$lib/features/track-inventory/services/TrackInventoryService.svelte')
+        typeof import('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts')
       >();
     return { ...actual, getTrackInventoryContext: () => new actual.TrackInventoryService() };
   }

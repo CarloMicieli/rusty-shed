@@ -580,9 +580,9 @@ interface ButtonProps {
 
 ```svelte
 <script>
-  import Button from '$lib/components/ui/button/button.svelte';
+  import Button from '#lib/components/ui/button/button.svelte';
   import { CheckCircle } from '@lucide/svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
 
   let loading = $state(false);
 
@@ -1069,7 +1069,7 @@ Form workflows in rusty-shed must protect user intent and preserve trust. When a
 
 ```svelte
 <script lang="ts">
-  import { isTainted } from '$lib/utils/dirty-state';
+  import { isTainted } from '#lib/utils/dirty-state';
 
   let hasChanges = $derived(isTainted($tainted));
 
@@ -1668,7 +1668,7 @@ if (Array.isArray(data)) {
 2. **Use in components:**
    ```svelte
    <script>
-     import * as m from '$lib/paraglide/messages.js';
+     import * as m from '#lib/paraglide/messages.js';
    </script>
 
    <button>{m.save_button()}</button>
@@ -1955,9 +1955,9 @@ Slide-up with fade:
 
 ```svelte
 <script>
-  import SteampunkCard from '$lib/components/ui/steampunk-card/SteampunkCard.svelte';
-  import Button from '$lib/components/ui/button/button.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import SteampunkCard from '#lib/components/ui/steampunk-card/SteampunkCard.svelte';
+  import Button from '#lib/components/ui/button/button.svelte';
+  import * as m from '#lib/paraglide/messages.js';
 </script>
 
 <SteampunkCard title={m.model_details_title()} subtitle={m.model_information()} variant="elevated">
@@ -1978,10 +1978,10 @@ Slide-up with fade:
 <script lang="ts">
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
-  import { modelSchema } from '$lib/schemas';
-  import TextInput from '$lib/components/ui/input/TextInput.svelte';
-  import Button from '$lib/components/ui/button/button.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { modelSchema } from '#lib/schemas';
+  import TextInput from '#lib/components/ui/input/TextInput.svelte';
+  import Button from '#lib/components/ui/button/button.svelte';
+  import * as m from '#lib/paraglide/messages.js';
 
   const { form, errors, enhance } = superForm(data.form, {
     validators: zodClient(modelSchema)
@@ -2096,8 +2096,8 @@ pub async fn create_model(
 ```svelte
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
-  import type { CreateModelRequest, Model } from '$lib/bindings';
-  import ModelForm from '$lib/components/forms/ModelForm.svelte';
+  import type { CreateModelRequest, Model } from '#lib/bindings.ts';
+  import ModelForm from '#lib/components/forms/ModelForm.svelte';
 
   let result: Model | null = $state(null);
   let error: string | null = $state(null);

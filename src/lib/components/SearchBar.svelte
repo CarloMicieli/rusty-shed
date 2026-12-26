@@ -2,13 +2,13 @@
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import { goto } from '$app/navigation';
-  import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
-  import { commands, type RailwayModelView } from '$lib/bindings';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import { commands, type RailwayModelView } from '#lib/bindings.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
 
   let isExpanded = $state(false);
   let query = $state('');

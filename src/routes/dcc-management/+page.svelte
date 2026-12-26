@@ -3,26 +3,26 @@
   import Cpu from '@lucide/svelte/icons/cpu';
   import Microchip from '@lucide/svelte/icons/microchip';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-  import type { DecoderPurchaseView } from '$lib/bindings';
-  import { Button, Input, PageHeader, Skeleton } from '$lib/components';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-  import PurchaseHistory from '$lib/features/accessories/components/PurchaseHistory.svelte';
-  import type { PurchaseRow } from '$lib/features/accessories/utils/purchases';
-  import DecoderDrawer from '$lib/features/dcc-management/components/DecoderDrawer.svelte';
-  import DecoderInventoryTable from '$lib/features/dcc-management/components/DecoderInventoryTable.svelte';
-  import DecoderPurchaseDrawer from '$lib/features/dcc-management/components/DecoderPurchaseDrawer.svelte';
-  import DigitalRosterTable from '$lib/features/dcc-management/components/DigitalRosterTable.svelte';
-  import { DccManagementState } from '$lib/features/dcc-management/DccManagementState.svelte';
+  import type { DecoderPurchaseView } from '#lib/bindings.ts';
+  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+  import PurchaseHistory from '#lib/features/accessories/components/PurchaseHistory.svelte';
+  import type { PurchaseRow } from '#lib/features/accessories/utils/purchases.ts';
+  import DecoderDrawer from '#lib/features/dcc-management/components/DecoderDrawer.svelte';
+  import DecoderInventoryTable from '#lib/features/dcc-management/components/DecoderInventoryTable.svelte';
+  import DecoderPurchaseDrawer from '#lib/features/dcc-management/components/DecoderPurchaseDrawer.svelte';
+  import DigitalRosterTable from '#lib/features/dcc-management/components/DigitalRosterTable.svelte';
+  import { DccManagementState } from '#lib/features/dcc-management/DccManagementState.svelte.ts';
   import {
     decoderLabel,
     findAddressOwner,
     type DigitalVehicle
-  } from '$lib/features/dcc-management/utils/digital-vehicles';
-  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
+  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
 
   const roster = new DccManagementState();
 

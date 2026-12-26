@@ -1,15 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getMaintenanceCards: vi.fn().mockResolvedValue([]),
     getSpareProducts: vi.fn().mockResolvedValue([])
   }
 }));
 
-vi.mock('$lib/shared/services/TauriAdapter', () => {
+vi.mock('#lib/shared/services/TauriAdapter.ts', () => {
   const item = (series: string, removedDate: string | null, kind: string) => ({
     removedDate,
     purchaseInfo: { kind },

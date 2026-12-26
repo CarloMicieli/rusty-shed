@@ -1,27 +1,38 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
-  import { commands } from '$lib/bindings';
-  import type { Manufacturer, PowerMethod, Scale, Seller } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import { DrawerFooter, DrawerHeader, DrawerShell, QuickAddShell } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import { CreateInventoryDialog, PurchaseLoadingState } from '$lib/features/accessories';
-  import { getPublicationsContext, PublicationFormDrawer } from '$lib/features/publications';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { commands } from '#lib/bindings.ts';
+  import type { Manufacturer, PowerMethod, Scale, Seller } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import {
+    DrawerFooter,
+    DrawerHeader,
+    DrawerShell,
+    QuickAddShell
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import { CreateInventoryDialog, PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import {
+    getPublicationsContext,
+    PublicationFormDrawer
+  } from '#lib/features/publications/index.ts';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
   import {
     getSceneryInventoryContext,
     SceneryProductDrawer
-  } from '$lib/features/scenery-inventory';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import { getSparePartsContext, SpareProductDrawer } from '$lib/features/spare-parts';
-  import { CreateProductDialog, getTrackInventoryContext } from '$lib/features/track-inventory';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/features/scenery-inventory/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { getSparePartsContext, SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
+  import {
+    CreateProductDialog,
+    getTrackInventoryContext
+  } from '#lib/features/track-inventory/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     itemAmount,
     newPurchaseForm,
@@ -30,10 +41,10 @@
     toRecordPurchaseArgs,
     type PurchaseErrors,
     type PurchaseItemForm
-  } from '$lib/schemas/purchase-form';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/schemas/purchase-form.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
   import PurchaseSharedFields from './components/PurchaseSharedFields.svelte';
   import { PurchaseOptions } from './PurchaseOptions.svelte';

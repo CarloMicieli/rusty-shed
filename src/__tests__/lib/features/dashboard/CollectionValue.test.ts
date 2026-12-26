@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
+import CollectionValue from '#lib/features/dashboard/components/CollectionValue.svelte';
 
 const props = { value: { amount: 984000, currency: 'EUR' as const } };
 

@@ -1,13 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Link2 from '@lucide/svelte/icons/link-2';
-  import type { FormationElementView } from '$lib/bindings';
-  import { Button, Input, Skeleton } from '$lib/components';
-  import { DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { getDepot, matchesQuery, toDepotVehicle, type DepotVehicle } from '$lib/features/depot';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getErrorMessage } from '$lib/services';
+  import type { FormationElementView } from '#lib/bindings.ts';
+  import { Button, Input, Skeleton } from '#lib/components/index.ts';
+  import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import {
+    getDepot,
+    matchesQuery,
+    toDepotVehicle,
+    type DepotVehicle
+  } from '#lib/features/depot/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage } from '#lib/services/index.ts';
   import { assignableVehicles } from '../utils/formation-vehicles';
 
   interface Props {

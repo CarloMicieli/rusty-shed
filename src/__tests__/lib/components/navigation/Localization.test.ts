@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 /**
  * Localization Tests for User Story 5

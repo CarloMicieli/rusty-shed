@@ -2,9 +2,9 @@
   import TrainFront from '@lucide/svelte/icons/train-front';
   import type { Component } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
-  import { cn } from '$lib/utils.js';
-  import { getCachedImage, imageVersion } from '$lib/state/image-cache';
-  import { loadModelImage } from '$lib/utils/model-image';
+  import { cn } from '#lib/utils.js';
+  import { getCachedImage, imageVersion } from '#lib/state/image-cache.ts';
+  import { loadModelImage } from '#lib/utils/model-image.ts';
 
   interface Props {
     /** The id of a railway model, or of what `load` can find an image for */

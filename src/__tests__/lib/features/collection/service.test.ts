@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 // Mock toaster
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     loading: vi.fn(),
     success: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('$lib/toaster', () => ({
 }));
 
 // Mock paraglide messages
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   collection_toast_loading: () => 'Loading...',
   collection_toast_success: () => 'Success',
   collection_toast_error: () => 'Error',
@@ -23,8 +23,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 // Now import after mocks
-import { createCollectionState } from '$lib/features/collection/CollectionState.svelte';
-import type { CollectionView } from '$lib/bindings';
+import { createCollectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+import type { CollectionView } from '#lib/bindings.ts';
 import { invoke, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
 
 const mockInvoke = vi.mocked(invoke);

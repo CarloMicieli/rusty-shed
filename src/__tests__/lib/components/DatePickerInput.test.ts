@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { CalendarDate } from '@internationalized/date';
-import { baseLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
+import { baseLocale, overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
 // Mock the regionalManager to control date formatting
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     locale: 'it-IT',
     formatDate: (iso: string) => {
@@ -24,7 +24,7 @@ vi.mock('@lucide/svelte', () => ({
   Calendar: () => null
 }));
 
-import DatePickerInput from '$lib/components/DatePickerInput.svelte';
+import DatePickerInput from '#lib/components/DatePickerInput.svelte';
 
 describe('DatePickerInput', () => {
   beforeEach(() => {

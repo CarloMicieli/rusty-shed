@@ -1,10 +1,10 @@
 <script lang="ts">
   import Eye from '@lucide/svelte/icons/eye';
   import EyeOff from '@lucide/svelte/icons/eye-off';
-  import type { MonetaryAmount } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import type { MonetaryAmount } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
 
   interface Props {
     value: MonetaryAmount | null;
@@ -40,7 +40,7 @@
   </h2>
   <div class="flex min-h-11 items-center gap-2">
     {#if value}
-      {@const label = hidden ? m.home_value_show() : m.home_value_hide()}
+      {const label = $derived(hidden ? m.home_value_show() : m.home_value_hide())}
       <Button
         variant="ghost"
         size="icon"

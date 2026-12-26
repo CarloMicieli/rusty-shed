@@ -10,14 +10,14 @@ const { mockCommands } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/bindings', () => ({ commands: mockCommands }));
+vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), signal: vi.fn() }
 }));
 
-import LibrarySection from '$lib/features/settings/components/library/LibrarySection.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 const website = 'https://www.example.com/';
 

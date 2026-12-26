@@ -1,55 +1,58 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { beforeNavigate } from '$app/navigation';
   import '../app.css';
   import './layout.css';
-  import SidebarNavigation from '$lib/components/SidebarNavigation.svelte';
-  import BottomNavigation from '$lib/components/BottomNavigation.svelte';
-  import SearchBar from '$lib/components/SearchBar.svelte';
-  import SignalFailureView from '$lib/components/signal-failure/SignalFailureView.svelte';
+  import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
+  import BottomNavigation from '#lib/components/BottomNavigation.svelte';
+  import SearchBar from '#lib/components/SearchBar.svelte';
+  import SignalFailureView from '#lib/components/signal-failure/SignalFailureView.svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { fade } from 'svelte/transition';
-  import { appState } from '$lib/stores/app.svelte';
-  import { applyLanguage, localeState } from '$lib/stores/locale.svelte';
-  import { themeState } from '$lib/stores/themeStore.svelte';
-  import { holdNavigation, holdWindowClose } from '$lib/navigation-guard';
-  import { log } from '$lib/tauri-logger';
-  import * as m from '$lib/paraglide/messages.js';
-  import { generateErrorId } from '$lib/services/error-id';
+  import { appState } from '#lib/stores/app.svelte.ts';
+  import { applyLanguage, localeState } from '#lib/stores/locale.svelte.ts';
+  import { themeState } from '#lib/stores/themeStore.svelte.ts';
+  import { holdNavigation, holdWindowClose } from '#lib/navigation-guard.ts';
+  import { log } from '#lib/tauri-logger.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { generateErrorId } from '#lib/services/error-id.ts';
   import {
     createWishlistState,
     setWishlistContext
-  } from '$lib/features/wishlists/WishlistState.svelte';
+  } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import {
     createDashboardState,
     setDashboardContext
-  } from '$lib/features/dashboard/DashboardState.svelte';
-  import { createDepotState, setDepotContext } from '$lib/features/depot/DepotState.svelte';
+  } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { createDepotState, setDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import {
     SceneryInventoryService,
     setSceneryInventoryContext
-  } from '$lib/features/scenery-inventory';
-  import { PublicationsState, setPublicationsContext } from '$lib/features/publications';
-  import { SparePartsService, setSparePartsContext } from '$lib/features/spare-parts';
-  import { TrackInventoryService, setTrackInventoryContext } from '$lib/features/track-inventory';
-  import { Toaster } from '$lib/components/ui/sonner';
-  import * as Tooltip from '$lib/components/ui/tooltip';
-  import { safeInvoke } from '$lib/services';
+  } from '#lib/features/scenery-inventory/index.ts';
+  import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
+  import { SparePartsService, setSparePartsContext } from '#lib/features/spare-parts/index.ts';
+  import {
+    TrackInventoryService,
+    setTrackInventoryContext
+  } from '#lib/features/track-inventory/index.ts';
+  import { Toaster } from '#lib/components/ui/sonner/index.ts';
+  import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
+  import { safeInvoke } from '#lib/services/index.ts';
   import { onMount, setContext } from 'svelte';
-  import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
+  import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
   import { listen } from '@tauri-apps/api/event';
-  import PurchaseDrawer from '$lib/features/purchases/PurchaseDrawer.svelte';
-  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
-  import AddWishlistItemDrawer from '$lib/features/wishlists/AddWishlistItemDrawer.svelte';
-  import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
-  import { financeState } from '$lib/state/finance.svelte';
-  import WelcomeWizard from '$lib/features/onboarding/WelcomeWizard.svelte';
+  import PurchaseDrawer from '#lib/features/purchases/PurchaseDrawer.svelte';
+  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
+  import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+  import { financeState } from '#lib/state/finance.svelte.ts';
+  import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
   import {
     bootstrapNeedsOnboarding,
     completeOnboardingStatus
-  } from '$lib/features/onboarding/onboarding-state.svelte';
+  } from '#lib/features/onboarding/onboarding-state.svelte.ts';
 
   let loading = $state(true);
   let needsOnboarding = $state(false);
@@ -62,15 +65,15 @@
   let { children } = $props();
 
   const constrainedPagePrefixes: string[] = [];
-
   const useConstrainedPageContent = $derived(
     constrainedPagePrefixes.some(
-      (prefix) => $page.url.pathname === prefix || $page.url.pathname.startsWith(`${prefix}/`)
+      (prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(`${prefix}/`)
     )
   );
 
   // Close all layout-level drawers when the user navigates to another page
   beforeNavigate((navigation) => {
+    if (navigation.shallow && navigation.type === 'goto') return;
     if (holdNavigation(navigation)) return;
     showPurchaseDrawer = false;
     showWishlistDrawer = false;
@@ -379,7 +382,7 @@
           <!-- Page Content (recessed below the sidebar and header) -->
           <main class="shell-well relative flex-1 overflow-hidden">
             <div class="h-full w-full max-w-full overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8">
-              {#key $page.url.pathname}
+              {#key page.url.pathname}
                 <div
                   in:fade={{ duration: 150, delay: 1 }}
                   class={['space-y-8', useConstrainedPageContent && 'page-content-constrained']}

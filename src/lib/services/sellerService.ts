@@ -1,6 +1,6 @@
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import adapter, { type FormSeller } from './sellerAdapter';
-import type { CommandError, Seller, SellerView } from '$lib/bindings';
+import type { CommandError, Seller, SellerView } from '#lib/bindings.ts';
 
 type CmdResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E };
 

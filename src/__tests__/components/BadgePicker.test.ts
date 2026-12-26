@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
-import BadgePicker from '$lib/components/BadgePicker.svelte';
+import BadgePicker from '#lib/components/BadgePicker.svelte';
 
 // Mock Paraglide messages used by BadgePicker
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   badge_picker_close: () => 'Close',
   edit_save_error: () => 'Failed to save.'
 }));

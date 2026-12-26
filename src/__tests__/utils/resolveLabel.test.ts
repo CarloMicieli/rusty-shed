@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   scale_h0: () => 'H0 Scale (1:87)',
   scale_n: () => 'N Scale (1:160)',
   era_vi: () => 'Era VI (2000-present)'
 }));
 
 import { resolveLabel } from '../../utils/resolveLabel';
-import type { ConstantItem } from '$lib/types/constant_item';
+import type { ConstantItem } from '#lib/types/constant_item.ts';
 
 // ─── tests ────────────────────────────────────────────────────────────────
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockSetLocale = vi.hoisted(() => vi.fn());
 const mockGetLocale = vi.hoisted(() => vi.fn(() => 'it'));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   setLocale: mockSetLocale,
   getLocale: mockGetLocale,
   locales: ['en', 'it'] as const
@@ -13,7 +13,7 @@ import {
   LocaleService,
   setActiveLocale,
   type AvailableLanguageTag
-} from '$lib/shared/services/LocaleService.svelte';
+} from '#lib/shared/services/LocaleService.svelte.ts';
 
 describe('LocaleService', () => {
   beforeEach(() => {

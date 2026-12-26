@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { preferredCurrency } from '$lib/utils/preferred-currency';
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
+  import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
   import { onMount } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-  import type { Currency, DecoderPurchaseView } from '$lib/bindings';
-  import { DatePickerInput } from '$lib/components';
+  import type { Currency, DecoderPurchaseView } from '#lib/bindings.ts';
+  import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -14,15 +14,15 @@
     FormCurrency,
     FormPrice,
     FormSelect
-  } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     decoderPurchaseSchema,
     type DecoderPurchaseFormData
-  } from '$lib/schemas/decoder-purchase-form';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/schemas/decoder-purchase-form.ts';
+  import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
 

@@ -1,9 +1,9 @@
 <script lang="ts">
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import type { PrototypeView } from '$lib/bindings';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { PrototypePicker } from '$lib/features/prototypes';
-  import * as m from '$lib/paraglide/messages';
+  import type { PrototypeView } from '#lib/bindings.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { PrototypePicker } from '#lib/features/prototypes/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import type { RollingStockEditor } from '../useRollingStockEditor.svelte';
 
   interface Props {

@@ -1,9 +1,9 @@
-import type { LiveryView, RollingStockCategory, ServiceLevel } from '$lib/bindings';
-import { filterLiveries, hasServiceLevel } from '$lib/features/prototypes/utils/prototypes';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
-import * as m from '$lib/paraglide/messages';
-import type { RollingStock } from '$lib/types/railway-model';
+import type { LiveryView, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
+import { filterLiveries, hasServiceLevel } from '#lib/features/prototypes/utils/prototypes.ts';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
+import * as m from '#lib/paraglide/messages.js';
+import type { RollingStock } from '#lib/types/railway-model.ts';
 import type { RollingStockEditor, RsFormState, SpecField } from '../useRollingStockEditor.svelte';
 import { getControlOptions, getCouplingSocketOptions, getDccInterfaceOptions } from './constants';
 import {
@@ -11,7 +11,7 @@ import {
   getServiceLevelOptions,
   getSubcategoryOptions,
   type LabelledOption
-} from '$lib/features/prototypes/utils/vehicle-options';
+} from '#lib/features/prototypes/utils/vehicle-options.ts';
 import type { Field, FieldEdit } from './fields';
 import { isCarCategory, seriesLabel, type SharedFacts } from './rolling-stock-summary';
 import type { InstalledParts } from './rolling-stock-unit-specs-form-state';

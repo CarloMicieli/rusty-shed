@@ -1,9 +1,9 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import * as Select from '$lib/components/ui/select';
-  import { Button } from '$lib/components';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Select from '#lib/components/ui/select/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { Manufacturer } from '$lib/bindings';
+  import type { Manufacturer } from '#lib/bindings.ts';
 
   interface Props {
     manufacturerId: string | null;
@@ -33,9 +33,9 @@
 </script>
 
 <div class="space-y-1">
-  <span class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-    >{m.wishlist_modal_manufacturer()}{required ? ' *' : ''}</span
-  >
+  <span class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+    {m.wishlist_modal_manufacturer()}{required ? ' *' : ''}
+  </span>
   {#if isLoading}
     <p class="font-mono text-xs text-muted-foreground">{m.wishlist_modal_loading()}</p>
   {:else}
@@ -59,9 +59,9 @@
             {#if selectedManufacturer}
               <span class="truncate">{selectedManufacturer.name}</span>
             {:else}
-              <span class="truncate text-muted-foreground"
-                >{m.wishlist_modal_manufacturer_placeholder()}</span
-              >
+              <span class="truncate text-muted-foreground">
+                {m.wishlist_modal_manufacturer_placeholder()}
+              </span>
             {/if}
           </Select.Trigger>
           <Select.Content>

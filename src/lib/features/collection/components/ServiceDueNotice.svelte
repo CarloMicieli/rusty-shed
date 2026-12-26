@@ -1,9 +1,9 @@
 <script lang="ts">
   import Wrench from '@lucide/svelte/icons/wrench';
-  import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     item: CollectionItemView;

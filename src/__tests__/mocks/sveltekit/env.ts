@@ -1,5 +1,5 @@
 /**
- * Mock for $app/environment
+ * Mock for $app/env
  * Used by Superforms and other SvelteKit-dependent components in tests
  */
 

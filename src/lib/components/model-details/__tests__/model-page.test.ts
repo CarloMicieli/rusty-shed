@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
+import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
 const commands = vi.hoisted(() => ({
   getRailwayModelById: vi.fn(),
@@ -17,12 +17,12 @@ const commands = vi.hoisted(() => ({
   updateRollingStockPrototype: vi.fn().mockResolvedValue(null),
   updateRollingStockSpecifications: vi.fn().mockResolvedValue(null)
 }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
-import RailwayModelCard from '$lib/components/RailwayModelCard.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-import { prototypeLibrary } from '$lib/features/prototypes';
+import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
 import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
 
 function makeUnit(overrides: Partial<RollingStock> = {}): RollingStock {

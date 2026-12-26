@@ -1,9 +1,9 @@
 <script lang="ts">
-  import * as Popover from '$lib/components/ui/popover';
-  import { Calendar } from '$lib/components/ui/calendar';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
+  import { Calendar } from '#lib/components/ui/calendar/index.ts';
   import { CalendarDate } from '@internationalized/date';
-  import * as m from '$lib/paraglide/messages.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
   import CalendarIcon from '@lucide/svelte/icons/calendar';
 
   interface Props {

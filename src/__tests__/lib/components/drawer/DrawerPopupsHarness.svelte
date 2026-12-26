@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { DrawerShell, FormSelect, QuickAddShell } from '$lib/components/drawer';
-  import DatePickerInput from '$lib/components/DatePickerInput.svelte';
+  import { DrawerShell, FormSelect, QuickAddShell } from '#lib/components/drawer/index.ts';
+  import DatePickerInput from '#lib/components/DatePickerInput.svelte';
 
   interface Props {
     onClose: () => void;

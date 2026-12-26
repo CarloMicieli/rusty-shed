@@ -1,13 +1,13 @@
 <script lang="ts">
   import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
-  import * as m from '$lib/paraglide/messages';
+  import * as m from '#lib/paraglide/messages.js';
   import Ruler from '@lucide/svelte/icons/ruler';
   import Compass from '@lucide/svelte/icons/compass';
   import X from '@lucide/svelte/icons/x';
-  import type { ManufacturerId, TrackType, TrackCode } from '$lib/bindings';
-  import { Input } from '$lib/components';
-  import { FormSelect } from '$lib/components/drawer';
-  import { localeState } from '$lib/stores/locale.svelte';
+  import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
+  import { Input } from '#lib/components/index.ts';
+  import { FormSelect } from '#lib/components/drawer/index.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
 
   interface Props {
     manufacturerId?: string;
@@ -203,8 +203,9 @@
         </div>
         <span
           class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase transition-colors group-hover:text-foreground"
-          >{m.track_product_field_with_roadbed()}</span
         >
+          {m.track_product_field_with_roadbed()}
+        </span>
       </label>
     </div>
   </div>

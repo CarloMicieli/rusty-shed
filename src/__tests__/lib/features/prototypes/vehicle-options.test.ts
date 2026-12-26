@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { overwriteGetLocale } from '$lib/paraglide/runtime.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import {
   getCategoryOptions,
   getServiceLevelOptions,
   getSubcategoryOptions
-} from '$lib/features/prototypes/utils/vehicle-options';
+} from '#lib/features/prototypes/utils/vehicle-options.ts';
 
 let locale: 'en' | 'it' = 'en';
 overwriteGetLocale(() => locale);

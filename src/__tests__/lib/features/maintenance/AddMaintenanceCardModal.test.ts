@@ -7,14 +7,14 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const context = vi.hoisted(() => ({ state: null as unknown }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
-vi.mock('$lib/toaster', () => ({ toaster }));
-vi.mock('$lib/features/maintenance/MaintenanceState.svelte', async (importOriginal) => ({
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
+vi.mock('#lib/features/maintenance/MaintenanceState.svelte.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getMaintenanceState: () => context.state
 }));
 
-import AddMaintenanceCardModal from '$lib/features/maintenance/components/AddMaintenanceCardModal.svelte';
-import MaintenanceState from '$lib/features/maintenance/MaintenanceState.svelte';
+import AddMaintenanceCardModal from '#lib/features/maintenance/components/AddMaintenanceCardModal.svelte';
+import MaintenanceState from '#lib/features/maintenance/MaintenanceState.svelte.ts';
 
 const collection = {
   items: [

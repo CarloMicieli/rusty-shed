@@ -103,7 +103,7 @@ const mockSuperForm = vi.hoisted(() => {
   };
 });
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -113,7 +113,7 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-vi.mock('$lib/bindings', async (importOriginal) => {
+vi.mock('#lib/bindings.ts', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
@@ -138,11 +138,11 @@ vi.mock('sveltekit-superforms/adapters', () => ({
   zod4: () => undefined
 }));
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => mockWishlistService
 }));
 
-vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
   settingsState: {
     settings: {
       currency: 'EUR',
@@ -152,17 +152,17 @@ vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
   }
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     success: (...args: unknown[]) => mockToasterSuccess(...args)
   }
 }));
 
-vi.mock('$lib/components/drawer/EpochPicker.svelte', () => ({
+vi.mock('#lib/components/drawer/EpochPicker.svelte', () => ({
   default: function EpochPickerStub() {}
 }));
 
-import AddWishlistItemDrawer from '$lib/features/wishlists/AddWishlistItemDrawer.svelte';
+import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
 
 function makeFormState(overrides: Partial<FormState> = {}): FormState {
   return {

@@ -1,7 +1,11 @@
-import type { CollectionItemView, MaintenanceCardView, OwnedRollingStockView } from '$lib/bindings';
-import { isOwnedItem, isSoldItem } from '$lib/features/collection/utils/cardDataMapper';
-import { vehicleName } from '$lib/utils/vehicle-name';
-import { toIsoDate } from '$lib/utils/local-date';
+import type {
+  CollectionItemView,
+  MaintenanceCardView,
+  OwnedRollingStockView
+} from '#lib/bindings.ts';
+import { isOwnedItem, isSoldItem } from '#lib/features/collection/utils/cardDataMapper.ts';
+import { vehicleName } from '#lib/utils/vehicle-name.ts';
+import { toIsoDate } from '#lib/utils/local-date.ts';
 
 /** A maintenance card together with what is needed to recognise its vehicle */
 export interface MaintenanceEntry {

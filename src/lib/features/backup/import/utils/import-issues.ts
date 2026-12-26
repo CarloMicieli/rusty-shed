@@ -1,5 +1,10 @@
-import type { ImportIssue, ImportIssueReason, ImportRecordType, RecordCounts } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type {
+  ImportIssue,
+  ImportIssueReason,
+  ImportRecordType,
+  RecordCounts
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { recordLabel } from './record-counts';
 
 /** The parts of a record, which the counts do not list by themselves */

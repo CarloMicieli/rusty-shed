@@ -19,7 +19,7 @@ const { commandMocks } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: commandMocks
 }));
 
@@ -38,7 +38,7 @@ import {
   reorderFormationElements,
   setTractionOverride,
   updateTrainFormation
-} from '$lib/features/train-formations/services/formations.service';
+} from '#lib/features/train-formations/services/formations.service.ts';
 
 describe('formations.service', () => {
   beforeEach(() => {

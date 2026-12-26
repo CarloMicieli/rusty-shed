@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
-import ChartGrid from '$lib/components/charts/ChartGrid.svelte';
+import ChartGrid from '#lib/components/charts/ChartGrid.svelte';
 
 const scale = { max: 200, ticks: [0, 100, 200] };
 

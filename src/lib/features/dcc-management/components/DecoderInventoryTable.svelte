@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { DecoderStockView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { DecoderStockView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
 
   interface Props {
@@ -30,7 +30,7 @@
     </thead>
     <tbody>
       {#each inventory as { decoder, available, installed, total } (decoder.id)}
-        {@const socket = interfaceLabel(decoder.decoder_interface) ?? '—'}
+        {const socket = $derived(interfaceLabel(decoder.decoder_interface) ?? '—')}
         <tr class="hover:bg-muted/50">
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
             <span class="text-base font-medium text-foreground">

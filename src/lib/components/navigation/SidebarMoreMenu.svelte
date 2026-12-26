@@ -3,7 +3,7 @@
   import { DropdownMenu } from 'bits-ui';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import { resolve } from '$app/paths';
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import type { NavigationItem } from './types';
   import { isActive, isMoreButtonActive } from './utils';
 
@@ -41,7 +41,7 @@
       class="z-50 min-w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md outline-hidden"
     >
       {#each items as item (item.id)}
-        {@const current = isActive(item, pathname)}
+        {const current = $derived(isActive(item, pathname))}
         <DropdownMenu.Item
           class={[
             'flex min-h-10 cursor-pointer items-center gap-3 rounded-sm px-3 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground',

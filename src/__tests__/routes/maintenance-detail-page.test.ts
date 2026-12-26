@@ -14,25 +14,27 @@ const context = vi.hoisted(() => ({
   collection: { rawItems: [] as unknown[] }
 }));
 
-vi.mock('$lib/features/dashboard/DashboardState.svelte', () => ({
+vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: context.collection
 }));
 
-vi.mock('$lib/features/maintenance/MaintenanceDetailState.svelte', () => ({
+vi.mock('#lib/features/maintenance/MaintenanceDetailState.svelte.ts', () => ({
   default: function MockMaintenanceDetailState() {
     return mockState;
   },
   setMaintenanceDetailState: vi.fn()
 }));
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => `<${date}>` }
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('$app/paths', () => ({
+  resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
+}));
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -43,7 +45,7 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
 });
 
 import { goto } from '$app/navigation';
-import { page } from '$app/stores';
+import { page } from '$app/state';
 import MaintenanceDetailPage from '../../routes/maintenance/[id]/+page.svelte';
 
 const renderPage = () =>
@@ -58,7 +60,7 @@ describe('routes/maintenance/[id]/+page.svelte', () => {
     mockState.card = null;
     mockState.isLoading = false;
     mockState.error = null;
-    (page as unknown as { set: (value: unknown) => void }).set({
+    Object.assign(page, {
       url: new URL('http://localhost/maintenance/card-1'),
       params: { id: 'card-1' },
       route: { id: '/maintenance/[id]' },

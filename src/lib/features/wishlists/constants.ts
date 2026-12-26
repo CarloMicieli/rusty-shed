@@ -1,6 +1,6 @@
-import type { Category, WishlistPriority } from '$lib/bindings';
+import type { Category, WishlistPriority } from '#lib/bindings.ts';
 
-export { CATEGORIES, SCALES, POWER_METHODS } from '$lib/utils/enum-options';
+export { CATEGORIES, SCALES, POWER_METHODS } from '#lib/utils/enum-options.ts';
 
 /**
  * Static dropdown options for wishlist priorities

@@ -10,18 +10,18 @@ const { commands, invoke } = vi.hoisted(() => ({
     sellCollectionItem: vi.fn().mockResolvedValue(null)
   }
 }));
-vi.mock('$lib/bindings', () => ({ commands }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
-import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.svelte';
-import CollectionItemDetails from '$lib/features/collection/components/CollectionItemDetails.svelte';
-import SellCollectionItemDialog from '$lib/features/collection/components/SellCollectionItemDialog.svelte';
+import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';
+import CollectionItemDetails from '#lib/features/collection/components/CollectionItemDetails.svelte';
+import SellCollectionItemDialog from '#lib/features/collection/components/SellCollectionItemDialog.svelte';
 import {
   collectionState,
   createCollectionState
-} from '$lib/features/collection/CollectionState.svelte';
-import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
-import type { CollectionItemView } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/features/collection/CollectionState.svelte.ts';
+import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
+import type { CollectionItemView } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();

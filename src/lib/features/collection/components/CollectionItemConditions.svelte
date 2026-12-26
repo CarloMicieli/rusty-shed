@@ -1,14 +1,14 @@
 <script lang="ts">
-  import InPlaceSelectEdit from '$lib/components/InPlaceSelectEdit.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { commands } from '$lib/bindings';
+  import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { commands } from '#lib/bindings.ts';
   import type {
     CollectionItemView,
     CollectionItemUpdateArgs,
     ModelCondition,
     BoxCondition,
     PurchaseCondition
-  } from '$lib/bindings';
+  } from '#lib/bindings.ts';
 
   interface Props {
     item: CollectionItemView;

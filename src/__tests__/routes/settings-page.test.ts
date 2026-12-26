@@ -5,19 +5,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([k, v]) => [k, typeof v === 'function' ? () => k : v])
   );
 });
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en'),
   setLocale: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), signal: vi.fn() }
 }));
 
@@ -26,7 +26,7 @@ const { mockFetchSettings, mockSaveSettings } = vi.hoisted(() => ({
   mockSaveSettings: vi.fn()
 }));
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   fetchSettings: mockFetchSettings,
   saveSettings: mockSaveSettings,
   getErrorMessage: vi.fn((e: unknown) => String(e)),
@@ -34,14 +34,14 @@ vi.mock('$lib/services', () => ({
   safeInvoke: vi.fn()
 }));
 
-vi.mock('$lib/services/errors', () => ({
+vi.mock('#lib/services/errors.ts', () => ({
   getToastMessage: vi.fn((e: unknown) => String(e))
 }));
 
 const mockApplyLanguage = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('$lib/stores/locale.svelte', () => ({ applyLanguage: mockApplyLanguage }));
+vi.mock('#lib/stores/locale.svelte.ts', () => ({ applyLanguage: mockApplyLanguage }));
 
-vi.mock('$lib/stores/themeStore.svelte', () => ({
+vi.mock('#lib/stores/themeStore.svelte.ts', () => ({
   themeState: {
     setTheme: vi.fn().mockResolvedValue(undefined),
     initializeFromSettings: vi.fn().mockResolvedValue(undefined)
@@ -49,27 +49,27 @@ vi.mock('$lib/stores/themeStore.svelte', () => ({
 }));
 
 const mockForceRefresh = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: mockForceRefresh }
 }));
 
 // Stub complex child components
-vi.mock('$lib/components/SettingsForm.svelte', async () => ({
+vi.mock('#lib/components/SettingsForm.svelte', async () => ({
   default: (await import('../stubs/SettingsFormStub.svelte')).default
 }));
 const mockCloudBackupSection = vi.hoisted(() => vi.fn());
-vi.mock('$lib/features/cloud-backup/components/CloudBackupSection.svelte', () => ({
+vi.mock('#lib/features/cloud-backup/components/CloudBackupSection.svelte', () => ({
   default: mockCloudBackupSection
 }));
 const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
-vi.mock('$lib/platform', () => ({ isMobilePlatform: mockIsMobilePlatform }));
-vi.mock('$lib/features/settings/components/library/LibrarySection.svelte', () => ({
+vi.mock('#lib/platform.ts', () => ({ isMobilePlatform: mockIsMobilePlatform }));
+vi.mock('#lib/features/settings/components/library/LibrarySection.svelte', () => ({
   default: function LibrarySectionStub() {}
 }));
-vi.mock('$lib/features/backup/export/components/ExportArchiveSection.svelte', () => ({
+vi.mock('#lib/features/backup/export/components/ExportArchiveSection.svelte', () => ({
   default: function ExportArchiveSectionStub() {}
 }));
-vi.mock('$lib/components/PageHeader.svelte', () => ({
+vi.mock('#lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
 
@@ -77,8 +77,8 @@ vi.mock('$lib/components/PageHeader.svelte', () => ({
 
 import { invoke } from '@tauri-apps/api/core';
 import SettingsPage from '../../routes/settings/+page.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-import { toaster } from '$lib/toaster';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { toaster } from '#lib/toaster.ts';
 
 const MOCK_SETTINGS = {
   currency: 'EUR',

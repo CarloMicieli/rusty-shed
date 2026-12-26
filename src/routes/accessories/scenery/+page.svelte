@@ -7,28 +7,28 @@
     SceneryInventoryListItem,
     SceneryInventoryView,
     SceneryPurchaseView
-  } from '$lib/bindings';
-  import { Button, EmptyState, Input, Skeleton } from '$lib/components';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  } from '#lib/bindings.ts';
+  import { Button, EmptyState, Input, Skeleton } from '#lib/components/index.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import {
     AccessoriesHeader,
     CreateInventoryDialog,
     InventoryTabs,
     PurchaseHistory,
     RenameInventoryDialog
-  } from '$lib/features/accessories';
-  import { getSceneryInventoryContext } from '$lib/features/scenery-inventory';
-  import QuantityDialog from '$lib/features/scenery-inventory/components/QuantityDialog.svelte';
-  import SceneryDetailsDrawer from '$lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte';
-  import SceneryProductDrawer from '$lib/features/scenery-inventory/components/SceneryProductDrawer.svelte';
-  import SceneryPurchaseDrawer from '$lib/features/scenery-inventory/components/SceneryPurchaseDrawer.svelte';
-  import SceneryTable from '$lib/features/scenery-inventory/components/SceneryTable.svelte';
-  import { sceneryTitle } from '$lib/features/scenery-inventory/utils/scenery-items';
-  import { recordedPurchases } from '$lib/features/purchases/recordedPurchases.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '$lib/services';
-  import { localeState } from '$lib/stores/locale.svelte';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/features/accessories/index.ts';
+  import { getSceneryInventoryContext } from '#lib/features/scenery-inventory/index.ts';
+  import QuantityDialog from '#lib/features/scenery-inventory/components/QuantityDialog.svelte';
+  import SceneryDetailsDrawer from '#lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte';
+  import SceneryProductDrawer from '#lib/features/scenery-inventory/components/SceneryProductDrawer.svelte';
+  import SceneryPurchaseDrawer from '#lib/features/scenery-inventory/components/SceneryPurchaseDrawer.svelte';
+  import SceneryTable from '#lib/features/scenery-inventory/components/SceneryTable.svelte';
+  import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
+  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { localeState } from '#lib/stores/locale.svelte.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
     title: string;
@@ -387,7 +387,7 @@
 />
 
 {#if toCount}
-  {@const item = toCount}
+  {const item = $derived(toCount)}
   <QuantityDialog
     {item}
     onSave={(quantity) => handleSaveQuantity(item, quantity)}

@@ -1,5 +1,5 @@
-import type { RollingStockCategory } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages';
+import type { RollingStockCategory } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export interface LabelledOption {
   id: string;

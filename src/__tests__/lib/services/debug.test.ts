@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const safeInvokeMock = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/services/tauri', () => ({
+vi.mock('#lib/services/tauri.ts', () => ({
   safeInvoke: (...args: unknown[]) => safeInvokeMock(...args)
 }));
 
-import { fetchDbStats, fetchRecentLogs } from '$lib/services/debug';
+import { fetchDbStats, fetchRecentLogs } from '#lib/services/debug.ts';
 
 describe('debug service', () => {
   beforeEach(() => {

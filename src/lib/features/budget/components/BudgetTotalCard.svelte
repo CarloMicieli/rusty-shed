@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { share, type BudgetTotal } from '../utils/budget-year';
   import SpendingSources from './SpendingSources.svelte';
 

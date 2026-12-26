@@ -3,7 +3,7 @@
   import { Editor } from '@tiptap/core';
   import StarterKit from '@tiptap/starter-kit';
   import { Markdown } from '@tiptap/markdown';
-  import { renderMarkdown } from '$lib/utils/markdown';
+  import { renderMarkdown } from '#lib/utils/markdown.ts';
   import RichTextToolbar from './RichTextToolbar.svelte';
 
   interface Props {

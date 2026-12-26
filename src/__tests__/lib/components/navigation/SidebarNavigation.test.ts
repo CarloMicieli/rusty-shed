@@ -1,30 +1,25 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import SidebarNavigation from '$lib/components/SidebarNavigation.svelte';
+import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
 
-// Mock $app/stores
+// Mock $app/state
 const route = vi.hoisted(() => ({ pathname: '/dashboard' }));
-vi.mock('$app/stores', () => ({
+vi.mock('$app/state', () => ({
   page: {
-    subscribe: vi.fn((cb) => {
-      cb({
-        url: {
-          pathname: route.pathname
-        }
-      });
-      return () => {};
-    })
+    get url() {
+      return { pathname: route.pathname };
+    }
   }
 }));
 
 // Mock $app/paths
 vi.mock('$app/paths', () => ({
-  resolve: (path: string) => path
+  resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
 }));
 
 // Mock paraglide messages with new navigation keys
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   app_name: () => 'Rusty Shed',
   app_nav_main: () => 'Main navigation',
   app_nav_group_models: () => 'Your models',
@@ -53,19 +48,19 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 // Mock Badge component
-vi.mock('$lib/components', () => ({
+vi.mock('#lib/components/index.ts', () => ({
   Badge: { name: 'Badge' }
 }));
 
 // Mock WishlistState
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => ({
     defaultWishlist: null
   })
 }));
 
 // Mock locale store
-vi.mock('$lib/stores/locale.svelte', () => ({
+vi.mock('#lib/stores/locale.svelte.ts', () => ({
   localeState: {
     activeLocale: 'en',
     setActiveLocale: vi.fn()
@@ -73,7 +68,7 @@ vi.mock('$lib/stores/locale.svelte', () => ({
 }));
 
 // Mock app store
-vi.mock('$lib/stores/app.svelte', () => ({
+vi.mock('#lib/stores/app.svelte.ts', () => ({
   appState: {
     version: '0.1.0',
     setVersion: vi.fn()

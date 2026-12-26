@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 const mockResolveTagIcon = vi.hoisted(() => vi.fn((key: string) => `icon:${key}`));
 
-vi.mock('$lib/config/icons', () => ({
+vi.mock('#lib/config/icons.ts', () => ({
   resolveTagIcon: mockResolveTagIcon
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   collection_tag_steam: () => 'Steam',
   collection_tag_diesel: () => 'Diesel',
   collection_tag_electric: () => 'Electric',
@@ -14,7 +14,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   collection_tag_freight: () => 'Freight'
 }));
 
-import { resolveTagMeta, sortAvailableTags, tagIcon } from '$lib/config/tags';
+import { resolveTagMeta, sortAvailableTags, tagIcon } from '#lib/config/tags.ts';
 
 describe('tags config', () => {
   it('resolves fixed tag metadata case-insensitively', () => {

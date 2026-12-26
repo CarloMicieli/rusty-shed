@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { PageHeader } from '$lib/components';
-  import ImportWizard from '$lib/features/backup/import/components/ImportWizard.svelte';
-  import { createImportController } from '$lib/features/backup/import/import.controller.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { PageHeader } from '#lib/components/index.ts';
+  import ImportWizard from '#lib/features/backup/import/components/ImportWizard.svelte';
+  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   const controller = createImportController();
 </script>

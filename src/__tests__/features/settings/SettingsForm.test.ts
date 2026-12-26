@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { get, writable, type Writable } from 'svelte/store';
-import SettingsForm from '$lib/components/SettingsForm.svelte';
-import { DEFAULT_CATALOGUE_BASE_URL } from '$lib/bindings';
-import type { SettingsDto, UpdateSettingsPayload } from '$lib/services';
-import * as m from '$lib/paraglide/messages.js';
+import SettingsForm from '#lib/components/SettingsForm.svelte';
+import { DEFAULT_CATALOGUE_BASE_URL } from '#lib/bindings.ts';
+import type { SettingsDto, UpdateSettingsPayload } from '#lib/services/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 type FormShape = UpdateSettingsPayload;
 
@@ -54,7 +54,7 @@ const mockSuperFormState = vi.hoisted(() => {
   };
 });
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -114,7 +114,7 @@ vi.mock('sveltekit-superforms', () => ({
   )
 }));
 
-vi.mock('$lib/components/ui/select', () => ({
+vi.mock('#lib/components/ui/select/index.ts', () => ({
   Root: function SelectRoot() {},
   Trigger: function SelectTrigger() {},
   Content: function SelectContent() {},

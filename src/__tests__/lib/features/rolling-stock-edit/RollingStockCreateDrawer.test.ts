@@ -11,11 +11,11 @@ const commands = vi.hoisted(() => ({
   setRollingStockCoupler: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
 import { enhance } from '$app/forms';
-import RollingStockCreateDrawer from '$lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
 
 /** Hands submissions to superforms, as SvelteKit does; the shared mock ignores them */
 function handleSubmissions() {

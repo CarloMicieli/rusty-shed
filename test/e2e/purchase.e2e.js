@@ -37,7 +37,7 @@ describe('Mixed purchase', () => {
   });
 
   it('records products of different kinds from the home page', async () => {
-    await press($('//main//button[normalize-space()="Add purchase"]'));
+    await press($('(//main//button[normalize-space()="Add purchase"])[1]'));
     const drawer = dialog('Add purchase');
     await pick('purchase-seller', 'E2E Fair');
     await select('purchase-scale', 'H0 (1:87)');
@@ -87,7 +87,7 @@ describe('Mixed purchase', () => {
   it('converts what was paid in another currency', async () => {
     // The menu has no link to the home page
     await browser.execute(() => window.location.assign('/'));
-    await press($('//main//button[normalize-space()="Add purchase"]'));
+    await press($('(//main//button[normalize-space()="Add purchase"])[1]'));
     const drawer = dialog('Add purchase');
     await pick('purchase-seller', 'E2E Fair');
     await select('purchase-item-1-kind', 'Decoder');

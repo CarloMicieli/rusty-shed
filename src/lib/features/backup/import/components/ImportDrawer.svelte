@@ -1,8 +1,8 @@
 <script lang="ts">
   import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
-  import { DrawerShell, DrawerHeader } from '$lib/components/drawer';
-  import { createImportController } from '$lib/features/backup/import/import.controller.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { DrawerShell, DrawerHeader } from '#lib/components/drawer/index.ts';
+  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import ImportWizard from './ImportWizard.svelte';
 
   interface Props {

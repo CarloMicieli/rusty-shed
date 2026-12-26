@@ -9,22 +9,22 @@
     Publication,
     PublicationStatus,
     PublicationView
-  } from '$lib/bindings';
-  import { Button, EmptyState, PageHeader, Skeleton } from '$lib/components';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { RenameInventoryDialog } from '$lib/features/accessories';
-  import { getPublicationsContext } from '$lib/features/publications';
-  import OwnershipDialog from '$lib/features/publications/components/OwnershipDialog.svelte';
-  import PublicationDetailsDrawer from '$lib/features/publications/components/PublicationDetailsDrawer.svelte';
-  import PublicationFilters from '$lib/features/publications/components/PublicationFilters.svelte';
-  import PublicationFormDrawer from '$lib/features/publications/components/PublicationFormDrawer.svelte';
-  import PublicationsTable from '$lib/features/publications/components/PublicationsTable.svelte';
-  import PurchaseDialog from '$lib/features/publications/components/PurchaseDialog.svelte';
-  import SeriesHeader from '$lib/features/publications/components/SeriesHeader.svelte';
-  import { publicationTitle } from '$lib/features/publications/utils/publications';
-  import * as m from '$lib/paraglide/messages.js';
-  import { publicationForm, type PublicationForm } from '$lib/schemas/publication-forms';
-  import { toaster } from '$lib/toaster';
+  } from '#lib/bindings.ts';
+  import { Button, EmptyState, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { RenameInventoryDialog } from '#lib/features/accessories/index.ts';
+  import { getPublicationsContext } from '#lib/features/publications/index.ts';
+  import OwnershipDialog from '#lib/features/publications/components/OwnershipDialog.svelte';
+  import PublicationDetailsDrawer from '#lib/features/publications/components/PublicationDetailsDrawer.svelte';
+  import PublicationFilters from '#lib/features/publications/components/PublicationFilters.svelte';
+  import PublicationFormDrawer from '#lib/features/publications/components/PublicationFormDrawer.svelte';
+  import PublicationsTable from '#lib/features/publications/components/PublicationsTable.svelte';
+  import PurchaseDialog from '#lib/features/publications/components/PurchaseDialog.svelte';
+  import SeriesHeader from '#lib/features/publications/components/SeriesHeader.svelte';
+  import { publicationTitle } from '#lib/features/publications/utils/publications.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { publicationForm, type PublicationForm } from '#lib/schemas/publication-forms.ts';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
     title: string;
@@ -286,7 +286,7 @@
 />
 
 {#if statusChange}
-  {@const { item, status } = statusChange}
+  {const { item, status } = $derived(statusChange)}
   <OwnershipDialog
     {item}
     {status}
@@ -296,7 +296,7 @@
 {/if}
 
 {#if purchased}
-  {@const { id } = purchased.publication}
+  {const { id } = $derived(purchased.publication)}
   <PurchaseDialog
     item={purchased}
     onSave={(purchase) => publications.setPurchase(id, purchase)}

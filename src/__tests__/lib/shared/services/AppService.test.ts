@@ -15,7 +15,7 @@ import {
   getAppService,
   setAppService,
   setAppVersion
-} from '$lib/shared/services/AppService.svelte';
+} from '#lib/shared/services/AppService.svelte.ts';
 
 describe('AppService', () => {
   beforeEach(() => {

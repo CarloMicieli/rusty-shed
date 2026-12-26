@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { Button } from '$lib/components/ui/button';
-  import * as Dialog from '$lib/components/ui/dialog';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { listen } from '@tauri-apps/api/event';
   import { readFile } from '@tauri-apps/plugin-fs';
-  import * as m from '$lib/paraglide/messages';
-  import { toaster } from '$lib/toaster';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
   import ImagePlaceholder from './ImagePlaceholder.svelte';
 
   interface Props {

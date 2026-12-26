@@ -24,9 +24,9 @@ vi.mock('@tauri-apps/api/event', () => ({
     }
   )
 }));
-vi.mock('$lib/bindings', () => ({ commands: commandMocks }));
-vi.mock('$lib/features/cloud-backup/stores/connectivity', () => connectivityMocks);
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
+vi.mock('#lib/features/cloud-backup/stores/connectivity.ts', () => connectivityMocks);
+vi.mock('#lib/paraglide/messages.js', () => ({
   cloud_backup_syncing: () => 'Syncing',
   cloud_backup_sync_success: () => 'Sync complete',
   cloud_backup_sync_failed: ({ error }: { error: string }) => `Sync failed: ${error}`,
@@ -36,7 +36,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   cloud_backup_restore_confirm_keyword: () => 'RESTORE'
 }));
 
-import { CloudBackupController } from '$lib/features/cloud-backup/controllers/cloudBackup.svelte';
+import { CloudBackupController } from '#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts';
 
 describe('CloudBackupController', () => {
   beforeEach(() => {

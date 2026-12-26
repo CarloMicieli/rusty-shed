@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { acceptedSparePart } from '$lib/features/spare-parts/utils/spare-parts';
-import * as m from '$lib/paraglide/messages.js';
+import { acceptedSparePart } from '#lib/features/spare-parts/utils/spare-parts.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { isSparePartCount } from './spare-parts-forms';
 
 // ---------------------------------------------------------------------------

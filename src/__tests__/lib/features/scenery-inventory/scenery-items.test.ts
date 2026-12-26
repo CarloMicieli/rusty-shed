@@ -4,7 +4,7 @@ import {
   sceneryScaleLabel,
   sceneryScaleOptions,
   sceneryTitle
-} from '$lib/features/scenery-inventory/utils/scenery-items';
+} from '#lib/features/scenery-inventory/utils/scenery-items.ts';
 import { makeProduct } from './fixtures';
 
 describe('scenery items', () => {

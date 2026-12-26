@@ -72,8 +72,8 @@ src/lib/features/depot/
 - A feature MUST have the same name as its Rust module, in kebab case (see
   [Feature names](feature-implementation.md#feature-names)).
 - New code MUST NOT be added to `src/lib/stores/`, or import the re-exports in
-  `$lib/services/tauri.ts` and `$lib/services/errors.ts`. Use `$lib/shared/services` and
-  `$lib/shared/domain`.
+  `#lib/services/tauri.ts` and `#lib/services/errors.ts`. Use `#lib/shared/services/index.ts` and
+  `#lib/shared/domain/index.ts`.
 - Code goes to a shared folder when a second feature needs it, not before.
 
 ## 4. Layers
@@ -87,7 +87,7 @@ src/lib/features/depot/
 
 | May import                  | Pure functions | Services | State | Components, pages |
 | --------------------------- | :------------: | :------: | :---: | :---------------: |
-| Types of `$lib/bindings`    |       ✅       |    ✅    |  ✅   |        ✅         |
+| Types of `#lib/bindings.ts` |       ✅       |    ✅    |  ✅   |        ✅         |
 | `commands`, `@tauri-apps/*` |       ❌       |    ✅    |  ❌   |        ❌         |
 | Pure functions              |       ✅       |    ✅    |  ✅   |        ✅         |
 | Services                    |       ❌       |    ✅    |  ✅   |        ❌         |
@@ -112,7 +112,7 @@ any feature.
 ## 5. Feature boundaries
 
 - `index.ts` is the public API of a feature. Other features and shared code MUST import from
-  `$lib/features/<feature>` only, never from a path inside it.
+  `#lib/features/<feature>` only, never from a path inside it.
 - Pages MAY import the internals of the feature that they show.
 - Inside a feature, use relative imports, not its own `index.ts`.
 - `index.ts` exports what others use today, not everything the feature has.
@@ -126,7 +126,7 @@ export type { DepotGroupId, DepotVehicle } from './utils/depot-vehicles';
 
 ## 6. Types and the Tauri boundary
 
-- Types of commands, arguments and views MUST come from `$lib/bindings`. A copy written by hand
+- Types of commands, arguments and views MUST come from `#lib/bindings.ts`. A copy written by hand
   goes out of date without an error.
 - A feature MAY define its own type for a **different shape**, such as a row for a table. A pure
   function converts to it, and the type SHOULD reuse the binding types for its fields.
@@ -140,10 +140,10 @@ A service is a module of functions. It returns `SafeResult` and never rejects:
 
 ```typescript
 // src/lib/features/depot/services/DepotService.ts
-import { commands, type DepotView } from '$lib/bindings';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import type { SafeResult } from '$lib/shared/domain';
-import { normalizeError } from '$lib/shared/services';
+import { commands, type DepotView } from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { normalizeError } from '#lib/shared/services/index.ts';
 
 /** Every vehicle the user has at home, with its texts in the language of the app */
 export async function getDepot(): Promise<SafeResult<DepotView>> {
@@ -181,8 +181,8 @@ export async function getDepot(): Promise<SafeResult<DepotView>> {
 ```typescript
 // src/lib/features/depot/DepotState.svelte.ts
 import { createContext } from 'svelte';
-import type { DepotView } from '$lib/bindings';
-import type { NormalizedError } from '$lib/shared/domain';
+import type { DepotView } from '#lib/bindings.ts';
+import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { getDepot } from './services/DepotService';
 import { matchesQuery, toDepotVehicle } from './utils/depot-vehicles';
 
@@ -255,8 +255,8 @@ totals or an order.
 
 ```typescript
 // src/lib/features/publications/OwnershipState.svelte.ts
-import type { Ownership, PublicationView } from '$lib/bindings';
-import type { SafeResult } from '$lib/shared/domain';
+import type { Ownership, PublicationView } from '#lib/bindings.ts';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { getPublications, setOwnership } from './services/PublicationService';
 
 export class OwnershipState {
@@ -312,7 +312,7 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 
 - Text for the user MUST come from Paraglide. `getToastMessage` gives it for each `kind`;
   `getErrorMessage` is technical and is for logs.
-- Failures MUST be logged with `log` of `$lib/tauri-logger`, with the `errorId` when there is one.
+- Failures MUST be logged with `log` of `#lib/tauri-logger.ts`, with the `errorId` when there is one.
   Logs MUST NOT contain tokens or the content of the user's records.
 
 ## 9. Components and pages
@@ -358,10 +358,10 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 
 ## 10. Forms
 
-| Form                                  | Tool                                           |
-| ------------------------------------- | ---------------------------------------------- |
-| Several fields, or rules between them | Superforms in SPA mode, with a Zod schema      |
-| A few fields with simple checks       | `createDrawerForm` of `$lib/components/drawer` |
+| Form                                  | Tool                                                    |
+| ------------------------------------- | ------------------------------------------------------- |
+| Several fields, or rules between them | Superforms in SPA mode, with a Zod schema               |
+| A few fields with simple checks       | `createDrawerForm` of `#lib/components/drawer/index.ts` |
 
 - A schema repeats the rules of the Rust command, for immediate feedback. It MUST NOT add a
   business rule that Rust doesn't have.
@@ -375,13 +375,13 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 
 ## 11. Testing
 
-| Layer             | What its tests prove                                           | What they mock                |
-| ----------------- | -------------------------------------------------------------- | ----------------------------- |
-| Pure functions    | The result for each case                                       | Nothing                       |
-| Services          | The command and arguments; success and failure as `SafeResult` | `commands` of `$lib/bindings` |
-| State             | Loading, failure, changes, answers in the wrong order          | The service module            |
-| Components, pages | What the user sees and can do                                  | State or service, toaster     |
-| End to end        | The main path of a feature, with the real backend              | Nothing                       |
+| Layer             | What its tests prove                                           | What they mock                   |
+| ----------------- | -------------------------------------------------------------- | -------------------------------- |
+| Pure functions    | The result for each case                                       | Nothing                          |
+| Services          | The command and arguments; success and failure as `SafeResult` | `commands` of `#lib/bindings.ts` |
+| State             | Loading, failure, changes, answers in the wrong order          | The service module               |
+| Components, pages | What the user sees and can do                                  | State or service, toaster        |
+| End to end        | The main path of a feature, with the real backend              | Nothing                          |
 
 - Every test but the end-to-end ones MUST run without Tauri.
 - A state with a request number MUST have a test where the first answer arrives last.
@@ -408,7 +408,7 @@ How to write them is in the [testing guide](testing.md).
 - Secrets and tokens stay in Rust. They MUST NOT be sent to the frontend, stored in the browser or
   logged.
 - `{@html}` MUST NOT receive text that was not sanitized, including what the user wrote. For
-  Markdown, use `renderMarkdown` of `$lib/utils/markdown`.
+  Markdown, use `renderMarkdown` of `#lib/utils/markdown.ts`.
 - A new plugin permission in `src-tauri/capabilities/` SHOULD be as narrow as possible, and is
   explained in the pull request.
 
@@ -419,7 +419,7 @@ How to write them is in the [testing guide](testing.md).
 | Strict TypeScript, no `any`                                                       | `pnpm check`, `pnpm lint` |
 | Bindings up to date                                                               | CI                        |
 | `shared/` doesn't import features                                                 | ESLint                    |
-| No imports of `components/`, `services/` or `domain/` of a feature through `$lib` | ESLint                    |
+| No imports of `components/`, `services/` or `domain/` of a feature through `#lib` | ESLint                    |
 | Formatting, tests, production build                                               | CI                        |
 | Everything else in this document                                                  | Code review               |
 
@@ -446,7 +446,6 @@ on or in a planned migration.
 - Application state is in `stores/`, `state/`, `shared/services/` and `features/settings/`.
 - Some feature states are exported instances, such as `collectionState`.
 - `connectivity.ts` in `cloud-backup` is a Svelte store.
-- Pages read the route from `$app/stores`. The tests have no mock of `$app/state` yet.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.
 - The messages of `business_rule` and `conflict` errors come from Rust and aren't localized, but

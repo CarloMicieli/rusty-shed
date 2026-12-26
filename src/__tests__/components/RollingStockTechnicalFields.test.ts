@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { FormInput } from '$lib/components/drawer';
-import RollingStockTechnicalFields from '$lib/features/rolling-stock-edit/components/RollingStockTechnicalFields.svelte';
-import * as m from '$lib/paraglide/messages.js';
+import { FormInput } from '#lib/components/drawer/index.ts';
+import RollingStockTechnicalFields from '#lib/features/rolling-stock-edit/components/RollingStockTechnicalFields.svelte';
+import * as m from '#lib/paraglide/messages.js';
 
 const lengthLabel = `${m.rolling_stock_field_length()} (mm)`;
 const radiusLabel = `${m.vehicle_minimum_radius()} (mm)`;

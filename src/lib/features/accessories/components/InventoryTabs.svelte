@@ -2,8 +2,8 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Inventory {
     id: string;
@@ -31,7 +31,7 @@
     class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-0.5"
   >
     {#each inventories as inventory (inventory.id)}
-      {@const active = inventory.id === activeId}
+      {const active = $derived(inventory.id === activeId)}
       <button
         type="button"
         aria-pressed={active}

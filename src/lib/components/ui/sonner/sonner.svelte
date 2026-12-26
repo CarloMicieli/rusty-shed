@@ -6,7 +6,7 @@
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 
   import { Toaster as Sonner, type ToasterProps as SonnerProps } from 'svelte-sonner';
-  import { themeState } from '$lib/stores/themeStore.svelte';
+  import { themeState } from '#lib/stores/themeStore.svelte.ts';
 
   let { ...restProps }: SonnerProps = $props();
 </script>
@@ -16,7 +16,8 @@
   class="toaster group"
   style="--normal-bg: var(--popover); --normal-text: var(--popover-foreground); --normal-border: var(--border);"
   {...restProps}
-  >{#snippet loadingIcon()}
+>
+  {#snippet loadingIcon()}
     <Loader2Icon class="size-4 animate-spin" />
   {/snippet}
   {#snippet successIcon()}

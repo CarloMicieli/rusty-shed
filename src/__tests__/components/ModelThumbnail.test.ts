@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
-import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-import { clearCachedImage } from '$lib/state/image-cache';
+import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+import { clearCachedImage } from '#lib/state/image-cache.ts';
 
 /** Reports every element as visible at once */
 class VisibleObserver {

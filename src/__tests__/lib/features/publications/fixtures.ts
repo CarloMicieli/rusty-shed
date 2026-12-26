@@ -1,4 +1,4 @@
-import type { Ownership, PublicationPeriod, PublicationView } from '$lib/bindings';
+import type { Ownership, PublicationPeriod, PublicationView } from '#lib/bindings.ts';
 
 export function owned(acquiredAt: string | null = null, notes: string | null = null): Ownership {
   return { status: 'OWNED', acquiredAt, notes };

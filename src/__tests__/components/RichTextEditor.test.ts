@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 
 // ── Mocks (hoisted before imports) ──────────────────────────────────────────
 
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   details_placeholder: () => 'Add maintenance notes, DCC addresses, or other details...',
   details_save_failed: () => 'Failed to save details. Please try again.',
   edit_field_placeholder_empty: () => 'Click to add...',
@@ -26,7 +26,7 @@ vi.mock('@tiptap/core', () => ({
 
 // ── Import component after mocks ─────────────────────────────────────────────
 
-import RichTextEditor from '$lib/components/RichTextEditor.svelte';
+import RichTextEditor from '#lib/components/RichTextEditor.svelte';
 import { Editor } from '@tiptap/core';
 
 // ── Mock Editor type (Tiptap 3.x API surface used by the component) ───────────

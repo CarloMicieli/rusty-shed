@@ -6,10 +6,10 @@ const mockTrackContext = vi.hoisted(() => ({
   removeItem: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/features/track-inventory', () => ({
+vi.mock('#lib/features/track-inventory/index.ts', () => ({
   getTrackInventoryContext: () => mockTrackContext
 }));
-vi.mock('$lib/paraglide/messages', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -18,7 +18,7 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -28,7 +28,7 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-import CreateInventoryDialog from '$lib/features/accessories/components/CreateInventoryDialog.svelte';
+import CreateInventoryDialog from '#lib/features/accessories/components/CreateInventoryDialog.svelte';
 
 describe('CreateInventoryDialog', () => {
   beforeEach(() => cleanup());

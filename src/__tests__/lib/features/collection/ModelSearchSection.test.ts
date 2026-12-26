@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-// Mock $lib/bindings commands
-vi.mock('$lib/bindings', () => ({
+// Mock #lib/bindings commands
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getManufacturers: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
     getRailwayCompanies: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
@@ -13,7 +13,7 @@ vi.mock('$lib/bindings', () => ({
 
 // Mock Paraglide messages with a proxy fallback so any message key used by nested
 // components resolves during tests, even when the generated runtime is intentionally empty.
-vi.mock('$lib/paraglide/messages', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return new Proxy(actual, {
     get(target, prop) {
@@ -39,8 +39,8 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => {
 });
 
 import ModelSearchSection from './ModelSearchSectionHarness.svelte';
-import { emptyRollingStock } from '$lib/features/collection/utils/catalogueMapper';
-import type { AddModelFormState } from '$lib/features/collection/types/AddModelFormTypes';
+import { emptyRollingStock } from '#lib/features/collection/utils/catalogueMapper.ts';
+import type { AddModelFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 
 describe('ModelSearchSection', () => {
   let mockForm: AddModelFormState;

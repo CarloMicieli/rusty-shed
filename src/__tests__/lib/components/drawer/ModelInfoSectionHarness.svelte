@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as Tooltip from '$lib/components/ui/tooltip';
-  import ModelInfoSection from '$lib/components/drawer/sections/ModelInfoSection.svelte';
-  import type { Manufacturer } from '$lib/bindings';
+  import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
+  import ModelInfoSection from '#lib/components/drawer/sections/ModelInfoSection.svelte';
+  import type { Manufacturer } from '#lib/bindings.ts';
 
   let {
     manufacturerId = '',

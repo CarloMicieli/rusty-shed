@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock bindings before importing anything that uses them
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getCollection: vi.fn()
   }
 }));
 
-import { commands } from '$lib/bindings';
-import type { CollectionView_Serialize as CollectionView, Scale } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
+import type { CollectionView_Serialize as CollectionView, Scale } from '#lib/bindings.ts';
 
 // Factory to create a fresh store for each test (module singleton must be re-created)
 // Because the store is a module-level singleton, we need to re-import per test via a helper

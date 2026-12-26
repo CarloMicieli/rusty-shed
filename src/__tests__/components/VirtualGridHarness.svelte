@@ -1,5 +1,5 @@
 <script lang="ts">
-  import VirtualGrid from '$lib/components/VirtualGrid.svelte';
+  import VirtualGrid from '#lib/components/VirtualGrid.svelte';
 
   interface Props {
     items: string[];

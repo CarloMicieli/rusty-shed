@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { SvelteSet } from 'svelte/reactivity';
-import FilterSheet from '$lib/features/collection/components/FilterSheet.svelte';
+import FilterSheet from '#lib/features/collection/components/FilterSheet.svelte';
 
 function makeProps(hasActiveFilters = true) {
   return {

@@ -11,19 +11,23 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import House from '@lucide/svelte/icons/house';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button, Card, CardContent, Skeleton } from '$lib/components';
-  import PageHeader from '$lib/components/PageHeader.svelte';
-  import AttentionList from '$lib/features/dashboard/components/AttentionList.svelte';
-  import CollectionValue from '$lib/features/dashboard/components/CollectionValue.svelte';
-  import LatestArrivals from '$lib/features/dashboard/components/LatestArrivals.svelte';
-  import SpendingChart from '$lib/features/dashboard/components/SpendingChart.svelte';
-  import YearlySpendingChart from '$lib/features/dashboard/components/YearlySpendingChart.svelte';
-  import { attentionItems, latestArrivals, ownedItems } from '$lib/features/dashboard/home-items';
-  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { getWishlistContext } from '$lib/features/wishlists/WishlistState.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button, Card, CardContent, Skeleton } from '#lib/components/index.ts';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import AttentionList from '#lib/features/dashboard/components/AttentionList.svelte';
+  import CollectionValue from '#lib/features/dashboard/components/CollectionValue.svelte';
+  import LatestArrivals from '#lib/features/dashboard/components/LatestArrivals.svelte';
+  import SpendingChart from '#lib/features/dashboard/components/SpendingChart.svelte';
+  import YearlySpendingChart from '#lib/features/dashboard/components/YearlySpendingChart.svelte';
+  import {
+    attentionItems,
+    latestArrivals,
+    ownedItems
+  } from '#lib/features/dashboard/home-items.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
 
   const ARRIVALS_SHOWN = 4;
   const ATTENTION_SHOWN = 5;
@@ -98,12 +102,13 @@
       <h2 class="h2 font-bold">{m.errors_dashboard_title()}</h2>
       <p class="mt-2 text-muted-foreground">{m.errors_dashboard_message()}</p>
       <div class="mt-6 flex gap-4">
-        <Button variant="default" size="lg" onclick={() => dashboard.retry()}
-          >{m.errors_retry_page()}</Button
-        >
-        <Button variant="ghost" size="lg" onclick={() => goto(resolve('/'))}
-          ><House class="mr-2 h-4 w-4" />{m.errors_return_dashboard()}</Button
-        >
+        <Button variant="default" size="lg" onclick={() => dashboard.retry()}>
+          {m.errors_retry_page()}
+        </Button>
+
+        <Button variant="ghost" size="lg" onclick={() => goto(resolve('/'))}>
+          <House class="mr-2 h-4 w-4" />{m.errors_return_dashboard()}
+        </Button>
       </div>
     </CardContent>
   </Card>
@@ -149,8 +154,9 @@
               <div>
                 <dt class="text-sm text-muted-foreground">{row.label}</dt>
                 <dd>
-                  <span class="text-xl font-semibold text-foreground tabular-nums">{row.value}</span
-                  >
+                  <span class="text-xl font-semibold text-foreground tabular-nums">
+                    {row.value}
+                  </span>
                   {#if row.note}
                     <span class="text-sm text-muted-foreground">{row.note}</span>
                   {/if}
@@ -175,7 +181,7 @@
         <div class="mb-4 flex items-baseline justify-between gap-4">
           <h2 id="home-arrivals" class="text-xl font-semibold">{m.home_latest_arrivals()}</h2>
           {#if arrivals.length > 0}
-            <a href={resolve('/collection')} class={linkClass}>{m.home_open_collection()}</a>
+            <a href={resolve('collection')} class={linkClass}>{m.home_open_collection()}</a>
           {/if}
         </div>
 
@@ -207,7 +213,7 @@
         <div class="mb-4 flex items-baseline justify-between gap-4">
           <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
           {#if hiddenServices}
-            <a href={resolve('/maintenance')} class={linkClass}>{m.home_attention_all()}</a>
+            <a href={resolve('maintenance')} class={linkClass}>{m.home_attention_all()}</a>
           {/if}
         </div>
         {#if attention.length > 0}

@@ -6,8 +6,8 @@
  * optimistically where possible.
  */
 
-import { toaster } from '$lib/toaster';
-import * as m from '$lib/paraglide/messages.js';
+import { toaster } from '#lib/toaster.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type {
   TrainFormationSummary,
   TrainFormationDetail,
@@ -21,8 +21,8 @@ import type {
   AssignRollingStockToElementArgs,
   SetTractionOverrideArgs,
   PrototypeArgs
-} from '$lib/bindings';
-import { getErrorMessage, isNotFoundError } from '$lib/services';
+} from '#lib/bindings.ts';
+import { getErrorMessage, isNotFoundError } from '#lib/services/index.ts';
 import * as svc from './services/formations.service.js';
 import { hasTraction } from './domain/traction.js';
 

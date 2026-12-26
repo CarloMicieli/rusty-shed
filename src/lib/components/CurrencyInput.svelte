@@ -11,10 +11,10 @@
    * - Mobile-friendly numeric keyboard
    * - Svelte 5 Runes ($state, $derived, $props, $bindable)
    */
-  import { Input } from '$lib/components/ui/input';
-  import * as m from '$lib/paraglide/messages.js';
-  import { cn } from '$lib/utils';
-  import { parseCents } from '$lib/utils/user-input';
+  import { Input } from '#lib/components/ui/input/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { cn } from '#lib/utils.ts';
+  import { parseCents } from '#lib/utils/user-input.ts';
 
   interface Props {
     /**

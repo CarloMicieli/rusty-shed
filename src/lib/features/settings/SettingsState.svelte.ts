@@ -4,11 +4,11 @@
  * Provides reactive settings state and methods to load/update settings.
  */
 
-import { safeInvoke } from '$lib/services';
-import type { UpdateSettingsInput, UserSettings_Serialize } from '$lib/bindings';
+import { safeInvoke } from '#lib/services/index.ts';
+import type { UpdateSettingsInput, UserSettings_Serialize } from '#lib/bindings.ts';
 import type { LibraryTab } from './library-types';
-import { log } from '$lib/tauri-logger';
-import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+import { log } from '#lib/tauri-logger.ts';
+import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
 
 export class SettingsState {
   settings = $state<UserSettings_Serialize>({

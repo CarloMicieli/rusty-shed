@@ -1,10 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page as kitPage } from '$app/stores';
-import type { Writable } from 'svelte/store';
-import type { Page } from '@sveltejs/kit';
-import * as m from '$lib/paraglide/messages.js';
+import { page } from '$app/state';
+import * as m from '#lib/paraglide/messages.js';
 import { catalogueDetails, catalogueModel } from './catalogue-fixture';
 import { makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
 
@@ -18,16 +16,16 @@ const commands = vi.hoisted(() => ({
 }));
 const collectionState = vi.hoisted(() => ({ addRailwayModel: vi.fn() }));
 
-vi.mock('$lib/bindings', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/bindings')>()),
+vi.mock('#lib/bindings.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/bindings.ts')>()),
   commands
 }));
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({ collectionState }));
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({ collectionState }));
 
 // Submits for real, unlike the shared mock, so that Superforms validates the form
 vi.mock('$app/forms', () => ({
   applyAction: async (result: { status: number; data: unknown }) =>
-    page.update((current) => ({ ...current, status: result.status, form: result.data })),
+    Object.assign(page, { status: result.status, form: result.data }),
   deserialize: vi.fn(),
   enhance: (form: HTMLFormElement, submit: (input: unknown) => unknown) => {
     const onSubmit = (event: Event) => {
@@ -46,10 +44,8 @@ vi.mock('$app/forms', () => ({
   }
 }));
 
-const page = kitPage as Writable<Page>;
-
 import Harness from './AddCollectionItemDrawerHarness.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 /** Opens the drawer and picks ACME 1680, leaving the rest empty. */
 async function openWithModelCode() {
@@ -209,6 +205,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
   it.each([
     [{ kind: 'notFound' }, m.catalogue_lookup_error_not_found()],
     [{ kind: 'unreachable', message: 'x' }, m.catalogue_lookup_error_unreachable()],
+
     [
       { kind: 'unknownRailwayCompany', name: 'NS' },
       m.catalogue_lookup_error_unknown_company({ name: 'NS' })

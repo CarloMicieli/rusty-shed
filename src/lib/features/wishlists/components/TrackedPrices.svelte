@@ -1,13 +1,13 @@
 <script lang="ts">
   import Store from '@lucide/svelte/icons/store';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { commands } from '$lib/bindings';
-  import type { SellerView, TrackedPriceView, WishlistItem } from '$lib/bindings';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toaster } from '$lib/toaster';
+  import { commands } from '#lib/bindings.ts';
+  import type { SellerView, TrackedPriceView, WishlistItem } from '#lib/bindings.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Props {
     item: WishlistItem;
@@ -60,7 +60,7 @@
   {:else}
     <ul class="divide-y divide-border">
       {#each item.trackedPrices as entry (entry.id)}
-        {@const text = describe(entry)}
+        {const text = $derived(describe(entry))}
         <li class="flex items-center gap-2 py-1.5 text-sm">
           <div class="min-w-0 flex-1">
             <p class="font-semibold text-foreground tabular-nums">{text.price}</p>

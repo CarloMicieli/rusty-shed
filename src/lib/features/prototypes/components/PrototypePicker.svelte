@@ -1,7 +1,7 @@
 <script lang="ts">
   import BookOpen from '@lucide/svelte/icons/book-open';
-  import type { PrototypeView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { PrototypeView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { filterPrototypes, prototypeName } from '../utils/prototypes';
   import LibraryPicker from './LibraryPicker.svelte';

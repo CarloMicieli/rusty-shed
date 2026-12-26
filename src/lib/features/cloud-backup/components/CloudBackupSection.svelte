@@ -1,9 +1,9 @@
 <script lang="ts">
   /** Google Drive backup: the account, backing up now, and the backups to restore from. */
   import X from '@lucide/svelte/icons/x';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toaster } from '$lib/toaster';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
   import BackupList from './BackupList.svelte';
   import ConnectivityIndicator from './ConnectivityIndicator.svelte';

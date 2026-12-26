@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DrawerShell from '$lib/components/drawer/DrawerShell.svelte';
+  import DrawerShell from '#lib/components/drawer/DrawerShell.svelte';
 
   interface Props {
     open: boolean;

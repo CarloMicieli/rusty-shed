@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
-import SelectTrigger from '$lib/components/ui/select/select-trigger.svelte';
+import SelectTrigger from '#lib/components/ui/select/select-trigger.svelte';
 
 vi.mock('bits-ui', async () => {
   const module = await import('../../../../stubs/SelectTriggerPrimitiveStub.svelte');

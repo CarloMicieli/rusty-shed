@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { commands, type RailwayCompany } from '$lib/bindings';
-  import { FormSelect } from '$lib/components/drawer';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getFlag } from '$lib/utils/flags';
+  import { commands, type RailwayCompany } from '#lib/bindings.ts';
+  import { FormSelect } from '#lib/components/drawer/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getFlag } from '#lib/utils/flags.ts';
 
   interface Props {
     id: string;

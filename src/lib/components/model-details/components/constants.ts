@@ -1,5 +1,5 @@
-import type { LabelledOption } from '$lib/features/prototypes/utils/vehicle-options';
-import * as m from '$lib/paraglide/messages';
+import type { LabelledOption } from '#lib/features/prototypes/utils/vehicle-options.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 // The labels are translated, so these lists are functions: a constant would keep the language
 // that was active when the module was first loaded.

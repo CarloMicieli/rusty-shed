@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { WishlistItem } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { WishlistItem } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import WishlistTableRow from './WishlistTableRow.svelte';
 
   interface Props {

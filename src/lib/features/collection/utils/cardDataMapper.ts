@@ -4,13 +4,13 @@ import type {
   Category,
   PurchaseInfo,
   MonetaryAmount
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 import type {
   RailwayModelCardData,
   ModelCategory,
   DigitalFeature
-} from '$lib/components/RailwayModelPreviewCard.svelte';
+} from '#lib/components/RailwayModelPreviewCard.svelte';
 
 /**
  * Transform a CollectionItemView into the props shape expected by RailwayModelPreviewCard.

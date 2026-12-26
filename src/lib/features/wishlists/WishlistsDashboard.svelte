@@ -1,22 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { replaceState } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import Heart from '@lucide/svelte/icons/heart';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Rows3 from '@lucide/svelte/icons/rows-3';
-  import { commands, type WishlistItem, type WishlistPreview } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import PageHeader from '$lib/components/PageHeader.svelte';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Button } from '$lib/components/ui/button';
+  import { commands, type WishlistItem, type WishlistPreview } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import AddWishlistItemDrawer from './AddWishlistItemDrawer.svelte';
   import MoveModelModal from './components/MoveModelModal.svelte';
   import PurchaseDialog from './components/PurchaseDialog.svelte';
@@ -45,9 +45,9 @@
   const groups = $derived(groupWishlistItems(items));
   const otherTargets = $derived(wishlists.filter((w) => w.id !== activeWishlistId));
 
-  // The URL only gives the initial view: `replaceState` doesn't update `$page.url`
+  // The URL only gives the initial view: a shallow `goto` doesn't update `page.url`
   let viewMode = $state<'grid' | 'table'>(
-    $page.url.searchParams.get('view') === 'table' ? 'table' : 'grid'
+    page.url.searchParams.get('view') === 'table' ? 'table' : 'grid'
   );
 
   let showAddModelDrawer = $state(false);
@@ -134,18 +134,22 @@
   function setViewMode(mode: 'grid' | 'table') {
     if (viewMode === mode) return;
     viewMode = mode;
-    const url = new URL($page.url);
+    const url = new URL(page.url.href);
     url.searchParams.set('view', mode);
-    replaceState(resolve(`/wishlists?${url.searchParams.toString()}`), $page.state);
+    goto(resolve(`wishlists?${url.searchParams.toString()}`), {
+      shallow: true,
+      replace: true,
+      state: page.state
+    });
   }
 </script>
 
 {#snippet ItemList(list: WishlistItem[])}
-  {@const handlers = {
+  {const handlers = $derived({
     onRemove: (id: string) => void openItemDialog('remove', id),
     onMove: otherTargets.length > 0 ? (id: string) => void openItemDialog('move', id) : undefined,
     onPurchase: (id: string) => void openItemDialog('purchase', id)
-  }}
+  })}
   {#if viewMode === 'table' && fitsTable.current}
     <WishlistTableView items={list} {activeWishlistId} {...handlers} />
   {:else}

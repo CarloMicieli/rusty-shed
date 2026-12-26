@@ -1,7 +1,7 @@
 <script lang="ts">
   import Palette from '@lucide/svelte/icons/palette';
-  import type { LiveryView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { LiveryView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { filterLiveries } from '../utils/prototypes';
   import LibraryPicker from './LibraryPicker.svelte';

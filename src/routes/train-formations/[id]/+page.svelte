@@ -2,27 +2,27 @@
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { FormationElementView } from '$lib/bindings';
-  import { Button, EmptyState, Skeleton } from '$lib/components';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import DetailBackLink from '$lib/components/DetailBackLink.svelte';
-  import RichTextEditor from '$lib/components/RichTextEditor.svelte';
-  import AddVehicleDrawer from '$lib/features/train-formations/components/AddVehicleDrawer.svelte';
-  import AssignModelDrawer from '$lib/features/train-formations/components/AssignModelDrawer.svelte';
-  import DeleteFormationDialog from '$lib/features/train-formations/components/DeleteFormationDialog.svelte';
-  import FormationDrawer from '$lib/features/train-formations/components/FormationDrawer.svelte';
-  import TrainStrip from '$lib/features/train-formations/components/TrainStrip.svelte';
-  import VehicleList from '$lib/features/train-formations/components/VehicleList.svelte';
-  import { toggledTractionOverride } from '$lib/features/train-formations/domain/traction';
-  import { TrainFormationState } from '$lib/features/train-formations/TrainFormationState.svelte';
-  import { yearRange } from '$lib/features/train-formations/utils/formation-vehicles';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { FormationElementView } from '#lib/bindings.ts';
+  import { Button, EmptyState, Skeleton } from '#lib/components/index.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import DetailBackLink from '#lib/components/DetailBackLink.svelte';
+  import RichTextEditor from '#lib/components/RichTextEditor.svelte';
+  import AddVehicleDrawer from '#lib/features/train-formations/components/AddVehicleDrawer.svelte';
+  import AssignModelDrawer from '#lib/features/train-formations/components/AssignModelDrawer.svelte';
+  import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
+  import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
+  import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
+  import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
+  import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
+  import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   const formations = new TrainFormationState();
 
@@ -31,7 +31,7 @@
   let isDeleting = $state(false);
   let toAssign = $state.raw<FormationElementView | null>(null);
 
-  const id = $derived(decodeURIComponent($page.params['id'] ?? ''));
+  const id = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const formation = $derived(formations.detail);
   const details = $derived(
     formation
@@ -70,7 +70,7 @@
   async function handleDelete() {
     isDeleting = false;
     if (formation && (await formations.delete(formation.id))) {
-      await goto(resolve('/train-formations'));
+      await goto(resolve('train-formations'));
     }
   }
 </script>
@@ -177,7 +177,7 @@
       title={m.formations_not_found()}
       description={m.formations_not_found_message()}
       ctaLabel={m.formations_not_found_back()}
-      onCta={() => void goto(resolve('/train-formations'))}
+      onCta={() => void goto(resolve('train-formations'))}
     />
   {:else if formations.detailError}
     <div
@@ -221,7 +221,7 @@
     />
   {/if}
   {#if toAssign}
-    {@const element = toAssign}
+    {const element = $derived(toAssign)}
     <AssignModelDrawer
       {element}
       elements={formation.elements}

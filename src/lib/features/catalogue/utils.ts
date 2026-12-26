@@ -1,4 +1,4 @@
-import type { CreateRailwayModelInput, RollingStockInput } from '$lib/schemas/railway-model';
+import type { CreateRailwayModelInput, RollingStockInput } from '#lib/schemas/railway-model.ts';
 
 export type NullableEnum<T extends string | null = string> = T | '' | null;
 

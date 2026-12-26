@@ -1,5 +1,5 @@
-import type { MaintenanceType } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { MaintenanceType } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export function getMaintenanceTypes(): Array<{ value: MaintenanceType; label: string }> {
   return [

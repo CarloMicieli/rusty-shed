@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '$lib/services/purchase-errors';
-  import { currencySchema } from '$lib/schemas/common';
+  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { currencySchema } from '#lib/schemas/common.ts';
   import { onMount, untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { commands } from '$lib/bindings';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import type { Currency, SellerView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { todayIsoDate } from '$lib/utils/local-date';
+  import { commands } from '#lib/bindings.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import type { Currency, SellerView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
 
   interface Props {

@@ -1,9 +1,9 @@
 <script lang="ts">
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { Button } from '$lib/components';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button } from '#lib/components/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { purchaseTotals } from '../utils/purchases';
   import type { PurchaseRow } from '../utils/purchases';
 
@@ -42,7 +42,7 @@
   {:else}
     <ul class="divide-y divide-border border-y border-border">
       {#each sorted as purchase (purchase.id)}
-        {@const label = `${purchase.title}, ${regionalManager.formatDate(purchase.date)}`}
+        {const label = $derived(`${purchase.title}, ${regionalManager.formatDate(purchase.date)}`)}
         <li class="flex items-start gap-4 py-3 text-sm">
           <div class="min-w-0 flex-1">
             <p class="text-base font-medium wrap-anywhere text-foreground">

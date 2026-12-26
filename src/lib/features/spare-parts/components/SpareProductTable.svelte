@@ -3,9 +3,9 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { SpareProductView } from '$lib/bindings';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { SpareProductView } from '#lib/bindings.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import { sparePartTypeLabel } from '../utils/spare-parts';
 
   interface Props {

@@ -2,28 +2,28 @@
   import { Portal } from 'bits-ui';
   import { untrack } from 'svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import type { PrototypeView, RollingStockCategory, ServiceLevel } from '$lib/bindings';
-  import { Checkbox } from '$lib/components';
+  import type { PrototypeView, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
+  import { Checkbox } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
+  } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import {
     getCategoryOptions,
     getServiceLevelOptions,
     getSubcategoryOptions
   } from '../utils/vehicle-options';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '$lib/services';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
-  import { localizedText } from '$lib/utils/localized-text';
+  import { localizedText } from '#lib/utils/localized-text.ts';
   import { hasServiceLevel, isConflict } from '../utils/prototypes';
   import CompanySelect from './CompanySelect.svelte';
-  import LocalizedFields from '$lib/components/LocalizedFields.svelte';
+  import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 
   interface Props {
     /** The prototype to edit; a new one is added when missing */

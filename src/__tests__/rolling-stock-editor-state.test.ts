@@ -9,15 +9,15 @@ const commandMocks = vi.hoisted(() => ({
   deleteRollingStock: vi.fn()
 }));
 
-vi.mock('$lib/bindings', () => ({ commands: commandMocks }));
-vi.mock('$lib/paraglide/runtime.js', async (importOriginal) => ({
+vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
+vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getLocale: () => 'en'
 }));
 
-import { useRollingStockEditor } from '$lib/components/model-details/useRollingStockEditor.svelte';
-import { InvalidInputError } from '$lib/utils/user-input';
-import type { RailwayModel, RollingStock } from '$lib/types/railway-model';
+import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
+import { InvalidInputError } from '#lib/utils/user-input.ts';
+import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
 function makeModel(): RailwayModel {
   return {

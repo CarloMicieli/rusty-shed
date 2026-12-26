@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { Language } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { ThemeValue } from '$lib/types/theme';
+  import type { Language } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { ThemeValue } from '#lib/types/theme.ts';
   import ChoiceGroup from '../components/ChoiceGroup.svelte';
   import type { OnboardingConfig } from '../onboarding-state.svelte';
 

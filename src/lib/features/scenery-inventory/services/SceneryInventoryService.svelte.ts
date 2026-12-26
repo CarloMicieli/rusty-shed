@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import type {
   Language,
   Manufacturer,
@@ -11,7 +11,7 @@ import type {
   SceneryProductView,
   SceneryPurchaseArgs,
   SellerView
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 const CONTEXT_KEY = Symbol('scenery-inventory-service');
 

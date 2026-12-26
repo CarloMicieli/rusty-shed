@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 // Mock Paraglide messages: each function returns its own key name for easy assertion
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   module_label_yard_overview: () => 'module_label_yard_overview',
   module_label_collection_depot: () => 'module_label_collection_depot',
   module_label_wishlist: () => 'module_label_wishlist',
@@ -12,7 +12,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   module_label_signal_box: () => 'module_label_signal_box'
 }));
 
-import { getModuleLabel } from '$lib/services/module-label';
+import { getModuleLabel } from '#lib/services/module-label.ts';
 
 describe('getModuleLabel', () => {
   it('/dashboard → yard overview label', () => {

@@ -3,7 +3,7 @@ import type {
   BudgetConfigDto,
   ExtraBudgetDto,
   MonthlyBudgetRecordDto
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 export function makeConfig(overrides: Partial<BudgetConfigDto> = {}): BudgetConfigDto {
   return {

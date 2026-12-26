@@ -1,4 +1,4 @@
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import type { DepotGroupId } from './depot-vehicles';
 
 export function groupTitle(id: DepotGroupId): string {

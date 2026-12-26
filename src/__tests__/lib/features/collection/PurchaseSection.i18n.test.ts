@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { baseLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
-import PurchaseSection from '$lib/features/collection/components/PurchaseSection.svelte';
-import type { PurchaseFormState } from '$lib/features/collection/types/AddModelFormTypes';
+import { baseLocale, overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import PurchaseSection from '#lib/features/collection/components/PurchaseSection.svelte';
+import type { PurchaseFormState } from '#lib/features/collection/types/AddModelFormTypes.ts';
 
 const purchase: PurchaseFormState = {
   sellerId: null,

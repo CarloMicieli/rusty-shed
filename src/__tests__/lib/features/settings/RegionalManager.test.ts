@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commandMocks = vi.hoisted(() => ({ getLocale: vi.fn() }));
-vi.mock('$lib/bindings', () => ({ commands: commandMocks }));
+vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
 
-import { regionalManager, resolveLocale } from '$lib/features/settings/RegionalManager.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
-import { InvalidInputError } from '$lib/utils/user-input';
+import { regionalManager, resolveLocale } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import { InvalidInputError } from '#lib/utils/user-input.ts';
 
 describe('resolveLocale', () => {
   it.each([

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCollectionSchema } from '$lib/schemas/collection-form';
+import { addCollectionSchema } from '#lib/schemas/collection-form.ts';
 
 function failingPaths(purchase: Record<string, unknown>): string[] {
   const result = addCollectionSchema.safeParse({

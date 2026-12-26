@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCALES, scaleOptions } from '$lib/utils/enum-options';
+import { SCALES, scaleOptions } from '#lib/utils/enum-options.ts';
 
 describe('enum-options', () => {
   it('returns scale options sorted from bigger to smaller models', () => {

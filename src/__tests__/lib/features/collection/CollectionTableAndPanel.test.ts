@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import type { CollectionItemView } from '$lib/bindings';
-import CollectionTableView from '$lib/features/collection/components/CollectionTableView.svelte';
-import CollectionItemPanel from '$lib/features/collection/components/CollectionItemPanel.svelte';
+import type { CollectionItemView } from '#lib/bindings.ts';
+import CollectionTableView from '#lib/features/collection/components/CollectionTableView.svelte';
+import CollectionItemPanel from '#lib/features/collection/components/CollectionItemPanel.svelte';
 
-vi.mock('$lib/utils/model-image', () => ({
+vi.mock('#lib/utils/model-image.ts', () => ({
   loadModelImage: vi.fn().mockResolvedValue(null)
 }));
 

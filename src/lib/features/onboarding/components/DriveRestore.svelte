@@ -5,8 +5,8 @@
     getCloudBackupController,
     GoogleConnectButton,
     RestoreConfirmModal
-  } from '$lib/features/cloud-backup';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/features/cloud-backup/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     onRestored: () => void;

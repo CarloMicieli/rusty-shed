@@ -1,14 +1,14 @@
-import type { RailwayModel } from '$lib/types/railway-model';
+import type { RailwayModel } from '#lib/types/railway-model.ts';
 import type {
   Control,
   DccInterface,
   FeatureFlag,
   RollingStockView,
   UpdateRollingStockPrototypeArgs_Deserialize
-} from '$lib/bindings';
-import { commands } from '$lib/bindings';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+} from '#lib/bindings.ts';
+import { commands } from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
 

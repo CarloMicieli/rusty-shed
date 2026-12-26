@@ -1,5 +1,5 @@
 import { attachConsole } from '@tauri-apps/plugin-log';
-import { log } from '$lib/tauri-logger';
+import { log } from '#lib/tauri-logger.ts';
 
 declare global {
   interface Window {

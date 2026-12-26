@@ -1,6 +1,6 @@
-import type { Language, MeasureUnit, PowerMethod, UserSettings_Serialize } from '$lib/bindings';
-import type { ThemeValue, Scale } from '$lib/services/settings';
-import { SCALES } from '$lib/utils/enum-options';
+import type { Language, MeasureUnit, PowerMethod, UserSettings_Serialize } from '#lib/bindings.ts';
+import type { ThemeValue, Scale } from '#lib/services/settings.ts';
+import { SCALES } from '#lib/utils/enum-options.ts';
 
 export interface OnboardingConfig {
   language: Language;

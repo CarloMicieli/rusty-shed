@@ -6,13 +6,11 @@ import svelte from 'eslint-plugin-svelte';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 
 const allowDefaultProject = [
   'eslint.config.js',
-  'svelte.config.js',
   'vitest.config.ts',
   'wdio.conf.js',
   'scripts/*.mjs',
@@ -34,6 +32,7 @@ export default defineConfig(
       'src/lib/paraglide/messages.js',
       'src/lib/paraglide/registry.js',
       'src/lib/paraglide/runtime.js',
+      'src/lib/paraglide/runtime.d.ts',
       'src/lib/paraglide/messages/**',
       'src/paraglide/messages.js',
       'src/paraglide/registry.js',
@@ -55,8 +54,7 @@ export default defineConfig(
         projectService: {
           allowDefaultProject
         },
-        extraFileExtensions: ['.svelte'],
-        svelteConfig
+        extraFileExtensions: ['.svelte']
       }
     },
 
@@ -87,8 +85,7 @@ export default defineConfig(
           allowDefaultProject
         },
         extraFileExtensions: ['.svelte'],
-        parser: ts.parser,
-        svelteConfig
+        parser: ts.parser
       }
     },
 
@@ -123,7 +120,8 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['$lib/features/**', '../features/**', '../../features/**']
+          // The patterns have the syntax of .gitignore, where a `#` at the start is a comment
+          patterns: ['\\#lib/features/**', '../features/**', '../../features/**']
         }
       ]
     }
@@ -135,9 +133,9 @@ export default defineConfig(
         'error',
         {
           patterns: [
-            '$lib/features/*/components/**',
-            '$lib/features/*/services/**',
-            '$lib/features/*/domain/**'
+            '\\#lib/features/*/components/**',
+            '\\#lib/features/*/services/**',
+            '\\#lib/features/*/domain/**'
           ]
         }
       ]

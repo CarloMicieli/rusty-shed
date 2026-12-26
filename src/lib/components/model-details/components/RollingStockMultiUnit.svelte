@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
-  import * as m from '$lib/paraglide/messages';
-  import type { RollingStock } from '$lib/types/railway-model';
-  import { getFlag } from '$lib/utils/flags';
+  import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { RollingStock } from '#lib/types/railway-model.ts';
+  import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './EditableValue.svelte';
   import type { Field } from './fields';
   import type { UnitFields } from './unit-fields';
@@ -83,7 +83,7 @@
 
   <ol class="divide-y divide-border">
     {#each units as { unit, fields }, index (unit.id)}
-      {@const details = [...fields.main, ...fields.recorded]}
+      {const details = $derived([...fields.main, ...fields.recorded])}
       <li class="px-3 py-2" data-testid="unit">
         <div
           class="relative grid grid-cols-2 items-center gap-x-3 gap-y-1.5 @2xl:grid-cols-(--unit-columns)"
@@ -111,7 +111,7 @@
           </div>
 
           {#each columns as { label, pick } (label)}
-            {@const field = pick(fields)}
+            {const field = $derived(pick(fields))}
             <div class={['min-w-0 pl-6 @2xl:pl-0', !field && 'hidden @2xl:block']}>
               {#if field}
                 <span class="block text-xs text-muted-foreground @2xl:sr-only">{label}</span>

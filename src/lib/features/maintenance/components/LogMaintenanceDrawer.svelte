@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import { slide } from 'svelte/transition';
   import Wrench from '@lucide/svelte/icons/wrench';
   import {
@@ -10,27 +10,27 @@
     type OwnedRollingStockView,
     type SpareProductView,
     type CollectionView
-  } from '$lib/bindings';
-  import { safeInvoke } from '$lib/shared/services/TauriAdapter';
-  import { toaster } from '$lib/toaster';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/bindings.ts';
+  import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { maintenanceSchema } from '$lib/schemas/maintenance-form';
+  import { maintenanceSchema } from '#lib/schemas/maintenance-form.ts';
   import {
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
     FormInput,
     FormSelect
-  } from '$lib/components/drawer';
-  import { focusFirstError } from '$lib/utils/first-error';
-  import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+  } from '#lib/components/drawer/index.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import {
     acceptedSparePart,
     spareProductTitle,
     sparePartsErrorMessage
-  } from '$lib/features/spare-parts/utils/spare-parts';
+  } from '#lib/features/spare-parts/utils/spare-parts.ts';
   import { serviceableVehicles } from '../utils/maintenance-entries';
   import { getMaintenanceTypes } from '../utils/maintenanceTypes';
 
@@ -124,14 +124,17 @@
         })
       }))
   );
+
   const spareProduct = $derived(
     spareProducts.find(
       (product) => product.id === ($form.spareProductId as string) && product.partType === sparePart
     ) ?? null
   );
+
   const missingPieces = $derived(
     spareProduct ? Math.max(0, (($form.sparePieces as number | null) ?? 0) - spareProduct.stock) : 0
   );
+
   const sparePiecesError = $derived(
     spareProduct && missingPieces > 0
       ? m.spare_parts_shortage({ available: spareProduct.stock, missing: missingPieces })
@@ -494,8 +497,7 @@
               class="flex min-h-[80px] w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
               placeholder={m.maintenance_add_event_notes_placeholder()}
               value={$form.notes as string}
-              oninput={(e) => ($form.notes = (e.target as HTMLTextAreaElement).value)}
-            ></textarea>
+              oninput={(e) => ($form.notes = (e.target as HTMLTextAreaElement).value)}></textarea>
           </div>
         </div>
       {/if}
@@ -507,7 +509,7 @@
       <DrawerFooter
         cancelLabel={m.maintenance_add_event_cancel()}
         submitLabel={m.maintenance_create_card_open_collection()}
-        submitHref={resolve('/collection')}
+        submitHref={resolve('collection')}
         onCancel={requestClose}
       />
     {:else}

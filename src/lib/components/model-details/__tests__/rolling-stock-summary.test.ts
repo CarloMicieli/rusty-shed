@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RollingStock } from '$lib/types/railway-model';
+import type { RollingStock } from '#lib/types/railway-model.ts';
 import {
   largestMinimumRadius,
   modelLength,

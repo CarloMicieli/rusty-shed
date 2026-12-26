@@ -7,13 +7,13 @@
  * - Maintenance event logging
  */
 
-import { safeInvoke } from '$lib/shared/services/TauriAdapter';
+import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
 import type {
   MaintenanceCardView,
   MaintenanceCardId,
   OwnedRollingStockId,
   AddMaintenanceArgs
-} from '$lib/bindings';
+} from '#lib/bindings.ts';
 
 /**
  * MaintenanceService encapsulates Tauri command invocations for maintenance operations.

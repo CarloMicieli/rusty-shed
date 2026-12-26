@@ -5,7 +5,7 @@
  * to the application `SafeResult<T>` (`{ ok: true, data } | { ok: false, error }`).
  */
 
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import type {
   RailwayCompany,
   TrainFormationSummary,
@@ -22,9 +22,9 @@ import type {
   SetTractionOverrideArgs,
   PrototypeArgs,
   CreateFormationCategoryArgs
-} from '$lib/bindings';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import { normalizeError, type SafeResult } from '$lib/services';
+} from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { normalizeError, type SafeResult } from '#lib/services/index.ts';
 
 async function safeCmd<T>(fn: () => Promise<T>): Promise<SafeResult<T>> {
   try {

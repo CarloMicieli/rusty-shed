@@ -7,8 +7,8 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import type { ExchangeRateFailure } from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+import type { ExchangeRateFailure } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '../domain/errors';
 
 /**

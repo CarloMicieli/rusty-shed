@@ -27,7 +27,7 @@ vi.mock('svelte-sonner', () => ({
   })
 }));
 
-import { toaster } from '$lib/toaster';
+import { toaster } from '#lib/toaster.ts';
 
 describe('toaster', () => {
   beforeEach(() => {

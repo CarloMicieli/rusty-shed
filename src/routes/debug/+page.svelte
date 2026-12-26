@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-  import { Button, PageHeader, Skeleton } from '$lib/components';
-  import FilterChip from '$lib/components/FilterChip.svelte';
-  import DatabaseTablesList from '$lib/features/debug/components/DatabaseTablesList.svelte';
-  import DebugSummary from '$lib/features/debug/components/DebugSummary.svelte';
-  import LogViewer from '$lib/features/debug/components/LogViewer.svelte';
-  import { DebugState } from '$lib/features/debug/DebugState.svelte';
-  import { logLevelLabel } from '$lib/features/debug/utils/log-level-label';
-  import * as m from '$lib/paraglide/messages.js';
+  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import FilterChip from '#lib/components/FilterChip.svelte';
+  import DatabaseTablesList from '#lib/features/debug/components/DatabaseTablesList.svelte';
+  import DebugSummary from '#lib/features/debug/components/DebugSummary.svelte';
+  import LogViewer from '#lib/features/debug/components/LogViewer.svelte';
+  import { DebugState } from '#lib/features/debug/DebugState.svelte.ts';
+  import { logLevelLabel } from '#lib/features/debug/utils/log-level-label.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   const debug = new DebugState();
 

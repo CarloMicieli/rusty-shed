@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { safeInvoke } from '$lib/shared/services/TauriAdapter';
-  import type { OwnedRollingStockView, CollectionView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+  import type { OwnedRollingStockView, CollectionView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { serviceableVehicles } from '../utils/maintenance-entries';
 
   type Props = {

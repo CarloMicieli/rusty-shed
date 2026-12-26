@@ -1,13 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { RailwayModel } from '$lib/types/railway-model';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import type { Language } from '$lib/bindings';
-  import { Badge } from '$lib/components/ui/badge';
-  import { Button } from '$lib/components/ui/button';
-  import LanguageFallbackBadge from '$lib/components/LanguageFallbackBadge.svelte';
-  import * as m from '$lib/paraglide/messages';
-  import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '$lib/utils/localized-text';
+  import type { RailwayModel } from '#lib/types/railway-model.ts';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import type { Language } from '#lib/bindings.ts';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '#lib/utils/localized-text.ts';
   import TextReference from './components/TextReference.svelte';
   import { modelTitle } from './components/rolling-stock-summary';
 

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MaintenanceCardEventView } from '$lib/bindings';
-import MaintenanceEventTimeline from '$lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
+import type { MaintenanceCardEventView } from '#lib/bindings.ts';
+import MaintenanceEventTimeline from '#lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
 
 const events: MaintenanceCardEventView[] = [
   { id: 'old', datePerformed: '2025-01-01', maintenanceType: 'LUBRICATION', notes: null },

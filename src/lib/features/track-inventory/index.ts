@@ -21,4 +21,4 @@ export type {
   NewTrackInventoryArgs,
   RenameTrackInventoryArgs,
   AddTrackPurchaseArgs
-} from '$lib/bindings';
+} from '#lib/bindings.ts';

@@ -2,18 +2,18 @@
   import { getContext, untrack } from 'svelte';
   import ClipboardPlus from '@lucide/svelte/icons/clipboard-plus';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button, PageHeader, Skeleton } from '$lib/components';
-  import ActionMenu from '$lib/components/ActionMenu.svelte';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { getDashboardContext } from '$lib/features/dashboard/DashboardState.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import MaintenanceState, {
     setMaintenanceState
-  } from '$lib/features/maintenance/MaintenanceState.svelte';
-  import AddMaintenanceCardModal from '$lib/features/maintenance/components/AddMaintenanceCardModal.svelte';
-  import EmptyMaintenanceState from '$lib/features/maintenance/components/EmptyMaintenanceState.svelte';
-  import MaintenanceCardList from '$lib/features/maintenance/components/MaintenanceCardList.svelte';
-  import { groupMaintenance } from '$lib/features/maintenance/utils/maintenance-entries';
+  } from '#lib/features/maintenance/MaintenanceState.svelte.ts';
+  import AddMaintenanceCardModal from '#lib/features/maintenance/components/AddMaintenanceCardModal.svelte';
+  import EmptyMaintenanceState from '#lib/features/maintenance/components/EmptyMaintenanceState.svelte';
+  import MaintenanceCardList from '#lib/features/maintenance/components/MaintenanceCardList.svelte';
+  import { groupMaintenance } from '#lib/features/maintenance/utils/maintenance-entries.ts';
 
   const maintenanceState = new MaintenanceState();
   setMaintenanceState(maintenanceState);

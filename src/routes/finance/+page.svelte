@@ -2,16 +2,16 @@
   import { untrack } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Wallet from '@lucide/svelte/icons/wallet';
-  import type { ExtraBudgetDto } from '$lib/bindings';
-  import { Button, EmptyState, PageHeader, Skeleton } from '$lib/components';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { BudgetYearState } from '$lib/features/budget/BudgetYearState.svelte';
-  import BudgetDrawer from '$lib/features/budget/components/BudgetDrawer.svelte';
-  import BudgetTotalCard from '$lib/features/budget/components/BudgetTotalCard.svelte';
-  import ExtraBudgetDrawer from '$lib/features/budget/components/ExtraBudgetDrawer.svelte';
-  import ExtraBudgetList from '$lib/features/budget/components/ExtraBudgetList.svelte';
-  import MonthTable from '$lib/features/budget/components/MonthTable.svelte';
-  import SpendingSources from '$lib/features/budget/components/SpendingSources.svelte';
+  import type { ExtraBudgetDto } from '#lib/bindings.ts';
+  import { Button, EmptyState, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { BudgetYearState } from '#lib/features/budget/BudgetYearState.svelte.ts';
+  import BudgetDrawer from '#lib/features/budget/components/BudgetDrawer.svelte';
+  import BudgetTotalCard from '#lib/features/budget/components/BudgetTotalCard.svelte';
+  import ExtraBudgetDrawer from '#lib/features/budget/components/ExtraBudgetDrawer.svelte';
+  import ExtraBudgetList from '#lib/features/budget/components/ExtraBudgetList.svelte';
+  import MonthTable from '#lib/features/budget/components/MonthTable.svelte';
+  import SpendingSources from '#lib/features/budget/components/SpendingSources.svelte';
   import {
     accessoriesInYear,
     decodersInYear,
@@ -20,10 +20,10 @@
     monthTotal,
     spentInYear,
     yearTotal
-  } from '$lib/features/budget/utils/budget-year';
-  import { collectionState } from '$lib/features/collection/CollectionState.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  } from '#lib/features/budget/utils/budget-year.ts';
+  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   const YEARS_SHOWN = 5;
 
@@ -95,7 +95,7 @@
         class="flex gap-2 overflow-x-auto p-0.5"
       >
         {#each years as year (year)}
-          {@const active = year === budget.year}
+          {const active = $derived(year === budget.year)}
           <button
             type="button"
             aria-pressed={active}

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import * as Popover from '$lib/components/ui/popover';
-  import { DrawerSectionCard } from '$lib/components/drawer';
-  import type { WishlistPreview } from '$lib/bindings';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Popover from '#lib/components/ui/popover/index.ts';
+  import { DrawerSectionCard } from '#lib/components/drawer/index.ts';
+  import type { WishlistPreview } from '#lib/bindings.ts';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Check from '@lucide/svelte/icons/check';
   import Search from '@lucide/svelte/icons/search';
@@ -96,9 +96,9 @@
         {#if displayValue}
           <span class="truncate font-mono">{displayValue}</span>
         {:else}
-          <span class="truncate text-muted-foreground"
-            >{m.wishlist_picker_search_placeholder()}</span
-          >
+          <span class="truncate text-muted-foreground">
+            {m.wishlist_picker_search_placeholder()}
+          </span>
         {/if}
         <ChevronDown size={14} class="ml-2 shrink-0 text-muted-foreground" />
       </Popover.Trigger>
@@ -154,8 +154,9 @@
               onclick={createNew}
             >
               <Plus size={14} class="shrink-0" />
-              <span class="truncate">{m.wishlist_picker_create_label()} "{searchQuery.trim()}"</span
-              >
+              <span class="truncate">
+                {m.wishlist_picker_create_label()} "{searchQuery.trim()}"
+              </span>
             </button>
           {/snippet}
 

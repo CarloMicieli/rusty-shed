@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { TrackInventoryItemView } from '$lib/bindings';
-  import { Button, Input } from '$lib/components';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import * as m from '$lib/paraglide/messages.js';
-  import { MAX_COUNT } from '$lib/schemas/common';
+  import type { TrackInventoryItemView } from '#lib/bindings.ts';
+  import { Button, Input } from '#lib/components/index.ts';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { MAX_COUNT } from '#lib/schemas/common.ts';
   import { trackTitle } from '../utils/track-items';
 
   interface Props {

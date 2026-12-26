@@ -1,10 +1,10 @@
 <script lang="ts">
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { MaintenanceCardEventView } from '$lib/bindings';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { MaintenanceCardEventView } from '#lib/bindings.ts';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { getMaintenanceTypes } from '../utils/maintenanceTypes';
 
   interface Props {
@@ -37,7 +37,7 @@
 {:else}
   <ul class="divide-y divide-border border-y border-border">
     {#each sorted as event (event.id)}
-      {@const date = regionalManager.formatDate(event.datePerformed)}
+      {const date = $derived(regionalManager.formatDate(event.datePerformed))}
       <li class="flex items-start gap-4 py-3">
         <div class="min-w-0 flex-1 text-sm">
           <p class="text-base font-medium text-foreground">{typeLabel(event)}</p>

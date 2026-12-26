@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as Tooltip from '$lib/components/ui/tooltip';
+  import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
 
   const BASE_EPOCHS = ['I', 'II', 'III', 'IV', 'V', 'Vm', 'VI'] as const;
   const HALF_EPOCHS = ['IIa', 'IIb', 'IIIa', 'IIIb', 'IVa', 'IVb', 'Va', 'Vb'] as const;
@@ -68,9 +68,9 @@
   aria-labelledby={labelId}
   aria-describedby={error ? errorId : undefined}
 >
-  <span id={labelId} class="text-[10px] font-bold text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</span
-  >
+  <span id={labelId} class="text-[10px] font-bold text-muted-foreground uppercase">
+    {label}{required ? ' *' : ''}
+  </span>
 
   {#snippet epochTooltip(epoch: (typeof BASE_EPOCHS)[number])}
     <div class="space-y-1.5">

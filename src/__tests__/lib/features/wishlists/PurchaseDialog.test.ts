@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import PurchaseDialog from '$lib/features/wishlists/components/PurchaseDialog.svelte';
+import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';
 
 // ── Paraglide messages ───────────────────────────────────────────────────────
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   currency_label: () => 'Currency',
   purchase_currency_hint: () => 'Converted',
   error_exchange_rate_unreachable: () => 'No exchange rate',
@@ -48,7 +48,7 @@ const mockGetSellers = vi.fn();
 const mockGetSettings = vi.fn();
 const mockPurchaseWishlistItem = vi.fn();
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getSellers: () => mockGetSellers(),
     getSettings: () => mockGetSettings(),
@@ -57,7 +57,7 @@ vi.mock('$lib/bindings', () => ({
 }));
 
 const mockForceRefresh = vi.hoisted(() => vi.fn());
-vi.mock('$lib/features/collection/CollectionState.svelte', () => ({
+vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: { forceRefresh: mockForceRefresh }
 }));
 

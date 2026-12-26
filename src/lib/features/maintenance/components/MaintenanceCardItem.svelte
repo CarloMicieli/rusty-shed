@@ -1,10 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { isDue, type MaintenanceEntry } from '../utils/maintenance-entries';
 
   interface Props {
@@ -41,7 +41,7 @@
   <div class="min-w-0 flex-1 text-sm">
     <!-- The link covers the row, so all of it opens the vehicle except the button -->
     <a
-      href={resolve(`/maintenance/${encodeURIComponent(card.id)}`)}
+      href={resolve(`maintenance/${encodeURIComponent(card.id)}`)}
       class="line-clamp-2 text-base font-medium text-foreground outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
     >
       {entry.title}

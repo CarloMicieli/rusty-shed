@@ -2,10 +2,10 @@
   import { convertFileSrc } from '@tauri-apps/api/core';
   import { homeDir } from '@tauri-apps/api/path';
   import { open } from '@tauri-apps/plugin-dialog';
-  import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as m from '$lib/paraglide/messages';
-  import { clearCachedImage } from '$lib/state/image-cache';
-  import { toaster } from '$lib/toaster';
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { clearCachedImage } from '#lib/state/image-cache.ts';
+  import { toaster } from '#lib/toaster.ts';
   import ImageCropDialog from './ImageCropDialog.svelte';
   import ImagePanel from './ImagePanel.svelte';
 

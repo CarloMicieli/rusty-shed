@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { WishlistItem } from '$lib/bindings';
+  import type { WishlistItem } from '#lib/bindings.ts';
   import WishlistItemCard from './WishlistItemCard.svelte';
 
   interface Props {

@@ -1,15 +1,15 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { isCarCategory } from '$lib/components/model-details/components/rolling-stock-summary';
-  import * as m from '$lib/paraglide/messages.js';
-  import type { PrototypeView, ServiceLevel } from '$lib/bindings';
-  import { DrawerSectionCard, FormInput } from '$lib/components/drawer';
+  import { isCarCategory } from '#lib/components/model-details/components/rolling-stock-summary.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { PrototypeView, ServiceLevel } from '#lib/bindings.ts';
+  import { DrawerSectionCard, FormInput } from '#lib/components/drawer/index.ts';
   import {
     LiveryPicker,
     prototypeLibrary,
     PrototypeOverrides,
     PrototypePicker
-  } from '$lib/features/prototypes';
+  } from '#lib/features/prototypes/index.ts';
 
   interface Props {
     prototypeId: string;

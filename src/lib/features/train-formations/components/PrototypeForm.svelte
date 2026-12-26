@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { PrototypeView, RailwayCompany } from '$lib/bindings';
-  import { Button, Checkbox } from '$lib/components';
-  import { FormInput, FormSelect } from '$lib/components/drawer';
-  import { createDrawerForm } from '$lib/components/drawer/createDrawerForm.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { getErrorMessage } from '$lib/services';
-  import { toaster } from '$lib/toaster';
+  import type { PrototypeView, RailwayCompany } from '#lib/bindings.ts';
+  import { Button, Checkbox } from '#lib/components/index.ts';
+  import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { getErrorMessage } from '#lib/services/index.ts';
+  import { toaster } from '#lib/toaster.ts';
   import { getRailwayCompanies } from '../services/formations.service';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import { kindLabel, VEHICLE_KINDS, type VehicleKind } from '../utils/formation-vehicles';

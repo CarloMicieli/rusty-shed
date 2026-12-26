@@ -1,10 +1,10 @@
 <script lang="ts">
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import type { TrackInventoryItemView, TrackProductView } from '$lib/bindings';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '$lib/components/drawer';
-  import { ProductImage, PurchaseHistory } from '$lib/features/accessories';
-  import type { PurchaseRow } from '$lib/features/accessories/utils/purchases';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { TrackInventoryItemView, TrackProductView } from '#lib/bindings.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import { ProductImage, PurchaseHistory } from '#lib/features/accessories/index.ts';
+  import type { PurchaseRow } from '#lib/features/accessories/utils/purchases.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { trackCodeLabel, trackLength, trackTitle, trackTypeLabel } from '../utils/track-items';
 
   interface Props {

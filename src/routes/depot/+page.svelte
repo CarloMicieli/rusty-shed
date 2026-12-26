@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button, Input, PageHeader, Skeleton } from '$lib/components';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import AddCollectionItemDrawer from '$lib/features/collection/components/AddCollectionItemDrawer.svelte';
-  import FilterChip from '$lib/components/FilterChip.svelte';
-  import { getDepotContext } from '$lib/features/depot/DepotState.svelte';
-  import DepotTable from '$lib/features/depot/components/DepotTable.svelte';
-  import { groupTitle } from '$lib/features/depot/utils/group-title';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import AddCollectionItemDrawer from '#lib/features/collection/components/AddCollectionItemDrawer.svelte';
+  import FilterChip from '#lib/components/FilterChip.svelte';
+  import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
+  import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
+  import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
 
   const depot = getDepotContext();
 

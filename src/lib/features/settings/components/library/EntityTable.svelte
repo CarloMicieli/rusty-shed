@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
+  import * as m from '#lib/paraglide/messages.js';
   import {
     Table,
     TableBody,
@@ -7,9 +7,9 @@
     TableHead,
     TableHeader,
     TableRow
-  } from '$lib/components/ui/table';
-  import { deriveEntityStatusBadge } from '$lib/features/settings/types';
-  import type { LibraryEntityRow } from '$lib/services/entityLibrary';
+  } from '#lib/components/ui/table/index.ts';
+  import { deriveEntityStatusBadge } from '#lib/features/settings/types.ts';
+  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
   import EntityStatusBadge from './EntityStatusBadge.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
 
@@ -43,7 +43,7 @@
     </TableHeader>
     <TableBody>
       {#each rows as row (row.id)}
-        {@const badge = deriveEntityStatusBadge(row.isSystemSeeded, row.usageCount)}
+        {const badge = $derived(deriveEntityStatusBadge(row.isSystemSeeded, row.usageCount))}
         <TableRow class="border-border">
           <TableCell class="px-4 py-1">
             <p class="truncate font-medium">{row.name}</p>

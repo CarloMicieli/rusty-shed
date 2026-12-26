@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('$lib/shared/services/TauriAdapter', () => ({
+vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
   safeInvoke: vi.fn()
 }));
 
-import { safeInvoke } from '$lib/shared/services/TauriAdapter';
-import MaintenanceState from '$lib/features/maintenance/MaintenanceState.svelte';
-import { MaintenanceService } from '$lib/features/maintenance/services/MaintenanceService';
-import type { MaintenanceCardView } from '$lib/bindings';
+import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+import MaintenanceState from '#lib/features/maintenance/MaintenanceState.svelte.ts';
+import { MaintenanceService } from '#lib/features/maintenance/services/MaintenanceService.ts';
+import type { MaintenanceCardView } from '#lib/bindings.ts';
 
 const mockSafeInvoke = vi.mocked(safeInvoke);
 
@@ -119,7 +119,9 @@ describe('MaintenanceState', () => {
 
   describe('createMaintenanceCard', () => {
     it('creates card and refreshes dashboard', async () => {
-      const cardId = { value: 'card-new' } as unknown as import('$lib/bindings').MaintenanceCardId;
+      const cardId = {
+        value: 'card-new'
+      } as unknown as import('#lib/bindings.ts').MaintenanceCardId;
       const dashboardCards = [makeCard('mc-1')];
 
       mockSafeInvoke
@@ -129,7 +131,7 @@ describe('MaintenanceState', () => {
       const state = new MaintenanceState();
       await state.createMaintenanceCard({
         value: 'rs-1'
-      } as unknown as import('$lib/bindings').OwnedRollingStockId);
+      } as unknown as import('#lib/bindings.ts').OwnedRollingStockId);
 
       expect(state.cards).toHaveLength(1);
     });
@@ -144,7 +146,7 @@ describe('MaintenanceState', () => {
       await expect(
         state.createMaintenanceCard({
           value: 'bad-id'
-        } as unknown as import('$lib/bindings').OwnedRollingStockId)
+        } as unknown as import('#lib/bindings.ts').OwnedRollingStockId)
       ).rejects.toThrow('Invalid RS ID');
     });
   });

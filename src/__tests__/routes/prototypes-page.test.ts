@@ -13,11 +13,11 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ error: vi.fn() }));
 
-vi.mock('$lib/bindings', () => ({ commands }));
-vi.mock('$lib/toaster', () => ({ toaster }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-import { prototypeLibrary } from '$lib/features/prototypes';
-import * as m from '$lib/paraglide/messages.js';
+import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 import PrototypesPage from '../../routes/prototypes/+page.svelte';
 import { coach, e646, e656, makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
 

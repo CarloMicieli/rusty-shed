@@ -2,12 +2,12 @@
   import { resolve } from '$app/paths';
   import X from '@lucide/svelte/icons/x';
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import { Button } from '$lib/components';
+  import * as m from '#lib/paraglide/messages.js';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import { getMaintenanceState } from '../MaintenanceState.svelte';
   import RollingStockSelector from './RollingStockSelector.svelte';
-  import { toaster } from '$lib/toaster';
+  import { toaster } from '#lib/toaster.ts';
 
   interface Props {
     open: boolean;
@@ -138,7 +138,7 @@
           {m.maintenance_create_card_cancel()}
         </Button>
         {#if hasNoVehicles}
-          <Button variant="rusty" href={resolve('/collection')}>
+          <Button variant="rusty" href={resolve('collection')}>
             {m.maintenance_create_card_open_collection()}
           </Button>
         {:else}

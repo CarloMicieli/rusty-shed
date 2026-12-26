@@ -16,8 +16,8 @@
    * />
    * ```
    */
-  import * as m from '$lib/paraglide/messages';
-  import { toaster } from '$lib/toaster';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toaster } from '#lib/toaster.ts';
   import Pencil from '@lucide/svelte/icons/pencil';
 
   interface Option {
@@ -163,8 +163,10 @@
       displayValue && displayValue !== placeholder && (selectedValue || display)
         ? 'text-foreground'
         : 'text-muted-foreground italic'
-    ]}>{displayValue}</span
+    ]}
   >
+    {displayValue}
+  </span>
   <Pencil
     size={10}
     class="absolute top-1/2 -right-1.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100"
@@ -178,9 +180,9 @@
     style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
   >
     <div class="flex items-center justify-between border-b border-border px-2 py-1">
-      <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase"
-        >{m.badge_picker_close()}</span
-      >
+      <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        {m.badge_picker_close()}
+      </span>
     </div>
     {#if note}
       <p class="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">{note}</p>

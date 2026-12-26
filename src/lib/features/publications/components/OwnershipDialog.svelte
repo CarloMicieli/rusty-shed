@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Ownership, PublicationStatus, PublicationView } from '$lib/bindings';
-  import { Button } from '$lib/components';
-  import * as Dialog from '$lib/components/ui/dialog';
-  import * as m from '$lib/paraglide/messages.js';
-  import { toOwnership } from '$lib/schemas/publication-forms';
+  import type { Ownership, PublicationStatus, PublicationView } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/index.ts';
+  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { toOwnership } from '#lib/schemas/publication-forms.ts';
   import { publicationTitle } from '../utils/publications';
   import OwnershipFields from './OwnershipFields.svelte';
 

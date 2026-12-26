@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import type { Editor } from '@tiptap/core';
 
-import RichTextToolbar from '$lib/components/RichTextToolbar.svelte';
+import RichTextToolbar from '#lib/components/RichTextToolbar.svelte';
 
 // ── Mock editor builder ───────────────────────────────────────────────────────
 

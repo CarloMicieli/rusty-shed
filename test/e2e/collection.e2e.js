@@ -7,6 +7,7 @@ import {
   goTo,
   press,
   pressUntil,
+  navLink,
   startApp
 } from './support.js';
 
@@ -70,7 +71,7 @@ describe('Collection', () => {
     );
     await $(form).setValue('E2E-LOST');
 
-    await $('nav a[href="/wishlists"]').click();
+    await $(navLink('/wishlists')).click();
     await answer('Keep editing');
     await expect($(form)).toHaveValue('E2E-LOST');
     expect(await path()).toBe('/collection');
@@ -80,7 +81,7 @@ describe('Collection', () => {
     await expect($(form)).toHaveValue('E2E-LOST');
     expect(await path()).toBe('/collection');
 
-    await $('nav a[href="/wishlists"]').click();
+    await $(navLink('/wishlists')).click();
     await answer('Discard');
     await browser.waitUntil(async () => (await path()) === '/wishlists');
     await expect($(form)).not.toBeExisting();

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { DuplicateDetails } from '$lib/bindings';
-  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { DuplicateDetails } from '#lib/bindings.ts';
+  import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+  import * as m from '#lib/paraglide/messages.js';
   import { recordLabel } from '../utils/record-counts';
 
   interface Props {

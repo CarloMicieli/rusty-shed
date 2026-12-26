@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { languageName, type ReferenceText } from '$lib/utils/localized-text';
+  import { languageName, type ReferenceText } from '#lib/utils/localized-text.ts';
 
   interface Props {
     reference: ReferenceText;

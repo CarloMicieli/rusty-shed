@@ -1,7 +1,7 @@
-import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '$lib/bindings';
-import { isOwnedItem } from '$lib/features/collection/utils/cardDataMapper';
-import { maintenanceTitle } from '$lib/features/maintenance/utils/maintenance-entries';
-import { toIsoDate } from '$lib/utils/local-date';
+import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '#lib/bindings.ts';
+import { isOwnedItem } from '#lib/features/collection/utils/cardDataMapper.ts';
+import { maintenanceTitle } from '#lib/features/maintenance/utils/maintenance-entries.ts';
+import { toIsoDate } from '#lib/utils/local-date.ts';
 
 /** Preorders expected within this many days are worth a reminder */
 const PREORDER_NOTICE_DAYS = 30;

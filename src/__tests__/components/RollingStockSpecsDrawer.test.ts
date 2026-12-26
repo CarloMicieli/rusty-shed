@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import RollingStockSpecsDrawer from '$lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-import type { RailwayModelId, RollingStockId } from '$lib/bindings';
+import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
+import type { RailwayModelId, RollingStockId } from '#lib/bindings.ts';
 
-// ── Mock $lib/bindings ───────────────────────────────────────────────────────
-vi.mock('$lib/bindings', () => ({
+// ── Mock #lib/bindings ───────────────────────────────────────────────────────
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayModelById: vi.fn(),
     getRailwayCompanies: vi.fn().mockResolvedValue([]),
@@ -20,7 +20,7 @@ vi.mock('$lib/bindings', () => ({
 
 // ── Mock Paraglide messages ──────────────────────────────────────────────────
 // NOTE: vi.mock is hoisted so factories must be fully self-contained.
-vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   specs_drawer_field_headlights: () => 'Headlights',
   specs_drawer_field_coupler_type: () => 'Coupler type',
@@ -89,7 +89,7 @@ vi.mock('$lib/paraglide/messages', async (importOriginal) => ({
   action_close: () => 'close',
   placeholder_mm: () => 'mm'
 }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => ({
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   specs_drawer_field_headlights: () => 'Headlights',
   specs_drawer_field_coupler_type: () => 'Coupler type',
@@ -159,12 +159,12 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => ({
   placeholder_mm: () => 'mm'
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { error: vi.fn(), success: vi.fn() }
 }));
 
 // ── Import mocked commands AFTER vi.mock declarations ────────────────────────
-import { commands } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
 import { e646, e656, makeLivery } from '../lib/features/prototypes/fixtures';
 
 // ── Test fixtures ─────────────────────────────────────────────────────────────

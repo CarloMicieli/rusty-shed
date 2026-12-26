@@ -1,4 +1,8 @@
-import type { SpareProductHistoryView, SpareProductView, SparePurchaseView } from '$lib/bindings';
+import type {
+  SpareProductHistoryView,
+  SpareProductView,
+  SparePurchaseView
+} from '#lib/bindings.ts';
 
 export function makeSpareProduct(
   id: string,

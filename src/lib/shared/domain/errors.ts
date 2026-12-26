@@ -5,7 +5,7 @@
  * abstracting away the underlying Rust CommandError structure.
  */
 
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 /**
  * Error kinds that map to Rust CommandError variants.

@@ -6,11 +6,11 @@ const logMocks = vi.hoisted(() => ({
   error: vi.fn()
 }));
 
-vi.mock('$lib/services', () => ({ safeInvoke: safeInvokeMock }));
-vi.mock('$lib/tauri-logger', () => ({ log: logMocks }));
+vi.mock('#lib/services/index.ts', () => ({ safeInvoke: safeInvokeMock }));
+vi.mock('#lib/tauri-logger.ts', () => ({ log: logMocks }));
 
-import { SettingsState } from '$lib/features/settings/SettingsState.svelte';
-import type { UpdateSettingsInput, UserSettings_Serialize } from '$lib/bindings';
+import { SettingsState } from '#lib/features/settings/SettingsState.svelte.ts';
+import type { UpdateSettingsInput, UserSettings_Serialize } from '#lib/bindings.ts';
 
 const baseSettings: UserSettings_Serialize = {
   currency: 'EUR',

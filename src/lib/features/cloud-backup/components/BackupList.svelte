@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Badge } from '$lib/components/ui/badge';
-  import { Button } from '$lib/components/ui/button';
+  import { Badge } from '#lib/components/ui/badge/index.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import type { BackupListItem } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
+  import type { BackupListItem } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
 
   /**
    * Props for BackupList component

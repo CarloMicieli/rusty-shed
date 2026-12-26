@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages.js';
-  import type { ImportPreviewResponse } from '$lib/bindings';
-  import { Button } from '$lib/components/ui/button';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { ImportPreviewResponse } from '#lib/bindings.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import { totalRecords } from '../utils/record-counts';
   import ImportDuplicateDetails from './ImportDuplicateDetails.svelte';
   import ImportIssueList from './ImportIssueList.svelte';

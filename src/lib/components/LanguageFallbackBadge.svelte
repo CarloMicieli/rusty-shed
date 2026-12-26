@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { Language } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { languageName } from '$lib/utils/localized-text';
+  import type { Language } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { languageName } from '#lib/utils/localized-text.ts';
 
   interface Props {
     /** The language the text is really in */

@@ -14,7 +14,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
   }))
 }));
 
-import ImportDropZone from '$lib/features/backup/import/components/ImportDropZone.svelte';
+import ImportDropZone from '#lib/features/backup/import/components/ImportDropZone.svelte';
 import { open } from '@tauri-apps/plugin-dialog';
 
 describe('ImportDropZone.svelte', () => {

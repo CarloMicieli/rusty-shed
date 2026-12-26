@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { monthNames, share, type BudgetMonth, type BudgetYear } from '../utils/budget-year';
   import SpendingSources from './SpendingSources.svelte';
 
@@ -82,8 +82,8 @@
     </thead>
     <tbody>
       {#each budgetYear.months as month (month.month)}
-        {@const isCurrent = month.month === currentMonth}
-        {@const isFuture = currentMonth !== null && month.month > currentMonth}
+        {const isCurrent = $derived(month.month === currentMonth)}
+        {const isFuture = $derived(currentMonth !== null && month.month > currentMonth)}
         <tr
           class={[isCurrent && 'bg-primary/10', isFuture && 'text-muted-foreground']}
           aria-current={isCurrent ? 'date' : undefined}
@@ -112,7 +112,7 @@
             {@render sources(month)}
           </td>
           {#if month.budget}
-            {@const added = additions(month)}
+            {const added = $derived(additions(month))}
             <td class="{cellClass} hidden text-right tabular-nums @2xl:table-cell">
               {format(month.budget.available)}
               {#if added}<span class="block text-xs text-muted-foreground">{added}</span>{/if}

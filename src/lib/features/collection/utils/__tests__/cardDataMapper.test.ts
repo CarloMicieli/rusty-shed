@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isDeletedItem, isOwnedItem, isSoldItem, extractPurchaseDate } from '../cardDataMapper';
-import type { PurchaseInfo } from '$lib/bindings';
+import type { PurchaseInfo } from '#lib/bindings.ts';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 

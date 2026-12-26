@@ -35,9 +35,9 @@
 </script>
 
 <div class="space-y-1">
-  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase"
-    >{label}{required ? ' *' : ''}</label
-  >
+  <label for={fieldId} class="text-[10px] font-bold text-muted-foreground uppercase">
+    {label}{required ? ' *' : ''}
+  </label>
   <DrawerInput
     bind:value
     id={fieldId}

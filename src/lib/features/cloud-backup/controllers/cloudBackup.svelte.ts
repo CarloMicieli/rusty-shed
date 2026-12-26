@@ -6,11 +6,11 @@
  */
 
 import { listen } from '@tauri-apps/api/event';
-import { commands } from '$lib/bindings';
-import type { ConnectionStatusResponse, BackupListItem } from '$lib/bindings';
+import { commands } from '#lib/bindings.ts';
+import type { ConnectionStatusResponse, BackupListItem } from '#lib/bindings.ts';
 import { setConnectivityOffline, setConnectivityStatus } from '../stores/connectivity';
-import { normalizeError } from '$lib/shared/services/TauriAdapter';
-import * as m from '$lib/paraglide/messages.js';
+import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 interface CloudBackupState {
   connectionStatus: ConnectionStatusResponse | null;

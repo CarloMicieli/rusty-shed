@@ -1,11 +1,11 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
   import Settings from '@lucide/svelte/icons/settings';
-  import { Button } from '$lib/components/ui/button';
-  import type { SpecsSection } from '$lib/features/rolling-stock-edit/specs-sections';
-  import * as m from '$lib/paraglide/messages';
-  import type { RollingStock } from '$lib/types/railway-model';
-  import { getFlag } from '$lib/utils/flags';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { RollingStock } from '#lib/types/railway-model.ts';
+  import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './EditableValue.svelte';
   import type { UnitFields } from './unit-fields';
   import UnitActionsMenu from './UnitActionsMenu.svelte';

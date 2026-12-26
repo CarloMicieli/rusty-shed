@@ -72,5 +72,4 @@
   {maxlength}
   class={textareaClass}
   {onblur}
-  {onfocus}
-></textarea>
+  {onfocus}></textarea>

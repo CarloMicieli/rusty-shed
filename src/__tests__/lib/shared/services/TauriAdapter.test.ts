@@ -10,9 +10,9 @@ import {
   invokeOrThrow,
   safeInvokeWithRetry,
   normalizeError
-} from '$lib/shared/services/TauriAdapter';
-import type { CommandError_Serialize } from '$lib/bindings';
-import type { NormalizedError } from '$lib/shared/domain/errors';
+} from '#lib/shared/services/TauriAdapter.ts';
+import type { CommandError_Serialize } from '#lib/bindings.ts';
+import type { NormalizedError } from '#lib/shared/domain/errors.ts';
 
 const mockInvoke = vi.mocked(invoke);
 

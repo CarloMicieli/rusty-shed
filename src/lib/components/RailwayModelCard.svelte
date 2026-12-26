@@ -1,20 +1,20 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { RailwayModel } from '$lib/types/railway-model';
-  import * as m from '$lib/paraglide/messages';
-  import { getLocale } from '$lib/paraglide/runtime.js';
-  import { commands, type Language, type RailwayModelTranslations } from '$lib/bindings';
+  import type { RailwayModel } from '#lib/types/railway-model.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { commands, type Language, type RailwayModelTranslations } from '#lib/bindings.ts';
   import Languages from '@lucide/svelte/icons/languages';
-  import { Button } from '$lib/components/ui/button';
-  import ModelTextsDrawer from '$lib/components/model-details/ModelTextsDrawer.svelte';
-  import { LANGUAGES, type ReferenceText } from '$lib/utils/localized-text';
-  import { deleteImage, uploadImage } from '$lib/utils/model-image';
-  import ImageEditor from '$lib/components/image/ImageEditor.svelte';
-  import RailwayModelCardHeader from '$lib/components/model-details/RailwayModelCardHeader.svelte';
-  import RollingStockSection from '$lib/components/model-details/RollingStockSection.svelte';
-  import ModelSpecTiles from '$lib/components/model-details/components/ModelSpecTiles.svelte';
-  import { useRollingStockEditor } from '$lib/components/model-details/useRollingStockEditor.svelte';
-  import ModelDetails from '$lib/components/model-details/components/ModelDetails.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import ModelTextsDrawer from '#lib/components/model-details/ModelTextsDrawer.svelte';
+  import { LANGUAGES, type ReferenceText } from '#lib/utils/localized-text.ts';
+  import { deleteImage, uploadImage } from '#lib/utils/model-image.ts';
+  import ImageEditor from '#lib/components/image/ImageEditor.svelte';
+  import RailwayModelCardHeader from '#lib/components/model-details/RailwayModelCardHeader.svelte';
+  import RollingStockSection from '#lib/components/model-details/RollingStockSection.svelte';
+  import ModelSpecTiles from '#lib/components/model-details/components/ModelSpecTiles.svelte';
+  import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
+  import ModelDetails from '#lib/components/model-details/components/ModelDetails.svelte';
 
   interface RailwayModelCardProps {
     /** The railway model to display */

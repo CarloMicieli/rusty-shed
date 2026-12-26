@@ -3,9 +3,9 @@
   import Store from '@lucide/svelte/icons/store';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { commands } from '$lib/bindings';
-  import type { Currency, Seller, SellerView } from '$lib/bindings';
-  import { DatePickerInput } from '$lib/components';
+  import { commands } from '#lib/bindings.ts';
+  import type { Currency, Seller, SellerView } from '#lib/bindings.ts';
+  import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -13,13 +13,13 @@
     FormPrice,
     FormSelect,
     QuickAddShell
-  } from '$lib/components/drawer';
-  import QuickAddEntityForm from '$lib/features/quick-add/QuickAddEntityForm.svelte';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
-  import { trackedPriceSchema } from '$lib/schemas/tracked-price-form';
-  import type { TrackedPriceForm } from '$lib/schemas/tracked-price-form';
-  import { getErrorMessage, normalizeError } from '$lib/services';
+  } from '#lib/components/drawer/index.ts';
+  import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { trackedPriceSchema } from '#lib/schemas/tracked-price-form.ts';
+  import type { TrackedPriceForm } from '#lib/schemas/tracked-price-form.ts';
+  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
 
   interface Props {
     open?: boolean;

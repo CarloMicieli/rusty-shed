@@ -19,16 +19,18 @@ const mockWishlistState = vi.hoisted(() => ({
   moveItemToList: vi.fn().mockResolvedValue(undefined),
   onPurchaseSuccess: vi.fn().mockResolvedValue(undefined)
 }));
-const mockReplaceState = vi.hoisted(() => vi.fn());
+const mockGoto = vi.hoisted(() => vi.fn());
 const mockGridView = vi.hoisted(() => vi.fn());
 const mockTableView = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => mockWishlistState
 }));
-vi.mock('$app/navigation', () => ({ replaceState: mockReplaceState }));
-vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('$app/navigation', () => ({ goto: mockGoto }));
+vi.mock('$app/paths', () => ({
+  resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
+}));
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -37,24 +39,24 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
     ])
   );
 });
-vi.mock('$lib/components/PageHeader.svelte', () => ({
+vi.mock('#lib/components/PageHeader.svelte', () => ({
   default: function PageHeaderStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/WishlistItems.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/WishlistItems.svelte', () => ({
   default: mockGridView
 }));
-vi.mock('$lib/features/wishlists/components/WishlistTableView.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/WishlistTableView.svelte', () => ({
   default: mockTableView
 }));
-vi.mock('$lib/features/wishlists/AddWishlistItemDrawer.svelte', () => ({
+vi.mock('#lib/features/wishlists/AddWishlistItemDrawer.svelte', () => ({
   default: function AddWishlistItemDrawerStub() {}
 }));
-vi.mock('$lib/features/wishlists/components/PurchaseDialog.svelte', () => ({
+vi.mock('#lib/features/wishlists/components/PurchaseDialog.svelte', () => ({
   default: function PurchaseDialogStub() {}
 }));
 
-import { page } from '$app/stores';
-import WishlistsDashboard from '$lib/features/wishlists/WishlistsDashboard.svelte';
+import { page } from '$app/state';
+import WishlistsDashboard from '#lib/features/wishlists/WishlistsDashboard.svelte';
 
 describe('WishlistsDashboard', () => {
   beforeEach(() => {
@@ -66,7 +68,7 @@ describe('WishlistsDashboard', () => {
     mockWishlistState.defaultWishlist = null;
     mockWishlistState.wishlistItems = [];
     mockWishlistState.isLoading = false;
-    (page as unknown as { set: (value: unknown) => void }).set({
+    Object.assign(page, {
       url: new URL('http://localhost/wishlists'),
       params: {},
       route: { id: '/wishlists' },
@@ -120,22 +122,30 @@ describe('WishlistsDashboard', () => {
     expect(mockGridView).toHaveBeenCalledTimes(1);
     expect(mockTableView).not.toHaveBeenCalled();
 
-    // Like the real one, the mocked `replaceState` leaves `$page.url` as it was
+    // Like the real one, the mocked shallow `goto` leaves `page.url` as it was
     await fireEvent.click(tableButton);
     await waitFor(() => expect(tableButton).toHaveAttribute('aria-pressed', 'true'));
     expect(gridButton).toHaveAttribute('aria-pressed', 'false');
     expect(mockTableView).toHaveBeenCalledTimes(1);
-    expect(mockReplaceState).toHaveBeenLastCalledWith('/wishlists?view=table', {});
+    expect(mockGoto).toHaveBeenLastCalledWith('/wishlists?view=table', {
+      shallow: true,
+      replace: true,
+      state: {}
+    });
 
     await fireEvent.click(gridButton);
     await waitFor(() => expect(gridButton).toHaveAttribute('aria-pressed', 'true'));
     expect(tableButton).toHaveAttribute('aria-pressed', 'false');
     expect(mockGridView).toHaveBeenCalledTimes(2);
-    expect(mockReplaceState).toHaveBeenLastCalledWith('/wishlists?view=grid', {});
+    expect(mockGoto).toHaveBeenLastCalledWith('/wishlists?view=grid', {
+      shallow: true,
+      replace: true,
+      state: {}
+    });
   });
 
   it('opens in the view given by the URL', () => {
-    (page as unknown as { set: (value: unknown) => void }).set({
+    Object.assign(page, {
       url: new URL('http://localhost/wishlists?view=table'),
       state: {}
     });

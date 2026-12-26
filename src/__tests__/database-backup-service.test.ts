@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const safeInvokeMock = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services/tauri', () => ({ safeInvoke: safeInvokeMock }));
+vi.mock('#lib/services/tauri.ts', () => ({ safeInvoke: safeInvokeMock }));
 
-import { exportDatabase } from '$lib/services/database-backup';
+import { exportDatabase } from '#lib/services/database-backup.ts';
 
 describe('database backup services', () => {
   beforeEach(() => {

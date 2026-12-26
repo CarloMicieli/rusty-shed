@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as m from '$lib/paraglide/messages';
+  import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { Input, Textarea, Button } from '$lib/components';
+  import { Input, Textarea, Button } from '#lib/components/index.ts';
 
   interface Props {
     open?: boolean;

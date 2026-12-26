@@ -7,11 +7,11 @@ const { mockCommands } = vi.hoisted(() => ({
   }
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-import { getBuyers, getManufacturers, getSellers } from '$lib/services/entityLibrary';
+import { getBuyers, getManufacturers, getSellers } from '#lib/services/entityLibrary.ts';
 
 describe('entityLibrary service', () => {
   beforeEach(() => {

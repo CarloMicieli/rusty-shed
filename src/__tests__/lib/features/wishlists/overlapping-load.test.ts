@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const safeInvoke = vi.hoisted(() => vi.fn());
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke,
   getErrorMessage: String,
   isRetryableError: () => false
 }));
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { loading: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() }
 }));
 
-import { WishlistState } from '$lib/features/wishlists/WishlistState.svelte';
+import { WishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
 
 const list = (id: string, name = id) => ({
   id,

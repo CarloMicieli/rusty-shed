@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
 
 // WishlistTableRow mounts and makes IPC calls in onMount — mock the whole module
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayModelById: vi.fn().mockResolvedValue({ status: 'ok', data: null }),
     getImage: vi.fn().mockResolvedValue(null)
@@ -17,11 +17,11 @@ vi.mock('$app/navigation', () => ({
   goto: vi.fn()
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
   getLocale: vi.fn(() => 'en')
 }));
 
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: {
     formatCurrencyWith: vi.fn(
       (cents: number, currency: string) => `${currency} ${(cents / 100).toFixed(2)}`
@@ -29,7 +29,7 @@ vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
   }
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   wishlist_table_col_priority: () => 'Priority',
   wishlist_table_col_model: () => 'Model',
   wishlist_table_col_price_target: () => 'Price',
@@ -50,7 +50,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 import WishlistTableView from '../WishlistTableView.svelte';
-import type { WishlistItem, WishlistPreview } from '$lib/bindings';
+import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
 
 function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
   return {

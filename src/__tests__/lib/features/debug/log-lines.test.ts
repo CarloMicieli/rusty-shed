@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { logMatchesQuery, parseLogLine, parseLogLines } from '$lib/features/debug/utils/log-lines';
+import {
+  logMatchesQuery,
+  parseLogLine,
+  parseLogLines
+} from '#lib/features/debug/utils/log-lines.ts';
 
 const LINE =
   '[2026-12-20][19:14:08][rusty_shed_lib::sellers::interface::command_handlers][INFO] Fetching all sellers';

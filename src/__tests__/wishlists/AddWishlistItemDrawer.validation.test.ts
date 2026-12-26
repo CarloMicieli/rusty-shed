@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 
 // Unlike AddWishlistItemDrawer.test.ts, this file validates with the real Superforms and schema
 const mockWishlistService = vi.hoisted(() => ({
@@ -11,24 +11,24 @@ const mockWishlistService = vi.hoisted(() => ({
   addRailwayModelToWishlist: vi.fn()
 }));
 
-vi.mock('$lib/bindings', async (importOriginal) => ({
+vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   commands: { getManufacturers: vi.fn().mockResolvedValue({ status: 'ok', data: [] }) }
 }));
 
-vi.mock('$lib/features/wishlists/WishlistState.svelte', () => ({
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => mockWishlistService
 }));
 
-vi.mock('$lib/features/settings/SettingsState.svelte', () => ({
+vi.mock('#lib/features/settings/SettingsState.svelte.ts', () => ({
   settingsState: { settings: { currency: 'EUR', favouriteScale: 'H0', powerMethod: 'DC' } }
 }));
 
-vi.mock('$lib/components/drawer/EpochPicker.svelte', async () => ({
+vi.mock('#lib/components/drawer/EpochPicker.svelte', async () => ({
   default: (await import('./EpochPickerStub.svelte')).default
 }));
 
-import AddWishlistItemDrawer from '$lib/features/wishlists/AddWishlistItemDrawer.svelte';
+import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
 
 describe('AddWishlistItemDrawer validation', () => {
   beforeEach(() => vi.clearAllMocks());

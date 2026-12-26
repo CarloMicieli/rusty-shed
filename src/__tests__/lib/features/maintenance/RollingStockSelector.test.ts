@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import { expect, it, vi } from 'vitest';
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
-import RollingStockSelector from '$lib/features/maintenance/components/RollingStockSelector.svelte';
+import RollingStockSelector from '#lib/features/maintenance/components/RollingStockSelector.svelte';
 it('offers only vehicles that are still owned', async () => {
   const rs = (id: string) => ({ id, railwayCompanyName: 'FS', series: id, roadNumber: null });
   invoke.mockResolvedValue({

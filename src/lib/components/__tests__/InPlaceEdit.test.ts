@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import InPlaceEdit from '../InPlaceEdit.svelte';
 
-vi.mock('$lib/paraglide/messages', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   edit_field_placeholder_empty: () => 'Click to add...',
   edit_save_error: () => 'Failed to save.'
 }));

@@ -1,11 +1,11 @@
 <script lang="ts">
   import Wrench from '@lucide/svelte/icons/wrench';
-  import type { CollectionItemView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components/ui/button';
-  import { categoryLabel, controlLabel } from '$lib/utils/enum-options';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
+  import type { CollectionItemView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { categoryLabel, controlLabel } from '#lib/utils/enum-options.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { collectionItemToCardData, isOwnedItem } from '../utils/cardDataMapper';
   import DeleteModelButton from './DeleteModelButton.svelte';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';

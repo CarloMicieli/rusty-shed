@@ -4,7 +4,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn()
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: {
     loading: vi.fn().mockReturnValue('toast-id'),
     success: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock('$lib/toaster', () => ({
   }
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   collection_toast_loading: () => 'Loading...',
   collection_toast_success: () => 'Success',
   collection_toast_error: () => 'Error',
@@ -26,9 +26,9 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { toaster } from '$lib/toaster';
-import { createWishlistState } from '$lib/features/wishlists/WishlistState.svelte';
-import type { WishlistItem, WishlistPreview } from '$lib/bindings';
+import { toaster } from '#lib/toaster.ts';
+import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
+import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
 
 const mockInvoke = vi.mocked(invoke);
 

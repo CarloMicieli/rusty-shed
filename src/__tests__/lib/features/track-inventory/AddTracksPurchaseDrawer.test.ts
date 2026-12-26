@@ -31,19 +31,19 @@ vi.mock('sveltekit-superforms', async () => {
   };
 });
 vi.mock('sveltekit-superforms/adapters', () => ({ zod4: () => undefined }));
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayTrackProducts: vi.fn().mockResolvedValue([]),
     getSellers: vi.fn().mockResolvedValue([]),
     getManufacturers: vi.fn().mockResolvedValue([])
   }
 }));
-vi.mock('$lib/features/track-inventory/services/TrackInventoryService.svelte', () => ({
+vi.mock('#lib/features/track-inventory/services/TrackInventoryService.svelte.ts', () => ({
   getTrackInventoryContext: () => service
 }));
 
-import AddTracksPurchaseDrawer from '$lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 import { makeTrackPurchase } from './fixtures';
 
 describe('AddTracksPurchaseDrawer', () => {

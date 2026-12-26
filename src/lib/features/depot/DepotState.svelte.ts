@@ -1,6 +1,6 @@
 import { setContext, getContext } from 'svelte';
-import { getErrorMessage } from '$lib/services';
-import type { DepotView } from '$lib/bindings';
+import { getErrorMessage } from '#lib/services/index.ts';
+import type { DepotView } from '#lib/bindings.ts';
 import { getDepot } from './services/DepotService';
 import {
   DEPOT_GROUPS,

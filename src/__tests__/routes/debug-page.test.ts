@@ -6,7 +6,7 @@ const { mockFetchDbStats, mockFetchRecentLogs } = vi.hoisted(() => ({
   mockFetchRecentLogs: vi.fn()
 }));
 
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -16,16 +16,16 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   fetchDbStats: mockFetchDbStats,
   fetchRecentLogs: mockFetchRecentLogs
 }));
 
-vi.mock('$lib/services/errors', () => ({
+vi.mock('#lib/services/errors.ts', () => ({
   getToastMessage: vi.fn((error: unknown) => String(error))
 }));
 
-vi.mock('$lib/toaster', () => ({
+vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn() }
 }));
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Wrench from '@lucide/svelte/icons/wrench';
-  import * as m from '$lib/paraglide/messages.js';
-  import EmptyState from '$lib/components/EmptyState.svelte';
+  import * as m from '#lib/paraglide/messages.js';
+  import EmptyState from '#lib/components/EmptyState.svelte';
 
   type Props = { onCreate: () => void };
   let { onCreate }: Props = $props();

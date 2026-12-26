@@ -1,9 +1,9 @@
 import { setContext, getContext } from 'svelte';
-import { getLocale } from '$lib/paraglide/runtime.js';
-import { toaster } from '$lib/toaster';
-import { safeInvoke, getErrorMessage } from '$lib/services';
-import type { DashboardSummary, MaintenanceCardView, QueryCriteria } from '$lib/bindings';
-import { financeState } from '$lib/state/finance.svelte';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { toaster } from '#lib/toaster.ts';
+import { safeInvoke, getErrorMessage } from '#lib/services/index.ts';
+import type { DashboardSummary, MaintenanceCardView, QueryCriteria } from '#lib/bindings.ts';
+import { financeState } from '#lib/state/finance.svelte.ts';
 
 function toastError(message?: string) {
   toaster.error({

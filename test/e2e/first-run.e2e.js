@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openInstance } from './driver.js';
-import { invoke, pressUntil, waitForBackend } from './support.js';
+import { invoke, pressUntil, navLink, waitForBackend } from './support.js';
 
 const welcome = '//h1[normalize-space()="Welcome to Rusty Shed"]';
 
@@ -53,7 +53,7 @@ describe('First run', () => {
     await goOn('Your collection');
     await pressUntil(
       '//button[contains(., "Start with an empty collection")]',
-      () => session.$('nav a[href="/collection"]').isExisting(),
+      () => session.$(navLink('/collection')).isExisting(),
       session
     );
     expect(await invoke('get_settings', {}, session)).toMatchObject({
@@ -68,7 +68,7 @@ describe('First run', () => {
     await instance.close();
 
     const session = await open();
-    await session.$('nav a[href="/wishlists"]').waitForExist();
+    await session.$(navLink('/wishlists')).waitForExist();
     await expect(session.$(welcome)).not.toBeExisting();
     expect(await invoke('get_settings', {}, session)).toMatchObject({ ...choices, language: 'en' });
 

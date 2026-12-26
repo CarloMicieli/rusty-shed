@@ -4,7 +4,7 @@ import {
   groupVehicles,
   matchesQuery,
   toDigitalVehicles
-} from '$lib/features/dcc-management/utils/digital-vehicles';
+} from '#lib/features/dcc-management/utils/digital-vehicles.ts';
 import { makeDigital, makeInstallable } from './fixtures';
 
 describe('toDigitalVehicles', () => {

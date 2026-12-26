@@ -1,8 +1,8 @@
 import { readFile } from '@tauri-apps/plugin-fs';
-import { commands } from '$lib/bindings';
-import type { ImageKind } from '$lib/bindings';
-import { getCachedImage, imageVersion, setCachedImage } from '$lib/state/image-cache';
-import { log } from '$lib/tauri-logger';
+import { commands } from '#lib/bindings.ts';
+import type { ImageKind } from '#lib/bindings.ts';
+import { getCachedImage, imageVersion, setCachedImage } from '#lib/state/image-cache.ts';
+import { log } from '#lib/tauri-logger.ts';
 
 const MIME_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',

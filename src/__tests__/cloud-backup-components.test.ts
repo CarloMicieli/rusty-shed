@@ -8,13 +8,13 @@ const mockController = vi.hoisted(() => ({
   restoreBackup: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/features/cloud-backup/controllers/cloudBackup.svelte', () => ({
+vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
   getCloudBackupController: () => mockController
 }));
-vi.mock('$lib/features/settings/RegionalManager.svelte', () => ({
+vi.mock('#lib/features/settings/RegionalManager.svelte.ts', () => ({
   regionalManager: { locale: 'en-US' }
 }));
-vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   const mocked = Object.fromEntries(
     Object.entries(actual).map(([key, value]) => [
@@ -27,8 +27,8 @@ vi.mock('$lib/paraglide/messages.js', async (importOriginal) => {
   return mocked;
 });
 
-import BackupList from '$lib/features/cloud-backup/components/BackupList.svelte';
-import RestoreConfirmModal from '$lib/features/cloud-backup/components/RestoreConfirmModal.svelte';
+import BackupList from '#lib/features/cloud-backup/components/BackupList.svelte';
+import RestoreConfirmModal from '#lib/features/cloud-backup/components/RestoreConfirmModal.svelte';
 
 describe('cloud backup components', () => {
   beforeEach(() => {

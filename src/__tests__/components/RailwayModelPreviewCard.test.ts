@@ -2,13 +2,13 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import RailwayModelPreviewCard, {
   type ModelCategory
-} from '$lib/components/RailwayModelPreviewCard.svelte';
-import { commands } from '$lib/bindings';
-import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-import { settingsState } from '$lib/features/settings/SettingsState.svelte';
+} from '#lib/components/RailwayModelPreviewCard.svelte';
+import { commands } from '#lib/bindings.ts';
+import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+import { settingsState } from '#lib/features/settings/SettingsState.svelte.ts';
 
 // Mock Paraglide messages
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
   components_deleteConfirmTitle: () => 'Delete Model?',
   components_deleteConfirmMessage: ({ model }: { model: string }) =>
     `Are you sure you want to delete ${model}? This action cannot be undone.`,
@@ -32,7 +32,7 @@ vi.mock('$lib/paraglide/messages.js', () => ({
   railway_model_image_alt: () => 'Railway model image'
 }));
 
-vi.mock('$lib/bindings', () => ({
+vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getImage: vi.fn().mockResolvedValue(null),
     getLocale: vi.fn().mockResolvedValue('en-US')

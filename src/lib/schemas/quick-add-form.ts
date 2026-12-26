@@ -1,6 +1,6 @@
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import { z } from 'zod';
-import { isCountryCode } from '$lib/utils/countries';
+import { isCountryCode } from '#lib/utils/countries.ts';
 
 export const quickAddFormSchema = z.object({
   name: z.string().trim().min(1, { message: m.quick_add_name_required() }),

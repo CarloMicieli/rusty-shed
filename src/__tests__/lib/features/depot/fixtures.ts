@@ -1,4 +1,4 @@
-import type { DepotRollingStockView } from '$lib/bindings';
+import type { DepotRollingStockView } from '#lib/bindings.ts';
 
 export function makeVehicle(
   id: string,

@@ -1,10 +1,10 @@
 <script lang="ts">
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { CollectionItemView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import { Button } from '$lib/components/ui/button';
-  import DeleteModelDialog from '$lib/components/model-details/components/DeleteModelDialog.svelte';
-  import { cn } from '$lib/utils';
+  import type { CollectionItemView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import DeleteModelDialog from '#lib/components/model-details/components/DeleteModelDialog.svelte';
+  import { cn } from '#lib/utils.ts';
 
   interface Props {
     item: CollectionItemView;

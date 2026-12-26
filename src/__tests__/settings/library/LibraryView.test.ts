@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import EntityTabs from '$lib/features/settings/components/library/EntityTabs.svelte';
+import EntityTabs from '#lib/features/settings/components/library/EntityTabs.svelte';
 
 describe('LibraryView', () => {
   it('renders tabs and switches between entity datasets', async () => {

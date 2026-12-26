@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { CollectionItemView, MaintenanceCardView } from '$lib/bindings';
-  import DisclosureSection from '$lib/components/DisclosureSection.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import { getMaintenanceTypes } from '$lib/features/maintenance/utils/maintenanceTypes';
-  import { regionalManager } from '$lib/features/settings/RegionalManager.svelte';
-  import * as m from '$lib/paraglide/messages.js';
+  import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
+  import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import { getMaintenanceTypes } from '#lib/features/maintenance/utils/maintenanceTypes.ts';
+  import { regionalManager } from '#lib/features/settings/RegionalManager.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
     item: CollectionItemView;

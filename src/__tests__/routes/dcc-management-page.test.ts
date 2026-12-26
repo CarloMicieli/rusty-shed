@@ -4,12 +4,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 const safeInvokeMock = vi.hoisted(() => vi.fn());
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('$lib/services', () => ({
+vi.mock('#lib/services/index.ts', () => ({
   safeInvoke: safeInvokeMock,
   getErrorMessage: (error: { message: string }) => error.message
 }));
-vi.mock('$lib/toaster', () => ({ toaster }));
-vi.mock('$lib/utils/model-image', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
+vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 
 import DigitalPage from '../../routes/dcc-management/+page.svelte';
 import {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/svelte';
-import { baseLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
-import SearchableSelect from '$lib/components/SearchableSelect.svelte';
+import { baseLocale, overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import SearchableSelect from '#lib/components/SearchableSelect.svelte';
 import SearchableSelectTest from './SearchableSelectTest.svelte';
 
 describe('SearchableSelect with Snippets', () => {

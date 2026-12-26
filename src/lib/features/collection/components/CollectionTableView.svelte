@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { CollectionItemView } from '$lib/bindings';
-  import * as m from '$lib/paraglide/messages.js';
-  import ModelThumbnail from '$lib/components/ModelThumbnail.svelte';
+  import type { CollectionItemView } from '#lib/bindings.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 
   interface Props {
@@ -36,8 +36,8 @@
     </thead>
     <tbody>
       {#each items as item (item.id)}
-        {@const model = item.railwayModel}
-        {@const selected = item.id === selectedId}
+        {const model = $derived(item.railwayModel)}
+        {const selected = $derived(item.id === selectedId)}
         <!-- The button in the row handles the keyboard; its click bubbles up to here -->
         <tr
           class={['cursor-pointer', selected ? 'bg-primary/15' : 'hover:bg-muted/50']}

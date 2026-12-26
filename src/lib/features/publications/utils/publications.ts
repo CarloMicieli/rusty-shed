@@ -5,8 +5,8 @@ import type {
   PublicationPeriod,
   PublicationStatus,
   PublicationView
-} from '$lib/bindings';
-import * as m from '$lib/paraglide/messages.js';
+} from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 import { toIsbn13 } from './isbn';
 
 export type TypeFilter = 'ALL' | Publication['details']['type'];

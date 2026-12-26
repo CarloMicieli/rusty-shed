@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { goto } from '$app/navigation';
-import { page } from '$app/stores';
-import * as m from '$lib/paraglide/messages.js';
-import type { GlobalSearchResultView } from '$lib/bindings';
+import { page } from '$app/state';
+import * as m from '#lib/paraglide/messages.js';
+import type { GlobalSearchResultView } from '#lib/bindings.ts';
 import SearchPage from '../../routes/search/+page.svelte';
 
 const service = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const service = vi.hoisted(() => ({
   reset: vi.fn()
 }));
 
-vi.mock('$lib/features/search', () => ({ setSearchContext: () => service }));
+vi.mock('#lib/features/search/index.ts', () => ({ setSearchContext: () => service }));
 
 const result: GlobalSearchResultView = {
   railwayModelId: 'trn:railway-model:acme:1',
@@ -28,7 +28,7 @@ const result: GlobalSearchResultView = {
 describe('results of the global search', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (page as unknown as { set(value: unknown): void }).set({
+    Object.assign(page, {
       url: new URL('http://localhost/search?q=locomotive')
     });
   });

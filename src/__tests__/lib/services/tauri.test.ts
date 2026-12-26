@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 // Now import after mocks are set up
-import { safeInvoke, invokeOrThrow, normalizeError } from '$lib/services/tauri';
+import { safeInvoke, invokeOrThrow, normalizeError } from '#lib/services/tauri.ts';
 import { invoke, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
 
 const mockInvoke = vi.mocked(invoke);
