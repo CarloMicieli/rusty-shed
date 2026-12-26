@@ -39,6 +39,12 @@ export interface NavigationItem {
   isPrimary: boolean;
 
   /**
+   * Optional: Moves to the More menu of the sidebar when the window is too low for every item
+   * @default false
+   */
+  inSidebarMore?: boolean;
+
+  /**
    * Optional: Badge count to display (e.g., wishlist count)
    */
   badgeCount?: number;

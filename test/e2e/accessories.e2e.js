@@ -57,7 +57,7 @@ describe('Accessories', () => {
       }
     });
     await browser.refresh();
-    await press($('nav a[href="/accessories"]'));
+    await goTo('/accessories', '/accessories/tracks');
   });
 
   it('counts the pieces of track', async () => {
