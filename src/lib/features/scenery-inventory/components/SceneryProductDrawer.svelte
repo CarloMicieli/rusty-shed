@@ -19,6 +19,7 @@
     toSceneryProductArgs
   } from '#lib/schemas/scenery-forms.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { isConflict } from '#lib/shared/services/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../services/SceneryInventoryService.svelte';
@@ -87,7 +88,7 @@
   }
 
   function errorMessage(err: unknown): string {
-    if (typeof err === 'object' && err !== null && 'Conflict' in err) {
+    if (isConflict(err)) {
       return m.scenery_error_duplicate_code();
     }
     return `${m.scenery_error_save_product()}: ${getErrorMessage(normalizeError(err))}`;

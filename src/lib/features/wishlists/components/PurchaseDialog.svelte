@@ -54,21 +54,7 @@
   onMount(async () => {
     loadingSellers = true;
     try {
-      const sellersResult: unknown = await commands.getSellers();
-      if (Array.isArray(sellersResult)) {
-        sellers = sellersResult;
-      } else if (
-        sellersResult &&
-        typeof sellersResult === 'object' &&
-        'status' in sellersResult &&
-        sellersResult.status === 'ok' &&
-        'data' in sellersResult &&
-        Array.isArray(sellersResult.data)
-      ) {
-        sellers = sellersResult.data as SellerView[];
-      } else {
-        sellers = [];
-      }
+      sellers = await commands.getSellers();
     } catch (e) {
       console.warn('Failed to load purchase dialog data', e);
     } finally {
@@ -123,7 +109,7 @@
 
     isSubmitting = true;
     try {
-      const result: unknown = await commands.purchaseWishlistItem({
+      await commands.purchaseWishlistItem({
         wishlistId,
         wishlistItemId,
         priceAmount: amountCents as number,
@@ -134,15 +120,6 @@
         modelCondition: selectedModelCondition || null,
         boxCondition: selectedBoxCondition || null
       });
-      if (
-        result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'error' &&
-        'error' in result
-      ) {
-        throw result.error;
-      }
 
       // The model is now in the collection too, whose pages keep what they have loaded
       void collectionState.forceRefresh();

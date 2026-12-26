@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   mockGetManufacturers,
   mockGetSellers,
-  mockGetBuyers,
   mockUpdateManufacturer,
   mockUpdateSeller,
   mockUpdateBuyer,
@@ -13,7 +12,6 @@ const {
 } = vi.hoisted(() => ({
   mockGetManufacturers: vi.fn(),
   mockGetSellers: vi.fn(),
-  mockGetBuyers: vi.fn(),
   mockUpdateManufacturer: vi.fn(),
   mockUpdateSeller: vi.fn(),
   mockUpdateBuyer: vi.fn(),
@@ -42,8 +40,7 @@ vi.mock('#lib/toaster.ts', () => ({
 
 vi.mock('#lib/services/entityLibrary.ts', () => ({
   getManufacturers: (...args: unknown[]) => mockGetManufacturers(...args),
-  getSellers: (...args: unknown[]) => mockGetSellers(...args),
-  getBuyers: (...args: unknown[]) => mockGetBuyers(...args)
+  getSellers: (...args: unknown[]) => mockGetSellers(...args)
 }));
 
 vi.mock('#lib/bindings.ts', () => ({
@@ -104,45 +101,35 @@ describe('LibrarySection', () => {
     libraryState.libraryError = null;
     libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
 
-    mockGetManufacturers.mockResolvedValue({ status: 'ok', data: [manufacturerRow] });
-    mockGetSellers.mockResolvedValue({ status: 'ok', data: [sellerRow] });
-    mockGetBuyers.mockResolvedValue({ status: 'ok', data: [sellerRow] });
+    mockGetManufacturers.mockResolvedValue({ ok: true, data: [manufacturerRow] });
+    mockGetSellers.mockResolvedValue({ ok: true, data: [sellerRow] });
     mockUpdateManufacturer.mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: manufacturerRow.id,
-        name: 'acme updated',
-        registeredCompanyName: null,
-        countryCode: 'IT',
-        status: 'ACTIVE',
-        websiteUrl: null,
-        isSystemSeeded: false,
-        usageCount: 0
-      }
+      id: manufacturerRow.id,
+      name: 'acme updated',
+      registeredCompanyName: null,
+      countryCode: 'IT',
+      status: 'ACTIVE',
+      websiteUrl: null,
+      isSystemSeeded: false,
+      usageCount: 0
     });
     mockUpdateSeller.mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: sellerRow.id,
-        name: 'model shop updated',
-        sellerType: 'SHOP',
-        email: null,
-        phone: null,
-        websiteUrl: null,
-        address: null
-      }
+      id: sellerRow.id,
+      name: 'model shop updated',
+      sellerType: 'SHOP',
+      email: null,
+      phone: null,
+      websiteUrl: null,
+      address: null
     });
     mockUpdateBuyer.mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: sellerRow.id,
-        name: 'model shop updated',
-        sellerType: 'SHOP',
-        email: null,
-        phone: null,
-        websiteUrl: null,
-        address: null
-      }
+      id: sellerRow.id,
+      name: 'model shop updated',
+      sellerType: 'SHOP',
+      email: null,
+      phone: null,
+      websiteUrl: null,
+      address: null
     });
   });
 
@@ -155,7 +142,6 @@ describe('LibrarySection', () => {
 
     expect(mockGetManufacturers).toHaveBeenCalledOnce();
     expect(mockGetSellers).toHaveBeenCalledOnce();
-    expect(mockGetBuyers).toHaveBeenCalledOnce();
   });
 
   it('adds a new manufacturer via quick-add success and prepends it to the list', async () => {

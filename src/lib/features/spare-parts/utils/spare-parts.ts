@@ -46,10 +46,6 @@ export function filterSpareProducts(
   });
 }
 
-export function isConflict(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'Conflict' in error;
-}
-
 /** Explains a stock that is not enough in the language of the app, and any other error as it is */
 export function sparePartsErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null && 'ValidationError' in error) {

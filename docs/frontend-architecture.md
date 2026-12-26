@@ -143,20 +143,18 @@ A service is a module of functions. It returns `SafeResult` and never rejects:
 import { commands, type DepotView } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
-import { normalizeError } from '#lib/shared/services/index.ts';
+import { safeCmd } from '#lib/shared/services/index.ts';
 
 /** Every vehicle the user has at home, with its texts in the language of the app */
-export async function getDepot(): Promise<SafeResult<DepotView>> {
-  try {
-    return { ok: true, data: await commands.getDepot(getLocale()) };
-  } catch (err) {
-    return { ok: false, error: normalizeError(err) };
-  }
+export function getDepot(): Promise<SafeResult<DepotView>> {
+  return safeCmd(() => commands.getDepot(getLocale()));
 }
 ```
 
+- `safeCmd` runs the command and returns its failure as a `NormalizedError`. Mock a failing command in
+  a test with `mockRejectedValue`: commands reject, and never return a `status`.
 - A service MUST NOT hold state, show messages or contain business rules.
-- A service that needs several commands for one answer makes them in the same `try`, with
+- A service that needs several commands for one answer makes them in the same `safeCmd`, with
   `Promise.all` when they don't depend on each other.
 - Tauri plugins and events follow the same rule: a service wraps them. A subscription returns the
   function that ends it.

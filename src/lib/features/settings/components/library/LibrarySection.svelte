@@ -8,10 +8,11 @@
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
   import type { QuickAddTarget } from '#lib/features/quick-add/types.ts';
   import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
-  import { commands, type CommandError, type Manufacturer, type Seller } from '#lib/bindings.ts';
+  import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
+  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { normalizeError } from '#lib/shared/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import {
-    getBuyers,
     getManufacturers,
     getSellers,
     type LibraryEntityRow
@@ -134,39 +135,22 @@
     }
   });
 
-  function getCommandErrorMessage(error: CommandError): string {
-    if ('DatabaseError' in error) return error.DatabaseError?.message ?? m.settings_load_failed();
-    if ('NotFound' in error) return error.NotFound?.message ?? m.settings_load_failed();
-    if ('PermissionDenied' in error)
-      return error.PermissionDenied?.message ?? m.settings_load_failed();
-    if ('BusinessRule' in error) return error.BusinessRule?.message ?? m.settings_load_failed();
-    if ('Conflict' in error) return error.Conflict?.message ?? m.settings_load_failed();
-    if ('Unknown' in error) return error.Unknown?.message ?? m.settings_load_failed();
-    return m.settings_load_failed();
-  }
-
   async function loadLibraryRows(): Promise<void> {
     libraryState.libraryLoading = true;
     libraryState.libraryError = null;
 
-    const [manufacturerRes, sellerRes, buyerRes] = await Promise.all([
-      getManufacturers(),
-      getSellers(),
-      getBuyers()
-    ]);
+    const [manufacturers, sellers] = await Promise.all([getManufacturers(), getSellers()]);
 
+    // A seller is also a buyer
+    const sellerRows = sellers.ok ? sellers.data : [];
     libraryState.setLibraryRows({
-      manufacturers: manufacturerRes.status === 'ok' ? manufacturerRes.data : [],
-      sellers: sellerRes.status === 'ok' ? sellerRes.data : [],
-      buyers: buyerRes.status === 'ok' ? buyerRes.data : []
+      manufacturers: manufacturers.ok ? manufacturers.data : [],
+      sellers: sellerRows,
+      buyers: sellerRows
     });
 
-    const firstError = [manufacturerRes, sellerRes, buyerRes].find(
-      (result) => result.status === 'error'
-    );
-    if (firstError && firstError.status === 'error') {
-      libraryState.libraryError = getCommandErrorMessage(firstError.error);
-    }
+    const failed = [manufacturers, sellers].find((result) => !result.ok);
+    if (failed && !failed.ok) libraryState.libraryError = getToastMessage(failed.error);
 
     libraryState.libraryLoading = false;
   }
@@ -275,9 +259,9 @@
     pendingDeleteRow = null;
   }
 
-  function toDeleteErrorMessage(error: CommandError): string {
-    const source = getCommandErrorMessage(error);
-    const lower = source.toLowerCase();
+  function toDeleteErrorMessage(error: NormalizedError): string {
+    // Only the text of the backend tells why it refused
+    const lower = error.message.toLowerCase();
 
     if (lower.includes('protected')) {
       return m.settings_library_delete_error_protected();
@@ -287,7 +271,7 @@
       return m.settings_library_delete_error_in_use();
     }
 
-    return m.settings_library_delete_error_generic({ message: source });
+    return m.settings_library_delete_error_generic({ message: getToastMessage(error) });
   }
 
   function openMergeDialog(row: LibraryEntityRow): void {
@@ -303,15 +287,15 @@
     pendingMergeTargetId = null;
   }
 
-  function toMergeErrorMessage(error: CommandError): string {
-    const source = getCommandErrorMessage(error);
-    const lower = source.toLowerCase();
+  function toMergeErrorMessage(error: NormalizedError): string {
+    // Only the text of the backend tells why it refused
+    const lower = error.message.toLowerCase();
 
     if (lower.includes('protected')) {
       return m.settings_library_merge_error_protected();
     }
 
-    return m.settings_library_merge_error_generic({ message: source });
+    return m.settings_library_merge_error_generic({ message: getToastMessage(error) });
   }
 
   async function handleMergeConfirm(): Promise<void> {
@@ -349,7 +333,7 @@
       return;
     } catch (error) {
       toaster.signal(m.signal_toast_title(), {
-        description: toMergeErrorMessage(error as CommandError)
+        description: toMergeErrorMessage(normalizeError(error))
       });
       merging = false;
       return;
@@ -382,7 +366,7 @@
       return;
     } catch (error) {
       toaster.signal(m.signal_toast_title(), {
-        description: toDeleteErrorMessage(error as CommandError)
+        description: toDeleteErrorMessage(normalizeError(error))
       });
       deleting = false;
       return;
@@ -399,28 +383,12 @@
     }
 
     if (quickAddTarget === 'manufacturer') {
-      const result: unknown = await commands.updateManufacturer({
+      return commands.updateManufacturer({
         id: editingRow.id,
         name: values.name.trim(),
         websiteUrl: values.websiteUrl.trim() || null,
         countryCode: values.countryCode.trim().toUpperCase() || null
       });
-      if (
-        result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'error' &&
-        'error' in result
-      ) {
-        throw result.error;
-      }
-      return result !== null &&
-        typeof result === 'object' &&
-        'status' in result &&
-        result.status === 'ok' &&
-        'data' in result
-        ? (result.data as Manufacturer)
-        : (result as Manufacturer);
     }
 
     // The update replaces the whole seller: start from the stored values the form doesn't show
@@ -433,23 +401,7 @@
       countryCode: values.countryCode.trim().toUpperCase() || null
     });
 
-    const result: unknown = await commands.updateSeller(payload);
-    if (
-      result !== null &&
-      typeof result === 'object' &&
-      'status' in result &&
-      result.status === 'error' &&
-      'error' in result
-    ) {
-      throw result.error;
-    }
-    return result !== null &&
-      typeof result === 'object' &&
-      'status' in result &&
-      result.status === 'ok' &&
-      'data' in result
-      ? (result.data as Seller)
-      : (result as Seller);
+    return commands.updateSeller(payload);
   }
 
   onMount(() => {

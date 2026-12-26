@@ -141,7 +141,7 @@ describe('WishlistItemSidebar — US5 List field read-only', () => {
 
 describe('WishlistItemSidebar — US1 Priority inline edit', () => {
   beforeEach(() => {
-    mockUpdateWishlistItem.mockResolvedValue({ status: 'ok', data: baseItem });
+    mockUpdateWishlistItem.mockResolvedValue(baseItem);
   });
 
   it('renders Priority trigger with aria-label, current value, correct ARIA attributes', () => {
@@ -169,7 +169,7 @@ describe('WishlistItemSidebar — US1 Priority inline edit', () => {
 
 describe('WishlistItemSidebar — US2 Status inline edit', () => {
   beforeEach(() => {
-    mockUpdateWishlistItem.mockResolvedValue({ status: 'ok', data: baseItem });
+    mockUpdateWishlistItem.mockResolvedValue(baseItem);
   });
 
   it('renders Status trigger with aria-label, current value, correct ARIA attributes', () => {
@@ -197,7 +197,7 @@ describe('WishlistItemSidebar — US2 Status inline edit', () => {
 
 describe('WishlistItemSidebar — US3 Estimated Price inline edit', () => {
   beforeEach(() => {
-    mockUpdateWishlistItem.mockResolvedValue({ status: 'ok', data: baseItem });
+    mockUpdateWishlistItem.mockResolvedValue(baseItem);
   });
 
   it('shows clickable "Not set" button with aria-label when no price', () => {
@@ -303,7 +303,9 @@ describe('WishlistItemSidebar — US3 Estimated Price inline edit', () => {
   });
 
   it('failure path: shows toaster error when update fails', async () => {
-    mockUpdateWishlistItem.mockResolvedValue({ status: 'error', error: 'fail' });
+    mockUpdateWishlistItem.mockRejectedValue({
+      DatabaseError: { message: 'fail', error_id: 'e-1' }
+    });
     const user = userEvent.setup();
     renderSidebar();
     await user.click(screen.getByRole('button', { name: /Edit Estimated Price/i }));
@@ -322,7 +324,7 @@ describe('WishlistItemSidebar — US3 Estimated Price inline edit', () => {
 
 describe('WishlistItemSidebar — US4 Added Date calendar', () => {
   beforeEach(() => {
-    mockUpdateWishlistItem.mockResolvedValue({ status: 'ok', data: baseItem });
+    mockUpdateWishlistItem.mockResolvedValue(baseItem);
   });
 
   it('renders Added date as a button with an Edit aria-label', () => {

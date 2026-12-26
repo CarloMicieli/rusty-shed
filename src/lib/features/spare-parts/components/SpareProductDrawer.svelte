@@ -19,7 +19,8 @@
   } from '#lib/schemas/spare-parts-forms.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSparePartsContext } from '../services/SparePartsService.svelte';
-  import { isConflict, sparePartsErrorMessage, sparePartTypeOptions } from '../utils/spare-parts';
+  import { isConflict } from '#lib/shared/services/index.ts';
+  import { sparePartsErrorMessage, sparePartTypeOptions } from '../utils/spare-parts';
 
   interface Props {
     open?: boolean;

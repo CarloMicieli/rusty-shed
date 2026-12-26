@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 // Mock #lib/bindings commands
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayCompanies: vi.fn().mockResolvedValue({ status: 'ok', data: [] })
+    getRailwayCompanies: vi.fn().mockResolvedValue([])
   }
 }));
 

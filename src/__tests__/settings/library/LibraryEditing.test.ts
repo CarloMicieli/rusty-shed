@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
   getSellers: vi.fn(),
-  getBuyers: vi.fn(),
   createManufacturer: vi.fn(),
   updateManufacturer: vi.fn(),
   updateSeller: vi.fn()
@@ -52,7 +51,6 @@ describe('editing the library', () => {
       maker('roco', 'Roco')
     ]);
     commands.getSellers.mockResolvedValue([]);
-    commands.getBuyers.mockResolvedValue([]);
   });
 
   it('starts from the stored values, and shows the saved ones in the list', async () => {

@@ -23,6 +23,7 @@ vi.mock('svelte', async () => {
 // Import after mocks are set up
 import { SearchService } from '#lib/features/search/SearchService.svelte.ts';
 import { commands } from '#lib/bindings.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 const mockCommands = commands;
 
@@ -71,10 +72,7 @@ describe('SearchService', () => {
         } as any
       ];
 
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: mockResults
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue(mockResults);
 
       const lang: Language = 'en';
       await service.search('steam', lang);
@@ -90,10 +88,7 @@ describe('SearchService', () => {
     });
 
     it('should trim whitespace from query', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       const lang: Language = 'en';
       await service.search('  freight  ', lang);
@@ -123,29 +118,25 @@ describe('SearchService', () => {
     });
 
     it('should handle search errors from command', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'error',
-        error: 'Database error'
+      (mockCommands.globalSearch as any).mockRejectedValue({
+        DatabaseError: { message: 'Database error', error_id: 'e-1' }
       });
 
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('Database error');
+      expect(service.error).toBe(m.error_toast_database());
       expect(service.results).toEqual([]);
       expect(service.isLoading).toBe(false);
     });
 
     it('should handle search errors with non-string error object', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'error',
-        error: { code: 'ERROR_CODE' }
-      });
+      (mockCommands.globalSearch as any).mockRejectedValue({ code: 'ERROR_CODE' });
 
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('Search failed.');
+      expect(service.error).toBe(m.error_toast_unknown());
       expect(service.results).toEqual([]);
     });
 
@@ -155,7 +146,7 @@ describe('SearchService', () => {
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('Network connection failed');
+      expect(service.error).toBe(m.error_toast_unknown());
       expect(service.results).toEqual([]);
       expect(service.isLoading).toBe(false);
     });
@@ -166,7 +157,7 @@ describe('SearchService', () => {
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('Search failed.');
+      expect(service.error).toBe(m.error_toast_unknown());
       expect(service.results).toEqual([]);
     });
 
@@ -174,7 +165,7 @@ describe('SearchService', () => {
       (mockCommands.globalSearch as any).mockImplementation(
         () =>
           new Promise((resolve) => {
-            setTimeout(() => resolve({ status: 'ok', data: [] }), 10);
+            setTimeout(() => resolve([]), 10);
           })
       );
 
@@ -191,21 +182,17 @@ describe('SearchService', () => {
 
     it('should clear error on successful search', async () => {
       // First do a failed search
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'error',
-        error: 'First error'
+      (mockCommands.globalSearch as any).mockRejectedValue({
+        DatabaseError: { message: 'First error', error_id: 'e-1' }
       });
 
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('First error');
+      expect(service.error).toBe(m.error_toast_database());
 
       // Now do a successful search
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       await service.search('test2', lang);
 
@@ -213,10 +200,7 @@ describe('SearchService', () => {
     });
 
     it('should support multiple language options', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       const languages: Language[] = ['en'] as any;
 
@@ -230,10 +214,7 @@ describe('SearchService', () => {
     });
 
     it('should handle empty search results', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       const lang: Language = 'en';
       await service.search('nonexistent', lang);
@@ -256,10 +237,7 @@ describe('SearchService', () => {
           }) as any
       );
 
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: largeResults
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue(largeResults);
 
       const lang: Language = 'en';
       await service.search('many', lang);
@@ -272,18 +250,15 @@ describe('SearchService', () => {
   describe('reset', () => {
     it('should clear all state', async () => {
       // First populate state
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: [
-          {
-            id: 'result-1',
-            type: 'railway_model',
-            title: 'Test',
-            description: 'Test description',
-            imageUrl: null
-          } as any
-        ]
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([
+        {
+          id: 'result-1',
+          type: 'railway_model',
+          title: 'Test',
+          description: 'Test description',
+          imageUrl: null
+        } as any
+      ]);
 
       const lang: Language = 'en';
       await service.search('test', lang);
@@ -301,15 +276,14 @@ describe('SearchService', () => {
     });
 
     it('should clear error state on reset', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'error',
-        error: 'Test error'
+      (mockCommands.globalSearch as any).mockRejectedValue({
+        DatabaseError: { message: 'Test error', error_id: 'e-1' }
       });
 
       const lang: Language = 'en';
       await service.search('test', lang);
 
-      expect(service.error).toBe('Test error');
+      expect(service.error).toBe(m.error_toast_database());
 
       service.reset();
 
@@ -339,10 +313,7 @@ describe('SearchService', () => {
         } as any
       ];
 
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: mockResults
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue(mockResults);
 
       await service.search('test', 'en');
 
@@ -355,7 +326,7 @@ describe('SearchService', () => {
       (mockCommands.globalSearch as any).mockImplementation(
         () =>
           new Promise((resolve) => {
-            setTimeout(() => resolve({ status: 'ok', data: [] }), 10);
+            setTimeout(() => resolve([]), 10);
           })
       );
 
@@ -369,22 +340,18 @@ describe('SearchService', () => {
     });
 
     it('should expose error getter', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'error',
-        error: 'Test error'
+      (mockCommands.globalSearch as any).mockRejectedValue({
+        DatabaseError: { message: 'Test error', error_id: 'e-1' }
       });
 
       expect(service.error).toBeNull();
 
       await service.search('test', 'en');
-      expect(service.error).toBe('Test error');
+      expect(service.error).toBe(m.error_toast_database());
     });
 
     it('should expose lastQuery getter', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       expect(service.lastQuery).toBe('');
 
@@ -398,10 +365,7 @@ describe('SearchService', () => {
 
   describe('edge cases', () => {
     it('should handle queries with special characters', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       await service.search('test@#$%', 'en');
 
@@ -413,10 +377,7 @@ describe('SearchService', () => {
 
     it('should handle very long queries', async () => {
       const longQuery = 'a'.repeat(500);
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       await service.search(longQuery, 'en');
 
@@ -428,10 +389,7 @@ describe('SearchService', () => {
     });
 
     it('should handle unicode queries', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: []
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([]);
 
       await service.search('Märklin', 'en');
 
@@ -443,18 +401,15 @@ describe('SearchService', () => {
     });
 
     it('should handle concurrent searches', async () => {
-      (mockCommands.globalSearch as any).mockResolvedValue({
-        status: 'ok',
-        data: [
-          {
-            id: 'r1',
-            type: 'railway_model',
-            title: 'Model',
-            description: 'Desc',
-            imageUrl: null
-          } as any
-        ]
-      });
+      (mockCommands.globalSearch as any).mockResolvedValue([
+        {
+          id: 'r1',
+          type: 'railway_model',
+          title: 'Model',
+          description: 'Desc',
+          imageUrl: null
+        } as any
+      ]);
 
       // Fire multiple searches
       const search1 = service.search('query1', 'en');

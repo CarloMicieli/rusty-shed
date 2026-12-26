@@ -4,9 +4,9 @@ import {
   filterPrototypes,
   groupByCompany,
   hasServiceLevel,
-  isConflict,
   prototypeName
 } from '#lib/features/prototypes/utils/prototypes.ts';
+import { isConflict } from '#lib/shared/services/index.ts';
 import { coach, e646, e656, makeLivery } from './fixtures';
 
 const all = [e646, coach, e656];

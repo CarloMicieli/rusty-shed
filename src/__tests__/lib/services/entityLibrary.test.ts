@@ -7,11 +7,13 @@ const { mockCommands } = vi.hoisted(() => ({
   }
 }));
 
+import { commandErrors } from '../../mocks/command-errors';
+
 vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-import { getBuyers, getManufacturers, getSellers } from '#lib/services/entityLibrary.ts';
+import { getManufacturers, getSellers } from '#lib/services/entityLibrary.ts';
 
 describe('entityLibrary service', () => {
   beforeEach(() => {
@@ -19,26 +21,23 @@ describe('entityLibrary service', () => {
   });
 
   it('maps manufacturer metadata into library rows', async () => {
-    mockCommands.getManufacturers.mockResolvedValue({
-      status: 'ok',
-      data: [
-        {
-          id: 'trn:manufacturer:acme',
-          name: 'ACME',
-          registeredCompanyName: null,
-          countryCode: 'IT',
-          status: 'ACTIVE',
-          websiteUrl: 'https://www.acme.example/',
-          isSystemSeeded: true,
-          usageCount: 3
-        }
-      ]
-    });
+    mockCommands.getManufacturers.mockResolvedValue([
+      {
+        id: 'trn:manufacturer:acme',
+        name: 'ACME',
+        registeredCompanyName: null,
+        countryCode: 'IT',
+        status: 'ACTIVE',
+        websiteUrl: 'https://www.acme.example/',
+        isSystemSeeded: true,
+        usageCount: 3
+      }
+    ]);
 
     const result = await getManufacturers();
 
     expect(result).toEqual({
-      status: 'ok',
+      ok: true,
       data: [
         {
           id: 'trn:manufacturer:acme',
@@ -52,40 +51,33 @@ describe('entityLibrary service', () => {
     });
   });
 
-  it('maps seller and buyer views using address country and metadata', async () => {
-    const payload = {
-      status: 'ok',
-      data: [
-        {
-          id: 'trn:seller:model-shop',
-          name: 'Model Shop',
-          sellerType: 'SHOP',
-          email: 'shop@example.com',
-          phone: '12345',
-          websiteUrl: 'https://www.model-shop.example',
-          address: {
-            street_address: 'street',
-            extended_address: null,
-            city: 'Berlin',
-            region: null,
-            postal_code: '10115',
-            country: 'DE'
-          },
-          isSystemSeeded: false,
-          usageCount: 1
-        }
-      ]
-    };
+  it('maps seller views using address country and metadata', async () => {
+    const payload = [
+      {
+        id: 'trn:seller:model-shop',
+        name: 'Model Shop',
+        sellerType: 'SHOP',
+        email: 'shop@example.com',
+        phone: '12345',
+        websiteUrl: 'https://www.model-shop.example',
+        address: {
+          street_address: 'street',
+          extended_address: null,
+          city: 'Berlin',
+          region: null,
+          postal_code: '10115',
+          country: 'DE'
+        },
+        isSystemSeeded: false,
+        usageCount: 1
+      }
+    ];
 
     mockCommands.getSellers.mockResolvedValue(payload);
 
     const sellers = await getSellers();
-    const buyers = await getBuyers();
 
-    expect(sellers.status).toBe('ok');
-    expect(buyers.status).toBe('ok');
-    expect(mockCommands.getSellers).toHaveBeenCalledTimes(2);
-    expect(sellers.status === 'ok' && sellers.data[0]).toEqual({
+    expect(sellers.ok && sellers.data[0]).toEqual({
       id: 'trn:seller:model-shop',
       name: 'Model Shop',
       countryCode: 'DE',
@@ -111,94 +103,26 @@ describe('entityLibrary service', () => {
     });
   });
 
-  it('passes through command errors unchanged', async () => {
-    const errorResult = {
-      status: 'error',
-      error: { DatabaseError: 'db exploded' }
-    };
+  it.each(commandErrors)('returns the failure %o', async (error, kind, message) => {
+    mockCommands.getSellers.mockRejectedValue(error);
+    mockCommands.getManufacturers.mockRejectedValue(error);
 
-    mockCommands.getSellers.mockResolvedValue(errorResult);
-
-    const result = await getSellers();
-
-    expect(result).toEqual(errorResult);
+    const failure = { ok: false, error: { kind, message, errorId: expect.any(String) } };
+    expect(await getSellers()).toMatchObject(failure);
+    expect(await getManufacturers()).toMatchObject(failure);
   });
 
-  it('normalizes thrown javascript errors into Unknown command error shape', async () => {
+  it('returns errors that do not come from the backend too', async () => {
     mockCommands.getManufacturers.mockRejectedValueOnce(new Error('network fail'));
-
-    const result = await getManufacturers();
-
-    expect(result).toEqual({
-      status: 'error',
-      error: { Unknown: { message: 'network fail', error_id: 'frontend-unknown' } }
-    });
-  });
-
-  it('handles wrapped ok results with non-array data as empty list', async () => {
-    mockCommands.getSellers.mockResolvedValueOnce({
-      status: 'ok',
-      data: { not: 'an-array' }
-    });
-
-    const result = await getSellers();
-
-    expect(result).toEqual({ status: 'ok', data: [] });
-  });
-
-  it('maps direct-array command results (legacy shape)', async () => {
-    mockCommands.getManufacturers.mockResolvedValueOnce([
-      {
-        id: 'trn:manufacturer:legacy',
-        name: 'Legacy',
-        registeredCompanyName: null,
-        countryCode: null,
-        status: 'ACTIVE',
-        websiteUrl: null,
-        isSystemSeeded: false,
-        usageCount: 0
-      }
-    ]);
-
-    const result = await getManufacturers();
-
-    expect(result).toEqual({
-      status: 'ok',
-      data: [
-        {
-          id: 'trn:manufacturer:legacy',
-          name: 'Legacy',
-          countryCode: null,
-          websiteUrl: null,
-          isSystemSeeded: false,
-          usageCount: 0
-        }
-      ]
-    });
-  });
-
-  it('preserves Unknown command errors with message and error_id', async () => {
-    mockCommands.getSellers.mockResolvedValueOnce({
-      status: 'error',
-      error: { Unknown: { message: 'upstream unknown', error_id: 'u-1' } }
-    });
-
-    const result = await getSellers();
-
-    expect(result).toEqual({
-      status: 'error',
-      error: { Unknown: { message: 'upstream unknown', error_id: 'u-1' } }
-    });
-  });
-
-  it('falls back to frontend unknown for non-Error thrown values', async () => {
     mockCommands.getSellers.mockRejectedValueOnce('boom');
 
-    const result = await getSellers();
-
-    expect(result).toEqual({
-      status: 'error',
-      error: { Unknown: { message: 'Unknown error', error_id: 'frontend-unknown' } }
+    expect(await getManufacturers()).toMatchObject({
+      ok: false,
+      error: { kind: 'unknown', message: 'network fail' }
+    });
+    expect(await getSellers()).toMatchObject({
+      ok: false,
+      error: { kind: 'unknown', message: 'boom' }
     });
   });
 });

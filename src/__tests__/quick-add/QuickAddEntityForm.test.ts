@@ -73,15 +73,12 @@ describe('QuickAddEntityForm', () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
     createManufacturer.mockResolvedValue({
-      status: 'ok',
-      data: {
-        id: 'trn:manufacturer:acme',
-        name: 'ACME',
-        registeredCompanyName: null,
-        countryCode: 'IT',
-        status: 'ACTIVE',
-        websiteUrl: null
-      }
+      id: 'trn:manufacturer:acme',
+      name: 'ACME',
+      registeredCompanyName: null,
+      countryCode: 'IT',
+      status: 'ACTIVE',
+      websiteUrl: null
     });
 
     render(QuickAddEntityForm, {
