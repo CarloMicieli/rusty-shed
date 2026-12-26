@@ -127,7 +127,6 @@
   "settings_library_merge_success": "Unione di \"{source}\" completata. Elementi ricollegati: {count}",
   "settings_library_merge_error_protected": "Le entità protette non possono essere unite.",
   "settings_library_merge_error_generic": "Impossibile unire le entità: {message}",
-  "settings_library_edit_error_missing_target": "Target di modifica non selezionato",
   "settings_library_status_protected": "Protetto",
   "settings_library_status_in_use": "In uso ({count})",
   "settings_library_status_unused": "Non usato",

@@ -127,7 +127,6 @@
   "settings_library_merge_success": "Merged \"{source}\". Relinked items: {count}",
   "settings_library_merge_error_protected": "Protected entities cannot be merged.",
   "settings_library_merge_error_generic": "Could not merge entities: {message}",
-  "settings_library_edit_error_missing_target": "Edit target not selected",
   "settings_library_status_protected": "Protected",
   "settings_library_status_in_use": "In use ({count})",
   "settings_library_status_unused": "Unused",

@@ -41,6 +41,7 @@ vi.mock('#lib/bindings.ts', () => ({
 }));
 
 import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+import { normalizeError } from '#lib/shared/services/index.ts';
 import QuickAddShellHarness from './QuickAddShellHarness.svelte';
 
 describe('QuickAddEntityForm', () => {
@@ -135,6 +136,26 @@ describe('QuickAddEntityForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
+  });
+
+  it('is saved only once, also when Save is pressed again', async () => {
+    let answer = (_seller: unknown) => {};
+    createSeller.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const user = userEvent.setup();
+    const onSuccess = vi.fn();
+    render(QuickAddEntityForm, {
+      props: { target: 'seller', existingNames: [], onSuccess, onCancel: vi.fn() }
+    });
+
+    await user.type(screen.getByLabelText('Name'), 'Model Shop');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Saving...' }));
+    answer({ id: 'trn:seller:model-shop', name: 'Model Shop' });
+
+    await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(createSeller).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('shows at the website field that its address is wrong', async () => {
@@ -375,7 +396,10 @@ describe('QuickAddEntityForm', () => {
 
     it.each([
       { action: 'create', props: {} },
-      { action: 'update', props: { onSubmit: () => Promise.reject(refusal) } }
+      {
+        action: 'update',
+        props: { onSubmit: async () => ({ ok: false as const, error: normalizeError(refusal) }) }
+      }
     ])('explains that the country is unknown on $action', async ({ props }) => {
       createSeller.mockRejectedValue(refusal);
 
@@ -403,7 +427,7 @@ describe('QuickAddEntityForm', () => {
 
     it('shows a stored code that is not a country, and refuses to save it again', async () => {
       const user = userEvent.setup();
-      const onSubmit = vi.fn().mockResolvedValue({ name: 'Model Shop' });
+      const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Model Shop' } });
       render(QuickAddEntityForm, {
         props: {
           target: 'seller',

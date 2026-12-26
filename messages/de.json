@@ -127,7 +127,6 @@
   "settings_library_merge_success": "Zusammengeführt \"{source}\". Verknüpfte Elemente: {count}",
   "settings_library_merge_error_protected": "Geschützte Entitäten können nicht zusammengeführt werden.",
   "settings_library_merge_error_generic": "Entitäten konnten nicht zusammengeführt werden: {message}",
-  "settings_library_edit_error_missing_target": "Bearbeitungsziel nicht ausgewählt",
   "settings_library_status_protected": "Geschützt",
   "settings_library_status_in_use": "In Gebrauch ({count})",
   "settings_library_status_unused": "Ungenutzt",

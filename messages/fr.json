@@ -127,7 +127,6 @@
   "settings_library_merge_success": "Fusionné \"{source}\". Éléments reliés : {count}",
   "settings_library_merge_error_protected": "Les entités protégées ne peuvent pas être fusionnées.",
   "settings_library_merge_error_generic": "Impossible de fusionner les entités : {message}",
-  "settings_library_edit_error_missing_target": "Cible de modification non sélectionnée",
   "settings_library_status_protected": "Protégé",
   "settings_library_status_in_use": "En cours d'utilisation ({count})",
   "settings_library_status_unused": "Non utilisé",
