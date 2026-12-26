@@ -10,7 +10,7 @@
     title: string;
     descriptionPlaceholder?: string;
     onClose?: () => void;
-    /** Returns the failure to show here; a caller without a `SafeResult` rejects instead */
+    /** A failure that it returns is shown here */
     onCreate?: (name: string, description: string) => Promise<SafeResult<unknown> | void>;
   }
 
@@ -59,23 +59,16 @@
       return;
     }
 
-    try {
-      submitting = true;
-      error = null;
-      const result = await onCreate?.(name.trim(), description.trim());
-      if (result && !result.ok) {
-        console.error('[Accessories] Failed to create the inventory:', result.error);
-        error = `${m.track_inventory_create_toast_error()}: ${getErrorMessage(result.error)}`;
-        return;
-      }
-      open = false;
-      resetForm();
-    } catch (err) {
-      console.error('Failed to create inventory:', err);
-      error = err instanceof Error ? err.message : m.track_inventory_create_toast_error();
-    } finally {
-      submitting = false;
+    submitting = true;
+    error = null;
+    const result = await onCreate?.(name.trim(), description.trim());
+    submitting = false;
+    if (result && !result.ok) {
+      error = `${m.track_inventory_create_toast_error()}: ${getErrorMessage(result.error)}`;
+      return;
     }
+    open = false;
+    resetForm();
   }
 
   // The drawer behind listens on the window too: without this, Escape would also close it

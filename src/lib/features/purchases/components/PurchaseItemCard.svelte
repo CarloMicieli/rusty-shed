@@ -15,7 +15,7 @@
     type PurchaseItemForm,
     type PurchaseKind
   } from '#lib/schemas/purchase-form.ts';
-  import type { PurchaseOptions } from '../PurchaseOptions.svelte';
+  import type { PurchaseState } from '../PurchaseState.svelte';
   import { purchaseKindLabel, purchaseKindOptions } from '../utils';
   import PurchaseModelFields from './PurchaseModelFields.svelte';
   import PurchaseProductFields from './PurchaseProductFields.svelte';
@@ -23,7 +23,7 @@
   interface Props {
     item: PurchaseItemForm;
     index: number;
-    options: PurchaseOptions;
+    options: PurchaseState;
     /** Publications already in the purchase, which cannot be bought twice */
     takenPublications: string[];
     errors: PurchaseErrors;

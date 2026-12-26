@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
+  import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
-  import { commands } from '#lib/bindings.ts';
   import type { Manufacturer, PowerMethod, Scale, Seller } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
   import {
@@ -14,6 +13,7 @@
     DrawerShell,
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
+  import DrawerLoadError from '#lib/components/drawer/DrawerLoadError.svelte';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { CreateInventoryDialog, PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import {
@@ -36,12 +36,12 @@
     type PurchaseErrors,
     type PurchaseItemForm
   } from '#lib/schemas/purchase-form.ts';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
   import PurchaseSharedFields from './components/PurchaseSharedFields.svelte';
-  import { PurchaseOptions } from './PurchaseOptions.svelte';
+  import { PurchaseState } from './PurchaseState.svelte';
 
   interface Props {
     onClose: () => void;
@@ -53,7 +53,7 @@
   type Creating = 'MANUFACTURER' | 'PRODUCT' | 'INVENTORY';
 
   const publications = getPublicationsContext();
-  const options = new PurchaseOptions(publications);
+  const options = new PurchaseState(publications);
   /** Buying it is what makes it owned */
   const newPublication = { status: 'NONE' } as const;
 
@@ -90,17 +90,14 @@
     return creating === 'MANUFACTURER' ? 'manufacturer' : null;
   });
 
-  onMount(async () => {
-    try {
-      await options.load();
-    } catch (err) {
-      console.error('[Purchases] Failed to load the form:', err);
-      loadFailed = true;
-      error = m.scenery_error_load_form();
-    } finally {
-      isLoading = false;
-    }
-  });
+  onMount(() => void load());
+
+  async function load() {
+    isLoading = true;
+    const [result] = await Promise.all([options.load(), publications.load()]);
+    loadFailed = !result.ok || publications.error !== null;
+    isLoading = false;
+  }
 
   function create(what: Creating, uid: string) {
     creating = what;
@@ -141,21 +138,22 @@
   async function handleProductCreated(id: string) {
     const item = target;
     if (!item) return;
-    try {
-      if (item.kind === 'TRACK' || item.kind === 'SCENERY' || item.kind === 'SPARE_PART') {
-        await options.reloadProducts(item.kind);
+    if (item.kind === 'TRACK' || item.kind === 'SCENERY' || item.kind === 'SPARE_PART') {
+      const result = await options.loadProducts(item.kind);
+      if (!result.ok) {
+        error = m.scenery_error_load_form();
+        return;
       }
-      item.productId = id;
-    } catch (err) {
-      console.error('[Purchases] Failed to load the products:', err);
-      error = m.scenery_error_load_form();
     }
+    item.productId = id;
   }
 
   async function handleCreateInventory(name: string, description: string) {
     const item = target;
     if (item?.kind !== 'TRACK' && item?.kind !== 'SCENERY') return;
-    item.inventoryId = await options.createInventory(item.kind, name, description);
+    const result = await options.createInventory(item.kind, name, description);
+    if (result.ok) item.inventoryId = result.data;
+    return result;
   }
 
   function closeQuickAdd() {
@@ -167,11 +165,11 @@
 
   function handleQuickAdded({ id, name }: Manufacturer | Seller) {
     if (sellerOpen) {
-      options.sellers = [...options.sellers, { id, name }];
+      options.addSeller({ id, name });
       form.values.sellerId = id;
       toaster.success({ title: m.quick_add_seller_success({ name }) });
     } else if (target) {
-      options.manufacturers = [...options.manufacturers, { id, name }];
+      options.addManufacturer({ id, name });
       target.manufacturerId = id;
       toaster.success({ title: m.quick_add_manufacturer_success({ name }) });
     }
@@ -192,21 +190,21 @@
       return;
     }
     isSaving = true;
-    try {
-      await commands.recordPurchase(toRecordPurchaseArgs(form.values, localeState.activeLocale));
-      toaster.success({ title: m.purchase_saved() });
-      onSaved();
-      onClose();
-    } catch (err) {
-      console.error('[Purchases] Failed to save:', err);
+    const result = await options.record(
+      toRecordPurchaseArgs(form.values, localeState.activeLocale)
+    );
+    isSaving = false;
+    if (!result.ok) {
       // What was entered stays, so that it can be corrected and saved again
-      error = purchaseErrorMessage(
-        err,
-        m.purchase_error_save({ reason: getErrorMessage(normalizeError(err)) })
+      error = purchaseFailureMessage(
+        result.error,
+        m.purchase_error_save({ reason: getErrorMessage(result.error) })
       );
-    } finally {
-      isSaving = false;
+      return;
     }
+    toaster.success({ title: m.purchase_saved() });
+    onSaved();
+    onClose();
   }
 </script>
 
@@ -243,7 +241,9 @@
 
   {#if isLoading}
     <PurchaseLoadingState />
-  {:else if !loadFailed}
+  {:else if loadFailed}
+    <DrawerLoadError onRetry={() => void load()} />
+  {:else}
     <form class="space-y-3" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
