@@ -1377,6 +1377,7 @@
   "formations_owned_summary": "{owned} of {total} with your own model",
   "log_maintenance_select_loco_label": "Select Locomotive",
   "log_maintenance_select_loco_placeholder": "Search rolling stock...",
+  "log_maintenance_no_vehicles_hint": "A service is logged for a vehicle. Open a model of your collection, or add one, and give it its rolling stock.",
   "log_maintenance_status_active_card": "Active Card Linked",
   "log_maintenance_status_new_card_required": "New Card Setup Required",
   "log_maintenance_init_card_section": "Initialize Maintenance Card",

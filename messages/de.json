@@ -1362,6 +1362,7 @@
   "formations_owned_summary": "{owned} von {total} mit eigenem Modell",
   "log_maintenance_select_loco_label": "Lokomotive auswählen",
   "log_maintenance_select_loco_placeholder": "Fahrzeuge suchen...",
+  "log_maintenance_no_vehicles_hint": "Eine Wartung wird für ein Fahrzeug erfasst. Öffnen Sie ein Modell Ihrer Sammlung oder fügen Sie eines hinzu und erfassen Sie seine Fahrzeuge.",
   "log_maintenance_status_active_card": "Aktive Karte verknüpft",
   "log_maintenance_status_new_card_required": "Neue Karte erforderlich",
   "log_maintenance_init_card_section": "Wartungskarte anlegen",

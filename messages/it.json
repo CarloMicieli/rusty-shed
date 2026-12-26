@@ -1377,6 +1377,7 @@
   "formations_owned_summary": "{owned} di {total} con un tuo modello",
   "log_maintenance_select_loco_label": "Seleziona Locomotiva",
   "log_maintenance_select_loco_placeholder": "Cerca rotabile...",
+  "log_maintenance_no_vehicles_hint": "Un intervento si registra per un rotabile. Apri un modello della collezione, o aggiungine uno, e inserisci i suoi rotabili.",
   "log_maintenance_status_active_card": "Scheda Attiva Collegata",
   "log_maintenance_status_new_card_required": "Impostazione Nuova Scheda Richiesta",
   "log_maintenance_init_card_section": "Inizializza Scheda Manutenzione",

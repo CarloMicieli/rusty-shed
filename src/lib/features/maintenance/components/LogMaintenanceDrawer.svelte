@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import { slide } from 'svelte/transition';
   import Wrench from '@lucide/svelte/icons/wrench';
@@ -66,6 +67,7 @@
 
   let isSubmitting = $state(false);
   let isLoadingRs = $state(false);
+  let vehiclesLoaded = $state(false);
   let error = $state<string | null>(null);
   let rollingStocks = $state<OwnedRollingStockView[]>([]);
   let maintenanceCards = $state<MaintenanceCardView[]>([]);
@@ -92,6 +94,11 @@
       value: rs.id,
       label: [rs.railwayCompanyName, rs.series, rs.roadNumber].filter(Boolean).join(' - ') || rs.id
     }))
+  );
+
+  // The vehicle of a card can be selected although its model is gone
+  const hasNoVehicles = $derived(
+    vehiclesLoaded && rollingStocks.length === 0 && !$form.selectedLocoId
   );
 
   // Cross-reference selected loco against existing maintenance cards
@@ -160,12 +167,14 @@
 
   async function loadRollingStocks() {
     isLoadingRs = true;
+    vehiclesLoaded = false;
     try {
       const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
       if (!result.ok) {
         throw new Error(JSON.stringify(result.error));
       }
       rollingStocks = serviceableVehicles(result.data.items, initialLocoId);
+      vehiclesLoaded = true;
     } catch (err) {
       console.error('[LogMaintenanceDrawer] Failed to load rolling stocks:', err);
     } finally {
@@ -258,242 +267,258 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
-    <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
-    <!-- Subject-First Selector: single searchable combobox -->
-    <div class="space-y-2">
-      <label
-        for="loco-select"
-        class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-      >
-        {m.log_maintenance_select_loco_label()}
-      </label>
-      {#if isLoadingRs}
-        <div class="flex h-12 items-center px-4 text-sm text-muted-foreground">
-          <span
-            class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"
-          ></span>
-          {m.app_loading()}
-        </div>
-      {:else}
-        <SearchableSelect
-          id="loco-select"
-          options={rsOptions}
-          value={($form.selectedLocoId as string | null) ?? ''}
-          placeholder={m.log_maintenance_select_loco_placeholder()}
-          aria-invalid={$errors.selectedLocoId ? 'true' : undefined}
-          onSelect={(val) => {
-            $form.selectedLocoId = val || null;
-          }}
-        />
-      {/if}
-      {#if $errors.selectedLocoId?.[0]}
-        <p class="text-xs text-destructive">{$errors.selectedLocoId[0]}</p>
-      {/if}
+  {#if hasNoVehicles}
+    <div class="space-y-1 text-sm">
+      <p class="font-medium text-foreground">{m.maintenance_create_card_no_vehicles()}</p>
+      <p class="text-muted-foreground">{m.log_maintenance_no_vehicles_hint()}</p>
     </div>
+  {:else}
+    <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
+      <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
+      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
 
-    <!-- Dynamic form unfolding: appears after a loco is chosen -->
-    {#if ($form.selectedLocoId as string | null) !== null}
-      <!-- Status Lamp -->
-      <div transition:slide={{ duration: 200 }} class="flex items-center gap-2">
-        <span
-          class="h-2.5 w-2.5 rounded-full {hasMaintenanceCard
-            ? 'bg-green-500 shadow-[0_0_6px_2px_rgba(34,197,94,0.4)]'
-            : 'bg-amber-500 shadow-[0_0_6px_2px_rgba(245,158,11,0.4)]'}"
-        ></span>
-        <span
-          class="text-[11px] font-semibold tracking-widest uppercase {hasMaintenanceCard
-            ? 'text-green-400'
-            : 'text-amber-400'}"
+      <!-- Subject-First Selector: single searchable combobox -->
+      <div class="space-y-2">
+        <label
+          for="loco-select"
+          class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
         >
-          {hasMaintenanceCard
-            ? m.log_maintenance_status_active_card()
-            : m.log_maintenance_status_new_card_required()}
-        </span>
+          {m.log_maintenance_select_loco_label()}
+        </label>
+        {#if isLoadingRs}
+          <div class="flex h-12 items-center px-4 text-sm text-muted-foreground">
+            <span
+              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary"
+            ></span>
+            {m.app_loading()}
+          </div>
+        {:else}
+          <SearchableSelect
+            id="loco-select"
+            options={rsOptions}
+            value={($form.selectedLocoId as string | null) ?? ''}
+            placeholder={m.log_maintenance_select_loco_placeholder()}
+            aria-invalid={$errors.selectedLocoId ? 'true' : undefined}
+            onSelect={(val) => {
+              $form.selectedLocoId = val || null;
+            }}
+          />
+        {/if}
+        {#if $errors.selectedLocoId?.[0]}
+          <p class="text-xs text-destructive">{$errors.selectedLocoId[0]}</p>
+        {/if}
       </div>
 
-      <!-- Initialize Maintenance Card section (only when no card exists) -->
-      {#if !hasMaintenanceCard}
+      <!-- Dynamic form unfolding: appears after a loco is chosen -->
+      {#if ($form.selectedLocoId as string | null) !== null}
+        <!-- Status Lamp -->
+        <div transition:slide={{ duration: 200 }} class="flex items-center gap-2">
+          <span
+            class="h-2.5 w-2.5 rounded-full {hasMaintenanceCard
+              ? 'bg-green-500 shadow-[0_0_6px_2px_rgba(34,197,94,0.4)]'
+              : 'bg-amber-500 shadow-[0_0_6px_2px_rgba(245,158,11,0.4)]'}"
+          ></span>
+          <span
+            class="text-[11px] font-semibold tracking-widest uppercase {hasMaintenanceCard
+              ? 'text-green-400'
+              : 'text-amber-400'}"
+          >
+            {hasMaintenanceCard
+              ? m.log_maintenance_status_active_card()
+              : m.log_maintenance_status_new_card_required()}
+          </span>
+        </div>
+
+        <!-- Initialize Maintenance Card section (only when no card exists) -->
+        {#if !hasMaintenanceCard}
+          <div
+            transition:slide={{ duration: 250 }}
+            class="space-y-4 rounded-sm border-t-2 border-primary/30 bg-background/40 px-4 pt-4 pb-4"
+          >
+            <h3 class="font-bebas text-xl tracking-widest text-foreground uppercase">
+              {m.log_maintenance_init_card_section()}
+            </h3>
+
+            <!-- Initial Condition -->
+            <div class="space-y-2">
+              <label
+                for="initial-condition"
+                class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+              >
+                {m.log_maintenance_initial_condition_label()}
+              </label>
+              <textarea
+                id="initial-condition"
+                class="flex min-h-[72px] w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
+                placeholder={m.log_maintenance_initial_condition_placeholder()}
+                value={$form.initialCondition as string}
+                oninput={(e) => ($form.initialCondition = (e.target as HTMLTextAreaElement).value)}
+              ></textarea>
+            </div>
+          </div>
+        {/if}
+
+        <!-- Add New Event section -->
         <div
           transition:slide={{ duration: 250 }}
           class="space-y-4 rounded-sm border-t-2 border-primary/30 bg-background/40 px-4 pt-4 pb-4"
         >
           <h3 class="font-bebas text-xl tracking-widest text-foreground uppercase">
-            {m.log_maintenance_init_card_section()}
+            {m.log_maintenance_add_event_section()}
           </h3>
 
-          <!-- Initial Condition -->
+          <!-- Date Performed -->
           <div class="space-y-2">
             <label
-              for="initial-condition"
+              for="date-performed"
               class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
             >
-              {m.log_maintenance_initial_condition_label()}
+              {m.maintenance_add_event_date_label()}
+            </label>
+            <input
+              id="date-performed"
+              type="date"
+              max={getTodayLocal()}
+              class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none {$errors.datePerformed
+                ? 'border-destructive'
+                : ''}"
+              value={$form.datePerformed as string}
+              oninput={(e) => ($form.datePerformed = (e.target as HTMLInputElement).value)}
+            />
+            {#if $errors.datePerformed?.[0]}
+              <p class="text-xs text-destructive">{$errors.datePerformed[0]}</p>
+            {/if}
+          </div>
+
+          <div class="space-y-2">
+            <label
+              for="next-maintenance-date"
+              class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+            >
+              {m.maintenance_schedule_next_date_label()}
+            </label>
+            <input
+              id="next-maintenance-date"
+              type="date"
+              class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
+              min={$form.datePerformed as string}
+              value={($form.nextMaintenanceDate as string | null) ?? ''}
+              oninput={(e) => {
+                const value = (e.target as HTMLInputElement).value;
+                $form.nextMaintenanceDate = value || null;
+              }}
+            />
+            <p class="text-xs leading-relaxed text-muted-foreground">
+              {m.maintenance_schedule_next_date_hint()}
+            </p>
+          </div>
+
+          <!-- Maintenance Type -->
+          <div class="space-y-2">
+            <label
+              for="maintenance-type"
+              class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+            >
+              {m.maintenance_add_event_type_label()} *
+            </label>
+            <select
+              id="maintenance-type"
+              aria-required="true"
+              aria-invalid={$errors.maintenanceType ? 'true' : undefined}
+              aria-describedby={$errors.maintenanceType ? 'maintenance-type-error' : undefined}
+              class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
+              value={($form.maintenanceType as string | null) ?? ''}
+              onchange={(e) => {
+                const v = (e.target as HTMLSelectElement).value;
+                $form.maintenanceType = v || null;
+              }}
+            >
+              <option value="">{m.maintenance_add_event_type_placeholder()}</option>
+              {#each maintenanceTypes as mt (mt.value)}
+                <option value={mt.value}>{mt.label}</option>
+              {/each}
+            </select>
+            {#if $errors.maintenanceType?.[0]}
+              <p id="maintenance-type-error" class="text-xs text-destructive">
+                {$errors.maintenanceType[0]}
+              </p>
+            {/if}
+          </div>
+
+          <!-- Spare parts, only for the services that use them -->
+          {#if sparePart}
+            {#if sparePartsFailed}
+              <p class="text-xs text-destructive" role="alert">{m.spare_parts_error_load()}</p>
+            {:else if spareOptions.length > 0}
+              <FormSelect
+                id="spare-product"
+                label={m.log_maintenance_spare_product()}
+                options={spareOptions}
+                bind:value={$form.spareProductId as string}
+                emptyOption={{ value: '', label: m.log_maintenance_spare_none() }}
+                isSearchable
+              />
+              {#if spareProduct}
+                <div>
+                  <FormInput
+                    id="spare-pieces"
+                    type="number"
+                    min="1"
+                    label={m.log_maintenance_spare_pieces()}
+                    bind:value={$form.sparePieces as number | null}
+                    error={sparePiecesError}
+                    required
+                  />
+                  {#if !sparePiecesError && $form.sparePieces}
+                    <p class="mt-1 text-xs text-muted-foreground">
+                      {m.log_maintenance_spare_left({
+                        stock: spareProduct.stock - ($form.sparePieces as number)
+                      })}
+                    </p>
+                  {/if}
+                </div>
+              {/if}
+            {/if}
+          {/if}
+
+          <!-- Notes -->
+          <div class="space-y-2">
+            <label
+              for="event-notes"
+              class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+            >
+              {m.maintenance_add_event_notes_label()}
             </label>
             <textarea
-              id="initial-condition"
-              class="flex min-h-[72px] w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
-              placeholder={m.log_maintenance_initial_condition_placeholder()}
-              value={$form.initialCondition as string}
-              oninput={(e) => ($form.initialCondition = (e.target as HTMLTextAreaElement).value)}
+              id="event-notes"
+              class="flex min-h-[80px] w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
+              placeholder={m.maintenance_add_event_notes_placeholder()}
+              value={$form.notes as string}
+              oninput={(e) => ($form.notes = (e.target as HTMLTextAreaElement).value)}
             ></textarea>
           </div>
         </div>
       {/if}
-
-      <!-- Add New Event section -->
-      <div
-        transition:slide={{ duration: 250 }}
-        class="space-y-4 rounded-sm border-t-2 border-primary/30 bg-background/40 px-4 pt-4 pb-4"
-      >
-        <h3 class="font-bebas text-xl tracking-widest text-foreground uppercase">
-          {m.log_maintenance_add_event_section()}
-        </h3>
-
-        <!-- Date Performed -->
-        <div class="space-y-2">
-          <label
-            for="date-performed"
-            class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-          >
-            {m.maintenance_add_event_date_label()}
-          </label>
-          <input
-            id="date-performed"
-            type="date"
-            max={getTodayLocal()}
-            class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none {$errors.datePerformed
-              ? 'border-destructive'
-              : ''}"
-            value={$form.datePerformed as string}
-            oninput={(e) => ($form.datePerformed = (e.target as HTMLInputElement).value)}
-          />
-          {#if $errors.datePerformed?.[0]}
-            <p class="text-xs text-destructive">{$errors.datePerformed[0]}</p>
-          {/if}
-        </div>
-
-        <div class="space-y-2">
-          <label
-            for="next-maintenance-date"
-            class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-          >
-            {m.maintenance_schedule_next_date_label()}
-          </label>
-          <input
-            id="next-maintenance-date"
-            type="date"
-            class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
-            min={$form.datePerformed as string}
-            value={($form.nextMaintenanceDate as string | null) ?? ''}
-            oninput={(e) => {
-              const value = (e.target as HTMLInputElement).value;
-              $form.nextMaintenanceDate = value || null;
-            }}
-          />
-          <p class="text-xs leading-relaxed text-muted-foreground">
-            {m.maintenance_schedule_next_date_hint()}
-          </p>
-        </div>
-
-        <!-- Maintenance Type -->
-        <div class="space-y-2">
-          <label
-            for="maintenance-type"
-            class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-          >
-            {m.maintenance_add_event_type_label()} *
-          </label>
-          <select
-            id="maintenance-type"
-            aria-required="true"
-            aria-invalid={$errors.maintenanceType ? 'true' : undefined}
-            aria-describedby={$errors.maintenanceType ? 'maintenance-type-error' : undefined}
-            class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
-            value={($form.maintenanceType as string | null) ?? ''}
-            onchange={(e) => {
-              const v = (e.target as HTMLSelectElement).value;
-              $form.maintenanceType = v || null;
-            }}
-          >
-            <option value="">{m.maintenance_add_event_type_placeholder()}</option>
-            {#each maintenanceTypes as mt (mt.value)}
-              <option value={mt.value}>{mt.label}</option>
-            {/each}
-          </select>
-          {#if $errors.maintenanceType?.[0]}
-            <p id="maintenance-type-error" class="text-xs text-destructive">
-              {$errors.maintenanceType[0]}
-            </p>
-          {/if}
-        </div>
-
-        <!-- Spare parts, only for the services that use them -->
-        {#if sparePart}
-          {#if sparePartsFailed}
-            <p class="text-xs text-destructive" role="alert">{m.spare_parts_error_load()}</p>
-          {:else if spareOptions.length > 0}
-            <FormSelect
-              id="spare-product"
-              label={m.log_maintenance_spare_product()}
-              options={spareOptions}
-              bind:value={$form.spareProductId as string}
-              emptyOption={{ value: '', label: m.log_maintenance_spare_none() }}
-              isSearchable
-            />
-            {#if spareProduct}
-              <div>
-                <FormInput
-                  id="spare-pieces"
-                  type="number"
-                  min="1"
-                  label={m.log_maintenance_spare_pieces()}
-                  bind:value={$form.sparePieces as number | null}
-                  error={sparePiecesError}
-                  required
-                />
-                {#if !sparePiecesError && $form.sparePieces}
-                  <p class="mt-1 text-xs text-muted-foreground">
-                    {m.log_maintenance_spare_left({
-                      stock: spareProduct.stock - ($form.sparePieces as number)
-                    })}
-                  </p>
-                {/if}
-              </div>
-            {/if}
-          {/if}
-        {/if}
-
-        <!-- Notes -->
-        <div class="space-y-2">
-          <label
-            for="event-notes"
-            class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-          >
-            {m.maintenance_add_event_notes_label()}
-          </label>
-          <textarea
-            id="event-notes"
-            class="flex min-h-[80px] w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
-            placeholder={m.maintenance_add_event_notes_placeholder()}
-            value={$form.notes as string}
-            oninput={(e) => ($form.notes = (e.target as HTMLTextAreaElement).value)}
-          ></textarea>
-        </div>
-      </div>
-    {/if}
-  </form>
+    </form>
+  {/if}
 
   {#snippet footer({ requestClose })}
-    <DrawerFooter
-      cancelLabel={m.maintenance_add_event_cancel()}
-      submitLabel={m.log_maintenance_log_button()}
-      onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
-      submitting={isSubmitting}
-      disabled={missingPieces > 0}
-    />
+    {#if hasNoVehicles}
+      <DrawerFooter
+        cancelLabel={m.maintenance_add_event_cancel()}
+        submitLabel={m.maintenance_create_card_open_collection()}
+        submitHref={resolve('/collection')}
+        onCancel={requestClose}
+      />
+    {:else}
+      <DrawerFooter
+        cancelLabel={m.maintenance_add_event_cancel()}
+        submitLabel={m.log_maintenance_log_button()}
+        onCancel={requestClose}
+        onSubmit={() => void handleSubmit()}
+        submitting={isSubmitting}
+        disabled={missingPieces > 0}
+      />
+    {/if}
   {/snippet}
 </DrawerShell>

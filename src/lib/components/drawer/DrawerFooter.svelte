@@ -6,7 +6,9 @@
     cancelLabel: string;
     submitLabel: string;
     onCancel: () => void;
-    onSubmit: () => void;
+    onSubmit?: () => void;
+    /** Makes the main button a link, for a form that can't be filled in yet */
+    submitHref?: string;
     submitting?: boolean;
     isLoading?: boolean;
     disabled?: boolean;
@@ -18,6 +20,7 @@
     submitLabel,
     onCancel,
     onSubmit,
+    submitHref,
     submitting = false,
     isLoading = false,
     disabled = false,
@@ -39,6 +42,7 @@
     </Button>
     <Button
       type="button"
+      href={submitHref}
       onclick={onSubmit}
       disabled={submitting || isLoading || disabled}
       class="rounded-sm bg-primary font-bebas font-bold text-primary-foreground shadow-xs hover:bg-primary/90"

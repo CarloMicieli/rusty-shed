@@ -1362,6 +1362,7 @@
   "formations_owned_summary": "{owned} sur {total} avec votre modèle",
   "log_maintenance_select_loco_label": "Sélectionner une locomotive",
   "log_maintenance_select_loco_placeholder": "Rechercher un véhicule...",
+  "log_maintenance_no_vehicles_hint": "Un entretien concerne un véhicule. Ouvrez un modèle de votre collection, ou ajoutez-en un, et saisissez ses véhicules.",
   "log_maintenance_status_active_card": "Fiche active associée",
   "log_maintenance_status_new_card_required": "Nouvelle fiche requise",
   "log_maintenance_init_card_section": "Créer la fiche d'entretien",

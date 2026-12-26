@@ -18,6 +18,7 @@ vi.mock('$lib/shared/services/TauriAdapter', async (importOriginal) => ({
   })
 }));
 
+import { safeInvoke } from '$lib/shared/services/TauriAdapter';
 import LogMaintenanceDrawer from '$lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 import { makeSpareProduct, stockError } from '../spare-parts/fixtures';
 
@@ -51,6 +52,39 @@ describe('LogMaintenanceDrawer', () => {
     commands.getMaintenanceCards.mockResolvedValue([]);
     commands.getSpareProducts.mockResolvedValue([close]);
     commands.logMaintenance.mockResolvedValue('card-1');
+  });
+
+  describe('when no model has a vehicle', () => {
+    const openWithout = (initialLocoId: string | null) => {
+      vi.mocked(safeInvoke).mockResolvedValueOnce({ ok: true, data: { items: [] } });
+      render(LogMaintenanceDrawer, { props: { open: true, initialLocoId, onClose: vi.fn() } });
+    };
+
+    it('leads to the collection', async () => {
+      openWithout(null);
+      expect(await screen.findByText('Your collection has no vehicles yet')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Go to the collection' })).toHaveAttribute(
+        'href',
+        '/collection'
+      );
+      expect(document.querySelector('#loco-select')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Log Event' })).not.toBeInTheDocument();
+    });
+
+    it('still logs a service for the vehicle of a card', async () => {
+      openWithout('owned-1');
+      await waitFor(() => expect(document.querySelector('#loco-select')).toBeInTheDocument());
+      expect(screen.queryByText('Your collection has no vehicles yet')).not.toBeInTheDocument();
+      expect(logButton()).toBeEnabled();
+    });
+  });
+
+  it('does not say that there are no vehicles when they cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(safeInvoke).mockRejectedValueOnce(new Error('database is locked'));
+    render(LogMaintenanceDrawer, { props: { open: true, onClose: vi.fn() } });
+    await waitFor(() => expect(document.querySelector('#loco-select')).toBeInTheDocument());
+    expect(screen.queryByText('Your collection has no vehicles yet')).not.toBeInTheDocument();
   });
 
   it('logs the couplers used, for a vehicle without a card too', async () => {
