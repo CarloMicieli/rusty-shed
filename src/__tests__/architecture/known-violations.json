@@ -72,7 +72,6 @@
     "src/lib/features/wishlists/AddWishlistItemDrawer.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
     "src/lib/features/wishlists/components/TrackPriceDrawer.svelte -> src/lib/features/quick-add/QuickAddEntityForm.svelte",
     "src/routes/+layout.svelte -> src/lib/features/dashboard/DashboardState.svelte.ts",
-    "src/routes/+layout.svelte -> src/lib/features/depot/DepotState.svelte.ts",
     "src/routes/+layout.svelte -> src/lib/features/onboarding/WelcomeWizard.svelte",
     "src/routes/+layout.svelte -> src/lib/features/wishlists/AddWishlistItemDrawer.svelte",
     "src/routes/+layout.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts"
@@ -81,7 +80,6 @@
   "componentsWithoutServices": [
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/entityLibrary.ts",
     "src/lib/features/settings/components/library/LibrarySection.svelte -> src/lib/services/sellerAdapter.ts",
-    "src/lib/features/train-formations/components/AssignModelDrawer.svelte -> src/lib/features/depot/services/DepotService.ts",
     "src/lib/features/train-formations/components/PrototypeForm.svelte -> src/lib/features/train-formations/services/formations.service.ts"
   ],
   "noLegacyModules": [
@@ -90,7 +88,6 @@
     "src/lib/features/dashboard/DashboardState.svelte.ts -> safeInvoke",
     "src/lib/features/dcc-management/DccManagementState.svelte.ts -> safeInvoke",
     "src/lib/features/debug/DebugState.svelte.ts -> src/lib/services/errors.ts",
-    "src/lib/features/depot/services/DepotService.ts -> safeInvoke",
     "src/lib/features/onboarding/WelcomeWizard.svelte -> src/lib/services/errors.ts",
     "src/lib/features/onboarding/steps/ImportStep.svelte -> safeInvoke",
     "src/lib/features/onboarding/steps/ImportStep.svelte -> src/lib/services/errors.ts",

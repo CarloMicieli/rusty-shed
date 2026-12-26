@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
-const safeInvokeMock = vi.hoisted(() => vi.fn());
+const invoke = vi.hoisted(() => vi.fn());
 const goto = vi.hoisted(() => vi.fn());
 
-vi.mock('#lib/services/index.ts', () => ({
-  safeInvoke: safeInvokeMock,
-  getErrorMessage: (error: { message: string }) => error.message
-}));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
@@ -23,7 +20,7 @@ import DepotPage from '../../routes/depot/+page.svelte';
 import { makeVehicle } from '../lib/features/depot/fixtures';
 
 async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
-  safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks } });
+  invoke.mockResolvedValue({ rollingStocks });
   render(DepotPage);
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 }
@@ -31,20 +28,21 @@ async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
 describe('routes/depot/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('announces that the depot is loading', () => {
-    safeInvokeMock.mockReturnValue(new Promise(() => {}));
+    invoke.mockReturnValue(new Promise(() => {}));
     render(DepotPage);
     expect(screen.getByRole('status', { name: 'Loading the depot...' })).toBeInTheDocument();
   });
 
   it('shows a failed load and tries again', async () => {
-    safeInvokeMock.mockResolvedValue({ ok: false, error: { message: 'Database error' } });
+    invoke.mockRejectedValue(new Error('Database error'));
     render(DepotPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Database error');
 
-    safeInvokeMock.mockResolvedValue({ ok: true, data: { rollingStocks: [makeVehicle('1')] } });
+    invoke.mockResolvedValue({ rollingStocks: [makeVehicle('1')] });
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
