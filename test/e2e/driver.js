@@ -85,9 +85,8 @@ function waitForDriverReady(driverProcess, host, port, timeoutMs) {
  * Starts a tauri-driver. The applications it opens get its environment, with `env` on top. A second
  * driver also needs its own port for the native driver.
  */
-export async function startTauriDriver(port, env, nativePort) {
-  const args = ['--port', String(port)];
-  if (nativePort) args.push('--native-port', String(nativePort));
+export async function startTauriDriver(port, env, nativePort = 4445) {
+  const args = ['--port', String(port), '--native-port', String(nativePort)];
   if (nativeDriverPath && existsSync(nativeDriverPath)) {
     args.push('--native-driver', nativeDriverPath);
   }
@@ -97,6 +96,8 @@ export async function startTauriDriver(port, env, nativePort) {
     env: { ...process.env, ...env }
   });
   await waitForDriverReady(driver, '127.0.0.1', port, 60_000);
+  // tauri-driver accepts connections before the native driver that it passes the requests to
+  await waitForDriverReady(driver, '127.0.0.1', nativePort, 60_000);
   return driver;
 }
 
@@ -113,6 +114,8 @@ export async function openInstance(dataDir, port) {
         port,
         connectionRetryTimeout: 90_000,
         connectionRetryCount: 0,
+        // As in wdio.conf.js: the default of 5 seconds leaves no time to repeat a lost click
+        waitforTimeout: 60_000,
         capabilities: {
           browserName: 'wry',
           'wdio:enforceWebDriverClassic': true,

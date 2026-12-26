@@ -107,9 +107,12 @@ export async function press(element, session = browser) {
 
 /** Clicks an element, again if needed, until the click has had its effect */
 export async function pressUntil(selector, done, session = browser) {
+  let clicks = 0;
   await session.waitUntil(
     async () => {
       if (await done()) return true;
+      // Not silently, as it may be the application that ignores the click
+      if (clicks++ > 0) console.warn(`Clicking ${selector} again: it had no effect`);
       await press(session.$(selector), session);
       return session.waitUntil(done, { timeout: 5_000 }).catch(() => false);
     },
@@ -149,8 +152,7 @@ export async function goTo(path, landing = path) {
   );
   if (await $(link).isExisting()) return pressUntil(link, isThere);
   await pressUntil(sidebarMore, () => $(inMenu).isExisting());
-  await press($(inMenu));
-  await browser.waitUntil(isThere);
+  await pressUntil(inMenu, isThere);
 }
 
 /** Opens a searchable list and picks the option with a text */
