@@ -21,6 +21,7 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
+    DrawerLoadError,
     FormInput,
     FormSelect
   } from '#lib/components/drawer/index.ts';
@@ -68,6 +69,8 @@
   let isSubmitting = $state(false);
   let isLoadingRs = $state(false);
   let vehiclesLoaded = $state(false);
+  /** Without the cards, a vehicle that has one would look as if it had none */
+  let loadFailed = $state(false);
   let error = $state<string | null>(null);
   let rollingStocks = $state<OwnedRollingStockView[]>([]);
   let maintenanceCards = $state<MaintenanceCardView[]>([]);
@@ -157,8 +160,7 @@
   // Load reference data after render (async is fine here).
   $effect(() => {
     if (open) {
-      void loadRollingStocks();
-      void loadMaintenanceCards();
+      void loadVehicles();
       void loadSpareProducts();
     }
   });
@@ -168,26 +170,28 @@
     if ($form.selectedLocoId) error = null;
   });
 
-  async function loadRollingStocks() {
+  async function loadVehicles() {
     isLoadingRs = true;
+    loadFailed = false;
     vehiclesLoaded = false;
     try {
-      const result = await safeInvoke<CollectionView>('get_collection', { lang: getLocale() });
-      if (!result.ok) {
-        throw new Error(JSON.stringify(result.error));
+      const [collection, cards] = await Promise.all([
+        safeInvoke<CollectionView>('get_collection', { lang: getLocale() }),
+        // Every card, not just the due ones: a vehicle can be serviced ahead of its date
+        commands.getMaintenanceCards()
+      ]);
+      if (!collection.ok) {
+        throw new Error(JSON.stringify(collection.error));
       }
-      rollingStocks = serviceableVehicles(result.data.items, initialLocoId);
+      rollingStocks = serviceableVehicles(collection.data.items, initialLocoId);
+      maintenanceCards = cards;
       vehiclesLoaded = true;
     } catch (err) {
-      console.error('[LogMaintenanceDrawer] Failed to load rolling stocks:', err);
+      console.error('[LogMaintenanceDrawer] Failed to load the vehicles and their cards:', err);
+      loadFailed = true;
     } finally {
       isLoadingRs = false;
     }
-  }
-
-  async function loadMaintenanceCards() {
-    // Every card, not just the due ones: a vehicle can be serviced ahead of its date
-    maintenanceCards = await commands.getMaintenanceCards();
   }
 
   async function loadSpareProducts() {
@@ -275,6 +279,8 @@
       <p class="font-medium text-foreground">{m.maintenance_create_card_no_vehicles()}</p>
       <p class="text-muted-foreground">{m.log_maintenance_no_vehicles_hint()}</p>
     </div>
+  {:else if loadFailed}
+    <DrawerLoadError onRetry={() => void loadVehicles()} />
   {:else}
     <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
@@ -519,7 +525,7 @@
         onCancel={requestClose}
         onSubmit={() => void handleSubmit()}
         submitting={isSubmitting}
-        disabled={missingPieces > 0}
+        disabled={loadFailed || missingPieces > 0}
       />
     {/if}
   {/snippet}

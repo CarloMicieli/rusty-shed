@@ -81,6 +81,22 @@ describe('CollectionItemDetails', () => {
     expect(screen.getByRole('button', { name: 'collection_item_sell_action' })).toBeInTheDocument();
   });
 
+  it('tells that the sellers could not be loaded, and loads them again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockCommands.getSellers.mockRejectedValueOnce(new Error('locked'));
+    render(CollectionItemDetails, {
+      props: { item: ownedItem as unknown as CollectionItemView, seller: null }
+    });
+
+    expect(await screen.findByText('wishlist_price_error_load_sellers')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'maintenance_error_retry' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('wishlist_price_error_load_sellers')).not.toBeInTheDocument()
+    );
+    expect(mockCommands.getSellers).toHaveBeenCalledTimes(2);
+  });
+
   it('renders preorder status, deposit, remaining balance, and receive action', async () => {
     const onItemUpdated = vi.fn().mockResolvedValue(undefined);
     render(CollectionItemDetails, {

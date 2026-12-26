@@ -83,7 +83,7 @@ describe('LogMaintenanceDrawer', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(safeInvoke).mockRejectedValueOnce(new Error('database is locked'));
     render(LogMaintenanceDrawer, { props: { open: true, onClose: vi.fn() } });
-    await waitFor(() => expect(document.querySelector('#loco-select')).toBeInTheDocument());
+    expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
     expect(screen.queryByText('Your collection has no vehicles yet')).not.toBeInTheDocument();
   });
 
