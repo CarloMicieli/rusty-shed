@@ -1,4 +1,2 @@
-// Budget Feature Public Exports
-
-export { BudgetYearState } from './BudgetYearState.svelte';
-export type { BudgetMonth, BudgetTotal, BudgetYear } from './utils/budget-year';
+// What the charts of the dashboard use
+export { monthNames, share } from './utils/budget-year';

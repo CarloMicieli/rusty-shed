@@ -11,14 +11,20 @@
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
   import { monthNames } from '../utils/budget-year';
 
   interface Props {
     year: number;
     initialMonth: number;
     currency: string;
-    /** Resolves to whether it was saved; the drawer stays open when it wasn't */
-    onSave: (extra: { month: number; amount: number; reason: string | null }) => Promise<boolean>;
+    /** The drawer stays open and shows the failure when it was not saved */
+    onSave: (extra: {
+      month: number;
+      amount: number;
+      reason: string | null;
+    }) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -28,6 +34,7 @@
   const MAX_REASON_LENGTH = 500;
 
   let isSubmitting = $state(false);
+  let error = $state<string | null>(null);
 
   const form = createDrawerForm<
     { month: string; amount: number | null; reason: string },
@@ -56,16 +63,30 @@
     const { month, amount, reason } = form.values;
     if (!form.isValid || amount === null) return;
     isSubmitting = true;
-    try {
-      const saved = await onSave({ month: Number(month), amount, reason: reason.trim() || null });
-      if (saved) onClose();
-    } finally {
-      isSubmitting = false;
+    error = null;
+    const result = await onSave({
+      month: Number(month),
+      amount,
+      reason: reason.trim() || null
+    });
+    isSubmitting = false;
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
     }
+    toaster.success({ title: m.budget_extra_saved_toast() });
+    onClose();
   }
 </script>
 
-<DrawerShell open {onClose} size="md" hasChanges={form.isDirty} labelledby="extra-drawer-title">
+<DrawerShell
+  open
+  {onClose}
+  {error}
+  size="md"
+  hasChanges={form.isDirty}
+  labelledby="extra-drawer-title"
+>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="extra-drawer-title"

@@ -252,15 +252,43 @@ describe('routes/finance/+page.svelte', () => {
     );
   });
 
-  it('keeps the drawer open when the extra could not be saved', async () => {
+  it('shows in the drawer why the extra could not be saved', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     commands.addExtraBudget.mockRejectedValue({ DatabaseError: { message: 'locked' } });
     await renderPage();
     await click('Add Extra Budget');
     await enterAmount('20');
     await click('Save');
-    await waitFor(() => expect(toaster.error).toHaveBeenCalled());
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const drawer = within(screen.getByRole('dialog'));
+    expect(await drawer.findByText('locked')).toBeInTheDocument();
+    expect(toaster.error).not.toHaveBeenCalled();
+
+    commands.addExtraBudget.mockResolvedValue(null);
+    await click('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(toaster.success).toHaveBeenCalledOnce();
+  });
+
+  it('shows in the drawer why the budget could not be saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    commands.setBudgetConfig.mockRejectedValue({ DatabaseError: { message: 'locked' } });
+    await renderPage();
+    await click('Edit budget');
+    await click('Save');
+    const drawer = within(screen.getByRole('dialog'));
+    expect(await drawer.findByText('locked')).toBeInTheDocument();
+    expect(toaster.success).not.toHaveBeenCalled();
+  });
+
+  it('tells when an extra could not be removed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    commands.removeExtraBudget.mockRejectedValue({ DatabaseError: { message: 'locked' } });
+    await renderPage();
+    await click(/^Remove extra budget: February/);
+    await click('Delete');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    expect(toaster.success).not.toHaveBeenCalled();
+    expect(screen.getByText('Birthday gift')).toBeInTheDocument();
   });
 
   it('removes an extra after a confirmation', async () => {
