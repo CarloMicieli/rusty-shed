@@ -19,6 +19,7 @@
     prototypeName
   } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   type Tab = 'prototypes' | 'liveries';
@@ -32,7 +33,11 @@
   let companyId = $state('');
   let category = $state<RollingStockCategory | null>(null);
   let editing = $state.raw<Editing | null>(null);
-  let deletion = $state.raw<{ title: string; name: string; run: () => Promise<void> } | null>(null);
+  let deletion = $state.raw<{
+    title: string;
+    name: string;
+    run: () => Promise<SafeResult<null>>;
+  } | null>(null);
 
   const all = $derived([
     ...(prototypeLibrary.prototypes ?? []),
@@ -77,12 +82,10 @@
     const confirmed = deletion;
     deletion = null;
     if (!confirmed) return;
-    try {
-      await confirmed.run();
-    } catch (err) {
-      console.error('[Prototypes] Failed to delete:', err);
-      toaster.error({ title: m.prototypes_error_delete() });
-    }
+    const result = await confirmed.run();
+    if (result.ok) return;
+    console.error('[Prototypes] Failed to delete:', result.error);
+    toaster.error({ title: m.prototypes_error_delete() });
   }
 
   onMount(() => {

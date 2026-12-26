@@ -23,6 +23,7 @@
   import RailwayModelPreviewCard from '#lib/components/RailwayModelPreviewCard.svelte';
   import VirtualGrid from '#lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
+  import { showDeleteResult } from './utils/delete-message';
   import FilterSheet from './components/FilterSheet.svelte';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import FilterMenu from './components/FilterMenu.svelte';
@@ -95,6 +96,10 @@
   }
 
   const ui = useCollectionUI();
+
+  async function deleteItem(id: string) {
+    showDeleteResult(await collectionService.deleteItem(id));
+  }
 
   const visibleItems = $derived(collectionService.visibleItems);
   const filteredItems = $derived(collectionService.filteredItems);
@@ -380,9 +385,7 @@
           >
             <RailwayModelPreviewCard
               model={collectionItemToCardData(item)}
-              onDelete={item.removedDate == null
-                ? () => void collectionService.deleteItem(item.id)
-                : undefined}
+              onDelete={item.removedDate == null ? () => void deleteItem(item.id) : undefined}
             />
           </div>
         {/snippet}
@@ -403,7 +406,7 @@
               item={selectedItem}
               onOpen={openItem}
               onLogMaintenance={drawers.logMaintenance}
-              onDelete={({ id }) => void collectionService.deleteItem(id)}
+              onDelete={({ id }) => void deleteItem(id)}
             />
           </div>
         {/if}

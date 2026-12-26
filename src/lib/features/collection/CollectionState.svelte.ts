@@ -1,21 +1,22 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { setContext, getContext } from 'svelte';
-import { toaster } from '#lib/toaster.ts';
-import * as m from '#lib/paraglide/messages.js';
 import scales from '#lib/data/constants/scales.json';
 import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '#lib/config/tags.ts';
 import { SvelteSet } from 'svelte/reactivity';
 import type {
-  CollectionItemView,
-  CollectionView,
   AddRailwayModelResult,
   AddRailwayModelToCollectionArgs,
-  ReceivePreorderArgs
+  CollectionItemId,
+  CollectionItemUpdateArgs,
+  CollectionItemView,
+  CollectionView,
+  ReceivePreorderArgs,
+  SellCollectionItemArgs
 } from '#lib/bindings.ts';
-import { existingModelMessage } from '#lib/features/catalogue/index.ts';
-import { safeInvoke, getErrorMessage } from '#lib/services/index.ts';
+import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { isDeletedItem, isOwnedItem, isSoldItem } from '#lib/utils/collection-item.ts';
+import * as service from './services/CollectionService';
 
 export type StatusFilter = 'active' | 'preordered' | 'sold';
 
@@ -50,27 +51,20 @@ const defaultStatuses = () => new SvelteSet<StatusFilter>(['active']);
 const isDefaultStatuses = (statuses: Set<StatusFilter>) =>
   statuses.size === 1 && statuses.has('active');
 
-function randomId() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  return Math.random().toString(36).slice(2);
-}
-
-function toastError(id: string, message?: string) {
-  // Note: Sonner API uses the first parameter as message, not an object
-  // The id parameter is kept for backward compatibility but not used
-  toaster.error(message || m.collection_toast_error(), { duration: 5000 });
-}
-
 /**
- * CollectionState manages the collection feature state and operations.
+ * The collection with its filters.
  *
- * Currently only supports fetching the collection.
- * CRUD operations will be added when backend commands are implemented.
+ * A change loads it again once it is saved, and returns its result for the component to show.
  */
 export class CollectionState {
   #collection = $state<CollectionView | null>(null);
   /** The language of the liveries and series in the collection; null when it is out of date */
   #language: string | null = null;
+  /** The language being loaded; null when nothing is, or when it will be out of date */
+  #loadingLanguage: string | null = null;
+  #latestLoad: Promise<void> = Promise.resolve();
+  #request = 0;
+  #error = $state.raw<NormalizedError | null>(null);
   #filters = $state<FilterState>({
     query: '',
     scale: null,
@@ -260,11 +254,18 @@ export class CollectionState {
     return this.#filters;
   }
 
+  /** Why the collection could not be read the last time */
+  get error(): NormalizedError | null {
+    return this.#error;
+  }
+
   get isLoading() {
     return this.#isLoading;
   }
 
-  fetchCollection = async (_query?: string) => {
+  /** Reads the collection, unless it is already here or on its way */
+  fetchCollection = async (): Promise<void> => {
+    if (this.#loadingLanguage === getLocale()) return this.#latestLoad;
     // Cache hit — avoid redundant IPC on back-navigation
     if (this.#collection !== null && this.#language === getLocale()) return;
     await this.forceRefresh();
@@ -273,27 +274,33 @@ export class CollectionState {
   /** Makes the next fetch load the collection again */
   invalidate = () => {
     this.#language = null;
+    this.#loadingLanguage = null;
   };
 
-  forceRefresh = async () => {
+  forceRefresh = (): Promise<void> => {
+    this.#latestLoad = this.#load(++this.#request);
+    return this.#latestLoad;
+  };
+
+  async #load(request: number): Promise<void> {
     this.#isLoading = true;
-    const lang = getLocale();
+    this.#error = null;
+    this.#loadingLanguage = getLocale();
+    const result = await service.getCollection();
+    // Whoever waits for this load reads the collection next: it has to be the newest one
+    if (request !== this.#request) return this.#latestLoad;
 
-    try {
-      const result = await safeInvoke<CollectionView>('get_collection', { lang });
-
-      if (!result.ok) {
-        console.error('Failed to fetch collection:', result.error);
-        toastError(randomId(), getErrorMessage(result.error));
-        return;
-      }
-
-      this.#collection = result.data;
-      this.#language = lang;
-    } finally {
-      this.#isLoading = false;
+    this.#isLoading = false;
+    const language = this.#loadingLanguage;
+    this.#loadingLanguage = null;
+    if (!result.ok) {
+      console.error('Failed to fetch collection:', result.error);
+      this.#error = result.error;
+      return;
     }
-  };
+    this.#collection = result.data;
+    this.#language = language;
+  }
 
   setQuery = (query: string) => {
     this.#filters.query = query;
@@ -366,111 +373,43 @@ export class CollectionState {
     this.#filters.statuses = next;
   };
 
-  /**
-   * Add a railway model to the collection.
-   * @param args - The railway model data and purchase information
-   * @returns true if successful, false otherwise
-   */
-  addRailwayModel = async (args: AddRailwayModelToCollectionArgs): Promise<boolean> => {
-    const result = await safeInvoke<AddRailwayModelResult>('add_railway_model_to_collection', {
-      args
-    });
+  addRailwayModel = (
+    args: AddRailwayModelToCollectionArgs
+  ): Promise<SafeResult<AddRailwayModelResult>> => this.#thenLoad(service.addRailwayModel(args));
 
-    if (result.ok) {
-      if (result.data.modelAlreadyExisted) {
-        toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
-          duration: 8000
-        });
-      } else {
-        toaster.success(m.add_model_success(), { duration: 3000 });
-      }
-      await this.forceRefresh();
-      return true;
+  /** Marks a preordered model as received */
+  receivePreorder = (args: ReceivePreorderArgs): Promise<SafeResult<null>> =>
+    this.#thenLoad(service.receivePreorder(args));
+
+  updateItem = (id: string, update: CollectionItemUpdateArgs): Promise<SafeResult<null>> =>
+    this.#thenLoad(service.updateItem({ collectionItemId: id, update }));
+
+  sellItem = (args: SellCollectionItemArgs): Promise<SafeResult<null>> =>
+    this.#thenLoad(service.sellItem(args));
+
+  /** Deletes a model, as of today */
+  deleteItem = async (id: string): Promise<SafeResult<CollectionItemId>> => {
+    const item = this.getItemById(id);
+    if (!item) {
+      return {
+        ok: false,
+        error: { kind: 'not_found', message: `No collection item ${id}`, retryable: false }
+      };
     }
-
-    toastError(randomId(), getErrorMessage(result.error));
-    return false;
+    return this.#thenLoad(
+      service.removeItem({
+        collectionItemId: id,
+        category: item.railwayModel.category,
+        removedDate: todayIsoDate()
+      })
+    );
   };
 
-  /**
-   * Mark a preorder item as received.
-   * @returns true if successful, false otherwise
-   */
-  receivePreorder = async (args: ReceivePreorderArgs): Promise<boolean> => {
-    const result = await safeInvoke('receive_preorder', { args });
-
-    if (result.ok) {
-      toaster.success(m.collection_item_receive_action(), { duration: 3000 });
-      await this.forceRefresh();
-      return true;
-    }
-
-    toastError(randomId(), getErrorMessage(result.error));
-    return false;
-  };
-
-  // CRUD operations commented out - will be implemented when backend commands are available
-  /*
-  createItem = async (input: CreateCollectionItemInput) => {
-    // TODO: Implement when add_collection_item command is available
-  };
-
-  updateItem = async (input: UpdateCollectionItemInput) => {
-    // TODO: Implement when update_collection_item command is available
-  };
-
-  deleteItem = async (id: string) => {
-    // TODO: Implement when delete_collection_item command is available
-  };
-  */
-  // Placeholder CRUD methods (no-op) so UI can call them safely until backend is implemented
-  createItem = async (input: unknown) => {
-    console.warn('createItem not implemented yet', input);
-    return null;
-  };
-
-  updateItem = async (input: unknown) => {
-    console.warn('updateItem not implemented yet', input);
-    return null;
-  };
-
-  /** Returns whether the model was deleted */
-  deleteItem = async (id: string): Promise<boolean> => {
-    try {
-      // Find the item to get its category
-      const item = this.#collection?.items.find((i) => i.id === id);
-      if (!item) {
-        toaster.error(m.collection_delete_not_found());
-        return false;
-      }
-
-      // Use today's date as removed date
-      const removedDate = todayIsoDate();
-
-      const result = await safeInvoke('remove_collection_item', {
-        args: {
-          collectionItemId: id,
-          category: item.railwayModel.category,
-          removedDate
-        }
-      });
-
-      if (!result.ok) {
-        const message = getErrorMessage(result.error);
-        toaster.error(m.collection_delete_error_reason({ message }));
-        return false;
-      }
-
-      // Refresh collection after successful deletion
-      await this.forceRefresh();
-      toaster.success(m.collection_delete_success());
-      return true;
-    } catch (error) {
-      console.error('Error removing collection item:', error);
-      toaster.error(m.collection_delete_error());
-      return false;
-    }
-  };
+  async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
+    const result = await change;
+    if (result.ok) await this.forceRefresh();
+    return result;
+  }
 }
 
 /** Singleton instance — import this directly instead of using setContext/getContext. */

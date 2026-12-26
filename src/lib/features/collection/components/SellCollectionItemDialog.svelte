@@ -4,7 +4,8 @@
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import { commands, type SellerView } from '#lib/bindings.ts';
+  import type { SellerView } from '#lib/bindings.ts';
+  import { collectionState } from '../CollectionState.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
@@ -97,25 +98,18 @@
 
     isSubmitting = true;
 
-    try {
-      await commands.sellCollectionItem({
-        itemId,
-        saleDate,
-        amount: amountCents,
-        currency,
-        buyerId: buyerId || null
-      });
+    const result = await collectionState.sellItem({
+      itemId,
+      saleDate,
+      amount: amountCents,
+      currency,
+      buyerId: buyerId || null
+    });
+    if (result.ok) await onSold?.();
+    isSubmitting = false;
 
-      if (onSold) {
-        await onSold();
-      }
-
-      onClose();
-    } catch {
-      errorMessage = m.collection_item_sell_error_generic();
-    } finally {
-      isSubmitting = false;
-    }
+    if (result.ok) onClose();
+    else errorMessage = m.collection_item_sell_error_generic();
   }
 </script>
 

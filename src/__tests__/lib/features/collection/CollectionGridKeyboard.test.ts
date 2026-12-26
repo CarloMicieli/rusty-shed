@@ -42,7 +42,7 @@ const collectionState = vi.hoisted(() => ({
   statusCounts: { active: 1, preordered: 0, sold: 0 },
   categoryCounts: {},
   fetchCollection: vi.fn().mockResolvedValue(undefined),
-  deleteItem: vi.fn().mockResolvedValue(undefined)
+  deleteItem: vi.fn().mockResolvedValue({ ok: true, data: '1' })
 }));
 
 vi.mock('#lib/state/global-drawers.svelte.ts', () => ({

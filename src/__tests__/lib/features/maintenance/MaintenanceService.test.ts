@@ -1,179 +1,77 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock TauriAdapter before importing the service
-vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
-  safeInvoke: vi.fn()
-}));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
-import { MaintenanceService } from '#lib/features/maintenance/services/MaintenanceService.ts';
-import type { MaintenanceCardView, MaintenanceCardId, AddMaintenanceArgs } from '#lib/bindings.ts';
+import type { AddMaintenanceArgs, LogMaintenanceArgs } from '#lib/bindings.ts';
+import * as service from '#lib/features/maintenance/services/MaintenanceService.ts';
 
-const mockSafeInvoke = vi.mocked(safeInvoke);
+const event: AddMaintenanceArgs = {
+  maintenanceCardId: 'mc-99',
+  datePerformed: '2026-02-15',
+  maintenanceType: null,
+  notes: null,
+  nextMaintenanceDate: null
+};
+const log: LogMaintenanceArgs = {
+  ownedRollingStockId: 'rs-42',
+  datePerformed: '2026-02-15',
+  maintenanceType: 'WHEEL_CLEANING',
+  notes: 'Lubricated axles',
+  nextMaintenanceDate: null,
+  sparePart: null
+};
 
-// ─── helpers ──────────────────────────────────────────────────────────────
-
-function makeCard(id: string, overrides: Partial<MaintenanceCardView> = {}): MaintenanceCardView {
-  return {
-    id: id as MaintenanceCardId,
-    ownedRollingStockId: `rs-${id}`,
-    lastMaintenanceDate: null,
-    nextMaintenanceDate: null,
-    events: [],
-    displayInfo: null,
-    ...overrides
-  } as unknown as MaintenanceCardView;
-}
-
-function makeEventArgs(overrides: Partial<AddMaintenanceArgs> = {}): AddMaintenanceArgs {
-  return {
-    maintenanceCardId: 'mc-1',
-    datePerformed: '2026-03-01',
-    maintenanceType: null,
-    notes: null,
-    nextMaintenanceDate: null,
-    ...overrides
-  };
-}
-
-// ─── tests ────────────────────────────────────────────────────────────────
+type Call = [string, () => Promise<unknown>, string, unknown];
+const calls: Call[] = [
+  ['getCards', () => service.getCards(), 'get_maintenance_cards', undefined],
+  ['getCard', () => service.getCard('mc-1'), 'get_maintenance_card', { cardId: 'mc-1' }],
+  [
+    'createCard',
+    () => service.createCard('rs-42'),
+    'add_maintenance_card',
+    { ownedRollingStockId: 'rs-42' }
+  ],
+  ['addEvent', () => service.addEvent(event), 'add_maintenance_event', { input: event }],
+  ['deleteEvent', () => service.deleteEvent('e1'), 'delete_maintenance_event', { eventId: 'e1' }],
+  ['logMaintenance', () => service.logMaintenance(log), 'log_maintenance', { input: log }],
+  ['getSpareProducts', () => service.getSpareProducts(), 'get_spare_products', undefined]
+];
 
 describe('MaintenanceService', () => {
-  let service: MaintenanceService;
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    service = new MaintenanceService();
+    invoke.mockReset();
   });
 
-  describe('getCards', () => {
-    it('returns array of MaintenanceCardView on success', async () => {
-      const cards = [makeCard('mc-1'), makeCard('mc-2')];
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cards });
+  it.each(calls)('%s calls its command and returns the answer', async (_, run, command, args) => {
+    invoke.mockResolvedValue('answer');
+    expect(await run()).toEqual({ ok: true, data: 'answer' });
+    expect(invoke.mock.calls.map((call) => call.slice(0, 2))).toEqual([[command, args]]);
+  });
 
-      const result = await service.getCards();
-
-      expect(result).toEqual(cards);
-      expect(result).toHaveLength(2);
-    });
-
-    it('calls safeInvoke with the correct command', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
-
-      await service.getCards();
-
-      expect(mockSafeInvoke).toHaveBeenCalledWith('get_maintenance_cards');
-    });
-
-    it('returns an empty array when dashboard has no cards', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: [] });
-
-      const result = await service.getCards();
-
-      expect(result).toEqual([]);
-    });
-
-    it('throws when safeInvoke returns ok:false', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'database', message: 'DB connection failed', retryable: true }
-      });
-
-      await expect(service.getCards()).rejects.toThrow('DB connection failed');
-    });
-
-    it('throws with the error message from a not_found response', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'not_found', message: 'Dashboard not found', retryable: false }
-      });
-
-      await expect(service.getCards()).rejects.toThrow('Dashboard not found');
+  it.each(calls)('%s returns a failure instead of throwing it', async (_, run) => {
+    invoke.mockRejectedValue({ DatabaseError: { message: 'locked', error_id: 'e1' } });
+    expect(await run()).toMatchObject({
+      ok: false,
+      error: { kind: 'database', message: 'locked' }
     });
   });
 
-  describe('createCard', () => {
-    it('returns the new MaintenanceCardId on success', async () => {
-      const cardId = 'mc-new-123' as MaintenanceCardId;
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cardId });
-
-      const result = await service.createCard('rs-42');
-
-      expect(result).toBe(cardId);
-    });
-
-    it('calls safeInvoke with correct command and ownedRollingStockId', async () => {
-      const cardId = 'mc-new-123' as MaintenanceCardId;
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: cardId });
-
-      await service.createCard('rs-42');
-
-      expect(mockSafeInvoke).toHaveBeenCalledWith('add_maintenance_card', {
-        ownedRollingStockId: 'rs-42'
-      });
-    });
-
-    it('throws when safeInvoke returns ok:false', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'validation', message: 'Invalid rolling stock ID', retryable: false }
-      });
-
-      await expect(service.createCard('bad-id')).rejects.toThrow('Invalid rolling stock ID');
-    });
-
-    it('throws BusinessRule errors by message', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'unknown', message: 'Card already exists', retryable: false }
-      });
-
-      await expect(service.createCard('rs-42')).rejects.toThrow('Card already exists');
+  it('reads the models with every card for the form of a service', async () => {
+    invoke.mockImplementation(async (command: string) =>
+      command === 'get_collection' ? { items: ['item'] } : ['card']
+    );
+    expect(await service.getServiceFormData()).toEqual({
+      ok: true,
+      data: { items: ['item'], cards: ['card'] }
     });
   });
 
-  describe('addEvent', () => {
-    it('resolves without returning a value on success', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: null });
-
-      const args = makeEventArgs();
-      const result = await service.addEvent(args);
-
-      expect(result).toBeUndefined();
+  it('needs both the models and the cards', async () => {
+    invoke.mockImplementation(async (command: string) => {
+      if (command === 'get_collection') return { items: [] };
+      throw new Error('locked');
     });
-
-    it('calls safeInvoke with correct command and input args', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: null });
-
-      const args = makeEventArgs({
-        maintenanceCardId: 'mc-99',
-        datePerformed: '2026-02-15',
-        maintenanceType: 'CLEANING',
-        notes: 'Lubricated axles'
-      });
-      await service.addEvent(args);
-
-      expect(mockSafeInvoke).toHaveBeenCalledWith('add_maintenance_event', { input: args });
-    });
-
-    it('passes null maintenanceType and notes correctly', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: null });
-
-      const args = makeEventArgs({ maintenanceType: null, notes: null });
-      await service.addEvent(args);
-
-      const callArgs = mockSafeInvoke.mock.calls[0][1] as { input: AddMaintenanceArgs };
-      expect(callArgs.input.maintenanceType).toBeNull();
-      expect(callArgs.input.notes).toBeNull();
-    });
-
-    it('throws when safeInvoke returns ok:false', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'not_found', message: 'Card not found', retryable: false }
-      });
-
-      await expect(service.addEvent(makeEventArgs())).rejects.toThrow('Card not found');
-    });
+    expect(await service.getServiceFormData()).toMatchObject({ ok: false });
   });
 });

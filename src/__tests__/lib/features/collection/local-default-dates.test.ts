@@ -5,6 +5,8 @@ const { commands, invoke } = vi.hoisted(() => ({
   invoke: vi.fn(),
   commands: {
     getSellers: vi.fn().mockResolvedValue([]),
+    getCollection: vi.fn().mockResolvedValue({ items: [] }),
+    removeCollectionItem: vi.fn().mockResolvedValue('i'),
     getSettings: vi.fn().mockResolvedValue({ currency: 'EUR' }),
     purchaseWishlistItem: vi.fn().mockResolvedValue(null),
     sellCollectionItem: vi.fn().mockResolvedValue(null),
@@ -54,17 +56,13 @@ it('proposes the local date for a purchase', async () => {
 });
 it('removes an item on the local date', async () => {
   freeze();
-  invoke.mockImplementation(async (c: string) =>
-    c === 'get_collection'
-      ? { items: [{ id: 'i', railwayModel: { category: 'LOCOMOTIVES' }, rollingStocks: [] }] }
-      : 'i'
-  );
+  commands.getCollection.mockResolvedValue({
+    items: [{ id: 'i', railwayModel: { category: 'LOCOMOTIVES' }, rollingStocks: [] }]
+  });
   const s = createCollectionState();
   await s.forceRefresh();
   await s.deleteItem('i');
-  expect(invoke.mock.calls.find(([c]) => c === 'remove_collection_item')![1].args.removedDate).toBe(
-    '2026-06-16'
-  );
+  expect(commands.removeCollectionItem.mock.calls[0][0].removedDate).toBe('2026-06-16');
 });
 it('sells an item on the local date', async () => {
   freeze();
@@ -80,7 +78,9 @@ it('sells an item on the local date', async () => {
 });
 it('receives a preorder on the local date', async () => {
   freeze();
-  const receive = vi.spyOn(collectionState, 'receivePreorder').mockResolvedValue(true);
+  const receive = vi
+    .spyOn(collectionState, 'receivePreorder')
+    .mockResolvedValue({ ok: true, data: null });
   const item = {
     id: 'i',
     removedDate: null,

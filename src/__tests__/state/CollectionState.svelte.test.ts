@@ -6,37 +6,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn()
 }));
 
-vi.mock('#lib/toaster.ts', () => ({
-  toaster: {
-    loading: vi.fn(),
-    success: vi.fn(),
-    info: vi.fn(),
-    error: vi.fn()
-  }
-}));
-
-vi.mock('#lib/paraglide/messages.js', () => ({
-  collection_toast_loading: () => 'Loading...',
-  collection_toast_success: () => 'Success',
-  collection_toast_error: () => 'Error occurred',
-  collection_toast_retry: () => 'Retry',
-  add_model_success: () => 'Model added',
-  railway_model_field_delivery_date: () => 'Delivery Date',
-  add_model_missing_details_filled: ({ code, details }: { code: string; details: string }) =>
-    `${code} completed: ${details}`,
-  collection_item_receive_action: () => 'Item received',
-  collection_delete_not_found: () => '[not found]',
-  collection_delete_success: () => '[deleted]',
-  collection_delete_error: () => '[not deleted]',
-  collection_delete_error_reason: ({ message }: { message: string }) => `[not deleted] ${message}`
-}));
-
 import { invoke } from '@tauri-apps/api/core';
 import { createCollectionState } from '#lib/features/collection/CollectionState.svelte.ts';
 import type { CollectionView, Scale } from '#lib/bindings.ts';
-import { toaster } from '#lib/toaster.ts';
 const mockInvoke = vi.mocked(invoke);
-const mockToaster = vi.mocked(toaster);
 type CollectionItem = CollectionView['items'][number];
 type OwnedRollingStock = CollectionItem['rollingStocks'][number];
 
@@ -117,9 +90,19 @@ function makeRollingStock(overrides: Partial<OwnedRollingStock> = {}): OwnedRoll
 
 // ─── tests ─────────────────────────────────────────────────────────────────
 
+const commandNames = () => mockInvoke.mock.calls.map(([command]) => command);
+
+/** An answer that arrives when the test says so */
+function later() {
+  let answer = (_value: unknown) => {};
+  mockInvoke.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  return (value: unknown) => answer(value);
+}
+
 describe('CollectionState', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('starts with empty state', () => {
@@ -174,6 +157,76 @@ describe('CollectionState', () => {
     await expect(state.fetchCollection()).resolves.toBeUndefined();
     expect(state.collection).toBeNull();
     expect(state.isLoading).toBe(false);
+  });
+
+  it('tells why the last load failed, until the next one', async () => {
+    mockInvoke.mockRejectedValueOnce(new Error('locked'));
+    const state = createCollectionState();
+    await state.fetchCollection();
+    expect(state.error?.message).toBe('locked');
+
+    mockInvoke.mockResolvedValueOnce(makeCollection());
+    await state.fetchCollection();
+    expect(state.error).toBeNull();
+  });
+
+  describe('loads that overlap', () => {
+    it('keeps the newest answer, and ends every load with it', async () => {
+      const answerFirst = later();
+      const answerSecond = later();
+      const state = createCollectionState();
+      let isFirstDone = false;
+      const first = state.forceRefresh().then(() => (isFirstDone = true));
+      void state.forceRefresh();
+
+      answerFirst(makeCollection([makeItem('old')]));
+      await new Promise((resolve) => setTimeout(resolve));
+      // Whoever waited would find no items yet
+      expect(isFirstDone).toBe(false);
+      expect(state.isLoading).toBe(true);
+
+      answerSecond(makeCollection([makeItem('new')]));
+      await first;
+      expect(state.rawItems.map(({ id }) => id)).toEqual(['new']);
+      expect(state.isLoading).toBe(false);
+    });
+
+    it('ignores an older answer that arrives last', async () => {
+      const answerFirst = later();
+      mockInvoke.mockResolvedValueOnce(makeCollection([makeItem('new')]));
+      const state = createCollectionState();
+      const first = state.forceRefresh();
+      await state.forceRefresh();
+
+      answerFirst(makeCollection([makeItem('old')]));
+      await first;
+      expect(state.rawItems.map(({ id }) => id)).toEqual(['new']);
+    });
+
+    it('waits for the load that is running instead of starting another', async () => {
+      const answer = later();
+      const state = createCollectionState();
+      void state.forceRefresh();
+      const fetched = state.fetchCollection();
+
+      answer(makeCollection([makeItem('1')]));
+      await fetched;
+      expect(state.rawItems).toHaveLength(1);
+      expect(mockInvoke).toHaveBeenCalledOnce();
+    });
+
+    it('loads again when it was out of date before the answer arrived', async () => {
+      const answer = later();
+      const state = createCollectionState();
+      const first = state.forceRefresh();
+      state.invalidate();
+      answer(makeCollection([makeItem('old')]));
+      await first;
+
+      mockInvoke.mockResolvedValueOnce(makeCollection([makeItem('new')]));
+      await state.fetchCollection();
+      expect(state.rawItems.map(({ id }) => id)).toEqual(['new']);
+    });
   });
 
   describe('$derived filteredItems', () => {
@@ -474,7 +527,7 @@ describe('CollectionState', () => {
   });
 
   describe('addRailwayModel', () => {
-    it('returns true and refreshes collection on success', async () => {
+    it('returns the answer and refreshes collection on success', async () => {
       const collection = makeCollection([]);
       mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: false, filledDetails: [] }); // add_railway_model_to_collection
       mockInvoke.mockResolvedValueOnce(collection); // get_collection
@@ -508,57 +561,14 @@ describe('CollectionState', () => {
         expectedDate: null
       });
 
-      expect(result).toBe(true);
-      expect(mockToaster.success).toHaveBeenCalledWith('Model added', { duration: 3000 });
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
+      expect(result).toEqual({
+        ok: true,
+        data: { modelAlreadyExisted: false, filledDetails: [] }
+      });
+      expect(commandNames()).toEqual(['add_railway_model_to_collection', 'get_collection']);
     });
 
-    it('tells the user what was filled in when the model was already in the catalogue', async () => {
-      const collection = makeCollection([]);
-      mockInvoke.mockResolvedValueOnce({
-        modelAlreadyExisted: true,
-        filledDetails: ['deliveryDate']
-      }); // add_railway_model_to_collection
-      mockInvoke.mockResolvedValueOnce(collection); // get_collection
-
-      const state = createCollectionState();
-      const result = await state.addRailwayModel({
-        railwayModel: {
-          manufacturerId: 'mfr-1',
-          productCode: 'PC-001',
-          description: { en: 'Test model' },
-          category: 'LOCOMOTIVE',
-          scale: 'H0',
-          epoch: 'IV',
-          powerMethod: 'DC',
-          rollingStocks: []
-        },
-        priceAmount: Number(0),
-        priceCurrency: 'EUR',
-        sellerId: null,
-        addedDate: '2026-01-01',
-        purchaseDate: '2026-01-01',
-        purchaseCondition: null,
-        modelCondition: null,
-        boxCondition: null,
-        notes: null,
-        purchaseType: 'STANDARD',
-        depositAmount: null,
-        depositCurrency: null,
-        preorderTotalAmount: null,
-        preorderTotalCurrency: null,
-        expectedDate: null
-      });
-
-      expect(result).toBe(true);
-      expect(mockToaster.info).toHaveBeenCalledWith('PC-001 completed: Delivery Date', {
-        duration: 8000
-      });
-      expect(mockToaster.success).not.toHaveBeenCalled();
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
-    });
-
-    it('returns false when Tauri command fails', async () => {
+    it('returns the failure of the command, without loading again', async () => {
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'Insert failed' });
 
       const state = createCollectionState();
@@ -590,7 +600,8 @@ describe('CollectionState', () => {
         expectedDate: null
       });
 
-      expect(result).toBe(false);
+      expect(result).toMatchObject({ ok: false, error: { message: 'Insert failed' } });
+      expect(commandNames()).toEqual(['add_railway_model_to_collection']);
     });
   });
 
@@ -710,7 +721,7 @@ describe('CollectionState', () => {
   });
 
   describe('receivePreorder', () => {
-    it('returns true and refreshes collection on success', async () => {
+    it('returns the answer and refreshes collection on success', async () => {
       const collection = makeCollection([]);
       mockInvoke.mockResolvedValueOnce(null); // receive_preorder
       mockInvoke.mockResolvedValueOnce(collection); // get_collection (forceRefresh)
@@ -721,12 +732,11 @@ describe('CollectionState', () => {
         receivedDate: '2026-01-01'
       });
 
-      expect(result).toBe(true);
-      expect(mockInvoke).toHaveBeenCalledWith('receive_preorder', expect.anything());
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
+      expect(result).toEqual({ ok: true, data: null });
+      expect(commandNames()).toEqual(['receive_preorder', 'get_collection']);
     });
 
-    it('returns false when Tauri command fails', async () => {
+    it('returns the failure of the command, without loading again', async () => {
       mockInvoke.mockRejectedValueOnce({ NotFound: { resource: 'PreorderPurchaseInfo' } });
 
       const state = createCollectionState();
@@ -735,22 +745,22 @@ describe('CollectionState', () => {
         receivedDate: '2026-01-01'
       });
 
-      expect(result).toBe(false);
+      expect(result).toMatchObject({ ok: false, error: { kind: 'not_found' } });
+      expect(commandNames()).toEqual(['receive_preorder']);
     });
   });
 
   describe('deleteItem', () => {
-    it('returns false and shows error when item does not exist', async () => {
+    it('refuses an item that does not exist', async () => {
       const state = createCollectionState();
 
       const result = await state.deleteItem('missing-id');
 
-      expect(result).toBe(false);
-      expect(mockToaster.error).toHaveBeenCalledWith('[not found]');
+      expect(result).toMatchObject({ ok: false, error: { kind: 'not_found' } });
       expect(mockInvoke).not.toHaveBeenCalled();
     });
 
-    it('returns false and shows backend error message when remove command fails', async () => {
+    it('returns the backend error when the remove command fails', async () => {
       const items = [makeItem('1')];
       mockInvoke
         .mockResolvedValueOnce(makeCollection(items)) // fetchCollection
@@ -761,15 +771,15 @@ describe('CollectionState', () => {
 
       const result = await state.deleteItem('1');
 
-      expect(result).toBe(false);
-      expect(mockToaster.error).toHaveBeenCalledWith('[not deleted] cannot remove');
+      expect(result).toMatchObject({ ok: false, error: { message: 'cannot remove' } });
+      expect(commandNames()).toEqual(['get_collection', 'remove_collection_item']);
     });
 
     it('removes item and refreshes collection on success', async () => {
       const items = [makeItem('1')];
       mockInvoke
         .mockResolvedValueOnce(makeCollection(items)) // fetchCollection
-        .mockResolvedValueOnce(null) // remove_collection_item
+        .mockResolvedValueOnce('1') // remove_collection_item
         .mockResolvedValueOnce(makeCollection([])); // forceRefresh
 
       const state = createCollectionState();
@@ -777,36 +787,55 @@ describe('CollectionState', () => {
 
       const result = await state.deleteItem('1');
 
-      expect(result).toBe(true);
-      expect(mockInvoke).toHaveBeenCalledWith(
+      expect(result).toEqual({ ok: true, data: '1' });
+      expect(mockInvoke.mock.calls[1].slice(0, 2)).toEqual([
         'remove_collection_item',
-        expect.objectContaining({
-          args: expect.objectContaining({
+        {
+          args: {
             collectionItemId: '1',
-            category: 'LOCOMOTIVES'
-          })
-        })
-      );
-      expect(mockToaster.success).toHaveBeenCalledWith('[deleted]');
-      expect(mockInvoke).toHaveBeenCalledWith('get_collection', { lang: 'en' });
+            category: 'LOCOMOTIVES',
+            removedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+          }
+        }
+      ]);
+      expect(commandNames().at(-1)).toBe('get_collection');
     });
   });
 
-  describe('placeholder CRUD methods', () => {
-    it('createItem returns null and logs warning', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const state = createCollectionState();
+  it.each([
+    [
+      'update_collection_item',
+      (state: ReturnType<typeof createCollectionState>) =>
+        state.updateItem('1', { kind: 'notes', data: { notes: 'Boxed' } }),
+      { collectionItemId: '1', update: { kind: 'notes', data: { notes: 'Boxed' } } }
+    ],
+    [
+      'receive_preorder',
+      (state: ReturnType<typeof createCollectionState>) =>
+        state.receivePreorder({ itemId: '1', receivedDate: '2026-06-16' }),
+      { itemId: '1', receivedDate: '2026-06-16' }
+    ],
+    [
+      'sell_collection_item',
+      (state: ReturnType<typeof createCollectionState>) =>
+        state.sellItem({
+          itemId: '1',
+          saleDate: '2026-06-16',
+          amount: 100,
+          currency: 'EUR',
+          buyerId: null
+        }),
+      { itemId: '1', saleDate: '2026-06-16', amount: 100, currency: 'EUR', buyerId: null }
+    ]
+  ] as const)('%s loads the collection again only when it is saved', async (command, run, args) => {
+    const state = createCollectionState();
+    mockInvoke.mockRejectedValueOnce(new Error('locked'));
+    expect(await run(state)).toMatchObject({ ok: false, error: { message: 'locked' } });
+    expect(commandNames()).toEqual([command]);
 
-      await expect(state.createItem({ foo: 'bar' })).resolves.toBeNull();
-      expect(warn).toHaveBeenCalled();
-    });
-
-    it('updateItem returns null and logs warning', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const state = createCollectionState();
-
-      await expect(state.updateItem({ foo: 'bar' })).resolves.toBeNull();
-      expect(warn).toHaveBeenCalled();
-    });
+    mockInvoke.mockResolvedValueOnce(null).mockResolvedValueOnce(makeCollection());
+    expect(await run(state)).toEqual({ ok: true, data: null });
+    expect(commandNames()).toEqual([command, command, 'get_collection']);
+    expect(mockInvoke.mock.calls[0][1]).toEqual({ args });
   });
 });

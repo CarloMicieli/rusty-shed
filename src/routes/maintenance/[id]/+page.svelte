@@ -64,12 +64,10 @@
   });
 
   async function handleDeleteEvent(eventId: string) {
-    try {
-      await maintenanceDetailState.deleteEvent(eventId);
-    } catch (err) {
-      console.error('[MaintenanceDetail] Failed to delete service:', err);
-      toaster.error({ title: m.maintenance_delete_service_error() });
-    }
+    const result = await maintenanceDetailState.deleteEvent(eventId);
+    if (result.ok) return;
+    console.error('[MaintenanceDetail] Failed to delete service:', result.error);
+    toaster.error({ title: m.maintenance_delete_service_error() });
   }
 </script>
 

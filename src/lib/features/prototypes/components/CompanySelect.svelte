@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { commands, type RailwayCompany } from '#lib/bindings.ts';
   import { FormSelect } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { CompanyOptions } from './CompanyOptions.svelte';
   import { getFlag } from '#lib/utils/flags.ts';
 
   interface Props {
@@ -14,21 +14,15 @@
 
   let { id, value = $bindable(), error, disabled = false }: Props = $props();
 
-  let companies = $state.raw<RailwayCompany[]>([]);
+  const choice = new CompanyOptions();
 
-  onMount(async () => {
-    try {
-      companies = await commands.getRailwayCompanies();
-    } catch (err) {
-      console.error('[Prototypes] Failed to load the companies:', err);
-    }
-  });
+  onMount(() => void choice.load());
 </script>
 
 <FormSelect
   {id}
   label={m.prototypes_company()}
-  options={companies.map(({ id: companyId, name, countryCode }) => ({
+  options={choice.companies.map(({ id: companyId, name, countryCode }) => ({
     value: companyId,
     label: name,
     countryCode

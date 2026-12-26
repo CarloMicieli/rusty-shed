@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({
-  safeInvoke: vi.fn()
-}));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
 import MaintenanceDetailState from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
 import type { MaintenanceCardView } from '#lib/bindings.ts';
-
-const mockSafeInvoke = vi.mocked(safeInvoke);
 
 function makeCard(id: string): MaintenanceCardView {
   return {
@@ -24,7 +20,7 @@ function makeCard(id: string): MaintenanceCardView {
 
 describe('MaintenanceDetailState', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('starts with null card', () => {
@@ -37,7 +33,7 @@ describe('MaintenanceDetailState', () => {
   describe('loadCard', () => {
     it('populates card on success', async () => {
       const card = makeCard('mc-1');
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: card });
+      invoke.mockResolvedValueOnce(card);
 
       const state = new MaintenanceDetailState();
       await state.loadCard('mc-1');
@@ -48,7 +44,7 @@ describe('MaintenanceDetailState', () => {
     });
 
     it('sets card to null when not found', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: null });
+      invoke.mockResolvedValueOnce(null);
 
       const state = new MaintenanceDetailState();
       await state.loadCard('missing-id');
@@ -57,10 +53,7 @@ describe('MaintenanceDetailState', () => {
     });
 
     it('sets error on failure', async () => {
-      mockSafeInvoke.mockResolvedValueOnce({
-        ok: false,
-        error: { kind: 'database', message: 'DB error', retryable: true }
-      });
+      invoke.mockRejectedValueOnce({ DatabaseError: { message: 'DB error', error_id: 'e1' } });
 
       const state = new MaintenanceDetailState();
       await state.loadCard('mc-1');
@@ -70,10 +63,47 @@ describe('MaintenanceDetailState', () => {
     });
   });
 
+  it('waits for the newest load, and ignores an older answer', async () => {
+    let answerFirst = (_card: unknown) => {};
+    let answerSecond = (_card: unknown) => {};
+    invoke
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (answerSecond = resolve)));
+    const state = new MaintenanceDetailState();
+    let isFirstDone = false;
+    const first = state.loadCard('mc-1').then(() => (isFirstDone = true));
+    void state.loadCard('mc-1');
+
+    // The page leaves when there is no card after a load: this one must not end yet
+    answerFirst(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(isFirstDone).toBe(false);
+
+    answerSecond(makeCard('mc-1'));
+    await first;
+    expect(state.card?.id).toBe('mc-1');
+  });
+
+  it('loads the card again once a service is deleted', async () => {
+    invoke
+      .mockResolvedValueOnce(makeCard('mc-1'))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(makeCard('mc-1'));
+    const state = new MaintenanceDetailState();
+    await state.loadCard('mc-1');
+
+    expect(await state.deleteEvent('e1')).toEqual({ ok: true, data: null });
+    expect(invoke.mock.calls.map(([command, args]) => [command, args])).toEqual([
+      ['get_maintenance_card', { cardId: 'mc-1' }],
+      ['delete_maintenance_event', { eventId: 'e1' }],
+      ['get_maintenance_card', { cardId: 'mc-1' }]
+    ]);
+  });
+
   describe('addEvent', () => {
     it('optimistically prepends event before backend resolves', async () => {
       const card = makeCard('trn:maintenance-card:test-card');
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: card });
+      invoke.mockResolvedValueOnce(card);
 
       const state = new MaintenanceDetailState();
       await state.loadCard('trn:maintenance-card:test-card');
@@ -81,10 +111,10 @@ describe('MaintenanceDetailState', () => {
 
       // Mock add_maintenance_event to be pending (never resolves immediately)
       let resolveAddEvent!: (v: unknown) => void;
-      const pendingAdd = new Promise<Awaited<ReturnType<typeof safeInvoke>>>((r) => {
+      const pendingAdd = new Promise<unknown>((r) => {
         resolveAddEvent = r as (v: unknown) => void;
       });
-      mockSafeInvoke.mockImplementationOnce(() => pendingAdd);
+      invoke.mockImplementationOnce(() => pendingAdd);
 
       const eventArgs = {
         id: 'new-event-id',
@@ -103,8 +133,8 @@ describe('MaintenanceDetailState', () => {
       expect(state.card!.events[0].id).toBeTruthy();
 
       // Resolve the backend call to clean up
-      resolveAddEvent({ ok: null, data: null });
-      await addPromise.catch(() => {});
+      resolveAddEvent(null);
+      await addPromise;
     });
 
     it('does nothing when card is null', async () => {
@@ -117,7 +147,7 @@ describe('MaintenanceDetailState', () => {
         notes: null,
         nextMaintenanceDate: null
       });
-      expect(mockSafeInvoke).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalled();
     });
   });
 
@@ -128,14 +158,12 @@ describe('MaintenanceDetailState', () => {
       maintenanceType: null,
       notes: null
     });
-    const failure = {
-      ok: false as const,
-      error: { kind: 'database' as const, message: 'locked', retryable: true }
-    };
+    const failure = { DatabaseError: { message: 'locked', error_id: 'e1' } };
+    const refused = { ok: false, error: { kind: 'database', message: 'locked' } };
 
     async function openCard() {
       const card = { ...makeCard('card-1'), events: [event('e1'), event('e2')] };
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: card });
+      invoke.mockResolvedValueOnce(card);
       const state = new MaintenanceDetailState();
       await state.loadCard('card-1');
       return state;
@@ -145,39 +173,38 @@ describe('MaintenanceDetailState', () => {
 
     it('takes back an event that was not added', async () => {
       const state = await openCard();
-      mockSafeInvoke.mockResolvedValueOnce(failure);
-      await expect(
-        state.addEvent({
-          maintenanceCardId: 'card-1',
-          datePerformed: '2026-03-05',
-          maintenanceType: null,
-          notes: null,
-          nextMaintenanceDate: null
-        })
-      ).rejects.toThrow('locked');
+      invoke.mockRejectedValueOnce(failure);
+      const result = await state.addEvent({
+        maintenanceCardId: 'card-1',
+        datePerformed: '2026-03-05',
+        maintenanceType: null,
+        notes: null,
+        nextMaintenanceDate: null
+      });
+      expect(result).toMatchObject(refused);
       expect(eventIds(state)).toEqual(['e1', 'e2']);
     });
 
     it('keeps an event that was not deleted, in its place', async () => {
       const state = await openCard();
-      mockSafeInvoke.mockResolvedValueOnce(failure);
+      invoke.mockRejectedValueOnce(failure);
       const deletion = state.deleteEvent('e1');
       expect(eventIds(state)).toEqual(['e1', 'e2']);
-      await expect(deletion).rejects.toThrow('locked');
+      expect(await deletion).toMatchObject(refused);
       expect(eventIds(state)).toEqual(['e1', 'e2']);
     });
 
     it('keeps an event that was loaded while a deletion was failing', async () => {
       const state = await openCard();
       let fail = () => {};
-      mockSafeInvoke.mockReturnValueOnce(new Promise((resolve) => (fail = () => resolve(failure))));
+      invoke.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(failure))));
       const deletion = state.deleteEvent('e1');
       const events = [event('e3'), event('e1'), event('e2')];
-      mockSafeInvoke.mockResolvedValueOnce({ ok: true, data: { ...makeCard('card-1'), events } });
+      invoke.mockResolvedValueOnce({ ...makeCard('card-1'), events });
       await state.loadCard('card-1');
 
       fail();
-      await expect(deletion).rejects.toThrow('locked');
+      expect(await deletion).toMatchObject(refused);
       expect(eventIds(state)).toEqual(['e3', 'e1', 'e2']);
     });
   });

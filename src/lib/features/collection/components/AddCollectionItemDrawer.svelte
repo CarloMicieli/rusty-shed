@@ -35,9 +35,12 @@
     SellerView,
     AddRailwayModelToCollectionArgs
   } from '#lib/bindings.ts';
-  import { commands, type Seller } from '#lib/bindings.ts';
+  import type { Seller } from '#lib/bindings.ts';
+  import { existingModelMessage } from '#lib/features/catalogue/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 
@@ -52,16 +55,12 @@
 
   let { open, onClose, onSuccess }: Props = $props();
 
-  const collectionService = collectionState;
-
   // Reference data (loaded from backend to ensure IDs match database)
-  let manufacturers = $state<Manufacturer[]>([]);
-  let sellers = $state<SellerView[]>([]);
+  const options = new NewModelFormOptions();
 
   // UI state
   let isSubmitting = $state(false);
   let isLoadingData = $state(false);
-  let loadFailed = $state(false);
   let showPurchaseSection = $state(false);
   let isRollingStockExpanded = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
@@ -117,24 +116,26 @@
       validators: zod(addCollectionSchema as any),
       onUpdate: async ({ form: fd, cancel }) => {
         if (fd.valid) {
+          const args = toAddRailwayModelArgs($form as AddModelFormState);
           isSubmitting = true;
-          try {
-            const args = toAddRailwayModelArgs($form as AddModelFormState);
-            const success = await collectionService.addRailwayModel(args);
-            if (success) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              reset({ data: createDefaultFormState() as any });
-              onSuccess();
-            } else {
-              // Keep what was entered, so that it can be submitted again
-              cancel();
-            }
-          } catch (err) {
-            console.error('Error submitting railway model:', err);
+          const result = await collectionState.addRailwayModel(args);
+          isSubmitting = false;
+          if (!result.ok) {
+            toaster.error(getErrorMessage(result.error), { duration: 5000 });
+            // Keep what was entered, so that it can be submitted again
             cancel();
-          } finally {
-            isSubmitting = false;
+            return;
           }
+          if (result.data.modelAlreadyExisted) {
+            toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
+              duration: 8000
+            });
+          } else {
+            toaster.success(m.add_model_success(), { duration: 3000 });
+          }
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          reset({ data: createDefaultFormState() as any });
+          onSuccess();
         } else if (fd.errors.purchase) {
           // The wrong field may be in the closed section
           showPurchaseSection = true;
@@ -164,22 +165,8 @@
   /** Loads what can be chosen from the backend, so that the ids match the database */
   async function loadOptions() {
     isLoadingData = true;
-    loadFailed = false;
-    try {
-      const [mfgResult, sellerResult] = await Promise.all([
-        commands.getManufacturers(),
-        commands.getSellers(),
-        prototypeLibrary.load()
-      ]);
-
-      manufacturers = mfgResult;
-      sellers = sellerResult;
-    } catch (e) {
-      console.error('Error loading reference data:', e);
-      loadFailed = true;
-    } finally {
-      isLoadingData = false;
-    }
+    await Promise.all([options.load(), prototypeLibrary.load()]);
+    isLoadingData = false;
   }
 
   function handleAddRollingStock() {
@@ -303,12 +290,12 @@
         isSystemSeeded: false,
         usageCount: 0
       };
-      sellers = [...sellers, nextSeller];
+      options.addSeller(nextSeller);
       $form.purchase.sellerId = created.id;
       toaster.success(m.quick_add_seller_success({ name: created.name }));
     } else {
       const created = entity as Manufacturer;
-      manufacturers = [...manufacturers, created];
+      options.addManufacturer(created);
       $form.manufacturerId = created.id;
       toaster.success(m.quick_add_manufacturer_success({ name: created.name }));
     }
@@ -336,7 +323,7 @@
     />
   {/snippet}
 
-  {#if loadFailed}
+  {#if options.hasFailed}
     <DrawerLoadError onRetry={() => void loadOptions()} />
   {:else}
     <form bind:this={formEl} {@attach fromAction(enhance)} class="space-y-6">
@@ -344,8 +331,8 @@
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <ModelSearchSection
         bind:form={$form as AddModelFormState}
-        {manufacturers}
-        {sellers}
+        manufacturers={options.manufacturers}
+        sellers={options.sellers}
         bind:showPurchaseSection
         bind:isRollingStockExpanded
         validationErrors={mappedErrors}
@@ -372,7 +359,7 @@
       onSubmit={handleSubmit}
       submitting={isSubmitting}
       isLoading={isLoadingData}
-      disabled={loadFailed}
+      disabled={options.hasFailed}
     />
   {/snippet}
 </DrawerShell>
@@ -386,7 +373,7 @@
 >
   <QuickAddEntityForm
     target={quickAddTarget === 'seller' ? 'seller' : 'manufacturer'}
-    existingNames={(quickAddTarget === 'seller' ? sellers : manufacturers).map(
+    existingNames={(quickAddTarget === 'seller' ? options.sellers : options.manufacturers).map(
       (entry) => entry.name
     )}
     onSuccess={handleQuickAddSuccess}

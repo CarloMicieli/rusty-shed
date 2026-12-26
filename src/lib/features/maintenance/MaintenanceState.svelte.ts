@@ -1,16 +1,9 @@
-/**
- * Maintenance State - Reactive state management for maintenance feature.
- *
- * This state manages:
- * - Loading and error states
- * - Maintenance cards list
- * - CRUD operations for cards and events
- */
-
 import { setContext, getContext } from 'svelte';
-import { MaintenanceService } from './services/MaintenanceService';
+import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import * as service from './services/MaintenanceService';
 import type {
   MaintenanceCardView,
+  MaintenanceCardId,
   OwnedRollingStockId,
   AddMaintenanceArgs
 } from '#lib/bindings.ts';
@@ -20,21 +13,17 @@ import type {
 // ─────────────────────────────────────────────────────────────
 const STATE_KEY = Symbol('maintenance-state');
 
-// ─────────────────────────────────────────────────────────────
-// STATE CLASS
-// ─────────────────────────────────────────────────────────────
+/**
+ * Every maintenance card.
+ *
+ * A change loads them again once it is saved, and returns its result for the component to show.
+ */
 export default class MaintenanceState {
   // Private reactive state
-  #cards = $state<MaintenanceCardView[]>([]);
+  #cards = $state.raw<MaintenanceCardView[]>([]);
   #isLoading = $state(false);
   #error = $state<string | null>(null);
-
-  // Service dependency
-  #service: MaintenanceService;
-
-  constructor(service?: MaintenanceService) {
-    this.#service = service ?? new MaintenanceService();
-  }
+  #request = 0;
 
   // Public readonly getters
   get cards(): MaintenanceCardView[] {
@@ -61,58 +50,44 @@ export default class MaintenanceState {
    * Load every maintenance card, whether due or not.
    */
   async loadCards(): Promise<void> {
+    const request = ++this.#request;
     this.#error = null;
 
     // In a local-first Tauri app, DB reads are often < 10ms.
     // Defer the loading spinner to avoid flashing it for fast responses.
     const loadingTimeout = setTimeout(() => {
-      this.#isLoading = true;
+      if (request === this.#request) this.#isLoading = true;
     }, 100);
 
-    try {
-      this.#cards = await this.#service.getCards();
-    } catch (err) {
-      const error = err as Error;
-      this.#error = error.message;
-      console.error('[MaintenanceState] Failed to load cards:', err);
-    } finally {
-      clearTimeout(loadingTimeout);
-      this.#isLoading = false;
+    const result = await service.getCards();
+    clearTimeout(loadingTimeout);
+    if (request !== this.#request) return;
+
+    this.#isLoading = false;
+    if (result.ok) {
+      this.#cards = result.data;
+    } else {
+      console.error('[MaintenanceState] Failed to load cards:', result.error);
+      this.#error = getErrorMessage(result.error);
     }
   }
 
-  /**
-   * Create a new maintenance card for owned rolling stock.
-   *
-   * @param ownedRollingStockId - The ID of the owned rolling stock
-   */
-  async createMaintenanceCard(ownedRollingStockId: OwnedRollingStockId): Promise<void> {
-    try {
-      await this.#service.createCard(ownedRollingStockId);
-      // Refresh the cards to show the new card
-      await this.loadCards();
-    } catch (err) {
-      const error = err as Error;
-      console.error('[MaintenanceState] Failed to create maintenance card:', err);
-      throw error;
-    }
+  /** Creates the maintenance card of a vehicle */
+  createMaintenanceCard(
+    ownedRollingStockId: OwnedRollingStockId
+  ): Promise<SafeResult<MaintenanceCardId>> {
+    return this.#thenLoad(service.createCard(ownedRollingStockId));
   }
 
-  /**
-   * Add a maintenance event and update the card.
-   *
-   * @param args - The maintenance event arguments
-   */
-  async addMaintenanceEvent(args: AddMaintenanceArgs): Promise<void> {
-    try {
-      await this.#service.addEvent(args);
-      // Refresh the cards to show updated due dates
-      await this.loadCards();
-    } catch (err) {
-      const error = err as Error;
-      console.error('[MaintenanceState] Failed to add maintenance event:', err);
-      throw error;
-    }
+  /** Adds a service to a card, which updates its due date */
+  addMaintenanceEvent(args: AddMaintenanceArgs): Promise<SafeResult<null>> {
+    return this.#thenLoad(service.addEvent(args));
+  }
+
+  async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
+    const result = await change;
+    if (result.ok) await this.loadCards();
+    return result;
   }
 
   /**

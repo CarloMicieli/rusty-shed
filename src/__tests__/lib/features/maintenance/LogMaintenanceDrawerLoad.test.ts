@@ -2,27 +2,24 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as m from '#lib/paraglide/messages.js';
 
-const commands = vi.hoisted(() => ({ getMaintenanceCards: vi.fn(), getSpareProducts: vi.fn() }));
-const safeInvoke = vi.hoisted(() => vi.fn());
+const commands = vi.hoisted(() => ({
+  getCollection: vi.fn(),
+  getMaintenanceCards: vi.fn(),
+  getSpareProducts: vi.fn()
+}));
 
 vi.mock('#lib/bindings.ts', () => ({ commands }));
-vi.mock('#lib/shared/services/TauriAdapter.ts', () => ({ safeInvoke }));
 
 import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
 const collection = {
-  ok: true,
-  data: {
-    items: [
-      {
-        removedDate: null,
-        purchaseInfo: { kind: 'purchased' },
-        rollingStocks: [
-          { id: 'loco-1', railwayCompanyName: 'FS', series: 'E.656', roadNumber: null }
-        ]
-      }
-    ]
-  }
+  items: [
+    {
+      removedDate: null,
+      purchaseInfo: { kind: 'purchased' },
+      rollingStocks: [{ id: 'loco-1', railwayCompanyName: 'FS', series: 'E.656', roadNumber: null }]
+    }
+  ]
 };
 
 beforeEach(() => {
@@ -30,15 +27,12 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   commands.getSpareProducts.mockResolvedValue([]);
   commands.getMaintenanceCards.mockResolvedValue([{ id: 'card-1', ownedRollingStockId: 'loco-1' }]);
-  safeInvoke.mockResolvedValue(collection);
+  commands.getCollection.mockResolvedValue(collection);
 });
 
 it.each([
   ['cards', () => commands.getMaintenanceCards.mockRejectedValueOnce(new Error('locked'))],
-  [
-    'vehicles',
-    () => safeInvoke.mockResolvedValueOnce({ ok: false, error: { kind: 'database', message: 'x' } })
-  ]
+  ['vehicles', () => commands.getCollection.mockRejectedValueOnce(new Error('locked'))]
 ])('offers to try again when the %s cannot be loaded', async (_name, fail) => {
   fail();
   render(LogMaintenanceDrawer, {

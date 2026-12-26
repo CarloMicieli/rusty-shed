@@ -45,6 +45,7 @@ vi.mock('$app/forms', () => ({
 }));
 
 import Harness from './AddCollectionItemDrawerHarness.svelte';
+import { toaster } from '#lib/toaster.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 
 /** Opens the drawer and picks ACME 1680, leaving the rest empty. */
@@ -73,7 +74,10 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     commands.getPrototypes.mockResolvedValue([]);
     commands.getLiveries.mockResolvedValue([]);
     commands.lookupCatalogueModel.mockResolvedValue(catalogueModel);
-    collectionState.addRailwayModel.mockResolvedValue(true);
+    collectionState.addRailwayModel.mockResolvedValue({
+      ok: true,
+      data: { modelAlreadyExisted: false, filledDetails: [] }
+    });
   });
 
   afterEach(() => {
@@ -168,12 +172,12 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     });
   });
 
-  it.each([
-    ['is refused', () => collectionState.addRailwayModel.mockResolvedValue(false)],
-    ['fails', () => collectionState.addRailwayModel.mockRejectedValue(new Error('boom'))]
-  ])('keeps the form when saving %s', async (_, prepare) => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    prepare();
+  it('keeps the form when saving fails', async () => {
+    const error = vi.spyOn(toaster, 'error').mockReturnValue('toast');
+    collectionState.addRailwayModel.mockResolvedValue({
+      ok: false,
+      error: { kind: 'database', message: 'locked', retryable: true }
+    });
     const { user, onSuccess } = await openWithModelCode();
     await user.click(lookupButton());
     await screen.findByText(m.catalogue_lookup_success());
@@ -184,7 +188,31 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
 
     expect(descriptionInput().value).toBe(catalogueModel.description);
     expect(screen.getByText('ALe 601')).toBeInTheDocument();
+    expect(error).toHaveBeenCalledWith('locked', { duration: 5000 });
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ modelAlreadyExisted: false, filledDetails: [] }, 'success', m.add_model_success()],
+    [
+      { modelAlreadyExisted: true, filledDetails: ['deliveryDate'] },
+      'info',
+      m.add_model_missing_details_filled({
+        code: '1680',
+        details: m.railway_model_field_delivery_date()
+      })
+    ]
+  ] as const)('tells what became of the model: %o', async (data, kind, message) => {
+    const toast = vi.spyOn(toaster, kind).mockReturnValue('toast');
+    collectionState.addRailwayModel.mockResolvedValue({ ok: true, data });
+    const { user, onSuccess } = await openWithModelCode();
+    await user.click(lookupButton());
+    await screen.findByText(m.catalogue_lookup_success());
+
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(toast).toHaveBeenCalledExactlyOnceWith(message, expect.anything());
   });
 
   it('makes the user choose the category the catalogue does not tell', async () => {

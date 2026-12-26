@@ -7,10 +7,9 @@
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
-  import { isConflict } from '#lib/shared/services/index.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 
@@ -64,21 +63,20 @@
     if (!form.isValid) return;
     isSaving = true;
     saveError = null;
-    try {
-      const names = $state.snapshot(form.values.names);
-      onSaved(
-        await (livery
-          ? prototypeLibrary.renameLivery(livery.id, names)
-          : prototypeLibrary.createLivery(form.values.companyId, names))
-      );
-    } catch (err) {
-      console.error('[Prototypes] Failed to save the livery:', err);
-      saveError = isConflict(err)
-        ? m.liveries_error_duplicate()
-        : `${m.liveries_error_save()}: ${getErrorMessage(normalizeError(err))}`;
-    } finally {
-      isSaving = false;
+    const names = $state.snapshot(form.values.names);
+    const result = await (livery
+      ? prototypeLibrary.renameLivery(livery.id, names)
+      : prototypeLibrary.createLivery(form.values.companyId, names));
+    isSaving = false;
+    if (result.ok) {
+      onSaved(result.data);
+      return;
     }
+    console.error('[Prototypes] Failed to save the livery:', result.error);
+    saveError =
+      result.error.kind === 'conflict'
+        ? m.liveries_error_duplicate()
+        : `${m.liveries_error_save()}: ${getErrorMessage(result.error)}`;
   }
 </script>
 

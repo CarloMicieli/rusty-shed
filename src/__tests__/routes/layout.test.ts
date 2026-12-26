@@ -87,6 +87,9 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
 
 vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
   collectionState: {
+    get error() {
+      return null;
+    },
     fetchCollection: vi.fn().mockResolvedValue(undefined),
     forceRefresh: vi.fn().mockResolvedValue(undefined)
   },
@@ -166,6 +169,8 @@ vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
 
 // ── Test target ───────────────────────────────────────────────
 
+import { collectionState } from '#lib/features/collection/index.ts';
+import { toaster } from '#lib/toaster.ts';
 import Layout from '../../routes/+layout.svelte';
 
 // Helper to set up a startup where every command succeeds
@@ -272,6 +277,16 @@ describe('routes/+layout.svelte', () => {
       },
       { timeout: 2000 }
     );
+  });
+
+  it('tells why the collection could not be loaded', async () => {
+    const error = { kind: 'database', message: 'locked', retryable: true } as const;
+    const failed = vi.spyOn(collectionState, 'error', 'get').mockReturnValue(error);
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await screen.findByTestId('layout-slot');
+    expect(toaster.error).toHaveBeenCalledExactlyOnceWith('locked', { duration: 5000 });
+    failed.mockRestore();
   });
 
   it('leaves nothing of the loading screen above the application shell', async () => {

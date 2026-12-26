@@ -18,10 +18,9 @@
     getSubcategoryOptions
   } from '#lib/utils/vehicle-options.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
-  import { isConflict } from '#lib/shared/services/index.ts';
   import { hasServiceLevel } from '#lib/utils/prototypes.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
@@ -106,33 +105,33 @@
     if (!form.isValid || !category) return;
     isSaving = true;
     saveError = null;
-    try {
-      const saved = await prototypeLibrary.savePrototype(prototype?.id ?? null, {
-        railwayCompanyId: values.companyId,
-        category,
-        seriesCode: values.seriesCode.trim(),
-        variantCode: values.variantCode.trim() || null,
-        rollingStockType: values.type || null,
-        serviceLevel: values.serviceLevel || null,
-        elementsCount: values.elementsCount ? Number(values.elementsCount) : null,
-        isPermanentlyCoupled: values.isPermanentlyCoupled,
-        isMotorized,
-        defaultIsDummy: values.defaultIsDummy,
-        texts: {
-          seriesLabel: $state.snapshot(values.seriesLabel),
-          friendlyName: $state.snapshot(values.friendlyName),
-          notes: $state.snapshot(values.notes)
-        }
-      });
-      onSaved(saved);
-    } catch (err) {
-      console.error('[Prototypes] Failed to save:', err);
-      saveError = isConflict(err)
-        ? m.prototypes_error_duplicate()
-        : `${m.prototypes_error_save()}: ${getErrorMessage(normalizeError(err))}`;
-    } finally {
-      isSaving = false;
+    const result = await prototypeLibrary.savePrototype(prototype?.id ?? null, {
+      railwayCompanyId: values.companyId,
+      category,
+      seriesCode: values.seriesCode.trim(),
+      variantCode: values.variantCode.trim() || null,
+      rollingStockType: values.type || null,
+      serviceLevel: values.serviceLevel || null,
+      elementsCount: values.elementsCount ? Number(values.elementsCount) : null,
+      isPermanentlyCoupled: values.isPermanentlyCoupled,
+      isMotorized,
+      defaultIsDummy: values.defaultIsDummy,
+      texts: {
+        seriesLabel: $state.snapshot(values.seriesLabel),
+        friendlyName: $state.snapshot(values.friendlyName),
+        notes: $state.snapshot(values.notes)
+      }
+    });
+    isSaving = false;
+    if (result.ok) {
+      onSaved(result.data);
+      return;
     }
+    console.error('[Prototypes] Failed to save:', result.error);
+    saveError =
+      result.error.kind === 'conflict'
+        ? m.prototypes_error_duplicate()
+        : `${m.prototypes_error_save()}: ${getErrorMessage(result.error)}`;
   }
 </script>
 
