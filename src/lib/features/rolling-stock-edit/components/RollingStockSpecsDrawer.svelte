@@ -12,7 +12,7 @@
     type RollingStockId,
     type RollingStockView
   } from '#lib/bindings.ts';
-  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
@@ -28,6 +28,8 @@
     rollingStockSpecsSchema,
     type RollingStockSpecsFormData
   } from '#lib/schemas/rolling-stock-specs-form.ts';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** Controls drawer visibility. */

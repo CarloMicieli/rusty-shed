@@ -3,6 +3,9 @@ import { render } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
 // Mock #lib/bindings commands
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getManufacturers: vi.fn().mockResolvedValue([]),

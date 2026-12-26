@@ -21,7 +21,7 @@ vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: context.collection
+  getCollectionContext: () => context.collection
 }));
 
 vi.mock('#lib/features/maintenance/MaintenanceDetailState.svelte.ts', () => ({

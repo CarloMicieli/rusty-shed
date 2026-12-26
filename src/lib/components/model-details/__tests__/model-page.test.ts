@@ -17,12 +17,17 @@ const commands = vi.hoisted(() => ({
   updateRollingStockPrototype: vi.fn().mockResolvedValue(null),
   updateRollingStockSpecifications: vi.fn().mockResolvedValue(null)
 }));
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../../../../__tests__/mocks/prototype-library')).withPrototypeLibrary(
+    importOriginal
+  )
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
 import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
 import { settingsState } from '#lib/state/settings.svelte.ts';
-import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
 
 function makeUnit(overrides: Partial<RollingStock> = {}): RollingStock {
@@ -129,7 +134,7 @@ async function type(container: HTMLElement, text: string) {
 }
 
 describe('the page of a model', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
     vi.clearAllMocks();
     settingsState.settings.measureUnit = 'Metric';
@@ -138,7 +143,8 @@ describe('the page of a model', () => {
       makeLivery({ id: 'db-red', railwayCompanyId: 'db', name: 'Purpurrot' })
     ];
     commands.getLiveries.mockResolvedValue(liveries);
-    prototypeLibrary.liveries = liveries;
+    commands.getPrototypes.mockResolvedValue([]);
+    await getPrototypeLibrary().load();
   });
 
   describe('specification tiles', () => {

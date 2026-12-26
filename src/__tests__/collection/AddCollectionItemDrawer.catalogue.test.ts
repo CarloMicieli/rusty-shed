@@ -16,11 +16,16 @@ const commands = vi.hoisted(() => ({
 }));
 const collectionState = vi.hoisted(() => ({ addRailwayModel: vi.fn() }));
 
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/bindings.ts')>()),
   commands
 }));
-vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({ collectionState }));
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
+  getCollectionContext: () => collectionState
+}));
 
 // Submits for real, unlike the shared mock, so that Superforms validates the form
 vi.mock('$app/forms', () => ({

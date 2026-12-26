@@ -13,12 +13,14 @@
   import { summarizeDetails } from '#lib/features/collecting/utils/rollingStockDetailsSummary.ts';
   import {
     LiveryPicker,
-    prototypeLibrary,
+    getPrototypeLibrary,
     PrototypeOverrides,
     PrototypePicker
   } from '#lib/features/prototypes/index.ts';
   import { hasServiceLevel, prototypeName } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** Entry data bound two-way */

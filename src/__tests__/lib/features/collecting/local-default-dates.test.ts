@@ -14,6 +14,9 @@ const { commands, invoke } = vi.hoisted(() => ({
     getWishlists: vi.fn().mockResolvedValue([])
   }
 }));
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) =>
   (await import('../../../mocks/wishlist-context')).withWishlistContext(importOriginal)
@@ -23,8 +26,8 @@ import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.sv
 import CollectionItemDetails from '#lib/features/collecting/components/CollectionItemDetails.svelte';
 import SellCollectionItemDialog from '#lib/features/collecting/components/SellCollectionItemDialog.svelte';
 import {
-  collectionState,
-  createCollectionState
+  createCollectionState,
+  getCollectionContext
 } from '#lib/features/collecting/CollectionState.svelte.ts';
 import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
 import type { CollectionItemView } from '#lib/bindings.ts';
@@ -79,7 +82,7 @@ it('sells an item on the local date', async () => {
 it('receives a preorder on the local date', async () => {
   freeze();
   const receive = vi
-    .spyOn(collectionState, 'receivePreorder')
+    .spyOn(getCollectionContext(), 'receivePreorder')
     .mockResolvedValue({ ok: true, data: null });
   const item = {
     id: 'i',

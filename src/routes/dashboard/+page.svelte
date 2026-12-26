@@ -26,7 +26,7 @@
     ownedItems
   } from '#lib/features/dashboard/home-items.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
-  import { collectionState } from '#lib/features/collecting/index.ts';
+  import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
 
@@ -34,6 +34,7 @@
   const ATTENTION_SHOWN = 5;
 
   const dashboard = getDashboardContext();
+  const collectionState = getCollectionContext();
   const wishlistService = getWishlistContext();
   const drawers = getGlobalDrawers();
 

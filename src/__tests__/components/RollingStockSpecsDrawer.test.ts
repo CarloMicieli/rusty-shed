@@ -4,6 +4,9 @@ import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components
 import type { RailwayModelId, RollingStockId } from '#lib/bindings.ts';
 
 // ── Mock #lib/bindings ───────────────────────────────────────────────────────
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayModelById: vi.fn(),

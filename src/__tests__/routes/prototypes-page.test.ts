@@ -13,10 +13,13 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ error: vi.fn() }));
 
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import PrototypesPage from '../../routes/prototypes/+page.svelte';
 import { coach, e646, e656, makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
@@ -38,9 +41,7 @@ describe('routes/prototypes/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    prototypeLibrary.prototypes = null;
-    prototypeLibrary.liveries = null;
-    prototypeLibrary.error = null;
+    setPrototypeLibrary(new PrototypeLibrary());
     commands.getPrototypes.mockResolvedValue([e646, used, coach, custom]);
     commands.getLiveries.mockResolvedValue([livery]);
     commands.getRailwayCompanies.mockResolvedValue([

@@ -84,6 +84,9 @@ const mockSuperFormState = vi.hoisted(() => {
   };
 });
 
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return Object.fromEntries(
@@ -149,7 +152,7 @@ vi.mock('#lib/bindings.ts', () => ({
 }));
 
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: mockCollectionState
+  getCollectionContext: () => mockCollectionState
 }));
 
 vi.mock('#lib/state/settings.svelte.ts', () => ({
@@ -172,7 +175,6 @@ vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
 
 import AddCollectionItemDrawer from '#lib/features/collecting/components/AddCollectionItemDrawer.svelte';
 import { commands } from '#lib/bindings.ts';
-import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
 
 describe('AddCollectionItemDrawer', () => {
   beforeEach(() => {
@@ -260,11 +262,11 @@ describe('AddCollectionItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
 
     await waitFor(() => {
-      expect(collectionState.addRailwayModel).toHaveBeenCalledOnce();
+      expect(mockCollectionState.addRailwayModel).toHaveBeenCalledOnce();
       expect(onSuccess).toHaveBeenCalledOnce();
     });
 
-    expect(collectionState.addRailwayModel).toHaveBeenCalledWith(
+    expect(mockCollectionState.addRailwayModel).toHaveBeenCalledWith(
       expect.objectContaining({
         railwayModel: expect.objectContaining({
           manufacturerId: 'mfg-1',
@@ -306,7 +308,7 @@ describe('AddCollectionItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
 
     await waitFor(() => {
-      expect(collectionState.addRailwayModel).toHaveBeenCalledWith(
+      expect(mockCollectionState.addRailwayModel).toHaveBeenCalledWith(
         expect.objectContaining({ priceAmount: 25999, preorderTotalAmount: 0 })
       );
     });
@@ -315,7 +317,7 @@ describe('AddCollectionItemDrawer', () => {
   it('keeps drawer open and does not call onSuccess when submit fails', async () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
-    vi.mocked(collectionState.addRailwayModel).mockResolvedValueOnce({
+    mockCollectionState.addRailwayModel.mockResolvedValueOnce({
       ok: false,
       error: { kind: 'database', message: 'save failed', retryable: true }
     });
@@ -332,7 +334,7 @@ describe('AddCollectionItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
 
     await waitFor(() => {
-      expect(collectionState.addRailwayModel).toHaveBeenCalledOnce();
+      expect(mockCollectionState.addRailwayModel).toHaveBeenCalledOnce();
       expect(mockToaster.error).toHaveBeenCalledWith('save failed', { duration: 5000 });
     });
     expect(onSuccess).not.toHaveBeenCalled();
@@ -355,10 +357,10 @@ describe('AddCollectionItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
 
     await waitFor(() => {
-      expect(collectionState.addRailwayModel).toHaveBeenCalled();
+      expect(mockCollectionState.addRailwayModel).toHaveBeenCalled();
     });
 
-    const lastCallArgs = vi.mocked(collectionState.addRailwayModel).mock.calls.at(-1)?.[0];
+    const lastCallArgs = mockCollectionState.addRailwayModel.mock.calls.at(-1)?.[0];
     expect(lastCallArgs).toEqual(
       expect.objectContaining({
         railwayModel: expect.objectContaining({
@@ -386,10 +388,10 @@ describe('AddCollectionItemDrawer', () => {
     await user.click(screen.getByRole('button', { name: 'add_model_submit' }));
 
     await waitFor(() => {
-      expect(collectionState.addRailwayModel).toHaveBeenCalled();
+      expect(mockCollectionState.addRailwayModel).toHaveBeenCalled();
     });
 
-    const lastCallArgs = vi.mocked(collectionState.addRailwayModel).mock.calls.at(-1)?.[0];
+    const lastCallArgs = mockCollectionState.addRailwayModel.mock.calls.at(-1)?.[0];
     expect(lastCallArgs).toEqual(
       expect.objectContaining({
         sellerId: 'trn:seller:new-party'

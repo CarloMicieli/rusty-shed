@@ -2,10 +2,12 @@
   import Palette from '@lucide/svelte/icons/palette';
   import type { LiveryView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { prototypeLibrary } from '../PrototypeLibrary.svelte';
+  import { getPrototypeLibrary } from '../PrototypeLibrary.svelte';
   import { filterLiveries } from '#lib/utils/prototypes.ts';
   import LibraryPicker from './LibraryPicker.svelte';
   import LiveryFormDrawer from './LiveryFormDrawer.svelte';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     id: string;

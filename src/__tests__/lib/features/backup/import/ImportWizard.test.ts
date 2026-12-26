@@ -6,6 +6,9 @@ import type { RecordCounts } from '#lib/bindings.ts';
 const invoke = vi.hoisted(() => vi.fn());
 const open = vi.hoisted(() => vi.fn());
 
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../../../../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   invoke

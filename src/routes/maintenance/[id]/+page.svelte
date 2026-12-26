@@ -9,7 +9,7 @@
   import { Button, Skeleton } from '#lib/components/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import { collectionState } from '#lib/features/collecting/index.ts';
+  import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getDashboardContext } from '#lib/features/dashboard/DashboardState.svelte.ts';
   import MaintenanceDetailState, {
     setMaintenanceDetailState
@@ -22,6 +22,8 @@
   } from '#lib/features/maintenance/utils/maintenance-entries.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
+
+  const collectionState = getCollectionContext();
 
   const maintenanceDetailState = new MaintenanceDetailState();
   setMaintenanceDetailState(maintenanceDetailState);

@@ -8,7 +8,7 @@
   import DecoderDrawer from '#lib/features/dcc-management/components/DecoderDrawer.svelte';
   import { DccManagementState } from '#lib/features/dcc-management/DccManagementState.svelte.ts';
   import type { DigitalVehicle } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
-  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
   import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
   import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
@@ -26,6 +26,8 @@
   import SharedClassDrawer from './components/SharedClassDrawer.svelte';
   import { liveryOptions, unitFields } from './components/unit-fields';
   import type { RollingStockEditor } from './useRollingStockEditor.svelte';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     model: RailwayModel;

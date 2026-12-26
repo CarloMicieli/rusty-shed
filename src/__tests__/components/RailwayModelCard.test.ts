@@ -4,6 +4,9 @@ import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
 
 // Mock Tiptap (pulled in transitively by RichTextEditor)
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('@tiptap/core', () => ({ Editor: vi.fn() }));
 vi.mock('@tiptap/starter-kit', () => ({ default: {} }));
 vi.mock('@tiptap/markdown', () => ({ Markdown: {} }));

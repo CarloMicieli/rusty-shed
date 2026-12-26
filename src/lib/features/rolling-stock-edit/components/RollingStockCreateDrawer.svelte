@@ -12,7 +12,7 @@
     type RollingStockId
   } from '#lib/bindings.ts';
   import { onMount, untrack } from 'svelte';
-  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
@@ -26,6 +26,8 @@
     rollingStockCreateSchema,
     type RollingStockCreateFormData
   } from '#lib/schemas/rolling-stock-form.ts';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** Controls drawer visibility. */

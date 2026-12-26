@@ -16,7 +16,7 @@
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { collectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
+  import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
   import type {
     AddModelFormState,
     RollingStockFormEntry,
@@ -39,10 +39,13 @@
   import { existingModelMessage } from '#lib/features/catalog/index.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+
+  const collectionState = getCollectionContext();
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** Controls drawer visibility */

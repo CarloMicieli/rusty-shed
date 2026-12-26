@@ -21,8 +21,10 @@
     CollectionItemUpdateArgs,
     SellerView
   } from '#lib/bindings.ts';
-  import { collectionState } from '../CollectionState.svelte';
+  import { getCollectionContext } from '../CollectionState.svelte';
   import { SellerOptions } from './CollectionFormStates.svelte';
+
+  const collectionState = getCollectionContext();
 
   interface Props {
     item: CollectionItemView;

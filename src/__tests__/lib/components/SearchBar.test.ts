@@ -33,7 +33,7 @@ vi.mock('#lib/bindings.ts', () => ({
 }));
 
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
-  collectionState: mockCollectionState
+  getCollectionContext: () => mockCollectionState
 }));
 
 import SearchBar from '#lib/components/SearchBar.svelte';

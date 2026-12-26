@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import * as m from '#lib/paraglide/messages.js';
 import type { RailwayModelId } from '#lib/bindings.ts';
 
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('$app/forms', () => import('../mocks/submittable-forms'));
 vi.mock('#lib/bindings.ts', () => ({
   commands: {

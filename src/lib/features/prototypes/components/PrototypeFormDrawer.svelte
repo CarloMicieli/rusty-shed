@@ -19,11 +19,13 @@
   } from '#lib/utils/vehicle-options.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { prototypeLibrary } from '../PrototypeLibrary.svelte';
+  import { getPrototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
   import { hasServiceLevel } from '#lib/utils/prototypes.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** The prototype to edit; a new one is added when missing */

@@ -1,5 +1,5 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { setContext, getContext } from 'svelte';
+import { createContext } from 'svelte';
 import scales from '#lib/data/constants/scales.json';
 import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '#lib/config/tags.ts';
 import { SvelteSet } from 'svelte/reactivity';
@@ -412,27 +412,10 @@ export class CollectionState {
   }
 }
 
-/** Singleton instance — import this directly instead of using setContext/getContext. */
-export const collectionState = new CollectionState();
-
-const COLLECTION_CONTEXT_KEY = Symbol('collection-context');
-
 export function createCollectionState() {
   return new CollectionState();
 }
 
-export function setCollectionContext(state: CollectionState) {
-  setContext(COLLECTION_CONTEXT_KEY, state);
-}
-
-export function getCollectionContext(): CollectionState {
-  const state = getContext<CollectionState>(COLLECTION_CONTEXT_KEY);
-  if (!state) {
-    throw new Error(
-      'CollectionContext not provided. Ensure component is within a CollectionContext provider.'
-    );
-  }
-  return state;
-}
+export const [getCollectionContext, setCollectionContext] = createContext<CollectionState>();
 
 export { tagIcon };

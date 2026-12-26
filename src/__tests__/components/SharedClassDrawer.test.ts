@@ -4,14 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { coach, e646, e656, makePrototype } from '../lib/features/prototypes/fixtures';
 
 const commands = vi.hoisted(() => ({
+  getPrototypes: vi.fn(),
+  getLiveries: vi.fn(),
   getRailwayModelById: vi.fn(),
   updateRollingStockPrototype: vi.fn()
 }));
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
 import SharedClassDrawer from '#lib/components/model-details/components/SharedClassDrawer.svelte';
 import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
-import { prototypeLibrary } from '#lib/features/prototypes/index.ts';
+import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
 
 const dbCoach = makePrototype({ ...coach, id: 'trn:prototype:db-avmz', seriesCode: 'Avmz 111' });
@@ -52,13 +57,14 @@ async function choose(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
 const changes = () => commands.updateRollingStockPrototype.mock.calls.map(([args]) => args);
 
 describe('SharedClassDrawer', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     commands.updateRollingStockPrototype.mockResolvedValue(null);
-    prototypeLibrary.prototypes = [e646, e656, dbCoach];
-    prototypeLibrary.liveries = [];
+    commands.getPrototypes.mockResolvedValue([e646, e656, dbCoach]);
+    commands.getLiveries.mockResolvedValue([]);
+    await getPrototypeLibrary().load();
   });
 
   it('gives every vehicle the class, and keeps what still fits it', async () => {

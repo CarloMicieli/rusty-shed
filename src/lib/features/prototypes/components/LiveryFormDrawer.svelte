@@ -8,10 +8,12 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { prototypeLibrary } from '../PrototypeLibrary.svelte';
+  import { getPrototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
+
+  const prototypeLibrary = getPrototypeLibrary();
 
   interface Props {
     /** The livery to rename; a new one is added when missing */

@@ -12,7 +12,7 @@
   import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
   import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
   import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-  import { collectionState } from '#lib/features/collecting/index.ts';
+  import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isMobilePlatform } from '#lib/platform.ts';
@@ -21,6 +21,8 @@
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
+
+  const collectionState = getCollectionContext();
 
   let settings = $state.raw<UserSettings_Serialize | null>(null);
   let loading = $state(true);
