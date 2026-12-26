@@ -1,8 +1,11 @@
-# Frontend Testing Guide — rusty-shed (Tauri + SvelteKit)
+# Frontend Testing Guide
 
-## Overview
+How to write the tests of the frontend. What each layer has to prove is in
+[Frontend architecture](frontend-architecture.md#11-testing); the backend has its own strategy in
+[ADR 0011](adr/0011-automated-testing-strategy.md).
 
-This project uses **Vitest** for unit and integration testing of the SvelteKit frontend. Tests run in a Node environment with **happy-dom** (not a real browser), focusing on business logic, Svelte stores, and component behavior without E2E overhead.
+Unit and component tests use **Vitest** with **happy-dom**, and run without Tauri. End-to-end tests
+use WebdriverIO with the real application.
 
 ## Quick Start
 
@@ -16,313 +19,203 @@ pnpm test
 # Run tests with coverage report
 pnpm test:frontend:coverage
 
-# Run Rust backend coverage
-pnpm test:backend:coverage
+# Run the end-to-end tests
+pnpm test:e2e
 ```
 
-## Test Architecture
+## Where Tests Go
 
-### Directory Structure
+Tests are in `src/__tests__/`, with the same path as the file they test:
 
-```
-src/
-  __tests__/
-    setup.ts                    # Global test setup, Tauri & SvelteKit mocks
-    mocks/
-      tauri.ts                  # Mock Tauri IPC (invoke) with delay/error helpers
-      sveltekit.ts              # Mock $app/* modules (goto, page, etc.)
-      toaster.ts                # Mock toast notifications
-    lib/
-      services/
-        tauri.test.ts           # Tests for safeInvoke wrapper
-        errors.test.ts          # Tests for error utilities
-      stores/
-        dashboardStore.test.ts  # Store logic tests
-        collectionStore.test.ts # Store with optimistic updates
-      components/
-        AddWishlistItemModal.test.ts  # Component integration tests
-```
+| Code                                              | Test                                                    |
+| ------------------------------------------------- | ------------------------------------------------------- |
+| `src/lib/features/depot/services/DepotService.ts` | `src/__tests__/lib/features/depot/DepotService.test.ts` |
+| `src/lib/features/depot/DepotState.svelte.ts`     | `src/__tests__/lib/features/depot/DepotState.test.ts`   |
+| `src/lib/components/FilterChip.svelte`            | `src/__tests__/lib/components/FilterChip.test.ts`       |
+| `src/routes/depot/+page.svelte`                   | `src/__tests__/routes/depot-page.test.ts`               |
 
-## Testing Patterns for Tauri 2 Apps
+`src/__tests__/setup.ts` runs before every test. It installs fake timers that advance by themselves,
+and clears the mocks. Data that several tests need goes in a `fixtures.ts` next to them, with
+functions such as `makeVehicle('1', { category: 'RAILCAR' })`.
 
-### 1. **Mock Boundaries at IPC Layer**
+## What to Mock
 
-✅ **Good:** Mock `invoke` from `@tauri-apps/api/core` to isolate frontend from Rust backend.
+Mock the layer directly below the one under test:
+
+| Under test        | Mock                                    |
+| ----------------- | --------------------------------------- |
+| Pure functions    | Nothing                                 |
+| Service           | `commands` of `$lib/bindings`           |
+| State             | The service module                      |
+| Component         | Nothing, if it gets its data from props |
+| Page              | The service module, with a real state   |
+| `TauriAdapter.ts` | `invoke` of `@tauri-apps/api/core`      |
+
+- Don't mock Paraglide messages. The real ones work in tests, and a mock has to be changed whenever
+  a component uses a new message. The language is English.
+- Variables used by a `vi.mock` factory must be made with `vi.hoisted`, as the factory runs before
+  the rest of the file.
+
+Older tests mock `invoke` through `tauriMock` (`src/__tests__/mocks/tauri.ts`) or `safeInvoke`. They
+stay as they are until the code they test moves to the generated commands.
+
+## Testing Each Layer
+
+### Services
+
+Check the command, its arguments, and both results. An error must have the shape that Rust sends:
 
 ```typescript
-// In test file
-import { tauriMock } from '../../mocks/tauri';
+// src/__tests__/lib/features/depot/DepotService.test.ts
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: tauriMock.getInvokeMock()
-}));
+const commands = vi.hoisted(() => ({ getDepot: vi.fn() }));
+vi.mock('$lib/bindings', () => ({ commands }));
 
-// Setup test
-tauriMock.mockCommand('list_collection_items', mockData);
-const result = await collectionStore.fetchCollection();
-```
+import { getDepot } from '$lib/features/depot/services/DepotService';
+import { makeVehicle } from './fixtures';
 
-❌ **Avoid:** Trying to test actual Tauri IPC calls (requires running Tauri app).
+describe('getDepot', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-### 2. **Use `safeInvoke` Wrapper for Error Handling**
+  it('asks for the depot in the language of the app', async () => {
+    const depot = { rollingStocks: [makeVehicle('1')] };
+    commands.getDepot.mockResolvedValue(depot);
 
-All stores and components use `safeInvoke<T>(command, args)` which returns `SafeResult<T>`:
+    expect(await getDepot()).toEqual({ ok: true, data: depot });
+    expect(commands.getDepot).toHaveBeenCalledWith('en');
+  });
 
-```typescript
-type SafeResult<T> = { ok: true; data: T } | { ok: false; error: NormalizedError };
-```
+  it('normalizes the failure of the command', async () => {
+    commands.getDepot.mockRejectedValue({
+      DatabaseError: { message: 'Depot unavailable', error_id: 'ERR-1234-A' }
+    });
 
-**Benefits:**
-
-- Consistent error shape across all Tauri commands
-- Easy to test success/failure paths
-- Type-safe responses
-
-**Example Test:**
-
-```typescript
-it('should handle errors gracefully', async () => {
-  const error = { DatabaseError: 'Connection failed' };
-  tauriMock.mockCommandError('save_item', error);
-
-  const result = await safeInvoke('save_item', { id: '123' });
-
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(result.error.kind).toBe('database');
-    expect(result.error.message).toBe('Connection failed');
-  }
-});
-```
-
-### 3. **Pure `$derived` Computations (Svelte 5)**
-
-Svelte 5 uses runes (`$state`, `$derived`, `$effect`). For logic tests (.svelte.ts files), `$derived` values update **synchronously** when underlying `$state` changes.
-
-```typescript
-// Store with reactive logic
-class CollectionStore {
-  rawItems = $state<Item[]>([]);
-  filters = $state({ query: '', scale: null });
-
-  filteredItems = $derived.by(() => {
-    return this.rawItems.filter((item) => {
-      // filtering logic
+    expect(await getDepot()).toMatchObject({
+      ok: false,
+      error: { kind: 'database', errorId: 'ERR-1234-A' }
     });
   });
-}
-
-// Test derived values synchronously
-it('should filter items by query', () => {
-  collectionStore.rawItems = mockItems;
-  collectionStore.setQuery('ICE');
-
-  // Assert immediately - $derived updates synchronously
-  expect(collectionStore.filteredItems).toHaveLength(1);
-  expect(collectionStore.filteredItems[0].title).toBe('ICE 3');
 });
 ```
 
-**Key Point:** No need for `await` or `waitFor` when testing pure `$derived` logic in stores.
+### State
 
-### 4. **Snapshot Isolation for Optimistic Updates**
+`$state` and `$derived` of a class are up to date as soon as they are read. No `waitFor` or
+`flushSync` is needed.
 
-Stores implement optimistic updates with snapshot/revert pattern to handle race conditions:
-
-```typescript
-// Store pattern
-createItem = async (input: Input) => {
-  const snapshot = [...this.rawItems];
-  const tempItem = { id: 'temp-123', ...input };
-
-  // Optimistic update
-  this.rawItems = [...this.rawItems, tempItem];
-
-  const result = await safeInvoke('create_item', { input });
-
-  if (!result.ok) {
-    // Revert on error
-    this.rawItems = snapshot;
-    return null;
-  }
-
-  // Replace temp with real item
-  this.rawItems = this.rawItems.map((i) => (i.id === tempItem.id ? result.data : i));
-  return result.data;
-};
-```
-
-**Test Pattern (4-Step):**
+Test the answers that arrive in the wrong order by resolving them by hand, not with delays:
 
 ```typescript
-it('should optimistically add item and revert on error', async () => {
-  const error = { ValidationError: { name: 'Required' } };
-  tauriMock.mockCommandErrorWithDelay('create_item', 50, error);
+// src/__tests__/lib/features/depot/DepotState.test.ts
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DepotView } from '$lib/bindings';
+import type { SafeResult } from '$lib/shared/domain';
 
-  // 1. Trigger action
-  const createPromise = collectionStore.createItem(input);
+const getDepot = vi.hoisted(() => vi.fn<() => Promise<SafeResult<DepotView>>>());
+vi.mock('$lib/features/depot/services/DepotService', () => ({ getDepot }));
 
-  // 2. Assert optimistic state immediately
-  expect(collectionStore.rawItems.length).toBe(1);
-  expect(collectionStore.rawItems[0].id).toMatch(/^temp-/);
+import { DepotState } from '$lib/features/depot/DepotState.svelte';
+import { makeVehicle } from './fixtures';
 
-  // 3. Resolve/reject mock
-  const result = await createPromise;
-
-  // 4. Assert final state (revert)
-  expect(result).toBeNull();
-  expect(collectionStore.rawItems).toEqual([]);
+const depotWith = (...ids: string[]): SafeResult<DepotView> => ({
+  ok: true,
+  data: { rollingStocks: ids.map((id) => makeVehicle(id)) }
 });
-```
 
-**Delay Helpers:**
+describe('DepotState', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-```typescript
-// Mock command that succeeds after delay
-tauriMock.mockCommandWithDelay('save_item', 50, successData);
+  it('keeps the vehicles when loading again fails', async () => {
+    const state = new DepotState();
+    getDepot.mockResolvedValueOnce(depotWith('1'));
+    await state.load();
 
-// Mock command that fails after delay
-tauriMock.mockCommandErrorWithDelay('save_item', 50, errorData);
-```
+    getDepot.mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'database', message: 'Depot unavailable', retryable: true }
+    });
+    await state.load();
 
-### 5. **Prop-Driven Component Design**
+    expect(state.error?.kind).toBe('database');
+    expect(state.vehicles).toHaveLength(1);
+  });
 
-Components should receive data via props and emit events, minimizing direct store access in component logic.
+  it('ignores an answer that arrives after a newer one', async () => {
+    const first = Promise.withResolvers<SafeResult<DepotView>>();
+    const second = Promise.withResolvers<SafeResult<DepotView>>();
+    getDepot.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
 
-✅ **Testable Component:**
+    const state = new DepotState();
+    const loads = [state.load(), state.load()];
+    second.resolve(depotWith('1', '2'));
+    first.resolve(depotWith('1'));
+    await Promise.all(loads);
 
-```svelte
-<script lang="ts">
-  let { items = [], onDelete } = $props();
-</script>
-
-{#each items as item}
-  <button onclick={() => onDelete(item.id)}>Delete</button>
-{/each}
-```
-
-**Test:**
-
-```typescript
-it('should call onDelete with correct ID', async () => {
-  const onDelete = vi.fn();
-  const user = userEvent.setup();
-
-  render(ItemList, { props: { items: mockItems, onDelete } });
-
-  const button = screen.getByRole('button', { name: /delete/i });
-  await user.click(button);
-
-  expect(onDelete).toHaveBeenCalledWith('item-1');
-});
-```
-
-❌ **Hard to Test:** Components that directly import and mutate stores make it difficult to isolate behavior.
-
-## Testing Svelte 5 Components
-
-### DOM Updates: Use `waitFor` and `userEvent`
-
-For component tests, DOM updates are **not synchronous**. Use `@testing-library/svelte` utilities:
-
-```typescript
-import { render, screen, waitFor } from '@testing-library/svelte';
-import userEvent from '@testing-library/user-event';
-
-it('should update UI after async operation', async () => {
-  const user = userEvent.setup();
-  tauriMock.mockCommand('save_data', { success: true });
-
-  render(MyComponent);
-
-  const button = screen.getByRole('button', { name: /save/i });
-  await user.click(button);
-
-  // Wait for DOM to update after async operation
-  await waitFor(() => {
-    expect(screen.getByText('Saved successfully')).toBeInTheDocument();
+    expect(state.vehicles).toHaveLength(2);
+    expect(state.isLoading).toBe(false);
   });
 });
 ```
 
-**Prefer:**
+### Components
 
-- `await user.click(...)` over `fireEvent.click(...)`
-- `waitFor(() => expect(...))` for async DOM updates
-- Direct assertions for synchronous state changes in stores
-
-**Avoid:**
-
-- Manual `flushSync()` calls (use `waitFor` instead)
-- `fireEvent` (use `userEvent` for better browser simulation)
-
-## Mocking Strategy
-
-### Tauri Commands
+Test what the user sees and does. Find elements by role and name, and act with `userEvent`:
 
 ```typescript
-// Success case
-tauriMock.mockCommand('get_item', { id: '123', name: 'Test' });
+// src/__tests__/lib/components/FilterChip.test.ts
+import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import FilterChip from '$lib/components/FilterChip.svelte';
 
-// Error case
-tauriMock.mockCommandError('get_item', { NotFound: 'Item not found' });
+it('selects the option when it is clicked', async () => {
+  const user = userEvent.setup();
+  const onSelect = vi.fn();
+  render(FilterChip, {
+    props: { option: { label: 'Railcars', count: 3, selected: false, onSelect } }
+  });
 
-// With delay (for race conditions)
-tauriMock.mockCommandWithDelay('slow_operation', 100, resultData);
+  await user.click(screen.getByRole('button', { name: /railcars/i }));
 
-// Parameterized response
-tauriMock.mockCommand('get_item_by_id', (args) => {
-  return { id: args.id, name: `Item ${args.id}` };
+  expect(onSelect).toHaveBeenCalledOnce();
 });
 ```
 
-### SvelteKit Modules
+The DOM changes a moment after the state. After an operation that is not awaited, use
+`findBy…` or `waitFor(() => expect(…))`.
+
+### Pages
+
+A page reads its state from a context, which must be set by a parent. Render it through a small
+harness component that sets the context, as `src/__tests__/routes/PublicationsPageHarness.svelte`
+does. Cover the four cases of a page: not loaded yet, failed, empty, and with data.
+
+### SvelteKit and toasts
+
+`$app/*` is replaced by the modules in `src/__tests__/mocks/sveltekit/`. To check a navigation or a
+toast, mock the module and look at the call:
 
 ```typescript
-// Mock navigation
-import { goto } from '$app/navigation';
-
-await user.click(linkButton);
-expect(goto).toHaveBeenCalledWith('/my-collection');
-
-// Mock page store
-import { page } from '$app/stores';
-
-page.set({
-  url: new URL('http://localhost/collection?scale=H0'),
-  params: { id: '123' }
-  // ... other fields
-});
+const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('$lib/toaster', () => ({ toaster }));
 ```
 
-### Toaster Notifications
+### End to end
 
-```typescript
-import { toaster } from '$lib/toaster';
+The specs are in `test/e2e/`. Cover the main path of a feature and leave the edge cases to the
+other tests.
 
-await collectionStore.createItem(input);
-
-expect(toaster.success).toHaveBeenCalledWith(expect.objectContaining({ title: 'Success' }));
-```
-
-## Best Practices
-
-### ✅ Do
-
-- **Reset mocks between tests:** Use `beforeEach(() => { tauriMock.reset(); vi.clearAllMocks(); })`
-- **Test happy path first:** Success cases establish baseline behavior
-- **Test error paths:** Verify UI handles errors gracefully
-- **Assert synchronously for stores:** `$state` and `$derived` update immediately in .svelte.ts files
-- **Use `waitFor` for components:** DOM updates are async
-- **Test optimistic updates:** Verify UI updates before AND after backend response
-
-### ❌ Don't
-
-- **Mock internal implementation details:** Mock at boundaries (IPC, navigation, toaster)
-- **Test Svelte compiler output:** Focus on behavior, not how Svelte renders
-- **Use real Tauri backend in tests:** Always mock `invoke` calls
-- **Write browser/E2E tests here:** This suite is for unit/integration only
-- **Assert on loading spinners:** Test loading state via store properties, not DOM elements
+- The specs share one session, to start the application only once. Each one creates its own
+  records, and does not count on the totals that another leaves.
+- A test that needs an empty application, or a restart, opens its own with `openInstance`.
+- Data that a test needs but is not about goes through the backend commands, with the helpers of
+  `support.js`.
+- A new spec must be added to the list in `wdio.conf.js`.
 
 ## Running Tests
 
@@ -400,72 +293,28 @@ coverage scripts do not modify CI/CD workflows.
 
 ## Troubleshooting
 
-### Tests fail with "Unmocked Tauri command"
+### The test calls the real module instead of the mock
 
-**Cause:** Test is calling `invoke` without a corresponding mock.
+The path in `vi.mock` must lead to the same file that the code imports. A state that imports
+`./services/DepotService` is mocked with `$lib/features/depot/services/DepotService`.
 
-**Fix:** Add mock before the test runs:
+### "Cannot access … before initialization" in a mock
 
-```typescript
-tauriMock.mockCommand('missing_command', mockResponse);
-```
+The factory of `vi.mock` uses a variable of the file. Make the variable with `vi.hoisted`.
 
-### `$derived` values not updating in tests
+### A change is not in the DOM yet
 
-**Cause:** Likely testing a component (DOM), not store logic.
+Wait for it with `findBy…` or `waitFor`. If the test is about the state and not the DOM, test the
+state class instead.
 
-**Fix:** For components, use `waitFor`:
+### "Cannot find module '$app/…'"
 
-```typescript
-await waitFor(() => {
-  expect(screen.getByText('Updated Value')).toBeInTheDocument();
-});
-```
-
-For stores, ensure you're calling methods that trigger state changes:
-
-```typescript
-collectionStore.setQuery('test'); // Triggers $derived update
-expect(collectionStore.filteredItems).toHaveLength(1); // Assert immediately
-```
-
-### Mock not being used (test calls real implementation)
-
-**Cause:** Mock is defined after the import.
-
-**Fix:** Define mocks at the top of the file before imports, or use `vi.mock()` hoisting:
-
-```typescript
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: tauriMock.getInvokeMock()
-}));
-
-// Then import modules that use invoke
-import { myStore } from '$lib/stores/myStore';
-```
-
-### Component tests fail with "Cannot find module '$app/...'"
-
-**Cause:** SvelteKit modules not mocked or alias not configured.
-
-**Fix:** Check `vitest.config.ts` has correct alias:
-
-```typescript
-resolve: {
-  alias: {
-    $lib: resolve(__dirname, './src/lib'),
-    $app: resolve(__dirname, './src/__tests__/mocks/sveltekit')
-  }
-}
-```
+The module has no mock in `src/__tests__/mocks/sveltekit/`, which `vitest.config.ts` uses for
+`$app`. Add it there.
 
 ## Related Documentation
 
-- [Vitest Documentation](https://vitest.dev/)
-- [Testing Library Svelte](https://testing-library.com/docs/svelte-testing-library/intro)
-- [Tauri Testing Guide](https://v2.tauri.app/develop/tests/)
-- [Svelte 5 Runes](https://svelte.dev/docs/svelte/what-are-runes)
-
----
-
-**Last Updated:** December 31, 2025
+- [Vitest](https://vitest.dev/)
+- [Svelte Testing Library](https://testing-library.com/docs/svelte-testing-library/intro)
+- [Testing in Svelte](https://svelte.dev/docs/svelte/testing)
+- [Tauri tests](https://v2.tauri.app/develop/tests/)
