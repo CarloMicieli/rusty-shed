@@ -6,15 +6,8 @@ import * as m from '#lib/paraglide/messages.js';
 import type { GlobalSearchResultView } from '#lib/bindings.ts';
 import SearchPage from '../../routes/search/+page.svelte';
 
-const service = vi.hoisted(() => ({
-  results: [] as GlobalSearchResultView[],
-  isLoading: false,
-  error: null,
-  search: vi.fn(),
-  reset: vi.fn()
-}));
-
-vi.mock('#lib/features/search/index.ts', () => ({ setSearchContext: () => service }));
+const globalSearch = vi.hoisted(() => vi.fn());
+vi.mock('#lib/bindings.ts', () => ({ commands: { globalSearch } }));
 
 const result: GlobalSearchResultView = {
   railwayModelId: 'trn:railway-model:acme:1',
@@ -34,11 +27,11 @@ describe('results of the global search', () => {
   });
 
   it('open the page of a collection item', async () => {
-    service.results = [result];
+    globalSearch.mockResolvedValue([result]);
     render(SearchPage);
 
     await fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(m.search_source_collection()) })
+      await screen.findByRole('button', { name: new RegExp(m.search_source_collection()) })
     );
 
     expect(goto).toHaveBeenCalledWith('/collection/11111111-1111-1111-1111-111111111111');
@@ -47,11 +40,11 @@ describe('results of the global search', () => {
   it('open the page of a wishlist item with its full id', async () => {
     const itemId = 'trn:wishlist-item:22222222-2222-2222-2222-222222222222';
     const parentId = 'trn:wishlist:33333333-3333-3333-3333-333333333333';
-    service.results = [{ ...result, source: 'wishlist', itemId, parentId }];
+    globalSearch.mockResolvedValue([{ ...result, source: 'wishlist', itemId, parentId }]);
     render(SearchPage);
 
     await fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(m.search_source_wishlist()) })
+      await screen.findByRole('button', { name: new RegExp(m.search_source_wishlist()) })
     );
 
     expect(goto).toHaveBeenCalledWith(`/wishlists/${parentId}/items/${itemId}`);

@@ -159,7 +159,7 @@ vi.mock('#lib/components/SidebarNavigation.svelte', () => ({
 vi.mock('#lib/components/BottomNavigation.svelte', () => ({
   default: function BottomNavigationStub() {}
 }));
-vi.mock('#lib/components/SearchBar.svelte', () => ({
+vi.mock('#lib/features/search/components/SearchBar.svelte', () => ({
   default: function SearchBarStub() {}
 }));
 vi.mock('#lib/components/ui/sonner/index.ts', () => ({

@@ -25,6 +25,14 @@ describe('Collection', () => {
     await browser.refresh();
   });
 
+  it('finds a road number with a dot in the search bar', async () => {
+    const search = $('header input[type="text"]');
+    await search.setValue('E2E.101');
+    await $('//header//button[contains(., "Collected locomotive")]').waitForExist();
+    await browser.keys('Escape');
+    await expect(search).toHaveValue('');
+  });
+
   it('opens a model from the dropdown of the search bar', async () => {
     await $('header input[type="text"]').setValue('Collected locomotive');
     await press($('//header//button[contains(., "Collected locomotive")]'));

@@ -69,7 +69,7 @@ Shown by the root layout in place of the app until the welcome is completed.
 
 - **Search Page**
   - **Location:** src/routes/search/+page.svelte
-  - **Summary:** Global search interface for models and wishlists.
+  - **Summary:** Global search interface for models and wishlists. The search bar in the header (`src/lib/features/search/components/SearchBar.svelte`) searches the same way.
   - **Children:**
     - **SearchResultCard**  
       _Location:_ src/lib/features/search/components/SearchResultCard.svelte  

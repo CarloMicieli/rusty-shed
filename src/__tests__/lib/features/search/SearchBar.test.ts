@@ -1,0 +1,136 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GlobalSearchResultView } from '#lib/bindings.ts';
+
+const goto = vi.hoisted(() => vi.fn());
+const globalSearch = vi.hoisted(() => vi.fn());
+vi.mock('$app/navigation', () => ({ goto }));
+vi.mock('#lib/bindings.ts', () => ({ commands: { globalSearch } }));
+
+import SearchBar from '#lib/features/search/components/SearchBar.svelte';
+import * as m from '#lib/paraglide/messages.js';
+
+const makeResult = (overrides: Partial<GlobalSearchResultView> = {}): GlobalSearchResultView => ({
+  railwayModelId: 'trn:railway-model:roco:88',
+  source: 'collection',
+  itemId: 'trn:collection-item:55555555-5555-5555-5555-555555555555',
+  parentId: null,
+  displayName: 'BR 88',
+  manufacturerName: 'Roco',
+  ...overrides
+});
+
+const input = () => screen.getByRole('textbox');
+const type = (value: string) => fireEvent.input(input(), { target: { value } });
+
+/** Types and waits for the search to start */
+async function searchFor(value: string) {
+  await type(value);
+  await vi.advanceTimersByTimeAsync(300);
+}
+
+describe('SearchBar', () => {
+  beforeEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalSearch.mockReset();
+    globalSearch.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('does not search for less than 2 characters', async () => {
+    render(SearchBar);
+    await searchFor('a');
+    expect(globalSearch).not.toHaveBeenCalled();
+  });
+
+  it('searches only for the latest text, once the user stops typing', async () => {
+    render(SearchBar);
+    await type('br');
+    await type('E.444');
+    await vi.advanceTimersByTimeAsync(299);
+    expect(globalSearch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(globalSearch).toHaveBeenCalledExactlyOnceWith({ query: 'E.444', lang: 'en' });
+  });
+
+  it('ignores the answer to an older search', async () => {
+    let answerOld = (_results: GlobalSearchResultView[]) => {};
+    globalSearch.mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)));
+    render(SearchBar);
+    await searchFor('old');
+    globalSearch.mockResolvedValue([makeResult({ displayName: 'Newest result' })]);
+    await searchFor('new');
+    expect(await screen.findByText('Newest result')).toBeInTheDocument();
+
+    answerOld([makeResult({ displayName: 'Old result' })]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(screen.queryByText('Old result')).not.toBeInTheDocument();
+  });
+
+  it('opens the search page on Enter, without a list that covers it', async () => {
+    globalSearch.mockResolvedValue([makeResult()]);
+    render(SearchBar);
+    await type('  br 101  ');
+    await fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(goto).toHaveBeenCalledExactlyOnceWith('/search?q=br%20101');
+
+    await vi.advanceTimersByTimeAsync(300);
+    expect(globalSearch).not.toHaveBeenCalled();
+    expect(screen.queryByText('BR 88')).not.toBeInTheDocument();
+  });
+
+  it('says when nothing was found', async () => {
+    render(SearchBar);
+    await searchFor('steam');
+    expect(await screen.findByText(m.app_search_no_results())).toBeInTheDocument();
+  });
+
+  it('does not say that nothing was found when the search failed', async () => {
+    globalSearch.mockRejectedValue({ DatabaseError: { message: 'boom', error_id: 'e-1' } });
+    render(SearchBar);
+    await searchFor('steam');
+    expect(await screen.findByRole('alert')).toHaveTextContent(m.error_toast_database());
+    expect(screen.queryByText(m.app_search_no_results())).not.toBeInTheDocument();
+  });
+
+  it('forgets the search on Escape', async () => {
+    globalSearch.mockResolvedValue([makeResult()]);
+    render(SearchBar);
+    await searchFor('br 88');
+    expect(await screen.findByText('BR 88')).toBeInTheDocument();
+    await fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(input()).toHaveValue('');
+    expect(screen.queryByText('BR 88')).not.toBeInTheDocument();
+  });
+
+  it('does not search after it is removed', async () => {
+    const { unmount } = render(SearchBar);
+    await type('steam');
+    unmount();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(globalSearch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [makeResult(), '/collection/55555555-5555-5555-5555-555555555555'],
+    [
+      makeResult({ source: 'wishlist', itemId: 'trn:wishlist-item:2', parentId: 'trn:wishlist:3' }),
+      '/wishlists/trn:wishlist:3/items/trn:wishlist-item:2'
+    ]
+  ])('opens the page of the chosen model (%#)', async (result, path) => {
+    globalSearch.mockResolvedValue([result]);
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+    render(SearchBar);
+    await searchFor('br 88');
+    await fireEvent.click(await screen.findByRole('button', { name: /BR 88/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith(path);
+    await waitFor(() => expect(input()).toHaveValue(''));
+  });
+});

@@ -1,118 +1,81 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import type { GlobalSearchResultView } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Input } from '#lib/components/ui/input/index.ts';
-  import { commands, type RailwayModelView } from '#lib/bindings.ts';
-  import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { isSearchable, SearchState } from '../SearchState.svelte';
+  import { resultPath, sourceLabel } from '../utils/search-results';
 
-  const collectionState = getCollectionContext();
+  /** The rest are on the search page */
+  const MAX_SHOWN = 10;
+  const DELAY_MS = 300;
+
+  const search = new SearchState();
+  const results = $derived(search.results.slice(0, MAX_SHOWN));
 
   let isExpanded = $state(false);
   let query = $state('');
-  let results = $state<RailwayModelView[]>([]);
-  let isSearching = $state(false);
   let showResults = $state(false);
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let requestSequence = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function invalidatePendingSearch() {
-    requestSequence += 1;
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-  }
+  onDestroy(() => clearTimeout(timer));
 
-  function toggleSearch() {
-    invalidatePendingSearch();
-    isExpanded = !isExpanded;
-    if (!isExpanded) {
-      query = '';
-      results = [];
-      showResults = false;
-      isSearching = false;
-    }
-  }
-
-  function handleInput(value: string) {
-    query = value;
-    invalidatePendingSearch();
-    if (debounceTimer) clearTimeout(debounceTimer);
-    const sequence = requestSequence;
-
-    if (value.length < 2) {
-      results = [];
-      showResults = false;
-      isSearching = false;
-      return;
-    }
-
-    debounceTimer = setTimeout(() => void runSearch(value, sequence), 300);
-  }
-
-  async function runSearch(q: string, sequence: number) {
-    isSearching = true;
-    showResults = true;
-    try {
-      const ids = await commands.searchRailwayModels({ query: q });
-      if (sequence !== requestSequence) return;
-
-      const lang = getLocale();
-      const modelResults = await Promise.allSettled(
-        ids.slice(0, 10).map(async (id) => {
-          return commands.getRailwayModelById(id, lang);
-        })
-      );
-      if (sequence !== requestSequence) return;
-
-      results = modelResults.flatMap((result) =>
-        result.status === 'fulfilled' && result.value ? [result.value] : []
-      );
-    } catch {
-      if (sequence === requestSequence) results = [];
-    } finally {
-      if (sequence === requestSequence) isSearching = false;
-    }
-  }
-
-  function goToModel(railwayModelId: string) {
-    const collectionItem = collectionState.items.find(
-      (item) => item.railwayModel.railwayModelId === railwayModelId
-    );
-    if (collectionItem) {
-      // The page adds the prefix of the id itself
-      window.location.assign(`/collection/${collectionItem.id.split(':').pop()}`);
-    } else {
-      window.location.assign('/collection');
-    }
+  /** Forgets the search, also when it has not started or ended yet */
+  function clear() {
+    clearTimeout(timer);
+    search.reset();
     showResults = false;
     query = '';
   }
 
+  function toggleSearch() {
+    isExpanded = !isExpanded;
+    clear();
+  }
+
+  function handleInput(value: string) {
+    if (!isSearchable(value)) clear();
+    query = value;
+    clearTimeout(timer);
+    if (!isSearchable(value)) return;
+    // Until then, what was found for the text before stays
+    timer = setTimeout(() => {
+      showResults = true;
+      void search.search(value);
+    }, DELAY_MS);
+  }
+
+  function openResult(result: GlobalSearchResultView) {
+    // Loads the app again, as the page of a model doesn't notice that it is about another one
+    window.location.assign(resultPath(result));
+    clear();
+  }
+
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && query.trim().length >= 2) {
+    if (e.key === 'Enter' && isSearchable(query)) {
+      const path = `${resolve('search')}?q=${encodeURIComponent(query.trim())}`;
+      // The page searches again, and nothing may cover it
+      clearTimeout(timer);
+      search.reset();
       showResults = false;
-      goto(`/search?q=${encodeURIComponent(query.trim())}`);
-      return;
-    }
-    if (e.key === 'Escape') {
-      invalidatePendingSearch();
-      showResults = false;
-      query = '';
-      results = [];
-      isSearching = false;
+      isExpanded = false;
+      void goto(path);
+    } else if (e.key === 'Escape') {
+      clear();
     }
   }
 </script>
 
 <!-- Desktop: Inline Input -->
 <div class="relative hidden w-64 items-center lg:flex xl:w-96">
-  {#if isSearching}
+  {#if search.isLoading}
     <Loader2
       class="text-surface-400 pointer-events-none absolute left-3 z-10 animate-spin"
       size={18}
@@ -132,27 +95,33 @@
     }}
   />
 
-  {#if showResults && query.length >= 2}
+  {#if showResults}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-zinc-800 bg-layout-surface shadow-xl"
       onmousedown={(e) => e.preventDefault()}
     >
-      {#if isSearching}
-        <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_instruction()}</div>
+      {#if search.isLoading}
+        <div class="px-4 py-3 text-xs text-zinc-500">{m.search_loading()}</div>
+      {:else if search.error}
+        <div class="px-4 py-3 text-xs text-destructive" role="alert">
+          {getToastMessage(search.error)}
+        </div>
       {:else if results.length === 0}
         <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_no_results()}</div>
       {:else}
-        {#each results as model (model.id)}
+        {#each results as result (result.itemId)}
           <button
             type="button"
             class="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-zinc-800/60"
-            onclick={() => goToModel(model.id)}
+            onclick={() => openResult(result)}
           >
             <div class="min-w-0 flex-1">
-              <p class="truncate text-xs font-semibold text-zinc-200">{model.description}</p>
+              <p class="truncate text-xs font-semibold text-zinc-200">
+                {result.displayName || result.railwayModelId}
+              </p>
               <p class="truncate text-xs text-zinc-500">
-                {model.manufacturer?.display ?? '—'} · {model.productCode}
+                {result.manufacturerName} · {sourceLabel(result)}
               </p>
             </div>
           </button>
@@ -188,28 +157,34 @@
         />
       </div>
 
-      {#if isSearching}
+      {#if search.isLoading}
         <div class="text-surface-400 mt-8 text-center text-sm tracking-widest uppercase">
-          {m.app_search_instruction()}
+          {m.search_loading()}
+        </div>
+      {:else if search.error}
+        <div class="mt-8 text-center text-sm text-destructive" role="alert">
+          {getToastMessage(search.error)}
         </div>
       {:else if results.length > 0}
         <div class="mt-4 space-y-2">
-          {#each results as model (model.id)}
+          {#each results as result (result.itemId)}
             <button
               type="button"
               class="flex w-full items-start gap-3 rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-3 text-left"
-              onclick={() => goToModel(model.id)}
+              onclick={() => openResult(result)}
             >
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-zinc-200">{model.description}</p>
+                <p class="truncate text-sm font-semibold text-zinc-200">
+                  {result.displayName || result.railwayModelId}
+                </p>
                 <p class="truncate text-xs text-zinc-500">
-                  {model.manufacturer?.display ?? '—'} · {model.productCode}
+                  {result.manufacturerName} · {sourceLabel(result)}
                 </p>
               </div>
             </button>
           {/each}
         </div>
-      {:else if query.length >= 2}
+      {:else if showResults}
         <div class="text-surface-400 mt-8 text-center text-sm">{m.app_search_no_results()}</div>
       {:else}
         <div class="text-surface-400 mt-8 text-center text-sm tracking-widest uppercase">

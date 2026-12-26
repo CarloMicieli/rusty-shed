@@ -1,8 +1,8 @@
 <script lang="ts">
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Heart from '@lucide/svelte/icons/heart';
-  import * as m from '#lib/paraglide/messages.js';
   import type { GlobalSearchResultView } from '#lib/bindings.ts';
+  import { sourceLabel } from '../utils/search-results';
 
   interface Props {
     /** The search result to display. */
@@ -14,16 +14,13 @@
   const { result, onclick }: Props = $props();
 
   const isCollection = $derived(result.source === 'collection');
-  const sourceLabel = $derived(
-    isCollection ? m.search_source_collection() : m.search_source_wishlist()
-  );
 </script>
 
 <button
   type="button"
   class="group flex w-full cursor-pointer items-center gap-4 rounded-xl border border-zinc-800 bg-layout-surface px-4 py-3 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-900/60"
   {onclick}
-  aria-label="{result.displayName} — {sourceLabel}"
+  aria-label="{result.displayName} — {sourceLabel(result)}"
 >
   <!-- Source icon -->
   <div
@@ -52,6 +49,6 @@
       ? 'bg-amber-500/10 text-amber-400'
       : 'bg-rose-500/10 text-rose-400'}"
   >
-    {sourceLabel}
+    {sourceLabel(result)}
   </span>
 </button>
