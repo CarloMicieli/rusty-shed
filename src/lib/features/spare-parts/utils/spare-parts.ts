@@ -1,11 +1,6 @@
-import type {
-  CommandError,
-  MaintenanceType,
-  SparePartType,
-  SpareProductView
-} from '#lib/bindings.ts';
+import type { MaintenanceType, SparePartType, SpareProductView } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
-import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
 
 const PART_TYPES: Record<SparePartType, () => string> = {
   COUPLERS: () => m.spare_parts_type_couplers()
@@ -47,20 +42,14 @@ export function filterSpareProducts(
 }
 
 /** Explains a stock that is not enough in the language of the app, and any other error as it is */
-export function sparePartsErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error === 'object' && error !== null && 'ValidationError' in error) {
-    const fields = (error as CommandError).ValidationError?.fields;
-    const issue = fields?.quantity?.[0];
-    const amount = (name: string) => Number(issue?.params?.[name]?.value ?? 0);
-    if (issue?.code === 'error_insufficient_stock') {
-      return m.spare_parts_shortage({
-        available: amount('available'),
-        missing: amount('missing')
-      });
-    }
-    if (issue?.code === 'error_pieces_already_used') {
-      return m.spare_parts_pieces_in_use({ missing: amount('missing') });
-    }
+export function sparePartsErrorMessage(error: NormalizedError, fallback: string): string {
+  const issue = error.issues?.quantity?.[0];
+  const amount = (name: string) => Number(issue?.params[name] ?? 0);
+  if (issue?.code === 'error_insufficient_stock') {
+    return m.spare_parts_shortage({ available: amount('available'), missing: amount('missing') });
   }
-  return `${fallback}: ${getErrorMessage(normalizeError(error))}`;
+  if (issue?.code === 'error_pieces_already_used') {
+    return m.spare_parts_pieces_in_use({ missing: amount('missing') });
+  }
+  return `${fallback}: ${getErrorMessage(error)}`;
 }

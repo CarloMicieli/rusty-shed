@@ -12,6 +12,7 @@
     type CollectionView
   } from '#lib/bindings.ts';
   import { safeInvoke } from '#lib/shared/services/TauriAdapter.ts';
+  import { normalizeError } from '#lib/shared/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
@@ -248,7 +249,7 @@
       onSuccess?.();
       onClose();
     } catch (err) {
-      error = sparePartsErrorMessage(err, m.maintenance_add_event_error());
+      error = sparePartsErrorMessage(normalizeError(err), m.maintenance_add_event_error());
       console.error('[LogMaintenanceDrawer] Submit error:', err);
     } finally {
       isSubmitting = false;

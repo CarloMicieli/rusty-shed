@@ -9,7 +9,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ExchangeRateFailure } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
-import type { NormalizedError, SafeResult } from '../domain/errors';
+import type { NormalizedError, SafeResult, ValidationIssue } from '../domain/errors';
 
 /**
  * Rust CommandError as serialized by Tauri.
@@ -80,6 +80,23 @@ function normalizeValidationFields(value: unknown): Record<string, string> {
   );
 }
 
+/** The issues that have a code, or undefined when none has */
+function validationIssues(value: unknown): Record<string, ValidationIssue[]> | undefined {
+  if (!isRecord(value)) return undefined;
+  const issues = Object.entries(value).flatMap(([field, raw]) => {
+    const coded = (Array.isArray(raw) ? raw : [raw]).flatMap((issue) => {
+      if (!isRecord(issue) || typeof issue.code !== 'string') return [];
+      const params: Record<string, unknown> = {};
+      for (const [name, param] of Object.entries(isRecord(issue.params) ? issue.params : {})) {
+        params[name] = isRecord(param) ? param.value : param;
+      }
+      return [{ code: issue.code, params }];
+    });
+    return coded.length > 0 ? [[field, coded] as const] : [];
+  });
+  return issues.length > 0 ? Object.fromEntries(issues) : undefined;
+}
+
 /**
  * Normalize a Rust CommandError into our application's NormalizedError format.
  *
@@ -132,10 +149,12 @@ export function normalizeError(error: unknown): NormalizedError {
       const fields = isRecord(err.ValidationError.fields)
         ? err.ValidationError.fields
         : err.ValidationError;
+      const issues = validationIssues(fields);
       return {
         kind: 'validation',
         message: 'Validation failed',
         fields: normalizeValidationFields(fields),
+        ...(issues && { issues }),
         errorId:
           typeof err.ValidationError.error_id === 'string'
             ? err.ValidationError.error_id

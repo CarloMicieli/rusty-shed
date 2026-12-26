@@ -22,17 +22,6 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   getDashboardContext: () => ({ dueMaintenance: [] })
 }));
-vi.mock(
-  '#lib/features/spare-parts/services/SparePartsService.svelte.ts',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('#lib/features/spare-parts/services/SparePartsService.svelte.ts')
-      >();
-    return { ...actual, getSparePartsContext: () => new actual.SparePartsService() };
-  }
-);
-
 import SparePartsPage from '../../routes/spare-parts/+page.svelte';
 import { makeHistory, makeSpareProduct, stockError } from '../lib/features/spare-parts/fixtures';
 
@@ -171,7 +160,7 @@ describe('routes/spare-parts/+page.svelte', () => {
       })
     );
     // The spending changed too
-    expect(commands.getBudgetDashboard).toHaveBeenCalled();
+    await waitFor(() => expect(commands.getBudgetDashboard).toHaveBeenCalled());
   });
 
   it('shows what was bought and used', async () => {
@@ -219,6 +208,29 @@ describe('routes/spare-parts/+page.svelte', () => {
         purchaseId: 'purchase'
       })
     );
+  });
+
+  it('reads the spending again only after a purchase was deleted', async () => {
+    commands.deleteSparePurchase.mockRejectedValueOnce(new Error('locked'));
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Close couplers' }));
+    const details = await dialog('Close couplers');
+    await fireEvent.click(details.getByRole('button', { name: /^Delete purchase/ }));
+    await confirm('Delete purchase');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalled());
+    expect(commands.getBudgetDashboard).not.toHaveBeenCalled();
+
+    await fireEvent.click(details.getByRole('button', { name: /^Delete purchase/ }));
+    await confirm('Delete purchase');
+    await waitFor(() => expect(commands.getBudgetDashboard).toHaveBeenCalled());
+  });
+
+  it('says when the details of a product could not be read', async () => {
+    commands.getSpareProductHistory.mockRejectedValue(new Error('locked'));
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Close couplers' }));
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
   it('says why a product in use is not deleted', async () => {

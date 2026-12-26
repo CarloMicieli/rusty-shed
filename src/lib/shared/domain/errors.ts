@@ -20,6 +20,13 @@ export type ErrorKind =
   | 'exchange_rate'
   | 'unknown';
 
+/** A rule of the backend that a value breaks, for a message that needs more than its text */
+export interface ValidationIssue {
+  code: string;
+  /** What the rule was checked against, such as how many pieces are missing */
+  params: Record<string, unknown>;
+}
+
 /**
  * Normalized error structure used throughout the application.
  *
@@ -54,6 +61,12 @@ export interface NormalizedError {
    * Key is the field name, value is the error message for that field.
    */
   fields?: Record<string, string>;
+
+  /**
+   * The broken rules by field, when the backend tells their code.
+   * Only populated for validation errors.
+   */
+  issues?: Record<string, ValidationIssue[]>;
 }
 
 /**

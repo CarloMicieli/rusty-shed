@@ -323,7 +323,8 @@ describe('invokeOrThrow', () => {
           code: 'invalid_format',
           email: 'invalid',
           misc: 'Invalid value'
-        }
+        },
+        issues: { code: [{ code: 'invalid_format', params: {} }] }
       });
     });
 
@@ -411,7 +412,8 @@ describe('invokeOrThrow', () => {
           a: 'm',
           b: 'c',
           c: 'Invalid value'
-        }
+        },
+        issues: { b: [{ code: 'c', params: {} }] }
       });
     });
 

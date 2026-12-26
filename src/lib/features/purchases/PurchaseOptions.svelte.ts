@@ -13,8 +13,7 @@ import {
   getSceneryProducts,
   sceneryTitle
 } from '#lib/features/scenery-inventory/index.ts';
-import type { SparePartsService } from '#lib/features/spare-parts/index.ts';
-import { spareProductTitle } from '#lib/features/spare-parts/utils/spare-parts.ts';
+import { getSpareProducts, spareProductTitle } from '#lib/features/spare-parts/index.ts';
 import {
   createTrackInventory,
   getTrackInventories,
@@ -26,11 +25,6 @@ import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 
 type ProductKind = Exclude<PurchaseKind, 'RAILWAY_MODEL'>;
 type StockKind = 'TRACK' | 'SCENERY';
-
-interface Services {
-  publications: PublicationsState;
-  spareParts: SparePartsService;
-}
 
 const toOption = ({ id, name }: { id: string; name: string }): SelectOption => ({
   value: id,
@@ -55,11 +49,11 @@ export class PurchaseOptions {
     SCENERY: [],
     SPARE_PART: []
   });
-  readonly #services: Services;
+  readonly #state: PublicationsState;
 
   /** A publication is bought only once */
   readonly #publications = $derived.by(() =>
-    (this.#services.publications.publications ?? [])
+    (this.#state.publications ?? [])
       .filter(({ purchase }) => !purchase)
       .map(({ publication }) => ({
         value: publication.id,
@@ -67,8 +61,8 @@ export class PurchaseOptions {
       }))
   );
 
-  constructor(services: Services) {
-    this.#services = services;
+  constructor(publications: PublicationsState) {
+    this.#state = publications;
   }
 
   async load(): Promise<void> {
@@ -81,10 +75,10 @@ export class PurchaseOptions {
       this.#loadProducts('SPARE_PART'),
       this.loadInventories('TRACK'),
       this.loadInventories('SCENERY'),
-      this.#services.publications.load()
+      this.#state.load()
     ]);
     // The state keeps its failure instead of throwing it
-    if (this.#services.publications.error) throw new Error(this.#services.publications.error);
+    if (this.#state.error) throw new Error(this.#state.error);
     this.manufacturers = manufacturers;
     this.sellers = sellers;
     const nameOf = (id: string) => manufacturers.find((other) => other.id === id)?.name ?? id;
@@ -154,7 +148,7 @@ export class PurchaseOptions {
           label: sceneryTitle(product)
         }));
       case 'SPARE_PART':
-        return (await this.#services.spareParts.fetchProducts()).map((product) => ({
+        return (await orThrow(getSpareProducts())).map((product) => ({
           value: product.id,
           label: spareProductTitle(product)
         }));
