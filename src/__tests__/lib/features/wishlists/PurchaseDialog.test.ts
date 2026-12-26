@@ -4,6 +4,9 @@ import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.sv
 
 // ── Paraglide messages ───────────────────────────────────────────────────────
 vi.mock('#lib/paraglide/messages.js', () => ({
+  common_close: () => 'Close',
+  purchase_dialog_success: () => 'Purchase recorded',
+  wishlist_price_error_load_sellers: () => 'Could not load the sellers',
   currency_label: () => 'Currency',
   purchase_currency_hint: () => 'Converted',
   error_exchange_rate_unreachable: () => 'No exchange rate',
@@ -50,14 +53,17 @@ const mockPurchaseWishlistItem = vi.fn();
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getSellers: () => mockGetSellers(),
-    purchaseWishlistItem: (args: unknown) => mockPurchaseWishlistItem(args)
+    purchaseWishlistItem: (args: unknown) => mockPurchaseWishlistItem(args),
+    getWishlists: () => Promise.resolve([])
   }
 }));
 
-const mockForceRefresh = vi.hoisted(() => vi.fn());
-vi.mock('#lib/features/collection/CollectionState.svelte.ts', () => ({
-  collectionState: { forceRefresh: mockForceRefresh }
-}));
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/wishlist-context')).withWishlistContext(importOriginal)
+);
+
+const mockToaster = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('#lib/toaster.ts', () => ({ toaster: mockToaster }));
 
 import { settingsState } from '#lib/state/settings.svelte.ts';
 
@@ -177,7 +183,7 @@ describe('PurchaseDialog.svelte', () => {
     render(PurchaseDialog, { props: { ...baseProps, onClose } });
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
 
-    await fireEvent.keyDown(window, { key: 'Escape' });
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -237,7 +243,7 @@ describe('PurchaseDialog.svelte', () => {
     });
   });
 
-  it('refreshes the collection, which now has the model', async () => {
+  it('tells that the purchase was saved, and lets the page refresh the collection', async () => {
     mockPurchaseWishlistItem.mockResolvedValue(null);
     const onSuccess = vi.fn();
     render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999, onSuccess } });
@@ -246,7 +252,7 @@ describe('PurchaseDialog.svelte', () => {
     await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-    expect(mockForceRefresh).toHaveBeenCalledOnce();
+    expect(mockToaster.success).toHaveBeenCalledWith('Purchase recorded', { duration: 2000 });
   });
 
   it('does not save a price that cannot be read', async () => {
@@ -265,7 +271,8 @@ describe('PurchaseDialog.svelte', () => {
     mockPurchaseWishlistItem.mockRejectedValue({
       DatabaseError: { message: 'Save failed', error_id: 'e-1' }
     });
-    render(PurchaseDialog, { props: baseProps });
+    const onSuccess = vi.fn();
+    render(PurchaseDialog, { props: { ...baseProps, onSuccess } });
 
     await waitFor(() => expect(screen.getByLabelText('Price Paid')).toBeInTheDocument());
 
@@ -280,6 +287,39 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(screen.getByText('Failed to save purchase. Please try again.')).toBeInTheDocument();
     });
-    expect(mockForceRefresh).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(mockToaster.success).not.toHaveBeenCalled();
+  });
+
+  it('stays open while the purchase is being saved', async () => {
+    let save = () => {};
+    mockPurchaseWishlistItem.mockReturnValue(
+      new Promise<null>((resolve) => (save = () => resolve(null)))
+    );
+    const onClose = vi.fn();
+    const onSuccess = vi.fn();
+    render(PurchaseDialog, {
+      props: { ...baseProps, initialPriceAmount: 4999, onClose, onSuccess }
+    });
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    save();
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+
+  it('can still be saved when the sellers cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetSellers.mockRejectedValue(new Error('locked'));
+    mockPurchaseWishlistItem.mockResolvedValue(null);
+    const onSuccess = vi.fn();
+    render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999, onSuccess } });
+
+    expect(await screen.findByText('Could not load the sellers')).toBeInTheDocument();
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
   });
 });

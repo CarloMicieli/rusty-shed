@@ -306,6 +306,7 @@
   "wishlists_stat_items": "Artikel",
   "wishlists_create_button": "Neue Liste erstellen",
   "wishlists_default_name": "Meine Wunschliste",
+  "wishlists_error_load": "Die Wunschlisten konnten nicht geladen werden",
   "wishlists_empty_title": "Noch keine Wunschlisten",
   "wishlists_empty_state": "Erfassen Sie die Modelle, die Sie gern in Ihrer Sammlung hätten.",
   "wishlists_items_empty": "Diese Wunschliste ist leer",

@@ -4,7 +4,6 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as Popover from '#lib/components/ui/popover/index.ts';
   import { Calendar } from '#lib/components/ui/calendar/index.ts';
-  import { commands } from '#lib/bindings.ts';
   import type {
     Currency,
     SellerView,
@@ -20,6 +19,7 @@
   import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
   import { cn } from '#lib/utils.js';
   import { isOpenItem } from '../utils/wishlist-items';
+  import { getWishlistContext } from '../WishlistState.svelte';
   import TrackedPrices from './TrackedPrices.svelte';
 
   interface Props {
@@ -48,6 +48,8 @@
     onTrackPrice,
     class: className
   }: Props = $props();
+
+  const wishlistState = getWishlistContext();
 
   // ── Active inline-edit field ─────────────────────────────────────────────
   // Used only for desiredPrice and addedDate (text input / calendar).
@@ -127,19 +129,18 @@
     activeField = null;
     datePopoverOpen = false;
 
-    try {
-      await commands.updateWishlistItem({
-        wishlistId,
-        itemId: item.id,
-        priority: partialArgs.priority ?? null,
-        status: partialArgs.status ?? null,
-        desiredPriceAmount: partialArgs.desiredPriceAmount,
-        desiredPriceCurrency: partialArgs.desiredPriceCurrency ?? null,
-        addedDate: partialArgs.addedDate ?? null,
-        // Left out unless given, as null clears the notes
-        notes: partialArgs.notes
-      });
-    } catch {
+    const result = await wishlistState.updateItem({
+      wishlistId,
+      itemId: item.id,
+      priority: partialArgs.priority ?? null,
+      status: partialArgs.status ?? null,
+      desiredPriceAmount: partialArgs.desiredPriceAmount,
+      desiredPriceCurrency: partialArgs.desiredPriceCurrency ?? null,
+      addedDate: partialArgs.addedDate ?? null,
+      // Left out unless given, as null clears the notes
+      notes: partialArgs.notes
+    });
+    if (!result.ok) {
       rollback();
       toaster.error(m.wishlist_item_error());
       return false;

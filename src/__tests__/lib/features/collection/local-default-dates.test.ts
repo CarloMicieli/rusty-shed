@@ -7,10 +7,15 @@ const { commands, invoke } = vi.hoisted(() => ({
     getSellers: vi.fn().mockResolvedValue([]),
     getSettings: vi.fn().mockResolvedValue({ currency: 'EUR' }),
     purchaseWishlistItem: vi.fn().mockResolvedValue(null),
-    sellCollectionItem: vi.fn().mockResolvedValue(null)
+    sellCollectionItem: vi.fn().mockResolvedValue(null),
+    addToWishlist: vi.fn(),
+    getWishlists: vi.fn().mockResolvedValue([])
   }
 }));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) =>
+  (await import('../../../mocks/wishlist-context')).withWishlistContext(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';
 import CollectionItemDetails from '#lib/features/collection/components/CollectionItemDetails.svelte';
@@ -95,13 +100,12 @@ it('receives a preorder on the local date', async () => {
 });
 it('leaves the date of a new wishlist item to the backend', async () => {
   freeze();
-  invoke.mockReset();
-  invoke.mockReturnValue(new Promise(() => {}));
+  commands.addToWishlist.mockReturnValue(new Promise(() => {}));
   const wishlists = createWishlistState();
   wishlists.itemsByWishlist['w'] = [];
   void wishlists.addItem('w', 'model');
-  await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
-  expect(invoke.mock.calls[0][1].input.addedDate).toBeNull();
+  await waitFor(() => expect(commands.addToWishlist).toHaveBeenCalledOnce());
+  expect(commands.addToWishlist.mock.calls[0][0].addedDate).toBeNull();
   // Nothing dated by the page is on screen in the meantime
   expect(wishlists.itemsByWishlist['w']).toEqual([]);
 });

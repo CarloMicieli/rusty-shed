@@ -1,13 +1,13 @@
 <script lang="ts">
   import Store from '@lucide/svelte/icons/store';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { commands } from '#lib/bindings.ts';
   import type { SellerView, TrackedPriceView, WishlistItem } from '#lib/bindings.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
+  import { getWishlistContext } from '../WishlistState.svelte';
 
   interface Props {
     item: WishlistItem;
@@ -21,6 +21,7 @@
 
   const { item, wishlistId, sellers, onRemoved, onTrackPrice }: Props = $props();
   const headingId = $props.id();
+  const wishlistState = getWishlistContext();
 
   let removing = $state.raw<TrackedPriceView | null>(null);
 
@@ -41,10 +42,13 @@
     const entry = removing;
     removing = null;
     if (!entry) return;
-    try {
-      await commands.removeWishlistPrice({ wishlistId, itemId: item.id, priceId: entry.id });
-    } catch (err) {
-      console.error('[Wishlist] Failed to delete the price:', err);
+    const result = await wishlistState.removePrice({
+      wishlistId,
+      itemId: item.id,
+      priceId: entry.id
+    });
+    if (!result.ok) {
+      console.error('[Wishlist] Failed to delete the price:', result.error);
       toaster.error(m.wishlist_price_error_remove());
       return;
     }

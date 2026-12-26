@@ -3,7 +3,6 @@
   import Store from '@lucide/svelte/icons/store';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { commands } from '#lib/bindings.ts';
   import type { Currency, Seller, SellerView } from '#lib/bindings.ts';
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
@@ -19,7 +18,8 @@
   import * as m from '#lib/paraglide/messages.js';
   import { trackedPriceSchema } from '#lib/schemas/tracked-price-form.ts';
   import type { TrackedPriceForm } from '#lib/schemas/tracked-price-form.ts';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { getWishlistContext } from '../WishlistState.svelte';
 
   interface Props {
     open?: boolean;
@@ -45,6 +45,7 @@
   }: Props = $props();
 
   const formId = $props.id();
+  const wishlistState = getWishlistContext();
   const validators = zod(trackedPriceSchema());
   const latestDate = today(getLocalTimeZone());
 
@@ -95,7 +96,7 @@
     try {
       const { valid, data } = await validateForm({ update: true });
       if (!valid || data.price === null) return;
-      await commands.trackWishlistPrice({
+      const result = await wishlistState.trackPrice({
         wishlistId,
         itemId,
         sellerId: data.sellerId,
@@ -103,11 +104,13 @@
         priceCurrency: currency,
         observedOn: data.observedOn
       });
+      if (!result.ok) {
+        console.error('[Wishlist] Failed to save the price:', result.error);
+        error = `${m.wishlist_price_error_save()}: ${getErrorMessage(result.error)}`;
+        return;
+      }
       open = false;
       onSaved();
-    } catch (err) {
-      console.error('[Wishlist] Failed to save the price:', err);
-      error = `${m.wishlist_price_error_save()}: ${getErrorMessage(normalizeError(err))}`;
     } finally {
       isSaving = false;
     }

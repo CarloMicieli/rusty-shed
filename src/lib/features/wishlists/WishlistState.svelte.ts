@@ -1,61 +1,33 @@
-import { setContext, getContext } from 'svelte';
-import { toaster } from '#lib/toaster.ts';
-import * as m from '#lib/paraglide/messages.js';
+import { createContext } from 'svelte';
 import type {
-  WishlistView,
+  AddRailwayModelResult,
+  AddRailwayModelToWishListArgs,
+  PurchaseWishlistArgs,
+  RemoveWishlistPriceArgs,
+  TrackWishlistPriceArgs,
+  UpdateWishlistItemArgs,
   WishlistItem,
   WishlistPreview,
-  WishlistItemView,
-  AddRailwayModelResult,
-  AddRailwayModelToWishListArgs
+  WishlistView
 } from '#lib/bindings.ts';
-import { existingModelMessage } from '#lib/features/catalogue/existing-model-message.ts';
-import {
-  safeInvoke,
-  getErrorMessage,
-  isRetryableError,
-  type NormalizedError
-} from '#lib/services/index.ts';
+import * as m from '#lib/paraglide/messages.js';
+import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import * as service from './services/WishlistService';
+import { toWishlistItem } from './utils/wishlist-items';
 
-// Using WishlistPreview from bindings directly
-export type { WishlistPreview as WishlistPreviewLite };
-
-function randomId() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  return Math.random().toString(36).slice(2);
-}
-
-function toastLoading(_id: string) {
-  // Note: Sonner returns toast ID from the function call, not accepts it as parameter
-  // For now, we'll just show the toast without tracking the ID
-  return toaster.loading(m.collection_toast_loading(), { duration: 4000 });
-}
-
-function toastSuccess(_id: string) {
-  // Dismiss the loading toast if we had stored its ID
-  // toaster.dismiss(id);
-  return toaster.success(m.collection_toast_success(), { duration: 2000 });
-}
-
-function toastError(_id: string, message?: string, retry?: () => void) {
-  // Dismiss the loading toast if we had stored its ID
-  // toaster.dismiss(id);
-  return toaster.error(message || m.collection_toast_error(), {
-    duration: 5000,
-    action: retry
-      ? {
-          label: m.collection_toast_retry(),
-          onClick: retry
-        }
-      : undefined
-  });
-}
-
+/**
+ * The wishlists, and the items of the ones that were opened.
+ *
+ * A change shows nothing before it is saved, so there is nothing to undo when it fails. It returns
+ * its result, for the component to show.
+ */
 export class WishlistState {
   #wishlists = $state<WishlistPreview[]>([]);
   #itemsByWishlist = $state<Record<string, WishlistItem[]>>({});
   #activeWishlistId = $state<string | null>(null);
   #isLoading = $state(false);
+  #listsError = $state.raw<NormalizedError | null>(null);
+  #itemsErrors = $state.raw<Record<string, NormalizedError | null>>({});
 
   /** The latest load still running for each list */
   #pendingLoads: Record<string, Promise<unknown>> = {};
@@ -66,61 +38,15 @@ export class WishlistState {
   /** How many changes were made so far, to notice the ones made during a load */
   #changeCount = 0;
 
-  #defaultWishlist = $derived.by(() => this.#wishlists.find((w) => w.isDefault) ?? null);
-
-  // Normalize a potentially snake_case shaped wishlist item (from backend)
-  // into the camelCase `WishlistItem` shape used throughout the UI.
-  _normalizeItem(obj: WishlistItem | WishlistItemView | unknown): WishlistItem {
-    const o = obj as Record<string, unknown>;
-    return {
-      id: (o.id as string) ?? '',
-      railwayModelId:
-        (o.railwayModelId as string | undefined) ??
-        (o['railway_model_id'] as string | undefined) ??
-        '',
-      priority: (o.priority as string) ?? 'NORMAL',
-      status: (o.status as string) ?? 'WANTED',
-      addedDate:
-        (o.addedDate as string | undefined) ?? (o['added_date'] as string | undefined) ?? '',
-      removedDate:
-        (o.removedDate as string | undefined) ?? (o['removed_date'] as string | undefined) ?? null,
-      notes: (o.notes as string | null) ?? null,
-      desiredPrice: (o.desiredPrice as unknown) ?? (o['desired_price'] as unknown) ?? null,
-      purchasedPrice: (o.purchasedPrice as unknown) ?? (o['purchased_price'] as unknown) ?? null,
-      trackedPrices: (o.trackedPrices as unknown) ?? (o['tracked_prices'] as unknown) ?? []
-    } as WishlistItem;
-  }
-
-  // Normalize WishlistView/WishlistPreview shapes from backend into UI `WishlistPreview`.
-  _normalizePreview(obj: WishlistPreview | WishlistView | unknown): WishlistPreview {
-    const o = obj as Record<string, unknown>;
-    return {
-      id: (o.id as string) ?? '',
-      name: (o.name as string) ?? '',
-      notes: (o.notes as string | null) ?? null,
-      isDefault:
-        (o.isDefault as boolean | undefined) ?? (o['is_default'] as boolean | undefined) ?? false,
-      count: o.count as number,
-      updatedAt:
-        (o.updatedAt as string | undefined) ??
-        (o['updated_at'] as string | undefined) ??
-        new Date().toISOString(), // eslint-disable-line svelte/prefer-svelte-reactivity
-      totalValue:
-        (o.totalValue as Record<string, unknown> | undefined) ??
-        (o['total_value'] as Record<string, unknown> | undefined) ??
-        {}
-    } as WishlistPreview;
-  }
-
-  #activeWishlist = $derived.by(() => {
-    if (!this.#activeWishlistId) return null;
-    return this.#wishlists.find((w) => w.id === this.#activeWishlistId) ?? null;
-  });
-
-  #wishlistItems = $derived.by(() => {
-    if (!this.#activeWishlistId) return [];
-    return this.#itemsByWishlist[this.#activeWishlistId] ?? [];
-  });
+  #defaultWishlist = $derived(this.#wishlists.find((w) => w.isDefault) ?? null);
+  #activeWishlist = $derived(this.#wishlists.find((w) => w.id === this.#activeWishlistId) ?? null);
+  #wishlistItems = $derived(
+    this.#activeWishlistId ? (this.#itemsByWishlist[this.#activeWishlistId] ?? []) : []
+  );
+  #error = $derived(
+    this.#listsError ??
+      (this.#activeWishlistId ? (this.#itemsErrors[this.#activeWishlistId] ?? null) : null)
+  );
 
   get wishlists() {
     return this.#wishlists;
@@ -150,34 +76,34 @@ export class WishlistState {
     return this.#wishlistItems;
   }
 
-  /** Shows why a change wasn't saved, offering to repeat it if that can help */
-  #showFailure(toastId: string, error: NormalizedError, repeat: () => Promise<unknown>) {
-    console.error('Failed to change the wishlists:', error);
-    const retry = isRetryableError(error) ? () => void repeat() : undefined;
-    toastError(toastId, getErrorMessage(error), retry);
+  /** Why the latest load of the lists, or of the open one, failed. What was on screen stays. */
+  get error(): NormalizedError | null {
+    return this.#error;
   }
 
-  /** Runs a command that changes the wishlists */
-  async #change<T>(command: string, args: Record<string, unknown>) {
+  /** Saves a change, then reads the wishlists again, with the items of the lists that it touched */
+  async #change<T>(
+    save: () => Promise<SafeResult<T>>,
+    ...wishlistIds: string[]
+  ): Promise<SafeResult<T>> {
     this.#changeCount++;
-    const request = safeInvoke<T>(command, args);
+    const request = save();
     this.#pendingChanges.push(request);
-    try {
-      return await request;
-    } finally {
-      this.#pendingChanges = this.#pendingChanges.filter((pending) => pending !== request);
-    }
+    const result = await request;
+    this.#pendingChanges = this.#pendingChanges.filter((pending) => pending !== request);
+    if (result.ok) await this.#reload(...wishlistIds);
+    return result;
   }
 
   /**
    * Reads the wishlists. An answer that overlapped a change may miss it, and would undo it on
    * screen, so they are read again.
    */
-  async #readWishlists() {
+  async #readWishlists(): Promise<SafeResult<WishlistView[]>> {
     for (;;) {
-      while (this.#pendingChanges.length > 0) await Promise.allSettled(this.#pendingChanges);
+      while (this.#pendingChanges.length > 0) await Promise.all(this.#pendingChanges);
       const changesBefore = this.#changeCount;
-      const result = await safeInvoke<WishlistView[]>('get_wishlists');
+      const result = await service.getWishlists();
       if (!result.ok || this.#changeCount === changesBefore) return result;
     }
   }
@@ -185,43 +111,28 @@ export class WishlistState {
   /** Whether the wishlists were read; a failure keeps the ones on screen */
   async #loadWishlists(): Promise<boolean> {
     const result = await this.#readWishlists();
-
-    if (!result.ok) {
-      console.error('Failed to fetch wishlists:', result.error);
-      toastError(randomId(), getErrorMessage(result.error));
-      return false;
-    }
-
-    // Keep backend response shape (tests rely on snake_case fields)
-    this.#wishlists = (result.data ?? []) as unknown as WishlistPreview[];
-    return true;
+    this.#listsError = result.ok ? null : result.error;
+    if (result.ok) this.#wishlists = result.data;
+    return result.ok;
   }
 
   async fetchWishlists() {
     this.#isLoading = true;
     try {
-      if (!(await this.#loadWishlists())) return;
+      if (!(await this.#loadWishlists()) || this.#activeWishlistId) return;
 
-      const defaultList = this.#wishlists.find((w) => {
-        const o = w as unknown as Record<string, unknown>;
-        return (
-          (o.isDefault as boolean | undefined) ?? (o['is_default'] as boolean | undefined) ?? false
-        );
-      });
-      if (!this.#activeWishlistId && defaultList) {
-        this.#activeWishlistId = defaultList.id;
-        await this.loadWishlistItems(defaultList.id);
-      } else if (!this.#activeWishlistId && this.#wishlists.length === 1) {
-        this.#activeWishlistId = this.#wishlists[0].id;
-        await this.loadWishlistItems(this.#wishlists[0].id);
-      }
+      const first =
+        this.#defaultWishlist ?? (this.#wishlists.length === 1 ? this.#wishlists[0] : null);
+      if (!first) return;
+      this.#activeWishlistId = first.id;
+      await this.loadWishlistItems(first.id);
     } finally {
       this.#isLoading = false;
     }
   }
 
   async loadWishlistItems(wishlistId: string) {
-    const load = safeInvoke<WishlistView | null>('get_wishlist_by_id', { id: wishlistId });
+    const load = service.getWishlist(wishlistId);
     this.#pendingLoads[wishlistId] = load;
     const result = await load;
 
@@ -229,22 +140,21 @@ export class WishlistState {
     if (this.#pendingLoads[wishlistId] !== load) return;
     delete this.#pendingLoads[wishlistId];
 
-    if (!result.ok) {
-      console.error('Failed to load wishlist items:', result.error);
-      toastError(randomId(), getErrorMessage(result.error));
-      return;
-    }
-
+    this.#itemsErrors = { ...this.#itemsErrors, [wishlistId]: result.ok ? null : result.error };
+    if (!result.ok) return;
     this.#itemsByWishlist = {
       ...this.#itemsByWishlist,
-      [wishlistId]: (result.data?.items ?? []).map((it) => this._normalizeItem(it))
+      [wishlistId]: (result.data?.items ?? []).map(toWishlistItem)
     };
   }
 
-  /**
-   * Reads the wishlists again after a change was saved, with the items of the lists that it
-   * touched. A list that isn't loaded stays so: `selectWishlist` loads it when it is opened.
-   */
+  /** Loads the lists and the open one again, after a load that failed */
+  async retry() {
+    const openId = this.#activeWishlistId;
+    await Promise.all([this.fetchWishlists(), openId && this.loadWishlistItems(openId)]);
+  }
+
+  /** A list that isn't loaded stays so: `selectWishlist` loads it when it is opened */
   async #reload(...wishlistIds: string[]) {
     const loaded = wishlistIds.filter((id) => this.#itemsByWishlist[id] || this.#pendingLoads[id]);
     await Promise.all([...loaded.map((id) => this.loadWishlistItems(id)), this.#loadWishlists()]);
@@ -257,189 +167,108 @@ export class WishlistState {
     }
   }
 
-  // The changes below show nothing before they are saved, so there is nothing to undo when they fail
-
-  async createWishlist(name: string, isDefault = false, silent = false) {
-    const toastId = randomId();
+  async createWishlist(name: string, isDefault = false): Promise<SafeResult<WishlistPreview>> {
     const isFirst = this.#wishlists.length === 0;
-    if (!silent) toastLoading(toastId);
-
-    const result = await this.#change<WishlistPreview>('create_wishlist', {
-      input: { name, notes: null, isDefault }
-    });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.createWishlist(name, isDefault));
-      return null;
-    }
-
-    await this.#reload();
-    if (result.data.isDefault || isFirst) await this.selectWishlist(result.data.id);
-    if (!silent) toastSuccess(toastId);
-    return result.data;
+    const result = await this.#change(() =>
+      service.createWishlist({ name, notes: null, isDefault })
+    );
+    if (result.ok && (result.data.isDefault || isFirst)) await this.selectWishlist(result.data.id);
+    return result;
   }
 
-  async renameWishlist(id: string, name: string) {
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change('rename_wishlist', { input: { wishlistId: id, name } });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.renameWishlist(id, name));
-      return;
-    }
-
-    await this.#reload();
-    toastSuccess(toastId);
+  renameWishlist(id: string, name: string): Promise<SafeResult<null>> {
+    return this.#change(() => service.renameWishlist({ wishlistId: id, name }));
   }
 
-  async deleteWishlist(id: string) {
-    const toastId = randomId();
-    toastLoading(toastId);
+  async deleteWishlist(id: string): Promise<SafeResult<null>> {
+    const result = await this.#change(() => service.deleteWishlist(id));
+    if (!result.ok) return result;
 
-    const result = await this.#change('delete_wishlist', { id });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.deleteWishlist(id));
-      return;
-    }
-
-    await this.#reload();
     delete this.#pendingLoads[id];
     const remainingItems = { ...this.#itemsByWishlist };
     delete remainingItems[id];
     this.#itemsByWishlist = remainingItems;
     if (this.#activeWishlistId === id) this.#activeWishlistId = null;
-    toastSuccess(toastId);
+    return result;
   }
 
-  async setDefaultWishlist(id: string) {
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change('set_default_wishlist', { id });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.setDefaultWishlist(id));
-      return;
-    }
-
-    await this.#reload();
-    await this.selectWishlist(id);
-    toastSuccess(toastId);
+  async setDefaultWishlist(id: string): Promise<SafeResult<null>> {
+    const result = await this.#change(() => service.setDefaultWishlist(id));
+    if (result.ok) await this.selectWishlist(id);
+    return result;
   }
 
-  async addItem(wishlistId: string, modelId: string) {
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change<WishlistItem>('add_to_wishlist', {
-      input: {
-        wishlistId,
-        railwayModelId: modelId,
-        priority: null,
-        status: null,
-        desiredPriceAmount: null,
-        desiredPriceCurrency: null,
-        notes: null,
-        addedDate: null
-      }
-    });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.addItem(wishlistId, modelId));
-      return null;
-    }
-
-    await this.#reload(wishlistId);
-    toastSuccess(toastId);
-    return result.data;
+  addItem(wishlistId: string, modelId: string): Promise<SafeResult<WishlistItem>> {
+    return this.#change(
+      () =>
+        service.addItem({
+          wishlistId,
+          railwayModelId: modelId,
+          priority: null,
+          status: null,
+          desiredPriceAmount: null,
+          desiredPriceCurrency: null,
+          notes: null,
+          addedDate: null
+        }),
+      wishlistId
+    );
   }
 
-  async removeItem(wishlistId: string, itemId: string) {
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change('remove_from_wishlist', { itemId });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () => this.removeItem(wishlistId, itemId));
-      return;
-    }
-
-    await this.#reload(wishlistId);
-    toastSuccess(toastId);
+  /** Adds a model to the catalogue, unless it is already there, and to a wishlist */
+  addRailwayModelToWishlist(
+    args: AddRailwayModelToWishListArgs
+  ): Promise<SafeResult<AddRailwayModelResult>> {
+    return this.#change(() => service.addRailwayModel(args), args.wishlistId);
   }
 
-  async moveItemToList(itemId: string, fromWishlistId: string, toWishlistId: string) {
-    if (!this.#itemsByWishlist[fromWishlistId]?.some((i) => i.id === itemId)) return;
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change('move_item_to_list', {
-      input: { itemId, destinationWishlistId: toWishlistId, wishlistId: fromWishlistId }
-    });
-    if (!result.ok) {
-      this.#showFailure(toastId, result.error, () =>
-        this.moveItemToList(itemId, fromWishlistId, toWishlistId)
-      );
-      return;
-    }
-
-    await this.#reload(fromWishlistId, toWishlistId);
-    toastSuccess(toastId);
+  updateItem(args: UpdateWishlistItemArgs): Promise<SafeResult<WishlistItem>> {
+    return this.#change(() => service.updateItem(args), args.wishlistId);
   }
 
-  /**
-   * Add a new railway model to a wishlist.
-   * Creates the railway model in the catalog and adds it to the specified wishlist.
-   *
-   * @param args - The complete arguments for the command
-   * @returns Promise<boolean> - true on success, false on failure
-   */
-  async onPurchaseSuccess(wishlistId: string) {
-    await this.loadWishlistItems(wishlistId);
-    toaster.success(m.purchase_dialog_success(), { duration: 2000 });
+  removeItem(wishlistId: string, itemId: string): Promise<SafeResult<null>> {
+    return this.#change(() => service.removeItem(itemId), wishlistId);
   }
 
-  async addRailwayModelToWishlist(args: AddRailwayModelToWishListArgs): Promise<boolean> {
-    const toastId = randomId();
-    toastLoading(toastId);
-
-    const result = await this.#change<AddRailwayModelResult>('add_railway_model_to_wish_list', {
-      args
-    });
-
-    if (!result.ok) {
-      console.error('Failed to add railway model to wishlist:', result.error);
-      toastError(toastId, getErrorMessage(result.error));
-      return false;
+  async moveItemToList(
+    itemId: string,
+    fromWishlistId: string,
+    toWishlistId: string
+  ): Promise<SafeResult<null>> {
+    if (!this.#itemsByWishlist[fromWishlistId]?.some(({ id }) => id === itemId)) {
+      return {
+        ok: false,
+        error: { kind: 'not_found', message: m.wishlist_item_not_found(), retryable: false }
+      };
     }
+    return this.#change(
+      () =>
+        service.moveItem({
+          itemId,
+          destinationWishlistId: toWishlistId,
+          wishlistId: fromWishlistId
+        }),
+      fromWishlistId,
+      toWishlistId
+    );
+  }
 
-    await this.#reload(args.wishlistId);
+  /** Records the purchase of an item. The caller refreshes the collection, which gets the model. */
+  purchaseItem(args: PurchaseWishlistArgs): Promise<SafeResult<null>> {
+    return this.#change(() => service.purchaseItem(args), args.wishlistId);
+  }
 
-    if (result.data.modelAlreadyExisted) {
-      toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
-        duration: 8000
-      });
-    } else {
-      toastSuccess(toastId);
-    }
-    return true;
+  trackPrice(args: TrackWishlistPriceArgs): Promise<SafeResult<WishlistItem>> {
+    return this.#change(() => service.trackPrice(args), args.wishlistId);
+  }
+
+  removePrice(args: RemoveWishlistPriceArgs): Promise<SafeResult<WishlistItem>> {
+    return this.#change(() => service.removePrice(args), args.wishlistId);
   }
 }
-
-const WISHLIST_CONTEXT_KEY = Symbol('wishlist-context');
 
 export function createWishlistState() {
   return new WishlistState();
 }
 
-export function setWishlistContext(state: WishlistState) {
-  setContext(WISHLIST_CONTEXT_KEY, state);
-}
-
-export function getWishlistContext(): WishlistState {
-  const state = getContext<WishlistState>(WISHLIST_CONTEXT_KEY);
-  if (!state) {
-    throw new Error(
-      'WishlistContext not provided. Ensure component is within a WishlistContext provider.'
-    );
-  }
-  return state;
-}
+export const [getWishlistContext, setWishlistContext] = createContext<WishlistState>();

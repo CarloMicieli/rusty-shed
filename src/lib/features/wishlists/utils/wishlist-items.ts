@@ -1,7 +1,28 @@
-import type { MonetaryAmount, WishlistItem, WishlistPriority } from '#lib/bindings.ts';
+import type {
+  MonetaryAmount,
+  WishlistItem,
+  WishlistItemView,
+  WishlistPriority
+} from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 
 const PRIORITY_ORDER: Record<WishlistPriority, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
+
+/** The items of a list that was read have other field names than the ones that a change returns */
+export function toWishlistItem(view: WishlistItemView): WishlistItem {
+  return {
+    id: view.id,
+    railwayModelId: view.railway_model_id,
+    priority: view.priority,
+    status: view.status,
+    addedDate: view.added_date,
+    removedDate: view.removed_date,
+    notes: view.notes,
+    desiredPrice: view.desired_price,
+    purchasedPrice: view.purchased_price,
+    trackedPrices: view.tracked_prices
+  };
+}
 
 /** Still to buy or on its way, as opposed to bought or ignored */
 export function isOpenItem(item: WishlistItem): boolean {

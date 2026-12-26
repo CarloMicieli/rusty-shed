@@ -15,9 +15,14 @@ const { mockUpdateWishlistItem, mockRemoveWishlistPrice, mockToasterError } = vi
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     updateWishlistItem: mockUpdateWishlistItem,
-    removeWishlistPrice: mockRemoveWishlistPrice
+    removeWishlistPrice: mockRemoveWishlistPrice,
+    getWishlists: () => Promise.resolve([])
   }
 }));
+
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) =>
+  (await import('../../mocks/wishlist-context')).withWishlistContext(importOriginal)
+);
 
 vi.mock('#lib/toaster.ts', () => ({
   toaster: {

@@ -2,11 +2,8 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import * as m from '#lib/paraglide/messages.js';
   import Heart from '@lucide/svelte/icons/heart';
-  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { commands } from '#lib/bindings.ts';
-  import type { Manufacturer, WishlistPriority } from '#lib/bindings.ts';
-  import { SCALES, POWER_METHODS } from '#lib/features/wishlists/constants.ts';
+  import type { Manufacturer } from '#lib/bindings.ts';
   import {
     DrawerShell,
     DrawerHeader,
@@ -17,15 +14,22 @@
     WishlistPickerSection,
     WishlistPreferencesSection
   } from '#lib/components/drawer/index.ts';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { toaster } from '#lib/toaster.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { wishlistFormSchema } from '#lib/schemas/wishlist-form.ts';
+  import { existingModelMessage } from '#lib/features/catalogue/index.ts';
+  import { wishlistFormSchema, type WishlistFormValues } from '#lib/schemas/wishlist-form.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
 
-  const wishlistService = getWishlistContext();
+  import { POWER_METHODS, SCALES } from './constants';
+  import { createManufacturerOptions } from './FormOptions.svelte';
+  import { getWishlistContext } from './WishlistState.svelte';
+
+  const wishlistState = getWishlistContext();
+  const manufacturers = createManufacturerOptions();
 
   interface Props {
     open: boolean;
@@ -36,72 +40,63 @@
 
   let { open, preselectedWishlistId = null, onClose, onSaved }: Props = $props();
 
-  const wishlists = $derived(wishlistService.wishlists);
-  const defaultWishlist = $derived(wishlistService.defaultWishlist);
+  const wishlists = $derived(wishlistState.wishlists);
+  const defaultWishlist = $derived(wishlistState.defaultWishlist);
 
-  function makeInitial() {
+  function makeInitial(): WishlistFormValues {
     return {
       wishlistId: defaultWishlist?.id ?? '',
       newListName: '',
-      manufacturerId: null as string | null,
+      manufacturerId: null,
       productCode: '',
       description: '',
-      category: null as string | null,
-      scale: settingsState.settings?.favouriteScale || SCALES[0],
+      category: null,
+      scale: SCALES.find((scale) => scale === settingsState.settings.favouriteScale) ?? SCALES[0],
       powerMethod: settingsState.settings?.powerMethod || POWER_METHODS[0],
-      epoch: null as string | null,
-      priority: 'NORMAL' as WishlistPriority,
-      desiredPrice: null as number | null
+      epoch: null,
+      priority: 'NORMAL',
+      desiredPrice: null
     };
   }
 
-  let manufacturers = $state<Manufacturer[]>([]);
-  let isLoadingData = $state(false);
-  let loadFailed = $state(false);
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
   let formElement: HTMLFormElement | undefined = $state();
   let quickAddDirty = $state(false);
 
-  const { form, errors, tainted, reset, isTainted, validateForm } = superForm(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    makeInitial() as any,
-    {
-      SPA: true,
-      dataType: 'json',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      validators: zod(wishlistFormSchema as any)
-    }
-  );
+  const { form, errors, tainted, reset, isTainted, validateForm } = superForm(makeInitial(), {
+    SPA: true,
+    dataType: 'json',
+    validators: zod(wishlistFormSchema)
+  });
 
   const currency = $derived(settingsState.settings.currency ?? 'EUR');
   const lockWishlist = $derived(!!preselectedWishlistId);
   const hasChanges = $derived(isTainted($tainted));
 
   const mappedErrors = $derived({
-    manufacturerId: $errors.manufacturerId?.[0] as string | undefined,
-    productCode: $errors.productCode?.[0] as string | undefined,
-    description: $errors.description?.[0] as string | undefined,
-    category: $errors.category?.[0] as string | undefined,
-    scale: $errors.scale?.[0] as string | undefined,
-    powerMethod: $errors.powerMethod?.[0] as string | undefined,
-    epoch: $errors.epoch?.[0] as string | undefined,
-    desiredPrice: $errors.desiredPrice?.[0] as string | undefined
+    manufacturerId: $errors.manufacturerId?.[0],
+    productCode: $errors.productCode?.[0],
+    description: $errors.description?.[0],
+    category: $errors.category?.[0],
+    scale: $errors.scale?.[0],
+    powerMethod: $errors.powerMethod?.[0],
+    epoch: $errors.epoch?.[0],
+    desiredPrice: $errors.desiredPrice?.[0]
   });
 
   $effect.pre(() => {
     if (open) {
       asyncError = null;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      reset({ data: makeInitial() as any });
+      // Only opening starts afresh: creating a list reads the wishlists again while saving
+      reset({ data: untrack(makeInitial) });
     }
   });
 
   $effect(() => {
-    if (defaultWishlist && ($form.wishlistId as string) === '' && !$form.newListName) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      reset({ data: makeInitial() as any });
+    if (defaultWishlist && $form.wishlistId === '' && !$form.newListName) {
+      reset({ data: makeInitial() });
     }
   });
 
@@ -111,20 +106,7 @@
     }
   });
 
-  onMount(() => void loadManufacturers());
-
-  async function loadManufacturers() {
-    isLoadingData = true;
-    loadFailed = false;
-    try {
-      manufacturers = await commands.getManufacturers();
-    } catch (err) {
-      console.error('[AddWishlistItemDrawer] Failed to load the manufacturers:', err);
-      loadFailed = true;
-    } finally {
-      isLoadingData = false;
-    }
-  }
+  onMount(() => void manufacturers.load());
 
   function resetAndClose() {
     onClose();
@@ -132,9 +114,9 @@
   }
 
   async function handleSubmit() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await validateForm({ update: true } as any);
-    if (!result.valid) {
+    const { valid } = await validateForm({ update: true });
+    const { manufacturerId, category, epoch } = $form;
+    if (!valid || !manufacturerId || !category || !epoch) {
       void focusFirstError(formElement);
       return;
     }
@@ -142,53 +124,53 @@
     isSubmitting = true;
     asyncError = null;
     try {
-      let targetId = $form.wishlistId as string;
-
-      if (($form.newListName as string).trim()) {
-        const created = await wishlistService.createWishlist(
-          ($form.newListName as string).trim(),
-          false,
-          true
-        );
-        if (!created) {
-          asyncError = m.wishlist_modal_create_failed();
+      const newListName = $form.newListName.trim();
+      if (newListName) {
+        const created = await wishlistState.createWishlist(newListName);
+        if (!created.ok) {
+          asyncError = `${m.wishlist_modal_create_failed()}: ${getErrorMessage(created.error)}`;
           return;
         }
-        targetId = created.id;
+        // The list exists now: saving again after a failure below must not create another
+        $form.wishlistId = created.data.id;
+        $form.newListName = '';
       }
 
-      if (!targetId) {
+      if (!$form.wishlistId) {
         asyncError = m.wishlist_modal_select_list_error();
         return;
       }
 
-      const priceAmount = $form.desiredPrice !== null ? ($form.desiredPrice as number) : null;
-
-      const success = await wishlistService.addRailwayModelToWishlist({
+      const productCode = $form.productCode.trim();
+      const added = await wishlistState.addRailwayModelToWishlist({
         railwayModel: {
-          manufacturerId: $form.manufacturerId as string,
-          productCode: ($form.productCode as string).trim(),
-          description: { [getLocale()]: ($form.description as string).trim() },
-          category: $form.category as string,
-          scale: $form.scale as string,
-          epoch: $form.epoch as string,
-          powerMethod: $form.powerMethod as string,
+          manufacturerId,
+          productCode,
+          description: { [getLocale()]: $form.description.trim() },
+          category,
+          scale: $form.scale,
+          epoch,
+          powerMethod: $form.powerMethod,
           rollingStocks: []
         },
-        wishlistId: targetId,
-        priority: $form.priority as WishlistPriority,
+        wishlistId: $form.wishlistId,
+        priority: $form.priority,
         status: null,
-        desiredPriceAmount: priceAmount,
-        desiredPriceCurrency: priceAmount !== null ? currency : null,
+        desiredPriceAmount: $form.desiredPrice,
+        desiredPriceCurrency: $form.desiredPrice !== null ? currency : null,
         notes: null,
         addedDate: null
       });
-
-      if (!success) {
-        asyncError = m.wishlist_modal_add_failed();
+      if (!added.ok) {
+        asyncError = `${m.wishlist_modal_add_failed()}: ${getErrorMessage(added.error)}`;
         return;
       }
 
+      if (added.data.modelAlreadyExisted) {
+        toaster.info(existingModelMessage(productCode, added.data), { duration: 8000 });
+      } else {
+        toaster.success(m.collection_toast_success(), { duration: 2000 });
+      }
       onSaved();
       resetAndClose();
     } finally {
@@ -205,7 +187,7 @@
   }
 
   function handleQuickAddSuccess(entity: Manufacturer) {
-    manufacturers = [...manufacturers, entity];
+    manufacturers.add(entity);
     $form.manufacturerId = entity.id;
     quickAddOpen = false;
     quickAddDirty = false;
@@ -236,8 +218,8 @@
     />
   {/snippet}
 
-  {#if loadFailed}
-    <DrawerLoadError onRetry={() => void loadManufacturers()} />
+  {#if manufacturers.hasFailed}
+    <DrawerLoadError onRetry={() => void manufacturers.load()} />
   {:else}
     <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
       <div class="space-y-6">
@@ -259,9 +241,9 @@
           bind:scale={$form.scale}
           bind:powerMethod={$form.powerMethod}
           bind:epoch={$form.epoch}
-          {manufacturers}
+          manufacturers={manufacturers.items}
           errors={mappedErrors}
-          isLoading={isLoadingData}
+          isLoading={manufacturers.isLoading}
           disabled={isSubmitting}
           onQuickAddManufacturer={() => {
             if (!quickAddOpen) quickAddOpen = true;
@@ -287,7 +269,7 @@
       onCancel={requestClose}
       onSubmit={handleSubmit}
       submitting={isSubmitting}
-      disabled={loadFailed}
+      disabled={manufacturers.hasFailed}
     />
   {/snippet}
 </DrawerShell>
@@ -299,7 +281,7 @@
 >
   <QuickAddEntityForm
     target="manufacturer"
-    existingNames={manufacturers.map((entry) => entry.name)}
+    existingNames={manufacturers.items.map((entry) => entry.name)}
     onSuccess={(entity) => handleQuickAddSuccess(entity as Manufacturer)}
     onCancel={closeQuickAdd}
     onDirtyChange={(dirty) => (quickAddDirty = dirty)}

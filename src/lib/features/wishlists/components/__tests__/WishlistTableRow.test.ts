@@ -205,8 +205,8 @@ describe('WishlistTableRow', () => {
 
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
-        'Failed to load model details for wishlist table row',
-        expect.any(Error)
+        '[Wishlist] Failed to load the model of an item:',
+        expect.objectContaining({ message: 'Network error' })
       );
     });
 
