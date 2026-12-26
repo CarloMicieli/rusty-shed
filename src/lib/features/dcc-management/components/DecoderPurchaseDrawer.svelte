@@ -1,6 +1,5 @@
 <script lang="ts">
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
-  import { purchaseErrorMessage } from '#lib/services/purchase-errors.ts';
   import { onMount } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
@@ -22,6 +21,7 @@
     decoderPurchaseSchema,
     type DecoderPurchaseFormData
   } from '#lib/schemas/decoder-purchase-form.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
@@ -90,28 +90,29 @@
   }
 
   onMount(async () => {
-    try {
-      const [allDecoders, allSellers] = await Promise.all([
-        roster.loadDecoders(),
-        roster.loadSellers()
-      ]);
-      decoders = allDecoders.map((decoder) => ({
-        value: decoder.id,
-        label: [
-          decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
-          interfaceLabel(decoder.decoderInterface)
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      }));
-      sellers = allSellers.map(({ id: value, name: label }) => ({ value, label }));
-    } catch (err) {
-      loadFailed = true;
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      isLoading = false;
-    }
+    const [allDecoders, allSellers] = await Promise.all([
+      roster.loadDecoders(),
+      roster.loadSellers()
+    ]);
+    isLoading = false;
+    if (!allDecoders.ok) return showLoadFailure(allDecoders.error);
+    if (!allSellers.ok) return showLoadFailure(allSellers.error);
+    decoders = allDecoders.data.map((decoder) => ({
+      value: decoder.id,
+      label: [
+        decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
+        interfaceLabel(decoder.decoderInterface)
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }));
+    sellers = allSellers.data.map(({ id: value, name: label }) => ({ value, label }));
   });
+
+  function showLoadFailure(failure: NormalizedError) {
+    loadFailed = true;
+    error = getErrorMessage(failure);
+  }
 
   async function handleSubmit() {
     if (isSubmitting || isLoading || loadFailed) return;
@@ -121,21 +122,20 @@
 
     isSubmitting = true;
     error = null;
-    try {
-      await roster.savePurchase(purchase?.id ?? null, {
-        decoderId,
-        quantity,
-        unitPrice: { amount: unitPrice, currency },
-        sellerId,
-        purchaseDate
-      });
-      toaster.success({ title: m.decoder_purchase_saved(), duration: 3000 });
-      onClose();
-    } catch (err) {
-      error = purchaseErrorMessage(err, err instanceof Error ? err.message : String(err));
-    } finally {
-      isSubmitting = false;
+    const result = await roster.savePurchase(purchase?.id ?? null, {
+      decoderId,
+      quantity,
+      unitPrice: { amount: unitPrice, currency },
+      sellerId,
+      purchaseDate
+    });
+    isSubmitting = false;
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
     }
+    toaster.success({ title: m.decoder_purchase_saved(), duration: 3000 });
+    onClose();
   }
 </script>
 

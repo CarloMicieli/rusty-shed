@@ -1,0 +1,97 @@
+import {
+  commands,
+  type Decoder,
+  type DecoderPurchaseArgs,
+  type DecoderPurchaseView,
+  type DecoderStockView,
+  type DigitalRollingStockView,
+  type DigitalSummary,
+  type InstallableRollingStockView,
+  type SellerView
+} from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { safeCmd } from '#lib/shared/services/index.ts';
+
+/** Everything the digital page shows, as the backend has it */
+export interface Roster {
+  summary: DigitalSummary;
+  digital: DigitalRollingStockView[];
+  installable: InstallableRollingStockView[];
+  inventory: DecoderStockView[];
+  purchases: DecoderPurchaseView[];
+}
+
+/** A decoder with the name of its manufacturer */
+export type NamedDecoder = Decoder & { manufacturer: string };
+
+export function getRoster(): Promise<SafeResult<Roster>> {
+  return safeCmd(async () => {
+    const lang = getLocale();
+    const [summary, digital, installable, inventory, purchases] = await Promise.all([
+      commands.getDigitalSummary(),
+      commands.getDigitalRollingStocks(lang),
+      commands.getInstallableRollingStocks(lang),
+      commands.getDecoderInventory(),
+      commands.getDecoderPurchases()
+    ]);
+    return { summary, digital, installable, inventory, purchases };
+  });
+}
+
+/** Every known decoder, whether or not it is in stock */
+export function getNamedDecoders(): Promise<SafeResult<NamedDecoder[]>> {
+  return safeCmd(async () => {
+    const [decoders, manufacturers] = await Promise.all([
+      commands.getDecoders(),
+      commands.getManufacturers()
+    ]);
+    const names = new Map(manufacturers.map(({ id, name }) => [id, name]));
+    return decoders.map((decoder) => ({
+      ...decoder,
+      manufacturer: names.get(decoder.manufacturerId) ?? decoder.manufacturerId
+    }));
+  });
+}
+
+export function getSellers(): Promise<SafeResult<SellerView[]>> {
+  return safeCmd(() => commands.getSellers());
+}
+
+/** Gives a decoder and an address to a vehicle that has none */
+export function installDecoder(
+  ownedRollingStockId: string,
+  decoderId: string,
+  dccAddress: number
+): Promise<SafeResult<void>> {
+  return safeCmd(async () => {
+    await commands.newDigitalRollingStock({ ownedRollingStockId, dccAddress, decoderId });
+  });
+}
+
+export function changeDccAddress(id: string, newDccAddress: number): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.changeDccAddress({ id, newDccAddress }));
+}
+
+export function changeDecoder(id: string, decoderId: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.changeDecoder({ id, decoderId }));
+}
+
+export function removeDecoder(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.removeDecoder({ id }));
+}
+
+/** Updates the purchase with the id, or adds one without it */
+export function saveDecoderPurchase(
+  id: string | null,
+  purchase: DecoderPurchaseArgs
+): Promise<SafeResult<void>> {
+  return safeCmd(async () => {
+    if (id === null) await commands.addDecoderPurchase(purchase);
+    else await commands.updateDecoderPurchase(id, purchase);
+  });
+}
+
+export function deleteDecoderPurchase(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteDecoderPurchase(id));
+}

@@ -15,8 +15,10 @@
     decoderInstallSchema,
     type DecoderInstallFormData
   } from '#lib/schemas/decoder-install-form.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
+  import type { NamedDecoder } from '../services/DccService';
   import { decoderLabel, findAddressOwner, interfaceLabel } from '../utils/digital-vehicles';
   import type { DigitalVehicle } from '../utils/digital-vehicles';
 
@@ -33,7 +35,7 @@
 
   type FormValues = { [K in keyof DecoderInstallFormData]: DecoderInstallFormData[K] | null };
 
-  let decoders = $state.raw<Awaited<ReturnType<DccManagementState['loadDecoders']>>>([]);
+  let decoders = $state.raw<NamedDecoder[]>([]);
   let isLoading = $state(true);
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
@@ -118,16 +120,11 @@
   }
 
   onMount(async () => {
-    try {
-      // The ones for functions only don't drive a vehicle
-      decoders = (await roster.loadDecoders()).filter(
-        (decoder) => decoder.decoderType !== 'FUNCTION'
-      );
-    } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      isLoading = false;
-    }
+    const result = await roster.loadDecoders();
+    isLoading = false;
+    // The ones for functions only don't drive a vehicle
+    if (result.ok) decoders = result.data.filter(({ decoderType }) => decoderType !== 'FUNCTION');
+    else error = getErrorMessage(result.error);
   });
 
   async function handleSubmit() {
@@ -138,18 +135,17 @@
 
     isSubmitting = true;
     error = null;
-    try {
-      await roster.save(selectedVehicle, { decoderId, address });
-      toaster.success({
-        title: isEdit ? m.dcc_management_success_updated() : m.dcc_management_success_installed(),
-        duration: 3000
-      });
-      onClose();
-    } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      isSubmitting = false;
+    const result = await roster.save(selectedVehicle, { decoderId, address });
+    isSubmitting = false;
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
     }
+    toaster.success({
+      title: isEdit ? m.dcc_management_success_updated() : m.dcc_management_success_installed(),
+      duration: 3000
+    });
+    onClose();
   }
 </script>
 
