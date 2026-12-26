@@ -2,7 +2,7 @@
   import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
   import DisclosureSection from '#lib/components/DisclosureSection.svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { getMaintenanceTypes } from '#lib/features/maintenance/utils/maintenanceTypes.ts';
+  import { getMaintenanceTypes } from '#lib/utils/maintenance-types.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
 

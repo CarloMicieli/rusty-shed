@@ -6,7 +6,7 @@ import type {
   RollingStockDetails_Serialize
 } from '#lib/bindings.ts';
 import { getControlOptions } from '#lib/components/model-details/components/constants.ts';
-import { getServiceLevelOptions } from '#lib/features/prototypes/utils/vehicle-options.ts';
+import { getServiceLevelOptions } from '#lib/utils/vehicle-options.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 

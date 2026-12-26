@@ -1,6 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 import type { CollectionItemView } from '#lib/bindings.ts';
-import { isSoldItem } from './cardDataMapper';
+import { isSoldItem } from '#lib/utils/collection-item.ts';
 
 export function itemStatusLabel(item: CollectionItemView): string {
   if (isSoldItem(item.purchaseInfo)) return m.collection_item_status_sold();

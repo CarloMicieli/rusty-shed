@@ -28,11 +28,10 @@
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
   import { onMount } from 'svelte';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
-  import PurchaseDrawer from '#lib/features/purchases/PurchaseDrawer.svelte';
-  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import { collectionState } from '#lib/features/collection/index.ts';
+  import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
-  import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+  import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
   import { financeState } from '#lib/state/finance.svelte.ts';
   import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
 

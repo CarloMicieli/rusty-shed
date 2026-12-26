@@ -5,7 +5,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getMaintenanceTypes } from '../utils/maintenanceTypes';
+  import { getMaintenanceTypes } from '#lib/utils/maintenance-types.ts';
 
   interface Props {
     events: MaintenanceCardEventView[];

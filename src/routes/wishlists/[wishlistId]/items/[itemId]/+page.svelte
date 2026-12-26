@@ -4,8 +4,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import * as m from '#lib/paraglide/messages.js';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { collectionState } from '#lib/features/collection/CollectionState.svelte.ts';
-  import { toRailwayModel } from '#lib/features/collection/utils/modelViewMapper.ts';
+  import { collectionState, toRailwayModel } from '#lib/features/collection/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
   import WishlistItemSidebar from '#lib/features/wishlists/components/WishlistItemSidebar.svelte';

@@ -8,7 +8,7 @@
     getServiceLevelOptions,
     getSubcategoryOptions,
     type LabelledOption
-  } from '#lib/features/prototypes/utils/vehicle-options.ts';
+  } from '#lib/utils/vehicle-options.ts';
   import type { RollingStockFormEntry } from '#lib/features/collection/types/AddModelFormTypes.ts';
   import { summarizeDetails } from '#lib/features/collection/utils/rollingStockDetailsSummary.ts';
   import {
@@ -17,7 +17,7 @@
     PrototypeOverrides,
     PrototypePicker
   } from '#lib/features/prototypes/index.ts';
-  import { hasServiceLevel, prototypeName } from '#lib/features/prototypes/utils/prototypes.ts';
+  import { hasServiceLevel, prototypeName } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {

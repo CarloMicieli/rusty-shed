@@ -16,13 +16,13 @@
     getCategoryOptions,
     getServiceLevelOptions,
     getSubcategoryOptions
-  } from '../utils/vehicle-options';
+  } from '#lib/utils/vehicle-options.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
   import { isConflict } from '#lib/shared/services/index.ts';
-  import { hasServiceLevel } from '../utils/prototypes';
+  import { hasServiceLevel } from '#lib/utils/prototypes.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 

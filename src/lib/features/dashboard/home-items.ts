@@ -1,6 +1,6 @@
 import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '#lib/bindings.ts';
-import { isOwnedItem } from '#lib/features/collection/utils/cardDataMapper.ts';
-import { maintenanceTitle } from '#lib/features/maintenance/utils/maintenance-entries.ts';
+import { isOwnedItem } from '#lib/utils/collection-item.ts';
+import { maintenanceTitle } from '#lib/features/maintenance/index.ts';
 import { toIsoDate } from '#lib/utils/local-date.ts';
 
 /** Preorders expected within this many days are worth a reminder */

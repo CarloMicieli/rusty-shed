@@ -6,7 +6,8 @@
   import { categoryLabel, controlLabel } from '#lib/utils/enum-options.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
-  import { collectionItemToCardData, isOwnedItem } from '../utils/cardDataMapper';
+  import { collectionItemToCardData } from '../utils/cardDataMapper';
+  import { isOwnedItem } from '#lib/utils/collection-item.ts';
   import DeleteModelButton from './DeleteModelButton.svelte';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 

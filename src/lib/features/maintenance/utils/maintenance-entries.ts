@@ -3,7 +3,7 @@ import type {
   MaintenanceCardView,
   OwnedRollingStockView
 } from '#lib/bindings.ts';
-import { isOwnedItem, isSoldItem } from '#lib/features/collection/utils/cardDataMapper.ts';
+import { isOwnedItem, isSoldItem } from '#lib/utils/collection-item.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 import { toIsoDate } from '#lib/utils/local-date.ts';
 

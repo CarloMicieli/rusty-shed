@@ -3,7 +3,7 @@
   import type { PrototypeView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { prototypeLibrary } from '../PrototypeLibrary.svelte';
-  import { filterPrototypes, prototypeName } from '../utils/prototypes';
+  import { filterPrototypes, prototypeName } from '#lib/utils/prototypes.ts';
   import LibraryPicker from './LibraryPicker.svelte';
   import PrototypeFormDrawer from './PrototypeFormDrawer.svelte';
 

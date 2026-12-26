@@ -29,7 +29,7 @@
   import { formatDeliveryDate, parseDeliveryDate } from '#lib/utils/user-input.ts';
   import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
   import { getControlOptions, getDccInterfaceOptions } from './constants';
-  import type { LabelledOption } from '#lib/features/prototypes/utils/vehicle-options.ts';
+  import type { LabelledOption } from '#lib/utils/vehicle-options.ts';
   import type { Field, FieldEdit } from './fields';
   import {
     largestMinimumRadius,

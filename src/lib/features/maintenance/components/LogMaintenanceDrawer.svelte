@@ -34,7 +34,7 @@
     sparePartsErrorMessage
   } from '#lib/features/spare-parts/utils/spare-parts.ts';
   import { serviceableVehicles } from '../utils/maintenance-entries';
-  import { getMaintenanceTypes } from '../utils/maintenanceTypes';
+  import { getMaintenanceTypes } from '#lib/utils/maintenance-types.ts';
 
   interface Props {
     open: boolean;

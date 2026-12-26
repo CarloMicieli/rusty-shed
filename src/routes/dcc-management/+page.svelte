@@ -20,7 +20,7 @@
     findAddressOwner,
     type DigitalVehicle
   } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
-  import { recordedPurchases } from '#lib/features/purchases/recordedPurchases.svelte.ts';
+  import { recordedPurchases } from '#lib/features/purchases/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 
