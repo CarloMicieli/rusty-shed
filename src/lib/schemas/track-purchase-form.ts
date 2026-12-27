@@ -7,15 +7,15 @@ import { currencySchema, isPastOrToday, MAX_COUNT } from './common';
 // ---------------------------------------------------------------------------
 
 export const trackPurchaseSchema = z.object({
-  selectedProductId: z.string().min(1, m.track_purchase_validation_product()),
+  selectedProductId: z.string().min(1, { error: () => m.track_purchase_validation_product() }),
   quantity: z
     .number()
-    .min(1, m.track_purchase_validation_quantity())
+    .min(1, { error: () => m.track_purchase_validation_quantity() })
     .max(MAX_COUNT, { error: () => m.spare_parts_validation_count() }),
   priceAmount: z
-    .number(m.track_purchase_validation_price())
+    .number({ error: () => m.track_purchase_validation_price() })
     .nullable()
-    .refine((v) => v !== null && v > 0, m.track_purchase_validation_price()),
+    .refine((v) => v !== null && v > 0, { error: () => m.track_purchase_validation_price() }),
   priceCurrency: currencySchema.default('EUR'),
   selectedSellerId: z.string().default(''),
   purchaseDate: z

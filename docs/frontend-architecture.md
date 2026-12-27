@@ -365,8 +365,9 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 
 - A schema repeats the rules of the Rust command, for immediate feedback. It MUST NOT add a
   business rule that Rust doesn't have.
-- Messages in a schema MUST come from Paraglide. A schema that is built when the module loads keeps
-  the language of that moment, so export a function that builds it.
+- Messages in a schema MUST come from Paraglide, and MUST NOT be read while the module loads: they
+  would keep the language of that moment. Pass a function, as in `{ error: () => m.error_required() }`,
+  or export a function that builds the schema.
 - A schema goes in `src/lib/schemas/`, or in its feature when it uses the rules of that feature.
 - Drawers MUST use `DrawerShell`. Giving it `hasChanges` protects against losing what was typed,
   also when the user goes to another page.
@@ -423,6 +424,7 @@ How to write them is in the [testing guide](testing.md).
 | `shared/` doesn't import features                                                 | ESLint                    |
 | No imports of `components/`, `services/` or `domain/` of a feature through `#lib` | ESLint                    |
 | Layers and feature boundaries, as listed below                                    | `pnpm test`               |
+| Messages: in every language, all used, not read while a schema loads              | `pnpm test`               |
 | Formatting, tests, production build                                               | CI                        |
 | Everything else in this document                                                  | Code review               |
 
@@ -436,8 +438,12 @@ checks that:
 - components and pages don't import services
 - nothing uses Svelte stores, calls a command by its name
 
-The code that broke these rules before the test existed is listed, and the list can only get
-shorter. The test doesn't know which feature a page shows, so what pages import is left to review.
+No code breaks these rules any more, so the list of exceptions, `known-violations.json`, is empty and
+stays so. The test doesn't know which feature a page shows, so what pages import is left to review.
+
+ESLint doesn't know the types that a `.svelte` file exports, and takes them for `any`. Export a type
+that a `.ts` file needs from a `.ts` file. For the same reason, the `no-unsafe-*` rules are off in
+`.svelte` files, where `pnpm check` checks the types.
 
 ESLint replaces the options of a rule when two
 blocks match the same file, so a new `no-restricted-imports` block must repeat the patterns of the
@@ -451,11 +457,10 @@ same exception is needed again, change this document instead.
 ## 14. Known gaps
 
 The code is older than these rules. New code follows them; existing code changes when it is worked
-on or in a planned migration. `src/__tests__/architecture/known-violations.json` lists the files of
-the gaps that the architecture test checks.
+on or in a planned migration.
 
-- Some feature states are exported instances, such as `collectionState`.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
-- `getErrorMessage`, which isn't localized, is shown to the user in several places.
+- `getErrorMessage` is shown to the user in many places, but only the refusals of the backend are
+  localized. The other errors, such as those of the database, are in English.
 - The refusals of the cloud backup have no reason of their own yet, so their text comes from Rust and
   isn't localized.

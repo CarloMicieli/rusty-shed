@@ -5,16 +5,8 @@
   import type { Component, Snippet } from 'svelte';
   import * as Popover from '#lib/components/ui/popover/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import type { SelectOption } from '#lib/types/select-option.ts';
   import { cn } from '#lib/utils.ts';
-
-  export interface SelectOption {
-    value: string;
-    label: string;
-    /** The legally registered company name (optional). */
-    registeredCompanyName?: string | null;
-    /** The ISO 3166-1 alpha-2 country code (optional). */
-    countryCode?: string | null;
-  }
 
   interface Props {
     /** All selectable options */

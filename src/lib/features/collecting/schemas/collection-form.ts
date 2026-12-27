@@ -14,11 +14,11 @@ import { serviceLevelSchema } from '#lib/schemas/railway-model.ts';
 // Helper: nullable field that is required on submit.
 // Accepts `string | null` from the form state; fails when null or empty.
 // ---------------------------------------------------------------------------
-const nullableRequired = (message: string) =>
+const nullableRequired = (message: () => string) =>
   z
     .string()
     .nullable()
-    .refine((v) => v !== null && v.trim().length > 0, message);
+    .refine((v) => v !== null && v.trim().length > 0, { error: message });
 
 // ---------------------------------------------------------------------------
 // Rolling stock entry inside the Add Collection form
@@ -41,16 +41,16 @@ export const rollingStockEntrySchema = z
   })
   .refine((entry) => !!entry.prototypeId || !!entry.newPrototype, {
     path: ['prototypeId'],
-    message: m.prototypes_validation_required()
+    error: () => m.prototypes_validation_required()
   })
   // A prototype of the library has them already
   .refine((entry) => !!entry.prototypeId || !entry.newPrototype || !!entry.category, {
     path: ['category'],
-    message: m.add_model_validation_rs_category()
+    error: () => m.add_model_validation_rs_category()
   })
   .refine((entry) => !!entry.prototypeId || entry.category !== 'LOCOMOTIVE' || !!entry.type, {
     path: ['type'],
-    message: m.add_model_validation_rs_locomotive_type()
+    error: () => m.add_model_validation_rs_locomotive_type()
   });
 
 // ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ const purchaseFields = z.object({
 
 const purchaseSchema = purchaseFields.refine((purchase) => !isDepositAboveTotal(purchase), {
   path: ['depositAmount'],
-  message: m.add_model_deposit_above_total()
+  error: () => m.add_model_deposit_above_total()
 });
 
 // ---------------------------------------------------------------------------
@@ -106,16 +106,16 @@ const purchaseSchema = purchaseFields.refine((purchase) => !isDepositAboveTotal(
 // ---------------------------------------------------------------------------
 
 export const addCollectionSchema = z.object({
-  manufacturerId: nullableRequired(m.add_model_validation_manufacturer()),
-  productCode: z.string().min(1, m.add_model_validation_product_code()),
+  manufacturerId: nullableRequired(() => m.add_model_validation_manufacturer()),
+  productCode: z.string().min(1, { error: () => m.add_model_validation_product_code() }),
   description: z
     .string()
-    .min(1, m.add_model_validation_description())
-    .max(500, m.add_model_validation_description_length()),
-  category: nullableRequired(m.add_model_validation_category()),
-  scale: nullableRequired(m.add_model_validation_scale()),
-  powerMethod: nullableRequired(m.add_model_validation_power()),
-  epoch: nullableRequired(m.add_model_validation_epoch()),
+    .min(1, { error: () => m.add_model_validation_description() })
+    .max(500, { error: () => m.add_model_validation_description_length() }),
+  category: nullableRequired(() => m.add_model_validation_category()),
+  scale: nullableRequired(() => m.add_model_validation_scale()),
+  powerMethod: nullableRequired(() => m.add_model_validation_power()),
+  epoch: nullableRequired(() => m.add_model_validation_epoch()),
   rollingStocks: z.array(rollingStockEntrySchema),
   catalogue: z.custom<CatalogueExtras>().nullable().default(null),
   purchase: purchaseSchema

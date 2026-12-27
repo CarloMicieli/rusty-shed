@@ -5,7 +5,7 @@ import {
   type RecordPurchaseArgs,
   type SellerView
 } from '#lib/bindings.ts';
-import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import {
   createSceneryInventory,
   getSceneryInventories,

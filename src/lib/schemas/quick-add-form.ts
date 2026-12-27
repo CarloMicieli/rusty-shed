@@ -3,17 +3,20 @@ import { z } from 'zod';
 import { isCountryCode } from '#lib/utils/countries.ts';
 
 export const quickAddFormSchema = z.object({
-  name: z.string().trim().min(1, { message: m.quick_add_name_required() }),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.quick_add_name_required() }),
   websiteUrl: z
     .string()
-    .url({ message: m.seller_form_validation_website_invalid() })
+    .url({ error: () => m.seller_form_validation_website_invalid() })
     .optional()
     .or(z.literal('')),
   countryCode: z
     .string()
     .trim()
     .refine((code) => code === '' || isCountryCode(code), {
-      message: m.quick_add_country_unknown()
+      error: () => m.quick_add_country_unknown()
     })
     .optional()
 });

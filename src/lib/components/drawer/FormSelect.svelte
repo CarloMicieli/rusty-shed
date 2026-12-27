@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Select from '#lib/components/ui/select/index.ts';
-  import SearchableSelect, { type SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import type { SelectOption } from '#lib/types/select-option.ts';
   import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Component, Snippet } from 'svelte';
