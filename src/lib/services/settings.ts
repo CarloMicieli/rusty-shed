@@ -1,10 +1,16 @@
 import {
   commands,
+  DEFAULT_CATALOGUE_BASE_URL,
   type UpdateSettingsInput_Deserialize,
   type UserSettings_Serialize
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/safe-cmd.ts';
+
+/** Where the models are read from, unless the user chose another address */
+export function getDefaultCatalogueBaseUrl(): string {
+  return DEFAULT_CATALOGUE_BASE_URL;
+}
 
 export function getSettings(): Promise<SafeResult<UserSettings_Serialize>> {
   return safeCmd(() => commands.getSettings());

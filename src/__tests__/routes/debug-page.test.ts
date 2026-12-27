@@ -16,12 +16,13 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
   );
 });
 
-vi.mock('#lib/services/index.ts', () => ({
+vi.mock('#lib/services/debug.ts', () => ({
   fetchDbStats: mockFetchDbStats,
   fetchRecentLogs: mockFetchRecentLogs
 }));
 
-vi.mock('#lib/services/errors.ts', () => ({
+vi.mock('#lib/shared/domain/index.ts', async (original) => ({
+  ...(await original<object>()),
   getToastMessage: vi.fn((error: unknown) => String(error))
 }));
 

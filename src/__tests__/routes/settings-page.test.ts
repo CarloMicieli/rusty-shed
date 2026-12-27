@@ -32,16 +32,6 @@ vi.mock('#lib/services/settings.ts', () => ({
   initializeSettings: vi.fn()
 }));
 
-vi.mock('#lib/services/index.ts', () => ({
-  getErrorMessage: vi.fn((e: unknown) => String(e)),
-  normalizeError: vi.fn((e: unknown) => e),
-  safeInvoke: vi.fn()
-}));
-
-vi.mock('#lib/services/errors.ts', () => ({
-  getToastMessage: vi.fn((e: unknown) => String(e))
-}));
-
 const mockApplyLanguage = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('#lib/state/locale.svelte.ts', () => ({ applyLanguage: mockApplyLanguage }));
 
@@ -112,12 +102,16 @@ describe('routes/settings/+page.svelte', () => {
   });
 
   it('shows an error message when the settings cannot be loaded', async () => {
-    mockFetchSettings.mockResolvedValue({ ok: false, error: 'Failed to load settings' });
+    mockFetchSettings.mockResolvedValue({
+      ok: false,
+      error: { kind: 'database', message: 'locked' }
+    });
 
     render(SettingsPage);
 
     await waitFor(() => {
       expect(screen.getByText('errors_retry_page')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('error_toast_database');
     });
   });
 
@@ -167,6 +161,23 @@ describe('routes/settings/+page.svelte', () => {
         .mock.calls.filter(([command]) => command === 'get_purchase_currency_status');
     await waitFor(() => expect(counted()).toHaveLength(2));
     expect(mockForceRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('tells when the purchases cannot be converted, and changes nothing', async () => {
+    mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'convert_purchases') throw { DatabaseError: { message: 'locked' } };
+      return { purchaseCount: 3, unconvertedCount: 1 };
+    });
+    render(SettingsPage);
+    await fireEvent.click(await screen.findByRole('button', { name: 'convert-purchases' }));
+
+    await waitFor(() =>
+      expect(toaster.signal).toHaveBeenCalledExactlyOnceWith('signal_toast_title', {
+        description: 'error_toast_database'
+      })
+    );
+    expect(mockForceRefresh).not.toHaveBeenCalled();
   });
 
   it.each([
