@@ -1,6 +1,6 @@
 use crate::backup::domain::{
-    BackupError, DataContainerDto, DuplicateCheckResult, ExportEntitySelection, ExportPreview,
-    ImageFailure, ImportIssue, ImportWarning, RecordCounts,
+    BackupError, DataContainerDto, DuplicateCheckResult, ImageFailure, ImportIssue, ImportWarning,
+    RecordCounts,
 };
 use async_trait::async_trait;
 use serde_json::Value;
@@ -68,20 +68,6 @@ pub trait ImportRepository: Send + Sync {
         archive_path: &Path,
         media_dir: &Path,
     ) -> Result<PersistResult, BackupError>;
-}
-
-/// Port for database export operations.
-///
-/// Abstracts low-level database access for export and preview operations.
-#[async_trait]
-pub trait DatabaseExportAccessPort: Send + Sync {
-    /// Count records in the database that match the given selection.
-    ///
-    /// Returns the count for each entity type selected.
-    async fn get_export_preview(
-        &self,
-        selection: &ExportEntitySelection,
-    ) -> Result<ExportPreview, BackupError>;
 }
 
 /// Port for archive and package manipulation operations.

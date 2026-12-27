@@ -54,19 +54,6 @@ pub trait BudgetRepository: Send + Sync {
         end_year: i32,
         currency: &str,
     ) -> Result<Vec<(i32, i32, Spending)>, DomainError>;
-
-    /// Get quarterly spending broken down by category.
-    ///
-    /// Track and scenery purchases are reported under the `ACCESSORIES` category, decoder
-    /// purchases under `DECODERS`, spare parts under `SPARE_PARTS` and publications under
-    /// `PUBLICATIONS`.
-    ///
-    /// Returns `(quarter_number, category_code, total_amount)` triples.
-    async fn get_quarterly_spending_by_category(
-        &mut self,
-        year: i32,
-        currency: &str,
-    ) -> Result<Vec<(i32, String, i64)>, DomainError>;
 }
 
 /// Extension trait for the Unit of Work to provide access to the budget repository.

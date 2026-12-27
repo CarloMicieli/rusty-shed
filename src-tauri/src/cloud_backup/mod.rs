@@ -7,7 +7,7 @@ pub mod infrastructure;
 pub use domain::{
     BackupListItem, BackupListResponse, CloudBackupError, ConnectGoogleArgs,
     ConnectionStatusResponse, ConnectivityStatus, DisconnectGoogleArgs, ListBackupsArgs,
-    RestoreBackupArgs, Result, SyncBackupArgs, SyncStatusResponse,
+    RestoreBackupArgs, Result, SyncBackupArgs,
 };
 pub use infrastructure::SecureStorage;
 

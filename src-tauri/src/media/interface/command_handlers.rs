@@ -9,17 +9,6 @@ use crate::media::domain::{ImageKind, StorageError};
 use crate::state::AppState;
 use garde::Validate;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
-
-#[derive(Debug, Clone, Deserialize, Serialize, specta::Type, Validate)]
-#[serde(rename_all = "camelCase")]
-pub struct UploadImageFromPathArgs {
-    #[garde(skip)]
-    pub image: ImageKind,
-
-    #[garde(length(min = 1))]
-    pub file_path: String,
-}
 
 #[derive(Debug, Clone, Deserialize, Serialize, specta::Type, Validate)]
 #[serde(rename_all = "camelCase")]
@@ -93,25 +82,6 @@ async fn upload(
         .map_err(map_error)
 }
 
-pub async fn upload_image_from_path_inner(
-    state: &AppState,
-    args: UploadImageFromPathArgs,
-) -> Result<(), CommandError> {
-    args.validate().map_err(CommandError::from)?;
-    let source = ImageSource::Path(PathBuf::from(args.file_path));
-    upload(state, &args.image, source).await
-}
-
-/// Adds or replaces an image with a copy of a file.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn upload_image_from_path(
-    state: tauri::State<'_, AppState>,
-    args: UploadImageFromPathArgs,
-) -> Result<(), CommandError> {
-    upload_image_from_path_inner(&state, args).await
-}
-
 pub async fn upload_image_bytes_inner(
     state: &AppState,
     args: UploadImageBytesArgs,
@@ -161,9 +131,6 @@ pub async fn discard_product_image(state: &AppState, image: &ImageKind) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::accessories::domain::railway_tracks::TrackId;
-    use crate::accessories::interface::railway_tracks::command_args::DeleteTrackProductArgs;
-    use crate::accessories::interface::railway_tracks::command_handlers::delete_railway_track_product_inner;
     use crate::media::domain::ValidationError;
     use crate::media::test_images::{jpeg, png};
     use pretty_assertions::assert_eq;
@@ -220,16 +187,6 @@ mod tests {
             let path = get_image_inner(&state, image.clone()).await.unwrap();
             assert_eq!(std::fs::read(path.expect("image")).unwrap(), jpeg());
 
-            let args = UploadImageFromPathArgs {
-                image: image.clone(),
-                file_path: chosen.to_string_lossy().into_owned(),
-            };
-            upload_image_from_path_inner(&state, args)
-                .await
-                .expect("upload file");
-            let path = get_image_inner(&state, image.clone()).await.unwrap();
-            assert_eq!(std::fs::read(path.expect("image")).unwrap(), png());
-
             for _ in 0..2 {
                 delete_image_inner(&state, image.clone())
                     .await
@@ -262,25 +219,6 @@ mod tests {
         ] {
             assert!(matches!(error, Err(CommandError::ValidationError { .. })));
         }
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_delete_the_image_along_with_its_track(pool: SqlitePool) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let state = setup(&pool, dir.path()).await;
-        let image = kind("track", "trn:track:acme:1");
-        upload_image_bytes_inner(&state, bytes(&image))
-            .await
-            .expect("upload");
-
-        let args = DeleteTrackProductArgs {
-            track_id: TrackId("trn:track:acme:1".to_string()),
-        };
-        delete_railway_track_product_inner(&state, args)
-            .await
-            .expect("delete");
-
-        assert_eq!(get_image_inner(&state, image).await.unwrap(), None);
     }
 
     #[test]

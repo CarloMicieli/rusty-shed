@@ -30,31 +30,6 @@ pub struct BudgetBootstrapData {
     pub monthly_records: Option<Vec<MonthlyBudgetRecord>>,
 }
 
-/// Calculate monthly budget records for a given year with rollover chain.
-///
-/// This function derives the rollover chain from spending data and extra budgets,
-/// computing each month's available budget, spending, and rollover to the next month.
-///
-/// # Arguments
-/// * `unit_of_work` - Unit of work for database access
-/// * `year` - The year to calculate records for
-///
-/// # Returns
-/// A vector of 12 `MonthlyBudgetRecord` objects, one for each month of the year.
-pub async fn get_monthly_budget_records<U>(
-    unit_of_work: &mut U,
-    year: Year,
-) -> Result<Vec<MonthlyBudgetRecord>, DomainError>
-where
-    U: BudgetUowExt + Send,
-{
-    let config = get_budget_config(unit_of_work)
-        .await?
-        .ok_or_else(|| DomainError::validation("Budget configuration not set".to_string()))?;
-
-    get_monthly_budget_records_for_config(unit_of_work, year, &config).await
-}
-
 /// Get budget dashboard summary for widgets.
 ///
 /// This function aggregates:
@@ -527,6 +502,19 @@ mod tests {
         m
     }
 
+    async fn get_monthly_budget_records<U>(
+        unit_of_work: &mut U,
+        year: Year,
+    ) -> Result<Vec<MonthlyBudgetRecord>, DomainError>
+    where
+        U: BudgetUowExt + Send,
+    {
+        let config = get_budget_config(unit_of_work)
+            .await?
+            .expect("a budget is configured");
+        get_monthly_budget_records_for_config(unit_of_work, year, &config).await
+    }
+
     #[tokio::test]
     async fn it_should_return_12_monthly_records() {
         let config = sample_budget_config();
@@ -580,23 +568,6 @@ mod tests {
             );
             assert_eq!(record.year, 2025);
         }
-    }
-
-    #[tokio::test]
-    async fn it_should_fail_when_no_budget_config_set() {
-        let mut mock_get = MockBudgetRepository::new();
-        mock_get.expect_get_config().once().returning(|| Ok(None));
-
-        let mut uow = FakeBudgetUow::new().with_repo(mock_get);
-        let year = Year::try_from(2025).unwrap();
-
-        let result = get_monthly_budget_records(&mut uow, year).await;
-
-        assert!(
-            matches!(result, Err(DomainError::Validation { .. })),
-            "Expected Validation error, got: {:?}",
-            result
-        );
     }
 
     #[tokio::test]

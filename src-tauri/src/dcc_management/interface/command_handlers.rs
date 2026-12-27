@@ -5,18 +5,16 @@ use crate::dcc_management::application::new_digital_rolling_stock::NewDigitalRol
 use crate::dcc_management::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_management::application::update_digital_rolling_stock::UpdateDigitalRollingStockInput;
 use crate::dcc_management::application::{
-    AddDecoderPurchaseUseCase, CheckDuplicateAddressResult, CheckDuplicateAddressUseCase,
-    DecoderPurchaseView, DecoderStockView, DeleteDecoderPurchaseUseCase, DigitalRollingStockView,
-    DigitalSummary, GetDecoderInventoryQuery, GetDecoderPurchasesQuery, GetDecodersUseCase,
-    GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase, GetInstallableRollingStocksUseCase,
-    InstallableRollingStockView, NewDigitalRollingStockUseCase, RemoveDecoderUseCase,
-    UpdateDecoderPurchaseUseCase, UpdateDigitalRollingStockUseCase,
+    AddDecoderPurchaseUseCase, DecoderPurchaseView, DecoderStockView, DeleteDecoderPurchaseUseCase,
+    DigitalRollingStockView, DigitalSummary, GetDecoderInventoryQuery, GetDecoderPurchasesQuery,
+    GetDecodersUseCase, GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase,
+    GetInstallableRollingStocksUseCase, InstallableRollingStockView, NewDigitalRollingStockUseCase,
+    RemoveDecoderUseCase, UpdateDecoderPurchaseUseCase, UpdateDigitalRollingStockUseCase,
 };
-use crate::dcc_management::domain::{DccAddress, DecoderPurchaseId, DigitalRollingStockId};
+use crate::dcc_management::domain::{DecoderPurchaseId, DigitalRollingStockId};
 use crate::dcc_management::interface::command_args::{
-    CheckDccAddressDuplicateArgs, Decoder as DecoderDto, DecoderPurchaseArgs,
-    NewDigitalRollingStockArgs, RemoveDecoderArgs, ResponseNewDigitalRollingStock,
-    UpdateDigitalRollingStockArgs,
+    Decoder as DecoderDto, DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+    ResponseNewDigitalRollingStock, UpdateDigitalRollingStockArgs,
 };
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
@@ -90,24 +88,6 @@ pub async fn get_decoders_inner(state: &AppState) -> Result<Vec<DecoderDto>, Com
     Ok(decoders.into_iter().map(DecoderDto::from).collect())
 }
 
-pub async fn check_dcc_address_duplicate_inner(
-    state: &AppState,
-    args: CheckDccAddressDuplicateArgs,
-) -> Result<CheckDuplicateAddressResult, CommandError> {
-    let dcc_address = DccAddress::new(args.dcc_address).map_err(CommandError::from)?;
-    let exclude_id = if let Some(id_str) = args.exclude_id {
-        let id = DigitalRollingStockId::try_from(id_str.as_str())
-            .map_err(|e| CommandError::unknown(e.to_string()))?;
-        Some(id)
-    } else {
-        None
-    };
-    let mut session = state.read_session().await?;
-    let result =
-        CheckDuplicateAddressUseCase::execute(&mut session, dcc_address, exclude_id).await?;
-    Ok(result)
-}
-
 pub async fn get_installable_rolling_stocks_inner(
     state: &AppState,
     lang: Language,
@@ -179,17 +159,6 @@ pub async fn get_decoders(
 ) -> Result<Vec<DecoderDto>, CommandError> {
     info!("Getting decoders");
     get_decoders_inner(&state).await
-}
-
-/// A command handler to check if a DCC address is a duplicate.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn check_dcc_address_duplicate(
-    state: tauri::State<'_, AppState>,
-    args: CheckDccAddressDuplicateArgs,
-) -> Result<CheckDuplicateAddressResult, CommandError> {
-    info!("Checking DCC address duplicate: {:?}", args);
-    check_dcc_address_duplicate_inner(&state, args).await
 }
 
 /// A command handler to get all installable rolling stocks.
@@ -350,6 +319,7 @@ pub async fn get_decoder_purchases(
 mod tests {
     use super::*;
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
+    use crate::dcc_management::application::CheckDuplicateAddressResult;
     use crate::dcc_management::application::testing::stock_of;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
     use pretty_assertions::assert_eq;
@@ -435,17 +405,5 @@ mod tests {
             result.id.to_string(),
             format!("trn:owned-rolling-stock:{owned_uuid}")
         );
-    }
-
-    #[sqlx::test]
-    async fn it_should_return_an_unknown_error_for_an_invalid_exclude_id(pool: SqlitePool) {
-        let state = AppState::for_test(pool);
-        let args = CheckDccAddressDuplicateArgs {
-            dcc_address: 3,
-            exclude_id: Some("not-a-digital-rolling-stock-id".to_string()),
-        };
-
-        let result = check_dcc_address_duplicate_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::Unknown { .. })));
     }
 }

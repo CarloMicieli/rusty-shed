@@ -10,7 +10,6 @@ use crate::collecting::domain::Collection;
 use crate::collecting::domain::CollectionId;
 use crate::collecting::domain::CollectionItemId;
 use crate::collecting::domain::CollectionRepository;
-use crate::collecting::domain::CollectionStats;
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::CollectionView;
 use crate::collecting::domain::MockCollectionRepository;
@@ -210,13 +209,6 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
                 expected_date,
             )
             .await
-    }
-
-    async fn get_stats(
-        &mut self,
-        collection_id: &crate::collecting::domain::CollectionId,
-    ) -> Result<CollectionStats, DomainError> {
-        self.inner.get_stats(collection_id).await
     }
 
     async fn add_owned_rolling_stock_for_collection_items(

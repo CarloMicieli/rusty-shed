@@ -88,30 +88,6 @@ pub async fn get_seller_by_id_inner(
     Ok(result)
 }
 
-/// Command handler to retrieve a seller by its identifier.
-///
-/// This handler constructs the repository and query handler, executes the query
-/// asynchronously and returns the `Seller` on success. On failure, it
-/// converts the error into a `CommandError` preserving the error
-/// message for logging/debugging.
-///    
-/// Parameters:
-/// * `state`: Tauri-managed application state which provides a database pool.
-/// * `id`: The identifier of the seller to retrieve.
-///         
-/// Returns:
-/// - `Ok(Some(Seller))` when a matching seller exists,
-/// - `Ok(None)` when no matching row is found
-/// - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_seller_by_id(
-    state: tauri::State<'_, AppState>,
-    id: SellerId,
-) -> Result<Option<SellerView>, CommandError> {
-    get_seller_by_id_inner(&state, id).await
-}
-
 pub async fn create_seller_inner(
     state: &AppState,
     payload: CreateSellerPayload,

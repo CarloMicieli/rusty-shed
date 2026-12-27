@@ -174,16 +174,6 @@ pub struct BackupListResponse {
     pub total_count: usize,
 }
 
-/// Sync operation status (for progress tracking)
-#[derive(Debug, Clone, specta::Type, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SyncStatusResponse {
-    pub operation_id: Option<String>,
-    pub is_syncing: bool,
-    pub progress_percent: f32,
-    pub status_message: String,
-}
-
 /// Network connectivity status
 #[derive(Debug, Clone, specta::Type, Serialize)]
 #[serde(rename_all = "camelCase")]

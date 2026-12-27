@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_company::{
-    RailwayCompany, RailwayCompanyId, RailwayCompanyRepository, RailwayCompanyUowExt,
+    RailwayCompany, RailwayCompanyRepository, RailwayCompanyUowExt,
 };
 use crate::catalog::infrastructure::entities::RailwayCompanyRow;
 use crate::core::domain::domain_error::DomainError;
@@ -53,40 +53,6 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
             .map(RailwayCompany::try_from)
             .collect::<Result<Vec<RailwayCompany>, DomainError>>()
     }
-
-    /// Fetch a railway company row by its ID.
-    ///
-    /// This function executes a simple SELECT query against the `railway_companies` table
-    /// and returns the matching `RailwayCompanyRow` if present.
-    ///
-    /// # Arguments
-    /// * `id` - The railway company identifier to look up.
-    ///
-    /// # Returns
-    /// - `Ok(Some(RailwayCompanyRow))` when a matching row is found
-    /// - `Ok(None)` when no row matches the provided `id`
-    /// - `Err(DomainError)` if the query fails.
-    async fn find_by_id(
-        &mut self,
-        id: &RailwayCompanyId,
-    ) -> Result<Option<RailwayCompany>, DomainError> {
-        let sql = r#"
-            SELECT id, name, registered_company_name, country_code, status, operating_since, 
-                operating_until, created_at, updated_at, version
-            FROM railway_companies 
-            WHERE id = ?1 
-            LIMIT 1"#;
-
-        let row = sqlx::query_as::<_, RailwayCompanyRow>(sql)
-            .bind(id)
-            .fetch_optional(&mut *self.executor)
-            .await?;
-
-        match row {
-            Some(r) => Ok(Some(RailwayCompany::try_from(r)?)),
-            None => Ok(None),
-        }
-    }
 }
 
 impl RailwayCompanyUowExt for SqliteUnitOfWork {
@@ -107,55 +73,6 @@ mod railway_repo_tests {
     };
     use chrono::NaiveDate;
     use pretty_assertions::assert_eq;
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_railway_company.sql")
-    )]
-    async fn it_should_find_railway_company_by_id(pool: sqlx::SqlitePool) {
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let mut repository = SqliteRailwayCompanyRepository::new(&mut conn);
-
-        let id = RailwayCompanyId::try_from("trn:railway-company:fs").unwrap();
-        let result = repository
-            .find_by_id(&id)
-            .await
-            .expect("should run query without errors");
-
-        assert!(result.is_some());
-
-        let railway_company = result.unwrap();
-        assert_eq!(railway_company.id, id);
-        assert_eq!(railway_company.name, "FS");
-        assert_eq!(
-            railway_company.registered_company_name,
-            Some("Ferrovie dello Stato".to_string())
-        );
-        assert_eq!(railway_company.country_code, Some("IT".to_string()));
-
-        assert_eq!(
-            railway_company.period_of_activity,
-            Some(PeriodOfActivity {
-                status: RailwayStatus::Active,
-                operating_since: Some(NaiveDate::from_ymd_opt(1905, 7, 1).unwrap()),
-                operating_until: None,
-            })
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_find_no_railway_company_when_id_is_not_found(pool: sqlx::SqlitePool) {
-        let mut conn = pool.acquire().await.expect("should acquire connection");
-        let mut repository = SqliteRailwayCompanyRepository::new(&mut conn);
-
-        let id = RailwayCompanyId::try_from("trn:railway-company:fs").unwrap();
-        let result = repository
-            .find_by_id(&id)
-            .await
-            .expect("should run query without errors");
-
-        assert!(result.is_none());
-    }
 
     #[sqlx::test(
         migrations = "./migrations",

@@ -9,8 +9,8 @@ use crate::collecting::application::{
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
-    BoxCondition, CollectionItemUpdate, CollectionStats, ModelCondition, PreOrderInfo,
-    PurchaseCondition, UpdateCollectionItemInput,
+    BoxCondition, CollectionItemUpdate, ModelCondition, PreOrderInfo, PurchaseCondition,
+    UpdateCollectionItemInput,
 };
 use crate::collecting::domain::{CollectionItemId, CollectionView};
 use crate::collecting::interface::command_args::{
@@ -581,23 +581,6 @@ pub async fn add_railway_model_to_collection(
     args: AddRailwayModelToCollectionArgs,
 ) -> Result<AddRailwayModelResult, CommandError> {
     add_railway_model_to_collection_inner(&state, args).await
-}
-
-pub async fn get_collection_stats_inner(state: &AppState) -> Result<CollectionStats, CommandError> {
-    let mut session = state.read_session().await?;
-    let stats = session
-        .collections_repository()
-        .get_stats(&crate::collecting::domain::CollectionId::default())
-        .await?;
-    Ok(stats)
-}
-
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_collection_stats(
-    state: tauri::State<'_, AppState>,
-) -> Result<CollectionStats, CommandError> {
-    get_collection_stats_inner(&state).await
 }
 
 pub async fn receive_preorder_inner(
