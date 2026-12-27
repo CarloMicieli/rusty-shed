@@ -19,6 +19,16 @@ vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   commands: commands.proxy
 }));
+// The other tabs of the settings, which need more of the layout
+vi.mock('#lib/features/settings/components/library/LibrarySection.svelte', () => ({
+  default: function SectionStub() {}
+}));
+vi.mock('#lib/features/backup/export/components/ExportArchiveSection.svelte', () => ({
+  default: function SectionStub() {}
+}));
+vi.mock('#lib/features/cloud-backup/components/CloudBackupSection.svelte', () => ({
+  default: function SectionStub() {}
+}));
 vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
   (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
 );
@@ -49,6 +59,7 @@ import FinancePage from '../../routes/finance/+page.svelte';
 import MaintenanceCardPage from '../../routes/maintenance/[id]/+page.svelte';
 import MaintenancePage from '../../routes/maintenance/+page.svelte';
 import SceneryPage from '../../routes/accessories/scenery/+page.svelte';
+import SettingsPage from '../../routes/settings/+page.svelte';
 import SparePartsPage from '../../routes/spare-parts/+page.svelte';
 import TracksPage from '../../routes/accessories/tracks/+page.svelte';
 
@@ -63,6 +74,7 @@ const PAGES: [string, Component, string, readonly Saved[]][] = [
   ['depot', DepotPage, 'getDepot', PURCHASE],
   ['finance', FinancePage, 'getBudgetBootstrap', PURCHASE],
   // A service uses spare parts
+  ['settings', SettingsPage, 'getPurchaseCurrencyStatus', PURCHASE],
   ['spare parts', SparePartsPage, 'getSpareProducts', ['purchase', 'service']],
   ['maintenance', MaintenancePage, 'getMaintenanceCards', SERVICE],
   ['maintenance card', MaintenanceCardPage, 'getMaintenanceCard', SERVICE],

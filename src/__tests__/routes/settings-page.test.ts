@@ -17,6 +17,9 @@ vi.mock('#lib/paraglide/runtime.js', () => ({
   setLocale: vi.fn().mockResolvedValue(undefined)
 }));
 
+vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
+);
 vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), signal: vi.fn() }
 }));
