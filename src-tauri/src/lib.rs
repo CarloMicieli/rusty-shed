@@ -20,7 +20,7 @@ pub mod settings;
 pub mod state;
 pub mod train_formations;
 pub mod viewport;
-pub mod wishlist;
+pub mod wishlists;
 
 #[cfg(test)]
 pub mod test_utils;
@@ -69,7 +69,7 @@ use crate::settings::interface::commands::{
 };
 use crate::state::AppState;
 use crate::train_formations::interface::command_handlers as train_formations_command_handlers;
-use crate::wishlist::interface::command_handlers as wishlist_command_handlers;
+use crate::wishlists::interface::command_handlers as wishlist_command_handlers;
 use specta_typescript::Typescript;
 use std::fs;
 use std::sync::Arc;

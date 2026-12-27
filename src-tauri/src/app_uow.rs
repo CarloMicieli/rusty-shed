@@ -39,8 +39,8 @@ use crate::purchases::domain::{PurchaseValuesRepository, PurchaseValuesUowExt};
 use crate::search::domain::{GlobalSearchRepository, GlobalSearchUowExt};
 use crate::sellers::domain::{SellersRepository, SellersUowExt};
 use crate::train_formations::domain::{TrainFormationsRepository, TrainFormationsUowExt};
-use crate::wishlist::domain::WishlistUowExt;
-use crate::wishlist::domain::repository::WishlistRepository;
+use crate::wishlists::domain::WishlistUowExt;
+use crate::wishlists::domain::repository::WishlistRepository;
 
 /// A composite Unit of Work: a supertrait combining all the domain `*UowExt` traits, plus a
 /// `commit` lifecycle method that replaces direct database commits.
