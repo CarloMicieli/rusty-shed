@@ -1,5 +1,5 @@
 use crate::core::domain::Language;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::core::infrastructure::timestamps::parse_db_timestamp;
@@ -74,7 +74,7 @@ fn map_unique_violation(error: sqlx::Error, message: impl Into<String>) -> Domai
     if let sqlx::Error::Database(db_error) = &error
         && db_error.is_unique_violation()
     {
-        return DomainError::business_rule(message.into());
+        return DomainError::business_rule(RefusalReason::DuplicateName, message.into());
     }
 
     DomainError::infrastructure(error.to_string())
@@ -138,6 +138,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
         if exists != 0 {
             return Err(DomainError::conflict(
+                RefusalReason::ModifiedElsewhere,
                 "Formation was modified by another operation",
             ));
         }
@@ -411,9 +412,10 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
         let position = max_pos.map(|p| p + 1).unwrap_or(0);
         if element.position_order != position {
-            return Err(DomainError::business_rule(format!(
-                "position_order must be {position} for append operation"
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::Other,
+                format!("position_order must be {position} for append operation"),
+            ));
         }
         let now = Utc::now().to_rfc3339();
 
@@ -500,6 +502,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         for id in ordered_ids {
             if !requested_set.insert(id.as_str()) {
                 return Err(DomainError::business_rule(
+                    RefusalReason::Other,
                     "Invalid formation element ordering: duplicate IDs provided",
                 ));
             }
@@ -507,6 +510,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
         if requested_set.len() != existing_set.len() || requested_set != existing_set {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "Invalid formation element ordering: IDs must match formation elements exactly",
             ));
         }
@@ -589,6 +593,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
             if vehicle_kind(&category) != vehicle_kind(&specification_type) {
                 return Err(DomainError::business_rule(
+                    RefusalReason::IncompatibleVehicle,
                     "Owned rolling stock is not compatible with this formation element",
                 ));
             }

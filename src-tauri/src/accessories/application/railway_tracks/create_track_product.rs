@@ -3,7 +3,7 @@ use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackProduct, TrackProductUowExt, TrackType,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::length::Length;
 use crate::core::domain::metadata::Metadata;
 
@@ -33,10 +33,13 @@ impl CreateTrackProductUseCase {
             .await?
             .is_some()
         {
-            return Err(DomainError::conflict(format!(
-                "Product code '{}' already exists for this manufacturer",
-                input.product_code
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::DuplicateCode,
+                format!(
+                    "Product code '{}' already exists for this manufacturer",
+                    input.product_code
+                ),
+            ));
         }
 
         let mut attempt = 0;

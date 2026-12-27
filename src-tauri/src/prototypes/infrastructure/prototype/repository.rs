@@ -1,6 +1,6 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::Language;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
@@ -174,6 +174,7 @@ fn type_for(prototype: &Prototype, category: RollingStockCategory) -> Option<Str
 fn map_save_error(error: sqlx::Error, prototype: &Prototype) -> DomainError {
     match &error {
         sqlx::Error::Database(cause) if cause.is_unique_violation() => DomainError::conflict(
+            RefusalReason::AlreadyExists,
             format!("The prototype {} already exists", prototype.series_code),
         ),
         _ => error.into(),

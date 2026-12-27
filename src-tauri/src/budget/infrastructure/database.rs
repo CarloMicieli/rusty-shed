@@ -1,6 +1,6 @@
 use crate::budget::domain::Spending;
 use crate::budget::infrastructure::entities::{BudgetConfigRow, ExtraBudgetRow};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use sqlx::SqliteConnection;
 
 /// Get the budget configuration (singleton).
@@ -134,9 +134,10 @@ pub async fn add_extra_budget(
         if let sqlx::Error::Database(db_error) = &error
             && db_error.is_unique_violation()
         {
-            return Err(DomainError::conflict(format!(
-                "Extra budget entry already exists: {id}"
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::AlreadyExists,
+                format!("Extra budget entry already exists: {id}"),
+            ));
         }
         return Err(DomainError::from(error));
     }

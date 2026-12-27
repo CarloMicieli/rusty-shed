@@ -1,5 +1,5 @@
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::maintenance::domain::MaintenanceCardId;
@@ -285,6 +285,7 @@ impl<'conn> MaintenanceRepository for SqliteMaintenanceRepository<'conn> {
                             && db_err.is_unique_violation()
                         {
                             return Err(DomainError::conflict(
+                                RefusalReason::AlreadyExists,
                                 "A maintenance card already exists for this rolling stock."
                                     .to_string(),
                             ));

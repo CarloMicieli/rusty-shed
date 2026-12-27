@@ -1,5 +1,5 @@
 use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerUowExt};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 
 /// Use case that merges two manufacturers by relinking products and removing the source.
 pub struct MergeManufacturers;
@@ -17,6 +17,7 @@ impl MergeManufacturers {
     {
         if source_id == target_id {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "Source and target must be different".to_string(),
             ));
         }
@@ -45,6 +46,7 @@ impl MergeManufacturers {
 
         if source.is_system_seeded || target.is_system_seeded {
             return Err(DomainError::business_rule(
+                RefusalReason::Protected,
                 "Protected entities cannot be merged".to_string(),
             ));
         }
@@ -133,7 +135,13 @@ mod tests {
 
         let result = MergeManufacturers::execute(&mut uow, &shared_id, &shared_id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::Other,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]
@@ -171,7 +179,13 @@ mod tests {
         let mut uow = FakeUow::with_manufacturers_repo(mock);
         let result = MergeManufacturers::execute(&mut uow, &source_id, &target_id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::Protected,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]

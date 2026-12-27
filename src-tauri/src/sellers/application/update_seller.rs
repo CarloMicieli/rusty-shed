@@ -1,5 +1,5 @@
 use crate::core::domain::address::AddressFields;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
 use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller::Seller;
@@ -42,6 +42,7 @@ impl UpdateSellerUseCase {
             .any(|s| s.id == input.id && s.has_similar_name(&input.name));
         if is_renamed && sellers.iter().any(|s| s.has_similar_name(&input.name)) {
             return Err(DomainError::conflict(
+                RefusalReason::DuplicateName,
                 "A seller with a very similar name already exists",
             ));
         }

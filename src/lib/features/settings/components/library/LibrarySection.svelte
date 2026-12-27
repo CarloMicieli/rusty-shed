@@ -83,16 +83,13 @@
   }
 
   function deleteErrorMessage(error: NormalizedError): string {
-    // Only the text of the backend tells why it refused
-    const reason = error.message.toLowerCase();
-    if (reason.includes('protected')) return m.settings_library_delete_error_protected();
-    if (reason.includes('in use')) return m.settings_library_delete_error_in_use();
+    if (error.reason?.code === 'PROTECTED') return m.settings_library_delete_error_protected();
+    if (error.reason?.code === 'IN_USE') return m.settings_library_delete_error_in_use();
     return m.settings_library_delete_error_generic({ message: getToastMessage(error) });
   }
 
   function mergeErrorMessage(error: NormalizedError): string {
-    // Only the text of the backend tells why it refused
-    return error.message.toLowerCase().includes('protected')
+    return error.reason?.code === 'PROTECTED'
       ? m.settings_library_merge_error_protected()
       : m.settings_library_merge_error_generic({ message: getToastMessage(error) });
   }

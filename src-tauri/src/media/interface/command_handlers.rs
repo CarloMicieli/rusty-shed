@@ -1,5 +1,6 @@
 //! Commands for the images of railway models, tracks, scenery products and publications.
 
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::infrastructure::error::CommandError;
 use crate::media::application::{
     DeleteImage, GetImage, ImageSource, ImageUseCaseError, UploadImage,
@@ -38,8 +39,11 @@ fn map_storage_error(err: StorageError) -> CommandError {
     let message = err.to_string();
     match err {
         StorageError::InvalidId(_) => CommandError::validation_field("id", message),
-        StorageError::Validation(_) | StorageError::OutsideStorage(_) => {
-            CommandError::business_rule(message)
+        StorageError::Validation(_) => {
+            CommandError::business_rule(RefusalReason::InvalidImage, message)
+        }
+        StorageError::OutsideStorage(_) => {
+            CommandError::business_rule(RefusalReason::Other, message)
         }
         StorageError::FileNotFound(_) => CommandError::not_found(message),
         StorageError::DirectoryCreation(_)

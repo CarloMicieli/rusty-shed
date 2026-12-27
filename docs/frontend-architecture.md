@@ -298,7 +298,9 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
   result, so calling it twice loses the error.
 - Only `TauriAdapter.ts` MAY know the variants of `CommandError`. A new variant in Rust needs a new
   `ErrorKind` there.
-- Code that reacts to an error MUST check its `kind`, never the text of its `message`.
+- Code that reacts to an error MUST check its `kind`, never the text of its `message`. To know why
+  a change was refused, check `reason.code`. Every refusal that the user can meet needs its own
+  `RefusalReason` in Rust, and a message in `refusals.ts`.
 
 | Failure                     | Where it is shown                                        |
 | --------------------------- | -------------------------------------------------------- |
@@ -455,5 +457,5 @@ the gaps that the architecture test checks.
 - Some feature states are exported instances, such as `collectionState`.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.
-- The messages of `business_rule` and `conflict` errors come from Rust and aren't localized, but
-  only they say what went wrong.
+- The refusals of the cloud backup have no reason of their own yet, so their text comes from Rust and
+  isn't localized.

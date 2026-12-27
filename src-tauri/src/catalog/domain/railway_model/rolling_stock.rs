@@ -3,7 +3,7 @@ use crate::catalog::domain::railway_model::{
     BodyShellType, ChassisType, Control, Coupling, CouplingSocket, DccInterface, FeatureFlag,
     LengthOverBuffers, Radius, RollingStockId, TechnicalSpecifications,
 };
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
 };
@@ -166,10 +166,13 @@ impl RollingStock {
         if let Some(livery) = livery
             && livery.railway_company_id != self.prototype.railway_company_id
         {
-            return Err(DomainError::business_rule(format!(
-                "The livery {} belongs to another railway company",
-                livery.id
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::ForeignLivery,
+                format!(
+                    "The livery {} belongs to another railway company",
+                    livery.id
+                ),
+            ));
         }
         self.livery_id = livery.map(|livery| livery.id.clone());
         Ok(())

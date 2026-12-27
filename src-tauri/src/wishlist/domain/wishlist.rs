@@ -1,5 +1,5 @@
 use crate::core::domain::MonetaryAmount;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
 use crate::wishlist::domain::tracked_price::TrackedPrice;
 use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
@@ -69,6 +69,7 @@ impl Wishlist {
 
         if item.status != WishlistStatus::Wanted && item.status != WishlistStatus::OnOrder {
             return Err(DomainError::business_rule(
+                RefusalReason::ItemNotWanted,
                 "Item is not available for purchase".to_string(),
             ));
         }

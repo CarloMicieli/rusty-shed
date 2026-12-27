@@ -11,8 +11,12 @@ import {
   safeInvokeWithRetry,
   normalizeError
 } from '#lib/shared/services/TauriAdapter.ts';
-import type { CommandError_Serialize } from '#lib/bindings.ts';
-import type { NormalizedError } from '#lib/shared/domain/errors.ts';
+import type { CommandError_Serialize, RefusalReason } from '#lib/bindings.ts';
+import {
+  getErrorMessage,
+  getToastMessage,
+  type NormalizedError
+} from '#lib/shared/domain/errors.ts';
 
 const mockInvoke = vi.mocked(invoke);
 
@@ -70,12 +74,12 @@ const contract: Record<Variant, [CommandError_Serialize, Partial<NormalizedError
     { kind: 'unknown', message: 'from the backend', retryable: false }
   ],
   BusinessRule: [
-    { BusinessRule: detail },
+    { BusinessRule: { ...detail, reason: { code: 'OTHER' } } },
     { kind: 'business_rule', message: 'from the backend', retryable: false }
   ],
   Conflict: [
-    { Conflict: detail },
-    { kind: 'conflict', message: 'from the backend', retryable: false }
+    { Conflict: { ...detail, reason: { code: 'OUT_OF_STOCK' } } },
+    { kind: 'conflict', reason: { code: 'OUT_OF_STOCK' }, retryable: false }
   ],
   ExchangeRateUnavailable: [
     { ExchangeRateUnavailable: { ...detail, reason: 'NO_RATE' } },
@@ -86,6 +90,36 @@ const contract: Record<Variant, [CommandError_Serialize, Partial<NormalizedError
 describe('normalizeError contract with CommandError', () => {
   it.each(Object.entries(contract))('should normalize %s', (_variant, [raw, expected]) => {
     expect(normalizeError(raw)).toMatchObject({ ...expected, errorId: 'ERR-1' });
+  });
+});
+
+describe('normalizeError with refusals', () => {
+  const refusal = (reason: RefusalReason) =>
+    normalizeError({ Conflict: { reason, message: 'from the backend', error_id: 'ERR-1' } });
+
+  it('explains the reason in the language of the user, with its details', () => {
+    const error = refusal({ code: 'SHARED_PRODUCT', product: '4711' });
+    expect(error.message).toMatch(/Both manufacturers have the product “4711”/);
+    expect(getErrorMessage(error)).toBe(error.message);
+    expect(getToastMessage(error)).toBe(error.message);
+  });
+
+  it('keeps the text of an internal refusal for the log, and shows a general one', () => {
+    const error = refusal({ code: 'OTHER' });
+    expect(error.message).toBe('from the backend');
+    expect(getErrorMessage(error)).toBe("This change isn't possible.");
+    expect(getToastMessage(error)).toBe("This change isn't possible.");
+  });
+
+  it('shows the text of the cloud backup, which has no reasons yet', () => {
+    expect(getToastMessage(refusal({ code: 'CLOUD_BACKUP' }))).toBe('from the backend');
+  });
+
+  it('shows the text of the backend for a reason it does not know', () => {
+    const error = normalizeError({
+      BusinessRule: { reason: { code: 'NEW' }, message: 'from the backend', error_id: 'ERR-1' }
+    });
+    expect(getErrorMessage(error)).toBe('from the backend');
   });
 });
 

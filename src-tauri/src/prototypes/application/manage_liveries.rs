@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::{Language, LocalizedText};
 use crate::prototypes::application::manage_prototypes::check_deletable;
 use crate::prototypes::domain::livery::{Livery, LiveryId, LiveryUowExt, LiveryView};
@@ -92,10 +92,10 @@ fn check_names<'a>(
 ) -> Result<(), DomainError> {
     let taken = others.find(|other| livery.name.values().any(|name| other.is_called(name)));
     match taken {
-        Some(other) => Err(DomainError::conflict(format!(
-            "The livery {} has the same name",
-            other.code
-        ))),
+        Some(other) => Err(DomainError::conflict(
+            RefusalReason::DuplicateName,
+            format!("The livery {} has the same name", other.code),
+        )),
         None => Ok(()),
     }
 }

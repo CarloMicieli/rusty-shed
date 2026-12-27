@@ -104,8 +104,12 @@ describe('Library save errors', () => {
 
   it.each([
     [
-      { BusinessRule: { message: 'Entity is still in use (2)', error_id: 'e-1' } },
+      { BusinessRule: { reason: { code: 'IN_USE' }, message: 'Reworded', error_id: 'e-1' } },
       'This entity is in use and cannot be deleted.'
+    ],
+    [
+      { BusinessRule: { reason: { code: 'PROTECTED' }, message: 'Reworded', error_id: 'e-1' } },
+      'This entity is protected and cannot be deleted.'
     ],
     [failure, 'Could not delete entity: Database error occurred']
   ])('tells why a manufacturer could not be deleted: %o', async (error, message) => {

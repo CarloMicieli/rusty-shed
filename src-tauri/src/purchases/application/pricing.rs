@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::{Currency, MonetaryAmount};
 use crate::purchases::domain::{
     ExchangeRate, ExchangeRateProvider, PriceConversion, PurchaseValue,
@@ -37,7 +37,7 @@ impl PurchasePricing {
             .await
             .map_err(DomainError::infrastructure)?;
         Currency::from_code(&settings.currency)
-            .map_err(|error| DomainError::business_rule(error.to_string()))
+            .map_err(|error| DomainError::business_rule(RefusalReason::Other, error.to_string()))
     }
 
     /// The rate on a day, asking the provider for it.

@@ -1,6 +1,6 @@
 use crate::collecting::domain::PurchaseInfoId;
 use crate::core::domain::MonetaryAmount;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::monetary_amount::MonetaryAmountError;
 use crate::core::domain::validation::ValidationContext;
 use crate::sellers::domain::seller_id::SellerId;
@@ -175,6 +175,7 @@ impl PreOrderInfo {
         let is_comparable = total_price.amount != 0 && deposit.currency == total_price.currency;
         if is_comparable && deposit.amount > total_price.amount {
             return Err(DomainError::business_rule(
+                RefusalReason::DepositTooHigh,
                 "The deposit of a pre-order can't be higher than its total price",
             ));
         }

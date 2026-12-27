@@ -1,6 +1,6 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::core::domain::currency::Currency;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::maintenance::domain::spare_parts_views::{
@@ -281,9 +281,10 @@ impl SqliteSparePartsRepository<'_> {
 
 fn name_conflict(error: sqlx::Error) -> DomainError {
     match &error {
-        sqlx::Error::Database(db_error) if db_error.is_unique_violation() => {
-            DomainError::conflict("The manufacturer already has a spare product with this name")
-        }
+        sqlx::Error::Database(db_error) if db_error.is_unique_violation() => DomainError::conflict(
+            RefusalReason::DuplicateName,
+            "The manufacturer already has a spare product with this name",
+        ),
         _ => error.into(),
     }
 }

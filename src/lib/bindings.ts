@@ -2209,11 +2209,13 @@ export type CommandError_Deserialize =
  *  "Cannot cancel an invoice that has already been paid").
  */
 ({ BusinessRule: {
+	reason: RefusalReason,
 	message: string,
 	error_id: ErrorId,
 } }) & { Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**  Indicates a conflict with existing data (e.g., a unique constraint violation). */
 ({ Conflict: {
+	reason: RefusalReason,
 	message: string,
 	error_id: ErrorId,
 } }) & { BusinessRule?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
@@ -2289,11 +2291,13 @@ export type CommandError_Serialize =
  *  "Cannot cancel an invoice that has already been paid").
  */
 ({ BusinessRule: {
+	reason: RefusalReason,
 	message: string,
 	error_id: ErrorId,
 } }) & { Conflict?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
 /**  Indicates a conflict with existing data (e.g., a unique constraint violation). */
 ({ Conflict: {
+	reason: RefusalReason,
 	message: string,
 	error_id: ErrorId,
 } }) & { BusinessRule?: never; DatabaseError?: never; ExchangeRateUnavailable?: never; NotFound?: never; PermissionDenied?: never; Unknown?: never; ValidationError?: never } |
@@ -5954,6 +5958,51 @@ export type RecordPurchaseArgs_Serialize = {
 	lang: Language,
 	items: PurchaseItemArgs[],
 };
+
+/**
+ *  Why a change was refused, for the interface to explain it in the language of the user.
+ *
+ *  The message of the error is for the log. A refusal that the user can meet needs a reason here.
+ */
+export type RefusalReason =
+/**  The record came with the app. */
+{ code: "PROTECTED" } |
+/**  Other records use it. */
+{ code: "IN_USE" } |
+/**  The name of a record that came with the app cannot change. */
+{ code: "NAME_LOCKED" } | { code: "DUPLICATE_NAME" } |
+/**  The manufacturer already has a product with the code. */
+{ code: "DUPLICATE_CODE" } |
+/**  The same record exists, whatever makes it the same. */
+{ code: "ALREADY_EXISTS" } |
+/**  Two manufacturers cannot be merged, as both have the product. */
+{ code: "SHARED_PRODUCT"; product: string } |
+/**  The livery belongs to another railway company. */
+{ code: "FOREIGN_LIVERY" } |
+/**  The company and the category of a prototype in use cannot change. */
+{ code: "PROTOTYPE_LOCKED" } |
+/**  Another vehicle has the DCC address. */
+{ code: "ADDRESS_IN_USE" } | { code: "OUT_OF_STOCK" } |
+/**  The purchases of a decoder must cover the units installed. */
+{ code: "DECODERS_INSTALLED"; units: number } | { code: "DECODER_MISMATCH"; decoder: string; socket: string } |
+/**  The currency cannot change while there are purchases. */
+{ code: "CURRENCY_LOCKED" } |
+/**  The deposit is higher than the total price. */
+{ code: "DEPOSIT_TOO_HIGH" } | { code: "ALREADY_SOLD" } | { code: "PURCHASE_RECORDED" } |
+/**  The item of the wishlist was already bought, or is ignored. */
+{ code: "ITEM_NOT_WANTED" } |
+/**  Another change was saved in the meantime. */
+{ code: "MODIFIED_ELSEWHERE" } |
+/**  The first year comes after the last one. */
+{ code: "INVALID_YEARS" } |
+/**  The vehicle is of another kind than its place in the formation. */
+{ code: "INCOMPATIBLE_VEHICLE" } | { code: "INVALID_IMAGE" } |
+/**  The backup comes from an unsupported version of the app. */
+{ code: "UNSUPPORTED_VERSION" } | { code: "INVALID_PACKAGE"; detail: string } |
+/**  The message starts with a code of its own. */
+{ code: "CLOUD_BACKUP" } |
+/**  Nothing the user can meet or solve. */
+{ code: "OTHER" };
 
 /**  Arguments structure for removing an item from the collection. */
 export type RemoveCollectionItemArgs = {

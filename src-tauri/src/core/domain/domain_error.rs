@@ -16,6 +16,68 @@ pub enum ExchangeRateFailure {
     InvalidResponse,
 }
 
+/// Why a change was refused, for the interface to explain it in the language of the user.
+///
+/// The message of the error is for the log. A refusal that the user can meet needs a reason here.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(tag = "code", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RefusalReason {
+    /// The record came with the app.
+    Protected,
+    /// Other records use it.
+    InUse,
+    /// The name of a record that came with the app cannot change.
+    NameLocked,
+    DuplicateName,
+    /// The manufacturer already has a product with the code.
+    DuplicateCode,
+    /// The same record exists, whatever makes it the same.
+    AlreadyExists,
+    /// Two manufacturers cannot be merged, as both have the product.
+    SharedProduct {
+        product: String,
+    },
+    /// The livery belongs to another railway company.
+    ForeignLivery,
+    /// The company and the category of a prototype in use cannot change.
+    PrototypeLocked,
+    /// Another vehicle has the DCC address.
+    AddressInUse,
+    OutOfStock,
+    /// The purchases of a decoder must cover the units installed.
+    DecodersInstalled {
+        units: i64,
+    },
+    DecoderMismatch {
+        decoder: String,
+        socket: String,
+    },
+    /// The currency cannot change while there are purchases.
+    CurrencyLocked,
+    /// The deposit is higher than the total price.
+    DepositTooHigh,
+    AlreadySold,
+    PurchaseRecorded,
+    /// The item of the wishlist was already bought, or is ignored.
+    ItemNotWanted,
+    /// Another change was saved in the meantime.
+    ModifiedElsewhere,
+    /// The first year comes after the last one.
+    InvalidYears,
+    /// The vehicle is of another kind than its place in the formation.
+    IncompatibleVehicle,
+    InvalidImage,
+    /// The backup comes from an unsupported version of the app.
+    UnsupportedVersion,
+    InvalidPackage {
+        detail: String,
+    },
+    /// The message starts with a code of its own.
+    CloudBackup,
+    /// Nothing the user can meet or solve.
+    Other,
+}
+
 /// This enum categorizes errors to help the Interface layer decide
 /// how to present failures to the user.
 #[derive(thiserror::Error, Debug)]
@@ -59,7 +121,11 @@ pub enum DomainError {
     /// **Source:** Triggered by Domain Entities or Use Cases (e.g.,
     /// "Cannot cancel an invoice that has already been paid").
     #[error("Business rule violation: {message}")]
-    BusinessRule { id: ErrorId, message: String },
+    BusinessRule {
+        id: ErrorId,
+        reason: RefusalReason,
+        message: String,
+    },
 
     /// Validation error with field-specific messages.
     ///
@@ -83,7 +149,11 @@ pub enum DomainError {
     ///
     /// **Source:** Triggered when an operation would produce a duplicate entry.
     #[error("Conflict: {message}")]
-    Conflict { id: ErrorId, message: String },
+    Conflict {
+        id: ErrorId,
+        reason: RefusalReason,
+        message: String,
+    },
 
     /// The exchange rate needed to value a purchase could not be obtained.
     #[error("Exchange rate unavailable: {message}")]
@@ -135,16 +205,18 @@ impl DomainError {
     }
 
     /// Create a business-rule violation.
-    pub fn business_rule(message: impl Into<String>) -> Self {
+    pub fn business_rule(reason: RefusalReason, message: impl Into<String>) -> Self {
         Self::BusinessRule {
+            reason,
             id: ErrorId::generate(),
             message: message.into(),
         }
     }
 
     /// Create a conflict error.
-    pub fn conflict(message: impl Into<String>) -> Self {
+    pub fn conflict(reason: RefusalReason, message: impl Into<String>) -> Self {
         Self::Conflict {
+            reason,
             id: ErrorId::generate(),
             message: message.into(),
         }

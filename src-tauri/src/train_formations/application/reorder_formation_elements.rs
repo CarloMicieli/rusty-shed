@@ -1,5 +1,5 @@
 use crate::core::domain::Language;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::train_formations::domain::{TrainFormationDetail, TrainFormationsUowExt};
 
 pub struct ReorderFormationElementsUseCase;
@@ -31,6 +31,7 @@ impl ReorderFormationElementsUseCase {
 
         if element_ids.len() != formation.elements.len() {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "element_ids must contain exactly all elements of the formation",
             ));
         }

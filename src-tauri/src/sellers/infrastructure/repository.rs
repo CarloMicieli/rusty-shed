@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::core::infrastructure::usage_queries::canonical_party_usage_count;
 use crate::sellers::domain::seller::Seller;
@@ -24,7 +24,10 @@ fn map_insert_error(error: sqlx::Error) -> DomainError {
     if let sqlx::Error::Database(db_error) = &error
         && db_error.is_unique_violation()
     {
-        return DomainError::conflict("A seller with a very similar name already exists");
+        return DomainError::conflict(
+            RefusalReason::DuplicateName,
+            "A seller with a very similar name already exists",
+        );
     }
     DomainError::infrastructure(error.to_string())
 }

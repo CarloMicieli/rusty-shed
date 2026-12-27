@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_model::{Control, DccInterface};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::dcc_management::domain::DecoderId;
 
 /// The units of a decoder that were bought, and those that went into vehicles.
@@ -24,10 +24,10 @@ impl DecoderStock {
     /// Adding units is always possible, even when they still don't cover those in use.
     pub fn ensure_can_change_by(&self, units: i64) -> Result<(), DomainError> {
         if units < 0 && self.purchased + units < self.used {
-            return Err(DomainError::conflict(format!(
-                "{} units of this decoder are already installed",
-                self.used
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::DecodersInstalled { units: self.used },
+                format!("{} units of this decoder are already installed", self.used),
+            ));
         }
         Ok(())
     }
@@ -60,13 +60,20 @@ impl DecoderSlot {
         if let Some(socket) = self.dcc_interface
             && socket != stock.decoder_interface
         {
-            return Err(DomainError::conflict(format!(
-                "A {} decoder does not fit a {} socket",
-                stock.decoder_interface, socket
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::DecoderMismatch {
+                    decoder: stock.decoder_interface.to_string(),
+                    socket: socket.to_string(),
+                },
+                format!(
+                    "A {} decoder does not fit a {} socket",
+                    stock.decoder_interface, socket
+                ),
+            ));
         }
         if stock.available() == 0 {
             return Err(DomainError::conflict(
+                RefusalReason::OutOfStock,
                 "This decoder is out of stock: record a purchase first",
             ));
         }
@@ -113,6 +120,27 @@ mod tests {
             from_stock: false,
         };
         assert_eq!(slot.takes_from_stock(&stock(purchased, 0)).ok(), expected);
+    }
+
+    #[test]
+    fn it_should_tell_which_socket_does_not_fit() {
+        let slot = DecoderSlot {
+            control: Some(Control::DccReady),
+            dcc_interface: Some(DccInterface::Nem652),
+            decoder_id: None,
+            from_stock: false,
+        };
+
+        let Err(DomainError::Conflict { reason, .. }) = slot.takes_from_stock(&stock(1, 0)) else {
+            panic!("expected a conflict");
+        };
+        assert_eq!(
+            reason,
+            RefusalReason::DecoderMismatch {
+                decoder: DccInterface::Plux22.to_string(),
+                socket: DccInterface::Nem652.to_string(),
+            }
+        );
     }
 
     #[rstest]

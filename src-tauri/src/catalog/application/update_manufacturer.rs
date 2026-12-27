@@ -1,5 +1,5 @@
 use crate::catalog::domain::manufacturer::{Manufacturer, ManufacturerId, ManufacturerUowExt};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 
 /// Input data required to update an existing manufacturer.
 pub struct UpdateManufacturerInput {
@@ -40,6 +40,7 @@ impl UpdateManufacturer {
 
         if is_seeded && current_name.trim() != input.name.trim() {
             return Err(DomainError::business_rule(
+                RefusalReason::NameLocked,
                 "System-seeded manufacturer names cannot be edited".to_string(),
             ));
         }

@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
@@ -99,6 +99,7 @@ impl TrainFormation {
             && s > e
         {
             return Err(DomainError::business_rule(
+                RefusalReason::InvalidYears,
                 "start_year cannot exceed end_year",
             ));
         }
@@ -155,6 +156,7 @@ impl TrainFormation {
             ordered_ids.iter().map(String::as_str).collect();
         if current_ids != supplied_ids {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "ordered_element_ids must contain exactly the current element set",
             ));
         }
@@ -223,6 +225,7 @@ impl TrainFormation {
     ) -> Result<(), DomainError> {
         if ![-1, 0, 1].contains(&traction_override) {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "traction_override must be -1, 0, or 1",
             ));
         }

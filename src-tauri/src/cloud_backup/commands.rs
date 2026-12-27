@@ -8,6 +8,7 @@ use crate::cloud_backup::infrastructure::{
     DriveClient, GoogleDriveClient, OAuthService, OAuthTokens, SecureStorage, check_connectivity,
     create_platform_storage,
 };
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::infrastructure::data_dir::database_path;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::tracing::RecordTraceErrExt;
@@ -44,22 +45,28 @@ fn create_oauth_service(storage: Arc<dyn SecureStorage>) -> OAuthService {
 impl From<CloudBackupError> for CommandError {
     fn from(err: CloudBackupError) -> Self {
         match err {
-            CloudBackupError::NotConnected => {
-                CommandError::business_rule("NOT_CONNECTED: Not connected to Google Drive")
-            }
-            CloudBackupError::OfflineError => {
-                CommandError::business_rule("OFFLINE_ERROR: No internet connection")
-            }
-            CloudBackupError::OAuthCancelled => {
-                CommandError::business_rule("OAUTH_CANCELLED: OAuth flow was cancelled")
-            }
-            CloudBackupError::OAuthTimeout => {
-                CommandError::business_rule("OAUTH_TIMEOUT: OAuth flow timed out")
-            }
-            CloudBackupError::TokenExpired => {
-                CommandError::business_rule("TOKEN_EXPIRED: Please reconnect your Google account")
-            }
+            CloudBackupError::NotConnected => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                "NOT_CONNECTED: Not connected to Google Drive",
+            ),
+            CloudBackupError::OfflineError => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                "OFFLINE_ERROR: No internet connection",
+            ),
+            CloudBackupError::OAuthCancelled => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                "OAUTH_CANCELLED: OAuth flow was cancelled",
+            ),
+            CloudBackupError::OAuthTimeout => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                "OAUTH_TIMEOUT: OAuth flow timed out",
+            ),
+            CloudBackupError::TokenExpired => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                "TOKEN_EXPIRED: Please reconnect your Google account",
+            ),
             CloudBackupError::ImportInProgress => CommandError::business_rule(
+                RefusalReason::CloudBackup,
                 "IMPORT_IN_PROGRESS: Cannot backup while import is in progress",
             ),
             CloudBackupError::InvalidConfirmation => {
@@ -68,10 +75,12 @@ impl From<CloudBackupError> for CommandError {
             CloudBackupError::BackupNotFound(id) => {
                 CommandError::not_found(format!("Backup not found: {id}"))
             }
-            CloudBackupError::IntegrityCheckFailed(msg) => {
-                CommandError::business_rule(format!("INTEGRITY_ERROR: {msg}"))
-            }
+            CloudBackupError::IntegrityCheckFailed(msg) => CommandError::business_rule(
+                RefusalReason::CloudBackup,
+                format!("INTEGRITY_ERROR: {msg}"),
+            ),
             CloudBackupError::NotImplemented => CommandError::business_rule(
+                RefusalReason::CloudBackup,
                 "NOT_IMPLEMENTED: This operation is not supported on this platform",
             ),
             other => CommandError::unknown(other.to_string()),
@@ -148,9 +157,9 @@ pub async fn cloud_backup_connect_google(
 pub async fn cloud_backup_disconnect_google_inner(
     state: &AppState,
 ) -> std::result::Result<(), CommandError> {
-    let _user_email = state
-        .connected_email()
-        .ok_or_else(|| CommandError::business_rule("NOT_CONNECTED: Not connected"))?;
+    let _user_email = state.connected_email().ok_or_else(|| {
+        CommandError::business_rule(RefusalReason::CloudBackup, "NOT_CONNECTED: Not connected")
+    })?;
 
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
     let oauth_service = Arc::new(create_oauth_service(storage.clone()));

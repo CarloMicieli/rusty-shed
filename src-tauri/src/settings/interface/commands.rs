@@ -1,4 +1,5 @@
 use crate::core::domain::Currency;
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::infrastructure::error::CommandError;
 use crate::purchases::domain::PurchaseValuesUowExt;
 use crate::settings::application;
@@ -31,7 +32,7 @@ pub async fn update_settings_inner<P: SettingsPort>(
         _ => {
             return application::update_settings::update_settings(port, input)
                 .await
-                .map_err(CommandError::business_rule);
+                .map_err(|error| CommandError::business_rule(RefusalReason::Other, error));
         }
     };
 
@@ -40,6 +41,7 @@ pub async fn update_settings_inner<P: SettingsPort>(
     let status = unit_of_work.purchase_values_repo().status(currency).await?;
     if status.purchase_count > 0 {
         return Err(CommandError::business_rule(
+            RefusalReason::CurrencyLocked,
             "The currency cannot change while there are purchases",
         ));
     }
@@ -49,7 +51,7 @@ pub async fn update_settings_inner<P: SettingsPort>(
         .await?;
     let settings = application::update_settings::update_settings(port, input)
         .await
-        .map_err(CommandError::business_rule)?;
+        .map_err(|error| CommandError::business_rule(RefusalReason::Other, error))?;
     unit_of_work.commit().await?;
     Ok(settings)
 }

@@ -1,7 +1,7 @@
 use super::decoder_source::takes_from_stock;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::IdProvider;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::dcc_management::domain::{
     DccAddress, DccManagementUowExt, DecoderId, DigitalRollingStock, DigitalRollingStockId,
 };
@@ -59,10 +59,10 @@ impl NewDigitalRollingStockUseCase {
             .check_address_exists(input.dcc_address, Some(id.clone()))
             .await?;
         if dup.is_duplicate {
-            return Err(DomainError::conflict(format!(
-                "DCC address {} is already in use",
-                *input.dcc_address
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::AddressInUse,
+                format!("DCC address {} is already in use", *input.dcc_address),
+            ));
         }
 
         let drs = DigitalRollingStock::new(

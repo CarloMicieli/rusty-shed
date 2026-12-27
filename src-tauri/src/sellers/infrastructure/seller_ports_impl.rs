@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::usage_queries::canonical_party_usage_count;
 use crate::sellers::application::ports::{SellerDeletionPort, SellerMergePort};
 use crate::sellers::domain::seller_id::SellerId;
@@ -42,6 +42,7 @@ impl<'conn> SellerDeletionPort for SqliteSellerDeletionPort<'conn> {
 
         if is_seeded != 0 {
             return Err(DomainError::business_rule(
+                RefusalReason::Protected,
                 "Protected entity cannot be deleted".to_string(),
             ));
         }
@@ -51,9 +52,10 @@ impl<'conn> SellerDeletionPort for SqliteSellerDeletionPort<'conn> {
             .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
         if usage_count > 0 {
-            return Err(DomainError::business_rule(format!(
-                "Entity is still in use ({usage_count})"
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::InUse,
+                format!("Entity is still in use ({usage_count})"),
+            ));
         }
 
         Ok(())
@@ -90,6 +92,7 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
     ) -> Result<i64, DomainError> {
         if source_id == target_id {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "Source and target must be different".to_string(),
             ));
         }
@@ -122,6 +125,7 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
 
         if source_seeded != 0 || target_seeded != 0 {
             return Err(DomainError::business_rule(
+                RefusalReason::Protected,
                 "Protected entities cannot be merged".to_string(),
             ));
         }
@@ -354,7 +358,13 @@ mod tests {
         let in_use = SqliteSellerDeletionPort::new(&mut conn)
             .ensure_seller_deletable(&source)
             .await;
-        assert!(matches!(in_use, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            in_use,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::InUse,
+                ..
+            })
+        ));
 
         let relinked = SqliteSellerMergePort::new(&mut conn)
             .merge_sellers(&source, &target)
@@ -397,7 +407,13 @@ mod tests {
         let in_use = SqliteSellerDeletionPort::new(&mut conn)
             .ensure_seller_deletable(&source)
             .await;
-        assert!(matches!(in_use, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            in_use,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::InUse,
+                ..
+            })
+        ));
 
         let relinked = SqliteSellerMergePort::new(&mut conn)
             .merge_sellers(&source, &target)

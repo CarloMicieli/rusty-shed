@@ -2,7 +2,7 @@ use crate::catalog::domain::manufacturer::{
     Manufacturer, ManufacturerId, ManufacturerRepository, ManufacturerUowExt,
 };
 use crate::catalog::infrastructure::entities::ManufacturerRow;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::core::infrastructure::usage_queries::manufacturer_usage_count;
 use crate::search::infrastructure::rebuild_search_index;
@@ -132,9 +132,12 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .fetch_optional(&mut *self.executor)
         .await?;
         if let Some(code) = shared_code {
-            return Err(DomainError::business_rule(format!(
-                "Both manufacturers have a scenery product with code '{code}'"
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::SharedProduct {
+                    product: code.clone(),
+                },
+                format!("Both manufacturers have a scenery product with code '{code}'"),
+            ));
         }
 
         // And each spare product name, whatever its case
@@ -148,9 +151,12 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         .fetch_optional(&mut *self.executor)
         .await?;
         if let Some(name) = shared_name {
-            return Err(DomainError::business_rule(format!(
-                "Both manufacturers have a spare product named '{name}'"
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::SharedProduct {
+                    product: name.clone(),
+                },
+                format!("Both manufacturers have a spare product named '{name}'"),
+            ));
         }
 
         let model_ids = sqlx::query_scalar::<_, String>(
@@ -265,6 +271,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
                 && db_err.is_unique_violation()
             {
                 return Err(DomainError::conflict(
+                    RefusalReason::DuplicateName,
                     "A manufacturer with this name already exists".to_string(),
                 ));
             }
@@ -311,6 +318,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
                 && db_err.is_unique_violation()
             {
                 return Err(DomainError::conflict(
+                    RefusalReason::DuplicateName,
                     "A manufacturer with this name already exists".to_string(),
                 ));
             }
@@ -690,7 +698,13 @@ mod tests {
         let clash = SqliteManufacturerRepository::new(&mut conn)
             .relink_products(&source, &target)
             .await;
-        assert!(matches!(clash, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            clash,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::SharedProduct { .. },
+                ..
+            })
+        ));
 
         sqlx::query("UPDATE scenery_products SET product_code = '2' WHERE id LIKE '%target%'")
             .execute(&mut *conn)
@@ -725,7 +739,13 @@ mod tests {
         let clash = SqliteManufacturerRepository::new(&mut conn)
             .relink_products(&source, &target)
             .await;
-        assert!(matches!(clash, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            clash,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::SharedProduct { .. },
+                ..
+            })
+        ));
 
         sqlx::query("DELETE FROM spare_products WHERE id = 'trn:spare-product:2'")
             .execute(&mut *conn)
