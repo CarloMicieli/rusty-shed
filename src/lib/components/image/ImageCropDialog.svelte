@@ -29,7 +29,8 @@
     upload_error_unknown,
     uploading
   } from '#lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getToastMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { log } from '#lib/tauri-logger.ts';
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
   let _cropperCtor: (new (image: HTMLImageElement) => Cropper) | null = null;
@@ -41,8 +42,7 @@
     label: string;
     /** Starts with a frame around the picture, instead of a wide one with white sides */
     isCover?: boolean;
-    /** Rejects when the image could not be stored */
-    onSave: (fileName: string, fileData: number[]) => Promise<void>;
+    onSave: (fileName: string, fileData: number[]) => Promise<SafeResult<unknown>>;
     onSaved: () => void;
     onCancel: () => void;
   }
@@ -122,7 +122,7 @@
       } catch (err: unknown) {
         if (!stale) {
           saveError = upload_error_corrupted();
-          console.error('[ImageCropDialog] CropperJS $ready() failed:', err);
+          log.error(`[Images] Failed to open an image to crop: ${String(err)}`);
         }
       }
     })();
@@ -185,10 +185,14 @@
       });
 
       const normalizedFileName = fileName.replace(/\.[^.]+$/, '.jpg');
-      await onSave(normalizedFileName, fileData);
+      const result = await onSave(normalizedFileName, fileData);
+      if (!result.ok) {
+        saveError = `${upload_error_unknown()}: ${getToastMessage(result.error)}`;
+        return;
+      }
     } catch (err) {
-      console.error('[ImageCropDialog] Failed to save the image:', err);
-      saveError = `${upload_error_unknown()}: ${getErrorMessage(normalizeError(err))}`;
+      log.error(`[Images] Failed to crop an image: ${String(err)}`);
+      saveError = upload_error_unknown();
       return;
     } finally {
       isSaving = false;

@@ -34,9 +34,11 @@
     isCover
     onSave={async (fileName, fileData) => {
       cover = { fileName, fileData };
+      return { ok: true, data: null };
     }}
     onDelete={async () => {
       cover = null;
+      return { ok: true, data: null };
     }}
   />
 </div>

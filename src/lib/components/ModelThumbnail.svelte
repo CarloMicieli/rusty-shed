@@ -4,7 +4,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { cn } from '#lib/utils.js';
   import { getCachedImage, imageVersion } from '#lib/state/image-cache.ts';
-  import { loadModelImage } from '#lib/utils/model-image.ts';
+  import { loadModelImage } from '#lib/state/images.ts';
 
   interface Props {
     /** The id of a railway model, or of what `load` can find an image for */

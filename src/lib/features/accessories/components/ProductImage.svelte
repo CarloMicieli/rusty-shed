@@ -3,7 +3,7 @@
   import type { ImageKind } from '#lib/bindings.ts';
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { deleteImage, getImage, uploadImage } from '#lib/utils/model-image.ts';
+  import { deleteImage, findImage, saveImage } from '#lib/state/images.ts';
 
   interface Props {
     /** Render it again, with `{#key}`, to show another product */
@@ -16,11 +16,8 @@
   let imagePath = $state<string | null>(null);
 
   async function load() {
-    try {
-      imagePath = await getImage(image);
-    } catch (err) {
-      console.error('[Accessories] Failed to load the image:', err);
-    }
+    const found = await findImage(image);
+    if (found.ok) imagePath = found.data;
   }
 
   async function handleChanged(change: 'saved' | 'deleted') {
@@ -39,7 +36,7 @@
   alt={m.product_image_alt({ name: title })}
   editable
   isCover={image.kind === 'publication'}
-  onSave={(fileName, fileData) => uploadImage(image, fileName, fileData)}
+  onSave={(fileName, fileData) => saveImage(image, fileName, fileData)}
   onDelete={() => deleteImage(image)}
   onChanged={handleChanged}
 />

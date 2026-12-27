@@ -1,13 +1,7 @@
 {
   "tauriOnlyInServices": [
     "src/lib/components/RailwayModelCard.svelte -> commands",
-    "src/lib/components/RailwayModelPreviewCard.svelte -> @tauri-apps/plugin-fs",
     "src/lib/components/SettingsForm.svelte -> commands",
-    "src/lib/components/image/ImageEditor.svelte -> @tauri-apps/api/core",
-    "src/lib/components/image/ImageEditor.svelte -> @tauri-apps/api/path",
-    "src/lib/components/image/ImageEditor.svelte -> @tauri-apps/plugin-dialog",
-    "src/lib/components/image/ImagePanel.svelte -> @tauri-apps/api/event",
-    "src/lib/components/image/ImagePanel.svelte -> @tauri-apps/plugin-fs",
     "src/lib/components/model-details/ModelTextsDrawer.svelte -> commands",
     "src/lib/components/model-details/RollingStockSection.svelte -> commands",
     "src/lib/components/model-details/components/ModelSpecTiles.svelte -> commands",
@@ -15,8 +9,6 @@
     "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog",
     "src/lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte -> commands",
     "src/lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte -> commands",
-    "src/lib/utils/model-image.ts -> @tauri-apps/plugin-fs",
-    "src/lib/utils/model-image.ts -> commands",
     "src/routes/settings/+page.svelte -> commands"
   ],
   "sharedWithoutFeatures": [

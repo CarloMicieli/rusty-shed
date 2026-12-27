@@ -1,4 +1,5 @@
 import type { ImportPreviewResponse, ImportResultResponse } from '#lib/bindings.ts';
+import { onFileDrag } from '#lib/services/files.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/ImportService';
@@ -65,8 +66,10 @@ export class ImportState {
 
   /** Reads a file that is dropped on the window, until the returned function is called */
   readDropped(): () => void {
-    return service.onFileDrop((path) => {
-      if (!this.#step) void this.read(path);
+    return onFileDrag({
+      onDrop: (path) => {
+        if (!this.#step) void this.read(path);
+      }
     });
   }
 

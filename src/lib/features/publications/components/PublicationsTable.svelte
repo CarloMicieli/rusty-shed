@@ -8,7 +8,7 @@
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { loadPublicationImage } from '#lib/utils/model-image.ts';
+  import { loadPublicationImage } from '#lib/state/images.ts';
   import { periodLabel, publicationTitle } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';
 

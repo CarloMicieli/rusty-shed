@@ -8,7 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import ModelTextsDrawer from '#lib/components/model-details/ModelTextsDrawer.svelte';
   import { LANGUAGES, type ReferenceText } from '#lib/utils/localized-text.ts';
-  import { deleteImage, uploadImage } from '#lib/utils/model-image.ts';
+  import { deleteImage, saveImage } from '#lib/state/images.ts';
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from '#lib/components/model-details/RailwayModelCardHeader.svelte';
   import RollingStockSection from '#lib/components/model-details/RollingStockSection.svelte';
@@ -147,7 +147,7 @@
           label={m.railway_model_image_alt()}
           {editable}
           compact
-          onSave={(fileName, fileData) => uploadImage(image, fileName, fileData)}
+          onSave={(fileName, fileData) => saveImage(image, fileName, fileData)}
           onDelete={() => deleteImage(image)}
           onChanged={handleImageChanged}
           {onError}

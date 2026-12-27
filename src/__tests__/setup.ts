@@ -74,6 +74,7 @@ type TauriInternals = {
 
 declare global {
   var __TAURI_INTERNALS__: TauriInternals;
+  var __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: ReturnType<typeof vi.fn> };
 }
 
 const globalWithTauri = globalThis as typeof globalThis & { __TAURI_INTERNALS__: TauriInternals };
@@ -90,6 +91,9 @@ globalWithTauri.__TAURI_INTERNALS__ = {
     currentWebview: { label: 'main' }
   }
 };
+
+// Used to stop listening to an event
+globalThis.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: vi.fn() };
 
 // happy-dom's animation cancellation can throw AbortError during Svelte transition
 // teardown. Override animate() with a deterministic stub for tests.

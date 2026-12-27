@@ -4,10 +4,10 @@ const commands = vi.hoisted(() => ({ getImage: vi.fn() }));
 const readFile = vi.hoisted(() => vi.fn());
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readFile }));
-vi.mock('#lib/tauri-logger.ts', () => ({ log: { warn: vi.fn() } }));
+vi.mock('#lib/tauri-logger.ts', () => ({ log: { error: vi.fn() } }));
 
 import { clearCachedImage } from '#lib/state/image-cache.ts';
-import { loadModelImage, loadTrackImage } from '#lib/utils/model-image.ts';
+import { loadModelImage, loadTrackImage } from '#lib/state/images.ts';
 
 let createObjectURL: MockInstance<typeof URL.createObjectURL>;
 
