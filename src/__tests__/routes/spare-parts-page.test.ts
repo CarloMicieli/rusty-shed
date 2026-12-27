@@ -17,6 +17,9 @@ const commands = vi.hoisted(() => ({
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
+);
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', async (importOriginal) => {

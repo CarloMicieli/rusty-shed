@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Wallet from '@lucide/svelte/icons/wallet';
   import type { ExtraBudgetDto } from '#lib/bindings.ts';
@@ -21,13 +21,13 @@
     spentInYear,
     yearTotal
   } from '#lib/features/budget/utils/budget-year.ts';
-  import { getCollectionContext } from '#lib/features/collecting/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, getToastMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
-  const collectionState = getCollectionContext();
+  const drawers = getGlobalDrawers();
 
   const YEARS_SHOWN = 5;
 
@@ -51,11 +51,9 @@
   const wholeYear = $derived(data && yearTotal(data));
   const spent = $derived(data ? spentInYear(data) : 0);
 
-  // The layout reloads the collection after a purchase is recorded from the menu. Anything else is
-  // bought on another page, so opening this one is enough to count it
-  $effect(() => {
-    void collectionState.rawItems;
-    untrack(() => void budget.load());
+  onMount(() => {
+    void budget.load();
+    return drawers.onSaved('purchase', () => void budget.load());
   });
 
   async function handleRemove() {

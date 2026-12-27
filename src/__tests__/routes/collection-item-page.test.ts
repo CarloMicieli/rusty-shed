@@ -19,7 +19,10 @@ const mockCommands = vi.hoisted(() => ({
   getCollectionItemMaintenance: vi.fn()
 }));
 
-const drawers = vi.hoisted(() => ({ logMaintenance: vi.fn() }));
+const drawers = vi.hoisted(() => ({
+  logMaintenance: vi.fn(),
+  onSaved: vi.fn(() => () => {})
+}));
 vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
   getGlobalDrawers: () => drawers
 }));

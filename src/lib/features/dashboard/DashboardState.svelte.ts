@@ -20,7 +20,6 @@ export class DashboardState {
     return this.#budget;
   }
 
-  /** A new list after every load, also when nothing changed: pages load again when they see it */
   get dueMaintenance(): MaintenanceCardView[] {
     return this.#dueMaintenance;
   }

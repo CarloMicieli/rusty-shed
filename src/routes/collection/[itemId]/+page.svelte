@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Wrench from '@lucide/svelte/icons/wrench';
   import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
   import { CollectionItemState } from '#lib/features/collecting/CollectionItemState.svelte.ts';
@@ -59,13 +59,6 @@
   /** A sold model keeps its past services, but an empty history would be of no use there */
   const showServiceHistory = $derived(serviceableIds.length > 0 || itemState.services.length > 0);
 
-  // The layout reloads the due list after a service is logged, from here or from the Add menu,
-  // so a new list is the signal that the history may have changed too
-  $effect(() => {
-    void dashboard.dueMaintenance;
-    untrack(() => void itemState.loadServices());
-  });
-
   let isDeleting = $state(false);
 
   async function handleDelete() {
@@ -80,6 +73,8 @@
   onMount(() => {
     void dashboard.loadDueMaintenance();
     void itemState.load();
+    void itemState.loadServices();
+    return drawers.onSaved('service', () => void itemState.loadServices());
   });
 </script>
 

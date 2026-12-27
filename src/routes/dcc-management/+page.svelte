@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
   import Microchip from '@lucide/svelte/icons/microchip';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
@@ -20,12 +20,13 @@
     findAddressOwner,
     type DigitalVehicle
   } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
-  import { recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const roster = new DccManagementState();
+  const drawers = getGlobalDrawers();
 
   /** The open drawer; without a vehicle, the user chooses one in it */
   let drawer = $state.raw<{ vehicle: DigitalVehicle | null } | null>(null);
@@ -59,10 +60,9 @@
     )
   );
 
-  // Loads again what was bought from the menu while this page is open
-  $effect(() => {
-    void recordedPurchases.count;
-    untrack(() => void roster.load());
+  onMount(() => {
+    void roster.load();
+    return drawers.onSaved('purchase', () => void roster.load());
   });
 
   function purchaseTitle({ decoder }: DecoderPurchaseView): string {

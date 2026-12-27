@@ -58,6 +58,20 @@ describe('GlobalDrawers', () => {
     expect(drawers.vehicleId).toBeNull();
   });
 
+  it('tells what was saved to whoever asked for it, until they stop', () => {
+    const [first, second, service] = [vi.fn(), vi.fn(), vi.fn()];
+    const stop = drawers.onSaved('purchase', first);
+    drawers.onSaved('purchase', second);
+    drawers.onSaved('service', service);
+
+    drawers.announceSaved('purchase');
+    stop();
+    drawers.announceSaved('purchase');
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledTimes(2);
+    expect(service).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])('stops listening, also before it started: %s', async (early) => {
     const stop = drawers.followMenu();
     if (!early) await settle();

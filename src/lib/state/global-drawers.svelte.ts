@@ -2,6 +2,9 @@ import { createContext } from 'svelte';
 import { listenToMenu } from '#lib/services/app-shell.ts';
 import { log } from '#lib/tauri-logger.ts';
 
+/** What the global drawers save */
+export type Saved = 'purchase' | 'service';
+
 /**
  * The drawers that open from more than one page. The root layout has them. They don't close each
  * other: the native menu can open one above another that is being filled in.
@@ -11,6 +14,7 @@ export class GlobalDrawers {
   #isWishlistItemOpen = $state(false);
   #isMaintenanceOpen = $state(false);
   #vehicleId = $state<string | null>(null);
+  #reloads: { saved: Saved; reload: () => void }[] = [];
 
   get isPurchaseOpen(): boolean {
     return this.#isPurchaseOpen;
@@ -59,6 +63,23 @@ export class GlobalDrawers {
     this.closePurchase();
     this.closeWishlistItem();
     this.closeMaintenance();
+  }
+
+  /**
+   * Calls `reload` when a drawer has saved something, until the returned function is called. The
+   * page behind the drawer loads again what it shows.
+   */
+  onSaved(saved: Saved, reload: () => void): () => void {
+    const registered = { saved, reload };
+    this.#reloads.push(registered);
+    return () => {
+      this.#reloads = this.#reloads.filter((other) => other !== registered);
+    };
+  }
+
+  /** For the layout, which has the drawers */
+  announceSaved(saved: Saved): void {
+    for (const registered of this.#reloads) if (registered.saved === saved) registered.reload();
   }
 
   /** Opens what the native menu asks for. Returns the function that stops listening. */

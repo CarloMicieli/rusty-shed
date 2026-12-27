@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -10,7 +10,6 @@
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import MaintenanceDetailState, {
     setMaintenanceDetailState
   } from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
@@ -28,7 +27,6 @@
   const maintenanceDetailState = new MaintenanceDetailState();
   setMaintenanceDetailState(maintenanceDetailState);
 
-  const dashboard = getDashboardContext();
   const drawers = getGlobalDrawers();
   const cardId = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const card = $derived(maintenanceDetailState.card);
@@ -57,12 +55,9 @@
     }
   }
 
-  // The layout reloads the due list after a service is logged, so a new list is the signal
-  // that this card may have changed too
-  $effect(() => {
-    void dashboard.dueMaintenance;
-    const id = cardId;
-    untrack(() => void loadCard(id));
+  onMount(() => {
+    void loadCard(cardId);
+    return drawers.onSaved('service', () => void loadCard(cardId));
   });
 
   async function handleDeleteEvent(eventId: string) {

@@ -4,6 +4,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 const invoke = vi.hoisted(() => vi.fn());
 const goto = vi.hoisted(() => vi.fn());
 
+vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/state/images.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));

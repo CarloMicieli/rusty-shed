@@ -16,10 +16,13 @@ vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOrigi
   (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
 );
 vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
+);
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
+import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import FinancePage from '../../routes/finance/+page.svelte';
 import { makeBootstrap, makeConfig, makeExtra, makeRecord } from '../lib/features/budget/fixtures';
@@ -174,12 +177,12 @@ describe('routes/finance/+page.svelte', () => {
 
   it('shows new numbers after a purchase', async () => {
     await renderPage();
-    commands.getCollection.mockResolvedValue({ items: [], summary: null });
-    const before = commands.getBudgetBootstrap.mock.calls.length;
-    await getCollectionContext().forceRefresh();
-    await waitFor(() =>
-      expect(commands.getBudgetBootstrap.mock.calls.length).toBeGreaterThan(before)
+    const after = records.map((record) =>
+      record.month === month ? { ...record, actualSpend: 4000, remaining: 6000 } : record
     );
+    commands.getBudgetBootstrap.mockResolvedValue(makeBootstrap(makeConfig(), after));
+    getGlobalDrawers().announceSaved('purchase');
+    await waitFor(() => expect(card('Left this month')).toHaveTextContent('€60.00'));
   });
 
   it('offers to set up the first budget in the currency of the settings', async () => {

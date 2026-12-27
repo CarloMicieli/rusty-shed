@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Trees from '@lucide/svelte/icons/trees';
   import type { SceneryInventoryItemView, SceneryPurchaseView } from '#lib/bindings.ts';
@@ -22,7 +22,7 @@
     setSceneryInventoryContext
   } from '#lib/features/scenery-inventory/SceneryInventoryState.svelte.ts';
   import { sceneryTitle } from '#lib/features/scenery-inventory/utils/scenery-items.ts';
-  import { recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -37,6 +37,7 @@
 
   const scenery = new SceneryInventoryState();
   setSceneryInventoryContext(scenery);
+  const drawers = getGlobalDrawers();
 
   const activeId = $derived(scenery.activeId);
   const inventories = $derived(scenery.inventories);
@@ -130,10 +131,9 @@
     }
   }
 
-  // Loads again what was bought from the menu while this page is open
-  $effect(() => {
-    void recordedPurchases.count;
-    untrack(() => void scenery.load());
+  onMount(() => {
+    void scenery.load();
+    return drawers.onSaved('purchase', () => void scenery.load());
   });
   $effect(() => {
     if (!scenery.searchError) return;
