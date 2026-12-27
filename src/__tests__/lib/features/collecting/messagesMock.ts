@@ -25,7 +25,6 @@ export const mockMessageFunctions = () => ({
   add_model_add_rolling_stock: () => 'Add rolling stock',
   add_model_remove_rolling_stock: () => 'Remove',
   add_model_rolling_stock_items_label: () => 'Items',
-  add_model_section_model: () => 'Railway Model',
   add_model_railway_company: () => 'Railway Company',
   add_model_series_code: () => 'Series Code',
   add_model_road_number: () => 'Road Number',
@@ -57,7 +56,6 @@ export const mockMessageFunctions = () => ({
   enum_category_electric_multiple_units: () => 'Electric Multiple Units',
   enum_category_train_sets: () => 'Train Sets',
   rolling_stock_field_company: () => 'Company',
-  rolling_stock_field_series: () => 'Series',
   rolling_stock_field_category: () => 'Category',
   rolling_stock_field_road: () => 'Road Number'
 });

@@ -14,7 +14,6 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   wishlist_modal_scale: () => 'Scale',
   wishlist_modal_power_method: () => 'Power Method',
   wishlist_modal_epoch: () => 'Epoch',
-  wishlist_modal_epoch_placeholder: () => 'e.g., IV or III/IV',
   wishlist_modal_loading: () => 'Loading...',
   enum_category_locomotives: () => 'Locomotives',
   enum_category_train_sets: () => 'Train Sets',

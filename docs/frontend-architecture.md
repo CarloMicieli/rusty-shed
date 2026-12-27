@@ -395,6 +395,8 @@ How to write them is in the [testing guide](testing.md).
 - Every text that the user sees MUST be a Paraglide message, in both `messages/en.json` and
   `messages/it.json`. This includes `aria-label`, `title`, `placeholder` and toasts.
 - After editing them, run `pnpm prepare`.
+- A message that the app no longer uses is deleted from every language. `pnpm test` fails for an unused
+  one, and for one that a language lacks.
 - Call the message where it is shown. One stored in a constant of a module keeps the old language.
 - Dates, amounts and lengths MUST be formatted by `regionalManager`.
 - Dates without a time are `YYYY-MM-DD`. `new Date('2026-01-31')` reads them as UTC and may show the
