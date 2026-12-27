@@ -102,6 +102,7 @@ vi.mock('sveltekit-superforms/adapters', () => ({
 }));
 
 vi.mock('sveltekit-superforms', () => ({
+  defaults: vi.fn((initial: unknown) => initial),
   superForm: vi.fn(
     (
       initial: FormState,

@@ -28,11 +28,13 @@ export interface CatalogueExtras {
   availabilityStatus: AvailabilityStatus | null;
 }
 
+// Superforms only finds the errors of a field in a type, not in an interface
+
 /**
  * Form state for adding a railway model to collection.
  * Managed via Svelte 5 $state rune in the drawer component.
  */
-export interface AddModelFormState {
+export type AddModelFormState = {
   // Railway Model fields
   manufacturerId: string | null;
   productCode: string;
@@ -50,7 +52,7 @@ export interface AddModelFormState {
 
   // Purchase info (optional section)
   purchase: PurchaseFormState;
-}
+};
 
 /** A real vehicle that is only known by its description */
 export interface NewPrototype {
@@ -63,7 +65,7 @@ export interface NewPrototype {
  * Form state for a single rolling stock entry.
  * Supports add/remove operations in the UI.
  */
-export interface RollingStockFormEntry {
+export type RollingStockFormEntry = {
   /** Client-side unique ID for list keying */
   uid: string;
 
@@ -95,7 +97,7 @@ export interface RollingStockFormEntry {
 
   /** Characteristics set by a catalogue lookup, shown but not edited in the form */
   details: RollingStockDetails_Serialize | null;
-}
+};
 
 /**
  * Form state for optional purchase information.
