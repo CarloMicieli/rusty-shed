@@ -11,7 +11,7 @@
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toRailwayModel } from '#lib/features/collecting/utils/modelViewMapper.ts';
-  import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+  import { RailwayModelCard } from '#lib/features/catalog/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import CollectionItemSidebar from '#lib/features/collecting/components/CollectionItemSidebar.svelte';
   import DeleteModelButton from '#lib/features/collecting/components/DeleteModelButton.svelte';

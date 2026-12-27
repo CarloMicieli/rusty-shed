@@ -94,7 +94,7 @@
   import Layers from '@lucide/svelte/icons/layers';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
-  import PreviewCardActions from '#lib/components/model-details/components/PreviewCardActions.svelte';
+  import PreviewCardActions from './PreviewCardActions.svelte';
   import { getCachedImage, imageVersion } from '#lib/state/image-cache.ts';
   import { loadModelImage } from '#lib/state/images.ts';
 

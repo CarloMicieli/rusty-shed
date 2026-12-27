@@ -3,7 +3,7 @@
   import type { CollectionItemView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import DeleteModelDialog from '#lib/components/model-details/components/DeleteModelDialog.svelte';
+  import { DeleteModelDialog } from '#lib/features/catalog/index.ts';
   import { cn } from '#lib/utils.ts';
 
   interface Props {

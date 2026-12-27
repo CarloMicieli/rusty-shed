@@ -5,8 +5,8 @@ import type { Language } from '#lib/bindings.ts';
 import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
 import * as m from '#lib/paraglide/messages.js';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
-import ModelTextsDrawer from '../ModelTextsDrawer.svelte';
-import RailwayModelCardHeader from '../RailwayModelCardHeader.svelte';
+import ModelTextsDrawer from '#lib/features/catalog/components/ModelTextsDrawer.svelte';
+import RailwayModelCardHeader from '#lib/features/catalog/components/RailwayModelCardHeader.svelte';
 
 const commands = vi.hoisted(() => ({
   getRailwayModelTranslations: vi.fn(),

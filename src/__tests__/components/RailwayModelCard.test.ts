@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+import RailwayModelCard from '#lib/features/catalog/components/RailwayModelCard.svelte';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
 
 // Mock Tiptap (pulled in transitively by RichTextEditor)

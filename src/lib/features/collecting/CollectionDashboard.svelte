@@ -20,7 +20,7 @@
   import type { Category, CollectionItemView } from '#lib/bindings.ts';
   import { categoryLabel } from '#lib/utils/enum-options.ts';
 
-  import RailwayModelPreviewCard from '#lib/components/RailwayModelPreviewCard.svelte';
+  import { RailwayModelPreviewCard } from '#lib/features/catalog/index.ts';
   import VirtualGrid from '#lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
   import { showDeleteResult } from './utils/delete-message';

@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import RailwayModelPreviewCard, {
   type ModelCategory
-} from '#lib/components/RailwayModelPreviewCard.svelte';
+} from '#lib/features/catalog/components/RailwayModelPreviewCard.svelte';
 import { commands } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { clearCachedImage } from '#lib/state/image-cache.ts';

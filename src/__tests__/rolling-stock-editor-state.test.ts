@@ -15,7 +15,7 @@ vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
   getLocale: () => 'en'
 }));
 
-import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
+import { useRollingStockEditor } from '#lib/features/catalog/useRollingStockEditor.svelte.ts';
 import { InvalidInputError } from '#lib/utils/user-input.ts';
 import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
