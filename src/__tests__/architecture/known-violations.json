@@ -1,27 +1,15 @@
 {
   "tauriOnlyInServices": [
-    "src/lib/components/RailwayModelCard.svelte -> commands",
-    "src/lib/components/model-details/ModelTextsDrawer.svelte -> commands",
-    "src/lib/components/model-details/RollingStockSection.svelte -> commands",
-    "src/lib/components/model-details/components/ModelSpecTiles.svelte -> commands",
-    "src/lib/components/model-details/useRollingStockEditor.svelte.ts -> commands",
     "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog",
-    "src/lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte -> commands",
-    "src/lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte -> commands"
+    "src/lib/features/catalog/components/ModelSpecTiles.svelte -> commands",
+    "src/lib/features/catalog/components/ModelTextsDrawer.svelte -> commands",
+    "src/lib/features/catalog/components/RailwayModelCard.svelte -> commands",
+    "src/lib/features/catalog/components/RollingStockCreateDrawer.svelte -> commands",
+    "src/lib/features/catalog/components/RollingStockSection.svelte -> commands",
+    "src/lib/features/catalog/components/RollingStockSpecsDrawer.svelte -> commands",
+    "src/lib/features/catalog/useRollingStockEditor.svelte.ts -> commands"
   ],
-  "sharedWithoutFeatures": [
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/DccManagementState.svelte.ts",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/components/DecoderDrawer.svelte",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/utils/digital-vehicles.ts",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/prototypes/index.ts",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte",
-    "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/rolling-stock-edit/specs-sections.ts",
-    "src/lib/components/model-details/components/RollingStockMultiUnit.svelte -> src/lib/features/rolling-stock-edit/specs-sections.ts",
-    "src/lib/components/model-details/components/RollingStockSingleUnit.svelte -> src/lib/features/rolling-stock-edit/specs-sections.ts",
-    "src/lib/components/model-details/components/SharedClassDrawer.svelte -> src/lib/features/prototypes/index.ts",
-    "src/lib/components/model-details/components/unit-fields.ts -> src/lib/features/rolling-stock-edit/specs-sections.ts"
-  ],
+  "sharedWithoutFeatures": [],
   "featuresThroughIndex": [
     "src/lib/components/BottomNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
     "src/lib/components/SidebarNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",

@@ -20,7 +20,7 @@ vi.mock('#lib/toaster.ts', () => ({ toaster: { error: vi.fn(), success: vi.fn() 
 
 import { commands } from '#lib/bindings.ts';
 import { toaster } from '#lib/toaster.ts';
-import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+import RollingStockCreateDrawer from '#lib/features/catalog/components/RollingStockCreateDrawer.svelte';
 import { e646, e656 } from '../lib/features/prototypes/fixtures';
 
 const lengthLabel = `${m.rolling_stock_field_length()} (mm)`;

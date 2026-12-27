@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
+import RollingStockSpecsDrawer from '#lib/features/catalog/components/RollingStockSpecsDrawer.svelte';
 import type { RailwayModelId, RollingStockId } from '#lib/bindings.ts';
 
 // ── Mock #lib/bindings ───────────────────────────────────────────────────────

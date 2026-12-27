@@ -8,7 +8,7 @@
   import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '#lib/utils/localized-text.ts';
-  import TextReference from './components/TextReference.svelte';
+  import TextReference from './TextReference.svelte';
   import { modelTitle } from '#lib/utils/rolling-stock-summary.ts';
 
   interface _Props {

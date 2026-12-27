@@ -48,7 +48,7 @@ vi.mock('#lib/features/collecting/utils/modelViewMapper.ts', () => ({
 }));
 
 // Stub heavy child components
-vi.mock('#lib/components/RailwayModelCard.svelte', () => ({
+vi.mock('#lib/features/catalog/components/RailwayModelCard.svelte', () => ({
   default: function RailwayModelCardStub() {}
 }));
 vi.mock('#lib/features/wishlists/components/WishlistItemSidebar.svelte', () => ({

@@ -5,27 +5,29 @@
   import { resolve } from '$app/paths';
   import { commands, type RollingStockId } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import DecoderDrawer from '#lib/features/dcc-management/components/DecoderDrawer.svelte';
-  import { DccManagementState } from '#lib/features/dcc-management/DccManagementState.svelte.ts';
-  import type { DigitalVehicle } from '#lib/features/dcc-management/utils/digital-vehicles.ts';
+  import {
+    DccManagementState,
+    DecoderDrawer,
+    type DigitalVehicle
+  } from '#lib/features/dcc-management/index.ts';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
-  import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
-  import RollingStockSpecsDrawer from '#lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte';
-  import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sections.ts';
+  import RollingStockCreateDrawer from './RollingStockCreateDrawer.svelte';
+  import RollingStockSpecsDrawer from './RollingStockSpecsDrawer.svelte';
+  import type { SpecsSection } from '../specs-sections';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { toaster } from '#lib/toaster.ts';
   import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
-  import EditableValue from './components/EditableValue.svelte';
-  import type { Field } from './components/fields';
+  import EditableValue from './EditableValue.svelte';
+  import type { Field } from './fields';
   import { seriesLabel, sharedFacts } from '#lib/utils/rolling-stock-summary.ts';
-  import type { InstalledParts } from './components/rolling-stock-unit-specs-form-state';
-  import RollingStockMultiUnit from './components/RollingStockMultiUnit.svelte';
-  import RollingStockSingleUnit from './components/RollingStockSingleUnit.svelte';
-  import SharedClassDrawer from './components/SharedClassDrawer.svelte';
-  import { liveryOptions, unitFields } from './components/unit-fields';
-  import type { RollingStockEditor } from './useRollingStockEditor.svelte';
+  import type { InstalledParts } from './rolling-stock-unit-specs-form-state';
+  import RollingStockMultiUnit from './RollingStockMultiUnit.svelte';
+  import RollingStockSingleUnit from './RollingStockSingleUnit.svelte';
+  import SharedClassDrawer from './SharedClassDrawer.svelte';
+  import { liveryOptions, unitFields } from './unit-fields';
+  import type { RollingStockEditor } from '../useRollingStockEditor.svelte';
 
   const prototypeLibrary = getPrototypeLibrary();
 

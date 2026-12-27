@@ -6,7 +6,7 @@
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getCollectionContext, toRailwayModel } from '#lib/features/collecting/index.ts';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
-  import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+  import { RailwayModelCard } from '#lib/features/catalog/index.ts';
   import WishlistItemSidebar from '#lib/features/wishlists/components/WishlistItemSidebar.svelte';
   import TrackPriceDrawer from '#lib/features/wishlists/components/TrackPriceDrawer.svelte';
   import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';

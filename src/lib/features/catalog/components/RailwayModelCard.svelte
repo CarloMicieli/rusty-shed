@@ -6,15 +6,15 @@
   import { commands, type Language, type RailwayModelTranslations } from '#lib/bindings.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import ModelTextsDrawer from '#lib/components/model-details/ModelTextsDrawer.svelte';
+  import ModelTextsDrawer from './ModelTextsDrawer.svelte';
   import { LANGUAGES, type ReferenceText } from '#lib/utils/localized-text.ts';
   import { deleteImage, saveImage } from '#lib/state/images.ts';
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
-  import RailwayModelCardHeader from '#lib/components/model-details/RailwayModelCardHeader.svelte';
-  import RollingStockSection from '#lib/components/model-details/RollingStockSection.svelte';
-  import ModelSpecTiles from '#lib/components/model-details/components/ModelSpecTiles.svelte';
-  import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
-  import ModelDetails from '#lib/components/model-details/components/ModelDetails.svelte';
+  import RailwayModelCardHeader from './RailwayModelCardHeader.svelte';
+  import RollingStockSection from './RollingStockSection.svelte';
+  import ModelSpecTiles from './ModelSpecTiles.svelte';
+  import { useRollingStockEditor } from '../useRollingStockEditor.svelte';
+  import ModelDetails from './ModelDetails.svelte';
 
   interface RailwayModelCardProps {
     /** The railway model to display */

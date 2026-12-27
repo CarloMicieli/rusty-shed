@@ -10,7 +10,7 @@ import type {
   RailwayModelCardData,
   ModelCategory,
   DigitalFeature
-} from '#lib/components/RailwayModelPreviewCard.svelte';
+} from '#lib/features/catalog/index.ts';
 import { isSoldItem } from '#lib/utils/collection-item.ts';
 
 /**

@@ -18,17 +18,15 @@ const commands = vi.hoisted(() => ({
   updateRollingStockSpecifications: vi.fn().mockResolvedValue(null)
 }));
 vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
-  (await import('../../../../__tests__/mocks/prototype-library')).withPrototypeLibrary(
-    importOriginal
-  )
+  (await import('../../../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
 );
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
-import RailwayModelCard from '#lib/components/RailwayModelCard.svelte';
+import RailwayModelCard from '#lib/features/catalog/components/RailwayModelCard.svelte';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
-import { makeLivery } from '../../../../__tests__/lib/features/prototypes/fixtures';
+import { makeLivery } from '../prototypes/fixtures';
 
 function makeUnit(overrides: Partial<RollingStock> = {}): RollingStock {
   return {

@@ -14,8 +14,8 @@ vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOrig
 );
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
-import SharedClassDrawer from '#lib/components/model-details/components/SharedClassDrawer.svelte';
-import { useRollingStockEditor } from '#lib/components/model-details/useRollingStockEditor.svelte.ts';
+import SharedClassDrawer from '#lib/features/catalog/components/SharedClassDrawer.svelte';
+import { useRollingStockEditor } from '#lib/features/catalog/useRollingStockEditor.svelte.ts';
 import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
 

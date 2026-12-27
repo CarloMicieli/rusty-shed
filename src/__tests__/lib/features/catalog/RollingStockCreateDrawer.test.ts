@@ -18,7 +18,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
 import { enhance } from '$app/forms';
-import RollingStockCreateDrawer from '#lib/features/rolling-stock-edit/components/RollingStockCreateDrawer.svelte';
+import RollingStockCreateDrawer from '#lib/features/catalog/components/RollingStockCreateDrawer.svelte';
 
 /** Hands submissions to superforms, as SvelteKit does; the shared mock ignores them */
 function handleSubmissions() {

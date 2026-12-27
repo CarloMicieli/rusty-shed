@@ -88,7 +88,7 @@ vi.mock('#lib/features/collecting/components/CollectionItemPanel.svelte', () => 
   default: function CollectionItemPanelStub() {}
 }));
 
-vi.mock('#lib/components/RailwayModelPreviewCard.svelte', () => ({
+vi.mock('#lib/features/catalog/components/RailwayModelPreviewCard.svelte', () => ({
   default: function RailwayModelPreviewCardStub() {}
 }));
 
