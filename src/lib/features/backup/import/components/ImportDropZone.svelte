@@ -1,45 +1,23 @@
 <script lang="ts">
-  import { open } from '@tauri-apps/plugin-dialog';
-  import { homeDir } from '@tauri-apps/api/path';
-  import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+  import { onMount } from 'svelte';
   import FileUp from '@lucide/svelte/icons/file-up';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
 
-  let draggingOver = $state(false);
+  import type { ImportState } from '../ImportState.svelte';
+  import { importErrorMessage } from '../utils/import-error';
 
   interface Props {
-    onFileSelected?: (path: string) => Promise<void>;
-    disabled?: boolean;
-    error?: string;
+    importer: ImportState;
   }
 
-  const { onFileSelected = async () => {}, disabled = false, error }: Props = $props();
+  const { importer }: Props = $props();
 
-  // Use Tauri's native drag-drop event to get absolute file paths.
-  // DOM DataTransfer File objects do not have reliable .path properties.
-  $effect(() => {
-    let cleanup = () => {};
-    let active = true;
+  let draggingOver = $state(false);
 
-    getCurrentWebviewWindow()
-      .onDragDropEvent((event) => {
-        if (!active || disabled || event.payload.type !== 'drop') return;
-        const paths = (event.payload as { type: 'drop'; paths: string[] }).paths;
-        if (paths.length > 0) {
-          onFileSelected(paths[0]);
-        }
-      })
-      .then((unlisten) => {
-        if (active) cleanup = unlisten;
-        else unlisten();
-      });
+  const disabled = $derived(importer.isChoosing);
 
-    return () => {
-      active = false;
-      cleanup();
-    };
-  });
+  onMount(() => importer.readDropped());
 
   const handleDragOver = (e: DragEvent) => {
     if (disabled) return;
@@ -55,22 +33,14 @@
   };
 
   const handleDrop = (e: DragEvent) => {
-    // Prevent browser navigation. Path extraction is handled by onDragDrop above.
+    // Prevent browser navigation. The window tells the path, see `readDropped`.
     e.preventDefault();
     e.stopPropagation();
     draggingOver = false;
   };
 
-  const handleClick = async () => {
-    if (disabled) return;
-    const path = await open({
-      multiple: false,
-      defaultPath: await homeDir(),
-      filters: [{ name: 'Archive', extensions: ['zip', 'tar.gz', 'tgz'] }]
-    });
-    if (path) {
-      await onFileSelected(path as string);
-    }
+  const handleClick = () => {
+    if (!disabled) void importer.choose(m.import_file_filter());
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -113,11 +83,11 @@
     {m['import.dropzone.select']()}
   </Button>
 </div>
-{#if error}
+{#if importer.error}
   <p
     class="mt-4 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
     role="alert"
   >
-    {error}
+    {importErrorMessage(importer.error)}
   </p>
 {/if}

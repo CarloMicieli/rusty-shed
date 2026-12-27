@@ -9,6 +9,11 @@ const open = vi.hoisted(() => vi.fn());
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
   (await import('../../../../mocks/collection-context')).withCollectionContext(importOriginal)
 );
+const fetchWishlists = vi.hoisted(() => vi.fn());
+vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getWishlistContext: () => ({ fetchWishlists })
+}));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   invoke
@@ -20,7 +25,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
 }));
 
 import ImportWizard from '#lib/features/backup/import/components/ImportWizard.svelte';
-import { ImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+import { ImportState } from '#lib/features/backup/import/ImportState.svelte.ts';
 
 const counts = (railwayModels = 0) => ({ railwayModels }) as RecordCounts;
 
@@ -51,8 +56,8 @@ const commandsSent = () => invoke.mock.calls.map(([command]) => command as strin
 
 function renderWizard() {
   const onFinish = vi.fn();
-  render(ImportWizard, { controller: new ImportController(), onFinish });
-  return { onFinish, user: userEvent.setup() };
+  const { unmount } = render(ImportWizard, { importer: new ImportState(), onFinish });
+  return { onFinish, unmount, user: userEvent.setup() };
 }
 
 async function chooseArchive(user: ReturnType<typeof userEvent.setup>) {
@@ -83,7 +88,7 @@ describe('ImportWizard', () => {
     });
   });
 
-  it('imports nothing until the preview is confirmed, then reloads the collection', async () => {
+  it('imports nothing until the preview is confirmed, then reloads the collection and the wishlists', async () => {
     const { onFinish, user } = renderWizard();
     await chooseArchive(user);
 
@@ -93,6 +98,7 @@ describe('ImportWizard', () => {
     await user.click(confirm);
     expect(await screen.findByText('Import Complete')).toBeInTheDocument();
     await waitFor(() => expect(commandsSent()).toContain('get_collection'));
+    expect(fetchWishlists).toHaveBeenCalledOnce();
     expect(onFinish).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
@@ -109,6 +115,14 @@ describe('ImportWizard', () => {
     await waitFor(() => expect(onFinish).toHaveBeenCalledExactlyOnceWith(false));
     expect(commandsSent()).toContain('cancel_import_session');
     expect(commandsSent()).not.toContain('execute_import');
+  });
+
+  it('ends the session when it is closed in another way', async () => {
+    const { unmount, user } = renderWizard();
+    await chooseArchive(user);
+    await screen.findByRole('button', { name: 'Confirm Import' });
+    unmount();
+    await waitFor(() => expect(commandsSent()).toContain('cancel_import_session'));
   });
 
   it('goes back to the first step, with the reason, when the archive cannot be read', async () => {

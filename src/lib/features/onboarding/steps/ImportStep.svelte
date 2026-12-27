@@ -6,8 +6,7 @@
   import CloudDownload from '@lucide/svelte/icons/cloud-download';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { ImportWizard } from '#lib/features/backup/import/index.ts';
-  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import { ImportState, ImportWizard } from '#lib/features/backup/index.ts';
   import { isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -22,13 +21,15 @@
 
   const { onBack, onComplete }: Props = $props();
 
-  const importController = createImportController();
+  const importer = new ImportState();
 
   let view = $state<'choice' | 'archive' | 'drive' | 'restored'>('choice');
   let preparing = $state(false);
   let error = $state<string | null>(null);
 
-  const busy = $derived(preparing || importController.isLoading);
+  const busy = $derived(
+    preparing || importer.isChoosing || importer.isReading || importer.isImporting
+  );
 
   async function openArchive() {
     preparing = true;
@@ -60,8 +61,7 @@
       onBack();
       return;
     }
-    if (importController.sessionId) await importController.cancelSession();
-    importController.reset();
+    await importer.cancel();
     view = 'choice';
   }
 </script>
@@ -116,7 +116,7 @@
       {/if}
     </div>
   {:else if view === 'archive'}
-    <ImportWizard controller={importController} onFinish={handleImportFinished} />
+    <ImportWizard {importer} onFinish={handleImportFinished} />
   {:else if view === 'drive'}
     <DriveRestore onRestored={() => void handleRestored()} />
   {:else}
@@ -130,7 +130,7 @@
   {/if}
 
   <!-- The preview has its own way out, and what is done cannot be undone from here -->
-  {#if view !== 'restored' && !importController.preview && !importController.result}
+  {#if view !== 'restored' && !importer.preview && !importer.result}
     <div class="border-t border-border pt-4">
       <Button variant="ghost" onclick={() => void handleBack()} disabled={busy}>
         {m.onboarding_back()}

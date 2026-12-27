@@ -10,7 +10,7 @@
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import SettingsForm from '#lib/components/SettingsForm.svelte';
   import { CloudBackupSection, isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
-  import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
+  import { ExportArchiveSection } from '#lib/features/backup/index.ts';
   import { LibrarySection } from '#lib/features/settings/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';

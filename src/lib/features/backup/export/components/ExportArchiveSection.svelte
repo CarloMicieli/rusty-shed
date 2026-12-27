@@ -3,11 +3,24 @@
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import Upload from '@lucide/svelte/icons/upload';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { exportController } from '../export.controller.svelte';
-  import { ImportDrawer } from '#lib/features/backup/import/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { toaster } from '#lib/toaster.ts';
+  import ImportDrawer from '../../import/components/ImportDrawer.svelte';
+  import { getExportContext } from '../ExportState.svelte';
+
+  const exporter = getExportContext();
 
   let importDrawerOpen = $state(false);
+
+  async function handleExport() {
+    const result = await exporter.export();
+    if (!result.ok) {
+      toaster.error({ title: m.export_archive_error({ error: getToastMessage(result.error) }) });
+    } else if (result.data) {
+      toaster.success({ title: m.export_archive_success({ path: result.data.archivePath }) });
+    }
+  }
 </script>
 
 <section
@@ -21,10 +34,10 @@
       <p class="max-w-prose text-sm text-muted-foreground">{m.export_archive_export_hint()}</p>
       <Button
         class="sm:min-w-44"
-        disabled={exportController.isExporting}
-        onclick={() => void exportController.handleExport()}
+        disabled={exporter.isExporting}
+        onclick={() => void handleExport()}
       >
-        {#if exportController.isExporting}
+        {#if exporter.isExporting}
           <Loader2 class="animate-spin" aria-hidden="true" />
           {m.export_archive_exporting()}
         {:else}
@@ -39,7 +52,7 @@
       <Button
         variant="outline"
         class="sm:min-w-44"
-        disabled={exportController.isExporting}
+        disabled={exporter.isExporting}
         onclick={() => (importDrawerOpen = true)}
       >
         <Upload aria-hidden="true" />

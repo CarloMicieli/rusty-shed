@@ -1571,6 +1571,7 @@
   "import_duplicate_records_hint": "These will be skipped.",
   "import_duplicates_show": "Show duplicates",
   "import_reading": "Reading the archive…",
+  "import_file_filter": "Archive",
   "import_record_railway_companies": "Railway companies",
   "import_record_railway_models": "Models",
   "import_record_collection_items": "Collection items",

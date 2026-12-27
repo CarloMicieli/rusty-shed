@@ -6,6 +6,7 @@ import { flushSync } from 'svelte';
 vi.mock('@tauri-apps/plugin-dialog', () => ({
   open: vi.fn()
 }));
+vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn().mockResolvedValue('/home/user') }));
 
 // Mock Tauri webviewWindow — onDragDropEvent returns a no-op unlisten promise
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
@@ -15,39 +16,50 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
 }));
 
 import ImportDropZone from '#lib/features/backup/import/components/ImportDropZone.svelte';
+import { ImportState } from '#lib/features/backup/import/ImportState.svelte.ts';
 import { open } from '@tauri-apps/plugin-dialog';
 
 describe('ImportDropZone.svelte', () => {
-  const onFileSelected = vi.fn();
+  let importer: ImportState;
+  let read: ReturnType<typeof vi.spyOn>;
+
+  /** The dialog of the system stays open */
+  async function renderWhileChoosing() {
+    vi.mocked(open).mockReturnValue(new Promise(() => {}));
+    void importer.choose('Archive');
+    await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+    render(ImportDropZone, { props: { importer } });
+  }
 
   beforeEach(() => {
     vi.clearAllMocks();
-    onFileSelected.mockResolvedValue(undefined);
+    importer = new ImportState();
+    read = vi.spyOn(importer, 'read').mockResolvedValue(undefined);
   });
 
   it('renders the drop zone heading', () => {
-    render(ImportDropZone, { props: {} });
+    render(ImportDropZone, { props: { importer } });
     expect(screen.getByText('Drop your import file here')).toBeInTheDocument();
   });
 
   it('renders the instructional text', () => {
-    render(ImportDropZone, { props: {} });
+    render(ImportDropZone, { props: { importer } });
     expect(screen.getByText('Supported formats: .zip, .tar.gz')).toBeInTheDocument();
   });
 
   it('renders "Select File" button', () => {
-    render(ImportDropZone, { props: {} });
+    render(ImportDropZone, { props: { importer } });
     expect(screen.getByRole('button', { name: 'Select File' })).toBeInTheDocument();
   });
 
   it('has role="button" on the drop zone container', () => {
-    render(ImportDropZone, { props: {} });
+    render(ImportDropZone, { props: { importer } });
     const dropZone = document.querySelector('[role="button"]');
     expect(dropZone).not.toBeNull();
   });
 
   it('adds "dragging" class on dragover event', async () => {
-    render(ImportDropZone, { props: { onFileSelected } });
+    render(ImportDropZone, { props: { importer } });
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
     expect(dropZone).not.toBeNull();
 
@@ -58,7 +70,7 @@ describe('ImportDropZone.svelte', () => {
   });
 
   it('removes "dragging" class on dragleave event', async () => {
-    render(ImportDropZone, { props: { onFileSelected } });
+    render(ImportDropZone, { props: { importer } });
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
 
     await fireEvent.dragOver(dropZone);
@@ -71,7 +83,7 @@ describe('ImportDropZone.svelte', () => {
   });
 
   it('removes "dragging" class after file drop', async () => {
-    render(ImportDropZone, { props: { onFileSelected } });
+    render(ImportDropZone, { props: { importer } });
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
 
     await fireEvent.dragOver(dropZone);
@@ -85,7 +97,7 @@ describe('ImportDropZone.svelte', () => {
 
   it('calls open() dialog when clicked', async () => {
     vi.mocked(open).mockResolvedValue('/home/user/backup.zip');
-    render(ImportDropZone, { props: { onFileSelected } });
+    render(ImportDropZone, { props: { importer } });
     const btn = screen.getByRole('button', { name: 'Select File' });
 
     await fireEvent.click(btn);
@@ -93,33 +105,34 @@ describe('ImportDropZone.svelte', () => {
     await waitFor(() => {
       expect(open).toHaveBeenCalledWith({
         multiple: false,
+        defaultPath: '/home/user',
         filters: [{ name: 'Archive', extensions: ['zip', 'tar.gz', 'tgz'] }]
       });
-      expect(onFileSelected).toHaveBeenCalledWith('/home/user/backup.zip');
+      expect(read).toHaveBeenCalledWith('/home/user/backup.zip');
     });
   });
 
   it('does not call onFileSelected when dialog is cancelled', async () => {
     vi.mocked(open).mockResolvedValue(null);
-    render(ImportDropZone, { props: { onFileSelected } });
+    render(ImportDropZone, { props: { importer } });
     const btn = screen.getByRole('button', { name: 'Select File' });
 
     await fireEvent.click(btn);
 
     await waitFor(() => {
       expect(open).toHaveBeenCalled();
-      expect(onFileSelected).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
     });
   });
 
-  it('adds "disabled" class when disabled=true', () => {
-    render(ImportDropZone, { props: { disabled: true } });
+  it('adds "disabled" class while the dialog is open', async () => {
+    await renderWhileChoosing();
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
     expect(dropZone.classList.contains('disabled')).toBe(true);
   });
 
-  it('does not add "dragging" class when disabled prop is true', async () => {
-    render(ImportDropZone, { props: { disabled: true, onFileSelected } });
+  it('does not add "dragging" class while the dialog is open', async () => {
+    await renderWhileChoosing();
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
 
     await fireEvent.dragOver(dropZone);
@@ -128,23 +141,23 @@ describe('ImportDropZone.svelte', () => {
     expect(dropZone.classList.contains('dragging')).toBe(false);
   });
 
-  it('does not call open() when disabled and clicked', async () => {
-    render(ImportDropZone, { props: { disabled: true, onFileSelected } });
+  it('does not open a second dialog', async () => {
+    await renderWhileChoosing();
     const dropZone = document.querySelector('.import-drop-zone') as HTMLElement;
 
     await fireEvent.click(dropZone);
 
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it('is keyboard accessible with tabindex=0 when not disabled', () => {
-    render(ImportDropZone, { props: {} });
+    render(ImportDropZone, { props: { importer } });
     const dropZone = document.querySelector('[role="button"]') as HTMLElement;
     expect(dropZone?.getAttribute('tabindex')).toBe('0');
   });
 
-  it('has tabindex=-1 when disabled', () => {
-    render(ImportDropZone, { props: { disabled: true } });
+  it('has tabindex=-1 while the dialog is open', async () => {
+    await renderWhileChoosing();
     const dropZone = document.querySelector('[role="button"]') as HTMLElement;
     expect(dropZone?.getAttribute('tabindex')).toBe('-1');
   });

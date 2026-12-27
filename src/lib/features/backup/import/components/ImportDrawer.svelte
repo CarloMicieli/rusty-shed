@@ -1,8 +1,8 @@
 <script lang="ts">
   import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
   import { DrawerShell, DrawerHeader } from '#lib/components/drawer/index.ts';
-  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { ImportState } from '../ImportState.svelte';
   import ImportWizard from './ImportWizard.svelte';
 
   interface Props {
@@ -12,11 +12,12 @@
 
   let { open = $bindable(false), onClose }: Props = $props();
 
-  const controller = createImportController();
+  const importer = new ImportState();
 
   function close() {
-    if (controller.sessionId && !controller.result) void controller.cancelSession();
-    controller.reset();
+    // It goes on, and its report is still to come
+    if (importer.isImporting) return;
+    void importer.cancel();
     open = false;
     onClose?.();
   }
@@ -32,7 +33,7 @@
     />
   {/snippet}
 
-  <ImportWizard {controller} onFinish={close} />
+  <ImportWizard {importer} onFinish={close} />
 
   {#snippet footer({ requestClose: _ })}
     <!-- no drawer-level footer actions; the wizard steps own theirs -->
