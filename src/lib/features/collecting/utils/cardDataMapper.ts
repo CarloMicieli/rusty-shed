@@ -24,7 +24,6 @@ export function collectionItemToCardData(item: CollectionItemView): RailwayModel
     manufacturer: railwayModel.manufacturer,
     productCode: railwayModel.productCode,
     description: railwayModel.description,
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     category: mapCategory(railwayModel.category),
     scale: railwayModel.scale,
     powerMethod: railwayModel.powerMethod,

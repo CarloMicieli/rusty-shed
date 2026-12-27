@@ -1,6 +1,6 @@
 <script lang="ts">
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import type { SelectOption } from '#lib/types/select-option.ts';
 
   const options: SelectOption[] = [
     { value: 'IT', label: 'Italy', countryCode: 'IT', registeredCompanyName: 'FS Italiane' },

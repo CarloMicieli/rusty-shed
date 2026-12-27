@@ -1,8 +1,7 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
-import RailwayModelPreviewCard, {
-  type ModelCategory
-} from '#lib/features/catalog/components/RailwayModelPreviewCard.svelte';
+import RailwayModelPreviewCard from '#lib/features/catalog/components/RailwayModelPreviewCard.svelte';
+import type { ModelCategory } from '#lib/features/catalog/preview-card-data.ts';
 import { commands } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { clearCachedImage } from '#lib/state/image-cache.ts';

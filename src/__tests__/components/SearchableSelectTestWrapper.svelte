@@ -1,5 +1,6 @@
 <script lang="ts">
-  import SearchableSelect, { type SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import type { SelectOption } from '#lib/types/select-option.ts';
   import type { Snippet } from 'svelte';
 
   interface Props {

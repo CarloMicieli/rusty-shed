@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+  import type { SelectOption } from '#lib/types/select-option.ts';
   import { FormInput, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {

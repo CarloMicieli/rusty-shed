@@ -3,7 +3,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { superForm } from 'sveltekit-superforms';
-  import { zodClient } from 'sveltekit-superforms/adapters';
+  import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { settingsSchema } from '#lib/schemas/settings.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { log } from '#lib/tauri-logger.ts';
@@ -71,8 +71,7 @@
     {
       SPA: true,
       dataType: 'json',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      validators: zodClient(settingsSchema as any),
+      validators: zod(settingsSchema),
       onUpdate: async ({ form: formData, cancel }) => {
         const leave = leaveOnceSaved;
         leaveOnceSaved = null;

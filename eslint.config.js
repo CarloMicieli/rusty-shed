@@ -86,7 +86,12 @@ export default defineConfig(
         extraFileExtensions: ['.svelte'],
         parser: ts.parser
       }
-    },
+    }
+  },
+  {
+    // ESLint doesn't know the types that a component exports, nor those of the snippets of a
+    // generic one, and takes them for `any`. svelte-check does know them.
+    files: ['**/*.svelte'],
 
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',

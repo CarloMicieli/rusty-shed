@@ -65,7 +65,7 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
 });
 
 vi.mock('sveltekit-superforms/adapters', () => ({
-  zodClient: vi.fn((schema: unknown) => schema)
+  zod4: vi.fn((schema: unknown) => schema)
 }));
 
 vi.mock('sveltekit-superforms', () => ({

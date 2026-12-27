@@ -1,5 +1,5 @@
 import type { RecordPurchaseArgs } from '#lib/bindings.ts';
-import type { SelectOption } from '#lib/components/SearchableSelect.svelte';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import { decoderLabel, interfaceLabel } from '#lib/features/dcc-management/index.ts';
 import { publicationTitle, type PublicationsState } from '#lib/features/publications/index.ts';
 import type { PurchaseKind } from '#lib/schemas/purchase-form.ts';
