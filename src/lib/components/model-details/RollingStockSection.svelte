@@ -19,7 +19,7 @@
   import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './components/EditableValue.svelte';
   import type { Field } from './components/fields';
-  import { seriesLabel, sharedFacts } from './components/rolling-stock-summary';
+  import { seriesLabel, sharedFacts } from '#lib/utils/rolling-stock-summary.ts';
   import type { InstalledParts } from './components/rolling-stock-unit-specs-form-state';
   import RollingStockMultiUnit from './components/RollingStockMultiUnit.svelte';
   import RollingStockSingleUnit from './components/RollingStockSingleUnit.svelte';

@@ -1,18 +1,14 @@
 import { z } from 'zod';
 import * as m from '#lib/paraglide/messages.js';
-import type {
-  CatalogueExtras,
-  NewPrototype,
-  PurchaseFormState
-} from '#lib/features/collecting/types/AddModelFormTypes.ts';
+import type { CatalogueExtras, NewPrototype, PurchaseFormState } from '../types/AddModelFormTypes';
 import type { RollingStockCategory, RollingStockDetails_Serialize } from '#lib/bindings.ts';
 import {
   currencySchema,
   purchaseConditionSchema,
   modelConditionSchema,
   boxConditionSchema
-} from './common';
-import { serviceLevelSchema } from './railway-model';
+} from '#lib/schemas/common.ts';
+import { serviceLevelSchema } from '#lib/schemas/railway-model.ts';
 
 // ---------------------------------------------------------------------------
 // Helper: nullable field that is required on submit.

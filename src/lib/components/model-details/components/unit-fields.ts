@@ -5,15 +5,17 @@ import type { SpecsSection } from '#lib/features/rolling-stock-edit/specs-sectio
 import * as m from '#lib/paraglide/messages.js';
 import type { RollingStock } from '#lib/types/railway-model.ts';
 import type { RollingStockEditor, RsFormState, SpecField } from '../useRollingStockEditor.svelte';
-import { getControlOptions, getCouplingSocketOptions, getDccInterfaceOptions } from './constants';
 import {
+  getControlOptions,
+  getCouplingSocketOptions,
+  getDccInterfaceOptions,
   getCategoryOptions,
   getServiceLevelOptions,
   getSubcategoryOptions,
   type LabelledOption
 } from '#lib/utils/vehicle-options.ts';
 import type { Field, FieldEdit } from './fields';
-import { isCarCategory, seriesLabel, type SharedFacts } from './rolling-stock-summary';
+import { isCarCategory, seriesLabel, type SharedFacts } from '#lib/utils/rolling-stock-summary.ts';
 import type { InstalledParts } from './rolling-stock-unit-specs-form-state';
 
 export interface UnitFieldsContext {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as m from '#lib/paraglide/messages.js';
   import type { WishlistPriority } from '#lib/bindings.ts';
-  import { PRIORITIES } from '#lib/features/wishlists/constants.ts';
+  import { PRIORITIES } from '../constants';
 
   interface Props {
     priority: WishlistPriority;

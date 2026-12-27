@@ -5,7 +5,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   maintenance_add_event_type_required: () => 'Type required'
 }));
 
-import { maintenanceSchema } from '../maintenance-form';
+import { maintenanceSchema } from '#lib/features/maintenance/schemas/maintenance-form.ts';
 
 describe('maintenanceSchema', () => {
   it('accepts a complete valid maintenance event', () => {

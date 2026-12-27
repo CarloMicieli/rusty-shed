@@ -5,7 +5,7 @@ import type {
   DigitalRollingStockView,
   InstallableRollingStockView
 } from '#lib/bindings.ts';
-import { getDccInterfaceOptions } from '#lib/components/model-details/components/constants.ts';
+import { getDccInterfaceOptions } from '#lib/utils/vehicle-options.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { controlLabel } from '#lib/utils/enum-options.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';

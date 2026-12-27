@@ -10,7 +10,6 @@
     "src/lib/features/rolling-stock-edit/components/RollingStockSpecsDrawer.svelte -> commands"
   ],
   "sharedWithoutFeatures": [
-    "src/lib/components/drawer/PriorityToggle.svelte -> src/lib/features/wishlists/constants.ts",
     "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/DccManagementState.svelte.ts",
     "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/components/DecoderDrawer.svelte",
     "src/lib/components/model-details/RollingStockSection.svelte -> src/lib/features/dcc-management/utils/digital-vehicles.ts",
@@ -21,14 +20,11 @@
     "src/lib/components/model-details/components/RollingStockMultiUnit.svelte -> src/lib/features/rolling-stock-edit/specs-sections.ts",
     "src/lib/components/model-details/components/RollingStockSingleUnit.svelte -> src/lib/features/rolling-stock-edit/specs-sections.ts",
     "src/lib/components/model-details/components/SharedClassDrawer.svelte -> src/lib/features/prototypes/index.ts",
-    "src/lib/components/model-details/components/unit-fields.ts -> src/lib/features/rolling-stock-edit/specs-sections.ts",
-    "src/lib/schemas/collection-form.ts -> src/lib/features/collecting/types/AddModelFormTypes.ts",
-    "src/lib/schemas/maintenance-form.ts -> src/lib/features/spare-parts/utils/spare-parts.ts"
+    "src/lib/components/model-details/components/unit-fields.ts -> src/lib/features/rolling-stock-edit/specs-sections.ts"
   ],
   "featuresThroughIndex": [
     "src/lib/components/BottomNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
     "src/lib/components/SidebarNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
-    "src/lib/features/maintenance/components/LogMaintenanceDrawer.svelte -> src/lib/features/spare-parts/utils/spare-parts.ts",
     "src/lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
     "src/lib/features/track-inventory/components/TrackDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
     "src/routes/+layout.svelte -> src/lib/features/wishlists/AddWishlistItemDrawer.svelte",

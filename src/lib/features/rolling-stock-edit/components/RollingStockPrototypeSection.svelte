@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { isCarCategory } from '#lib/components/model-details/components/rolling-stock-summary.ts';
+  import { isCarCategory } from '#lib/utils/rolling-stock-summary.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { PrototypeView, ServiceLevel } from '#lib/bindings.ts';
   import { DrawerSectionCard, FormInput } from '#lib/components/drawer/index.ts';
