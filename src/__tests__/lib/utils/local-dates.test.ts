@@ -3,7 +3,6 @@ import { getLocalTimeZone, resetLocalTimeZone, today } from '@internationalized/
 import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
 import { attentionItems } from '#lib/features/dashboard/home-items.ts';
 import { groupMaintenance, isDue } from '#lib/features/maintenance/utils/maintenance-entries.ts';
-import { getUrgencyLevel } from '#lib/features/maintenance/utils/urgency.ts';
 
 const card = (nextMaintenanceDate: string) =>
   ({
@@ -67,13 +66,6 @@ describe.each([
     const groups = groupMaintenance(['2026-06-17', '2026-06-16', '2026-06-15'].map(card), []);
     expect(groups.due.map((entry) => entry.card.id)).toEqual(['2026-06-15', '2026-06-16']);
     expect(groups.upcoming.map((entry) => entry.card.id)).toEqual(['2026-06-17']);
-  });
-
-  it('makes a service overdue only from the next day', () => {
-    expect(getUrgencyLevel('2026-06-15')).toBe('overdue');
-    expect(getUrgencyLevel('2026-06-16')).toBe('warning');
-    expect(getUrgencyLevel('2026-06-23')).toBe('warning');
-    expect(getUrgencyLevel('2026-06-24')).toBe('normal');
   });
 
   it('makes a preorder late only from the next day, and announces it 30 days before', () => {

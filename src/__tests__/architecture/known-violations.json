@@ -1,15 +1,8 @@
 {
-  "tauriOnlyInServices": [
-    "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog"
-  ],
+  "tauriOnlyInServices": [],
   "sharedWithoutFeatures": [],
   "featuresThroughIndex": [],
   "noFeatureCycles": [],
   "componentsWithoutServices": [],
-  "noLegacyModules": [
-    "src/lib/services/database-backup.ts -> src/lib/services/errors.ts",
-    "src/lib/services/database-backup.ts -> src/lib/services/tauri.ts",
-    "src/lib/services/index.ts -> src/lib/services/errors.ts",
-    "src/lib/services/index.ts -> src/lib/services/tauri.ts"
-  ]
+  "noLegacyModules": []
 }

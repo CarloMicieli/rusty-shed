@@ -11,13 +11,11 @@ const BINDINGS = 'src/lib/bindings.ts';
 const TAURI_ADAPTER = 'src/lib/shared/services/TauriAdapter.ts';
 const ROOT_LAYOUT = 'src/routes/+layout.svelte';
 
-/** They call a command by its name, so nothing checks the name, the arguments and the result */
-const UNTYPED_CALLS = ['invoke', 'safeInvoke', 'invokeOrThrow', 'safeInvokeWithRetry'];
-const LEGACY_MODULES = ['src/lib/services/tauri.ts', 'src/lib/services/errors.ts'];
+/** It calls a command by its name, so nothing checks the name, the arguments and the result */
+const UNTYPED_CALL = 'invoke';
 
 /**
- * In a `services/` folder, but what components take from them only turns a value into a text. The
- * calls of the adapter are in `UNTYPED_CALLS`.
+ * In a `services/` folder, but what components take from them only turns a value into a text.
  */
 const TEXT_HELPERS = [
   TAURI_ADAPTER,
@@ -126,17 +124,13 @@ export const RULES = {
         )
   },
   noLegacyModules: {
-    description:
-      'No Svelte stores, commands called by name or old re-exports (sections 3, 6 and 7.1)',
+    description: 'No Svelte stores or commands called by name (sections 3, 6 and 7.1)',
     check: (graph) =>
-      imports(graph).flatMap(([file, { specifier, target, names, isReexport }]) => {
-        if (file === TAURI_ADAPTER || file === BINDINGS) return [];
+      imports(graph).flatMap(([file, { specifier, names, isReexport }]) => {
+        if (file === BINDINGS) return [];
         if (specifier === 'svelte/store') return [`${file} -> svelte/store`];
-        if (target && LEGACY_MODULES.includes(target)) return [`${file} -> ${target}`];
         if (isReexport) return [];
-        return names
-          .filter((name) => UNTYPED_CALLS.includes(name))
-          .map((name) => `${file} -> ${name}`);
+        return names.includes(UNTYPED_CALL) ? [`${file} -> ${UNTYPED_CALL}`] : [];
       })
   }
 } satisfies Record<string, Rule>;

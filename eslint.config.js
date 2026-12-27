@@ -14,8 +14,7 @@ const allowDefaultProject = [
   'vitest.config.ts',
   'wdio.conf.js',
   'scripts/*.mjs',
-  'tools/*.js',
-  'src/lib/types/*.d.ts'
+  'tools/*.js'
 ];
 
 export default defineConfig(

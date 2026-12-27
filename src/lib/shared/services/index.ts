@@ -7,13 +7,7 @@
 // Infrastructure Services
 export { safeCmd } from './safe-cmd';
 export { logged } from './logged';
-export {
-  safeInvoke,
-  invokeOrThrow,
-  safeInvokeWithRetry,
-  normalizeError,
-  isConflict
-} from './TauriAdapter';
+export { normalizeError, isConflict } from './TauriAdapter';
 export {
   LocaleService,
   setLocaleService,
