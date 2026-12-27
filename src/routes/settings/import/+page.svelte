@@ -1,10 +1,9 @@
 <script lang="ts">
   import { PageHeader } from '#lib/components/index.ts';
-  import ImportWizard from '#lib/features/backup/import/components/ImportWizard.svelte';
-  import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import { ImportState, ImportWizard } from '#lib/features/backup/index.ts';
   import * as m from '#lib/paraglide/messages.js';
 
-  const controller = createImportController();
+  const importer = new ImportState();
 </script>
 
 <svelte:head>
@@ -24,6 +23,6 @@
   </div>
 
   <div class="pt-4 md:pt-6">
-    <ImportWizard {controller} />
+    <ImportWizard {importer} />
   </div>
 </div>

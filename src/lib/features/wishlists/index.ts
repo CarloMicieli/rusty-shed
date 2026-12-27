@@ -7,3 +7,6 @@
 // Components
 export { default as WishlistsDashboard } from './WishlistsDashboard.svelte';
 export { default as AddWishlistItemDrawer } from './AddWishlistItemDrawer.svelte';
+
+// State
+export { getWishlistContext } from './WishlistState.svelte';

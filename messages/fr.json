@@ -1571,6 +1571,7 @@
   "import_duplicate_records_hint": "Ils seront ignorés.",
   "import_duplicates_show": "Afficher les doublons",
   "import_reading": "Lecture de l'archive…",
+  "import_file_filter": "Archive",
   "import_record_railway_companies": "Compagnies ferroviaires",
   "import_record_railway_models": "Modèles",
   "import_record_collection_items": "Éléments de la collection",

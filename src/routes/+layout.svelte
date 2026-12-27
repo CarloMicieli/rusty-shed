@@ -19,6 +19,7 @@
     setWishlistContext
   } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { DashboardState, setDashboardContext } from '#lib/features/dashboard/index.ts';
+  import { ExportState, setExportContext } from '#lib/features/backup/index.ts';
   import { CloudBackupState, setCloudBackupContext } from '#lib/features/cloud-backup/index.ts';
   import { createDepotState, setDepotContext } from '#lib/features/depot/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
@@ -64,6 +65,7 @@
   const depotState = createDepotState();
   const publicationsState = new PublicationsState();
   const cloudBackupState = new CloudBackupState();
+  const exportState = new ExportState();
 
   setGlobalDrawers(drawers);
   setCollectionContext(collectionState);
@@ -74,6 +76,7 @@
   setDepotContext(depotState);
   setPublicationsContext(publicationsState);
   setCloudBackupContext(cloudBackupState);
+  setExportContext(exportState);
 
   const startup = new AppStartup(() =>
     Promise.all([

@@ -125,13 +125,6 @@ vi.mock('#lib/features/depot/DepotState.svelte.ts', () => ({
   getDepotContext: vi.fn(() => ({}))
 }));
 
-vi.mock('#lib/features/backup/export/export.controller.svelte.ts', () => ({
-  exportController: {},
-  createExportController: vi.fn(() => ({})),
-  setExportContext: vi.fn(),
-  getExportContext: vi.fn(() => ({}))
-}));
-
 // ── Heavy UI children ──
 
 vi.mock('#lib/services/error-id.ts', () => ({
