@@ -12,12 +12,9 @@ vi.mock('#lib/bindings.ts', () => ({
     getRailwayModelById: vi.fn(),
     getRailwayCompanies: vi.fn().mockResolvedValue([]),
     getLiveries: vi.fn(),
-    updateRollingStockPrototype: vi.fn().mockResolvedValue(null),
     getCouplerTypes: vi.fn().mockResolvedValue([]),
     getPrototypes: vi.fn(),
-    updateRollingStockSpecifications: vi.fn(),
-    updateRollingStockDcc: vi.fn().mockResolvedValue(null),
-    setRollingStockCoupler: vi.fn().mockResolvedValue(null)
+    updateRollingStock: vi.fn()
   }
 }));
 
@@ -231,8 +228,7 @@ const mockRailwayModelView = {
 // ── Setup ─────────────────────────────────────────────────────────────────────
 beforeEach(() => {
   vi.mocked(commands.getRailwayModelById).mockResolvedValue(mockRailwayModelView as never);
-  vi.mocked(commands.updateRollingStockSpecifications).mockResolvedValue(null);
-  vi.mocked(commands.updateRollingStockPrototype).mockClear();
+  vi.mocked(commands.updateRollingStock).mockReset().mockResolvedValue(null);
   vi.mocked(commands.getPrototypes).mockResolvedValue([e646, e656] as never);
   vi.mocked(commands.getLiveries).mockResolvedValue([livery] as never);
 });
@@ -436,21 +432,19 @@ describe('RollingStockSpecsDrawer', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(commands.updateRollingStockDcc).toHaveBeenCalledWith(
-          expect.objectContaining({ lengthMillimeters: 172.25 })
+        expect(commands.updateRollingStock).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            length: { millimeters: 172.25 },
+            specifications: expect.objectContaining({ minimumRadius: 360.75 })
+          })
         )
-      );
-      expect(commands.updateRollingStockSpecifications).toHaveBeenCalledWith(
-        expect.objectContaining({ minimumRadius: 360.75 })
       );
     });
   });
 
   describe('FR-028: Save failure keeps drawer open with values preserved', () => {
-    it('shows inline error, keeps drawer open, and preserves values when updateRollingStockSpecifications rejects', async () => {
-      vi.mocked(commands.updateRollingStockSpecifications).mockRejectedValue(
-        new Error('database is locked')
-      );
+    it('shows inline error, keeps drawer open, and preserves values when updateRollingStock rejects', async () => {
+      vi.mocked(commands.updateRollingStock).mockRejectedValue(new Error('database is locked'));
 
       const onClose = vi.fn();
       const { container } = render(RollingStockSpecsDrawer, {
@@ -478,7 +472,7 @@ describe('RollingStockSpecsDrawer', () => {
 
       // Wait for save to complete (error case)
       await waitFor(() => {
-        expect(commands.updateRollingStockSpecifications).toHaveBeenCalled();
+        expect(commands.updateRollingStock).toHaveBeenCalled();
       });
 
       // Inline error should be shown
@@ -513,15 +507,19 @@ describe('RollingStockSpecsDrawer', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(commands.updateRollingStockPrototype).toHaveBeenCalledExactlyOnceWith({
-          railwayModelId: RAILWAY_MODEL_ID,
-          rollingStockId: ROLLING_STOCK_ID,
-          prototypeId: e646.id,
-          liveryId: livery.id,
-          rollingStockType: null,
-          serviceLevel: null,
-          friendlyName: null
-        })
+        expect(commands.updateRollingStock).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            railwayModelId: RAILWAY_MODEL_ID,
+            rollingStockId: ROLLING_STOCK_ID,
+            prototype: {
+              prototypeId: e646.id,
+              liveryId: livery.id,
+              rollingStockType: null,
+              serviceLevel: null,
+              friendlyName: null
+            }
+          })
+        )
       );
     });
 
@@ -533,8 +531,10 @@ describe('RollingStockSpecsDrawer', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(commands.updateRollingStockPrototype).toHaveBeenCalledWith(
-          expect.objectContaining({ prototypeId: e656.id, friendlyName: 'Pirata' })
+        expect(commands.updateRollingStock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            prototype: expect.objectContaining({ prototypeId: e656.id, friendlyName: 'Pirata' })
+          })
         )
       );
     });
@@ -548,13 +548,15 @@ describe('RollingStockSpecsDrawer', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(commands.updateRollingStockPrototype).not.toHaveBeenCalled();
+      expect(commands.updateRollingStock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ prototype: undefined, length: undefined, coupler: undefined })
+      );
     });
   });
 
   describe('Minimum radius', () => {
     async function openAndSave(stored: string | null, typed: string | null) {
-      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.updateRollingStock).mockClear();
       vi.mocked(commands.getRailwayModelById).mockResolvedValue({
         ...mockRailwayModelView,
         rollingStock: [
@@ -588,9 +590,9 @@ describe('RollingStockSpecsDrawer', () => {
       }
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => {
-        expect(commands.updateRollingStockSpecifications).toHaveBeenCalledTimes(1);
+        expect(commands.updateRollingStock).toHaveBeenCalledTimes(1);
       });
-      return vi.mocked(commands.updateRollingStockSpecifications).mock.calls[0][0].minimumRadius;
+      return vi.mocked(commands.updateRollingStock).mock.calls[0][0].specifications.minimumRadius;
     }
 
     it('saves the value typed in', async () => {
@@ -615,8 +617,7 @@ describe('RollingStockSpecsDrawer', () => {
     };
 
     async function openWith(socket: string | null, props: Record<string, unknown> = {}) {
-      vi.mocked(commands.setRollingStockCoupler).mockClear();
-      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.updateRollingStock).mockClear();
       vi.mocked(commands.getCouplerTypes).mockResolvedValue([coupler] as never);
       vi.mocked(commands.getRailwayModelById).mockResolvedValue({
         ...mockRailwayModelView,
@@ -650,8 +651,10 @@ describe('RollingStockSpecsDrawer', () => {
       expect(await screen.findByText('Roco Universal')).toBeInTheDocument();
 
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() => expect(commands.updateRollingStockSpecifications).toHaveBeenCalledOnce());
-      expect(commands.setRollingStockCoupler).not.toHaveBeenCalled();
+      await waitFor(() => expect(commands.updateRollingStock).toHaveBeenCalledOnce());
+      expect(commands.updateRollingStock).toHaveBeenCalledWith(
+        expect.objectContaining({ coupler: undefined })
+      );
     });
 
     it('is left out of a wishlist', async () => {
@@ -701,7 +704,7 @@ describe('RollingStockSpecsDrawer', () => {
     const model = { ...mockRailwayModelView, rollingStock: [mockLocomotive, other] } as never;
 
     beforeEach(() => {
-      vi.mocked(commands.updateRollingStockSpecifications).mockClear();
+      vi.mocked(commands.updateRollingStock).mockClear();
       vi.mocked(commands.getRailwayModelById).mockResolvedValue(model);
     });
 
@@ -719,14 +722,17 @@ describe('RollingStockSpecsDrawer', () => {
       const save = screen.getByRole('button', { name: 'Save' });
       expect(save).toBeDisabled();
       await fireEvent.click(save);
-      expect(commands.updateRollingStockSpecifications).not.toHaveBeenCalled();
+      expect(commands.updateRollingStock).not.toHaveBeenCalled();
 
       await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       await screen.findByDisplayValue('656 002');
       await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() =>
-        expect(commands.updateRollingStockSpecifications).toHaveBeenCalledWith(
-          expect.objectContaining({ rollingStockId: OTHER_ID, roadNumber: '656 002' })
+        expect(commands.updateRollingStock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            rollingStockId: OTHER_ID,
+            specifications: expect.objectContaining({ roadNumber: '656 002' })
+          })
         )
       );
     });

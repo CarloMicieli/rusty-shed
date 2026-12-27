@@ -56,21 +56,20 @@ export class TrackInventoryState extends InventoryState<
   }
 
   /** Saves the quantities that changed */
-  async setQuantities(
+  setQuantities(
     inventoryId: string,
     item: TrackInventoryItemView,
     quantity: number,
     required: number
-  ): Promise<SafeResult<void>> {
-    const result = await service.setTrackQuantities({
-      inventoryId,
-      trackId: item.track_id,
-      quantity: quantity === item.quantity ? undefined : quantity,
-      required: required === item.required ? undefined : required
-    });
-    // Also after a failure, as one of the two may be saved
-    await this.load();
-    return result;
+  ): Promise<SafeResult<null>> {
+    return this.thenLoad(
+      service.setTrackQuantities({
+        inventoryId,
+        trackId: item.track_id,
+        quantity: quantity === item.quantity ? undefined : quantity,
+        required: required === item.required ? undefined : required
+      })
+    );
   }
 
   removeTrack(inventoryId: string, trackId: string): Promise<SafeResult<null>> {

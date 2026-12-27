@@ -99,40 +99,17 @@ export class DccManagementState {
     return logged('[Dcc] Failed to load the sellers', service.getSellers());
   }
 
-  /** Saves what changed */
-  async save(
+  /** Saves the decoder and the address, or none when one is refused */
+  save(
     vehicle: DigitalVehicle,
     { decoderId, address }: DecoderSettings
-  ): Promise<SafeResult<void>> {
-    if (vehicle.address === null) {
-      return this.#thenLoad(
-        'install the decoder',
-        service.installDecoder(vehicle.id, decoderId, address)
-      );
-    }
-    const result = await logged(
-      '[Dcc] Failed to change the decoder',
-      this.#update(vehicle, decoderId, address)
-    );
-    // Even when it failed: the decoder can still be refused after the address was saved
-    await this.load();
-    return result;
-  }
-
-  async #update(
-    vehicle: DigitalVehicle,
-    decoderId: string,
-    address: number
-  ): Promise<SafeResult<void>> {
-    if (address !== vehicle.address) {
-      const changed = await service.changeDccAddress(vehicle.id, address);
-      if (!changed.ok) return changed;
-    }
-    if (decoderId !== vehicle.decoderId) {
-      const changed = await service.changeDecoder(vehicle.id, decoderId);
-      if (!changed.ok) return changed;
-    }
-    return { ok: true, data: undefined };
+  ): Promise<SafeResult<unknown>> {
+    return vehicle.address === null
+      ? this.#thenLoad(
+          'install the decoder',
+          service.installDecoder(vehicle.id, decoderId, address)
+        )
+      : this.#thenLoad('change the decoder', service.updateDecoder(vehicle.id, decoderId, address));
   }
 
   removeDecoder(vehicle: DigitalVehicle): Promise<SafeResult<null>> {

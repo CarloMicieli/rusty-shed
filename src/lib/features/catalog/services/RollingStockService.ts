@@ -9,6 +9,7 @@ import {
   type RailwayModelId,
   type RollingStockId,
   type RollingStockView,
+  type UpdateRollingStockArgs_Deserialize,
   type UpdateRollingStockDccArgs_Deserialize,
   type UpdateRollingStockIdentificationArgs_Deserialize,
   type UpdateRollingStockPrototypeArgs_Deserialize,
@@ -30,6 +31,13 @@ export function addRollingStock(
   args: AddRollingStockToModelArgs_Deserialize
 ): Promise<SafeResult<AddRollingStockResult_Serialize>> {
   return safeCmd(() => commands.addRollingStockToModel(args));
+}
+
+/** Saves everything that changed of a vehicle, or nothing */
+export function updateRollingStock(
+  args: UpdateRollingStockArgs_Deserialize
+): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.updateRollingStock(args));
 }
 
 export function updateIdentification(

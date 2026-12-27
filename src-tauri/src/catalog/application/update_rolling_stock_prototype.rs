@@ -15,6 +15,12 @@ pub struct UpdateRollingStockPrototypeInput {
     pub railway_model_id: RailwayModelId,
     /// The rolling stock unit to update.
     pub rolling_stock_id: RollingStockId,
+    pub change: PrototypeChange,
+}
+
+/// The vehicle that a rolling stock reproduces, and what differs from it.
+#[derive(Debug, Clone)]
+pub struct PrototypeChange {
     pub prototype_id: PrototypeId,
     /// A livery of the company of the prototype; `None` clears it.
     pub livery_id: Option<LiveryId>,
@@ -47,8 +53,9 @@ impl UpdateRollingStockPrototype {
     where
         U: RailwayModelUowExt + PrototypeUowExt + LiveryUowExt + Send,
     {
-        let prototype = load_prototype(unit_of_work, &input.prototype_id).await?;
-        let livery = match &input.livery_id {
+        let change = input.change;
+        let prototype = load_prototype(unit_of_work, &change.prototype_id).await?;
+        let livery = match &change.livery_id {
             Some(id) => Some(
                 unit_of_work
                     .livery_repository()
@@ -61,10 +68,10 @@ impl UpdateRollingStockPrototype {
         let overrides = RollingStockOverrides {
             rolling_stock_type: parse_type(
                 prototype.category,
-                input.rolling_stock_type.as_deref(),
+                change.rolling_stock_type.as_deref(),
             )?,
-            service_level: input.service_level,
-            friendly_name: own_nickname(&prototype, input.friendly_name),
+            service_level: change.service_level,
+            friendly_name: own_nickname(&prototype, change.friendly_name),
         };
 
         let mut repository = unit_of_work.railway_model_repository();

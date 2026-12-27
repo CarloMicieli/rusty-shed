@@ -9,11 +9,12 @@ use crate::core::domain::LocalizedText;
 use crate::{
     catalog::application::{
         AddRollingStockToModelInput, CreateRailwayModelInput, DeleteRollingStockInput,
-        RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel, SearchRailwayModelsInput,
-        SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
-        UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
-        UpdateRailwayModelTextsInput, UpdateRailwayModelTotalLengthInput,
-        UpdateRollingStockDccInput, UpdateRollingStockIdentificationInput,
+        PrototypeChange, RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel,
+        SearchRailwayModelsInput, SetRollingStockCouplerInput,
+        UpdateRailwayModelClassificationInput, UpdateRailwayModelDeliveryDateInput,
+        UpdateRailwayModelTextInput, UpdateRailwayModelTextsInput,
+        UpdateRailwayModelTotalLengthInput, UpdateRollingStockDccInput,
+        UpdateRollingStockIdentificationInput, UpdateRollingStockInput,
         UpdateRollingStockPrototypeInput, UpdateRollingStockSpecificationsInput,
     },
     catalog::domain::railway_model::{
@@ -371,6 +372,16 @@ pub struct UpdateRollingStockPrototypeArgs {
     pub railway_model_id: RailwayModelId,
     /// The rolling stock unit to update.
     pub rolling_stock_id: RollingStockId,
+    #[serde(flatten)]
+    #[garde(dive)]
+    pub prototype: RollingStockPrototypeArgs,
+}
+
+/// The vehicle that a rolling stock reproduces, and what differs from it.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct RollingStockPrototypeArgs {
     pub prototype_id: PrototypeId,
     /// A livery of the company of the prototype.
     pub livery_id: Option<LiveryId>,
@@ -388,6 +399,14 @@ impl From<UpdateRollingStockPrototypeArgs> for UpdateRollingStockPrototypeInput 
         Self {
             railway_model_id: args.railway_model_id,
             rolling_stock_id: args.rolling_stock_id,
+            change: args.prototype.into(),
+        }
+    }
+}
+
+impl From<RollingStockPrototypeArgs> for PrototypeChange {
+    fn from(args: RollingStockPrototypeArgs) -> Self {
+        Self {
             prototype_id: args.prototype_id,
             livery_id: args.livery_id,
             rolling_stock_type: args.rolling_stock_type,
@@ -421,8 +440,7 @@ impl From<DeleteRollingStockArgs> for DeleteRollingStockInput {
 // UpdateRollingStockSpecifications args
 // ---------------------------------------------------------------------------
 
-/// Full technical specification payload for a RollingStock unit.
-/// Saves all four drawer sections (Identification, Technical, Control, Coupling) atomically.
+/// Arguments for replacing the technical specifications of a rolling stock unit.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
@@ -431,7 +449,16 @@ pub struct UpdateRollingStockSpecificationsArgs {
     pub railway_model_id: RailwayModelId,
     /// The rolling stock unit to update.
     pub rolling_stock_id: RollingStockId,
+    #[serde(flatten)]
+    #[garde(dive)]
+    pub specifications: RollingStockSpecificationsArgs,
+}
 
+/// All the technical specifications of a rolling stock unit. What is `None` is cleared.
+#[derive(Debug, Clone, Default, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct RollingStockSpecificationsArgs {
     // ── Identification ─────────────────────────────────────────────────────
     pub road_number: Option<String>,
     pub depot: Option<String>,
@@ -464,6 +491,18 @@ impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecifi
     type Error = DomainError;
 
     fn try_from(args: UpdateRollingStockSpecificationsArgs) -> Result<Self, Self::Error> {
+        Ok(Self {
+            railway_model_id: args.railway_model_id,
+            rolling_stock_id: args.rolling_stock_id,
+            spec: args.specifications.try_into()?,
+        })
+    }
+}
+
+impl TryFrom<RollingStockSpecificationsArgs> for RollingStockSpecPatch {
+    type Error = DomainError;
+
+    fn try_from(args: RollingStockSpecificationsArgs) -> Result<Self, Self::Error> {
         fn bool_to_flag(b: Option<bool>) -> Option<FeatureFlag> {
             b.map(|v| if v { FeatureFlag::Yes } else { FeatureFlag::No })
         }
@@ -492,28 +531,69 @@ impl TryFrom<UpdateRollingStockSpecificationsArgs> for UpdateRollingStockSpecifi
         }
 
         Ok(Self {
+            road_number: args.road_number,
+            depot: args.depot,
+            flywheel_fitted: bool_to_flag(args.flywheel_fitted),
+            body_shell: parse_opt::<BodyShellType>(args.body_shell, "body_shell")?,
+            chassis: parse_opt::<ChassisType>(args.chassis, "chassis")?,
+            interior_lights: parse_opt::<FeatureFlag>(args.interior_lights, "interior_lights")?,
+            lights: parse_opt::<FeatureFlag>(args.lights, "lights")?,
+            sprung_buffers: bool_to_flag(args.sprung_buffers),
+            dcc_interface: args.dcc_interface,
+            control: args.control,
+            coupling_socket: parse_opt::<CouplingSocket>(args.coupling_socket, "coupling_socket")?,
+            close_couplers: bool_to_flag(args.close_couplers),
+            digital_shunting: bool_to_flag(args.digital_shunting),
+            is_dummy: args.is_dummy,
+            minimum_radius: args.minimum_radius.map(parse_radius).transpose()?,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UpdateRollingStock args
+// ---------------------------------------------------------------------------
+
+/// Arguments for saving everything that changed of a rolling stock unit, or nothing.
+/// The optional parts are left out when they don't change.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateRollingStockArgs {
+    /// The parent railway model.
+    pub railway_model_id: RailwayModelId,
+    /// The rolling stock unit to update.
+    pub rolling_stock_id: RollingStockId,
+    #[garde(dive)]
+    pub prototype: Option<RollingStockPrototypeArgs>,
+    #[garde(dive)]
+    pub specifications: RollingStockSpecificationsArgs,
+    pub length: Option<RollingStockLengthArgs>,
+    /// The coupler of the owned vehicle.
+    pub coupler: Option<SetRollingStockCouplerArgs>,
+}
+
+/// The length over buffers of a rolling stock unit.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RollingStockLengthArgs {
+    /// `None` clears the length.
+    pub millimeters: Option<f64>,
+}
+
+impl TryFrom<UpdateRollingStockArgs> for UpdateRollingStockInput {
+    type Error = DomainError;
+
+    fn try_from(args: UpdateRollingStockArgs) -> Result<Self, Self::Error> {
+        Ok(Self {
             railway_model_id: args.railway_model_id,
             rolling_stock_id: args.rolling_stock_id,
-            spec: RollingStockSpecPatch {
-                road_number: args.road_number,
-                depot: args.depot,
-                flywheel_fitted: bool_to_flag(args.flywheel_fitted),
-                body_shell: parse_opt::<BodyShellType>(args.body_shell, "body_shell")?,
-                chassis: parse_opt::<ChassisType>(args.chassis, "chassis")?,
-                interior_lights: parse_opt::<FeatureFlag>(args.interior_lights, "interior_lights")?,
-                lights: parse_opt::<FeatureFlag>(args.lights, "lights")?,
-                sprung_buffers: bool_to_flag(args.sprung_buffers),
-                dcc_interface: args.dcc_interface,
-                control: args.control,
-                coupling_socket: parse_opt::<CouplingSocket>(
-                    args.coupling_socket,
-                    "coupling_socket",
-                )?,
-                close_couplers: bool_to_flag(args.close_couplers),
-                digital_shunting: bool_to_flag(args.digital_shunting),
-                is_dummy: args.is_dummy,
-                minimum_radius: args.minimum_radius.map(parse_radius).transpose()?,
-            },
+            prototype: args.prototype.map(Into::into),
+            spec: args.specifications.try_into()?,
+            length_over_buffers: args
+                .length
+                .map(|length| length_over_buffers(length.millimeters, None)),
+            coupler: args.coupler.map(Into::into),
         })
     }
 }
@@ -610,27 +690,30 @@ pub struct UpdateRollingStockDccArgs {
     pub length_inches: Option<f64>,
 }
 
+/// Millimeters win over inches. A length that isn't positive is no length.
+fn length_over_buffers(millimeters: Option<f64>, inches: Option<f64>) -> Option<LengthOverBuffers> {
+    match (
+        millimeters.and_then(Decimal::from_f64),
+        inches.and_then(Decimal::from_f64),
+    ) {
+        (Some(mm), _) if mm > Decimal::ZERO => {
+            Some(LengthOverBuffers::from_millimeters(Length::Millimeters(mm)))
+        }
+        (_, Some(inches)) if inches > Decimal::ZERO => {
+            Some(LengthOverBuffers::from_inches(Length::Inches(inches)))
+        }
+        _ => None,
+    }
+}
+
 impl From<UpdateRollingStockDccArgs> for UpdateRollingStockDccInput {
     fn from(args: UpdateRollingStockDccArgs) -> Self {
-        let length_over_buffers = match (
-            args.length_millimeters.and_then(Decimal::from_f64),
-            args.length_inches.and_then(Decimal::from_f64),
-        ) {
-            (Some(mm), _) if mm > Decimal::ZERO => {
-                Some(LengthOverBuffers::from_millimeters(Length::Millimeters(mm)))
-            }
-            (_, Some(inches)) if inches > Decimal::ZERO => {
-                Some(LengthOverBuffers::from_inches(Length::Inches(inches)))
-            }
-            _ => None,
-        };
-
         Self {
             railway_model_id: args.railway_model_id,
             rolling_stock_id: args.rolling_stock_id,
             control: args.control,
             dcc_interface: args.dcc_interface,
-            length_over_buffers,
+            length_over_buffers: length_over_buffers(args.length_millimeters, args.length_inches),
         }
     }
 }
@@ -891,21 +974,23 @@ mod garde_tests {
                 "trn:rolling-stock:3302b9a7-252c-4b41-8de2-eb71efb1888e",
             )
             .expect("valid rolling stock id"),
-            road_number: Some("001".to_string()),
-            depot: None,
-            flywheel_fitted: Some(true),
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: Some(false),
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: Some(true),
-            digital_shunting: Some(false),
-            is_dummy: Some(false),
-            minimum_radius: Some(360.0),
+            specifications: RollingStockSpecificationsArgs {
+                road_number: Some("001".to_string()),
+                depot: None,
+                flywheel_fitted: Some(true),
+                body_shell: None,
+                chassis: None,
+                interior_lights: None,
+                lights: None,
+                sprung_buffers: Some(false),
+                dcc_interface: None,
+                control: None,
+                coupling_socket: None,
+                close_couplers: Some(true),
+                digital_shunting: Some(false),
+                is_dummy: Some(false),
+                minimum_radius: Some(360.0),
+            },
         };
 
         let input =
@@ -932,21 +1017,23 @@ mod garde_tests {
                 "trn:rolling-stock:3302b9a7-252c-4b41-8de2-eb71efb1888e",
             )
             .expect("valid rolling stock id"),
-            road_number: None,
-            depot: None,
-            flywheel_fitted: None,
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: Some("INVALID_SOCKET".to_string()),
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: None,
+            specifications: RollingStockSpecificationsArgs {
+                road_number: None,
+                depot: None,
+                flywheel_fitted: None,
+                body_shell: None,
+                chassis: None,
+                interior_lights: None,
+                lights: None,
+                sprung_buffers: None,
+                dcc_interface: None,
+                control: None,
+                coupling_socket: Some("INVALID_SOCKET".to_string()),
+                close_couplers: None,
+                digital_shunting: None,
+                is_dummy: None,
+                minimum_radius: None,
+            },
         };
 
         let err = match UpdateRollingStockSpecificationsInput::try_from(args) {
@@ -966,21 +1053,23 @@ mod garde_tests {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:rm-1")
                 .expect("valid railway model id"),
             rolling_stock_id: RollingStockId::default(),
-            road_number: None,
-            depot: None,
-            flywheel_fitted: None,
-            body_shell: None,
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: Some(-1.0),
+            specifications: RollingStockSpecificationsArgs {
+                road_number: None,
+                depot: None,
+                flywheel_fitted: None,
+                body_shell: None,
+                chassis: None,
+                interior_lights: None,
+                lights: None,
+                sprung_buffers: None,
+                dcc_interface: None,
+                control: None,
+                coupling_socket: None,
+                close_couplers: None,
+                digital_shunting: None,
+                is_dummy: None,
+                minimum_radius: Some(-1.0),
+            },
         };
 
         assert!(args.validate().is_err());

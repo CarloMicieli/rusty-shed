@@ -1,24 +1,22 @@
 use crate::core::domain::{IdProvider, Language};
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
-use crate::dcc_management::application::change_dcc_address::ChangeDccAddressInput;
-use crate::dcc_management::application::change_decoder::ChangeDecoderInput;
 use crate::dcc_management::application::new_digital_rolling_stock::NewDigitalRollingStockInput;
 use crate::dcc_management::application::remove_decoder::RemoveDecoderInput;
+use crate::dcc_management::application::update_digital_rolling_stock::UpdateDigitalRollingStockInput;
 use crate::dcc_management::application::{
-    AddDecoderPurchaseUseCase, ChangeDccAddressUseCase, ChangeDecoderUseCase,
-    CheckDuplicateAddressResult, CheckDuplicateAddressUseCase, DecoderPurchaseView,
-    DecoderStockView, DeleteDecoderPurchaseUseCase, DigitalRollingStockView, DigitalSummary,
-    GetDecoderInventoryQuery, GetDecoderPurchasesQuery, GetDecodersUseCase,
+    AddDecoderPurchaseUseCase, CheckDuplicateAddressResult, CheckDuplicateAddressUseCase,
+    DecoderPurchaseView, DecoderStockView, DeleteDecoderPurchaseUseCase, DigitalRollingStockView,
+    DigitalSummary, GetDecoderInventoryQuery, GetDecoderPurchasesQuery, GetDecodersUseCase,
     GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase, GetInstallableRollingStocksUseCase,
     InstallableRollingStockView, NewDigitalRollingStockUseCase, RemoveDecoderUseCase,
-    UpdateDecoderPurchaseUseCase,
+    UpdateDecoderPurchaseUseCase, UpdateDigitalRollingStockUseCase,
 };
 use crate::dcc_management::domain::{DccAddress, DecoderPurchaseId, DigitalRollingStockId};
 use crate::dcc_management::interface::command_args::{
-    ChangeDccAddressArgs, ChangeDecoderArgs, CheckDccAddressDuplicateArgs, Decoder as DecoderDto,
-    DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
-    ResponseNewDigitalRollingStock,
+    CheckDccAddressDuplicateArgs, Decoder as DecoderDto, DecoderPurchaseArgs,
+    NewDigitalRollingStockArgs, RemoveDecoderArgs, ResponseNewDigitalRollingStock,
+    UpdateDigitalRollingStockArgs,
 };
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
@@ -49,24 +47,13 @@ pub async fn new_digital_rolling_stock_inner(
     Ok(ResponseNewDigitalRollingStock { id })
 }
 
-pub async fn change_dcc_address_inner(
+pub async fn update_digital_rolling_stock_inner(
     state: &AppState,
-    args: ChangeDccAddressArgs,
+    args: UpdateDigitalRollingStockArgs,
 ) -> Result<(), CommandError> {
-    let domain_cmd = ChangeDccAddressInput::try_from(args).map_err(CommandError::from)?;
+    let input = UpdateDigitalRollingStockInput::try_from(args).map_err(CommandError::from)?;
     let mut unit_of_work = state.unit_of_work().await?;
-    ChangeDccAddressUseCase::execute(&mut unit_of_work, domain_cmd).await?;
-    unit_of_work.commit().await?;
-    Ok(())
-}
-
-pub async fn change_decoder_inner(
-    state: &AppState,
-    args: ChangeDecoderArgs,
-) -> Result<(), CommandError> {
-    let domain_cmd = ChangeDecoderInput::try_from(args).map_err(CommandError::from)?;
-    let mut unit_of_work = state.unit_of_work().await?;
-    ChangeDecoderUseCase::execute(&mut unit_of_work, domain_cmd).await?;
+    UpdateDigitalRollingStockUseCase::execute(&mut unit_of_work, input).await?;
     unit_of_work.commit().await?;
     Ok(())
 }
@@ -141,26 +128,15 @@ pub async fn new_digital_rolling_stock(
     new_digital_rolling_stock_inner(&state, args).await
 }
 
-/// A command handler to change the DCC address of a digital rolling stock.
+/// A command handler to change the decoder and the DCC address of a digital rolling stock.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn change_dcc_address(
+pub async fn update_digital_rolling_stock(
     state: tauri::State<'_, AppState>,
-    args: ChangeDccAddressArgs,
+    args: UpdateDigitalRollingStockArgs,
 ) -> Result<(), CommandError> {
-    info!("Change DCC address: {:?}", args);
-    change_dcc_address_inner(&state, args).await
-}
-
-/// A command handler to change the decoder of a digital rolling stock.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn change_decoder(
-    state: tauri::State<'_, AppState>,
-    args: ChangeDecoderArgs,
-) -> Result<(), CommandError> {
-    info!("Change decoder: {:?}", args);
-    change_decoder_inner(&state, args).await
+    info!("Update digital rolling stock: {:?}", args);
+    update_digital_rolling_stock_inner(&state, args).await
 }
 
 /// A command handler to remove the decoder of a digital rolling stock.
@@ -374,10 +350,8 @@ pub async fn get_decoder_purchases(
 mod tests {
     use super::*;
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
-    use crate::collecting::domain::OwnedRollingStockId;
     use crate::dcc_management::application::testing::stock_of;
     use crate::dcc_management::domain::MockDigitalRollingStockRepository;
-    use crate::dcc_management::domain::{DecoderId, DigitalRollingStock};
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
     use std::sync::Arc;
@@ -461,89 +435,6 @@ mod tests {
             result.id.to_string(),
             format!("trn:owned-rolling-stock:{owned_uuid}")
         );
-    }
-
-    #[tokio::test]
-    async fn it_should_change_the_dcc_address_of_an_existing_rolling_stock() {
-        let id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
-        let existing = DigitalRollingStock::reconstitute(
-            id.clone(),
-            OwnedRollingStockId::from(Uuid::new_v4()),
-            DccAddress::new(10).expect("valid dcc address"),
-            DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id"),
-        );
-
-        let expected_id = id.clone();
-        let expected_new_addr = DccAddress::new(500).expect("valid dcc address");
-
-        let mut repo = MockDigitalRollingStockRepository::new();
-        repo.expect_check_address_exists()
-            .times(1)
-            .returning(|_, _| {
-                Ok(CheckDuplicateAddressResult {
-                    is_duplicate: false,
-                    existing_rolling_stock_id: None,
-                })
-            });
-        repo.expect_find_by_id()
-            .times(1)
-            .withf(move |input_id| *input_id == expected_id)
-            .returning(move |_| Ok(Some(existing.clone())));
-        repo.expect_save()
-            .times(1)
-            .withf(move |drs: &DigitalRollingStock| drs.dcc_address == expected_new_addr)
-            .returning(|_| Ok(()));
-
-        let uow = MockAppUow::new().with_dcc_management(repo);
-        let state = state_with_uow(uow).await;
-
-        let args = ChangeDccAddressArgs {
-            id: id.to_string(),
-            new_dcc_address: 500,
-        };
-
-        change_dcc_address_inner(&state, args)
-            .await
-            .expect("change dcc address should succeed");
-    }
-
-    #[tokio::test]
-    async fn it_should_change_the_decoder_of_an_existing_rolling_stock() {
-        let id = DigitalRollingStockId::from_uuid(Uuid::new_v4());
-        let existing = DigitalRollingStock::reconstitute(
-            id.clone(),
-            OwnedRollingStockId::from(Uuid::new_v4()),
-            DccAddress::new(10).expect("valid dcc address"),
-            DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id"),
-        );
-
-        let expected_id = id.clone();
-        let expected_decoder =
-            DecoderId::try_from("trn:decoder:acme:d-200").expect("valid decoder id");
-
-        let mut repo = MockDigitalRollingStockRepository::new();
-        repo.expect_find_by_id()
-            .times(1)
-            .withf(move |input_id| *input_id == expected_id)
-            .returning(move |_| Ok(Some(existing.clone())));
-        repo.expect_save()
-            .times(1)
-            .withf(move |drs: &DigitalRollingStock| drs.decoder_id == expected_decoder)
-            .returning(|_| Ok(()));
-
-        let uow = MockAppUow::new()
-            .with_dcc_management(repo)
-            .with_decoder_stock(stock_of(1));
-        let state = state_with_uow(uow).await;
-
-        let args = ChangeDecoderArgs {
-            id: id.to_string(),
-            decoder_id: "trn:decoder:acme:d-200".to_string(),
-        };
-
-        change_decoder_inner(&state, args)
-            .await
-            .expect("change decoder should succeed");
     }
 
     #[sqlx::test]

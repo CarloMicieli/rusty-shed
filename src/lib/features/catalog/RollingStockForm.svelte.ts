@@ -2,30 +2,20 @@ import type {
   AddRollingStockToModelArgs_Deserialize,
   CouplerType,
   CouplerTypeId,
-  OwnedRollingStockId,
   RailwayModelId,
   RollingStockId,
   RollingStockView,
-  UpdateRollingStockPrototypeArgs_Deserialize,
-  UpdateRollingStockSpecificationsArgs_Deserialize
+  UpdateRollingStockArgs_Deserialize
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/RollingStockService';
 
 /** What to save of a vehicle. The parts that are left out didn't change. */
-export interface VehicleChanges {
-  prototype?: Omit<
-    UpdateRollingStockPrototypeArgs_Deserialize,
-    'railwayModelId' | 'rollingStockId'
-  >;
-  specifications: Omit<
-    UpdateRollingStockSpecificationsArgs_Deserialize,
-    'railwayModelId' | 'rollingStockId'
-  >;
-  coupler?: { ownedRollingStockId: OwnedRollingStockId; couplerTypeId: CouplerTypeId | null };
-  length?: { millimeters: number | null };
-}
+export type VehicleChanges = Omit<
+  UpdateRollingStockArgs_Deserialize,
+  'railwayModelId' | 'rollingStockId'
+>;
 
 export interface AddedVehicle {
   rollingStockId: RollingStockId;
@@ -82,7 +72,7 @@ export class RollingStockForm {
     return { ok: true, data: { rollingStockId, isCouplerSaved } };
   }
 
-  /** Stops at the first part that is refused. Saving again repeats those before it. */
+  /** Saves every part, or none when one is refused */
   save(
     railwayModelId: RailwayModelId,
     rollingStockId: RollingStockId,
@@ -90,33 +80,7 @@ export class RollingStockForm {
   ): Promise<SafeResult<null>> {
     return logged(
       '[Catalog] Failed to save the vehicle',
-      this.#save({ railwayModelId, rollingStockId }, changes)
+      service.updateRollingStock({ railwayModelId, rollingStockId, ...changes })
     );
-  }
-
-  async #save(
-    vehicle: { railwayModelId: RailwayModelId; rollingStockId: RollingStockId },
-    { prototype, specifications, coupler, length }: VehicleChanges
-  ): Promise<SafeResult<null>> {
-    if (prototype) {
-      const result = await service.updatePrototype({ ...vehicle, ...prototype });
-      if (!result.ok) return result;
-    }
-    const result = await service.updateSpecifications({ ...vehicle, ...specifications });
-    if (!result.ok) return result;
-    if (coupler) {
-      const fitted = await service.setCoupler(coupler.ownedRollingStockId, coupler.couplerTypeId);
-      if (!fitted.ok) return fitted;
-    }
-    if (length) {
-      const { control, dccInterface } = specifications;
-      return service.updateLength({
-        ...vehicle,
-        control,
-        dccInterface,
-        lengthMillimeters: length.millimeters
-      });
-    }
-    return result;
   }
 }

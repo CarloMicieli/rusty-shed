@@ -60,17 +60,20 @@ pub struct RenameTrackInventoryInput {
     pub new_name: String,
 }
 
-/// Input used to set the quantity for a specific track in an inventory.
+/// Input used to set the quantities of a track in an inventory. What is `None` doesn't change.
 #[derive(Debug, Clone)]
-pub struct SetTrackItemQuantityInput {
+pub struct SetTrackItemQuantitiesInput {
     /// The identifier of the track inventory to update.
     pub inventory_id: TrackInventoryId,
 
     /// The canonical identifier of the track product.
     pub track_id: TrackId,
 
-    /// The desired quantity for the track product. Values <= 0 remove the item.
-    pub quantity: i64,
+    /// How many pieces there are. Values <= 0 remove the item.
+    pub quantity: Option<i64>,
+
+    /// How many pieces are needed.
+    pub required: Option<i64>,
 }
 
 /// Input used to create a new track product.

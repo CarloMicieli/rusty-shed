@@ -4,17 +4,16 @@ use crate::accessories::application::railway_tracks::{
     DeleteTrackProductInput, DeleteTrackProductTranslationInput,
     DeleteTrackProductTranslationUseCase, DeleteTrackProductUseCase, DeleteTrackPurchaseUseCase,
     NewTrackInventoryInput, RenameTrackInventoryInput, RenameTrackInventoryUseCase,
-    SetTrackItemQuantityInput, SetTrackItemQuantityUseCase, UpdateTrackProductInput,
+    SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase, UpdateTrackProductInput,
     UpdateTrackProductUseCase, UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
     UpsertTrackProductTranslationInput, UpsertTrackProductTranslationUseCase,
 };
-use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId, TrackPurchaseId};
 use crate::accessories::interface::railway_tracks::command_args::{
     AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackProductArgs,
     DeleteTrackProductTranslationArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
-    RenameTrackInventoryArgs, SetItemRequiredArgs, SetTrackItemQuantityArgs,
-    UpdateTrackProductArgs, UpdateTrackPurchaseArgs, UpsertTrackProductTranslationArgs,
+    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackProductArgs,
+    UpdateTrackPurchaseArgs, UpsertTrackProductTranslationArgs,
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
@@ -223,38 +222,38 @@ pub async fn delete_railway_track_purchase(
     delete_railway_track_purchase_inner(&state, input).await
 }
 
-pub async fn set_railway_track_item_quantity_inner(
+pub async fn set_railway_track_item_quantities_inner(
     state: &AppState,
-    input: SetTrackItemQuantityArgs,
+    input: SetTrackItemQuantitiesArgs,
 ) -> Result<(), CommandError> {
-    info!("Setting track item quantity: {:?}", input);
+    info!("Setting track item quantities: {:?}", input);
 
     let mut unit_of_work = state.unit_of_work().await?;
 
-    let input: SetTrackItemQuantityInput = input.try_into()?;
+    let input: SetTrackItemQuantitiesInput = input.try_into()?;
 
-    SetTrackItemQuantityUseCase::execute(&mut unit_of_work, input).await?;
+    SetTrackItemQuantitiesUseCase::execute(&mut unit_of_work, input).await?;
 
     unit_of_work.commit().await?;
 
     Ok(())
 }
 
-/// Command handler to set quantity for a track item in an inventory.
+/// Command handler to set how many pieces of a track an inventory has and needs.
 ///
 /// # Arguments
 /// - `state`: The application state.
-/// - `input`: The arguments required to set the track item quantity.
+/// - `input`: The arguments required to set the quantities.
 ///
 /// # Returns
 /// nothing on success.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn set_railway_track_item_quantity(
+pub async fn set_railway_track_item_quantities(
     state: tauri::State<'_, AppState>,
-    input: SetTrackItemQuantityArgs,
+    input: SetTrackItemQuantitiesArgs,
 ) -> Result<(), CommandError> {
-    set_railway_track_item_quantity_inner(&state, input).await
+    set_railway_track_item_quantities_inner(&state, input).await
 }
 
 pub async fn delete_railway_track_inventory_inner(
@@ -433,69 +432,6 @@ pub async fn delete_railway_track_product_translation(
     delete_railway_track_product_translation_inner(&state, input).await
 }
 
-pub async fn set_railway_track_item_required_inner(
-    state: &AppState,
-    input: SetItemRequiredArgs,
-) -> Result<(), CommandError> {
-    info!("Setting required quantity: {:?}", input);
-
-    if input.required < 0 {
-        return Err(CommandError::validation_field(
-            "required",
-            "Required quantity cannot be negative",
-        ));
-    }
-
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    {
-        let mut repo = unit_of_work.track_inventories_repo();
-        let inventory = repo
-            .find_by_id(&input.inventory_id)
-            .await
-            .map_err(CommandError::from)?
-            .ok_or_else(|| {
-                CommandError::not_found(format!("Track inventory {} not found", input.inventory_id))
-            })?;
-        let mut inventory = inventory;
-        inventory
-            .set_item_required(input.track_id.clone(), input.required)
-            .map_err(CommandError::from)?;
-
-        if !inventory.inventory.contains_key(&input.track_id) {
-            return Err(CommandError::not_found(format!(
-                "Track item {} not found in inventory {}",
-                input.track_id, input.inventory_id
-            )));
-        }
-
-        repo.save(&mut inventory)
-            .await
-            .map_err(CommandError::from)?;
-    }
-
-    unit_of_work.commit().await?;
-
-    Ok(())
-}
-
-/// Command handler to set the required quantity for a track item.
-///
-/// # Arguments
-/// - `state`: The application state.
-/// - `input`: The arguments specifying inventory, track, and required quantity.
-///
-/// # Returns
-/// Unit type on success.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn set_railway_track_item_required(
-    state: tauri::State<'_, AppState>,
-    input: SetItemRequiredArgs,
-) -> Result<(), CommandError> {
-    set_railway_track_item_required_inner(&state, input).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -619,12 +555,13 @@ mod tests {
                 .expect("valid inventory id");
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
-        set_railway_track_item_quantity_inner(
+        set_railway_track_item_quantities_inner(
             &state,
-            SetTrackItemQuantityArgs {
+            SetTrackItemQuantitiesArgs {
                 inventory_id: inventory_id.clone(),
                 track_id: track_id.clone(),
-                quantity: 9,
+                quantity: Some(9),
+                required: None,
             },
         )
         .await
@@ -723,19 +660,23 @@ mod tests {
         assert_eq!(row.1, 1);
     }
 
-    #[sqlx::test(migrations = "./migrations")]
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
     async fn it_should_reject_a_negative_required_quantity(pool: SqlitePool) {
         let state = app_state(pool);
-        let input = SetItemRequiredArgs {
+        let input = SetTrackItemQuantitiesArgs {
             inventory_id: TrackInventoryId::try_from(
                 "trn:track-inventory:00000000-0000-0000-0000-000000000001",
             )
             .expect("valid inventory id"),
             track_id: TrackId::try_from("trn:track:acme:60100").expect("valid track id"),
-            required: -1,
+            quantity: None,
+            required: Some(-1),
         };
 
-        let result = set_railway_track_item_required_inner(&state, input).await;
+        let result = set_railway_track_item_quantities_inner(&state, input).await;
 
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
@@ -750,16 +691,17 @@ mod tests {
     )]
     async fn it_should_return_not_found_when_requiring_a_missing_item(pool: SqlitePool) {
         let state = app_state(pool);
-        let input = SetItemRequiredArgs {
+        let input = SetTrackItemQuantitiesArgs {
             inventory_id: TrackInventoryId::try_from(
                 "trn:track-inventory:00000000-0000-0000-0000-000000000001",
             )
             .expect("valid inventory id"),
             track_id: TrackId::try_from("trn:track:acme:99999").expect("valid track id"),
-            required: 3,
+            quantity: None,
+            required: Some(3),
         };
 
-        let result = set_railway_track_item_required_inner(&state, input).await;
+        let result = set_railway_track_item_quantities_inner(&state, input).await;
 
         assert!(
             matches!(result, Err(CommandError::NotFound { .. })),
@@ -779,13 +721,14 @@ mod tests {
                 .expect("valid inventory id");
         let track_id = TrackId::try_from("trn:track:acme:60100").expect("valid track id");
 
-        let input = SetItemRequiredArgs {
+        let input = SetTrackItemQuantitiesArgs {
             inventory_id: inventory_id.clone(),
             track_id: track_id.clone(),
-            required: 7,
+            quantity: None,
+            required: Some(7),
         };
 
-        set_railway_track_item_required_inner(&state, input)
+        set_railway_track_item_quantities_inner(&state, input)
             .await
             .expect("update should succeed");
 
@@ -799,6 +742,45 @@ mod tests {
         .expect("required should be queryable");
 
         assert_eq!(required, 7);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_save_both_quantities_or_none(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let set = async |quantity, required| {
+            let args = SetTrackItemQuantitiesArgs {
+                inventory_id: inventory_id(),
+                track_id: track("60100"),
+                quantity: Some(quantity),
+                required: Some(required),
+            };
+            set_railway_track_item_quantities_inner(&state, args).await
+        };
+        let saved = async || -> (i64, i64) {
+            sqlx::query_as(
+                "SELECT quantity, required FROM track_inventory_items WHERE inventory_id = ?1 AND track_id = ?2",
+            )
+            .bind(INVENTORY)
+            .bind(track("60100").to_string())
+            .fetch_one(&pool)
+            .await
+            .expect("quantities should be queryable")
+        };
+
+        set(9, 12).await.expect("should save both");
+        assert_eq!(saved().await, (9, 12));
+
+        // Without the track, nothing can need it: this fails in the database, after the first change
+        let refused = set(0, 5).await;
+        assert!(matches!(refused, Err(CommandError::NotFound { .. })));
+        assert_eq!(saved().await, (9, 12));
+
+        let refused = set(4, -1).await;
+        assert!(matches!(refused, Err(CommandError::ValidationError { .. })));
+        assert_eq!(saved().await, (9, 12));
     }
 
     const INVENTORY: &str = "trn:track-inventory:00000000-0000-0000-0000-000000000001";
@@ -894,12 +876,13 @@ mod tests {
     }
 
     async fn set_stock(state: &AppState, quantity: i64) {
-        set_railway_track_item_quantity_inner(
+        set_railway_track_item_quantities_inner(
             state,
-            SetTrackItemQuantityArgs {
+            SetTrackItemQuantitiesArgs {
                 inventory_id: inventory_id(),
                 track_id: track("60100"),
-                quantity,
+                quantity: Some(quantity),
+                required: None,
             },
         )
         .await

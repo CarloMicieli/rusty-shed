@@ -1,7 +1,7 @@
 use crate::accessories::application::railway_tracks::{
     AddTrackPurchaseInput, CreateTrackProductInput, DeleteTrackProductInput,
     DeleteTrackProductTranslationInput, NewTrackInventoryInput, RenameTrackInventoryInput,
-    SetTrackItemQuantityInput, UpdateTrackProductInput, UpdateTrackPurchaseInput,
+    SetTrackItemQuantitiesInput, UpdateTrackProductInput, UpdateTrackPurchaseInput,
     UpsertTrackProductTranslationInput,
 };
 use crate::accessories::domain::railway_tracks::{
@@ -93,17 +93,20 @@ pub struct RenameTrackInventoryArgs {
     pub new_name: String,
 }
 
-/// Command argument to set the quantity of a track item in an inventory
+/// Command argument to set the quantities of a track item in an inventory.
+/// What is left out doesn't change.
 #[derive(Debug, Deserialize, specta::Type, Validate)]
 #[serde(rename_all = "camelCase")]
 #[garde(allow_unvalidated)]
-pub struct SetTrackItemQuantityArgs {
+pub struct SetTrackItemQuantitiesArgs {
     /// Inventory ID containing the track item
     pub inventory_id: TrackInventoryId,
-    /// Track ID of the item whose quantity is to be set
+    /// Track ID of the item
     pub track_id: TrackId,
-    /// New quantity for the track item
-    pub quantity: i64,
+    /// How many pieces there are; 0 takes the track out of the inventory
+    pub quantity: Option<i64>,
+    /// How many pieces are needed
+    pub required: Option<i64>,
 }
 
 /// Command argument to create a new track product
@@ -189,19 +192,6 @@ pub struct DeleteTrackProductTranslationArgs {
     pub track_id: TrackId,
     /// Language code to delete.
     pub lang: Language,
-}
-
-/// Command argument to set the required quantity for a track item
-#[derive(Debug, Deserialize, specta::Type, Validate)]
-#[serde(rename_all = "camelCase")]
-#[garde(allow_unvalidated)]
-pub struct SetItemRequiredArgs {
-    /// Inventory ID containing the track item
-    pub inventory_id: TrackInventoryId,
-    /// Track ID of the item whose required quantity is to be set
-    pub track_id: TrackId,
-    /// Required quantity for planning
-    pub required: i64,
 }
 
 impl TryFrom<NewTrackInventoryArgs> for NewTrackInventoryInput {
@@ -321,14 +311,15 @@ impl TryFrom<RenameTrackInventoryArgs> for RenameTrackInventoryInput {
     }
 }
 
-impl TryFrom<SetTrackItemQuantityArgs> for SetTrackItemQuantityInput {
+impl TryFrom<SetTrackItemQuantitiesArgs> for SetTrackItemQuantitiesInput {
     type Error = CommandError;
 
-    fn try_from(value: SetTrackItemQuantityArgs) -> Result<Self, Self::Error> {
-        Ok(SetTrackItemQuantityInput {
+    fn try_from(value: SetTrackItemQuantitiesArgs) -> Result<Self, Self::Error> {
+        Ok(SetTrackItemQuantitiesInput {
             inventory_id: value.inventory_id,
             track_id: value.track_id,
             quantity: value.quantity,
+            required: value.required,
         })
     }
 }
@@ -385,15 +376,16 @@ mod tests {
     }
 
     #[test]
-    fn it_should_convert_set_quantity_args_to_input() {
-        let args = SetTrackItemQuantityArgs {
+    fn it_should_convert_set_quantities_args_to_input() {
+        let args = SetTrackItemQuantitiesArgs {
             inventory_id: TrackInventoryId::default(),
             track_id: TrackId::try_from("trn:track:acme:p-300").unwrap(),
-            quantity: 7,
+            quantity: Some(7),
+            required: None,
         };
 
-        let input: SetTrackItemQuantityInput = args.try_into().expect("conversion");
+        let input: SetTrackItemQuantitiesInput = args.try_into().expect("conversion");
 
-        assert_eq!(input.quantity, 7);
+        assert_eq!((input.quantity, input.required), (Some(7), None));
     }
 }

@@ -136,7 +136,7 @@ describe('TrackInventoryState', () => {
     expect(state.error).toBeNull();
   });
 
-  it('saves only the quantities that changed, and loads also when one was not saved', async () => {
+  it('saves only the quantities that changed, and loads again once saved', async () => {
     service.setTrackQuantities.mockResolvedValue(failure);
     expect(await state.setQuantities('main', item, 5, 3)).toEqual(failure);
     expect(service.setTrackQuantities).toHaveBeenCalledExactlyOnceWith({
@@ -145,6 +145,10 @@ describe('TrackInventoryState', () => {
       quantity: undefined,
       required: 3
     });
+    expect(service.getTrackInventories).not.toHaveBeenCalled();
+
+    service.setTrackQuantities.mockResolvedValue(ok(null));
+    expect((await state.setQuantities('main', item, 5, 3)).ok).toBe(true);
     expect(service.getTrackInventories).toHaveBeenCalledOnce();
   });
 });
