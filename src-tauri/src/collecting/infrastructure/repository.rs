@@ -14,6 +14,7 @@ use crate::collecting::infrastructure::entities::{OwnedRollingStockRow, Purchase
 use crate::collecting::infrastructure::mappers::CollectionMapper;
 #[allow(unused)]
 use crate::core::domain::Language;
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::domain::{MonetaryAmount, domain_error::DomainError};
 use crate::core::infrastructure::WithDomainContext;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
@@ -343,6 +344,7 @@ impl<'conn> SqliteCollectionRepository<'conn> {
                 identifier: collection_item_id.to_string(),
             }),
             Some(_) => Err(DomainError::business_rule(
+                RefusalReason::AlreadySold,
                 "Collection item is already sold".to_string(),
             )),
         }
@@ -630,6 +632,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                 }
                 CollectionEvent::RailwayModelSold { .. } => {
                     return Err(DomainError::business_rule(
+                        RefusalReason::Other,
                         "Sales must use the sell_item repository operation".to_string(),
                     ));
                 }

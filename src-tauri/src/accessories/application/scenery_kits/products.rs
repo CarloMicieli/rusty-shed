@@ -4,7 +4,7 @@ use crate::accessories::domain::scenery_kits::{
     SceneryProductRepository,
 };
 use crate::core::domain::Language;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 
 /// Use case to add a scenery product with all its translations.
 pub struct CreateSceneryProductUseCase;
@@ -66,10 +66,13 @@ async fn ensure_code_is_free(
         .find_id_by_code(&product.manufacturer_id, &product.product_code)
         .await?
     {
-        Some(id) if id != product.id => Err(DomainError::conflict(format!(
-            "Product code '{}' already exists for this manufacturer",
-            product.product_code
-        ))),
+        Some(id) if id != product.id => Err(DomainError::conflict(
+            RefusalReason::DuplicateCode,
+            format!(
+                "Product code '{}' already exists for this manufacturer",
+                product.product_code
+            ),
+        )),
         _ => Ok(()),
     }
 }

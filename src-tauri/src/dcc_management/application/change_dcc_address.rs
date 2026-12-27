@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::dcc_management::domain::{DccAddress, DccManagementUowExt, DigitalRollingStockId};
 
 /// Use case to change the DCC address of a DigitalRollingStock aggregate.
@@ -31,10 +31,10 @@ impl ChangeDccAddressUseCase {
             .check_address_exists(input.new_dcc_address, Some(input.id.clone()))
             .await?;
         if dup.is_duplicate {
-            return Err(DomainError::conflict(format!(
-                "DCC address {} is already in use",
-                *input.new_dcc_address
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::AddressInUse,
+                format!("DCC address {} is already in use", *input.new_dcc_address),
+            ));
         }
 
         let maybe = repo.find_by_id(&input.id).await?;
@@ -165,6 +165,12 @@ mod tests {
         };
 
         let res = ChangeDccAddressUseCase::execute(&mut uow, input).await;
-        assert!(matches!(res, Err(DomainError::Conflict { .. })));
+        assert!(matches!(
+            res,
+            Err(DomainError::Conflict {
+                reason: RefusalReason::AddressInUse,
+                ..
+            })
+        ));
     }
 }

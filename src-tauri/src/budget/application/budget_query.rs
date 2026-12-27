@@ -8,7 +8,7 @@ use crate::budget::domain::dashboard::{
 use crate::budget::domain::monthly_budget_record::{MonthStatus, MonthlyBudgetRecord};
 use crate::core::domain::calendar::Year;
 use crate::core::domain::currency::Currency;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use chrono::{Datelike, Local, NaiveDate};
 
 /// How many years before the current one the yearly spending covers.
@@ -463,7 +463,10 @@ where
                 .iter()
                 .find(|record| record.month == current_month)
                 .ok_or_else(|| {
-                    DomainError::business_rule("Current month record not found".to_string())
+                    DomainError::business_rule(
+                        RefusalReason::Other,
+                        "Current month record not found".to_string(),
+                    )
                 })?;
 
             (

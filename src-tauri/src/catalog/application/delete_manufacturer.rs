@@ -1,5 +1,5 @@
 use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerUowExt};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 
 /// Use case that deletes a manufacturer after verifying it is neither
 /// system-seeded nor still referenced by any railway models.
@@ -25,15 +25,17 @@ impl DeleteManufacturer {
 
         if manufacturer.is_system_seeded {
             return Err(DomainError::business_rule(
+                RefusalReason::Protected,
                 "Protected entity cannot be deleted".to_string(),
             ));
         }
 
         let usage_count = repo.find_usage_count(id).await?;
         if usage_count > 0 {
-            return Err(DomainError::business_rule(format!(
-                "Entity is still in use ({usage_count})"
-            )));
+            return Err(DomainError::business_rule(
+                RefusalReason::InUse,
+                format!("Entity is still in use ({usage_count})"),
+            ));
         }
 
         let affected = repo.delete_by_id(id).await?;
@@ -128,7 +130,13 @@ mod tests {
         let mut uow = FakeUow::with_manufacturers_repo(repo);
         let result = DeleteManufacturer::execute(&mut uow, &id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::Protected,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]
@@ -149,7 +157,13 @@ mod tests {
         let mut uow = FakeUow::with_manufacturers_repo(repo);
         let result = DeleteManufacturer::execute(&mut uow, &id).await;
 
-        assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::InUse,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]

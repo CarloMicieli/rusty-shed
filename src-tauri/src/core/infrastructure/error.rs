@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use super::db::SqliteDbError;
 use crate::backup::domain::BackupError;
 use crate::core::domain::ErrorId;
-use crate::core::domain::domain_error::{DomainError, ExchangeRateFailure};
+use crate::core::domain::domain_error::{DomainError, ExchangeRateFailure, RefusalReason};
 use crate::core::domain::validation::ValidationError;
 use garde::Report;
 use serde::Serialize;
@@ -65,11 +65,19 @@ pub enum CommandError {
     /// **Source:** Triggered by Domain Entities or Use Cases (e.g.,
     /// "Cannot cancel an invoice that has already been paid").
     #[error("Business rule violation: {message}")]
-    BusinessRule { message: String, error_id: ErrorId },
+    BusinessRule {
+        reason: RefusalReason,
+        message: String,
+        error_id: ErrorId,
+    },
 
     /// Indicates a conflict with existing data (e.g., a unique constraint violation).
     #[error("Conflict: {message}")]
-    Conflict { message: String, error_id: ErrorId },
+    Conflict {
+        reason: RefusalReason,
+        message: String,
+        error_id: ErrorId,
+    },
 
     /// The exchange rate needed to value a purchase could not be obtained: nothing was saved.
     #[error("Exchange rate unavailable: {message}")]
@@ -110,7 +118,12 @@ impl From<DomainError> for CommandError {
                 message,
                 error_id: id,
             },
-            DomainError::BusinessRule { id, message } => CommandError::BusinessRule {
+            DomainError::BusinessRule {
+                id,
+                reason,
+                message,
+            } => CommandError::BusinessRule {
+                reason,
                 message,
                 error_id: id,
             },
@@ -133,7 +146,12 @@ impl From<DomainError> for CommandError {
                     error_id: id,
                 }
             }
-            DomainError::Conflict { id, message } => CommandError::Conflict {
+            DomainError::Conflict {
+                id,
+                reason,
+                message,
+            } => CommandError::Conflict {
+                reason,
                 message,
                 error_id: id,
             },
@@ -182,11 +200,23 @@ impl From<BackupError> for CommandError {
     fn from(err: BackupError) -> Self {
         let text = err.to_string();
         match err {
-            BackupError::UnsupportedVersion(_) => CommandError::business_rule(text),
+            BackupError::UnsupportedVersion(_) => {
+                CommandError::business_rule(RefusalReason::UnsupportedVersion, text)
+            }
             BackupError::DatabaseError(msg) => CommandError::database(msg),
             BackupError::NotFound(msg) => CommandError::not_found(msg),
-            BackupError::SchemaViolation(msg) => CommandError::business_rule(msg),
-            BackupError::InvalidInput(msg) => CommandError::business_rule(msg),
+            BackupError::SchemaViolation(msg) => CommandError::business_rule(
+                RefusalReason::InvalidPackage {
+                    detail: msg.clone(),
+                },
+                msg,
+            ),
+            BackupError::InvalidInput(msg) => CommandError::business_rule(
+                RefusalReason::InvalidPackage {
+                    detail: msg.clone(),
+                },
+                msg,
+            ),
             BackupError::ArchiveError(msg)
             | BackupError::IoError(msg)
             | BackupError::Unknown(msg) => CommandError::unknown(msg),
@@ -280,16 +310,18 @@ impl CommandError {
     }
 
     /// Create a business-rule error with a generated identifier.
-    pub fn business_rule(message: impl Into<String>) -> Self {
+    pub fn business_rule(reason: RefusalReason, message: impl Into<String>) -> Self {
         Self::BusinessRule {
+            reason,
             message: message.into(),
             error_id: ErrorId::generate(),
         }
     }
 
     /// Create a conflict error with a generated identifier.
-    pub fn conflict(message: impl Into<String>) -> Self {
+    pub fn conflict(reason: RefusalReason, message: impl Into<String>) -> Self {
         Self::Conflict {
+            reason,
             message: message.into(),
             error_id: ErrorId::generate(),
         }
@@ -484,6 +516,25 @@ mod tests {
         }
     }
 
+    #[rstest]
+    #[case::without_details(RefusalReason::InUse, serde_json::json!({ "code": "IN_USE" }))]
+    #[case::with_details(
+        RefusalReason::SharedProduct { product: "4711".to_string() },
+        serde_json::json!({ "code": "SHARED_PRODUCT", "product": "4711" })
+    )]
+    fn it_should_send_the_reason_of_a_refusal(
+        #[case] reason: RefusalReason,
+        #[case] expected: serde_json::Value,
+    ) {
+        let refused = CommandError::from(DomainError::business_rule(reason.clone(), "refused"));
+        let clash = CommandError::from(DomainError::conflict(reason, "clash"));
+
+        let refused = serde_json::to_value(refused).expect("serializable");
+        let clash = serde_json::to_value(clash).expect("serializable");
+        assert_eq!(refused["BusinessRule"]["reason"], expected);
+        assert_eq!(clash["Conflict"]["reason"], expected);
+    }
+
     #[test]
     fn it_should_map_a_domain_validation_error_to_the_general_key() {
         let domain_error = DomainError::validation("some validation message");
@@ -504,7 +555,8 @@ mod tests {
 
     #[test]
     fn it_should_test_domain_error_to_command_error_business_rule() {
-        let domain_error = DomainError::business_rule("Cannot delete paid invoice");
+        let domain_error =
+            DomainError::business_rule(RefusalReason::InUse, "Cannot delete paid invoice");
         let command_error: CommandError = domain_error.into();
         match command_error {
             CommandError::BusinessRule { message, .. } => {
@@ -558,7 +610,7 @@ mod tests {
             },
             "validation" => DomainError::validation("bad input"),
             "infrastructure" => DomainError::infrastructure("row not found"),
-            "business_rule" => DomainError::business_rule("some rule"),
+            "business_rule" => DomainError::business_rule(RefusalReason::InUse, "some rule"),
             "validation_error" => {
                 let mut map: StdHashMap<String, Vec<ValidationError>> = StdHashMap::new();
                 map.insert(

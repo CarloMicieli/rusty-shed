@@ -1,5 +1,5 @@
 use super::inputs::{PublicationDetailsInput, PublicationInput};
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::publications::domain::{
     Book, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
     PublicationDetails, PublicationId, PublicationPurchase, PublicationRepository,
@@ -66,6 +66,7 @@ impl UpdatePublicationUseCase {
         let details = resolve_details(repo.as_mut(), input.details).await?;
         if details.type_code() != current.details.type_code() {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "The type of a publication cannot change",
             ));
         }
@@ -136,9 +137,10 @@ impl PurchasePublicationUseCase {
         let purchase = purchase.validated()?;
         let current = load(repo.as_mut(), id).await?;
         if current.purchase.is_some() {
-            return Err(DomainError::conflict(format!(
-                "The purchase of {id} is already recorded"
-            )));
+            return Err(DomainError::conflict(
+                RefusalReason::PurchaseRecorded,
+                format!("The purchase of {id} is already recorded"),
+            ));
         }
         let ownership = match current.ownership {
             // It was owned before its purchase was recorded
@@ -178,6 +180,7 @@ impl SetPublicationPurchaseUseCase {
             .is_some_and(|ownership| ownership.status == PublicationStatus::Owned);
         if purchase.is_some() && !is_owned {
             return Err(DomainError::business_rule(
+                RefusalReason::Other,
                 "Only owned publications have a purchase".to_string(),
             ));
         }
@@ -204,10 +207,10 @@ impl RenameMagazineSeriesUseCase {
             return Err(DomainError::not_found("Magazine", series.id.to_string()));
         }
         match repo.find_series_by_name(&series.name).await? {
-            Some(other) if other.id != series.id => Err(DomainError::conflict(format!(
-                "A magazine named '{}' already exists",
-                other.name
-            ))),
+            Some(other) if other.id != series.id => Err(DomainError::conflict(
+                RefusalReason::DuplicateName,
+                format!("A magazine named '{}' already exists", other.name),
+            )),
             _ => repo.rename_series(&series).await,
         }
     }
@@ -288,7 +291,9 @@ async fn ensure_unique(
         ),
     };
     match same {
-        Some(id) if id != publication.id => Err(DomainError::conflict(message)),
+        Some(id) if id != publication.id => {
+            Err(DomainError::conflict(RefusalReason::AlreadyExists, message))
+        }
         _ => Ok(()),
     }
 }

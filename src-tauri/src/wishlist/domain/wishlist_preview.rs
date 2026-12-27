@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use crate::core::domain::currency::Currency;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_name::is_same_name;
 
@@ -46,6 +46,7 @@ impl WishlistPreview {
 
         if is_taken {
             return Err(DomainError::conflict(
+                RefusalReason::DuplicateName,
                 "A wishlist with this name already exists",
             ));
         }

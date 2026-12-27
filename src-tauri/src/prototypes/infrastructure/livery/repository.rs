@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::{Language, LocalizedText};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::prototypes::domain::livery::{
@@ -167,7 +167,7 @@ impl LiveryRepository for SqliteLiveryRepository<'_> {
         .await
         .map_err(|error| match &error {
             sqlx::Error::Database(cause) if cause.is_unique_violation() => {
-                DomainError::conflict(format!("The livery {} already exists", livery.code))
+                DomainError::conflict(RefusalReason::AlreadyExists, format!("The livery {} already exists", livery.code))
             }
             _ => error.into(),
         })?;

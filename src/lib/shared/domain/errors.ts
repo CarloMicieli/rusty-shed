@@ -5,6 +5,7 @@
  * abstracting away the underlying Rust CommandError structure.
  */
 
+import type { RefusalReason } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 
 /**
@@ -40,9 +41,15 @@ export interface NormalizedError {
   kind: ErrorKind;
 
   /**
-   * Human-readable error message.
+   * Human-readable error message. For a refusal with a reason, in the language of the user.
    */
   message: string;
+
+  /**
+   * Why the backend refused the change.
+   * Only populated for the kinds `business_rule` and `conflict`.
+   */
+  reason?: RefusalReason;
 
   /**
    * Whether this error is retryable.
@@ -89,6 +96,8 @@ export function getErrorMessage(error: NormalizedError): string {
       .join(', ');
     return `${error.message} (${fieldErrors})`;
   }
+  // Its text is for the log
+  if (error.reason?.code === 'OTHER') return m.refusal_other();
   return error.message;
 }
 
@@ -110,8 +119,7 @@ export function getToastMessage(error: NormalizedError): string {
       return m.error_toast_database();
     case 'business_rule':
     case 'conflict':
-      // Only the message tells which rule was broken, or what conflicted
-      return error.message;
+      return getErrorMessage(error);
     case 'exchange_rate':
       // Already in the language of the user
       return error.message;

@@ -7,9 +7,10 @@
  */
 
 import { invoke } from '@tauri-apps/api/core';
-import type { ExchangeRateFailure } from '#lib/bindings.ts';
+import type { ExchangeRateFailure, RefusalReason } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult, ValidationIssue } from '../domain/errors';
+import { refusalMessage } from '../domain/refusals';
 
 /**
  * Rust CommandError as serialized by Tauri.
@@ -21,8 +22,8 @@ type CommandError =
   | { ValidationError: { fields: Record<string, unknown>; error_id: string } }
   | { PermissionDenied: { message: string; error_id: string } }
   | { Unknown: { message: string; error_id: string } }
-  | { BusinessRule: { message: string; error_id: string } }
-  | { Conflict: { message: string; error_id: string } }
+  | { BusinessRule: { reason: RefusalReason; message: string; error_id: string } }
+  | { Conflict: { reason: RefusalReason; message: string; error_id: string } }
   | {
       ExchangeRateUnavailable: { reason: ExchangeRateFailure; message: string; error_id: string };
     };
@@ -40,6 +41,26 @@ function exchangeRateMessage(reason: unknown): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Only the backend writes a reason, so one with a code has the shape of the bindings */
+function isRefusalReason(value: unknown): value is RefusalReason {
+  return isRecord(value) && typeof value.code === 'string';
+}
+
+function normalizeRefusal(
+  kind: 'business_rule' | 'conflict',
+  { reason, message, error_id: errorId }: Record<string, unknown>,
+  fallback: string
+): NormalizedError {
+  const text = typeof message === 'string' ? message : fallback;
+  return {
+    kind,
+    message: isRefusalReason(reason) ? (refusalMessage(reason) ?? text) : text,
+    ...(isRefusalReason(reason) ? { reason } : {}),
+    errorId: typeof errorId === 'string' ? errorId : undefined,
+    retryable: false
+  };
 }
 
 function normalizeValidationIssue(value: unknown): string {
@@ -214,16 +235,7 @@ export function normalizeError(error: unknown): NormalizedError {
       };
     }
     if ('BusinessRule' in err && isRecord(err.BusinessRule)) {
-      return {
-        kind: 'business_rule',
-        message:
-          typeof err.BusinessRule.message === 'string'
-            ? err.BusinessRule.message
-            : 'Business rule violation',
-        errorId:
-          typeof err.BusinessRule.error_id === 'string' ? err.BusinessRule.error_id : undefined,
-        retryable: false
-      };
+      return normalizeRefusal('business_rule', err.BusinessRule, 'Business rule violation');
     }
 
     if ('ExchangeRateUnavailable' in err && isRecord(err.ExchangeRateUnavailable)) {
@@ -244,12 +256,7 @@ export function normalizeError(error: unknown): NormalizedError {
       };
     }
     if ('Conflict' in err && isRecord(err.Conflict)) {
-      return {
-        kind: 'conflict',
-        message: typeof err.Conflict.message === 'string' ? err.Conflict.message : 'Data conflict',
-        errorId: typeof err.Conflict.error_id === 'string' ? err.Conflict.error_id : undefined,
-        retryable: false
-      };
+      return normalizeRefusal('conflict', err.Conflict, 'Data conflict');
     }
   }
 

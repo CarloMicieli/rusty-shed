@@ -1,3 +1,4 @@
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::sellers::application::create_seller::{CreateSeller, CreateSellerInput};
@@ -191,6 +192,7 @@ pub async fn update_seller_inner(
 
     if is_system_seeded && current_name.trim() != payload.name.trim() {
         return Err(CommandError::business_rule(
+            RefusalReason::NameLocked,
             "System-seeded seller names cannot be edited".to_string(),
         ));
     }

@@ -1,5 +1,5 @@
 use crate::core::domain::IdProvider;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::maintenance::domain::spare_parts_views::{SpareProductHistoryView, SpareProductView};
 use crate::maintenance::domain::{
     SparePartsRepository, SparePartsUowExt, SpareProduct, SpareProductDetails, SpareProductId,
@@ -70,6 +70,7 @@ impl DeleteSpareProduct {
         let mut repo = unit_of_work.spare_parts_repo();
         if repo.has_movements(id).await? {
             return Err(DomainError::conflict(
+                RefusalReason::InUse,
                 "The spare product has purchases or used pieces",
             ));
         }

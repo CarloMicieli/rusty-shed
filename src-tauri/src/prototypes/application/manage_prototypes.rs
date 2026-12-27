@@ -1,6 +1,6 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::core::domain::Language;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel, parse_type};
 use crate::prototypes::domain::prototype::{
     Prototype, PrototypeId, PrototypeTexts, PrototypeUowExt, PrototypeView, free_id,
@@ -121,6 +121,7 @@ impl UpdatePrototype {
             && repository.find_usage_count(id).await? > 0
         {
             return Err(DomainError::business_rule(
+                RefusalReason::PrototypeLocked,
                 "Railway company and category of a prototype in use cannot change",
             ));
         }
@@ -153,13 +154,15 @@ impl DeletePrototype {
 pub(super) fn check_deletable(is_custom: bool, usage_count: i64) -> Result<(), DomainError> {
     if !is_custom {
         return Err(DomainError::business_rule(
+            RefusalReason::Protected,
             "Protected entity cannot be deleted",
         ));
     }
     if usage_count > 0 {
-        return Err(DomainError::business_rule(format!(
-            "Entity is still in use ({usage_count})"
-        )));
+        return Err(DomainError::business_rule(
+            RefusalReason::InUse,
+            format!("Entity is still in use ({usage_count})"),
+        ));
     }
     Ok(())
 }
