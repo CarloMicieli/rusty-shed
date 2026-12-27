@@ -1,5 +1,5 @@
+use crate::budget::domain::BudgetMode;
 use crate::budget::domain::validate_extra_budget_id;
-use crate::budget::domain::{BudgetMode, SpendingCategory};
 use crate::core::domain::currency::validate_opt_currency_code;
 use crate::core::domain::{Currency, Month, Year};
 use garde::Validate;
@@ -51,16 +51,6 @@ pub struct RemoveExtraBudgetArgs {
     pub id: String,
 }
 
-/// Arguments for querying monthly budget records.
-#[derive(Debug, Clone, Deserialize, Serialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
-#[serde(rename_all = "camelCase")]
-pub struct GetMonthlyBudgetRecordsArgs {
-    /// Year to query (defaults to current year if not provided)
-    #[garde(dive)]
-    pub year: Option<Year>,
-}
-
 /// Arguments for querying the Finance page bootstrap payload.
 #[derive(Debug, Clone, Deserialize, Serialize, specta::Type, Validate)]
 #[garde(allow_unvalidated)]
@@ -79,19 +69,6 @@ pub struct GetExtraBudgetsArgs {
     /// Year to query
     #[garde(dive)]
     pub year: Year,
-}
-
-/// Arguments for querying quarterly summaries.
-#[derive(Debug, Clone, Deserialize, Serialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
-#[serde(rename_all = "camelCase")]
-pub struct GetQuarterlySummariesArgs {
-    /// Year to query (defaults to current year if not provided)
-    #[garde(dive)]
-    pub year: Option<Year>,
-    /// Currency code (defaults to settings currency if not provided)
-    #[garde(length(min = 3, max = 3), ascii, custom(validate_opt_currency_code))]
-    pub currency: Option<String>,
 }
 
 // DTO Response types
@@ -258,31 +235,4 @@ pub struct BudgetDashboardSummary {
     pub yearly_spending: Vec<YearlySpendingPoint>,
     pub monthly_goal: Option<i64>,
     pub quarterly_activity: Vec<QuarterlyActivityPoint>,
-}
-
-/// Monetary amount DTO to avoid exposing domain monetary structs in transport contracts.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MonetaryAmountDto {
-    pub amount: i64,
-    pub currency: Currency,
-}
-
-/// Spending breakdown for a single category in a quarter.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CategorySpending {
-    pub category: SpendingCategory,
-    pub amount: MonetaryAmountDto,
-    pub percentage: f64,
-}
-
-/// Summary of spending for a quarter with category breakdown.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct QuarterlySummary {
-    pub year: i32,
-    pub quarter: BudgetQuarter,
-    pub total_spending: MonetaryAmountDto,
-    pub category_breakdown: Vec<CategorySpending>,
 }

@@ -1,24 +1,17 @@
 use crate::accessories::application::railway_tracks::{
     AddTrackPurchaseInput, AddTrackPurchaseUseCase, CreateTrackInventoryUseCase,
     CreateTrackProductInput, CreateTrackProductUseCase, DeleteTrackInventoryUseCase,
-    DeleteTrackProductInput, DeleteTrackProductTranslationInput,
-    DeleteTrackProductTranslationUseCase, DeleteTrackProductUseCase, DeleteTrackPurchaseUseCase,
-    NewTrackInventoryInput, RenameTrackInventoryInput, RenameTrackInventoryUseCase,
-    SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase, UpdateTrackProductInput,
-    UpdateTrackProductUseCase, UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
-    UpsertTrackProductTranslationInput, UpsertTrackProductTranslationUseCase,
+    DeleteTrackPurchaseUseCase, NewTrackInventoryInput, RenameTrackInventoryInput,
+    RenameTrackInventoryUseCase, SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase,
+    UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
 };
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId, TrackPurchaseId};
 use crate::accessories::interface::railway_tracks::command_args::{
-    AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackProductArgs,
-    DeleteTrackProductTranslationArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
-    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackProductArgs,
-    UpdateTrackPurchaseArgs, UpsertTrackProductTranslationArgs,
+    AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
+    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackPurchaseArgs,
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
-use crate::media::domain::ImageKind;
-use crate::media::interface::command_handlers::discard_product_image;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
 use crate::state::AppState;
@@ -322,116 +315,6 @@ pub async fn create_railway_track_product(
     create_railway_track_product_inner(&state, input).await
 }
 
-pub async fn update_railway_track_product_inner(
-    state: &AppState,
-    input: UpdateTrackProductArgs,
-) -> Result<(), CommandError> {
-    info!("Updating track product: {:?}", input);
-
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    let input: UpdateTrackProductInput = input.try_into()?;
-
-    UpdateTrackProductUseCase::execute(&mut unit_of_work, input).await?;
-
-    unit_of_work.commit().await?;
-
-    Ok(())
-}
-
-/// Command handler to update an existing track product.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn update_railway_track_product(
-    state: tauri::State<'_, AppState>,
-    input: UpdateTrackProductArgs,
-) -> Result<(), CommandError> {
-    update_railway_track_product_inner(&state, input).await
-}
-
-pub async fn delete_railway_track_product_inner(
-    state: &AppState,
-    input: DeleteTrackProductArgs,
-) -> Result<(), CommandError> {
-    info!("Deleting track product: {:?}", input);
-
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    let input: DeleteTrackProductInput = input.into();
-
-    let image = ImageKind::Track(input.track_id.clone());
-    DeleteTrackProductUseCase::execute(&mut unit_of_work, input).await?;
-
-    unit_of_work.commit().await?;
-    discard_product_image(state, &image).await;
-
-    Ok(())
-}
-
-/// Command handler to delete an existing track product.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn delete_railway_track_product(
-    state: tauri::State<'_, AppState>,
-    input: DeleteTrackProductArgs,
-) -> Result<(), CommandError> {
-    delete_railway_track_product_inner(&state, input).await
-}
-
-pub async fn upsert_railway_track_product_translation_inner(
-    state: &AppState,
-    input: UpsertTrackProductTranslationArgs,
-) -> Result<(), CommandError> {
-    info!("Upserting track product translation: {:?}", input);
-
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    let input: UpsertTrackProductTranslationInput = input.into();
-
-    UpsertTrackProductTranslationUseCase::execute(&mut unit_of_work, input).await?;
-
-    unit_of_work.commit().await?;
-
-    Ok(())
-}
-
-/// Command handler to upsert one translation for a track product.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn upsert_railway_track_product_translation(
-    state: tauri::State<'_, AppState>,
-    input: UpsertTrackProductTranslationArgs,
-) -> Result<(), CommandError> {
-    upsert_railway_track_product_translation_inner(&state, input).await
-}
-
-pub async fn delete_railway_track_product_translation_inner(
-    state: &AppState,
-    input: DeleteTrackProductTranslationArgs,
-) -> Result<(), CommandError> {
-    info!("Deleting track product translation: {:?}", input);
-
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    let input: DeleteTrackProductTranslationInput = input.into();
-
-    DeleteTrackProductTranslationUseCase::execute(&mut unit_of_work, input).await?;
-
-    unit_of_work.commit().await?;
-
-    Ok(())
-}
-
-/// Command handler to delete one translation for a track product.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn delete_railway_track_product_translation(
-    state: tauri::State<'_, AppState>,
-    input: DeleteTrackProductTranslationArgs,
-) -> Result<(), CommandError> {
-    delete_railway_track_product_translation_inner(&state, input).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -622,42 +505,6 @@ mod tests {
             assert_eq!(row.1, product_code);
             assert_eq!(row.2, "Command handler track");
         }
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../../fixtures/test_tracks_inventory.sql")
-    )]
-    async fn it_should_update_an_existing_track(pool: SqlitePool) {
-        let state = app_state(pool.clone());
-
-        update_railway_track_product_inner(
-            &state,
-            UpdateTrackProductArgs {
-                track_id: TrackId::try_from("trn:track:acme:60100").expect("valid track id"),
-                manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme")
-                    .expect("valid manufacturer id"),
-                product_code: "60100-UPDATED".to_string(),
-                track_type: crate::accessories::domain::railway_tracks::TrackType::Curve,
-                track_code: crate::accessories::domain::railway_tracks::TrackCode::Code83,
-                with_roadbed: true,
-                length: None,
-                radius: None,
-            },
-        )
-        .await
-        .expect("update track product should succeed");
-
-        let row = sqlx::query_as::<_, (String, i64)>(
-            "SELECT product_code, with_roadbed FROM track_products WHERE track_id = ?1",
-        )
-        .bind("trn:track:acme:60100")
-        .fetch_one(&pool)
-        .await
-        .expect("updated track product should be persisted");
-
-        assert_eq!(row.0, "60100-UPDATED");
-        assert_eq!(row.1, 1);
     }
 
     #[sqlx::test(

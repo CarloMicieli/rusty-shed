@@ -1,10 +1,8 @@
 //! Tauri command handlers for the export feature.
 
 use crate::backup::application::execute_export;
-use crate::backup::application::preview_export;
-use crate::backup::domain::ExportPreview;
 use crate::backup::domain::{ExportEntitySelection, ExportResult};
-use crate::backup::infrastructure::{SqliteDatabaseExportAccess, file_picker};
+use crate::backup::infrastructure::file_picker;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use tauri::{Manager, State};
@@ -14,7 +12,7 @@ use tracing::info;
 // Inner (testable) implementations – take &AppState directly
 // ---------------------------------------------------------------------------
 
-/// Everything the user has: what the preview counts, and what the export saves.
+/// Everything the user has.
 const fn whole_collection() -> ExportEntitySelection {
     ExportEntitySelection {
         include_railway_models: true,
@@ -31,25 +29,6 @@ const fn whole_collection() -> ExportEntitySelection {
         include_wishlists: true,
         include_budget: true,
     }
-}
-
-/// Inner implementation for [`get_export_preview`].
-pub async fn get_export_preview_inner(state: &AppState) -> Result<ExportPreview, CommandError> {
-    info!("get_export_preview");
-
-    let access_port = SqliteDatabaseExportAccess::new(state.db_pool().clone());
-    preview_export::get_export_preview(&access_port, &whole_collection())
-        .await
-        .map_err(|e| CommandError::unknown(e.to_string()))
-}
-
-/// Get a preview of what will be included in the export.
-///
-/// Returns counts for each entity type and estimated archive size.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_export_preview(state: State<'_, AppState>) -> Result<ExportPreview, CommandError> {
-    get_export_preview_inner(&state).await
 }
 
 /// Inner implementation for [`open_export_file_dialog`].
@@ -130,8 +109,8 @@ mod tests {
     use crate::backup::interface::types::{
         AnalyzeImportPackageArgs, ExecuteImportArgs, GetImportPreviewArgs, ImportResultResponse,
     };
-    use crate::budget::interface::command_args::GetMonthlyBudgetRecordsArgs;
-    use crate::budget::interface::command_handlers::get_monthly_budget_records_inner;
+    use crate::budget::interface::command_args::GetBudgetBootstrapArgs;
+    use crate::budget::interface::command_handlers::get_budget_bootstrap_inner;
     use crate::core::domain::{Language, Year};
     use crate::dcc_management::interface::command_handlers::{
         get_decoder_inventory_inner, get_decoder_purchases_inner, get_digital_rolling_stocks_inner,
@@ -144,37 +123,6 @@ mod tests {
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
-    }
-
-    #[tokio::test]
-    async fn it_should_map_sql_errors_to_unknown() {
-        let pool = SqlitePool::connect("sqlite::memory:")
-            .await
-            .expect("in-memory sqlite should connect");
-        let state = app_state(pool);
-
-        let result = get_export_preview_inner(&state).await;
-
-        assert!(
-            matches!(result, Err(CommandError::Unknown { .. })),
-            "{result:?}"
-        );
-    }
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../fixtures/test_tracks_inventory.sql")
-    )]
-    async fn it_should_return_counts_for_the_default_selection(pool: SqlitePool) {
-        let state = app_state(pool);
-
-        let preview = get_export_preview_inner(&state)
-            .await
-            .expect("preview should succeed");
-
-        assert_eq!(preview.seller_count, 1);
-        assert_eq!(preview.train_formation_count, 0);
-        assert_eq!(preview.collection_item_count, 0);
     }
 
     /// The app with the decoders of the fixtures, whose vehicle is changed as asked.
@@ -234,7 +182,7 @@ mod tests {
 
     /// The decoders in stock, their purchases, the digital vehicles and the monthly spending.
     async fn decoders_and_finance(state: &AppState) -> [serde_json::Value; 4] {
-        let year = GetMonthlyBudgetRecordsArgs {
+        let year = GetBudgetBootstrapArgs {
             year: Some(Year::try_from(2026).expect("year")),
         };
         [
@@ -246,9 +194,10 @@ mod tests {
                     .expect("vehicles")
             ),
             json!(
-                get_monthly_budget_records_inner(state, year)
+                get_budget_bootstrap_inner(state, year, "EUR")
                     .await
                     .expect("finance")
+                    .monthly_records
             ),
         ]
     }

@@ -2,7 +2,6 @@ use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
 use crate::collecting::domain::Collection;
 use crate::collecting::domain::CollectionId;
 use crate::collecting::domain::CollectionItemId;
-use crate::collecting::domain::CollectionStats;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::PurchaseDates;
 use crate::collecting::domain::UpdateCollectionItemInput;
@@ -87,12 +86,6 @@ pub trait CollectionRepository: Send + Sync {
         preorder_total_currency: &str,
         expected_date: Option<NaiveDate>,
     ) -> Result<(), DomainError>;
-
-    /// Returns lifecycle stats (preordered / active / sold counts + financial aggregates).
-    async fn get_stats(
-        &mut self,
-        collection_id: &CollectionId,
-    ) -> Result<CollectionStats, DomainError>;
 
     /// Creates an `owned_rolling_stocks` row for every active collection item
     /// that references `railway_model_id`.

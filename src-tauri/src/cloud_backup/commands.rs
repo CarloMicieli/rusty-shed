@@ -357,30 +357,6 @@ pub async fn cloud_backup_list_backups(
         .record_trace_err()
 }
 
-/// Inner implementation for `cloud_backup_get_sync_status`
-pub async fn cloud_backup_get_sync_status_inner(
-    state: &AppState,
-) -> std::result::Result<SyncStatusResponse, CommandError> {
-    let (operation_id, is_syncing, progress_percent, status_message) = state.sync_state();
-    Ok(SyncStatusResponse {
-        operation_id,
-        is_syncing,
-        progress_percent,
-        status_message,
-    })
-}
-
-/// Get current sync operation status
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn cloud_backup_get_sync_status(
-    state: State<'_, AppState>,
-) -> std::result::Result<SyncStatusResponse, CommandError> {
-    cloud_backup_get_sync_status_inner(&state)
-        .await
-        .record_trace_err()
-}
-
 fn validate_restore_confirmation(
     args: &RestoreBackupArgs,
 ) -> std::result::Result<(), CommandError> {

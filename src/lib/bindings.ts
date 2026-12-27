@@ -6,7 +6,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	isDbInitialized: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_db_initialized", undefined, options),
 	getAppVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_app_version", undefined, options),
 	/** Return row counts and best-effort size estimates for application tables. */
 	getDbStats: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseTableStat_Serialize[]>("get_db_stats", undefined, options),
@@ -16,7 +15,6 @@ export const commands = {
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),
 	/** Tauri command to retrieve all manufacturers. */
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
-	getManufacturerById: (manufacturerId: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize | null>("get_manufacturer_by_id", { manufacturerId }, options),
 	createManufacturer: (args: CreateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("create_manufacturer", { args }, options),
 	updateManufacturer: (args: UpdateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("update_manufacturer", { args }, options),
 	deleteManufacturer: (id: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_manufacturer", { id }, options),
@@ -41,8 +39,6 @@ export const commands = {
 	deleteLivery: (id: LiveryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_livery", { id }, options),
 	/** Tauri command to retrieve all railway companies. */
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
-	/** Tauri command to retrieve a railway company by its identifier. */
-	getRailwayCompanyById: (railwayCompanyId: RailwayCompanyId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize | null>("get_railway_company_by_id", { railwayCompanyId }, options),
 	/** Retrieves a model from the online catalogue set by the user, without saving it. */
 	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
 	/** Tauri command to create a new railway model. */
@@ -135,7 +131,6 @@ export const commands = {
 	/** Tauri command to sell an item from the collection. */
 	sellCollectionItem: (args: SellCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("sell_collection_item", { args }, options),
 	getCollectionItemDetails: (railwayModelId: string, sellerId: string | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DetailedCollectionItemView_Serialize>("get_collection_item_details", { railwayModelId, sellerId, lang }, options),
-	getCollectionStats: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionStats_Serialize>("get_collection_stats", undefined, options),
 	receivePreorder: (args: ReceivePreorderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("receive_preorder", { args }, options),
 	/** Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default wishlist. */
 	addRailwayModelToWishList: (args: AddRailwayModelToWishListArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_wish_list", { args }, options),
@@ -310,24 +305,6 @@ export const commands = {
 	 */
 	getSellers: (options?: InvokeOptions) => __TAURI_INVOKE<SellerView_Serialize[]>("get_sellers", undefined, options),
 	/**
-	 * Command handler to retrieve a seller by its identifier.
-	 *
-	 * This handler constructs the repository and query handler, executes the query
-	 * asynchronously and returns the `Seller` on success. On failure, it
-	 * converts the error into a `CommandError` preserving the error
-	 * message for logging/debugging.
-	 *
-	 * Parameters:
-	 * * `state`: Tauri-managed application state which provides a database pool.
-	 * * `id`: The identifier of the seller to retrieve.
-	 *
-	 * Returns:
-	 * - `Ok(Some(Seller))` when a matching seller exists,
-	 * - `Ok(None)` when no matching row is found
-	 * - `Err(CommandError)` when the ID cannot be parsed or a database error occurs.
-	 */
-	getSellerById: (id: SellerId, options?: InvokeOptions) => __TAURI_INVOKE<SellerView_Serialize | null>("get_seller_by_id", { id }, options),
-	/**
 	 * Command handler to create a new seller.
 	 *
 	 * This handler constructs the repository and command handler, executes the command
@@ -468,14 +445,6 @@ export const commands = {
 	 * the ID of the newly created track product.
 	 */
 	createRailwayTrackProduct: (input: CreateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackId>("create_railway_track_product", { input }, options),
-	/** Command handler to update an existing track product. */
-	updateRailwayTrackProduct: (input: UpdateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_track_product", { input }, options),
-	/** Command handler to delete an existing track product. */
-	deleteRailwayTrackProduct: (input: DeleteTrackProductArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_product", { input }, options),
-	/** Command handler to upsert one translation for a track product. */
-	upsertRailwayTrackProductTranslation: (input: UpsertTrackProductTranslationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("upsert_railway_track_product_translation", { input }, options),
-	/** Command handler to delete one translation for a track product. */
-	deleteRailwayTrackProductTranslation: (input: DeleteTrackProductTranslationArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_product_translation", { input }, options),
 	/**
 	 * Query handler to fetch all track inventories with summary information.
 	 *
@@ -573,8 +542,6 @@ export const commands = {
 	getDigitalSummary: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalSummary>("get_digital_summary", undefined, options),
 	/** A command handler to get all available decoders. */
 	getDecoders: (options?: InvokeOptions) => __TAURI_INVOKE<Decoder[]>("get_decoders", undefined, options),
-	/** A command handler to check if a DCC address is a duplicate. */
-	checkDccAddressDuplicate: (args: CheckDccAddressDuplicateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CheckDuplicateAddressResult_Serialize>("check_dcc_address_duplicate", { args }, options),
 	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
 	/** Record a purchase of decoders, adding its units to the stock, and return its id. */
@@ -587,12 +554,6 @@ export const commands = {
 	getDecoderInventory: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderStockView[]>("get_decoder_inventory", undefined, options),
 	/** Get all the purchases of decoders, most recent first. */
 	getDecoderPurchases: (options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseView_Serialize[]>("get_decoder_purchases", undefined, options),
-	/**
-	 * Get a preview of what will be included in the export.
-	 *
-	 * Returns counts for each entity type and estimated archive size.
-	 */
-	getExportPreview: (options?: InvokeOptions) => __TAURI_INVOKE<ExportPreview>("get_export_preview", undefined, options),
 	/**
 	 * Open the native file save dialog to select where to save the export.
 	 *
@@ -646,21 +607,8 @@ export const commands = {
 	 * 3. Cleans up temporary files
 	 */
 	cancelImportSession: (args: CancelImportSessionArgs, options?: InvokeOptions) => __TAURI_INVOKE<CancelImportSessionResponse>("cancel_import_session", { args }, options),
-	/**
-	 * Tauri command to get the current budget configuration.
-	 *
-	 * Returns `None` if no configuration has been set yet.
-	 */
-	getBudgetConfig: (options?: InvokeOptions) => __TAURI_INVOKE<BudgetConfigDto | null>("get_budget_config", undefined, options),
 	/** Tauri command to set or update the budget configuration. */
 	setBudgetConfig: (args: SetBudgetConfigArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<BudgetConfigDto>("set_budget_config", { args }, options),
-	/**
-	 * Tauri command to get monthly budget records for a year.
-	 *
-	 * Returns 12 monthly budget records with rollover calculations.
-	 * If year is not specified, uses the current year.
-	 */
-	getMonthlyBudgetRecords: (args: GetMonthlyBudgetRecordsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<MonthlyBudgetRecordDto[]>("get_monthly_budget_records", { args }, options),
 	/**
 	 * Tauri command to get budget dashboard summary.
 	 *
@@ -706,17 +654,6 @@ export const commands = {
 	 * List of extra budget entries for the specified year.
 	 */
 	getExtraBudgets: (args: GetExtraBudgetsArgs, options?: InvokeOptions) => __TAURI_INVOKE<ExtraBudgetDto_Serialize[]>("get_extra_budgets", { args }, options),
-	/**
-	 * Tauri command to get quarterly summaries with category breakdown.
-	 *
-	 * # Arguments
-	 * * `state` - App state for database access
-	 * * `args` - Arguments containing year and optional currency
-	 *
-	 * # Returns
-	 * List of quarterly summaries for the specified year, each with category breakdown.
-	 */
-	getQuarterlySummaries: (args: GetQuarterlySummariesArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<QuarterlySummary[]>("get_quarterly_summaries", { args }, options),
 	/** Get current Google connection status */
 	cloudBackupGetConnectionStatus: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionStatusResponse_Serialize>("cloud_backup_get_connection_status", undefined, options),
 	/** Initiate Google OAuth flow */
@@ -731,12 +668,8 @@ export const commands = {
 	cloudBackupListBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupListResponse>("cloud_backup_list_backups", undefined, options),
 	/** Restore database from backup */
 	cloudBackupRestore: (args: RestoreBackupArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_backup_restore", { args }, options),
-	/** Get current sync operation status */
-	cloudBackupGetSyncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatusResponse_Serialize>("cloud_backup_get_sync_status", undefined, options),
 	/** The absolute path of an image, if there is one. */
 	getImage: (image: ImageKind, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_image", { image }, options),
-	/** Adds or replaces an image with a copy of a file. */
-	uploadImageFromPath: (args: UploadImageFromPathArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_image_from_path", { args }, options),
 	/** Adds or replaces an image with the given content. */
 	uploadImageBytes: (args: UploadImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_image_bytes", { args }, options),
 	/** Deletes an image; does nothing when there is none. */
@@ -1676,13 +1609,6 @@ export type Category =
  */
 "RAILCARS";
 
-/**  Spending breakdown for a single category in a quarter. */
-export type CategorySpending = {
-	category: SpendingCategory,
-	amount: MonetaryAmountDto,
-	percentage: number | null,
-};
-
 /**
  *  The construction type of a rolling stock's chassis.
  *
@@ -1696,59 +1622,6 @@ export type ChassisType =
 "PLASTIC" |
 /**  Metal die-cast chassis construction (heavier, metal cast chassis parts). */
 "METAL_DIE_CAST";
-
-/**  Arguments for checking DCC address duplicates. */
-export type CheckDccAddressDuplicateArgs = CheckDccAddressDuplicateArgs_Serialize | CheckDccAddressDuplicateArgs_Deserialize;
-
-/**  Arguments for checking DCC address duplicates. */
-export type CheckDccAddressDuplicateArgs_Deserialize = {
-	/**  The DCC address to check (1-9999). */
-	dccAddress: number,
-	/**  Optional: exclude this ID from the check (for edit mode). */
-	excludeId?: string | null,
-};
-
-/**  Arguments for checking DCC address duplicates. */
-export type CheckDccAddressDuplicateArgs_Serialize = {
-	/**  The DCC address to check (1-9999). */
-	dccAddress: number,
-	/**  Optional: exclude this ID from the check (for edit mode). */
-	excludeId: string | null,
-};
-
-/**
- *  Result of checking for duplicate DCC addresses.
- *
- *  Used to validate that a DCC address is not already in use by another rolling stock
- *  when creating or modifying a digital rolling stock assignment.
- */
-export type CheckDuplicateAddressResult = CheckDuplicateAddressResult_Serialize | CheckDuplicateAddressResult_Deserialize;
-
-/**
- *  Result of checking for duplicate DCC addresses.
- *
- *  Used to validate that a DCC address is not already in use by another rolling stock
- *  when creating or modifying a digital rolling stock assignment.
- */
-export type CheckDuplicateAddressResult_Deserialize = {
-	/**  True if the address is already in use by another rolling stock */
-	is_duplicate: boolean,
-	/**  The rolling stock ID using this address, if any */
-	existing_rolling_stock_id?: DigitalRollingStockId | null,
-};
-
-/**
- *  Result of checking for duplicate DCC addresses.
- *
- *  Used to validate that a DCC address is not already in use by another rolling stock
- *  when creating or modifying a digital rolling stock assignment.
- */
-export type CheckDuplicateAddressResult_Serialize = {
-	/**  True if the address is already in use by another rolling stock */
-	is_duplicate: boolean,
-	/**  The rolling stock ID using this address, if any */
-	existing_rolling_stock_id: DigitalRollingStockId | null,
-};
 
 /**
  *  Identifier for a collection.
@@ -1946,60 +1819,6 @@ export type CollectionRailwayModel = {
 	category: Category,
 	/**  The power method of the railway model (e.g. AC, DC, Trix Express). */
 	powerMethod: PowerMethod,
-};
-
-/**
- *  Lifecycle statistics for the model railway collection.
- *
- *  Provides three distinct counts reflecting each lifecycle state, plus
- *  financial aggregates useful for dashboard summaries.
- */
-export type CollectionStats = CollectionStats_Serialize | CollectionStats_Deserialize;
-
-/**
- *  Lifecycle statistics for the model railway collection.
- *
- *  Provides three distinct counts reflecting each lifecycle state, plus
- *  financial aggregates useful for dashboard summaries.
- */
-export type CollectionStats_Deserialize = {
-	/**  Number of items in 'PREORDER' state (not yet physically received). */
-	preorderedCount: number,
-	/**  Number of physically owned active items (removed_date IS NULL, purchase_type = 'PURCHASED'). */
-	activeCount: number,
-	/**  Number of items that have been sold (purchase_type = 'SOLD'). */
-	soldCount: number,
-	/**  Sum of all deposit amounts for open preorders (in minor units). */
-	investmentAtRiskAmount: number,
-	/**  Currency code for `investment_at_risk_amount` (e.g. "EUR"). Null when no preorders. */
-	investmentAtRiskCurrency?: string | null,
-	/**  Realized profit/loss for all sold items: sum(sale_price - purchase_price) in minor units. */
-	realizedProfitAmount: number,
-	/**  Currency code for `realized_profit_amount`. Null when nothing has been sold. */
-	realizedProfitCurrency?: string | null,
-};
-
-/**
- *  Lifecycle statistics for the model railway collection.
- *
- *  Provides three distinct counts reflecting each lifecycle state, plus
- *  financial aggregates useful for dashboard summaries.
- */
-export type CollectionStats_Serialize = {
-	/**  Number of items in 'PREORDER' state (not yet physically received). */
-	preorderedCount: number,
-	/**  Number of physically owned active items (removed_date IS NULL, purchase_type = 'PURCHASED'). */
-	activeCount: number,
-	/**  Number of items that have been sold (purchase_type = 'SOLD'). */
-	soldCount: number,
-	/**  Sum of all deposit amounts for open preorders (in minor units). */
-	investmentAtRiskAmount: number,
-	/**  Currency code for `investment_at_risk_amount` (e.g. "EUR"). Null when no preorders. */
-	investmentAtRiskCurrency: string | null,
-	/**  Realized profit/loss for all sold items: sum(sale_price - purchase_price) in minor units. */
-	realizedProfitAmount: number,
-	/**  Currency code for `realized_profit_amount`. Null when nothing has been sold. */
-	realizedProfitCurrency: string | null,
 };
 
 /**
@@ -2828,20 +2647,6 @@ export type DeleteSparePurchaseArgs = {
 	purchaseId: SparePurchaseId,
 };
 
-/**  Command argument to delete an existing track product. */
-export type DeleteTrackProductArgs = {
-	/**  Track product id to delete. */
-	trackId: TrackId,
-};
-
-/**  Command argument to delete one track product translation. */
-export type DeleteTrackProductTranslationArgs = {
-	/**  Track product id to update. */
-	trackId: TrackId,
-	/**  Language code to delete. */
-	lang: Language,
-};
-
 /**  Command argument to delete a purchase of an inventory */
 export type DeleteTrackPurchaseArgs = {
 	/**  Inventory ID the purchase belongs to */
@@ -3237,20 +3042,6 @@ export type ExecuteImportArgs = {
 	sessionId: string,
 };
 
-/**  Export preview information */
-export type ExportPreview = {
-	railwayModelCount: number,
-	collectionItemCount: number,
-	sellerCount: number,
-	maintenanceLogCount: number,
-	dccRosterCount: number,
-	trainFormationCount: number,
-	imageCount: number,
-	orphanedImageCount: number,
-	estimatedSizeBytes: number,
-	warnings: string[],
-};
-
 /**  Result of a completed export operation. */
 export type ExportResult = {
 	/**  Path to the created archive */
@@ -3497,40 +3288,6 @@ export type GetExtraBudgetsArgs = {
 export type GetImportPreviewArgs = {
 	/**  Session ID from analyze_import_package */
 	sessionId: string,
-};
-
-/**  Arguments for querying monthly budget records. */
-export type GetMonthlyBudgetRecordsArgs = GetMonthlyBudgetRecordsArgs_Serialize | GetMonthlyBudgetRecordsArgs_Deserialize;
-
-/**  Arguments for querying monthly budget records. */
-export type GetMonthlyBudgetRecordsArgs_Deserialize = {
-	/**  Year to query (defaults to current year if not provided) */
-	year?: Year | null,
-};
-
-/**  Arguments for querying monthly budget records. */
-export type GetMonthlyBudgetRecordsArgs_Serialize = {
-	/**  Year to query (defaults to current year if not provided) */
-	year: Year | null,
-};
-
-/**  Arguments for querying quarterly summaries. */
-export type GetQuarterlySummariesArgs = GetQuarterlySummariesArgs_Serialize | GetQuarterlySummariesArgs_Deserialize;
-
-/**  Arguments for querying quarterly summaries. */
-export type GetQuarterlySummariesArgs_Deserialize = {
-	/**  Year to query (defaults to current year if not provided) */
-	year?: Year | null,
-	/**  Currency code (defaults to settings currency if not provided) */
-	currency?: string | null,
-};
-
-/**  Arguments for querying quarterly summaries. */
-export type GetQuarterlySummariesArgs_Serialize = {
-	/**  Year to query (defaults to current year if not provided) */
-	year: Year | null,
-	/**  Currency code (defaults to settings currency if not provided) */
-	currency: string | null,
 };
 
 /**
@@ -4361,12 +4118,6 @@ export type MonetaryAmount = {
 	 */
 	amount: number,
 	/**  Currency of the amount. */
-	currency: Currency,
-};
-
-/**  Monetary amount DTO to avoid exposing domain monetary structs in transport contracts. */
-export type MonetaryAmountDto = {
-	amount: number,
 	currency: Currency,
 };
 
@@ -5376,14 +5127,6 @@ export type QuarterlyActivityPoint = {
 	quarter: BudgetQuarter,
 	spendingLevel: SpendingLevel,
 	amount: number,
-};
-
-/**  Summary of spending for a quarter with category breakdown. */
-export type QuarterlySummary = {
-	year: number,
-	quarter: BudgetQuarter,
-	totalSpending: MonetaryAmountDto,
-	categoryBreakdown: CategorySpending[],
 };
 
 /**
@@ -7068,39 +6811,8 @@ export type SparePurchaseView_Serialize = {
 	purchaseDate: string,
 };
 
-/**
- *  What a purchase was for: one of the railway model categories, accessories, decoders, spare
- *  parts or publications.
- */
-export type SpendingCategory = "LOCOMOTIVES" | "TRAIN_SETS" | "STARTER_SETS" | "FREIGHT_CARS" | "PASSENGER_CARS" | "ELECTRIC_MULTIPLE_UNITS" | "RAILCARS" |
-/**  Tracks and scenery, which are not railway models. */
-"ACCESSORIES" | "DECODERS" |
-/**  Parts used by the maintenance of the models. */
-"SPARE_PARTS" |
-/**  Books and magazine issues. */
-"PUBLICATIONS";
-
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";
-
-/**  Sync operation status (for progress tracking) */
-export type SyncStatusResponse = SyncStatusResponse_Serialize | SyncStatusResponse_Deserialize;
-
-/**  Sync operation status (for progress tracking) */
-export type SyncStatusResponse_Deserialize = {
-	operationId?: string | null,
-	isSyncing: boolean,
-	progressPercent: number | null,
-	statusMessage: string,
-};
-
-/**  Sync operation status (for progress tracking) */
-export type SyncStatusResponse_Serialize = {
-	operationId: string | null,
-	isSyncing: boolean,
-	progressPercent: number | null,
-	statusMessage: string,
-};
 
 /**  The technical specification data for a rolling stock model */
 export type TechnicalSpecifications = TechnicalSpecifications_Serialize | TechnicalSpecifications_Deserialize;
@@ -7980,49 +7692,6 @@ export type UpdateSparePurchaseArgs = {
 	purchase: SparePurchaseArgs,
 };
 
-/**  Command argument to update an existing track product */
-export type UpdateTrackProductArgs = UpdateTrackProductArgs_Serialize | UpdateTrackProductArgs_Deserialize;
-
-/**  Command argument to update an existing track product */
-export type UpdateTrackProductArgs_Deserialize = {
-	/**  Track product id to update. */
-	trackId: TrackId,
-	/**  Manufacturer that produces this track product */
-	manufacturerId: ManufacturerId,
-	/**  Manufacturer's product code or name */
-	productCode: string,
-	/**  Geometric type of the track piece */
-	trackType: TrackType,
-	/**  Rail profile code describing the rail height */
-	trackCode: TrackCode,
-	/**  Whether this track piece includes an integrated roadbed */
-	withRoadbed: boolean,
-	/**  Length for straight track pieces, when applicable */
-	length?: Length | null,
-	/**  Radius for curved track elements, when applicable */
-	radius?: Length | null,
-};
-
-/**  Command argument to update an existing track product */
-export type UpdateTrackProductArgs_Serialize = {
-	/**  Track product id to update. */
-	trackId: TrackId,
-	/**  Manufacturer that produces this track product */
-	manufacturerId: ManufacturerId,
-	/**  Manufacturer's product code or name */
-	productCode: string,
-	/**  Geometric type of the track piece */
-	trackType: TrackType,
-	/**  Rail profile code describing the rail height */
-	trackCode: TrackCode,
-	/**  Whether this track piece includes an integrated roadbed */
-	withRoadbed: boolean,
-	/**  Length for straight track pieces, when applicable */
-	length: Length | null,
-	/**  Radius for curved track elements, when applicable */
-	radius: Length | null,
-};
-
 /**  Command argument to change a purchase of an inventory */
 export type UpdateTrackPurchaseArgs = UpdateTrackPurchaseArgs_Serialize | UpdateTrackPurchaseArgs_Deserialize;
 
@@ -8150,38 +7819,6 @@ export type UploadImageBytesArgs = {
 	/**  The original name of the file, only for the log */
 	fileName: string,
 	fileData: number[],
-};
-
-export type UploadImageFromPathArgs = {
-	image: ImageKind,
-	filePath: string,
-};
-
-/**  Command argument to upsert one track product translation. */
-export type UpsertTrackProductTranslationArgs = UpsertTrackProductTranslationArgs_Serialize | UpsertTrackProductTranslationArgs_Deserialize;
-
-/**  Command argument to upsert one track product translation. */
-export type UpsertTrackProductTranslationArgs_Deserialize = {
-	/**  Track product id to update. */
-	trackId: TrackId,
-	/**  Language code. */
-	lang: Language,
-	/**  Human-readable description. */
-	description?: string | null,
-	/**  Optional details. */
-	details?: string | null,
-};
-
-/**  Command argument to upsert one track product translation. */
-export type UpsertTrackProductTranslationArgs_Serialize = {
-	/**  Track product id to update. */
-	trackId: TrackId,
-	/**  Language code. */
-	lang: Language,
-	/**  Human-readable description. */
-	description: string | null,
-	/**  Optional details. */
-	details: string | null,
 };
 
 /**  Command argument with the spare parts used by a service. */

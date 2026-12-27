@@ -611,59 +611,6 @@ pub async fn insert_track_product(
     Ok(())
 }
 
-/// Updates an existing track product row by its `track_id`.
-#[allow(clippy::too_many_arguments)]
-pub async fn update_track_product(
-    executor: &mut sqlx::SqliteConnection,
-    track_id: &TrackId,
-    manufacturer_id: &str,
-    product_code: &str,
-    with_roadbed: i64,
-    length_mm: Option<i32>,
-    radius_mm: Option<i32>,
-    track_code: TrackCode,
-    track_type: TrackType,
-) -> Result<(), sqlx::Error> {
-    let sql = r#"
-        UPDATE track_products
-        SET manufacturer_id = ?1,
-            product_code = ?2,
-            with_roadbed = ?3,
-            length_mm = ?4,
-            radius_mm = ?5,
-            track_code = ?6,
-            track_type = ?7,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE track_id = ?8
-    "#;
-
-    sqlx::query(sql)
-        .bind(manufacturer_id)
-        .bind(product_code)
-        .bind(with_roadbed)
-        .bind(length_mm)
-        .bind(radius_mm)
-        .bind(track_code)
-        .bind(track_type)
-        .bind(track_id)
-        .execute(executor)
-        .await?;
-
-    Ok(())
-}
-
-/// Deletes a track product row by `track_id`.
-pub async fn delete_track_product(
-    executor: &mut sqlx::SqliteConnection,
-    track_id: &TrackId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM track_products WHERE track_id = ?1")
-        .bind(track_id)
-        .execute(executor)
-        .await?;
-    Ok(())
-}
-
 /// Creates or updates one translation row for a track product.
 pub async fn upsert_track_product_translation(
     executor: &mut sqlx::SqliteConnection,
@@ -693,23 +640,6 @@ pub async fn upsert_track_product_translation(
     .bind(language_code)
     .bind(description)
     .bind(details)
-    .execute(executor)
-    .await?;
-
-    Ok(())
-}
-
-/// Deletes one translation row for a track product language.
-pub async fn delete_track_product_translation(
-    executor: &mut sqlx::SqliteConnection,
-    track_id: &TrackId,
-    language_code: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "DELETE FROM track_product_translations WHERE track_id = ?1 AND language_code = ?2",
-    )
-    .bind(track_id)
-    .bind(language_code)
     .execute(executor)
     .await?;
 

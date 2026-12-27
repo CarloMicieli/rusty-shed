@@ -133,10 +133,6 @@ export function mockGetSellersResponse(sellers: unknown[]) {
   tauriMock.mockCommand('get_sellers', sellers);
 }
 
-export function mockGetSellerByIdResponse(seller: unknown | null) {
-  tauriMock.mockCommand('get_seller_by_id', seller);
-}
-
 export function mockCreateSellerResponse(seller: unknown) {
   tauriMock.mockCommand('create_seller', seller);
 }

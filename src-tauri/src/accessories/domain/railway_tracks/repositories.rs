@@ -25,12 +25,6 @@ pub trait TrackProductRepository: Send + Sync {
     /// Insert a `TrackProduct` master record.
     async fn insert_track(&mut self, track: &TrackProduct) -> Result<(), DomainError>;
 
-    /// Update a `TrackProduct` master record.
-    async fn update_track(&mut self, track: &TrackProduct) -> Result<(), DomainError>;
-
-    /// Delete a `TrackProduct` master record.
-    async fn delete_track(&mut self, track_id: &TrackId) -> Result<(), DomainError>;
-
     /// Create or update a translation row for the given product language.
     async fn upsert_translation(
         &mut self,
@@ -38,13 +32,6 @@ pub trait TrackProductRepository: Send + Sync {
         lang: Language,
         description: Option<String>,
         details: Option<String>,
-    ) -> Result<(), DomainError>;
-
-    /// Delete one translation row for the given product language.
-    async fn delete_translation(
-        &mut self,
-        track_id: &TrackId,
-        lang: Language,
     ) -> Result<(), DomainError>;
 
     /// Return all track products as display views (joined with manufacturer name).

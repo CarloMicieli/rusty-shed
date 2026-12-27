@@ -3,7 +3,6 @@ mod tests;
 
 pub mod archive_extractor;
 pub mod archive_writer;
-pub mod database_access_impl;
 pub mod disk_space_checker;
 pub mod duplicate_checker;
 pub mod file_picker;
@@ -23,7 +22,6 @@ pub mod sqlite_import_repository;
 
 pub use archive_extractor::*;
 pub use archive_writer::*;
-pub use database_access_impl::SqliteDatabaseExportAccess;
 pub use disk_space_checker::*;
 pub use duplicate_checker::DuplicateChecker;
 pub use file_picker::*;

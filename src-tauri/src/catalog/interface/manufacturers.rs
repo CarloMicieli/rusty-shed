@@ -1,6 +1,6 @@
 use crate::catalog::application::{
-    CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturerById,
-    GetManufacturers, MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
+    CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturers,
+    MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
 };
 use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
@@ -74,41 +74,6 @@ pub async fn get_manufacturers(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<Manufacturer>, CommandError> {
     get_manufacturers_inner(&state).await
-}
-
-/// Retrieve a manufacturer by its identifier.
-pub async fn get_manufacturer_by_id_inner(
-    state: &AppState,
-    manufacturer_id: ManufacturerId,
-) -> Result<Option<Manufacturer>, CommandError> {
-    info!(
-        "Fetching manufacturer {} from the database.",
-        manufacturer_id
-    );
-    let mut session = state.read_session().await?;
-    let domain = GetManufacturerById::execute(&mut session, manufacturer_id).await?;
-
-    let mut dto = domain.map(Manufacturer::from);
-    if let Some(value) = dto.as_mut() {
-        let id = value.id.clone();
-        let mut repo = session.manufacturers_repo();
-        value.usage_count = repo
-            .find_usage_count(&id)
-            .await
-            .map_err(CommandError::from)?;
-        drop(repo);
-    }
-
-    Ok(dto)
-}
-
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_manufacturer_by_id(
-    state: tauri::State<'_, AppState>,
-    manufacturer_id: ManufacturerId,
-) -> Result<Option<Manufacturer>, CommandError> {
-    get_manufacturer_by_id_inner(&state, manufacturer_id).await
 }
 
 fn normalize_optional(value: Option<String>) -> Option<String> {
@@ -593,53 +558,5 @@ mod tests {
 
         assert!(seeded.is_system_seeded);
         assert_eq!(seeded.usage_count, 0);
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_none_when_the_manufacturer_is_missing(pool: SqlitePool) {
-        let state = app_state(pool);
-        let missing_id = ManufacturerId::new_from_parts(&["missing-maker"]);
-
-        let manufacturer = get_manufacturer_by_id_inner(&state, missing_id)
-            .await
-            .expect("query should succeed");
-
-        assert!(manufacturer.is_none());
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_enrich_a_manufacturer_with_seeded_and_usage_metadata(pool: SqlitePool) {
-        let state = app_state(pool.clone());
-        let manufacturer_id = ManufacturerId::new_from_parts(&["seeded-maker"]);
-
-        sqlx::query(
-            r#"
-            INSERT INTO manufacturers (
-                id,
-                name,
-                status,
-                country_code,
-                website_url,
-                created_at,
-                updated_at,
-                version,
-                is_system_seeded
-            )
-            VALUES (?1, ?2, 'ACTIVE', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 1)
-            "#,
-        )
-        .bind(manufacturer_id.as_ref())
-        .bind("Seeded Manufacturer")
-        .execute(&pool)
-        .await
-        .expect("seed manufacturer should insert");
-
-        let manufacturer = get_manufacturer_by_id_inner(&state, manufacturer_id)
-            .await
-            .expect("query should succeed")
-            .expect("manufacturer should exist");
-
-        assert!(manufacturer.is_system_seeded);
-        assert_eq!(manufacturer.usage_count, 0);
     }
 }

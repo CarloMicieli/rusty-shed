@@ -1,6 +1,5 @@
 use crate::budget::application::add_extra_budget::{AddExtraBudgetInput, AddExtraBudgetUseCase};
 use crate::budget::application::budget_query;
-use crate::budget::application::historical_query;
 use crate::budget::application::remove_extra_budget::RemoveExtraBudgetUseCase;
 use crate::budget::application::set_budget::{SetBudgetInput, SetBudgetUseCase};
 use crate::budget::domain::BudgetUowExt;
@@ -9,10 +8,9 @@ use crate::budget::domain::monthly_budget_record::MonthStatus;
 use crate::budget::domain::monthly_budget_record::MonthlyBudgetRecord;
 use crate::budget::interface::command_args::{
     AddExtraBudgetArgs, BudgetBootstrapDto, BudgetConfigDto, BudgetDashboardSummary,
-    CategorySpending, ExtraBudgetDto, GetBudgetBootstrapArgs, GetExtraBudgetsArgs,
-    GetMonthlyBudgetRecordsArgs, GetQuarterlySummariesArgs, MonetaryAmountDto,
-    MonthlyBudgetRecordDto, MonthlySpendingPoint, QuarterlyActivityPoint, QuarterlySummary,
-    RemoveExtraBudgetArgs, SetBudgetConfigArgs, YearlySpendingPoint,
+    ExtraBudgetDto, GetBudgetBootstrapArgs, GetExtraBudgetsArgs, MonthlyBudgetRecordDto,
+    MonthlySpendingPoint, QuarterlyActivityPoint, RemoveExtraBudgetArgs, SetBudgetConfigArgs,
+    YearlySpendingPoint,
 };
 use crate::core::domain::Currency;
 use crate::core::domain::calendar::{Month, Year};
@@ -118,48 +116,9 @@ fn map_budget_dashboard_summary_dto(
     }
 }
 
-fn map_quarterly_summary_dto(
-    summary: crate::budget::domain::quarterly_summary::QuarterlySummary,
-) -> QuarterlySummary {
-    QuarterlySummary {
-        year: summary.year,
-        quarter: summary.quarter.into(),
-        total_spending: MonetaryAmountDto {
-            amount: summary.total_spending.amount,
-            currency: summary.total_spending.currency,
-        },
-        category_breakdown: summary
-            .category_breakdown
-            .into_iter()
-            .map(|entry| CategorySpending {
-                category: entry.category,
-                amount: MonetaryAmountDto {
-                    amount: entry.amount.amount,
-                    currency: entry.amount.currency,
-                },
-                percentage: entry.percentage,
-            })
-            .collect(),
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Inner (testable) implementations – take &AppState directly
 // ---------------------------------------------------------------------------
-
-pub async fn get_budget_config_inner(
-    state: &AppState,
-) -> Result<Option<BudgetConfigDto>, CommandError> {
-    info!("Fetching budget configuration");
-
-    let mut session = state.read_session().await?;
-    let config = {
-        let mut repo = session.budget_repo();
-        repo.get_config().await.map_err(CommandError::from)?
-    };
-
-    Ok(config.map(map_budget_config_dto))
-}
 
 pub async fn set_budget_config_inner(
     state: &AppState,
@@ -179,29 +138,6 @@ pub async fn set_budget_config_inner(
     unit_of_work.commit().await?;
 
     Ok(map_budget_config_dto(config))
-}
-
-pub async fn get_monthly_budget_records_inner(
-    state: &AppState,
-    args: GetMonthlyBudgetRecordsArgs,
-) -> Result<Vec<MonthlyBudgetRecordDto>, CommandError> {
-    let year = match args.year {
-        Some(y) => y,
-        None => Year::try_from(chrono::Local::now().year())
-            .map_err(|e| CommandError::from(DomainError::validation(e.to_string())))?,
-    };
-
-    info!("Fetching monthly budget records for year {}", year.value());
-
-    let mut session = state.read_session().await?;
-    let records = budget_query::get_monthly_budget_records(&mut session, year).await?;
-
-    let dtos: Result<Vec<_>, CommandError> = records
-        .into_iter()
-        .map(map_monthly_budget_record_dto)
-        .collect();
-
-    dtos
 }
 
 pub async fn get_budget_dashboard_inner(
@@ -336,45 +272,6 @@ pub async fn get_extra_budgets_inner(
     Ok(dtos)
 }
 
-pub async fn get_quarterly_summaries_inner(
-    state: &AppState,
-    year: Year,
-    currency_code: String,
-) -> Result<Vec<QuarterlySummary>, CommandError> {
-    info!("Fetching quarterly summaries for year {}", year.value());
-
-    let mut session = state.read_session().await?;
-    let summaries =
-        historical_query::get_quarterly_summaries(&mut session, year, &currency_code).await?;
-
-    Ok(summaries
-        .into_iter()
-        .map(map_quarterly_summary_dto)
-        .collect())
-}
-
-fn resolve_quarterly_year(input: Option<Year>) -> Result<Year, CommandError> {
-    match input {
-        Some(year) => Ok(year),
-        None => Year::try_from(chrono::Local::now().year())
-            .map_err(|e| CommandError::from(DomainError::validation(e.to_string()))),
-    }
-}
-
-async fn resolve_quarterly_currency(
-    app: tauri::AppHandle,
-    currency: Option<String>,
-) -> Result<String, CommandError> {
-    if let Some(code) = currency {
-        return Ok(code);
-    }
-
-    let settings = crate::settings::get_settings(app)
-        .await
-        .map_err(|e| CommandError::validation_field("currency", e))?;
-    Ok(settings.currency)
-}
-
 async fn resolve_budget_currency(
     app: tauri::AppHandle,
     currency: Option<String>,
@@ -397,17 +294,6 @@ async fn resolve_budget_currency(
 // Tauri command wrappers – thin shims that delegate to inner functions
 // ---------------------------------------------------------------------------
 
-/// Tauri command to get the current budget configuration.
-///
-/// Returns `None` if no configuration has been set yet.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_budget_config(
-    state: tauri::State<'_, AppState>,
-) -> Result<Option<BudgetConfigDto>, CommandError> {
-    get_budget_config_inner(&state).await
-}
-
 /// Tauri command to set or update the budget configuration.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -424,19 +310,6 @@ pub async fn set_budget_config(
 // - get_budget_dashboard (Phase 5 - US3)
 // - add_extra_budget (Phase 6 - US4)
 // - remove_extra_budget (Phase 6 - US4)
-
-/// Tauri command to get monthly budget records for a year.
-///
-/// Returns 12 monthly budget records with rollover calculations.
-/// If year is not specified, uses the current year.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_monthly_budget_records(
-    state: tauri::State<'_, AppState>,
-    args: GetMonthlyBudgetRecordsArgs,
-) -> Result<Vec<MonthlyBudgetRecordDto>, CommandError> {
-    get_monthly_budget_records_inner(&state, args).await
-}
 
 /// Tauri command to get budget dashboard summary.
 ///
@@ -471,9 +344,6 @@ pub async fn get_budget_bootstrap(
         .map_err(|e| CommandError::validation_field("settings", e))?;
     get_budget_bootstrap_inner(&state, args, &settings.currency).await
 }
-
-// Additional command handlers will be implemented in later phases:
-// - get_quarterly_summaries (Phase 8 - US6)
 
 /// Tauri command to add a one-time budget injection.
 ///
@@ -525,26 +395,6 @@ pub async fn get_extra_budgets(
     get_extra_budgets_inner(&state, args).await
 }
 
-/// Tauri command to get quarterly summaries with category breakdown.
-///
-/// # Arguments
-/// * `state` - App state for database access
-/// * `args` - Arguments containing year and optional currency
-///
-/// # Returns
-/// List of quarterly summaries for the specified year, each with category breakdown.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_quarterly_summaries(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    args: GetQuarterlySummariesArgs,
-) -> Result<Vec<QuarterlySummary>, CommandError> {
-    let year = resolve_quarterly_year(args.year)?;
-    let currency_code = resolve_quarterly_currency(app, args.currency).await?;
-    get_quarterly_summaries_inner(&state, year, currency_code).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -572,15 +422,10 @@ mod tests {
             .expect("budget config should be created");
     }
 
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_no_budget_config_when_it_is_missing(pool: SqlitePool) {
-        let state = app_state(pool);
-
-        let config = get_budget_config_inner(&state)
+    async fn bootstrap(state: &AppState, year: Option<Year>) -> BudgetBootstrapDto {
+        get_budget_bootstrap_inner(state, GetBudgetBootstrapArgs { year }, "EUR")
             .await
-            .expect("query should succeed");
-
-        assert!(config.is_none());
+            .expect("query should succeed")
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -588,9 +433,9 @@ mod tests {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
-        let config = get_budget_config_inner(&state)
+        let config = bootstrap(&state, None)
             .await
-            .expect("query should succeed")
+            .config
             .expect("config should exist");
 
         assert!(matches!(config.mode, BudgetMode::Yearly));
@@ -607,12 +452,10 @@ mod tests {
         let year = Year::try_from(2025).expect("valid year");
         seed_budget_config(&state).await;
 
-        let records = get_monthly_budget_records_inner(
-            &state,
-            GetMonthlyBudgetRecordsArgs { year: Some(year) },
-        )
-        .await
-        .expect("query should succeed");
+        let records = bootstrap(&state, Some(year))
+            .await
+            .monthly_records
+            .expect("a budget has records");
 
         assert_eq!(records.len(), 12);
     }
@@ -797,10 +640,10 @@ mod tests {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
-        let records =
-            get_monthly_budget_records_inner(&state, GetMonthlyBudgetRecordsArgs { year: None })
-                .await
-                .expect("query should succeed");
+        let records = bootstrap(&state, None)
+            .await
+            .monthly_records
+            .expect("a budget has records");
 
         assert_eq!(records.len(), 12);
         assert!(
@@ -844,19 +687,6 @@ mod tests {
         assert_eq!(entries[0].amount, 7_500);
         assert_eq!(entries[0].currency, Currency::EUR);
         assert_eq!(entries[0].reason.as_deref(), Some("Bonus"));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_no_quarterly_summaries_for_a_year_without_data(pool: SqlitePool) {
-        let state = app_state(pool);
-        let year = Year::try_from(2025).expect("valid year");
-        seed_budget_config(&state).await;
-
-        let summaries = get_quarterly_summaries_inner(&state, year, "EUR".to_string())
-            .await
-            .expect("query should succeed");
-
-        assert!(summaries.is_empty());
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -913,19 +743,6 @@ mod tests {
         .expect("query should succeed");
 
         assert!(entries.into_iter().all(|item| item.id != entry.id));
-    }
-
-    #[test]
-    fn it_should_prefer_an_explicit_quarterly_year() {
-        let year = Year::try_from(2024).expect("valid year");
-        let resolved = resolve_quarterly_year(Some(year)).expect("resolution should succeed");
-        assert_eq!(resolved.value(), 2024);
-    }
-
-    #[test]
-    fn it_should_default_the_quarterly_year_to_the_current_year() {
-        let resolved = resolve_quarterly_year(None).expect("resolution should succeed");
-        assert_eq!(resolved.value(), chrono::Local::now().year());
     }
 
     #[test]
@@ -997,45 +814,5 @@ mod tests {
 
         let result = map_monthly_budget_record_dto(record);
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
-    }
-
-    #[test]
-    fn it_should_map_the_total_and_category_breakdown_of_a_quarter() {
-        use crate::budget::domain::SpendingCategory;
-        use crate::budget::domain::dashboard::BudgetQuarter;
-
-        let summary = crate::budget::domain::quarterly_summary::QuarterlySummary::new(
-            2026,
-            BudgetQuarter::Q2,
-            vec![
-                crate::budget::domain::quarterly_summary::CategorySpending {
-                    category: SpendingCategory::Locomotives,
-                    amount: MonetaryAmount::new(3_000, Currency::EUR),
-                    percentage: 60.0,
-                },
-                crate::budget::domain::quarterly_summary::CategorySpending {
-                    category: SpendingCategory::Accessories,
-                    amount: MonetaryAmount::new(2_000, Currency::EUR),
-                    percentage: 40.0,
-                },
-            ],
-        );
-
-        let dto = map_quarterly_summary_dto(summary);
-
-        assert_eq!(dto.year, 2026);
-        assert!(matches!(
-            dto.quarter,
-            crate::budget::interface::command_args::BudgetQuarter::Q2
-        ));
-        assert_eq!(dto.total_spending.amount, 5_000);
-        assert_eq!(dto.total_spending.currency, Currency::EUR);
-        assert_eq!(dto.category_breakdown.len(), 2);
-        assert_eq!(dto.category_breakdown[0].amount.amount, 3_000);
-        assert_eq!(dto.category_breakdown[1].amount.amount, 2_000);
-        assert_eq!(
-            dto.category_breakdown[1].category,
-            SpendingCategory::Accessories
-        );
     }
 }

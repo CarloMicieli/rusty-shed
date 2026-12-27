@@ -1,5 +1,5 @@
-use crate::catalog::application::{GetRailwayCompanies, GetRailwayCompanyById};
-use crate::catalog::domain::railway_company::{RailwayCompany, RailwayCompanyId};
+use crate::catalog::application::GetRailwayCompanies;
+use crate::catalog::domain::railway_company::RailwayCompany;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use tracing::info;
@@ -21,28 +21,4 @@ pub async fn get_railway_companies(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<RailwayCompany>, CommandError> {
     get_railway_companies_inner(&state).await
-}
-
-/// Retrieve a railway company by its identifier.
-pub async fn get_railway_company_by_id_inner(
-    state: &AppState,
-    railway_company_id: RailwayCompanyId,
-) -> Result<Option<RailwayCompany>, CommandError> {
-    info!(
-        "Fetching railway company {} from the database.",
-        railway_company_id
-    );
-    let mut session = state.read_session().await?;
-    let railway_company = GetRailwayCompanyById::execute(&mut session, railway_company_id).await?;
-    Ok(railway_company)
-}
-
-/// Tauri command to retrieve a railway company by its identifier.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn get_railway_company_by_id(
-    state: tauri::State<'_, AppState>,
-    railway_company_id: RailwayCompanyId,
-) -> Result<Option<RailwayCompany>, CommandError> {
-    get_railway_company_by_id_inner(&state, railway_company_id).await
 }

@@ -403,37 +403,6 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         Ok(())
     }
 
-    /// Updates an existing [`TrackProduct`] master record.
-    async fn update_track(&mut self, track: &TrackProduct) -> Result<(), DomainError> {
-        let length_mm = Self::sqlite_length(track.length.map(|length| length.quantity()))?;
-        let radius_mm = Self::sqlite_length(track.radius.map(|radius| radius.quantity()))?;
-
-        database::update_track_product(
-            &mut *self.executor,
-            &track.track_id,
-            track.manufacturer_id.as_ref(),
-            &track.product_code,
-            if track.with_roadbed { 1 } else { 0 },
-            length_mm,
-            radius_mm,
-            track.track_code.clone(),
-            track.track_type.clone(),
-        )
-        .await
-        .map_err(DomainError::from)?;
-
-        Ok(())
-    }
-
-    /// Deletes a [`TrackProduct`] master record.
-    async fn delete_track(&mut self, track_id: &TrackId) -> Result<(), DomainError> {
-        database::delete_track_product(&mut *self.executor, track_id)
-            .await
-            .map_err(DomainError::from)?;
-
-        Ok(())
-    }
-
     /// Creates or replaces one translation row.
     async fn upsert_translation(
         &mut self,
@@ -448,23 +417,6 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
             &lang.to_string(),
             description,
             details,
-        )
-        .await
-        .map_err(DomainError::from)?;
-
-        Ok(())
-    }
-
-    /// Deletes one translation row.
-    async fn delete_translation(
-        &mut self,
-        track_id: &TrackId,
-        lang: Language,
-    ) -> Result<(), DomainError> {
-        database::delete_track_product_translation(
-            &mut *self.executor,
-            track_id,
-            &lang.to_string(),
         )
         .await
         .map_err(DomainError::from)?;

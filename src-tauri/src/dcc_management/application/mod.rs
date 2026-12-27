@@ -1,4 +1,3 @@
-pub mod check_duplicate_address;
 pub mod decoder_purchases;
 mod decoder_source;
 pub mod get_decoders;
@@ -12,7 +11,6 @@ pub mod testing;
 pub mod update_digital_rolling_stock;
 pub mod views;
 
-pub use check_duplicate_address::CheckDuplicateAddressUseCase;
 pub use decoder_purchases::{
     AddDecoderPurchaseUseCase, DecoderPurchaseInput, DeleteDecoderPurchaseUseCase,
     GetDecoderInventoryQuery, GetDecoderPurchasesQuery, UpdateDecoderPurchaseUseCase,

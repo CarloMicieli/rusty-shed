@@ -265,14 +265,6 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
         database::get_multi_year_monthly_spending(self.executor, start_year, end_year, currency)
             .await
     }
-
-    async fn get_quarterly_spending_by_category(
-        &mut self,
-        year: i32,
-        currency: &str,
-    ) -> Result<Vec<(i32, String, i64)>, DomainError> {
-        database::get_quarterly_spending_by_category(self.executor, year, currency).await
-    }
 }
 
 impl BudgetUowExt for SqliteUnitOfWork {
@@ -535,7 +527,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn it_should_return_multi_year_and_quarterly_aggregates(conn: sqlx::SqlitePool) {
+    async fn it_should_return_multi_year_aggregates(conn: sqlx::SqlitePool) {
         let mut uow = SqliteUnitOfWork::new(&conn)
             .await
             .expect("should create unit of work");
@@ -548,12 +540,6 @@ mod tests {
                 .await
                 .expect("multi year query should succeed");
             assert_eq!(multi_year, vec![(2025, 12, Spending::new(17_500, 0, 0))]);
-
-            let quarterly = repo
-                .get_quarterly_spending_by_category(2025, "EUR")
-                .await
-                .expect("quarterly query should succeed");
-            assert_eq!(quarterly, vec![(4, "LOCOMOTIVES".to_string(), 17_500)]);
         }
 
         uow.commit().await.expect("commit should succeed");
@@ -720,7 +706,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_collection.sql")
     )]
-    async fn it_should_map_multi_year_and_quarterly_query_failures(conn: sqlx::SqlitePool) {
+    async fn it_should_map_multi_year_query_failures(conn: sqlx::SqlitePool) {
         sqlx::query("DROP TABLE purchase_infos")
             .execute(&conn)
             .await
@@ -730,26 +716,15 @@ mod tests {
             .await
             .expect("should create unit of work");
 
-        let (multi_year_err, quarterly_err) = {
-            let mut repo = uow.budget_repo();
-            let multi_year_err = repo
-                .get_multi_year_monthly_spending(2024, 2025, "EUR")
-                .await
-                .expect_err("query should fail");
-            let quarterly_err = repo
-                .get_quarterly_spending_by_category(2025, "EUR")
-                .await
-                .expect_err("query should fail");
-            (multi_year_err, quarterly_err)
-        };
+        let multi_year_err = uow
+            .budget_repo()
+            .get_multi_year_monthly_spending(2024, 2025, "EUR")
+            .await
+            .expect_err("query should fail");
 
         assert!(
             matches!(multi_year_err, DomainError::Infrastructure { .. }),
             "{multi_year_err:?}"
-        );
-        assert!(
-            matches!(quarterly_err, DomainError::Infrastructure { .. }),
-            "{quarterly_err:?}"
         );
     }
 
