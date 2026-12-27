@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { WishlistItem } from '#lib/bindings.ts';
+  import type { WishlistItemView } from '#lib/bindings.ts';
   import WishlistItemCard from './WishlistItemCard.svelte';
 
   interface Props {
-    items: WishlistItem[];
+    items: WishlistItemView[];
     wishlistId: string;
     onRemove?: (itemId: string) => void;
     onMove?: (itemId: string) => void;

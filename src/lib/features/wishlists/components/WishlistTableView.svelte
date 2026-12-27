@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { WishlistItem } from '#lib/bindings.ts';
+  import type { WishlistItemView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import WishlistTableRow from './WishlistTableRow.svelte';
 
   interface Props {
-    items: WishlistItem[];
+    items: WishlistItemView[];
     activeWishlistId: string | null;
     onRemove?: (itemId: string) => void;
     onMove?: (itemId: string) => void;

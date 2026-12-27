@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
 
-// WishlistTableRow mounts and makes IPC calls in onMount — mock the whole module
+// The photo of a row is loaded with an IPC call — mock the whole module
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayModelById: vi.fn().mockResolvedValue(null),
     getImage: vi.fn().mockResolvedValue(null)
   }
 }));
@@ -50,12 +49,22 @@ vi.mock('#lib/paraglide/messages.js', () => ({
 }));
 
 import WishlistTableView from '../WishlistTableView.svelte';
-import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
+import type { WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
 
-function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
+function makeItem(overrides: Partial<WishlistItemView> = {}): WishlistItemView {
   return {
     id: 'trn:wishlist-item:test-1',
     railwayModelId: 'trn:railway-model:acme:37858',
+    railwayModel: {
+      railwayModelId: 'trn:railway-model:acme:37858',
+      manufacturer: 'A.C.M.E.',
+      productCode: '37858',
+      description: 'Class 218 Diesel Locomotive',
+      scale: 'H0',
+      epoch: 'IV',
+      category: 'LOCOMOTIVES',
+      powerMethod: 'DC'
+    },
     priority: 'NORMAL',
     status: 'WANTED',
     addedDate: '2024-01-01',
@@ -65,11 +74,11 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     purchasedPrice: null,
     trackedPrices: [],
     ...overrides
-  } as unknown as WishlistItem;
+  } as unknown as WishlistItemView;
 }
 
 const defaultProps = {
-  items: [] as WishlistItem[],
+  items: [] as WishlistItemView[],
   activeWishlistId: 'wl-1',
   otherTargets: [] as WishlistPreview[],
   onRemove: vi.fn(),

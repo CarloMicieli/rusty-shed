@@ -1,7 +1,6 @@
 import type { RailwayModelView, WishlistItem } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { getModelWithImage, getWishlist } from './services/WishlistService';
-import { toWishlistItem } from './utils/wishlist-items';
 
 /** One item of a wishlist, for its own page */
 export class WishlistItemState {
@@ -55,14 +54,14 @@ export class WishlistItemState {
       return;
     }
 
-    const view = wishlist.data?.items?.find(({ id }) => id === this.#itemId);
-    if (!wishlist.data || !view) {
+    const item = wishlist.data?.items?.find(({ id }) => id === this.#itemId);
+    if (!wishlist.data || !item) {
       this.#error = null;
       this.#isMissing = true;
       return;
     }
 
-    const details = await getModelWithImage(view.railway_model_id);
+    const details = await getModelWithImage(item.railwayModelId);
     if (request !== this.#request) return;
     if (!details.ok) {
       this.#error = details.error;
@@ -72,7 +71,7 @@ export class WishlistItemState {
     this.#error = null;
     this.#isMissing = false;
     this.#wishlistName = wishlist.data.name;
-    this.#item = toWishlistItem(view);
+    this.#item = item;
     this.#model = details.data.model;
     this.#imagePath = details.data.imagePath;
   }

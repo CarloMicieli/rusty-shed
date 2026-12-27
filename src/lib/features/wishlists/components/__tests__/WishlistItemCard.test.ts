@@ -1,24 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { RailwayModelView_Serialize, WishlistItem } from '#lib/bindings.ts';
+import type { WishlistItemView } from '#lib/bindings.ts';
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayModelById: vi.fn().mockResolvedValue({
-      id: 'trn:railway-model:acme:37858',
-      description: 'Class 218 Diesel Locomotive',
-      descriptionLang: 'en',
-      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-      productCode: '37858',
-      category: 'LOCOMOTIVES',
-      scale: 'H0',
-      epoch: 'IV',
-      powerMethod: 'DC',
-      deliveryDate: null,
-      availabilityStatus: null,
-      details: null
-    } as unknown as RailwayModelView_Serialize),
     getImage: vi.fn().mockResolvedValue(null)
   }
 }));
@@ -61,10 +47,20 @@ vi.mock('#lib/paraglide/messages.js', () => ({
 import WishlistItemCard from '../WishlistItemCard.svelte';
 import { commands } from '#lib/bindings.ts';
 
-function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
+function makeItem(overrides: Partial<WishlistItemView> = {}): WishlistItemView {
   return {
     id: 'trn:wishlist-item:test-1',
     railwayModelId: 'trn:railway-model:acme:37858',
+    railwayModel: {
+      railwayModelId: 'trn:railway-model:acme:37858',
+      manufacturer: 'A.C.M.E.',
+      productCode: '37858',
+      description: 'Class 218 Diesel Locomotive',
+      scale: 'H0',
+      epoch: 'IV',
+      category: 'LOCOMOTIVES',
+      powerMethod: 'DC'
+    },
     priority: 'NORMAL',
     status: 'WANTED',
     addedDate: '2024-01-01',
@@ -74,27 +70,13 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     purchasedPrice: null,
     trackedPrices: [],
     ...overrides
-  } as unknown as WishlistItem;
+  } as unknown as WishlistItemView;
 }
 
 describe('WishlistItemCard', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-      id: 'trn:railway-model:acme:37858',
-      description: 'Class 218 Diesel Locomotive',
-      descriptionLang: 'en',
-      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-      productCode: '37858',
-      category: 'LOCOMOTIVES',
-      scale: 'H0',
-      epoch: 'IV',
-      powerMethod: 'DC',
-      deliveryDate: null,
-      availabilityStatus: null,
-      details: null
-    } as unknown as RailwayModelView_Serialize);
     vi.mocked(commands.getImage).mockResolvedValue(null);
   });
 
@@ -173,7 +155,7 @@ describe('WishlistItemCard', () => {
           status: 'PURCHASED',
           desiredPrice: { amount: 10000, currency: 'EUR' },
           purchasedPrice: { amount: 9000, currency: 'EUR' }
-        } as Partial<WishlistItem>),
+        } as Partial<WishlistItemView>),
         wishlistId: 'wl-1'
       }
     });

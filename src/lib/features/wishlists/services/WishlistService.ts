@@ -26,9 +26,9 @@ export function getWishlists(): Promise<SafeResult<WishlistView[]>> {
   return safeCmd(() => commands.getWishlists());
 }
 
-/** One wishlist with its items, or null when there is none with this id */
+/** One wishlist with its items and what to show of their models, or null when there is none */
 export function getWishlist(id: string): Promise<SafeResult<WishlistView | null>> {
-  return safeCmd(() => commands.getWishlistById(id));
+  return safeCmd(() => commands.getWishlistById(id, getLocale()));
 }
 
 export function createWishlist(args: CreateWishlistArgs): Promise<SafeResult<WishlistPreview>> {
@@ -81,11 +81,6 @@ export function trackPrice(args: TrackWishlistPriceArgs): Promise<SafeResult<Wis
 
 export function removePrice(args: RemoveWishlistPriceArgs): Promise<SafeResult<WishlistItem>> {
   return safeCmd(() => commands.removeWishlistPrice(args));
-}
-
-/** The model of an item, with its texts in the language of the app */
-export function getModel(id: string): Promise<SafeResult<RailwayModelView | null>> {
-  return safeCmd(() => commands.getRailwayModelById(id, getLocale()));
 }
 
 /** The model of an item with the path of its image; each is null when missing */

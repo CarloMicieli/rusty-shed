@@ -8,11 +8,11 @@ import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelt
 
 const item = (id: string) => ({
   id,
-  railway_model_id: 'm-' + id,
+  railwayModelId: 'm-' + id,
   priority: 'NORMAL',
   status: 'WANTED',
-  added_date: '2026-01-01',
-  tracked_prices: []
+  addedDate: '2026-01-01',
+  trackedPrices: []
 });
 beforeEach(() => {
   const lists: Record<string, ReturnType<typeof item>[]> = {

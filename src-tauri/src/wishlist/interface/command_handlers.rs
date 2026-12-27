@@ -39,7 +39,7 @@ use crate::wishlist::interface::{
 use garde::Validate;
 use tracing::info;
 // SimplifiedRailwayModelArgs is referenced via the command args; no direct import needed here.
-use crate::core::domain::{Currency, MonetaryAmount};
+use crate::core::domain::{Currency, Language, MonetaryAmount};
 
 // ---------------------------------------------------------------------------
 // Inner (testable) implementations – take &AppState directly
@@ -48,10 +48,11 @@ use crate::core::domain::{Currency, MonetaryAmount};
 pub async fn get_wishlist_by_id_inner(
     state: &AppState,
     id: &WishlistId,
+    lang: Language,
 ) -> Result<Option<WishlistView>, CommandError> {
     info!("Fetching wishlist with ID: {}", id);
     let mut session = state.read_session().await?;
-    let result = GetWishlistByIdQuery::execute(&mut session, id).await?;
+    let result = GetWishlistByIdQuery::execute(&mut session, id, lang).await?;
     Ok(result)
 }
 
@@ -282,14 +283,17 @@ pub async fn remove_wishlist_price_inner(
 // Tauri command wrappers
 // ---------------------------------------------------------------------------
 
-/// Tauri command to get a wishlist by its ID.
+/// Tauri command to get a wishlist by its ID, with its items and a summary of their models.
+///
+/// The models are described in `lang`, or in another language when they have no text in it.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_wishlist_by_id(
     state: tauri::State<'_, AppState>,
     id: WishlistId,
+    lang: Language,
 ) -> Result<Option<WishlistView>, CommandError> {
-    get_wishlist_by_id_inner(&state, &id).await
+    get_wishlist_by_id_inner(&state, &id, lang).await
 }
 
 /// Tauri command to retrieve all wishlists.
@@ -467,7 +471,7 @@ mod tests {
     async fn it_should_return_no_wishlist_for_the_id(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let id = WishlistId::default();
-        let result = get_wishlist_by_id_inner(&state, &id).await?;
+        let result = get_wishlist_by_id_inner(&state, &id, Language::English).await?;
         assert!(result.is_none());
         Ok(())
     }
@@ -479,12 +483,65 @@ mod tests {
     async fn it_should_return_the_wishlist_for_the_id(pool: SqlitePool) -> Result<()> {
         let state = app_state(pool);
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
-        let result = get_wishlist_by_id_inner(&state, &id).await?;
+        let result = get_wishlist_by_id_inner(&state, &id, Language::English).await?;
         assert!(result.is_some());
         let view = result.unwrap();
         assert_eq!(view.name, "Test Wishlist");
         let items = view.items.expect("items should be present");
         assert_eq!(items.len(), 1);
+        assert_eq!(
+            serde_json::to_value(&items[0].railway_model)?,
+            serde_json::json!({
+                "railwayModelId": "trn:railway-model:acme:60100",
+                "manufacturer": "ACME",
+                "productCode": "60100",
+                "description": "Test model",
+                "scale": "H0",
+                "epoch": "IV",
+                "category": "LOCOMOTIVES",
+                "powerMethod": "DC"
+            })
+        );
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlists.sql")
+    )]
+    async fn it_should_describe_every_item_in_the_language_when_it_can(
+        pool: SqlitePool,
+    ) -> Result<()> {
+        let state = app_state(pool.clone());
+        let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
+        let describe = async |lang| -> Result<Vec<String>> {
+            let view = get_wishlist_by_id_inner(&state, &id, lang).await?.unwrap();
+            let items = view.items.unwrap();
+            Ok(items
+                .into_iter()
+                .map(|item| item.railway_model.description)
+                .collect())
+        };
+        let only_english = vec!["Locomotiva elettrica E.444.005 Tartaruga"; 2];
+
+        // Both items stand for the same model, which has no Italian text yet, then an empty one
+        assert_eq!(describe(Language::Italian).await?, only_english);
+        sqlx::query(
+            "INSERT INTO railway_model_translations (railway_model_id, language_code, description)
+             VALUES ('trn:railway-model:acme:60100', 'it', ' ')",
+        )
+        .execute(&pool)
+        .await?;
+        assert_eq!(describe(Language::Italian).await?, only_english);
+
+        sqlx::query(
+            "UPDATE railway_model_translations SET description = 'Tartaruga'
+             WHERE language_code = 'it'",
+        )
+        .execute(&pool)
+        .await?;
+        assert_eq!(describe(Language::Italian).await?, vec!["Tartaruga"; 2]);
+        assert_eq!(describe(Language::English).await?, only_english);
         Ok(())
     }
 
@@ -526,7 +583,9 @@ mod tests {
         rename_wishlist_inner(&state, args).await?;
 
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
-        let view = get_wishlist_by_id_inner(&state, &id).await?.unwrap();
+        let view = get_wishlist_by_id_inner(&state, &id, Language::English)
+            .await?
+            .unwrap();
         assert_eq!(view.name, "Renamed List");
         Ok(())
     }
@@ -593,7 +652,7 @@ mod tests {
         delete_wishlist_inner(&state, id.clone()).await?;
 
         let wid = WishlistId::try_from(id.as_str())?;
-        let result = get_wishlist_by_id_inner(&state, &wid).await?;
+        let result = get_wishlist_by_id_inner(&state, &wid, Language::English).await?;
         assert!(result.is_none());
         Ok(())
     }
@@ -654,7 +713,9 @@ mod tests {
 
         // Verify count increased
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
-        let view = get_wishlist_by_id_inner(&state, &id).await?.unwrap();
+        let view = get_wishlist_by_id_inner(&state, &id, Language::English)
+            .await?
+            .unwrap();
         assert_eq!(view.items.unwrap().len(), 2);
         Ok(())
     }
@@ -671,7 +732,9 @@ mod tests {
         remove_from_wishlist_inner(&state, item_id).await?;
 
         let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
-        let view = get_wishlist_by_id_inner(&state, &id).await?.unwrap();
+        let view = get_wishlist_by_id_inner(&state, &id, Language::English)
+            .await?
+            .unwrap();
         assert!(view.items.unwrap().is_empty());
         Ok(())
     }
@@ -693,7 +756,9 @@ mod tests {
         move_item_to_list_inner(&state, args).await?;
 
         let dest_id = WishlistId::try_from("trn:wishlist:c9950910-96e1-47ae-8097-cd0ebbaa83f5")?;
-        let dest = get_wishlist_by_id_inner(&state, &dest_id).await?.unwrap();
+        let dest = get_wishlist_by_id_inner(&state, &dest_id, Language::English)
+            .await?
+            .unwrap();
         // destination had 2 items, now has 3
         assert_eq!(dest.items.unwrap().len(), 3);
         Ok(())
@@ -805,7 +870,7 @@ mod tests {
         add_railway_model_to_wish_list_inner(&state, args).await?;
 
         let id = WishlistId::try_from(wishlist_id.as_str())?;
-        let updated = get_wishlist_by_id_inner(&state, &id)
+        let updated = get_wishlist_by_id_inner(&state, &id, Language::English)
             .await?
             .expect("wishlist should exist");
         let items = updated.items.expect("wishlist items should be present");
@@ -879,9 +944,13 @@ mod tests {
     }
 
     async fn stored_item(state: &AppState, wishlist_id: &str) -> Result<Vec<i64>> {
-        let view = get_wishlist_by_id_inner(state, &WishlistId::try_from(wishlist_id)?)
-            .await?
-            .expect("wishlist");
+        let view = get_wishlist_by_id_inner(
+            state,
+            &WishlistId::try_from(wishlist_id)?,
+            Language::English,
+        )
+        .await?
+        .expect("wishlist");
         let item = view
             .items
             .expect("items")

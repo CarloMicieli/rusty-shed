@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::wishlist::application::queries::WishlistView;
 use crate::wishlist::domain::repository::WishlistUowExt;
@@ -12,6 +13,7 @@ impl GetWishlistByIdQuery {
     /// # Arguments
     /// - `unit_of_work`: transactional unit providing repository access.
     /// - `id`: identifier of the wishlist to retrieve.
+    /// - `lang`: the language of the descriptions of the models.
     ///
     /// # Returns
     /// * `Ok(Some(WishlistView))` if the wishlist is found.
@@ -24,23 +26,31 @@ impl GetWishlistByIdQuery {
     pub async fn execute<U>(
         unit_of_work: &mut U,
         id: &WishlistId,
+        lang: Language,
     ) -> Result<Option<WishlistView>, DomainError>
     where
         U: WishlistUowExt + Send,
     {
-        let wishlist = unit_of_work.wishlist_repository().find_by_id(id).await?;
-        Ok(wishlist.map(WishlistView::from))
+        let mut repository = unit_of_work.wishlist_repository();
+        let Some(wishlist) = repository.find_by_id(id).await? else {
+            return Ok(None);
+        };
+        let models = repository.find_railway_models(id, lang).await?;
+
+        WishlistView::with_items(wishlist, models).map(Some)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::GetWishlistByIdQuery;
+    use crate::core::domain::Language;
     use crate::core::domain::metadata::Metadata;
     use crate::wishlist::application::testing::FakeUow;
     use crate::wishlist::domain::MockWishlistRepository;
     use crate::wishlist::domain::wishlist::Wishlist;
     use crate::wishlist::domain::wishlist_id::WishlistId;
+    use mockall::predicate::eq;
     use pretty_assertions::assert_eq;
 
     #[tokio::test]
@@ -53,7 +63,7 @@ mod tests {
             .returning(move |_| Ok(None));
 
         let mut uow = FakeUow::new(mock);
-        let res = GetWishlistByIdQuery::execute(&mut uow, &id_clone)
+        let res = GetWishlistByIdQuery::execute(&mut uow, &id_clone, Language::English)
             .await
             .unwrap();
 
@@ -78,8 +88,15 @@ mod tests {
             }))
         });
 
+        mock.expect_find_railway_models()
+            .with(eq(id.clone()), eq(Language::Italian))
+            .times(1)
+            .returning(|_, _| Ok(vec![]));
+
         let mut uow = FakeUow::new(mock);
-        let res = GetWishlistByIdQuery::execute(&mut uow, &id).await.unwrap();
+        let res = GetWishlistByIdQuery::execute(&mut uow, &id, Language::Italian)
+            .await
+            .unwrap();
 
         assert!(res.is_some());
         let view = res.unwrap();

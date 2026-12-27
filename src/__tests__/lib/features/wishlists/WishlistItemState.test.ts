@@ -12,7 +12,7 @@ import { WishlistItemState } from '#lib/features/wishlists/WishlistItemState.sve
 const wishlist = (notes: string | null = null) => ({
   id: 'w1',
   name: 'Main',
-  items: [{ id: 'i1', railway_model_id: 'm1', status: 'WANTED', notes }]
+  items: [{ id: 'i1', railwayModelId: 'm1', status: 'WANTED', notes }]
 });
 
 describe('WishlistItemState', () => {

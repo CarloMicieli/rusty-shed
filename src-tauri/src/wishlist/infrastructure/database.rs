@@ -1,8 +1,10 @@
+use crate::core::domain::Language;
 use crate::core::domain::MonetaryAmount;
 use crate::wishlist::domain::tracked_price::TrackedPrice;
 use crate::wishlist::domain::tracked_price_id::TrackedPriceId;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
+use crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel;
 use crate::wishlist::infrastructure::entities::{
     TrackedPriceRow, WishlistItemRow, WishlistPreviewAggregateRow, WishlistRow,
 };
@@ -24,6 +26,41 @@ pub async fn find_wishlist_by_id(
         .await?;
 
     Ok(res)
+}
+
+/// The models of the items of a wishlist, each one once, described in `lang` when possible.
+pub async fn find_railway_models_by_wishlist_id(
+    executor: &mut sqlx::SqliteConnection,
+    wishlist_id: &WishlistId,
+    lang: Language,
+) -> Result<Vec<WishlistRailwayModel>, sqlx::Error> {
+    let sql = r#"
+            SELECT
+                rm.id AS railway_model_id,
+                m.name AS manufacturer,
+                rm.product_code,
+                COALESCE(t.description, '') AS description,
+                rm.scale,
+                rm.epoch,
+                rm.category,
+                rm.power_method
+            FROM railway_models AS rm
+            JOIN manufacturers AS m ON m.id = rm.manufacturer_id
+            LEFT JOIN railway_model_translations AS t
+                ON t.railway_model_id = rm.id AND t.language_code = (
+                    SELECT language_code FROM railway_model_translations
+                    WHERE railway_model_id = rm.id AND TRIM(COALESCE(description, '')) <> ''
+                    ORDER BY language_code <> ?2, language_code <> 'en', language_code
+                    LIMIT 1
+                )
+            WHERE rm.id IN (SELECT railway_model_id FROM wishlist_items WHERE wishlist_id = ?1)
+        "#;
+
+    sqlx::query_as(sql)
+        .bind(wishlist_id)
+        .bind(lang.to_string())
+        .fetch_all(executor)
+        .await
 }
 
 pub async fn find_wishlist_items_by_id(

@@ -9,6 +9,7 @@ pub mod wishlist_item_id;
 pub mod wishlist_name;
 pub mod wishlist_preview;
 pub mod wishlist_priority;
+pub mod wishlist_railway_model;
 pub mod wishlist_status;
 
 pub use repository::WishlistUowExt;

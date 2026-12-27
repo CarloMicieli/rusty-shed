@@ -1,21 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import MoveRight from '@lucide/svelte/icons/move-right';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { resolve } from '$app/paths';
-  import type { WishlistItem } from '#lib/bindings.ts';
+  import type { WishlistItemView } from '#lib/bindings.ts';
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
-  import { ItemModel } from '../ItemModel.svelte';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
-    item: WishlistItem;
+    item: WishlistItemView;
     wishlistId: string;
     onRemove?: (itemId: string) => void;
     onMove?: (itemId: string) => void;
@@ -24,10 +22,7 @@
 
   const { item, wishlistId, onRemove, onMove, onPurchase }: Props = $props();
 
-  const itemModel = new ItemModel();
-  const model = $derived(itemModel.model);
-
-  onMount(() => void itemModel.load(item.railwayModelId));
+  const model = $derived(item.railwayModel);
 
   const isOpen = $derived(isOpenItem(item));
 
@@ -87,12 +82,8 @@
   <div class="flex min-w-0 flex-1 flex-col gap-2">
     <div class="min-w-0">
       <p class="truncate text-xs text-muted-foreground">
-        {#if model}
-          {model.manufacturer?.display}
-          <span class="font-mono">{model.productCode}</span>
-        {:else}
-          &nbsp;
-        {/if}
+        {model.manufacturer}
+        <span class="font-mono">{model.productCode}</span>
       </p>
       <h3 class="text-sm leading-normal font-medium text-foreground">
         <!-- The link covers the whole card; the buttons sit above it -->
@@ -100,7 +91,7 @@
           href={resolve(`wishlists/${wishlistId}/items/${item.id}?view=grid`)}
           class="line-clamp-2 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
-          {model?.description ?? item.railwayModelId}
+          {model.description || item.railwayModelId}
         </a>
       </h3>
     </div>

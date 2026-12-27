@@ -1,9 +1,11 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::wishlist::domain::wishlist::Wishlist;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_item::WishlistItem;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_preview::WishlistPreview;
+use crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel;
 
 /// Abstraction over wishlist persistence.
 ///
@@ -20,6 +22,13 @@ pub trait WishlistRepository: Send + Sync {
     /// wishlist is found for the provided id, or an `Err` when the underlying
     /// repository fails.
     async fn find_by_id(&mut self, id: &WishlistId) -> Result<Option<Wishlist>, DomainError>;
+
+    /// Find the models of the items of a wishlist, each one once, with its description in `lang`.
+    async fn find_railway_models(
+        &mut self,
+        id: &WishlistId,
+        lang: Language,
+    ) -> Result<Vec<WishlistRailwayModel>, DomainError>;
 
     /// List lightweight wishlist previews.
     ///

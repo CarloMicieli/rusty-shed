@@ -1,23 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/svelte';
-import type { RailwayModelView_Serialize } from '#lib/bindings.ts';
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getRailwayModelById: vi.fn().mockResolvedValue({
-      id: 'trn:railway-model:acme:37858',
-      description: 'Class 218 Diesel Locomotive',
-      descriptionLang: 'en',
-      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-      productCode: '37858',
-      category: 'LOCOMOTIVES',
-      scale: 'H0',
-      epoch: 'IV',
-      powerMethod: 'DC',
-      deliveryDate: null,
-      availabilityStatus: null,
-      details: null
-    } as unknown as RailwayModelView_Serialize),
     getImage: vi.fn().mockResolvedValue(null)
   }
 }));
@@ -57,14 +42,24 @@ vi.mock('#lib/paraglide/messages.js', () => ({
 }));
 
 import WishlistTableRow from '../WishlistTableRow.svelte';
-import type { WishlistItem } from '#lib/bindings.ts';
+import type { WishlistItemView } from '#lib/bindings.ts';
 import { commands } from '#lib/bindings.ts';
 import { goto } from '$app/navigation';
 
-function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
+function makeItem(overrides: Partial<WishlistItemView> = {}): WishlistItemView {
   return {
     id: 'trn:wishlist-item:test-1',
     railwayModelId: 'trn:railway-model:acme:37858',
+    railwayModel: {
+      railwayModelId: 'trn:railway-model:acme:37858',
+      manufacturer: 'A.C.M.E.',
+      productCode: '37858',
+      description: 'Class 218 Diesel Locomotive',
+      scale: 'H0',
+      epoch: 'IV',
+      category: 'LOCOMOTIVES',
+      powerMethod: 'DC'
+    },
     priority: 'NORMAL',
     status: 'WANTED',
     addedDate: '2024-01-01',
@@ -74,28 +69,13 @@ function makeItem(overrides: Partial<WishlistItem> = {}): WishlistItem {
     purchasedPrice: null,
     trackedPrices: [],
     ...overrides
-  } as unknown as WishlistItem;
+  } as unknown as WishlistItemView;
 }
 
 describe('WishlistTableRow', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    // Reset to default resolved values before each test
-    vi.mocked(commands.getRailwayModelById).mockResolvedValue({
-      id: 'trn:railway-model:acme:37858',
-      description: 'Class 218 Diesel Locomotive',
-      descriptionLang: 'en',
-      manufacturer: { manufacturerId: 'acme', display: 'A.C.M.E.' },
-      productCode: '37858',
-      category: 'LOCOMOTIVES',
-      scale: 'H0',
-      epoch: 'IV',
-      powerMethod: 'DC',
-      deliveryDate: null,
-      availabilityStatus: null,
-      details: null
-    } as unknown as RailwayModelView_Serialize);
     vi.mocked(commands.getImage).mockResolvedValue(null);
   });
 
@@ -108,18 +88,6 @@ describe('WishlistTableRow', () => {
         props: { item, wishlistId: 'wl-1' }
       })
     ).not.toThrow();
-  });
-
-  it('fetches model details on mount', async () => {
-    const item = makeItem();
-    render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } });
-
-    await waitFor(() => {
-      expect(vi.mocked(commands.getRailwayModelById)).toHaveBeenCalledWith(
-        item.railwayModelId,
-        'en'
-      );
-    });
   });
 
   it('displays description as primary and manufacturer with code as metadata', async () => {
@@ -166,7 +134,7 @@ describe('WishlistTableRow', () => {
   it('displays price target when desiredPrice is set', () => {
     const item = makeItem({
       desiredPrice: { amount: Number(8999), currency: 'EUR' as never }
-    } as unknown as Partial<WishlistItem>);
+    } as unknown as Partial<WishlistItemView>);
     render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } });
 
     // formatCurrencyWith is mocked to return "EUR 89.99"
@@ -182,35 +150,13 @@ describe('WishlistTableRow', () => {
 
   // ── Graceful degradation ────────────────────────────────────────────────────
 
-  it('falls back to railwayModelId when model fetch returns null', async () => {
-    vi.mocked(commands.getRailwayModelById).mockResolvedValueOnce(null);
-
-    const item = makeItem({ railwayModelId: 'trn:railway-model:acme:xyz' });
+  it('falls back to railwayModelId when the model has no description', () => {
+    const { railwayModel } = makeItem();
+    const item = makeItem({ railwayModel: { ...railwayModel, description: '' } });
     render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } });
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('trn:railway-model:acme:xyz')).toBeInTheDocument();
-      },
-      { timeout: 2000 }
-    );
-  });
-
-  it('renders without crashing when model fetch fails', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    vi.mocked(commands.getRailwayModelById).mockRejectedValueOnce(new Error('Network error'));
-
-    const item = makeItem();
-    expect(() => render(WishlistTableRow, { props: { item, wishlistId: 'wl-1' } })).not.toThrow();
-
-    await waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith(
-        '[Wishlist] Failed to load the model of an item:',
-        expect.objectContaining({ message: 'Network error' })
-      );
-    });
-
-    warnSpy.mockRestore();
+    expect(screen.getByText('trn:railway-model:acme:37858')).toBeInTheDocument();
+    expect(screen.getByText('A.C.M.E. • 37858')).toBeInTheDocument();
   });
 
   it('navigates to detail page preserving table view query', async () => {

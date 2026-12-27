@@ -59,6 +59,17 @@ impl<'a> WishlistRepository for WishlistRepoRef<'a> {
         self.inner.find_by_id(id).await
     }
 
+    async fn find_railway_models(
+        &mut self,
+        id: &crate::wishlist::domain::wishlist_id::WishlistId,
+        lang: Language,
+    ) -> Result<
+        Vec<crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel>,
+        DomainError,
+    > {
+        self.inner.find_railway_models(id, lang).await
+    }
+
     async fn find_wishlists(
         &mut self,
     ) -> Result<
