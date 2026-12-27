@@ -456,7 +456,6 @@ the gaps that the architecture test checks.
 - Features import from inside other features.
 - Some shared components, schemas and utilities import from features.
 - Some feature states are exported instances, such as `collectionState`.
-- `connectivity.ts` in `cloud-backup` is a Svelte store.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.
 - The messages of `business_rule` and `conflict` errors come from Rust and aren't localized, but

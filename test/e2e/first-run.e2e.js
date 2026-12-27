@@ -51,6 +51,9 @@ describe('First run', () => {
     await choose('power', choices.powerMethod);
 
     await goOn('Your collection');
+    await expect(session.$('//button[contains(., "Import an archive")]')).toBeExisting();
+    // Its setup isn't finished: only `pnpm tauri dev` offers it
+    await expect(session.$('//button[contains(., "Google Drive")]')).not.toBeExisting();
     await pressUntil(
       '//button[contains(., "Start with an empty collection")]',
       () => session.$(navLink('/collection')).isExisting(),

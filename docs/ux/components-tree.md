@@ -22,7 +22,7 @@ Shown by the root layout in place of the app until the welcome is completed.
       _Summary:_ Favourite scale, power system and units, as **ChoiceGroup** cards.
     - **ImportStep**  
       _Location:_ src/lib/features/onboarding/steps/ImportStep.svelte  
-      _Summary:_ Starts with an empty collection, an archive (**ImportWizard**) or a Google Drive backup (**DriveRestore**).
+      _Summary:_ Starts with an empty collection, an archive (**ImportWizard**) or a Google Drive backup (**DriveRestore**, only in development).
 
 ---
 
@@ -329,7 +329,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
       _Summary:_ Exports the collection to an archive, or opens the **ImportDrawer**.
     - **CloudBackupSection**  
       _Location:_ src/lib/features/cloud-backup/components/CloudBackupSection.svelte  
-      _Summary:_ Google Drive account, backing up now, and the backups to restore. Holds **ConnectivityIndicator**, **GoogleConnectButton**, **SyncButton**, **BackupList** and **RestoreConfirmModal**.
+      _Summary:_ Google Drive account, backing up now, and the backups to restore. Shown only in development, until its setup is finished. Holds **ConnectivityIndicator**, **GoogleConnectButton** and **BackupList**, which holds **RestoreConfirmModal**.
 
 ---
 

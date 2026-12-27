@@ -1,83 +1,112 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const controller = vi.hoisted(() => ({
-  isConnected: false,
-  isOnline: true,
-  isLoading: false,
-  isConnecting: false,
-  isSyncing: false,
-  syncProgress: 0,
-  syncStatusMessage: '',
-  userEmail: null as string | null,
-  lastSyncAt: null as string | null,
-  error: null as string | null,
-  backups: [] as unknown[],
-  connectGoogle: vi.fn().mockResolvedValue(undefined),
-  disconnectGoogle: vi.fn().mockResolvedValue(undefined),
-  syncNow: vi.fn().mockResolvedValue(undefined),
-  clearError: vi.fn()
-}));
+const commands = vi.hoisted(() => ({}) as ReturnType<typeof import('./fixtures').makeCommands>);
+const toaster = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn().mockResolvedValue(vi.fn()) }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
-  getCloudBackupController: () => controller
-}));
+import CloudBackupHarness from './CloudBackupHarness.svelte';
+import { account, answerWith, backup, failure, makeCommands, offline } from './fixtures';
 
-import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
+Object.assign(commands, makeCommands());
+
+const show = () => render(CloudBackupHarness);
+const button = (name: string) => screen.findByRole('button', { name });
+
+async function confirmRestore(word = 'RESTORE') {
+  await fireEvent.click(await button('Restore'));
+  await fireEvent.input(await screen.findByRole('textbox'), { target: { value: word } });
+  return screen.getAllByText('Restore').at(-1)!.closest('button')!;
+}
 
 describe('CloudBackupSection', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    Object.assign(controller, { isConnected: false, userEmail: null, error: null, backups: [] });
+    answerWith(commands);
+    toaster.success.mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('offers only to connect while no account is connected', async () => {
-    render(CloudBackupSection);
-
+    commands.cloudBackupGetConnectionStatus.mockResolvedValue(account(null));
+    commands.cloudBackupConnectGoogle.mockResolvedValue(account());
+    show();
     expect(screen.queryByRole('button', { name: 'Sync Now' })).not.toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Connect Google Drive' }));
-    expect(controller.connectGoogle).toHaveBeenCalledOnce();
+
+    await fireEvent.click(await button('Connect Google Drive'));
+    expect(await screen.findByText('Connected as person@example.com')).toBeInTheDocument();
   });
 
-  it('shows the account, the last backup and the actions once connected', async () => {
-    Object.assign(controller, { isConnected: true, userEmail: 'person@example.com' });
-    render(CloudBackupSection);
-
-    expect(screen.getByText('Connected as person@example.com')).toBeInTheDocument();
+  it('shows the account and the last backup, and disconnects', async () => {
+    show();
+    expect(await screen.findByText('Connected as person@example.com')).toBeInTheDocument();
     expect(screen.getByText('Never synced')).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
-    expect(controller.syncNow).toHaveBeenCalledOnce();
-    await fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
-    expect(controller.disconnectGoogle).toHaveBeenCalledOnce();
+    await fireEvent.click(await button('Disconnect'));
+    expect(await button('Connect Google Drive')).toBeInTheDocument();
   });
 
-  it('shows an error once and lets it be dismissed', async () => {
-    controller.error = 'OAuth rejected';
-    render(CloudBackupSection);
-
-    expect(screen.getAllByText('OAuth rejected')).toHaveLength(1);
-    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(controller.clearError).toHaveBeenCalledOnce();
+  it('backs up, and says when it is done', async () => {
+    commands.cloudBackupSyncNow.mockResolvedValue(backup('b2'));
+    show();
+    const backUp = await button('Sync Now');
+    await waitFor(() => expect(backUp).toBeEnabled());
+    await fireEvent.click(backUp);
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
+    expect(await screen.findByText(/^Last sync/)).toBeInTheDocument();
   });
 
-  it('asks before restoring a backup', async () => {
-    Object.assign(controller, {
-      isConnected: true,
-      userEmail: 'person@example.com',
-      backups: [
-        {
-          id: 'b1',
-          label: 'Monday backup',
-          createdAt: '2026-11-27T18:00:00Z',
-          sizeFormatted: '24 MB',
-          recordCount: 12,
-          isInitial: false
-        }
-      ]
+  it('does not back up while offline', async () => {
+    commands.cloudBackupCheckConnectivity.mockResolvedValue(offline);
+    show();
+    expect(await screen.findByText('Offline')).toBeInTheDocument();
+    expect(await button('Sync Now')).toBeDisabled();
+  });
+
+  it('says why an action failed, until it is dismissed', async () => {
+    commands.cloudBackupSyncNow.mockRejectedValue({
+      BusinessRule: { message: 'OAuth rejected', error_id: 'e-1' }
     });
-    render(CloudBackupSection);
+    show();
+    const backUp = await button('Sync Now');
+    await waitFor(() => expect(backUp).toBeEnabled());
+    await fireEvent.click(backUp);
+    expect(await screen.findByRole('alert')).toHaveTextContent('OAuth rejected');
+    expect(toaster.success).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Monday backup');
+    await fireEvent.click(await button('Dismiss'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('tries again to load the account', async () => {
+    commands.cloudBackupGetConnectionStatus.mockRejectedValueOnce(failure);
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database error occurred');
+    await fireEvent.click(screen.getByRole('alert').querySelector('button')!);
+    expect(await screen.findByText('Connected as person@example.com')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('restores a backup after the word is typed', async () => {
+    show();
+    const submit = await confirmRestore();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Backup b1');
+    await fireEvent.click(submit);
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
+    expect(commands.cloudBackupRestore).toHaveBeenCalledOnce();
+  });
+
+  it('does not restore after another word', async () => {
+    show();
+    expect(await confirmRestore('wrong')).toBeDisabled();
+  });
+
+  it('keeps the dialog open and says why a restore failed', async () => {
+    commands.cloudBackupRestore.mockRejectedValue(failure);
+    show();
+    await fireEvent.click(await confirmRestore());
+    expect(await screen.findByText('Database error occurred')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(toaster.success).not.toHaveBeenCalled();
   });
 });

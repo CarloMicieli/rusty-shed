@@ -9,13 +9,12 @@
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import SettingsForm from '#lib/components/SettingsForm.svelte';
-  import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
+  import { CloudBackupSection, isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
   import { LibrarySection } from '#lib/features/settings/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { isMobilePlatform } from '#lib/platform.ts';
   import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
   import { getToastMessage } from '#lib/services/errors.ts';
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
@@ -177,8 +176,7 @@
 
       <TabsContent value="data" class="max-w-4xl space-y-4">
         <ExportArchiveSection />
-        <!-- Google Drive backup works only on desktop -->
-        {#if !isMobilePlatform()}
+        {#if isCloudBackupAvailable()}
           <CloudBackupSection />
         {/if}
       </TabsContent>
