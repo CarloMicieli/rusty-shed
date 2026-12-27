@@ -19,6 +19,7 @@
     setWishlistContext
   } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { DashboardState, setDashboardContext } from '#lib/features/dashboard/index.ts';
+  import { CloudBackupState, setCloudBackupContext } from '#lib/features/cloud-backup/index.ts';
   import { createDepotState, setDepotContext } from '#lib/features/depot/index.ts';
   import { PublicationsState, setPublicationsContext } from '#lib/features/publications/index.ts';
   import { Toaster } from '#lib/components/ui/sonner/index.ts';
@@ -62,6 +63,7 @@
   const dashboardState = new DashboardState();
   const depotState = createDepotState();
   const publicationsState = new PublicationsState();
+  const cloudBackupState = new CloudBackupState();
 
   setGlobalDrawers(drawers);
   setCollectionContext(collectionState);
@@ -71,6 +73,7 @@
   setDashboardContext(dashboardState);
   setDepotContext(depotState);
   setPublicationsContext(publicationsState);
+  setCloudBackupContext(cloudBackupState);
 
   const startup = new AppStartup(() =>
     Promise.all([
