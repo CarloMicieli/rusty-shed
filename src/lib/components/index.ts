@@ -17,8 +17,6 @@ export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './ui/table';
 
 // Application-specific components
-export { default as BottomNavigation } from './BottomNavigation.svelte';
-export { default as SidebarNavigation } from './SidebarNavigation.svelte';
 export { default as PageHeader } from './PageHeader.svelte';
 export { default as CurrencyInput } from './CurrencyInput.svelte';
 export { default as DatePickerInput } from './DatePickerInput.svelte';

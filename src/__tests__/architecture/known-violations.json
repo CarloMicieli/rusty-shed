@@ -1,19 +1,9 @@
 {
   "tauriOnlyInServices": [
-    "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog",
-    "src/lib/features/catalog/components/ModelSpecTiles.svelte -> commands",
-    "src/lib/features/catalog/components/ModelTextsDrawer.svelte -> commands",
-    "src/lib/features/catalog/components/RailwayModelCard.svelte -> commands"
+    "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog"
   ],
   "sharedWithoutFeatures": [],
-  "featuresThroughIndex": [
-    "src/lib/components/BottomNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
-    "src/lib/components/SidebarNavigation.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts",
-    "src/lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
-    "src/lib/features/track-inventory/components/TrackDetailsDrawer.svelte -> src/lib/features/accessories/utils/purchases.ts",
-    "src/routes/+layout.svelte -> src/lib/features/wishlists/AddWishlistItemDrawer.svelte",
-    "src/routes/+layout.svelte -> src/lib/features/wishlists/WishlistState.svelte.ts"
-  ],
+  "featuresThroughIndex": [],
   "noFeatureCycles": [],
   "componentsWithoutServices": [],
   "noLegacyModules": [

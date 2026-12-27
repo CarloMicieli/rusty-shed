@@ -8,7 +8,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { appState } from '#lib/state/app.svelte.ts';
-  import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  import { getWishlistContext } from '#lib/features/wishlists/index.ts';
   import { NAVIGATION_GROUPS, SIDEBAR_MORE_ITEMS, SIDEBAR_SHORT_GROUPS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
   import SidebarMoreMenu from './navigation/SidebarMoreMenu.svelte';

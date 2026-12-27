@@ -10,13 +10,7 @@
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import Zap from '@lucide/svelte/icons/zap';
   import type { Component } from 'svelte';
-  import {
-    commands,
-    type AvailabilityStatus,
-    type Category,
-    type PowerMethod,
-    type Scale
-  } from '#lib/bindings.ts';
+  import type { AvailabilityStatus, Category, PowerMethod, Scale } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type { RailwayModel } from '#lib/types/railway-model.ts';
@@ -27,6 +21,7 @@
     powerMethodLabel
   } from '#lib/utils/enum-options.ts';
   import { formatDeliveryDate, parseDeliveryDate } from '#lib/utils/user-input.ts';
+  import type { ModelEditor } from '../ModelEditor';
   import type { RollingStockEditor, SpecField } from '../RollingStockEditor.svelte';
   import {
     getControlOptions,
@@ -47,10 +42,10 @@
     model: RailwayModel;
     editable: boolean;
     editor: RollingStockEditor;
-    onModelUpdated?: () => Promise<void> | void;
+    modelEditor: ModelEditor;
   }
 
-  const { model, editable, editor, onModelUpdated }: Props = $props();
+  const { model, editable, editor, modelEditor }: Props = $props();
 
   interface Tile {
     field: Field;
@@ -101,42 +96,8 @@
     { id: 'DISCONTINUED', label: m.constants_availability_status_discontinued() }
   ]);
 
-  interface Classification {
-    scale?: Scale;
-    epoch?: string;
-    category?: Category;
-    powerMethod?: PowerMethod;
-    availabilityStatus?: AvailabilityStatus;
-  }
-
-  async function saveClassification(change: Classification) {
-    await commands.updateRailwayModelClassification({
-      railwayModelId: model.id,
-      scale: null,
-      epoch: null,
-      category: null,
-      powerMethod: null,
-      availabilityStatus: null,
-      ...change
-    });
-    await onModelUpdated?.();
-  }
-
-  async function saveDeliveryDate(text: string) {
-    await commands.updateRailwayModelDeliveryDate({
-      railwayModelId: model.id,
-      deliveryDate: parseDeliveryDate(text) || null
-    });
-    await onModelUpdated?.();
-  }
-
-  async function saveTotalLength(text: string, shown: number | null) {
-    await commands.updateRailwayModelTotalLength({
-      railwayModelId: model.id,
-      totalLengthMillimeters: regionalManager.parseLength(text, shown)
-    });
-    await onModelUpdated?.();
-  }
+  const saveClassification = (change: Parameters<ModelEditor['saveClassification']>[0]) =>
+    orReject(modelEditor.saveClassification(change));
 
   function choice(
     id: string,
@@ -211,7 +172,8 @@
                   regionalManager.unitSystem === 'Imperial'
                     ? m.spec_total_length_input_hint_inches()
                     : m.spec_total_length_input_hint(),
-                onSave: (text) => saveTotalLength(text, value)
+                onSave: (text) =>
+                  orReject(modelEditor.saveTotalLength(regionalManager.parseLength(text, value)))
               }
             : undefined
       },
@@ -326,7 +288,8 @@
               kind: 'text',
               value: model.delivery_date ?? '',
               hint: m.spec_delivery_date_formats(),
-              onSave: saveDeliveryDate
+              onSave: (text) =>
+                orReject(modelEditor.saveDeliveryDate(parseDeliveryDate(text) || null))
             }
           : undefined
       },
