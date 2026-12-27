@@ -1,5 +1,10 @@
 import type { UpdateSettingsInput_Deserialize, UserSettings_Serialize } from '#lib/bindings.ts';
-import { getSettings, initializeSettings, updateSettings } from '#lib/services/settings.ts';
+import {
+  getDefaultCatalogueBaseUrl,
+  getSettings,
+  initializeSettings,
+  updateSettings
+} from '#lib/services/settings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { log } from '#lib/tauri-logger.ts';
 
@@ -20,6 +25,11 @@ export class SettingsState {
     has_completed_onboarding: false,
     catalogueBaseUrl: ''
   });
+
+  /** Where the models are read from, unless the user chose another address */
+  get defaultCatalogueBaseUrl(): string {
+    return getDefaultCatalogueBaseUrl();
+  }
 
   /** Reads the settings again */
   load(): Promise<SafeResult<Settings>> {

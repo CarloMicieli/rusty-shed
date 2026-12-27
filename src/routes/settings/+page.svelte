@@ -1,34 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { commands } from '#lib/bindings.ts';
-  import type {
-    PurchaseCurrencyStatus,
-    UpdateSettingsInput_Deserialize,
-    UserSettings_Serialize
-  } from '#lib/bindings.ts';
+  import type { UpdateSettingsInput_Deserialize, UserSettings_Serialize } from '#lib/bindings.ts';
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import SettingsForm from '#lib/components/SettingsForm.svelte';
   import { CloudBackupSection, isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import { ExportArchiveSection } from '#lib/features/backup/index.ts';
-  import { LibrarySection } from '#lib/features/settings/index.ts';
+  import { LibrarySection, PurchaseCurrencyState } from '#lib/features/settings/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
-  import { getToastMessage } from '#lib/services/errors.ts';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const collectionState = getCollectionContext();
+  const purchaseCurrency = new PurchaseCurrencyState();
 
   let settings = $state.raw<UserSettings_Serialize | null>(null);
   let loading = $state(true);
   let saving = $state(false);
   let error = $state<string | null>(null);
-  let currencyStatus = $state.raw<PurchaseCurrencyStatus | null>(null);
-  let converting = $state(false);
   let activeTab = $state('preferences');
 
   const tabs = [
@@ -39,40 +32,26 @@
 
   onMount(() => {
     void loadSettings();
-    void loadCurrencyStatus();
+    void purchaseCurrency.load();
   });
 
-  async function loadCurrencyStatus() {
-    try {
-      currencyStatus = await commands.getPurchaseCurrencyStatus();
-    } catch (err) {
-      // The currency can still not be changed by mistake: saving checks it again
-      console.error('[Settings] Failed to count the purchases:', err);
-    }
-  }
-
   async function handleConvert() {
-    if (converting) return;
-    converting = true;
-    try {
-      const { convertedCount, failedCount } = await commands.convertPurchases();
-      if (convertedCount > 0) {
-        toaster.success({ title: m.settings_currency_converted({ count: convertedCount }) });
-        void collectionState.forceRefresh();
-      }
-      if (failedCount > 0) {
-        toaster.signal(m.signal_toast_title(), {
-          description: m.settings_currency_convert_failed({ count: failedCount })
-        });
-      }
-      await loadCurrencyStatus();
-    } catch (err) {
-      console.error('[Settings] Failed to convert the purchases:', err);
+    if (purchaseCurrency.isConverting) return;
+    const result = await purchaseCurrency.convert();
+    if (!result.ok) {
+      toaster.signal(m.signal_toast_title(), { description: getToastMessage(result.error) });
+      return;
+    }
+
+    const { convertedCount, failedCount } = result.data;
+    if (convertedCount > 0) {
+      toaster.success({ title: m.settings_currency_converted({ count: convertedCount }) });
+      void collectionState.forceRefresh();
+    }
+    if (failedCount > 0) {
       toaster.signal(m.signal_toast_title(), {
-        description: getErrorMessage(normalizeError(err))
+        description: m.settings_currency_convert_failed({ count: failedCount })
       });
-    } finally {
-      converting = false;
     }
   }
 
@@ -161,8 +140,8 @@
             <SettingsForm
               {settings}
               {saving}
-              {currencyStatus}
-              {converting}
+              currencyStatus={purchaseCurrency.status}
+              converting={purchaseCurrency.isConverting}
               onconvert={() => void handleConvert()}
               onsubmit={handleSubmit}
             />

@@ -5,7 +5,8 @@
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
   import { settingsSchema } from '#lib/schemas/settings.ts';
-  import { DEFAULT_CATALOGUE_BASE_URL } from '#lib/bindings.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
+  import { log } from '#lib/tauri-logger.ts';
   import { Input } from '#lib/components/ui/input/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
@@ -79,12 +80,10 @@
           void save(formData.data, leave);
           // The page starts over once saved; until then, or if it fails, keep what was entered
           cancel();
-        } else {
-          console.error('[SettingsForm] form is invalid', formData.errors);
         }
       },
-      onError: (err) => {
-        console.error('[SettingsForm] superForm error', err);
+      onError: ({ result }) => {
+        log.error(`[Settings] Failed to submit the form: ${String(result.error)}`);
       }
     }
   );
@@ -338,8 +337,8 @@
           type="button"
           variant="outline"
           class="h-11 md:h-9"
-          disabled={$form.catalogueBaseUrl === DEFAULT_CATALOGUE_BASE_URL}
-          onclick={() => ($form.catalogueBaseUrl = DEFAULT_CATALOGUE_BASE_URL)}
+          disabled={$form.catalogueBaseUrl === settingsState.defaultCatalogueBaseUrl}
+          onclick={() => ($form.catalogueBaseUrl = settingsState.defaultCatalogueBaseUrl)}
         >
           {m.settings_catalogue_restore()}
         </Button>
