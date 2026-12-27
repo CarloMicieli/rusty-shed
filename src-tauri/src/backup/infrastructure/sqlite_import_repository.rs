@@ -22,7 +22,7 @@ use crate::maintenance::domain::SpareMovementId;
 use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
 use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
-use crate::wishlist::domain::wishlist_name::TakenNames;
+use crate::wishlists::domain::wishlist_name::TakenNames;
 use async_trait::async_trait;
 use chrono::Datelike;
 use sqlx::{Sqlite, SqlitePool, Transaction};

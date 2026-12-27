@@ -376,8 +376,8 @@ impl TryFrom<ItemRow> for ItemView {
 
 Follow the same steps as `get_collection`:
 
-1. Add `src-tauri/src/wishlist/interface/command_handlers.rs::get_wishlists(state)` adapter.
-2. Add `src-tauri/src/wishlist/application/wishlist_query.rs::GetWishlistsQuery::execute(uow)`.
+1. Add `src-tauri/src/wishlists/interface/command_handlers.rs::get_wishlists(state)` adapter.
+2. Add `src-tauri/src/wishlists/application/wishlist_query.rs::GetWishlistsQuery::execute(uow)`.
 3. Define `WishlistRepository` trait in `domain/repository.rs` with `find_view()`.
 4. Implement `SqliteWishlistRepository` in `infrastructure/repositories.rs` and `database.rs` helpers for `get_wishlists` and children rows.
 5. Implement `WishlistMapper::row_to_wishlist`.
