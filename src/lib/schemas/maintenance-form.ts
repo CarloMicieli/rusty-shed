@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MaintenanceType } from '#lib/bindings.ts';
 import { acceptedSparePart } from '#lib/features/spare-parts/utils/spare-parts.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { isSparePartCount } from './spare-parts-forms';
@@ -14,12 +15,12 @@ export const maintenanceSchema = z
     selectedLocoId: z
       .string()
       .nullable()
-      .refine((v): v is string => v !== null && v.trim().length > 0, m.error_required()),
+      .refine((v) => v !== null && v.trim().length > 0, m.error_required()),
     datePerformed: z.string().min(1, m.error_required()),
     maintenanceType: z
-      .string()
+      .custom<MaintenanceType>((type) => typeof type === 'string')
       .nullable()
-      .refine((type): type is string => Boolean(type), m.maintenance_add_event_type_required()),
+      .refine((type) => Boolean(type), m.maintenance_add_event_type_required()),
     notes: z.string().default(''),
     initialCondition: z.string().default(''),
     nextMaintenanceDate: z.string().nullable().default(null),

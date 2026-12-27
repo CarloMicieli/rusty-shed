@@ -22,7 +22,7 @@ const nullableRequired = (message: string) =>
   z
     .string()
     .nullable()
-    .refine((v): v is string => v !== null && v.trim().length > 0, message);
+    .refine((v) => v !== null && v.trim().length > 0, message);
 
 // ---------------------------------------------------------------------------
 // Rolling stock entry inside the Add Collection form

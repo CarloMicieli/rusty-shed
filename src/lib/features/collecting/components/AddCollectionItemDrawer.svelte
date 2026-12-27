@@ -5,7 +5,7 @@
   import { todayIsoDate } from '#lib/utils/local-date.ts';
   import * as m from '#lib/paraglide/messages.js';
   import TrainFront from '@lucide/svelte/icons/train-front';
-  import { superForm } from 'sveltekit-superforms';
+  import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { addCollectionSchema } from '#lib/schemas/collection-form.ts';
   import {
@@ -109,17 +109,16 @@
     };
   }
 
+  const validators = zod(addCollectionSchema);
   const { form, errors, tainted, enhance, reset, isTainted } = superForm(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    createDefaultFormState() as any,
+    defaults(createDefaultFormState(), validators),
     {
       SPA: true,
       dataType: 'json',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      validators: zod(addCollectionSchema as any),
+      validators,
       onUpdate: async ({ form: fd, cancel }) => {
         if (fd.valid) {
-          const args = toAddRailwayModelArgs($form as AddModelFormState);
+          const args = toAddRailwayModelArgs($form);
           isSubmitting = true;
           const result = await collectionState.addRailwayModel(args);
           isSubmitting = false;
@@ -136,8 +135,7 @@
           } else {
             toaster.success(m.add_model_success(), { duration: 3000 });
           }
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          reset({ data: createDefaultFormState() as any });
+          reset({ data: createDefaultFormState() });
           onSuccess();
         } else if (fd.errors.purchase) {
           // The wrong field may be in the closed section
@@ -158,8 +156,7 @@
   });
 
   function handleOpen() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    reset({ data: createDefaultFormState() as any });
+    reset({ data: createDefaultFormState() });
     showPurchaseSection = false;
     isRollingStockExpanded = false;
     void loadOptions();
@@ -173,10 +170,7 @@
   }
 
   function handleAddRollingStock() {
-    $form.rollingStocks = [
-      ...($form.rollingStocks as RollingStockFormEntry[]),
-      emptyRollingStock()
-    ];
+    $form.rollingStocks = [...$form.rollingStocks, emptyRollingStock()];
   }
 
   function handleRemoveRollingStock(uid: string) {
@@ -185,7 +179,7 @@
   }
 
   function handleCatalogueModelFound(model: CatalogueModelView_Serialize): boolean {
-    const current = $form as AddModelFormState;
+    const current = $form;
     const initial = favourites();
     const hasDetails =
       !!current.description.trim() ||
@@ -249,21 +243,20 @@
   }
 
   // Flatten Superforms array errors to string | undefined for child components
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rsErrors = $derived($errors.rollingStocks as any);
+  const rsErrors = $derived($errors.rollingStocks);
   const mappedErrors = $derived({
-    manufacturerId: $errors.manufacturerId?.[0] as string | undefined,
-    productCode: $errors.productCode?.[0] as string | undefined,
-    description: $errors.description?.[0] as string | undefined,
-    category: $errors.category?.[0] as string | undefined,
-    scale: $errors.scale?.[0] as string | undefined,
-    powerMethod: $errors.powerMethod?.[0] as string | undefined,
-    epoch: $errors.epoch?.[0] as string | undefined,
-    rollingStocks: rsErrors?._errors?.[0] as string | undefined,
-    rollingStockErrors: ($form.rollingStocks as RollingStockFormEntry[]).map((_, i) => ({
-      prototypeId: rsErrors?.[i]?.prototypeId?.[0] as string | undefined,
-      category: rsErrors?.[i]?.category?.[0] as string | undefined,
-      type: rsErrors?.[i]?.type?.[0] as string | undefined
+    manufacturerId: $errors.manufacturerId?.[0],
+    productCode: $errors.productCode?.[0],
+    description: $errors.description?.[0],
+    category: $errors.category?.[0],
+    scale: $errors.scale?.[0],
+    powerMethod: $errors.powerMethod?.[0],
+    epoch: $errors.epoch?.[0],
+    rollingStocks: rsErrors?._errors?.[0],
+    rollingStockErrors: $form.rollingStocks.map((_, i) => ({
+      prototypeId: rsErrors?.[i]?.prototypeId?.[0],
+      category: rsErrors?.[i]?.category?.[0],
+      type: rsErrors?.[i]?.type?.[0]
     }))
   });
 
@@ -333,7 +326,7 @@
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <ModelSearchSection
-        bind:form={$form as AddModelFormState}
+        bind:form={$form}
         manufacturers={options.manufacturers}
         sellers={options.sellers}
         bind:showPurchaseSection
