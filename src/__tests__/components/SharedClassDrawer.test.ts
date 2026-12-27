@@ -15,7 +15,7 @@ vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOrig
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
 import SharedClassDrawer from '#lib/features/catalog/components/SharedClassDrawer.svelte';
-import { useRollingStockEditor } from '#lib/features/catalog/useRollingStockEditor.svelte.ts';
+import { RollingStockEditor } from '#lib/features/catalog/RollingStockEditor.svelte.ts';
 import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
 
@@ -38,7 +38,7 @@ function vehicle(id: string, prototype = e646) {
 async function renderDrawer(vehicles = [vehicle('unit-1'), vehicle('unit-2')]) {
   commands.getRailwayModelById.mockResolvedValue({ rollingStock: vehicles });
   const onModelUpdated = vi.fn();
-  const editor = useRollingStockEditor(() => ({ id: 'model-1' }) as RailwayModel, onModelUpdated);
+  const editor = new RollingStockEditor(() => ({ id: 'model-1' }) as RailwayModel, onModelUpdated);
   const unitIds = vehicles.map(({ id }) => id);
   await editor.loadSpecs(unitIds);
   const onClose = vi.fn();

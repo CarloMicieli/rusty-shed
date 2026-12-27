@@ -3,11 +3,7 @@
     "src/lib/features/backup/database/DatabaseBackupController.svelte.ts -> @tauri-apps/plugin-dialog",
     "src/lib/features/catalog/components/ModelSpecTiles.svelte -> commands",
     "src/lib/features/catalog/components/ModelTextsDrawer.svelte -> commands",
-    "src/lib/features/catalog/components/RailwayModelCard.svelte -> commands",
-    "src/lib/features/catalog/components/RollingStockCreateDrawer.svelte -> commands",
-    "src/lib/features/catalog/components/RollingStockSection.svelte -> commands",
-    "src/lib/features/catalog/components/RollingStockSpecsDrawer.svelte -> commands",
-    "src/lib/features/catalog/useRollingStockEditor.svelte.ts -> commands"
+    "src/lib/features/catalog/components/RailwayModelCard.svelte -> commands"
   ],
   "sharedWithoutFeatures": [],
   "featuresThroughIndex": [

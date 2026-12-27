@@ -342,6 +342,36 @@ describe('the page of a model', () => {
       error.mockRestore();
     });
 
+    it('still cannot change the specs that could not be loaded once the number is saved', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      commands.getRailwayModelById.mockRejectedValue(new Error('Locked'));
+      const onModelUpdated = vi.fn();
+      const model = makeModel([makeUnit()]);
+      render(RailwayModelCard, { props: { model, editable: true, onModelUpdated } });
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+      await type(screen.getByRole('button', { name: /^Road Number/ }).parentElement!, 'E.444.006');
+      await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
+
+      expect(commands.updateRollingStockIdentification).toHaveBeenCalledWith(
+        expect.objectContaining({ roadNumber: 'E.444.006', depot: null })
+      );
+      // Saving one would clear all the others, which nobody knows
+      expect(within(tile('control')).queryByRole('button')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Depot/ })).toBeNull();
+    });
+
+    it('says when a value could not be saved', async () => {
+      const onModelUpdated = await show(makeModel([makeUnit()]));
+      commands.updateRollingStockIdentification.mockRejectedValueOnce(new Error('Locked'));
+      const number = screen.getByRole('button', { name: /^Road Number/ }).parentElement!;
+      await type(number, 'E.444.006');
+
+      expect(await within(number).findByRole('alert')).toBeInTheDocument();
+      expect(within(number).getByRole('textbox')).toHaveValue('E.444.006');
+      expect(onModelUpdated).not.toHaveBeenCalled();
+    });
+
     it('asks before deleting from the menu', async () => {
       await show(makeModel([makeUnit()]));
       const menu = screen.getByRole('button', { name: 'More actions: E.444.005' });

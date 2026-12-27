@@ -4,7 +4,7 @@
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import { PrototypePicker } from '#lib/features/prototypes/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { RollingStockEditor } from '../useRollingStockEditor.svelte';
+  import type { RollingStockEditor } from '../RollingStockEditor.svelte';
 
   interface Props {
     /** The vehicles that all get the prototype */
@@ -30,25 +30,20 @@
     if (!prototype || isSaving) return;
     isSaving = true;
     error = null;
-    try {
-      await editor.savePrototypeChanges(unitIds, (form) => {
-        const isSameKind = form.category === prototype.category;
-        return {
-          prototypeId: prototype.id,
-          // Liveries belong to a company
-          liveryId: form.railwayCompanyId === prototype.railwayCompanyId ? form.liveryId : null,
-          // What each vehicle is within the set doesn't change with the class
-          rollingStockType: isSameKind ? form.subcategory : null,
-          serviceLevel: isSameKind ? form.serviceLevel : null
-        };
-      });
-      onClose();
-    } catch (err) {
-      console.error('Failed to change the class of the units:', err);
-      error = m.edit_save_error();
-    } finally {
-      isSaving = false;
-    }
+    const result = await editor.savePrototypeChanges(unitIds, (form) => {
+      const isSameKind = form.category === prototype.category;
+      return {
+        prototypeId: prototype.id,
+        // Liveries belong to a company
+        liveryId: form.railwayCompanyId === prototype.railwayCompanyId ? form.liveryId : null,
+        // What each vehicle is within the set doesn't change with the class
+        rollingStockType: isSameKind ? form.subcategory : null,
+        serviceLevel: isSameKind ? form.serviceLevel : null
+      };
+    });
+    isSaving = false;
+    if (result.ok) onClose();
+    else error = m.edit_save_error();
   }
 </script>
 

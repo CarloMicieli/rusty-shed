@@ -4,7 +4,7 @@ import { regionalManager } from '#lib/state/regional.svelte.ts';
 import type { SpecsSection } from '../specs-sections';
 import * as m from '#lib/paraglide/messages.js';
 import type { RollingStock } from '#lib/types/railway-model.ts';
-import type { RollingStockEditor, RsFormState, SpecField } from '../useRollingStockEditor.svelte';
+import type { RollingStockEditor, RsFormState, SpecField } from '../RollingStockEditor.svelte';
 import {
   getControlOptions,
   getCouplingSocketOptions,
@@ -14,7 +14,7 @@ import {
   getSubcategoryOptions,
   type LabelledOption
 } from '#lib/utils/vehicle-options.ts';
-import type { Field, FieldEdit } from './fields';
+import { orReject, type Field, type FieldEdit } from './fields';
 import { isCarCategory, seriesLabel, type SharedFacts } from '#lib/utils/rolling-stock-summary.ts';
 import type { InstalledParts } from './rolling-stock-unit-specs-form-state';
 
@@ -110,7 +110,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
         kind: 'pick',
         value: value ?? '',
         options: withEmptyLabel(options),
-        onSelect: (choice) => editor.saveSpec(unit.id, id, choice)
+        onSelect: (choice) => orReject(editor.saveSpec(unit.id, id, choice))
       })
     };
   }
@@ -127,7 +127,8 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
           { id: 'YES', label: m.boolean_yes() },
           { id: 'NO', label: m.boolean_no() }
         ]),
-        onSelect: (choice) => editor.saveSpec(unit.id, id, choice === '' ? null : choice === 'YES')
+        onSelect: (choice) =>
+          orReject(editor.saveSpec(unit.id, id, choice === '' ? null : choice === 'YES'))
       })
     };
   }
@@ -149,7 +150,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
               options: withEmptyLabel(options, m.rolling_stock_as_prototype()),
               display: (id) => labelOf(options, id) ?? categoryLabel ?? '—',
               onSelect: (id) =>
-                editor.savePrototypeChanges(unit.id, { rollingStockType: id || null })
+                orReject(editor.savePrototypeChanges(unit.id, { rollingStockType: id || null }))
             })
           : undefined
     };
@@ -177,9 +178,11 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
             value: form?.serviceLevel ?? '',
             options: withEmptyLabel(serviceLevels, m.rolling_stock_as_prototype()),
             onSelect: (id) =>
-              editor.savePrototypeChanges(unit.id, {
-                serviceLevel: (id || null) as ServiceLevel | null
-              })
+              orReject(
+                editor.savePrototypeChanges(unit.id, {
+                  serviceLevel: (id || null) as ServiceLevel | null
+                })
+              )
           })
         }
       : null;
@@ -196,7 +199,8 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
             kind: 'pick',
             value: form.liveryId ?? '',
             options: liveryOptions(liveries, form.railwayCompanyId),
-            onSelect: (id) => editor.savePrototypeChanges(unit.id, { liveryId: id || null })
+            onSelect: (id) =>
+              orReject(editor.savePrototypeChanges(unit.id, { liveryId: id || null }))
           }
         : undefined
   };
@@ -207,7 +211,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
     edit: whenEditable({
       kind: 'text',
       value: unit.depot ?? '',
-      onSave: (value) => editor.saveIdentification(unit.id, 'depot', value.trim(), unit)
+      onSave: (value) => orReject(editor.saveIdentification(unit.id, 'depot', value.trim(), unit))
     })
   };
   const control = spec('control', m.control_type(), unit.control_type, getControlOptions());
@@ -320,7 +324,8 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
         ? {
             kind: 'text',
             value: unit.road_number ?? '',
-            onSave: (value) => editor.saveIdentification(unit.id, 'roadNumber', value.trim(), unit)
+            onSave: (value) =>
+              orReject(editor.saveIdentification(unit.id, 'roadNumber', value.trim(), unit))
           }
         : undefined
     },
@@ -335,7 +340,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
         kind: 'text',
         value: regionalManager.lengthInput(unit.length_mm),
         hint: lengthInputHint(),
-        onSave: (value) => editor.saveLength(unit.id, value)
+        onSave: (value) => orReject(editor.saveLength(unit.id, value))
       })
     },
     main,

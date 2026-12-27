@@ -27,13 +27,13 @@
     powerMethodLabel
   } from '#lib/utils/enum-options.ts';
   import { formatDeliveryDate, parseDeliveryDate } from '#lib/utils/user-input.ts';
-  import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
+  import type { RollingStockEditor, SpecField } from '../RollingStockEditor.svelte';
   import {
     getControlOptions,
     getDccInterfaceOptions,
     type LabelledOption
   } from '#lib/utils/vehicle-options.ts';
-  import type { Field, FieldEdit } from './fields';
+  import { orReject, type Field, type FieldEdit } from './fields';
   import {
     largestMinimumRadius,
     modelLength,
@@ -177,7 +177,7 @@
         value: value ?? '',
         options: withEmptyLabel(options),
         note: noteFor(ids.length),
-        onSelect: (choiceId) => editor.saveSpec(ids, id, choiceId)
+        onSelect: (choiceId) => orReject(editor.saveSpec(ids, id, choiceId))
       })
     };
   }
@@ -200,7 +200,7 @@
               kind: 'text',
               value: regionalManager.lengthInput(value),
               hint: lengthInputHint(),
-              onSave: (text) => editor.saveLength(units[0].id, text)
+              onSave: (text) => orReject(editor.saveLength(units[0].id, text))
             })
           : editable
             ? {

@@ -1,18 +1,11 @@
 <script lang="ts">
   import Settings from '@lucide/svelte/icons/settings';
   import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import { toaster } from '#lib/toaster.ts';
-  import {
-    commands,
-    type Control,
-    type CouplerType,
-    type DccInterface,
-    type RailwayModelId,
-    type RollingStockId,
-    type RollingStockView
-  } from '#lib/bindings.ts';
+  import type { RailwayModelId, RollingStockId, RollingStockView } from '#lib/bindings.ts';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { flagToBoolean } from '../feature-flag';
+  import { RollingStockForm, type VehicleChanges } from '../RollingStockForm.svelte';
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
@@ -30,6 +23,7 @@
   } from '#lib/schemas/rolling-stock-specs-form.ts';
 
   const prototypeLibrary = getPrototypeLibrary();
+  const vehicleForm = new RollingStockForm();
 
   interface Props {
     /** Controls drawer visibility. */
@@ -65,9 +59,7 @@
   }: Props = $props();
 
   // ── Form state ──────────────────────────────────────────────────────────────
-  type FormState = RollingStockSpecsFormData & Record<string, unknown>;
-
-  const emptyForm: FormState = {
+  const emptyForm: RollingStockSpecsFormData = {
     prototypeId: '',
     liveryId: null,
     type: '',
@@ -92,12 +84,12 @@
     isDummy: 'NOT_APPLICABLE'
   };
 
-  const { form, tainted, reset, isTainted } = superForm<FormState>(emptyForm, {
+  const { form, tainted, reset, isTainted } = superForm<RollingStockSpecsFormData>(emptyForm, {
     SPA: true,
     dataType: 'json',
     validators: zod(rollingStockSpecsSchema)
   });
-  let originalForm = $state<FormState>({ ...emptyForm });
+  let originalForm = $state<RollingStockSpecsFormData>({ ...emptyForm });
   let isLoading = $state(false);
   let loadFailed = $state(false);
   /** The vehicle whose values are in the form: only that one can be saved */
@@ -106,17 +98,16 @@
   let isSaving = $state(false);
   let inlineError = $state<string | null>(null);
   let expandTechnical = $state(false);
-  let allCouplers = $state<CouplerType[]>([]);
 
   // ── Derived ─────────────────────────────────────────────────────────────────
   const hasChanges = $derived(isTainted($tainted));
   const category = $derived(prototypeLibrary.findPrototype($form.prototypeId)?.category ?? null);
 
   const filteredCouplers = $derived(
-    ($form.couplingSocket as string)
-      ? allCouplers.filter((c) => c.compatible_socket === ($form.couplingSocket as string))
+    $form.couplingSocket
+      ? vehicleForm.couplers.filter((c) => c.compatible_socket === $form.couplingSocket)
       : // Without a socket nothing says that the fitted one is wrong
-        allCouplers.filter((c) => c.id === $form.selectedCouplerTypeId)
+        vehicleForm.couplers.filter((c) => c.id === $form.selectedCouplerTypeId)
   );
 
   // Clear selected coupler when the socket changes and it's no longer compatible
@@ -178,7 +169,7 @@
   ];
 
   // ── Data loading ─────────────────────────────────────────────────────────────
-  function toFormState(view: RollingStockView): FormState {
+  function toFormState(view: RollingStockView): RollingStockSpecsFormData {
     const { technicalSpecifications: specs, ownValues } = view;
     return {
       prototypeId: view.prototypeId,
@@ -225,34 +216,28 @@
     isLoading = true;
     inlineError = null;
     expandTechnical = false;
-    try {
-      const [modelResult, couplersResult] = await Promise.all([
-        commands.getRailwayModelById(railwayModelId, getLocale()),
-        commands.getCouplerTypes(null),
-        prototypeLibrary.load()
-      ]);
-      if (load !== latestLoad) return;
+    const [vehicle, couplers] = await Promise.all([
+      vehicleForm.loadVehicle(railwayModelId, vehicleId),
+      vehicleForm.loadCouplers(),
+      prototypeLibrary.load()
+    ]);
+    if (load !== latestLoad) return;
 
-      const rs = modelResult?.rollingStock.find(({ id }) => id === vehicleId);
-      if (!rs) {
-        toaster.error(m.specs_drawer_error_load());
-        onClose();
-        return;
-      }
-
-      allCouplers = couplersResult;
-      const data = toFormState(rs);
-      reset({ data: { ...data } });
-      originalForm = { ...data };
-      loadedVehicleId = vehicleId;
-      if (prototypeLibrary.error) inlineError = m.prototypes_error_load();
-    } catch (error) {
-      if (load !== latestLoad) return;
-      console.error('[RollingStockSpecsDrawer] loadData error:', error);
+    isLoading = false;
+    if (!vehicle.ok || !couplers.ok) {
       loadFailed = true;
-    } finally {
-      if (load === latestLoad) isLoading = false;
+      return;
     }
+    if (!vehicle.data) {
+      toaster.error(m.specs_drawer_error_load());
+      onClose();
+      return;
+    }
+    const data = toFormState(vehicle.data);
+    reset({ data: { ...data } });
+    originalForm = { ...data };
+    loadedVehicleId = vehicleId;
+    if (prototypeLibrary.error) inlineError = m.prototypes_error_load();
   }
 
   /** Whether the prototype, the livery or what differs from the prototype changed */
@@ -267,79 +252,53 @@
     if (loadedVehicleId !== rollingStockId) return;
     isSaving = true;
     inlineError = null;
-    try {
-      if (hasPrototypeChanges()) {
-        await commands.updateRollingStockPrototype({
-          railwayModelId,
-          rollingStockId,
-          prototypeId: $form.prototypeId,
-          liveryId: $form.liveryId,
-          rollingStockType: $form.type || null,
-          serviceLevel: $form.serviceLevel || null,
-          friendlyName: $form.friendlyName.trim() || null
-        });
-      }
-
-      await commands.updateRollingStockSpecifications({
-        railwayModelId,
-        rollingStockId,
-        roadNumber: ($form.roadNumber as string) || null,
-        depot: ($form.depot as string) || null,
-        flywheelFitted:
-          $form.flywheelFitted === 'YES' ? true : $form.flywheelFitted === 'NO' ? false : null,
-        sprungBuffers:
-          $form.sprungBuffers === 'YES' ? true : $form.sprungBuffers === 'NO' ? false : null,
-        bodyShell: ($form.bodyShell as string) || null,
-        chassis: ($form.chassis as string) || null,
-        interiorLights:
-          $form.interiorLights === 'NOT_APPLICABLE' ? null : ($form.interiorLights as string),
-        lights: $form.lights === 'NOT_APPLICABLE' ? null : ($form.lights as string),
-        dccInterface: (($form.dccInterface as string) || null) as Parameters<
-          typeof commands.updateRollingStockSpecifications
-        >[0]['dccInterface'],
-        control: (($form.control as string) || null) as Parameters<
-          typeof commands.updateRollingStockSpecifications
-        >[0]['control'],
-        couplingSocket: ($form.couplingSocket as string) || null,
-        closeCouplers:
-          $form.closeCouplers === 'YES' ? true : $form.closeCouplers === 'NO' ? false : null,
-        digitalShunting:
-          $form.digitalShunting === 'YES' ? true : $form.digitalShunting === 'NO' ? false : null,
-        isDummy: $form.isDummy === 'YES' ? true : $form.isDummy === 'NO' ? false : null,
-        minimumRadius: $form.minimumRadius ?? null
-      });
-
-      // Save coupler type if it changed.
-      if ($form.selectedCouplerTypeId !== originalForm.selectedCouplerTypeId) {
-        await commands.setRollingStockCoupler({
-          ownedRollingStockId,
-          couplerTypeId: $form.selectedCouplerTypeId as string | null
-        });
-      }
-
-      // Save length if it changed.
-      if ($form.lengthMm !== originalForm.lengthMm) {
-        await commands.updateRollingStockDcc({
-          railwayModelId,
-          rollingStockId,
-          control: (($form.control as string) || null) as Control | null,
-          dccInterface: (($form.dccInterface as string) || null) as DccInterface | null,
-          lengthMillimeters: $form.lengthMm as number | null,
-          lengthInches: null
-        });
-      }
-
-      toaster.success(m.specs_drawer_save_success());
-      reset({ data: { ...$form } });
-      originalForm = { ...$form };
-      onSaved?.();
-      onClose();
-    } catch (error) {
-      console.error('[RollingStockSpecsDrawer] handleSave error:', error);
+    const result = await vehicleForm.save(railwayModelId, rollingStockId, changes());
+    isSaving = false;
+    if (!result.ok) {
       inlineError = m.specs_drawer_save_error();
-    } finally {
-      isSaving = false;
+      return;
     }
+    toaster.success(m.specs_drawer_save_success());
+    reset({ data: { ...$form } });
+    originalForm = { ...$form };
+    onSaved?.();
+    onClose();
+  }
+
+  function changes(): VehicleChanges {
+    return {
+      prototype: hasPrototypeChanges()
+        ? {
+            prototypeId: $form.prototypeId,
+            liveryId: $form.liveryId,
+            rollingStockType: $form.type || null,
+            serviceLevel: $form.serviceLevel || null,
+            friendlyName: $form.friendlyName.trim() || null
+          }
+        : undefined,
+      specifications: {
+        roadNumber: $form.roadNumber || null,
+        depot: $form.depot || null,
+        flywheelFitted: flagToBoolean($form.flywheelFitted),
+        sprungBuffers: flagToBoolean($form.sprungBuffers),
+        bodyShell: $form.bodyShell || null,
+        chassis: $form.chassis || null,
+        interiorLights: $form.interiorLights === 'NOT_APPLICABLE' ? null : $form.interiorLights,
+        lights: $form.lights === 'NOT_APPLICABLE' ? null : $form.lights,
+        dccInterface: $form.dccInterface || null,
+        control: $form.control || null,
+        couplingSocket: $form.couplingSocket || null,
+        closeCouplers: flagToBoolean($form.closeCouplers),
+        digitalShunting: flagToBoolean($form.digitalShunting),
+        isDummy: flagToBoolean($form.isDummy),
+        minimumRadius: $form.minimumRadius
+      },
+      coupler:
+        $form.selectedCouplerTypeId !== originalForm.selectedCouplerTypeId
+          ? { ownedRollingStockId, couplerTypeId: $form.selectedCouplerTypeId }
+          : undefined,
+      length: $form.lengthMm !== originalForm.lengthMm ? { millimeters: $form.lengthMm } : undefined
+    };
   }
 </script>
 
