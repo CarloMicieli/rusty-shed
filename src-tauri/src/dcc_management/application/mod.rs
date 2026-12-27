@@ -1,5 +1,3 @@
-pub mod change_dcc_address;
-pub mod change_decoder;
 pub mod check_duplicate_address;
 pub mod decoder_purchases;
 mod decoder_source;
@@ -11,10 +9,9 @@ pub mod new_digital_rolling_stock;
 pub mod remove_decoder;
 #[cfg(test)]
 pub mod testing;
+pub mod update_digital_rolling_stock;
 pub mod views;
 
-pub use change_dcc_address::ChangeDccAddressUseCase;
-pub use change_decoder::ChangeDecoderUseCase;
 pub use check_duplicate_address::CheckDuplicateAddressUseCase;
 pub use decoder_purchases::{
     AddDecoderPurchaseUseCase, DecoderPurchaseInput, DeleteDecoderPurchaseUseCase,
@@ -26,6 +23,7 @@ pub use get_digital_summary::GetDigitalSummaryUseCase;
 pub use get_installable_rolling_stocks::GetInstallableRollingStocksUseCase;
 pub use new_digital_rolling_stock::NewDigitalRollingStockUseCase;
 pub use remove_decoder::RemoveDecoderUseCase;
+pub use update_digital_rolling_stock::UpdateDigitalRollingStockUseCase;
 pub use views::CheckDuplicateAddressResult;
 pub use views::DigitalRollingStockView;
 pub use views::DigitalSummary;

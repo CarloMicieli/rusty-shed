@@ -69,12 +69,13 @@ export function installDecoder(
   });
 }
 
-export function changeDccAddress(id: string, newDccAddress: number): Promise<SafeResult<null>> {
-  return safeCmd(() => commands.changeDccAddress({ id, newDccAddress }));
-}
-
-export function changeDecoder(id: string, decoderId: string): Promise<SafeResult<null>> {
-  return safeCmd(() => commands.changeDecoder({ id, decoderId }));
+/** Changes the decoder and the address, or none when one is refused */
+export function updateDecoder(
+  id: string,
+  decoderId: string,
+  dccAddress: number
+): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.updateDigitalRollingStock({ id, decoderId, dccAddress }));
 }
 
 export function removeDecoder(id: string): Promise<SafeResult<null>> {

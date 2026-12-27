@@ -59,26 +59,27 @@ describe('DccManagementState', () => {
     expect(roster.error).toBeNull();
   });
 
-  it('shows the new address when only the decoder is refused', async () => {
+  it('saves the decoder and the address with one command, and loads again', async () => {
     const roster = new DccManagementState();
     await roster.load();
-    answers.change_decoder = new Error('Out of stock');
     answers.get_digital_rolling_stocks = [makeDigital('001', { dcc_address: 45 })];
 
     const result = await roster.save(roster.vehicles[0], { decoderId: 'other', address: 45 });
-    expect(result).toMatchObject({ ok: false, error: { message: 'Out of stock' } });
-    expect(changes()).toEqual(['change_dcc_address', 'change_decoder']);
+    expect(result.ok).toBe(true);
+    expect(changes()).toEqual(['update_digital_rolling_stock']);
     expect(roster.vehicles[0].address).toBe(45);
   });
 
-  it('leaves the decoder alone when the address is refused', async () => {
+  it('keeps the vehicle as it was when the change is refused', async () => {
     const roster = new DccManagementState();
     await roster.load();
-    answers.change_dcc_address = new Error('Already in use');
+    const [vehicle] = roster.vehicles;
+    answers.update_digital_rolling_stock = new Error('Out of stock');
 
-    const result = await roster.save(roster.vehicles[0], { decoderId: 'other', address: 45 });
-    expect(result).toMatchObject({ ok: false, error: { message: 'Already in use' } });
-    expect(changes()).toEqual(['change_dcc_address']);
+    const result = await roster.save(vehicle, { decoderId: 'other', address: 45 });
+    expect(result).toMatchObject({ ok: false, error: { message: 'Out of stock' } });
+    expect(changes()).toEqual(['update_digital_rolling_stock']);
+    expect(roster.vehicles[0]).toEqual(vehicle);
   });
 
   it('loads nothing again when a purchase is refused', async () => {

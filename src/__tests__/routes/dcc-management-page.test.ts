@@ -212,7 +212,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     expect(changes()).toEqual([]);
   });
 
-  it('sends only what changed when editing', async () => {
+  it('sends the address with the decoder it has', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
     expect(screen.getByLabelText('DCC Address')).toHaveValue(44);
@@ -222,7 +222,16 @@ describe('routes/dcc-management/+page.svelte', () => {
     await save();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(changes()).toEqual([
-      ['change_dcc_address', { args: { id: 'trn:owned-rolling-stock:001', newDccAddress: 45 } }]
+      [
+        'update_digital_rolling_stock',
+        {
+          args: {
+            id: 'trn:owned-rolling-stock:001',
+            decoderId: 'trn:decoder:esu:58410',
+            dccAddress: 45
+          }
+        }
+      ]
     ]);
   });
 
@@ -234,15 +243,21 @@ describe('routes/dcc-management/+page.svelte', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(changes()).toEqual([
       [
-        'change_decoder',
-        { args: { id: 'trn:owned-rolling-stock:001', decoderId: 'trn:decoder:esu:59020' } }
+        'update_digital_rolling_stock',
+        {
+          args: {
+            id: 'trn:owned-rolling-stock:001',
+            decoderId: 'trn:decoder:esu:59020',
+            dccAddress: 44
+          }
+        }
       ]
     ]);
   });
 
   it('keeps the drawer open when saving fails', async () => {
     await renderPage();
-    fail('change_dcc_address', 'DCC address 45 is already in use');
+    fail('update_digital_rolling_stock', 'DCC address 45 is already in use');
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
     await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
     await typeAddress('45');

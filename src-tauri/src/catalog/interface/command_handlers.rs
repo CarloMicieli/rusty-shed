@@ -3,8 +3,9 @@ use crate::catalog::application::{
     GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
     SearchRailwayModels, SetRollingStockCoupler, UpdateRailwayModelClassification,
     UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRailwayModelTexts,
-    UpdateRailwayModelTotalLength, UpdateRollingStockDcc, UpdateRollingStockIdentification,
-    UpdateRollingStockPrototype, UpdateRollingStockSpecifications,
+    UpdateRailwayModelTotalLength, UpdateRollingStock, UpdateRollingStockDcc,
+    UpdateRollingStockIdentification, UpdateRollingStockPrototype,
+    UpdateRollingStockSpecifications,
 };
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::RailwayModelView;
@@ -15,7 +16,7 @@ use crate::catalog::interface::{
     DeleteRollingStockArgs, SearchRailwayModelsArgs, SetRollingStockCouplerArgs,
     UpdateRailwayModelClassificationArgs, UpdateRailwayModelDeliveryDateArgs,
     UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs, UpdateRailwayModelTotalLengthArgs,
-    UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
+    UpdateRollingStockArgs, UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
     UpdateRollingStockPrototypeArgs, UpdateRollingStockSpecificationsArgs,
 };
 use crate::collecting::domain::CollectionUowExt;
@@ -284,6 +285,32 @@ pub async fn update_rolling_stock_specifications(
     update_rolling_stock_specifications_inner(&state, args).await
 }
 
+/// Save everything that changed of a rolling stock unit, or nothing when a part is refused.
+pub async fn update_rolling_stock_inner(
+    state: &AppState,
+    args: UpdateRollingStockArgs,
+) -> Result<(), CommandError> {
+    info!(
+        "Updating rolling stock {} / {}",
+        args.railway_model_id, args.rolling_stock_id
+    );
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    UpdateRollingStock::execute(&mut uow, args.try_into()?).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Tauri command to save everything that changed of a rolling stock unit.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_rolling_stock(
+    state: tauri::State<'_, AppState>,
+    args: UpdateRollingStockArgs,
+) -> Result<(), CommandError> {
+    update_rolling_stock_inner(&state, args).await
+}
+
 /// Retrieve all stored translations for a railway model.
 pub async fn get_railway_model_translations_inner(
     state: &AppState,
@@ -501,11 +528,14 @@ pub async fn set_rolling_stock_coupler(
 mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::{
-        PrototypeDescription, PrototypeSelection, RollingStockInput,
+        Control, PrototypeDescription, PrototypeSelection, RollingStockInput, RollingStockView,
+    };
+    use crate::catalog::interface::{
+        RollingStockLengthArgs, RollingStockPrototypeArgs, RollingStockSpecificationsArgs,
     };
     use crate::core::domain::LocalizedText;
     use crate::prototypes::interface::prototypes::get_prototypes_inner;
-    use pretty_assertions::assert_eq;
+    use pretty_assertions::{assert_eq, assert_ne};
     use sqlx::SqlitePool;
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -726,25 +756,113 @@ mod tests {
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100")
                 .expect("valid railway model id"),
             rolling_stock_id: crate::catalog::domain::railway_model::RollingStockId::default(),
-            road_number: None,
-            depot: None,
-            flywheel_fitted: None,
-            body_shell: Some("NotARealBodyShell".to_string()),
-            chassis: None,
-            interior_lights: None,
-            lights: None,
-            sprung_buffers: None,
-            dcc_interface: None,
-            control: None,
-            coupling_socket: None,
-            close_couplers: None,
-            digital_shunting: None,
-            is_dummy: None,
-            minimum_radius: None,
+            specifications: RollingStockSpecificationsArgs {
+                road_number: None,
+                depot: None,
+                flywheel_fitted: None,
+                body_shell: Some("NotARealBodyShell".to_string()),
+                chassis: None,
+                interior_lights: None,
+                lights: None,
+                sprung_buffers: None,
+                dcc_interface: None,
+                control: None,
+                coupling_socket: None,
+                close_couplers: None,
+                digital_shunting: None,
+                is_dummy: None,
+                minimum_radius: None,
+            },
         };
 
         let result = update_rolling_stock_specifications_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+    }
+
+    // ── the whole rolling stock ────────────────────────────────────────────
+
+    async fn first_vehicle(state: &AppState) -> RollingStockView {
+        get_railway_model_by_id_inner(state, model_id(), Language::Italian)
+            .await
+            .expect("query should succeed")
+            .expect("model should exist")
+            .rolling_stock
+            .remove(0)
+    }
+
+    fn content(vehicle: &RollingStockView) -> serde_json::Value {
+        serde_json::to_value(vehicle).expect("serializable")
+    }
+
+    fn whole_vehicle(vehicle: &RollingStockView) -> UpdateRollingStockArgs {
+        UpdateRollingStockArgs {
+            railway_model_id: model_id(),
+            rolling_stock_id: vehicle.id.clone(),
+            prototype: Some(RollingStockPrototypeArgs {
+                prototype_id: "trn:prototype:fs-e444".try_into().expect("valid id"),
+                livery_id: None,
+                rolling_stock_type: None,
+                service_level: None,
+                friendly_name: Some("Pirata".to_string()),
+            }),
+            specifications: RollingStockSpecificationsArgs {
+                road_number: Some("E444 999".to_string()),
+                control: Some(Control::DccReady),
+                ..RollingStockSpecificationsArgs::default()
+            },
+            length: Some(RollingStockLengthArgs {
+                millimeters: Some(193.5),
+            }),
+            coupler: None,
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn it_should_save_every_part_of_a_rolling_stock(pool: SqlitePool) {
+        let state = AppState::for_test(pool);
+        let before = first_vehicle(&state).await;
+
+        update_rolling_stock_inner(&state, whole_vehicle(&before))
+            .await
+            .expect("should save");
+
+        let after = first_vehicle(&state).await;
+        assert_eq!(after.friendly_name.as_deref(), Some("Pirata"));
+        assert_eq!(after.road_number.as_deref(), Some("E444 999"));
+        assert_eq!(after.control, Some(Control::DccReady));
+        assert_ne!(after.length_over_buffer, None);
+
+        // Without a length, the one it has stays
+        let mut args = whole_vehicle(&before);
+        args.length = None;
+        update_rolling_stock_inner(&state, args)
+            .await
+            .expect("should save again");
+        assert_eq!(content(&first_vehicle(&state).await), content(&after));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_railway_model.sql")
+    )]
+    async fn it_should_save_nothing_of_a_rolling_stock_when_the_last_part_fails(pool: SqlitePool) {
+        let state = AppState::for_test(pool);
+        let before = first_vehicle(&state).await;
+        let mut args = whole_vehicle(&before);
+        args.coupler = Some(SetRollingStockCouplerArgs {
+            owned_rolling_stock_id: crate::collecting::domain::OwnedRollingStockId::from_uuid(
+                &uuid::Uuid::new_v4(),
+            ),
+            coupler_type_id: None,
+        });
+
+        let result = update_rolling_stock_inner(&state, args).await;
+
+        assert!(matches!(result, Err(CommandError::NotFound { .. })));
+        assert_eq!(content(&first_vehicle(&state).await), content(&before));
     }
 
     // ── prototypes and liveries of the rolling stocks ──────────────────────
@@ -775,11 +893,13 @@ mod tests {
         let args = UpdateRollingStockPrototypeArgs {
             railway_model_id: model_id(),
             rolling_stock_id: model.rolling_stock[0].id.clone(),
-            prototype_id: "trn:prototype:fs-e444".try_into().expect("valid id"),
-            livery_id: Some("trn:livery:db-red".try_into().expect("valid id")),
-            rolling_stock_type: None,
-            service_level: None,
-            friendly_name: None,
+            prototype: RollingStockPrototypeArgs {
+                prototype_id: "trn:prototype:fs-e444".try_into().expect("valid id"),
+                livery_id: Some("trn:livery:db-red".try_into().expect("valid id")),
+                rolling_stock_type: None,
+                service_level: None,
+                friendly_name: None,
+            },
         };
 
         let result = update_rolling_stock_prototype_inner(&state, args).await;

@@ -7,6 +7,6 @@ pub use crate::accessories::interface::railway_tracks::command_args::DeleteTrack
 pub use crate::accessories::interface::railway_tracks::command_args::DeleteTrackProductTranslationArgs;
 pub use crate::accessories::interface::railway_tracks::command_args::NewTrackInventoryArgs;
 pub use crate::accessories::interface::railway_tracks::command_args::RenameTrackInventoryArgs;
-pub use crate::accessories::interface::railway_tracks::command_args::SetTrackItemQuantityArgs;
+pub use crate::accessories::interface::railway_tracks::command_args::SetTrackItemQuantitiesArgs;
 pub use crate::accessories::interface::railway_tracks::command_args::UpdateTrackProductArgs;
 pub use crate::accessories::interface::railway_tracks::command_args::UpsertTrackProductTranslationArgs;

@@ -6,6 +6,7 @@ import {
   type Manufacturer,
   type NewTrackInventoryArgs,
   type RenameTrackInventoryArgs,
+  type SetTrackItemQuantitiesArgs_Deserialize,
   type SellerView,
   type TrackInventoryListItem,
   type TrackInventoryView,
@@ -63,27 +64,16 @@ export function deleteTrackPurchase(args: DeleteTrackPurchaseArgs): Promise<Safe
   return safeCmd(() => commands.deleteRailwayTrackPurchase(args));
 }
 
-/** Saves the quantities that are given. When the second fails, the first is already saved. */
-export function setTrackQuantities(args: {
-  inventoryId: string;
-  trackId: string;
-  quantity?: number;
-  required?: number;
-}): Promise<SafeResult<void>> {
-  const { inventoryId, trackId, quantity, required } = args;
-  return safeCmd(async () => {
-    if (quantity !== undefined) {
-      await commands.setRailwayTrackItemQuantity({ inventoryId, trackId, quantity });
-    }
-    if (required !== undefined) {
-      await commands.setRailwayTrackItemRequired({ inventoryId, trackId, required });
-    }
-  });
+/** Saves the quantities that are given, or none when one is refused */
+export function setTrackQuantities(
+  args: SetTrackItemQuantitiesArgs_Deserialize
+): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.setRailwayTrackItemQuantities(args));
 }
 
 /** Takes a track out of an inventory, which is what having none left means */
 export function removeTrack(inventoryId: string, trackId: string): Promise<SafeResult<null>> {
-  return safeCmd(() => commands.setRailwayTrackItemQuantity({ inventoryId, trackId, quantity: 0 }));
+  return setTrackQuantities({ inventoryId, trackId, quantity: 0 });
 }
 
 /** What can be chosen in the form of a purchase */

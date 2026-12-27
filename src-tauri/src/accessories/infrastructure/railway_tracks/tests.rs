@@ -281,9 +281,9 @@ mod add_purchase {
 }
 
 #[cfg(test)]
-mod set_item_quantity {
+mod set_item_quantities {
     use crate::accessories::application::railway_tracks::{
-        SetTrackItemQuantityInput, SetTrackItemQuantityUseCase,
+        SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase,
     };
     use crate::accessories::domain::railway_tracks::{
         TrackId, TrackInventoryId, TracksInventoryUowExt,
@@ -306,13 +306,14 @@ mod set_item_quantity {
 
         let track_id = TrackId::try_from("trn:track:acme:60100").unwrap();
 
-        let input = SetTrackItemQuantityInput {
+        let input = SetTrackItemQuantitiesInput {
             inventory_id: inventory_id.clone(),
             track_id: track_id.clone(),
-            quantity: 5,
+            quantity: Some(5),
+            required: None,
         };
 
-        SetTrackItemQuantityUseCase::execute(&mut unit_of_work, input)
+        SetTrackItemQuantitiesUseCase::execute(&mut unit_of_work, input)
             .await
             .expect("set quantity should succeed");
 

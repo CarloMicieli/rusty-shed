@@ -1,7 +1,8 @@
 //! The decoder stock from the commands down to the database.
 
 use super::command_args::{
-    ChangeDecoderArgs, DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+    DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+    UpdateDigitalRollingStockArgs,
 };
 use super::command_handlers::*;
 use crate::core::domain::Language;
@@ -60,11 +61,16 @@ async fn install(state: &AppState, decoder: &str) -> Result<(), CommandError> {
 }
 
 async fn change(state: &AppState, decoder: &str) -> Result<(), CommandError> {
-    let args = ChangeDecoderArgs {
+    update(state, decoder, 3).await
+}
+
+async fn update(state: &AppState, decoder: &str, dcc_address: u16) -> Result<(), CommandError> {
+    let args = UpdateDigitalRollingStockArgs {
         id: VEHICLE.to_string(),
         decoder_id: decoder.to_string(),
+        dcc_address,
     };
-    change_decoder_inner(state, args).await
+    update_digital_rolling_stock_inner(state, args).await
 }
 
 async fn remove(state: &AppState) {
@@ -299,4 +305,32 @@ async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
     assert!(matches!(added, Err(CommandError::ValidationError { .. })));
     assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
     assert_eq!(stock(&state).await, [row("D-100", 1, 0, 1)]);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_change_decoder_and_address_together_or_not_at_all(pool: SqlitePool) {
+    let state = state(&pool).await;
+    sqlx::query("UPDATE rolling_stocks SET dcc_interface = NULL")
+        .execute(&pool)
+        .await
+        .expect("forget the socket");
+    let vehicle = async || {
+        let view = get_digital_rolling_stocks_inner(&state, Language::English)
+            .await
+            .expect("views")
+            .remove(0);
+        (view.decoder.product_code, *view.dcc_address)
+    };
+    let before = vehicle().await;
+
+    let refused = update(&state, OTHER_DECODER, 77).await;
+    assert!(matches!(refused, Err(CommandError::Conflict { .. })));
+    assert_eq!(vehicle().await, before);
+
+    buy(&state, OTHER_DECODER, 1).await;
+    update(&state, OTHER_DECODER, 77).await.expect("update");
+    assert_eq!(vehicle().await, ("D-200".to_string(), 77));
 }

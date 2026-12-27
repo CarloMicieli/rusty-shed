@@ -165,10 +165,10 @@ pub async fn delete_prototype(
 mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId, RollingStockView};
-    use crate::catalog::interface::UpdateRollingStockPrototypeArgs;
     use crate::catalog::interface::command_handlers::{
         get_railway_model_by_id_inner, update_rolling_stock_prototype_inner,
     };
+    use crate::catalog::interface::{RollingStockPrototypeArgs, UpdateRollingStockPrototypeArgs};
     use crate::core::domain::LocalizedText;
     use crate::core::infrastructure::unit_of_work::begin_write;
     use pretty_assertions::assert_eq;
@@ -216,11 +216,13 @@ mod tests {
         UpdateRollingStockPrototypeArgs {
             railway_model_id: model_id(),
             rolling_stock_id: id,
-            prototype_id: PrototypeId::try_from(prototype).expect("valid id"),
-            livery_id: None,
-            rolling_stock_type: None,
-            service_level: None,
-            friendly_name: None,
+            prototype: RollingStockPrototypeArgs {
+                prototype_id: PrototypeId::try_from(prototype).expect("valid id"),
+                livery_id: None,
+                rolling_stock_type: None,
+                service_level: None,
+                friendly_name: None,
+            },
         }
     }
 
@@ -380,7 +382,7 @@ mod tests {
         let state = AppState::for_test(pool);
         let stock = rolling_stock(&state).await;
         let mut args = update(stock.id.clone(), LOCOMOTIVE);
-        args.friendly_name = Some("Pirata".to_string());
+        args.prototype.friendly_name = Some("Pirata".to_string());
         update_rolling_stock_prototype_inner(&state, args)
             .await
             .expect("should set the nickname");
@@ -390,7 +392,7 @@ mod tests {
         );
 
         let mut args = update(stock.id.clone(), COACH);
-        args.service_level = Some(ServiceLevel::First);
+        args.prototype.service_level = Some(ServiceLevel::First);
         update_rolling_stock_prototype_inner(&state, args)
             .await
             .expect("should change the prototype");

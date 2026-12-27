@@ -1,28 +1,23 @@
-use crate::accessories::application::railway_tracks::SetTrackItemQuantityInput;
+use crate::accessories::application::railway_tracks::SetTrackItemQuantitiesInput;
 use crate::accessories::domain::railway_tracks::{
     TrackId, TrackInventoryId, TracksInventoryUowExt,
 };
 use crate::core::domain::domain_error::DomainError;
 
-/// Use case to set the quantity for a specific track product in an inventory.
-pub struct SetTrackItemQuantityUseCase;
+/// Use case to set how many pieces of a track an inventory has and needs.
+pub struct SetTrackItemQuantitiesUseCase;
 
-impl SetTrackItemQuantityUseCase {
-    /// Executes the use case to set the quantity of a track item in the specified track inventory.
+impl SetTrackItemQuantitiesUseCase {
+    /// Saves the quantities that are given, or none when one is refused.
     ///
-    /// # Arguments
-    /// - `unit_of_work` - The unit of work to manage the transaction.
-    /// - `input` - The input data required to set the track item quantity.
-    ///
-    /// # Returns
-    /// * A result indicating success or failure of the operation.
-    ///
-    /// # Type Parameters
-    /// * `U` - The type of the unit of work, which must implement `TracksInventoryUowExt` and be `Send`.
+    /// # Errors
+    /// - [`DomainError::NotFound`] when the inventory doesn't exist, or a need is given for a track
+    ///   that it doesn't have.
+    /// - [`DomainError::ValidationError`] when a quantity is out of range.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
-        input: SetTrackItemQuantityInput,
+        input: SetTrackItemQuantitiesInput,
     ) -> Result<(), DomainError>
     where
         U: TracksInventoryUowExt + Send,
@@ -36,7 +31,12 @@ impl SetTrackItemQuantityUseCase {
             identifier: input.inventory_id.to_string(),
         })?;
 
-        inventory.set_item_quantity(input.track_id, input.quantity)?;
+        if let Some(quantity) = input.quantity {
+            inventory.set_item_quantity(input.track_id.clone(), quantity)?;
+        }
+        if let Some(required) = input.required {
+            inventory.set_item_required(input.track_id, required)?;
+        }
 
         repo.save(&mut inventory).await
     }
@@ -71,13 +71,14 @@ mod tests {
         let factory = OneShotFactory::new(uow);
         let mut uow_box: Box<dyn AppUnitOfWork> = factory.create_uow().await.unwrap();
 
-        let input = SetTrackItemQuantityInput {
+        let input = SetTrackItemQuantitiesInput {
             inventory_id,
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
-            quantity: 5,
+            quantity: Some(5),
+            required: Some(8),
         };
 
-        let result = SetTrackItemQuantityUseCase::execute(&mut uow_box, input).await;
+        let result = SetTrackItemQuantitiesUseCase::execute(&mut uow_box, input).await;
 
         assert!(result.is_ok());
     }
@@ -91,13 +92,14 @@ mod tests {
         let factory = OneShotFactory::new(uow);
         let mut uow_box: Box<dyn AppUnitOfWork> = factory.create_uow().await.unwrap();
 
-        let input = SetTrackItemQuantityInput {
+        let input = SetTrackItemQuantitiesInput {
             inventory_id: TrackInventoryId::default(),
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
-            quantity: 3,
+            quantity: Some(3),
+            required: None,
         };
 
-        let result = SetTrackItemQuantityUseCase::execute(&mut uow_box, input).await;
+        let result = SetTrackItemQuantitiesUseCase::execute(&mut uow_box, input).await;
 
         assert!(matches!(result.unwrap_err(), DomainError::NotFound { .. }));
     }

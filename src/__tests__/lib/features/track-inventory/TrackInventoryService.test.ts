@@ -77,7 +77,7 @@ describe('TrackInventoryService', () => {
       { input: { inventoryId: 'inv-1', purchaseId: 'p-1' } }
     ],
     [
-      'set_railway_track_item_quantity',
+      'set_railway_track_item_quantities',
       () => service.removeTrack('inv-1', 'track-1'),
       { input: none }
     ]
@@ -90,26 +90,13 @@ describe('TrackInventoryService', () => {
     expect(await call()).toMatchObject({ ok: false, error: { kind: 'database' } });
   });
 
-  it('saves only the quantities that are given, also when they are zero', async () => {
-    const ids = { inventoryId: 'inv-1', trackId: 'track-1' };
-    const have = ['set_railway_track_item_quantity', { input: { ...ids, quantity: 5 } }];
-    const need = ['set_railway_track_item_required', { input: { ...ids, required: 0 } }];
+  it('saves both quantities with one command, also when they are zero', async () => {
+    const args = { inventoryId: 'inv-1', trackId: 'track-1', quantity: 5, required: 0 };
+    invoke.mockResolvedValueOnce(null);
+    expect(await service.setTrackQuantities(args)).toEqual({ ok: true, data: null });
+    expect(calls()).toEqual([['set_railway_track_item_quantities', { input: args }]]);
 
-    await service.setTrackQuantities({ ...ids, quantity: 5 });
-    expect(calls()).toEqual([have]);
-    invoke.mockReset();
-    await service.setTrackQuantities({ ...ids, required: 0 });
-    expect(calls()).toEqual([need]);
-    invoke.mockReset();
-    expect(await service.setTrackQuantities({ ...ids, quantity: 5, required: 0 })).toMatchObject({
-      ok: true
-    });
-    expect(calls()).toEqual([have, need]);
-  });
-
-  it('fails when the second quantity is not saved', async () => {
-    invoke.mockResolvedValueOnce(null).mockRejectedValueOnce(refusal);
-    const args = { inventoryId: 'inv-1', trackId: 'track-1', quantity: 5, required: 1 };
+    invoke.mockRejectedValueOnce(refusal);
     expect(await service.setTrackQuantities(args)).toMatchObject({ ok: false });
   });
 

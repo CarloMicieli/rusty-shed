@@ -57,6 +57,8 @@ export const commands = {
 	updateRailwayModelDeliveryDate: (args: UpdateRailwayModelDeliveryDateArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_delivery_date", { args }, options),
 	/** Tauri command to record or clear the length of a whole set. */
 	updateRailwayModelTotalLength: (args: UpdateRailwayModelTotalLengthArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_total_length", { args }, options),
+	/** Tauri command to save everything that changed of a rolling stock unit. */
+	updateRollingStock: (args: UpdateRollingStockArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock", { args }, options),
 	/** Tauri command to change the prototype and the livery of a rolling stock. */
 	updateRollingStockPrototype: (args: UpdateRollingStockPrototypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_rolling_stock_prototype", { args }, options),
 	/** Tauri command to update DCC/length fields of a rolling stock unit. */
@@ -434,27 +436,16 @@ export const commands = {
 	 */
 	deleteRailwayTrackPurchase: (input: DeleteTrackPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_track_purchase", { input }, options),
 	/**
-	 * Command handler to set quantity for a track item in an inventory.
+	 * Command handler to set how many pieces of a track an inventory has and needs.
 	 *
 	 * # Arguments
 	 * - `state`: The application state.
-	 * - `input`: The arguments required to set the track item quantity.
+	 * - `input`: The arguments required to set the quantities.
 	 *
 	 * # Returns
 	 * nothing on success.
 	 */
-	setRailwayTrackItemQuantity: (input: SetTrackItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_track_item_quantity", { input }, options),
-	/**
-	 * Command handler to set the required quantity for a track item.
-	 *
-	 * # Arguments
-	 * - `state`: The application state.
-	 * - `input`: The arguments specifying inventory, track, and required quantity.
-	 *
-	 * # Returns
-	 * Unit type on success.
-	 */
-	setRailwayTrackItemRequired: (input: SetItemRequiredArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_track_item_required", { input }, options),
+	setRailwayTrackItemQuantities: (input: SetTrackItemQuantitiesArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_track_item_quantities", { input }, options),
 	/**
 	 * Command handler to delete a track inventory.
 	 *
@@ -572,10 +563,8 @@ export const commands = {
 	getMagazineSeries: (options?: InvokeOptions) => __TAURI_INVOKE<MagazineSeriesView_Serialize[]>("get_magazine_series", undefined, options),
 	/** A command handler to create a new digital rolling stock. */
 	newDigitalRollingStock: (args: NewDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
-	/** A command handler to change the DCC address of a digital rolling stock. */
-	changeDccAddress: (args: ChangeDccAddressArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_dcc_address", { args }, options),
-	/** A command handler to change the decoder of a digital rolling stock. */
-	changeDecoder: (args: ChangeDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("change_decoder", { args }, options),
+	/** A command handler to change the decoder and the DCC address of a digital rolling stock. */
+	updateDigitalRollingStock: (args: UpdateDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_digital_rolling_stock", { args }, options),
 	/** A command handler to remove the decoder of a digital rolling stock. */
 	removeDecoder: (args: RemoveDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_decoder", { args }, options),
 	/** A command handler to retrieve all digital rolling stocks. */
@@ -1700,20 +1689,6 @@ export type CategorySpending = {
 	category: SpendingCategory,
 	amount: MonetaryAmountDto,
 	percentage: number | null,
-};
-
-/**  Arguments for changing a DCC address. */
-export type ChangeDccAddressArgs = {
-	/**  The digital rolling stock id. */
-	id: string,
-	/**  The new DCC address. */
-	newDccAddress: number,
-};
-
-/**  Arguments for changing a decoder. */
-export type ChangeDecoderArgs = {
-	id: string,
-	decoderId: string,
 };
 
 /**
@@ -6234,6 +6209,50 @@ export type RollingStockInput_Serialize = {
 	technicalSpecifications: TechnicalSpecifications_Serialize | null,
 };
 
+/**  The length over buffers of a rolling stock unit. */
+export type RollingStockLengthArgs = RollingStockLengthArgs_Serialize | RollingStockLengthArgs_Deserialize;
+
+/**  The length over buffers of a rolling stock unit. */
+export type RollingStockLengthArgs_Deserialize = {
+	/**  `None` clears the length. */
+	millimeters?: number | null,
+};
+
+/**  The length over buffers of a rolling stock unit. */
+export type RollingStockLengthArgs_Serialize = {
+	/**  `None` clears the length. */
+	millimeters: number | null,
+};
+
+/**  The vehicle that a rolling stock reproduces, and what differs from it. */
+export type RollingStockPrototypeArgs = RollingStockPrototypeArgs_Serialize | RollingStockPrototypeArgs_Deserialize;
+
+/**  The vehicle that a rolling stock reproduces, and what differs from it. */
+export type RollingStockPrototypeArgs_Deserialize = {
+	prototypeId: PrototypeId,
+	/**  A livery of the company of the prototype. */
+	liveryId?: LiveryId | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType?: string | null,
+	/**  The service level, when it differs from the prototype. */
+	serviceLevel?: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName?: string | null,
+};
+
+/**  The vehicle that a rolling stock reproduces, and what differs from it. */
+export type RollingStockPrototypeArgs_Serialize = {
+	prototypeId: PrototypeId,
+	/**  A livery of the company of the prototype. */
+	liveryId: LiveryId | null,
+	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
+	rollingStockType: string | null,
+	/**  The service level, when it differs from the prototype. */
+	serviceLevel: ServiceLevel | null,
+	/**  The nickname of this very vehicle, when it has one. */
+	friendlyName: string | null,
+};
+
 /**  Lightweight railway/company info for `RollingStockView` UI shapes. */
 export type RollingStockRailway = RollingStockRailway_Serialize | RollingStockRailway_Deserialize;
 
@@ -6255,6 +6274,51 @@ export type RollingStockRailway_Serialize = {
 	display: string,
 	/**  Optional ISO 3166-1 alpha-2 country code for the railway company. */
 	countryCode: string | null,
+};
+
+/**  All the technical specifications of a rolling stock unit. What is `None` is cleared. */
+export type RollingStockSpecificationsArgs = RollingStockSpecificationsArgs_Serialize | RollingStockSpecificationsArgs_Deserialize;
+
+/**  All the technical specifications of a rolling stock unit. What is `None` is cleared. */
+export type RollingStockSpecificationsArgs_Deserialize = {
+	roadNumber?: string | null,
+	depot?: string | null,
+	flywheelFitted?: boolean | null,
+	bodyShell?: string | null,
+	chassis?: string | null,
+	interiorLights?: string | null,
+	lights?: string | null,
+	sprungBuffers?: boolean | null,
+	/**  Only relevant for motorised rolling stock (Locomotive, EMU, Railcar). */
+	dccInterface?: DccInterface | null,
+	control?: Control | null,
+	couplingSocket?: string | null,
+	closeCouplers?: boolean | null,
+	digitalShunting?: boolean | null,
+	isDummy?: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius?: number | null,
+};
+
+/**  All the technical specifications of a rolling stock unit. What is `None` is cleared. */
+export type RollingStockSpecificationsArgs_Serialize = {
+	roadNumber: string | null,
+	depot: string | null,
+	flywheelFitted: boolean | null,
+	bodyShell: string | null,
+	chassis: string | null,
+	interiorLights: string | null,
+	lights: string | null,
+	sprungBuffers: boolean | null,
+	/**  Only relevant for motorised rolling stock (Locomotive, EMU, Railcar). */
+	dccInterface: DccInterface | null,
+	control: Control | null,
+	couplingSocket: string | null,
+	closeCouplers: boolean | null,
+	digitalShunting: boolean | null,
+	isDummy: boolean | null,
+	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
+	minimumRadius: number | null,
 };
 
 /**  The type of a rolling stock within its category, such as `ELECTRIC_LOCOMOTIVE`. */
@@ -6835,16 +6899,6 @@ export type SetBudgetConfigArgs_Serialize = {
 	currency: string | null,
 };
 
-/**  Command argument to set the required quantity for a track item */
-export type SetItemRequiredArgs = {
-	/**  Inventory ID containing the track item */
-	inventoryId: TrackInventoryId,
-	/**  Track ID of the item whose required quantity is to be set */
-	trackId: TrackId,
-	/**  Required quantity for planning */
-	required: number,
-};
-
 export type SetPublicationOwnershipArgs = SetPublicationOwnershipArgs_Serialize | SetPublicationOwnershipArgs_Deserialize;
 
 export type SetPublicationOwnershipArgs_Deserialize = {
@@ -6900,14 +6954,40 @@ export type SetSceneryItemQuantityArgs = {
 	quantity: number,
 };
 
-/**  Command argument to set the quantity of a track item in an inventory */
-export type SetTrackItemQuantityArgs = {
+/**
+ *  Command argument to set the quantities of a track item in an inventory.
+ *  What is left out doesn't change.
+ */
+export type SetTrackItemQuantitiesArgs = SetTrackItemQuantitiesArgs_Serialize | SetTrackItemQuantitiesArgs_Deserialize;
+
+/**
+ *  Command argument to set the quantities of a track item in an inventory.
+ *  What is left out doesn't change.
+ */
+export type SetTrackItemQuantitiesArgs_Deserialize = {
 	/**  Inventory ID containing the track item */
 	inventoryId: TrackInventoryId,
-	/**  Track ID of the item whose quantity is to be set */
+	/**  Track ID of the item */
 	trackId: TrackId,
-	/**  New quantity for the track item */
-	quantity: number,
+	/**  How many pieces there are; 0 takes the track out of the inventory */
+	quantity?: number | null,
+	/**  How many pieces are needed */
+	required?: number | null,
+};
+
+/**
+ *  Command argument to set the quantities of a track item in an inventory.
+ *  What is left out doesn't change.
+ */
+export type SetTrackItemQuantitiesArgs_Serialize = {
+	/**  Inventory ID containing the track item */
+	inventoryId: TrackInventoryId,
+	/**  Track ID of the item */
+	trackId: TrackId,
+	/**  How many pieces there are; 0 takes the track out of the inventory */
+	quantity: number | null,
+	/**  How many pieces are needed */
+	required: number | null,
 };
 
 /**  Arguments for `set_traction_override`. */
@@ -7701,6 +7781,14 @@ export type UpdateCollectionItemArgs_Serialize = {
 	update: CollectionItemUpdateArgs_Serialize,
 };
 
+/**  Arguments for changing the decoder and the DCC address of a vehicle. */
+export type UpdateDigitalRollingStockArgs = {
+	/**  The digital rolling stock id. */
+	id: string,
+	decoderId: string,
+	dccAddress: number,
+};
+
 /**  Input payload for updating a manufacturer. */
 export type UpdateManufacturerArgs = UpdateManufacturerArgs_Serialize | UpdateManufacturerArgs_Deserialize;
 
@@ -7868,6 +7956,44 @@ export type UpdateRailwayModelTotalLengthArgs_Serialize = {
 };
 
 /**
+ *  Arguments for saving everything that changed of a rolling stock unit, or nothing.
+ *  The optional parts are left out when they don't change.
+ */
+export type UpdateRollingStockArgs = UpdateRollingStockArgs_Serialize | UpdateRollingStockArgs_Deserialize;
+
+/**
+ *  Arguments for saving everything that changed of a rolling stock unit, or nothing.
+ *  The optional parts are left out when they don't change.
+ */
+export type UpdateRollingStockArgs_Deserialize = {
+	/**  The parent railway model. */
+	railwayModelId: RailwayModelId,
+	/**  The rolling stock unit to update. */
+	rollingStockId: RollingStockId,
+	prototype?: RollingStockPrototypeArgs_Deserialize | null,
+	specifications: RollingStockSpecificationsArgs_Deserialize,
+	length?: RollingStockLengthArgs_Deserialize | null,
+	/**  The coupler of the owned vehicle. */
+	coupler?: SetRollingStockCouplerArgs_Deserialize | null,
+};
+
+/**
+ *  Arguments for saving everything that changed of a rolling stock unit, or nothing.
+ *  The optional parts are left out when they don't change.
+ */
+export type UpdateRollingStockArgs_Serialize = {
+	/**  The parent railway model. */
+	railwayModelId: RailwayModelId,
+	/**  The rolling stock unit to update. */
+	rollingStockId: RollingStockId,
+	prototype: RollingStockPrototypeArgs_Serialize | null,
+	specifications: RollingStockSpecificationsArgs_Serialize,
+	length: RollingStockLengthArgs_Serialize | null,
+	/**  The coupler of the owned vehicle. */
+	coupler: SetRollingStockCouplerArgs_Serialize | null,
+};
+
+/**
  *  Arguments for updating the control type, DCC interface, and length of a single rolling stock
  *  unit. Only these three fields are updated; all other technical specifications remain unchanged.
  */
@@ -7962,16 +8088,7 @@ export type UpdateRollingStockPrototypeArgs_Deserialize = {
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	prototypeId: PrototypeId,
-	/**  A livery of the company of the prototype. */
-	liveryId?: LiveryId | null,
-	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
-	rollingStockType?: string | null,
-	/**  The service level, when it differs from the prototype. */
-	serviceLevel?: ServiceLevel | null,
-	/**  The nickname of this very vehicle, when it has one. */
-	friendlyName?: string | null,
-};
+} & RollingStockPrototypeArgs_Deserialize;
 
 /**
  *  Arguments for changing which vehicle a rolling stock reproduces: the prototype, the livery,
@@ -7982,78 +8099,26 @@ export type UpdateRollingStockPrototypeArgs_Serialize = {
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	prototypeId: PrototypeId,
-	/**  A livery of the company of the prototype. */
-	liveryId: LiveryId | null,
-	/**  The type, such as `ELECTRIC_LOCOMOTIVE`, when it differs from the prototype. */
-	rollingStockType: string | null,
-	/**  The service level, when it differs from the prototype. */
-	serviceLevel: ServiceLevel | null,
-	/**  The nickname of this very vehicle, when it has one. */
-	friendlyName: string | null,
-};
+} & RollingStockPrototypeArgs_Serialize;
 
-/**
- *  Full technical specification payload for a RollingStock unit.
- *  Saves all four drawer sections (Identification, Technical, Control, Coupling) atomically.
- */
+/**  Arguments for replacing the technical specifications of a rolling stock unit. */
 export type UpdateRollingStockSpecificationsArgs = UpdateRollingStockSpecificationsArgs_Serialize | UpdateRollingStockSpecificationsArgs_Deserialize;
 
-/**
- *  Full technical specification payload for a RollingStock unit.
- *  Saves all four drawer sections (Identification, Technical, Control, Coupling) atomically.
- */
+/**  Arguments for replacing the technical specifications of a rolling stock unit. */
 export type UpdateRollingStockSpecificationsArgs_Deserialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	roadNumber?: string | null,
-	depot?: string | null,
-	flywheelFitted?: boolean | null,
-	bodyShell?: string | null,
-	chassis?: string | null,
-	interiorLights?: string | null,
-	lights?: string | null,
-	sprungBuffers?: boolean | null,
-	/**  Only relevant for motorised rolling stock (Locomotive, EMU, Railcar). */
-	dccInterface?: DccInterface | null,
-	control?: Control | null,
-	couplingSocket?: string | null,
-	closeCouplers?: boolean | null,
-	digitalShunting?: boolean | null,
-	isDummy?: boolean | null,
-	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
-	minimumRadius?: number | null,
-};
+} & RollingStockSpecificationsArgs_Deserialize;
 
-/**
- *  Full technical specification payload for a RollingStock unit.
- *  Saves all four drawer sections (Identification, Technical, Control, Coupling) atomically.
- */
+/**  Arguments for replacing the technical specifications of a rolling stock unit. */
 export type UpdateRollingStockSpecificationsArgs_Serialize = {
 	/**  The parent railway model. */
 	railwayModelId: RailwayModelId,
 	/**  The rolling stock unit to update. */
 	rollingStockId: RollingStockId,
-	roadNumber: string | null,
-	depot: string | null,
-	flywheelFitted: boolean | null,
-	bodyShell: string | null,
-	chassis: string | null,
-	interiorLights: string | null,
-	lights: string | null,
-	sprungBuffers: boolean | null,
-	/**  Only relevant for motorised rolling stock (Locomotive, EMU, Railcar). */
-	dccInterface: DccInterface | null,
-	control: Control | null,
-	couplingSocket: string | null,
-	closeCouplers: boolean | null,
-	digitalShunting: boolean | null,
-	isDummy: boolean | null,
-	/**  Minimum radius in millimeters (must be non-negative); `None` clears the field. */
-	minimumRadius: number | null,
-};
+} & RollingStockSpecificationsArgs_Serialize;
 
 export type UpdateSellerPayload = UpdateSellerPayload_Serialize | UpdateSellerPayload_Deserialize;
 

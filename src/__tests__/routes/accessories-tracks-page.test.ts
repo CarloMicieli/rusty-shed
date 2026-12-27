@@ -14,8 +14,7 @@ const commands = vi.hoisted(() => ({
   addRailwayTrackPurchase: vi.fn(),
   updateRailwayTrackPurchase: vi.fn(),
   deleteRailwayTrackPurchase: vi.fn(),
-  setRailwayTrackItemQuantity: vi.fn(),
-  setRailwayTrackItemRequired: vi.fn(),
+  setRailwayTrackItemQuantities: vi.fn(),
   deleteRailwayTrackInventory: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -106,8 +105,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     ]);
     commands.getSellers.mockResolvedValue([]);
     commands.getManufacturers.mockResolvedValue([{ id: 'roco', name: 'Roco' }]);
-    commands.setRailwayTrackItemQuantity.mockResolvedValue(null);
-    commands.setRailwayTrackItemRequired.mockResolvedValue(null);
+    commands.setRailwayTrackItemQuantities.mockResolvedValue(null);
     commands.deleteRailwayTrackInventory.mockResolvedValue(null);
     commands.updateRailwayTrackPurchase.mockResolvedValue(null);
     commands.deleteRailwayTrackPurchase.mockResolvedValue(null);
@@ -237,12 +235,11 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText('Have'), { target: { value: '9' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledExactlyOnceWith({
+    expect(commands.setRailwayTrackItemQuantities).toHaveBeenCalledExactlyOnceWith({
       inventoryId: 'main',
       trackId: 'trn:track:42425',
       quantity: 9
     });
-    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -256,8 +253,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText(field), { target: { value } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Use whole numbers');
-    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
-    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemQuantities).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -270,8 +266,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText(field), { target: { value } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert')).toHaveTextContent('from 1 to 1,000,000');
-    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
-    expect(commands.setRailwayTrackItemRequired).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemQuantities).not.toHaveBeenCalled();
   });
 
   it('accepts the maximum in stock and no need', async () => {
@@ -281,7 +276,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.input(screen.getByLabelText('Need'), { target: { value: '0' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledExactlyOnceWith(
+    expect(commands.setRailwayTrackItemQuantities).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ quantity: 1_000_000 })
     );
   });
@@ -290,10 +285,10 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await renderPage();
     await chooseAction('More actions: Straight 42410', 'Remove from inventory');
     const dialog = await screen.findByRole('alertdialog');
-    expect(commands.setRailwayTrackItemQuantity).not.toHaveBeenCalled();
+    expect(commands.setRailwayTrackItemQuantities).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from inventory' }));
     await waitFor(() =>
-      expect(commands.setRailwayTrackItemQuantity).toHaveBeenCalledWith(
+      expect(commands.setRailwayTrackItemQuantities).toHaveBeenCalledWith(
         expect.objectContaining({ trackId: 'trn:track:42410', quantity: 0 })
       )
     );
