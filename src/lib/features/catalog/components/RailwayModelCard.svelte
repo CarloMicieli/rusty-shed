@@ -13,7 +13,7 @@
   import RailwayModelCardHeader from './RailwayModelCardHeader.svelte';
   import RollingStockSection from './RollingStockSection.svelte';
   import ModelSpecTiles from './ModelSpecTiles.svelte';
-  import { useRollingStockEditor } from '../useRollingStockEditor.svelte';
+  import { RollingStockEditor } from '../RollingStockEditor.svelte';
   import ModelDetails from './ModelDetails.svelte';
 
   interface RailwayModelCardProps {
@@ -52,7 +52,7 @@
     beforeDetails
   }: RailwayModelCardProps = $props();
 
-  const editor = useRollingStockEditor(
+  const editor = new RollingStockEditor(
     () => model,
     () => onModelUpdated?.()
   );

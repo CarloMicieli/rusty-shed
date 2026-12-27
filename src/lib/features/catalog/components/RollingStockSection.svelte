@@ -3,7 +3,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { commands, type RollingStockId } from '#lib/bindings.ts';
+  import type { RollingStockId } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import {
     DccManagementState,
@@ -15,19 +15,18 @@
   import RollingStockSpecsDrawer from './RollingStockSpecsDrawer.svelte';
   import type { SpecsSection } from '../specs-sections';
   import * as m from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import { toaster } from '#lib/toaster.ts';
   import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './EditableValue.svelte';
-  import type { Field } from './fields';
+  import { orReject, type Field } from './fields';
   import { seriesLabel, sharedFacts } from '#lib/utils/rolling-stock-summary.ts';
-  import type { InstalledParts } from './rolling-stock-unit-specs-form-state';
   import RollingStockMultiUnit from './RollingStockMultiUnit.svelte';
   import RollingStockSingleUnit from './RollingStockSingleUnit.svelte';
   import SharedClassDrawer from './SharedClassDrawer.svelte';
   import { liveryOptions, unitFields } from './unit-fields';
-  import type { RollingStockEditor } from '../useRollingStockEditor.svelte';
+  import { FittedParts } from '../FittedParts.svelte';
+  import type { RollingStockEditor } from '../RollingStockEditor.svelte';
 
   const prototypeLibrary = getPrototypeLibrary();
 
@@ -55,50 +54,18 @@
   const shared = $derived(sharedFacts(units));
 
   // ── Fitted parts ────────────────────────────────────────────────────────────
-  // Their names are extras: without them the rest of the page still works.
 
-  let couplerNames = $state.raw<Record<string, string>>({});
-  let decoderNames = $state.raw<Record<string, string>>({});
+  const fittedParts = new FittedParts();
   const hasCoupler = $derived(units.some((unit) => unit.currentCouplerId));
   const hasDecoder = $derived(units.some((unit) => unit.dcc_address));
 
   $effect(() => {
-    if (!hasCoupler) return;
-    commands
-      .getCouplerTypes(null)
-      .then((types) => {
-        couplerNames = Object.fromEntries(
-          types.map((type) => [type.id, `${type.manufacturer} ${type.name}`])
-        );
-      })
-      .catch((err: unknown) => console.error('Failed to load coupler names:', err));
+    if (hasCoupler) void fittedParts.loadCouplers();
   });
-
-  async function loadDecoderNames() {
-    try {
-      const vehicles = await commands.getDigitalRollingStocks(getLocale());
-      decoderNames = Object.fromEntries(
-        vehicles.map((vehicle) => [
-          vehicle.owned_rolling_stock_id,
-          `${vehicle.decoder.manufacturer} ${vehicle.decoder.product_code}`
-        ])
-      );
-    } catch (err) {
-      console.error('Failed to load decoder names:', err);
-    }
-  }
 
   $effect(() => {
-    if (hasDecoder) void loadDecoderNames();
+    if (hasDecoder) void fittedParts.loadDecoders();
   });
-
-  function installedParts(unit: RollingStock): InstalledParts {
-    return {
-      dccAddress: unit.dcc_address ?? null,
-      decoder: decoderNames[unit.ownedRollingStockId] ?? null,
-      coupler: unit.currentCouplerId ? (couplerNames[unit.currentCouplerId] ?? null) : null
-    };
-  }
 
   // ── Drawers ─────────────────────────────────────────────────────────────────
 
@@ -129,7 +96,7 @@
 
   async function closeDecoder() {
     decoderVehicle = null;
-    await Promise.all([loadDecoderNames(), onModelUpdated?.()]);
+    await Promise.all([fittedParts.loadDecoders(), onModelUpdated?.()]);
   }
 
   // ── Fields ──────────────────────────────────────────────────────────────────
@@ -141,7 +108,7 @@
         editor,
         editable,
         liveries: prototypeLibrary.liveries,
-        installed: installedParts(unit),
+        installed: fittedParts.of(unit),
         shared,
         isSingle,
         onOpenSpecs: (section) => openSpecs(unit.id, section),
@@ -182,7 +149,8 @@
                 value: sharedForm.liveryId ?? '',
                 options: liveryOptions(prototypeLibrary.liveries, sharedForm.railwayCompanyId),
                 note: m.spec_applies_to_all({ count: units.length }),
-                onSelect: (id) => editor.savePrototypeChanges(unitIds, { liveryId: id || null })
+                onSelect: (id) =>
+                  orReject(editor.savePrototypeChanges(unitIds, { liveryId: id || null }))
               }
             : undefined
       });
@@ -195,15 +163,11 @@
 
     deletingUnitId = unitId;
     const toastId = toaster.loading(m.rolling_stock_delete_loading());
-    try {
-      await editor.deleteUnit(unitId);
-      toaster.success(m.rolling_stock_delete_success());
-    } catch {
-      toaster.error(m.rolling_stock_delete_error());
-    } finally {
-      toaster.dismiss(toastId);
-      deletingUnitId = null;
-    }
+    const result = await editor.deleteUnit(unitId);
+    toaster.dismiss(toastId);
+    deletingUnitId = null;
+    if (result.ok) toaster.success(m.rolling_stock_delete_success());
+    else toaster.error(m.rolling_stock_delete_error());
   }
 </script>
 

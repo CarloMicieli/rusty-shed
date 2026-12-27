@@ -3,16 +3,15 @@
   import Train from '@lucide/svelte/icons/train';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
-  import {
-    commands,
-    type CouplerType,
-    type FeatureFlag,
-    type PrototypeView,
-    type RailwayModelId,
-    type RollingStockId
+  import type {
+    FeatureFlag,
+    PrototypeView,
+    RailwayModelId,
+    RollingStockId
   } from '#lib/bindings.ts';
   import { onMount, untrack } from 'svelte';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { RollingStockForm } from '../RollingStockForm.svelte';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
@@ -25,6 +24,7 @@
   } from '#lib/schemas/rolling-stock-form.ts';
 
   const prototypeLibrary = getPrototypeLibrary();
+  const vehicleForm = new RollingStockForm();
 
   interface Props {
     /** Controls drawer visibility. */
@@ -76,8 +76,6 @@
   let expandTechnical = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
 
-  let allCouplers = $state<CouplerType[]>([]);
-
   const { form, errors, tainted, enhance, reset, isTainted } = superForm(getInitialData(), {
     SPA: true,
     dataType: 'json',
@@ -94,13 +92,7 @@
 
   const hasChanges = $derived(isTainted($tainted));
 
-  onMount(async () => {
-    try {
-      allCouplers = await commands.getCouplerTypes(null);
-    } catch (error) {
-      console.error('[RollingStockCreateDrawer] Failed to load the couplers:', error);
-    }
-  });
+  onMount(() => void vehicleForm.loadCouplers());
 
   // ── Reset form when drawer opens ────────────────────────────────────────────
   $effect.pre(() => {
@@ -117,7 +109,7 @@
 
   const filteredCouplers = $derived(
     $form.couplingSocket
-      ? allCouplers.filter((c) => c.compatible_socket === ($form.couplingSocket as string))
+      ? vehicleForm.couplers.filter((c) => c.compatible_socket === $form.couplingSocket)
       : []
   );
 
@@ -188,8 +180,8 @@
   /** Returns false when nothing was stored */
   async function handleSave(): Promise<boolean> {
     isSaving = true;
-    try {
-      const { rollingStockId: newId, ownedRollingStockId } = await commands.addRollingStockToModel({
+    const result = await vehicleForm.add(
+      {
         railwayModelId,
         rollingStock: {
           prototype: { kind: 'existing', id: $form.prototypeId },
@@ -221,35 +213,20 @@
               : null
           }
         }
-      });
-
-      // Save coupler type if selected
-      let couplerSaved = true;
-      if ($form.selectedCouplerTypeId && ownedRollingStockId !== null) {
-        try {
-          await commands.setRollingStockCoupler({
-            ownedRollingStockId,
-            couplerTypeId: $form.selectedCouplerTypeId as string
-          });
-        } catch (error) {
-          // The rolling stock is stored: submitting the form again would add it twice
-          console.error('[RollingStockCreateDrawer] Failed to save the coupler:', error);
-          couplerSaved = false;
-        }
-      }
-
-      if (couplerSaved) toaster.success(m.rolling_stock_create_success());
-      else toaster.error(m.rolling_stock_create_coupler_error());
-      onCreated?.(newId);
-      onClose();
-      return true;
-    } catch (error) {
-      console.error('[RollingStockCreateDrawer] handleSave error:', error);
+      },
+      $form.selectedCouplerTypeId
+    );
+    isSaving = false;
+    if (!result.ok) {
       inlineError = m.rolling_stock_create_error();
       return false;
-    } finally {
-      isSaving = false;
     }
+    // Without its coupler the rolling stock is stored too: submitting again would add it twice
+    if (result.data.isCouplerSaved) toaster.success(m.rolling_stock_create_success());
+    else toaster.error(m.rolling_stock_create_coupler_error());
+    onCreated?.(result.data.rollingStockId);
+    onClose();
+    return true;
   }
 
   function handleSubmit() {

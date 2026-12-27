@@ -15,7 +15,7 @@ vi.mock('#lib/paraglide/runtime.js', async (importOriginal) => ({
   getLocale: () => 'en'
 }));
 
-import { useRollingStockEditor } from '#lib/features/catalog/useRollingStockEditor.svelte.ts';
+import { RollingStockEditor } from '#lib/features/catalog/RollingStockEditor.svelte.ts';
 import { InvalidInputError } from '#lib/utils/user-input.ts';
 import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 
@@ -87,7 +87,7 @@ function makeView(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('useRollingStockEditor', () => {
+describe('RollingStockEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -107,7 +107,7 @@ describe('useRollingStockEditor', () => {
     });
 
     const onModelUpdated = vi.fn();
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
 
     await editor.loadSpec('unit-1');
     await editor.loadSpec('unit-1');
@@ -137,7 +137,7 @@ describe('useRollingStockEditor', () => {
       ]
     });
 
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
     await editor.loadSpec('unit-passenger');
 
     expect(editor.formState.get('unit-passenger')).toMatchObject({
@@ -153,7 +153,7 @@ describe('useRollingStockEditor', () => {
     commandMocks.getRailwayModelById.mockResolvedValueOnce(null).mockResolvedValueOnce({
       rollingStock: []
     });
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
 
     await editor.loadSpec('missing-1');
     expect(editor.formState.get('missing-1')).toMatchObject({
@@ -172,7 +172,7 @@ describe('useRollingStockEditor', () => {
 
   it('leaves a vehicle without a form when loading fails, as saving an empty one would clear it', async () => {
     commandMocks.getRailwayModelById.mockRejectedValue(new Error('Backend unavailable'));
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
 
     await editor.loadSpec('unit-1');
 
@@ -192,7 +192,9 @@ describe('useRollingStockEditor', () => {
   it('updates identification fields and refreshes the model', async () => {
     commandMocks.updateRollingStockIdentification.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn().mockResolvedValue(undefined);
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
+    await editor.loadSpec('unit-1');
 
     await editor.saveIdentification('unit-1', 'roadNumber', '002', makeRollingStock());
 
@@ -209,10 +211,29 @@ describe('useRollingStockEditor', () => {
     expect(onModelUpdated).toHaveBeenCalledTimes(1);
   });
 
+  it('does not bring the old number back with a load that started before the change', async () => {
+    const slow = Promise.withResolvers<unknown>();
+    commandMocks.getRailwayModelById
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue({ rollingStock: [makeView({ roadNumber: '002' })] });
+    commandMocks.updateRollingStockIdentification.mockResolvedValue(null);
+    const editor = new RollingStockEditor(makeModel, vi.fn());
+
+    const firstLoad = editor.loadSpec('unit-1');
+    await editor.saveIdentification('unit-1', 'roadNumber', '002', makeRollingStock());
+    slow.resolve({ rollingStock: [makeView()] });
+    await firstLoad;
+
+    expect(editor.formState.get('unit-1')).toMatchObject({
+      roadNumber: '002',
+      control: 'DCC_READY'
+    });
+  });
+
   it('clears an empty length and refuses what is not one', async () => {
     commandMocks.updateRollingStockDcc.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn();
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
 
     commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
     await editor.loadSpec('unit-1');
@@ -237,7 +258,7 @@ describe('useRollingStockEditor', () => {
   it('updates boolean specifications and refreshes the model', async () => {
     commandMocks.updateRollingStockSpecifications.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn().mockResolvedValue(undefined);
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
     commandMocks.getRailwayModelById.mockResolvedValue({ rollingStock: [makeView()] });
     await editor.loadSpec('unit-1');
 
@@ -255,7 +276,7 @@ describe('useRollingStockEditor', () => {
   });
 
   it('does not call updateRollingStockSpecifications when saving bool spec without loaded form', async () => {
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
 
     await editor.saveSpec('unknown-unit', 'digitalShunting', true);
 
@@ -268,7 +289,7 @@ describe('useRollingStockEditor', () => {
     });
     commandMocks.updateRollingStockSpecifications.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn();
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
 
     await editor.loadSpec('unit-1');
     await editor.saveSpec('unit-1', 'bodyShell', 'Plastic');
@@ -284,7 +305,7 @@ describe('useRollingStockEditor', () => {
   });
 
   it('skips saveSpec when form is not loaded', async () => {
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
 
     await editor.saveSpec('missing-unit', 'bodyShell', 'Plastic');
 
@@ -298,7 +319,7 @@ describe('useRollingStockEditor', () => {
       .mockResolvedValueOnce({ rollingStock: [makeView({ liveryId: 'red', ownValues: own })] });
     commandMocks.updateRollingStockPrototype.mockResolvedValue(null);
     const onModelUpdated = vi.fn();
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
     await editor.loadSpec('unit-1');
 
     await editor.savePrototypeChanges('unit-1', { liveryId: 'red' });
@@ -319,7 +340,7 @@ describe('useRollingStockEditor', () => {
 
   it('does not change the prototype of a vehicle that could not be loaded', async () => {
     commandMocks.getRailwayModelById.mockResolvedValue(null);
-    const editor = useRollingStockEditor(makeModel, vi.fn());
+    const editor = new RollingStockEditor(makeModel, vi.fn());
     await editor.loadSpec('unit-1');
 
     await editor.savePrototypeChanges('unit-1', { rollingStockType: 'STEAM_LOCOMOTIVE' });
@@ -332,7 +353,7 @@ describe('useRollingStockEditor', () => {
       commandMocks.getRailwayModelById.mockResolvedValue({
         rollingStock: [makeView(), makeView({ id: 'unit-2', control: 'DCC_SOUND' })]
       });
-      const editor = useRollingStockEditor(makeModel, onModelUpdated);
+      const editor = new RollingStockEditor(makeModel, onModelUpdated);
       await editor.loadSpecs(['unit-1', 'unit-2']);
       expect(commandMocks.getRailwayModelById).toHaveBeenCalledTimes(1);
       return editor;
@@ -360,9 +381,9 @@ describe('useRollingStockEditor', () => {
       const onModelUpdated = vi.fn();
       const editor = await loadTwo(onModelUpdated);
 
-      await expect(editor.saveSpec(['unit-1', 'unit-2'], 'minimumRadius', '360')).rejects.toThrow(
-        'Locked'
-      );
+      const result = await editor.saveSpec(['unit-1', 'unit-2'], 'minimumRadius', '360');
+
+      expect(result).toMatchObject({ ok: false, error: { message: 'Locked' } });
 
       expect(editor.formState.get('unit-1')?.minimumRadius).toBe('360');
       expect(editor.formState.get('unit-2')?.minimumRadius).toBe('');
@@ -373,7 +394,7 @@ describe('useRollingStockEditor', () => {
   it('deletes a unit and refreshes the model', async () => {
     commandMocks.deleteRollingStock.mockResolvedValue(undefined);
     const onModelUpdated = vi.fn();
-    const editor = useRollingStockEditor(makeModel, onModelUpdated);
+    const editor = new RollingStockEditor(makeModel, onModelUpdated);
 
     await editor.deleteUnit('unit-1');
 
