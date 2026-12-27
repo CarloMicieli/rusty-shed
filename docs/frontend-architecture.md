@@ -99,7 +99,7 @@ src/lib/features/depot/
   as the locale, is a parameter.
 - A component that needs data once, such as the options of a picker, still gets it through a
   state class. A small one next to the component is fine.
-- App-level adapters in `src/lib/`, such as `tauri-logger.ts` and `viewport.svelte.ts`, MAY use
+- App-level adapters in `src/lib/`, such as `tauri-logger.ts`, MAY use
   `@tauri-apps/*` directly.
 
 ### Shared folders
@@ -130,9 +130,8 @@ export type { DepotGroupId, DepotVehicle } from './utils/depot-vehicles';
   goes out of date without an error.
 - A feature MAY define its own type for a **different shape**, such as a row for a table. A pure
   function converts to it, and the type SHOULD reuse the binding types for its fields.
-- Commands MUST be called through the generated `commands` object. `safeInvoke`,
-  `invokeOrThrow` and `invoke` take the name as text and the result type on trust, so Specta can't
-  check them.
+- Commands MUST be called through the generated `commands` object. `invoke`
+  takes the name as text and the result type on trust, so Specta can't check it.
 - After a change in Rust, run `pnpm specta:generate` and commit `src/lib/bindings.ts`. CI fails
   when it is out of date.
 
@@ -433,7 +432,7 @@ checks that:
 - other features and the shell import a feature through its `index.ts`
 - features don't depend on each other in a circle
 - components and pages don't import services
-- nothing uses Svelte stores, calls a command by its name, or imports the old re-exports
+- nothing uses Svelte stores, calls a command by its name
 
 The code that broke these rules before the test existed is listed, and the list can only get
 shorter. The test doesn't know which feature a page shows, so what pages import is left to review.
@@ -453,7 +452,6 @@ The code is older than these rules. New code follows them; existing code changes
 on or in a planned migration. `src/__tests__/architecture/known-violations.json` lists the files of
 the gaps that the architecture test checks.
 
-- Services use `safeInvoke` with the name of the command as text.
 - Some feature states are exported instances, such as `collectionState`.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.

@@ -82,18 +82,6 @@ pub trait DatabaseExportAccessPort: Send + Sync {
         &self,
         selection: &ExportEntitySelection,
     ) -> Result<ExportPreview, BackupError>;
-
-    /// Export the entire database to a file using VACUUM INTO.
-    ///
-    /// # Arguments
-    /// * `destination_path` - Target file path for the exported database
-    ///
-    /// # Returns
-    /// A tuple of (file_path, file_size_bytes, duration_ms)
-    async fn export_database(
-        &self,
-        destination_path: &Path,
-    ) -> Result<(String, u64, u64), BackupError>;
 }
 
 /// Port for archive and package manipulation operations.

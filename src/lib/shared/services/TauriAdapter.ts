@@ -1,15 +1,11 @@
 /**
  * Turns the errors of the backend into the ones of the app. Only this module knows their variants.
- *
- * Services call the typed `commands` through `safeCmd`. `safeInvoke`, `invokeOrThrow` and
- * `safeInvokeWithRetry` take the name of a command as text, which nothing checks: they remain only
- * for the code that still uses them.
+ * Services call the typed `commands` through `safeCmd`.
  */
 
-import { invoke } from '@tauri-apps/api/core';
 import type { ExchangeRateFailure, RefusalReason } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
-import type { NormalizedError, SafeResult, ValidationIssue } from '../domain/errors';
+import type { NormalizedError, ValidationIssue } from '../domain/errors';
 import { refusalMessage } from '../domain/refusals';
 
 /**
@@ -280,123 +276,4 @@ export function normalizeError(error: unknown): NormalizedError {
 /** Whether the backend refused the change because it clashes with another record */
 export function isConflict(error: unknown): boolean {
   return normalizeError(error).kind === 'conflict';
-}
-
-/**
- * Safely invoke a Tauri command with normalized error handling.
- *
- * This function wraps the raw Tauri `invoke` API and provides:
- * - Consistent error shape across all commands
- * - Automatic error normalization from Rust CommandError
- * - Type-safe return values
- *
- * @template T - The expected return type from the command
- * @param command - The name of the Tauri command to invoke
- * @param args - Arguments to pass to the command
- * @returns A SafeResult containing either the data or a normalized error
- *
- * @example
- * ```typescript
- * const result = await safeInvoke<Wishlist>('get_wishlist_by_id', { id: '123' });
- * if (result.ok) {
- *   console.log('Wishlist:', result.data);
- * } else {
- *   console.error('Error:', result.error.message);
- *   if (isValidationError(result.error)) {
- *     // Handle field-specific validation errors
- *     Object.entries(result.error.fields).forEach(([field, msg]) => {
- *       console.error(`  ${field}: ${msg}`);
- *     });
- *   }
- * }
- * ```
- */
-export async function safeInvoke<T>(
-  command: string,
-  args?: Record<string, unknown>
-): Promise<SafeResult<T>> {
-  try {
-    const data = await invoke<T>(command, args ?? {});
-    return { ok: true, data };
-  } catch (error) {
-    return { ok: false, error: normalizeError(error) };
-  }
-}
-
-/**
- * Invoke a Tauri command and throw a normalized error on failure.
- *
- * This is useful when you want to use try/catch instead of checking result.ok.
- *
- * @template T - The expected return type from the command
- * @param command - The name of the Tauri command to invoke
- * @param args - Arguments to pass to the command
- * @returns The command result
- * @throws {NormalizedError} If the command fails
- *
- * @example
- * ```typescript
- * try {
- *   const wishlist = await invokeOrThrow<Wishlist>('get_wishlist_by_id', { id: '123' });
- *   console.log('Wishlist:', wishlist);
- * } catch (error) {
- *   if (isNotFoundError(error as NormalizedError)) {
- *     // Handle not found
- *   }
- * }
- * ```
- */
-export async function invokeOrThrow<T>(
-  command: string,
-  args?: Record<string, unknown>
-): Promise<T> {
-  const result = await safeInvoke<T>(command, args);
-  if (!result.ok) {
-    throw result.error;
-  }
-  return result.data;
-}
-
-/**
- * Retry a Tauri command invocation with exponential backoff.
- *
- * @template T - The expected return type from the command
- * @param command - The name of the Tauri command to invoke
- * @param args - Arguments to pass to the command
- * @param maxRetries - Maximum number of retry attempts (default: 3)
- * @param initialDelay - Initial delay in milliseconds (default: 100)
- * @returns A SafeResult containing either the data or a normalized error
- */
-export async function safeInvokeWithRetry<T>(
-  command: string,
-  args?: Record<string, unknown>,
-  maxRetries = 3,
-  initialDelay = 100
-): Promise<SafeResult<T>> {
-  let lastError: NormalizedError | null = null;
-  let delay = initialDelay;
-
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const result = await safeInvoke<T>(command, args);
-
-    if (result.ok) {
-      return result;
-    }
-
-    lastError = result.error;
-
-    // Don't retry if error is not retryable
-    if (!result.error.retryable) {
-      return result;
-    }
-
-    // Don't sleep after last attempt
-    if (attempt < maxRetries) {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      delay *= 2; // Exponential backoff
-    }
-  }
-
-  // Return the last error
-  return { ok: false, error: lastError! };
 }

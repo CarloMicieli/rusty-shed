@@ -6,7 +6,7 @@ import {
   isNotFoundError,
   isRetryableError,
   type NormalizedError
-} from '#lib/services/errors.ts';
+} from '#lib/shared/domain/errors.ts';
 
 describe('getErrorMessage', () => {
   it('should return message for non-validation errors', () => {

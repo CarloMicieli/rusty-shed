@@ -34,7 +34,7 @@ The main desktop routes currently implemented in the application are:
   and quarterly summaries.
 - **Settings** - language, regional values, measurement units, power system,
   theme, and reference library management.
-- **Backup** - archive export/import, database backup, cloud backup
+- **Backup** - archive export/import, cloud backup
   integration, and model image storage.
 
 The feature implementations live under `src/lib/features/`; corresponding Rust

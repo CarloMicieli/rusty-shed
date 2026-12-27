@@ -150,7 +150,7 @@ describe('the rules', () => {
       'noLegacyModules',
       'refuses',
       SERVICE,
-      "import { safeInvoke as call } from '#lib/shared/services/TauriAdapter.ts';"
+      "import { invoke as call } from '@tauri-apps/api/core';"
     ],
     ['noLegacyModules', 'refuses', SERVICE, "import { invoke } from '@tauri-apps/api/core';"],
     [

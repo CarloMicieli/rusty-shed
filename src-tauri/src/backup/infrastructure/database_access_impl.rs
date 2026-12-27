@@ -2,7 +2,6 @@ use crate::backup::application::ports::DatabaseExportAccessPort;
 use crate::backup::domain::{BackupError, ExportEntitySelection, ExportPreview};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
-use std::path::Path;
 /// SQLite implementation of database export operations.
 pub struct SqliteDatabaseExportAccess {
     pool: SqlitePool,
@@ -98,42 +97,6 @@ impl DatabaseExportAccessPort for SqliteDatabaseExportAccess {
         }
 
         Ok(preview)
-    }
-
-    async fn export_database(
-        &self,
-        destination_path: &Path,
-    ) -> Result<(String, u64, u64), BackupError> {
-        let start = std::time::Instant::now();
-
-        // Validate destination
-        crate::backup::domain::backup_validation::validate_export_destination(destination_path)
-            .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        let dest_str = destination_path
-            .to_str()
-            .ok_or_else(|| BackupError::Unknown("Invalid destination path encoding".to_string()))?;
-
-        // Use VACUUM INTO to create a clean copy of the database
-        let vacuum_sql =
-            sqlx::AssertSqlSafe(format!("VACUUM INTO '{}'", dest_str.replace('\'', "''")));
-        sqlx::query(vacuum_sql)
-            .execute(&self.pool)
-            .await
-            .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        // Verify the exported file exists and get its size
-        let metadata = tokio::fs::metadata(destination_path)
-            .await
-            .map_err(|e| BackupError::Unknown(e.to_string()))?;
-
-        let duration_ms = start.elapsed().as_millis() as u64;
-
-        Ok((
-            destination_path.to_string_lossy().to_string(),
-            metadata.len(),
-            duration_ms,
-        ))
     }
 }
 

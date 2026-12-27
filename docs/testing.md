@@ -56,7 +56,7 @@ Mock the layer directly below the one under test:
 - Variables used by a `vi.mock` factory must be made with `vi.hoisted`, as the factory runs before
   the rest of the file.
 
-Older tests mock `invoke` through `tauriMock` (`src/__tests__/mocks/tauri.ts`) or `safeInvoke`. They
+Older tests mock `invoke` through `tauriMock` (`src/__tests__/mocks/tauri.ts`). They
 stay as they are until the code they test moves to the generated commands.
 
 ## Testing Each Layer

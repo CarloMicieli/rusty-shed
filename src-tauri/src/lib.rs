@@ -29,7 +29,6 @@ use crate::accessories::interface::railway_tracks::command_handlers as railway_t
 use crate::accessories::interface::railway_tracks::query_handlers as railway_tracks_query_handlers;
 use crate::accessories::interface::scenery_kits::command_handlers as scenery_kits_command_handlers;
 use crate::accessories::interface::scenery_kits::query_handlers as scenery_kits_query_handlers;
-use crate::backup::interface::backup_handlers as database_backup_command_handlers;
 use crate::backup::interface::export_handlers as export_command_handlers;
 use crate::backup::interface::import_handlers as import_command_handlers;
 use crate::budget::interface::command_handlers as budget_command_handlers;
@@ -340,7 +339,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             get_settings,
             update_settings,
             get_locale,
-            database_backup_command_handlers::export_database,
             search_command_handlers::global_search,
             train_formations_command_handlers::create_train_formation,
             train_formations_command_handlers::update_train_formation,

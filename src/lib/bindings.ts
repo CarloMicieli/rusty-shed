@@ -750,14 +750,6 @@ export const commands = {
 	/** Return the OS system locale as a BCP 47 tag (e.g. "en-US", "it-IT"). */
 	getLocale: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_locale", undefined, options),
 	/**
-	 * Export the database to a user-selected file location.
-	 *
-	 * # Errors
-	 * Returns [`CommandError`] if the destination path is empty, the directory does not exist,
-	 * or the VACUUM INTO operation fails.
-	 */
-	exportDatabase: (args: ExportDatabaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<ExportDatabaseResponse>("export_database", { args }, options),
-	/**
 	 * Perform a cross-domain full-text search over the user's collection and wishlist.
 	 *
 	 * # Arguments
@@ -3243,24 +3235,6 @@ export type ExchangeRateFailure =
 export type ExecuteImportArgs = {
 	/**  Session ID from analyze_import_package */
 	sessionId: string,
-};
-
-/**  Arguments for the export database command. */
-export type ExportDatabaseArgs = {
-	/**  Absolute path where the exported database file should be written. */
-	destination_path: string,
-};
-
-/**  Response returned after a successful database export. */
-export type ExportDatabaseResponse = {
-	/**  Absolute path of the exported file. */
-	file_path: string,
-	/**  Size of the exported file in bytes. */
-	file_size_bytes: number,
-	/**  Duration of the export operation in milliseconds. */
-	duration_ms: number,
-	/**  Human-readable success message. */
-	message: string,
 };
 
 /**  Export preview information */
