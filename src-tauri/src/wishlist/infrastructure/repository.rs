@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::WithDomainContext;
@@ -12,6 +13,7 @@ use crate::wishlist::domain::wishlist_item::WishlistItem;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_preview::WishlistPreview;
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
+use crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel;
 use crate::wishlist::domain::wishlist_status::WishlistStatus;
 use crate::wishlist::infrastructure::database;
 use crate::wishlist::infrastructure::entities::{
@@ -393,6 +395,16 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
         wishlist.drain_events();
 
         Ok(Some(wishlist))
+    }
+
+    async fn find_railway_models(
+        &mut self,
+        id: &WishlistId,
+        lang: Language,
+    ) -> Result<Vec<WishlistRailwayModel>, DomainError> {
+        database::find_railway_models_by_wishlist_id(&mut *self.executor, id, lang)
+            .await
+            .with_domain_context("Error finding the models of a wishlist")
     }
 
     async fn find_wishlists(&mut self) -> Result<Vec<WishlistPreview>, DomainError> {

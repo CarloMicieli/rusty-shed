@@ -9,7 +9,7 @@
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Rows3 from '@lucide/svelte/icons/rows-3';
-  import type { WishlistItem, WishlistPreview } from '#lib/bindings.ts';
+  import type { WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import DisclosureSection from '#lib/components/DisclosureSection.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
@@ -25,15 +25,14 @@
   import WishlistTabs from './components/WishlistTabs.svelte';
   import WishlistTotals from './components/WishlistTotals.svelte';
   import { announceChange } from './change-messages';
-  import { ItemModel } from './ItemModel.svelte';
   import { getWishlistContext } from './WishlistState.svelte';
   import { groupWishlistItems } from './utils/wishlist-items';
 
   /** The dialog on screen, if any; only one can be open at a time */
   type OpenDialog =
-    | { kind: 'purchase'; item: WishlistItem; name: string }
-    | { kind: 'move'; item: WishlistItem }
-    | { kind: 'remove'; item: WishlistItem; name: string }
+    | { kind: 'purchase'; item: WishlistItemView }
+    | { kind: 'move'; item: WishlistItemView }
+    | { kind: 'remove'; item: WishlistItemView }
     | { kind: 'deleteList'; wishlist: WishlistPreview };
 
   interface Props {
@@ -99,17 +98,13 @@
     if (created.ok) await handleSelect(created.data.id);
   }
 
-  async function getModelName(item: WishlistItem): Promise<string> {
-    const itemModel = new ItemModel();
-    await itemModel.load(item.railwayModelId);
-    return itemModel.model?.description ?? item.railwayModelId;
+  function openItemDialog(kind: 'purchase' | 'move' | 'remove', itemId: string) {
+    const item = items.find((i) => i.id === itemId);
+    if (item) dialog = { kind, item };
   }
 
-  async function openItemDialog(kind: 'purchase' | 'move' | 'remove', itemId: string) {
-    const item = items.find((i) => i.id === itemId);
-    if (!item) return;
-    dialog = kind === 'move' ? { kind, item } : { kind, item, name: await getModelName(item) };
-  }
+  const getModelName = ({ railwayModel, railwayModelId }: WishlistItemView) =>
+    railwayModel.description || railwayModelId;
 
   function closeDialog() {
     dialog = null;
@@ -153,11 +148,11 @@
   }
 </script>
 
-{#snippet ItemList(list: WishlistItem[])}
+{#snippet ItemList(list: WishlistItemView[])}
   {const handlers = $derived({
-    onRemove: (id: string) => void openItemDialog('remove', id),
-    onMove: otherTargets.length > 0 ? (id: string) => void openItemDialog('move', id) : undefined,
-    onPurchase: (id: string) => void openItemDialog('purchase', id)
+    onRemove: (id: string) => openItemDialog('remove', id),
+    onMove: otherTargets.length > 0 ? (id: string) => openItemDialog('move', id) : undefined,
+    onPurchase: (id: string) => openItemDialog('purchase', id)
   })}
   {#if viewMode === 'table' && fitsTable.current}
     <WishlistTableView items={list} {activeWishlistId} {...handlers} />
@@ -307,7 +302,7 @@
     open
     wishlistId={activeWishlistId}
     wishlistItemId={dialog.item.id}
-    itemName={dialog.name}
+    itemName={getModelName(dialog.item)}
     initialPriceAmount={dialog.item.desiredPrice ? Number(dialog.item.desiredPrice.amount) : null}
     onClose={closeDialog}
     onSuccess={() => {
@@ -323,7 +318,7 @@
       <AlertDialog.Header>
         {#if dialog.kind === 'remove'}
           <AlertDialog.Title>{m.wishlists_remove_item_confirm_title()}</AlertDialog.Title>
-          <AlertDialog.Description>{dialog.name}</AlertDialog.Description>
+          <AlertDialog.Description>{getModelName(dialog.item)}</AlertDialog.Description>
         {:else}
           <AlertDialog.Title>
             {m.wishlists_delete_list_confirm_title({ name: dialog.wishlist.name })}

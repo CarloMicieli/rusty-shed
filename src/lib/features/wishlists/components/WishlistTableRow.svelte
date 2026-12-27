@@ -1,20 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import MoveRight from '@lucide/svelte/icons/move-right';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import type { WishlistItem } from '#lib/bindings.ts';
+  import type { WishlistItemView } from '#lib/bindings.ts';
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { ItemModel } from '../ItemModel.svelte';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
 
   interface Props {
-    item: WishlistItem;
+    item: WishlistItemView;
     wishlistId: string;
     viewMode?: 'grid' | 'table';
     onRemove?: (itemId: string) => void;
@@ -24,10 +22,7 @@
 
   const { item, wishlistId, viewMode = 'grid', onRemove, onMove, onPurchase }: Props = $props();
 
-  const itemModel = new ItemModel();
-  const model = $derived(itemModel.model);
-
-  onMount(() => void itemModel.load(item.railwayModelId));
+  const model = $derived(item.railwayModel);
 
   const isOpen = $derived(isOpenItem(item));
 
@@ -51,10 +46,6 @@
         return m.wishlist_item_status_wanted();
     }
   });
-
-  const modelMetadata = $derived(
-    [model?.manufacturer?.display, model?.productCode].filter(Boolean).join(' • ')
-  );
 
   const actions = $derived.by(() => {
     const list: MenuAction[] = [];
@@ -90,9 +81,11 @@
       <ModelThumbnail modelId={item.railwayModelId} class="shrink-0" />
       <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-sm text-left">
         <span class="line-clamp-2 font-medium text-foreground">
-          {model?.description ?? item.railwayModelId}
+          {model.description || item.railwayModelId}
         </span>
-        <span class="block text-xs text-muted-foreground">{modelMetadata}</span>
+        <span class="block text-xs text-muted-foreground">
+          {model.manufacturer} • {model.productCode}
+        </span>
       </button>
     </div>
   </th>

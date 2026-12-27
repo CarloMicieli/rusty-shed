@@ -3,6 +3,7 @@ use crate::core::domain::MonetaryAmount;
 use crate::wishlist::application::TrackedPriceView;
 use crate::wishlist::domain::wishlist_item_id::WishlistItemId;
 use crate::wishlist::domain::wishlist_priority::WishlistPriority;
+use crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel;
 use crate::wishlist::domain::wishlist_status::WishlistStatus;
 use chrono::NaiveDate;
 use serde::Serialize;
@@ -11,14 +12,17 @@ use serde::Serialize;
 ///
 /// This is a lightweight, serializable representation of `WishlistItem` tailored
 /// for use in application queries and for returning over the interface layer.
-/// Fields mirror the domain `WishlistItem` but intentionally do not include
-/// any references to the aggregate root.
+/// Fields mirror the domain `WishlistItem`, plus what a list shows of its model. They
+/// intentionally do not include any references to the aggregate root.
 #[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct WishlistItemView {
     /// Stable identifier for this wishlist item (e.g. `trn:wishlist-item:{uuid}`).
     pub id: WishlistItemId,
     /// Identifier of the referenced railway model (TRN form).
     pub railway_model_id: RailwayModelId,
+    /// What the list shows of that model.
+    pub railway_model: WishlistRailwayModel,
     /// The user's priority for this item.
     pub priority: WishlistPriority,
     /// The current procurement/status lifecycle state for the item.

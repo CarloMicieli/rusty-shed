@@ -184,6 +184,7 @@ describe('WishlistsDashboard', () => {
     const item = (id: string, status: string, amount: number | null) => ({
       id,
       railwayModelId: `model-${id}`,
+      railwayModel: { description: id === 'untitled' ? '' : `Model ${id}` },
       priority: 'NORMAL',
       status,
       desiredPrice: amount === null ? null : { amount, currency: 'EUR' },
@@ -207,6 +208,21 @@ describe('WishlistsDashboard', () => {
 
       expect(screen.getByText(/430[.,]00/)).toBeInTheDocument();
       expect(screen.getByText('wishlists_closed_section')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a', 'Model a'],
+      ['untitled', 'model-untitled']
+    ])('names the model before removing item %s', async (id, name) => {
+      mockWishlistState.wishlistItems = [item(id, 'WANTED', null)];
+      render(WishlistsDashboard);
+      mockGridView.mock.calls[0][1].onRemove(id);
+
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(name);
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'wishlists_remove_item_confirm_action' })
+      );
+      expect(mockWishlistState.removeItem).toHaveBeenCalledWith('wishlist-1', id);
     });
 
     it('switches list from the tabs', async () => {

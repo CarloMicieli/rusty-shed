@@ -1,8 +1,10 @@
-use crate::core::domain::Currency;
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::{Currency, ErrorId};
 use crate::wishlist::application::WishlistItemView;
 use crate::wishlist::domain::wishlist::Wishlist;
 use crate::wishlist::domain::wishlist_id::WishlistId;
 use crate::wishlist::domain::wishlist_preview::WishlistPreview;
+use crate::wishlist::domain::wishlist_railway_model::WishlistRailwayModel;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -66,17 +68,37 @@ impl From<WishlistPreview> for WishlistView {
     }
 }
 
-/// Convert a full domain `Wishlist` aggregate into a `WishlistView`.
-///
-/// Maps the aggregate's items into `WishlistItemView` and sets `items = Some(...)`.
-impl From<Wishlist> for WishlistView {
-    fn from(w: Wishlist) -> Self {
-        let items: Option<Vec<WishlistItemView>> = Some(
-            w.items
-                .into_iter()
-                .map(|i| WishlistItemView {
+impl WishlistView {
+    /// Convert a full domain `Wishlist` aggregate into a view that has its items.
+    ///
+    /// # Arguments
+    /// * `w` - The wishlist.
+    /// * `models` - The models of its items, each one at least once.
+    ///
+    /// # Errors
+    /// Returns `DomainError::NotFound` when the model of an item is not among them.
+    pub fn with_items(w: Wishlist, models: Vec<WishlistRailwayModel>) -> Result<Self, DomainError> {
+        let models: HashMap<_, _> = models
+            .into_iter()
+            .map(|model| (model.railway_model_id.clone(), model))
+            .collect();
+
+        let items = w
+            .items
+            .into_iter()
+            .map(|i| {
+                // Two items can stand for the same model
+                let railway_model = models.get(&i.railway_model_id).cloned().ok_or_else(|| {
+                    DomainError::NotFound {
+                        id: ErrorId::generate(),
+                        resource: "RailwayModel".to_string(),
+                        identifier: i.railway_model_id.to_string(),
+                    }
+                })?;
+                Ok(WishlistItemView {
                     id: i.id,
                     railway_model_id: i.railway_model_id,
+                    railway_model,
                     priority: i.priority,
                     status: i.status,
                     added_date: i.added_date,
@@ -86,24 +108,19 @@ impl From<Wishlist> for WishlistView {
                     purchased_price: i.purchased_price,
                     tracked_prices: i.tracked_prices.into_iter().map(Into::into).collect(),
                 })
-                .collect(),
-        );
+            })
+            .collect::<Result<Vec<_>, DomainError>>()?;
 
-        let count = match &items {
-            Some(v) => i32::try_from(v.len()).unwrap_or(i32::MAX),
-            None => 0,
-        };
-
-        WishlistView {
+        Ok(WishlistView {
             id: w.id,
             name: w.name,
             notes: w.notes,
             is_default: w.is_default,
-            count,
+            count: i32::try_from(items.len()).unwrap_or(i32::MAX),
             updated_at: w.metadata.updated_at,
             total_value: HashMap::new(),
-            items,
-        }
+            items: Some(items),
+        })
     }
 }
 
@@ -111,7 +128,8 @@ impl From<Wishlist> for WishlistView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::RailwayModelId;
+    use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod, RailwayModelId};
+    use crate::catalog::domain::scale::Scale;
     use crate::core::domain::metadata::Metadata;
     use crate::wishlist::domain::wishlist::Wishlist;
     use crate::wishlist::domain::wishlist_id::WishlistId;
@@ -143,12 +161,10 @@ mod tests {
         assert_eq!(view.count, 0);
     }
 
-    #[test]
-    fn it_should_wishlist_converts_to_view_with_items() {
-        let railway_id = RailwayModelId::try_from("trn:railway-model:acme:1").unwrap();
+    fn wishlist_of(railway_model_id: &RailwayModelId) -> Wishlist {
         let item = WishlistItem {
             id: WishlistItemId::default(),
-            railway_model_id: railway_id,
+            railway_model_id: railway_model_id.clone(),
             priority: WishlistPriority::Normal,
             status: WishlistStatus::Wanted,
             added_date: NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
@@ -159,7 +175,7 @@ mod tests {
             tracked_prices: vec![],
         };
 
-        let wishlist = Wishlist {
+        Wishlist {
             id: WishlistId::default(),
             name: "List".to_string(),
             notes: None,
@@ -167,10 +183,35 @@ mod tests {
             items: vec![item],
             pending_events: Vec::new(),
             metadata: Metadata::default(),
+        }
+    }
+
+    #[test]
+    fn it_should_wishlist_converts_to_view_with_items() {
+        let id = RailwayModelId::try_from("trn:railway-model:acme:1").unwrap();
+        let model = WishlistRailwayModel {
+            railway_model_id: id.clone(),
+            manufacturer: "ACME".to_string(),
+            product_code: "1".to_string(),
+            description: "Tartaruga".to_string(),
+            scale: Scale::H0,
+            epoch: Epoch::from("IV"),
+            category: Category::Locomotives,
+            power_method: PowerMethod::DC,
         };
 
-        let view: WishlistView = wishlist.into();
-        assert!(view.items.is_some());
+        let view = WishlistView::with_items(wishlist_of(&id), vec![model.clone()]).unwrap();
+
         assert_eq!(view.count, 1);
+        assert_eq!(view.items.unwrap()[0].railway_model, model);
+    }
+
+    #[test]
+    fn it_should_refuse_an_item_whose_model_is_unknown() {
+        let id = RailwayModelId::try_from("trn:railway-model:acme:1").unwrap();
+
+        let result = WishlistView::with_items(wishlist_of(&id), vec![]);
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 }

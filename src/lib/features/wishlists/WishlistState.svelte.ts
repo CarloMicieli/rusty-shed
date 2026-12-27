@@ -7,13 +7,13 @@ import type {
   TrackWishlistPriceArgs,
   UpdateWishlistItemArgs,
   WishlistItem,
+  WishlistItemView,
   WishlistPreview,
   WishlistView
 } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import * as service from './services/WishlistService';
-import { toWishlistItem } from './utils/wishlist-items';
 
 /**
  * The wishlists, and the items of the ones that were opened.
@@ -23,7 +23,7 @@ import { toWishlistItem } from './utils/wishlist-items';
  */
 export class WishlistState {
   #wishlists = $state<WishlistPreview[]>([]);
-  #itemsByWishlist = $state<Record<string, WishlistItem[]>>({});
+  #itemsByWishlist = $state<Record<string, WishlistItemView[]>>({});
   #activeWishlistId = $state<string | null>(null);
   #isLoading = $state(false);
   #listsError = $state.raw<NormalizedError | null>(null);
@@ -116,10 +116,16 @@ export class WishlistState {
     return result.ok;
   }
 
+  /** Loads the wishlists, and again the items that were loaded: their models may have changed */
   async fetchWishlists() {
     this.#isLoading = true;
     try {
-      if (!(await this.#loadWishlists()) || this.#activeWishlistId) return;
+      if (!(await this.#loadWishlists())) return;
+      if (this.#activeWishlistId) {
+        const loaded = Object.keys(this.#itemsByWishlist);
+        await Promise.all(loaded.map((id) => this.loadWishlistItems(id)));
+        return;
+      }
 
       const first =
         this.#defaultWishlist ?? (this.#wishlists.length === 1 ? this.#wishlists[0] : null);
@@ -144,14 +150,16 @@ export class WishlistState {
     if (!result.ok) return;
     this.#itemsByWishlist = {
       ...this.#itemsByWishlist,
-      [wishlistId]: (result.data?.items ?? []).map(toWishlistItem)
+      [wishlistId]: result.data?.items ?? []
     };
   }
 
   /** Loads the lists and the open one again, after a load that failed */
   async retry() {
     const openId = this.#activeWishlistId;
-    await Promise.all([this.fetchWishlists(), openId && this.loadWishlistItems(openId)]);
+    // The items of a list that never loaded aren't loaded by `fetchWishlists`
+    const isMissing = openId && !this.#itemsByWishlist[openId];
+    await Promise.all([this.fetchWishlists(), isMissing && this.loadWishlistItems(openId)]);
   }
 
   /** A list that isn't loaded stays so: `selectWishlist` loads it when it is opened */

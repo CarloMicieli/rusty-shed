@@ -29,8 +29,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { toaster } from '#lib/toaster.ts';
 import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
 import { announceChange } from '#lib/features/wishlists/change-messages.ts';
-import { toWishlistItem } from '#lib/features/wishlists/utils/wishlist-items.ts';
-import type { WishlistItem, WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
+import type { WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
 
 const mockInvoke = vi.mocked(invoke);
 
@@ -48,34 +47,29 @@ function makePreview(id: string, isDefault = false): WishlistPreview {
   };
 }
 
-function makeItem(id: string, railwayModelId = 'model-1'): WishlistItem {
+/** An item as the backend sends it with its list */
+function makeView(id: string, description = 'Tartaruga'): WishlistItemView {
   return {
     id,
-    railwayModelId,
-    priority: 'NORMAL' as WishlistItem['priority'],
-    status: 'WANTED' as WishlistItem['status'],
+    railwayModelId: 'model-1',
+    railwayModel: {
+      railwayModelId: 'model-1',
+      manufacturer: 'ACME',
+      productCode: '60100',
+      description,
+      scale: 'H0',
+      epoch: 'IV',
+      category: 'LOCOMOTIVES',
+      powerMethod: 'DC'
+    },
+    priority: 'NORMAL',
+    status: 'WANTED',
     addedDate: '2026-01-01',
     removedDate: null,
     notes: null,
     desiredPrice: null,
     purchasedPrice: null,
     trackedPrices: []
-  };
-}
-
-/** An item as the backend sends it with its list */
-function makeView(id: string): WishlistItemView {
-  return {
-    id,
-    railway_model_id: 'model-1',
-    priority: 'NORMAL',
-    status: 'WANTED',
-    added_date: '2026-01-01',
-    removed_date: null,
-    notes: null,
-    desired_price: null,
-    purchased_price: null,
-    tracked_prices: []
   };
 }
 
@@ -201,7 +195,7 @@ describe('WishlistState', () => {
       expect(state.activeWishlistId).toBe('single');
       expect(mockInvoke.mock.calls[1].slice(0, 2)).toEqual([
         'get_wishlist_by_id',
-        { id: 'single' }
+        { id: 'single', lang: 'en' }
       ]);
     });
   });
@@ -299,7 +293,7 @@ describe('WishlistState', () => {
 
   describe('addItem', () => {
     it('adds the item once it is saved', async () => {
-      const realItem = makeItem('real-id', 'model-42');
+      const realItem = makeView('real-id', 'model-42');
       mockInvoke
         .mockResolvedValueOnce(realItem)
         .mockResolvedValueOnce({ id: 'w1', items: [makeView('real-id')] })
@@ -370,7 +364,7 @@ describe('WishlistState', () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('wl-from'), makePreview('wl-to'));
       state.wishlists[0].count = 1;
-      state.itemsByWishlist['wl-from'] = [makeItem('i-1')];
+      state.itemsByWishlist['wl-from'] = [makeView('i-1')];
       state.itemsByWishlist['wl-to'] = [];
       mockInvoke
         .mockResolvedValueOnce(null)
@@ -390,7 +384,7 @@ describe('WishlistState', () => {
       const state = createWishlistState();
       state.wishlists.push(makePreview('wl-from'), makePreview('wl-to'));
       state.wishlists[0].count = 1;
-      state.itemsByWishlist['wl-from'] = [makeItem('i-1')];
+      state.itemsByWishlist['wl-from'] = [makeView('i-1')];
       state.itemsByWishlist['wl-to'] = [];
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'cannot move' });
 
@@ -536,24 +530,6 @@ describe('WishlistState', () => {
     expect(state.itemsByWishlist['w1']).toHaveLength(1);
   });
 
-  it('reads the items as the backend sends them', () => {
-    const view = {
-      ...makeView('i2'),
-      tracked_prices: [
-        {
-          id: 'p1',
-          sellerId: 's1',
-          price: { amount: 100, currency: 'EUR' },
-          observedOn: '2026-02-01'
-        }
-      ]
-    } as WishlistItemView;
-    expect(toWishlistItem(view)).toEqual({
-      ...makeItem('i2'),
-      trackedPrices: view.tracked_prices
-    });
-  });
-
   /** Only the open list has its items loaded; the others are known by name and count */
   describe('with lists that were never opened', () => {
     const stored: Record<string, WishlistItemView[]> = {};
@@ -614,6 +590,27 @@ describe('WishlistState', () => {
       await state.fetchWishlists();
       expect(state.activeWishlistId).toBe('b');
       expect(state.wishlistItems.map(({ id }) => id)).toEqual(['b1']);
+    });
+
+    it('shows what changed in the models when the lists are read again', async () => {
+      const state = await openApp();
+      await state.selectWishlist('b');
+      stored.a = [makeView('a1', 'Tartaruga II')];
+      stored.b = [makeView('b1', 'Caimano')];
+
+      await state.fetchWishlists();
+      expect(state.itemsByWishlist.a[0].railwayModel.description).toBe('Tartaruga II');
+      expect(state.itemsByWishlist.b[0].railwayModel.description).toBe('Caimano');
+    });
+
+    it('reads the open list once when loading again', async () => {
+      const state = await openApp();
+      mockInvoke.mockClear();
+      await state.retry();
+      expect(mockInvoke.mock.calls.map(([command]) => command)).toEqual([
+        'get_wishlists',
+        'get_wishlist_by_id'
+      ]);
     });
 
     it('still loads a list after a failed move to it', async () => {

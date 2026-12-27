@@ -22,7 +22,7 @@ describe('WishlistService', () => {
 
   it.each([
     ['get_wishlists', () => service.getWishlists(), undefined],
-    ['get_wishlist_by_id', () => service.getWishlist('w'), { id: 'w' }],
+    ['get_wishlist_by_id', () => service.getWishlist('w'), { id: 'w', lang: 'en' }],
     ['create_wishlist', () => service.createWishlist({ name: 'A' }), { input: { name: 'A' } }],
     [
       'rename_wishlist',
@@ -35,7 +35,6 @@ describe('WishlistService', () => {
     ['move_item_to_list', () => service.moveItem(move), { input: move }],
     ['track_wishlist_price', () => service.trackPrice(tracked), { args: tracked }],
     ['remove_wishlist_price', () => service.removePrice(price), { args: price }],
-    ['get_railway_model_by_id', () => service.getModel('m'), { railwayModelId: 'm', lang: 'en' }],
     ['get_sellers', () => service.getSellers(), undefined],
     ['get_manufacturers', () => service.getManufacturers(), undefined]
   ])('%s returns the answer, or why it failed', async (command, call, args) => {

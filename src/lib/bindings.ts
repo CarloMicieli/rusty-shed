@@ -174,8 +174,12 @@ export const commands = {
 	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria, lang }, options),
 	/** Tauri command to retrieve all wishlists. */
 	getWishlists: (options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize[]>("get_wishlists", undefined, options),
-	/** Tauri command to get a wishlist by its ID. */
-	getWishlistById: (id: WishlistId, options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize | null>("get_wishlist_by_id", { id }, options),
+	/**
+	 * Tauri command to get a wishlist by its ID, with its items and a summary of their models.
+	 *
+	 * The models are described in `lang`, or in another language when they have no text in it.
+	 */
+	getWishlistById: (id: WishlistId, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize | null>("get_wishlist_by_id", { id, lang }, options),
 	/** Tauri command to create a new wishlist. */
 	createWishlist: (input: CreateWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistPreview_Serialize>("create_wishlist", { input }, options),
 	/** Tauri command to rename an existing wishlist. */
@@ -8600,8 +8604,8 @@ export type WishlistItemId = string;
  *
  *  This is a lightweight, serializable representation of `WishlistItem` tailored
  *  for use in application queries and for returning over the interface layer.
- *  Fields mirror the domain `WishlistItem` but intentionally do not include
- *  any references to the aggregate root.
+ *  Fields mirror the domain `WishlistItem`, plus what a list shows of its model. They
+ *  intentionally do not include any references to the aggregate root.
  */
 export type WishlistItemView = WishlistItemView_Serialize | WishlistItemView_Deserialize;
 
@@ -8610,30 +8614,32 @@ export type WishlistItemView = WishlistItemView_Serialize | WishlistItemView_Des
  *
  *  This is a lightweight, serializable representation of `WishlistItem` tailored
  *  for use in application queries and for returning over the interface layer.
- *  Fields mirror the domain `WishlistItem` but intentionally do not include
- *  any references to the aggregate root.
+ *  Fields mirror the domain `WishlistItem`, plus what a list shows of its model. They
+ *  intentionally do not include any references to the aggregate root.
  */
 export type WishlistItemView_Deserialize = {
 	/**  Stable identifier for this wishlist item (e.g. `trn:wishlist-item:{uuid}`). */
 	id: WishlistItemId,
 	/**  Identifier of the referenced railway model (TRN form). */
-	railway_model_id: RailwayModelId,
+	railwayModelId: RailwayModelId,
+	/**  What the list shows of that model. */
+	railwayModel: WishlistRailwayModel,
 	/**  The user's priority for this item. */
 	priority: WishlistPriority,
 	/**  The current procurement/status lifecycle state for the item. */
 	status: WishlistStatus,
 	/**  Date the item was added to the wishlist (YYYY-MM-DD). */
-	added_date: string,
+	addedDate: string,
 	/**  Optional date when the item was removed from the wishlist. */
-	removed_date?: string | null,
+	removedDate?: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes?: string | null,
 	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
-	desired_price?: MonetaryAmount | null,
+	desiredPrice?: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
-	purchased_price?: MonetaryAmount | null,
+	purchasedPrice?: MonetaryAmount | null,
 	/**  Prices asked by sellers, the most recent first. */
-	tracked_prices: TrackedPriceView[],
+	trackedPrices: TrackedPriceView[],
 };
 
 /**
@@ -8641,30 +8647,32 @@ export type WishlistItemView_Deserialize = {
  *
  *  This is a lightweight, serializable representation of `WishlistItem` tailored
  *  for use in application queries and for returning over the interface layer.
- *  Fields mirror the domain `WishlistItem` but intentionally do not include
- *  any references to the aggregate root.
+ *  Fields mirror the domain `WishlistItem`, plus what a list shows of its model. They
+ *  intentionally do not include any references to the aggregate root.
  */
 export type WishlistItemView_Serialize = {
 	/**  Stable identifier for this wishlist item (e.g. `trn:wishlist-item:{uuid}`). */
 	id: WishlistItemId,
 	/**  Identifier of the referenced railway model (TRN form). */
-	railway_model_id: RailwayModelId,
+	railwayModelId: RailwayModelId,
+	/**  What the list shows of that model. */
+	railwayModel: WishlistRailwayModel,
 	/**  The user's priority for this item. */
 	priority: WishlistPriority,
 	/**  The current procurement/status lifecycle state for the item. */
 	status: WishlistStatus,
 	/**  Date the item was added to the wishlist (YYYY-MM-DD). */
-	added_date: string,
+	addedDate: string,
 	/**  Optional date when the item was removed from the wishlist. */
-	removed_date: string | null,
+	removedDate: string | null,
 	/**  Optional free-form notes attached to the item. */
 	notes: string | null,
 	/**  Estimated price of the item (monetary amount); tracked prices never change it. */
-	desired_price: MonetaryAmount | null,
+	desiredPrice: MonetaryAmount | null,
 	/**  Actual purchased price if available (monetary amount). */
-	purchased_price: MonetaryAmount | null,
+	purchasedPrice: MonetaryAmount | null,
 	/**  Prices asked by sellers, the most recent first. */
-	tracked_prices: TrackedPriceView[],
+	trackedPrices: TrackedPriceView[],
 };
 
 /**  Wishlist item contract for transport responses. */
@@ -8760,6 +8768,33 @@ export type WishlistPreview_Serialize = {
  *  The default variant is `Normal`.
  */
 export type WishlistPriority = "LOW" | "NORMAL" | "HIGH";
+
+/**
+ *  What a wishlist shows of the model that an item stands for.
+ *
+ *  It is read from the catalogue together with the list, and is never stored with it.
+ */
+export type WishlistRailwayModel = {
+	/**  The unique identifier of the railway model. */
+	railwayModelId: RailwayModelId,
+	/**  The name of the manufacturer. */
+	manufacturer: string,
+	/**  The product code given by the manufacturer. */
+	productCode: string,
+	/**
+	 *  The description in the requested language, or in another one when it is missing there.
+	 *  Empty when the model has none.
+	 */
+	description: string,
+	/**  The scale of the railway model. */
+	scale: Scale,
+	/**  The epoch of the railway model. */
+	epoch: Epoch,
+	/**  The category of the railway model. */
+	category: Category,
+	/**  The power method of the railway model. */
+	powerMethod: PowerMethod,
+};
 
 /**
  *  Status of a wishlist item.

@@ -87,15 +87,15 @@ const mockWishlistView = {
   items: [
     {
       id: ITEM_ID,
-      railway_model_id: MODEL_ID,
+      railwayModelId: MODEL_ID,
       priority: 'NORMAL',
       status: 'WANTED',
-      added_date: '2026-01-15',
-      removed_date: null,
+      addedDate: '2026-01-15',
+      removedDate: null,
       notes: null,
-      desired_price: null,
-      purchased_price: null,
-      tracked_prices: []
+      desiredPrice: null,
+      purchasedPrice: null,
+      trackedPrices: []
     }
   ]
 };
@@ -162,8 +162,11 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
     mockCommands.getRailwayModelById.mockResolvedValue(null);
     mockCommands.getImage.mockResolvedValue(null);
     render(WishlistItemPage);
-    await waitFor(() => expect(mockCommands.getWishlistById).toHaveBeenCalledWith(WISHLIST_ID), {
-      timeout: 2000
-    });
+    await waitFor(
+      () => expect(mockCommands.getWishlistById).toHaveBeenCalledWith(WISHLIST_ID, 'en'),
+      {
+        timeout: 2000
+      }
+    );
   });
 });
