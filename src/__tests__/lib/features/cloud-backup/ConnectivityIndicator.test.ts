@@ -1,12 +1,18 @@
 import { render } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { ConnectivityStatus } from '#lib/bindings.ts';
+
+const cloud = vi.hoisted(() => ({ connectivity: null as ConnectivityStatus | null }));
+vi.mock('#lib/features/cloud-backup/CloudBackupState.svelte.ts', () => ({
+  getCloudBackupContext: () => cloud
+}));
+
 import ConnectivityIndicator from '#lib/features/cloud-backup/components/ConnectivityIndicator.svelte';
-import { connectivityStore } from '#lib/features/cloud-backup/stores/connectivity.ts';
 import * as m from '#lib/paraglide/messages.js';
 
 describe('ConnectivityIndicator', () => {
   it('renders checking state by default', () => {
-    connectivityStore.set(null);
+    cloud.connectivity = null;
 
     const { getByText } = render(ConnectivityIndicator);
 
@@ -14,7 +20,7 @@ describe('ConnectivityIndicator', () => {
   });
 
   it('renders online status', () => {
-    connectivityStore.set({ isOnline: true, checkedAt: new Date().toISOString() });
+    cloud.connectivity = { isOnline: true, checkedAt: new Date().toISOString() };
 
     const { container, getByText } = render(ConnectivityIndicator);
 
@@ -25,7 +31,7 @@ describe('ConnectivityIndicator', () => {
   });
 
   it('renders offline status', () => {
-    connectivityStore.set({ isOnline: false, checkedAt: new Date().toISOString() });
+    cloud.connectivity = { isOnline: false, checkedAt: new Date().toISOString() };
 
     const { container, getByText } = render(ConnectivityIndicator);
 

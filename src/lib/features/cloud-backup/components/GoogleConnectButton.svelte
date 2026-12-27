@@ -1,41 +1,40 @@
 <script lang="ts">
   /** Connects the Google Drive account, or disconnects the connected one. */
-  import { Button } from '#lib/components/ui/button/index.ts';
-  import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import * as m from '#lib/paraglide/messages.js';
   import Loader2 from '@lucide/svelte/icons/loader-2';
+  import { Button } from '#lib/components/ui/button/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
+  import type { NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getCloudBackupContext } from '../CloudBackupState.svelte';
 
   interface Props {
+    /** Called with the reason when it fails, and with null when a new attempt starts */
+    onFailure: (error: NormalizedError | null) => void;
     class?: string;
   }
 
-  let { class: className }: Props = $props();
+  let { onFailure, class: className }: Props = $props();
 
-  const controller = getCloudBackupController();
+  const cloud = getCloudBackupContext();
 
   async function handleClick() {
-    try {
-      if (controller.isConnected) await controller.disconnectGoogle();
-      else await controller.connectGoogle();
-    } catch (err) {
-      // The controller keeps the message, shown by the section
-      console.error('Failed to change the Google account:', err);
-    }
+    onFailure(null);
+    const result = await (cloud.isConnected ? cloud.disconnect() : cloud.connect());
+    if (!result.ok) onFailure(result.error);
   }
 </script>
 
 <Button
-  variant={controller.isConnected ? 'ghost' : 'default'}
+  variant={cloud.isConnected ? 'ghost' : 'default'}
   onclick={handleClick}
-  disabled={controller.isLoading || controller.isSyncing}
+  disabled={cloud.accountChange !== null || cloud.isBackingUp}
   class={className}
 >
-  {#if controller.isLoading}
+  {#if cloud.accountChange}
     <Loader2 class="animate-spin" aria-hidden="true" />
   {/if}
-  {#if controller.isConnecting}
+  {#if cloud.accountChange === 'connecting'}
     {m.cloud_backup_connecting()}
-  {:else if controller.isConnected}
+  {:else if cloud.isConnected}
     {m.cloud_backup_disconnect()}
   {:else}
     {m.cloud_backup_connect_google()}

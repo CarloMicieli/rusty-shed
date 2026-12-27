@@ -96,6 +96,7 @@ const MOCK_SETTINGS = {
 describe('routes/settings/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('renders without throwing', () => {
@@ -169,9 +170,12 @@ describe('routes/settings/+page.svelte', () => {
   });
 
   it.each([
-    [false, 1],
-    [true, 0]
-  ])('with mobile %s, shows %i Google Drive sections', async (mobile, sections) => {
+    { dev: true, mobile: false, sections: 1 },
+    { dev: true, mobile: true, sections: 0 },
+    { dev: false, mobile: false, sections: 0 }
+  ])('with dev $dev and mobile $mobile, shows $sections Google Drive sections', async (app) => {
+    const { dev, mobile, sections } = app;
+    vi.stubEnv('DEV', dev);
     mockIsMobilePlatform.mockReturnValue(mobile);
     mockCloudBackupSection.mockClear();
     mockFetchSettings.mockResolvedValue({ ok: true, data: MOCK_SETTINGS });

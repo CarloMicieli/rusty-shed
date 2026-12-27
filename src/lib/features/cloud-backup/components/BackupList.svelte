@@ -1,29 +1,30 @@
 <script lang="ts">
+  /** The backups of the connected account, each of which can replace the current data. */
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
-  import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
   import type { BackupListItem } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { getCloudBackupContext } from '../CloudBackupState.svelte';
+  import RestoreConfirmModal from './RestoreConfirmModal.svelte';
 
-  /**
-   * Props for BackupList component
-   */
   interface Props {
-    /** Callback fired when a restore action is requested */
-    onRestore?: (backupId: string) => void;
+    /** The app restarts by itself shortly after */
+    onRestored: () => void;
   }
 
-  let { onRestore }: Props = $props();
+  let { onRestored }: Props = $props();
 
-  const controller = getCloudBackupController();
+  const cloud = getCloudBackupContext();
 
-  let backups = $derived(controller.backups);
-  let isConnected = $derived(controller.isConnected);
-  let isOnline = $derived(controller.isOnline);
+  let restoreOpen = $state(false);
+  let toRestore = $state.raw<BackupListItem | null>(null);
 
   function handleRestore(backup: BackupListItem) {
-    onRestore?.(backup.id);
+    toRestore = backup;
+    restoreOpen = true;
   }
 
   function formatRecordCount(value: number): string {
@@ -37,24 +38,34 @@
 <section aria-labelledby="cloud-backups-title">
   <div class="flex items-baseline justify-between gap-4">
     <h3 id="cloud-backups-title" class="font-semibold">{m.cloud_backup_backups_title()}</h3>
-    {#if backups.length > 0}
+    {#if cloud.backups?.length}
       <span class="text-sm text-muted-foreground tabular-nums">
-        {backups.length === 1
-          ? m.cloud_backup_backups_count_single({ count: backups.length })
-          : m.cloud_backup_backups_count_multiple({ count: backups.length })}
+        {cloud.backups.length === 1
+          ? m.cloud_backup_backups_count_single({ count: cloud.backups.length })
+          : m.cloud_backup_backups_count_multiple({ count: cloud.backups.length })}
       </span>
     {/if}
   </div>
 
-  {#if !isConnected}
+  {#if !cloud.isConnected}
     <p class="mt-2 text-sm text-muted-foreground">{m.cloud_backup_backups_connect_prompt()}</p>
-  {:else if !isOnline}
+  {:else if cloud.connectivity && !cloud.isOnline}
     <p class="mt-2 text-sm text-muted-foreground">{m.cloud_backup_backups_offline_prompt()}</p>
-  {:else if backups.length === 0}
-    <p class="mt-2 text-sm text-muted-foreground">{m.cloud_backup_backups_empty()}</p>
   {:else}
+    {#if cloud.backupsError}
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-4 text-sm" role="alert">
+        <p class="min-w-0 break-words">{getToastMessage(cloud.backupsError)}</p>
+        <Button variant="outline" size="sm" onclick={() => void cloud.loadBackups()}>
+          {m.errors_retry_page()}
+        </Button>
+      </div>
+    {:else if !cloud.backups}
+      <Skeleton class="mt-2 h-12 w-full" />
+    {:else if cloud.backups.length === 0}
+      <p class="mt-2 text-sm text-muted-foreground">{m.cloud_backup_backups_empty()}</p>
+    {/if}
     <ul class="mt-2 divide-y divide-border">
-      {#each backups as backup (backup.id)}
+      {#each cloud.backups ?? [] as backup (backup.id)}
         <li class="flex items-center justify-between gap-4 py-3">
           <div class="min-w-0">
             <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -65,8 +76,8 @@
             </p>
             <p class="text-sm text-muted-foreground tabular-nums">
               {backup.sizeFormatted}
-              {#if Number(backup.recordCount) > 0}
-                · {formatRecordCount(Number(backup.recordCount))}
+              {#if backup.recordCount > 0}
+                · {formatRecordCount(backup.recordCount)}
               {/if}
             </p>
           </div>
@@ -78,3 +89,12 @@
     </ul>
   {/if}
 </section>
+
+{#if toRestore}
+  <RestoreConfirmModal
+    bind:open={restoreOpen}
+    backupId={toRestore.id}
+    backupLabel={toRestore.label}
+    {onRestored}
+  />
+{/if}

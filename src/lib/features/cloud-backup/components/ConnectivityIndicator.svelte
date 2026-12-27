@@ -1,17 +1,13 @@
 <script lang="ts">
   import Wifi from '@lucide/svelte/icons/wifi';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
-  import { connectivityStore } from '../stores/connectivity';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { getCloudBackupContext } from '../CloudBackupState.svelte';
 
-  interface Props {
-    testId?: string;
-  }
+  const cloud = getCloudBackupContext();
 
-  let { testId }: Props = $props();
-
-  let status = $derived($connectivityStore);
+  const status = $derived(cloud.connectivity);
   const Icon = $derived(status?.isOnline === false ? WifiOff : Wifi);
 
   function formatCheckedAt(checkedAt: string): string {
@@ -26,11 +22,7 @@
   }
 </script>
 
-<p
-  class="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
-  data-testid={testId}
-  role="status"
->
+<p class="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" role="status">
   <Icon size={16} aria-hidden="true" class={status?.isOnline ? 'text-primary' : ''} />
   {#if status}
     <span class="font-medium text-foreground">

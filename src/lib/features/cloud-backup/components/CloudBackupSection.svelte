@@ -1,34 +1,37 @@
 <script lang="ts">
   /** Google Drive backup: the account, backing up now, and the backups to restore from. */
+  import { onMount } from 'svelte';
+  import CloudUpload from '@lucide/svelte/icons/cloud-upload';
+  import Loader2 from '@lucide/svelte/icons/loader-2';
   import X from '@lucide/svelte/icons/x';
-  import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
+  import { getCloudBackupContext } from '../CloudBackupState.svelte';
   import BackupList from './BackupList.svelte';
   import ConnectivityIndicator from './ConnectivityIndicator.svelte';
   import GoogleConnectButton from './GoogleConnectButton.svelte';
-  import RestoreConfirmModal from './RestoreConfirmModal.svelte';
-  import SyncButton from './SyncButton.svelte';
 
-  const controller = getCloudBackupController();
+  const cloud = getCloudBackupContext();
 
-  let restoreOpen = $state(false);
-  let toRestore = $state.raw<{ id: string; label: string } | null>(null);
+  /** Why the last action failed */
+  let failure = $state.raw<NormalizedError | null>(null);
 
-  const lastSync = $derived(
-    controller.lastSyncAt
-      ? m.cloud_backup_last_sync({
-          timestamp: regionalManager.formatDateTime(controller.lastSyncAt)
-        })
+  const lastBackup = $derived(
+    cloud.lastBackupAt
+      ? m.cloud_backup_last_sync({ timestamp: regionalManager.formatDateTime(cloud.lastBackupAt) })
       : m.cloud_backup_never_synced()
   );
 
-  function handleRestoreClick(backupId: string) {
-    const backup = controller.backups.find(({ id }) => id === backupId);
-    if (!backup) return;
-    toRestore = { id: backup.id, label: backup.label };
-    restoreOpen = true;
+  onMount(() => cloud.start());
+
+  async function handleBackUp() {
+    failure = null;
+    const result = await cloud.backUp();
+    if (result.ok) toaster.success({ title: m.cloud_backup_sync_success() });
+    else failure = result.error;
   }
 
   function handleRestored() {
@@ -36,8 +39,6 @@
       title: m.cloud_backup_restore_success(),
       description: m.cloud_backup_restore_reload_notice()
     });
-    // Leave the time to read the toast
-    setTimeout(() => window.location.reload(), 1000);
   }
 </script>
 
@@ -53,73 +54,65 @@
     <ConnectivityIndicator />
   </div>
 
-  {#if controller.error}
+  {#if failure}
     <div
       class="mt-4 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
       role="alert"
     >
-      <p class="min-w-0 flex-1 break-words">{controller.error}</p>
+      <p class="min-w-0 flex-1 break-words">{getToastMessage(failure)}</p>
       <button
         type="button"
         class="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={m.common_dismiss()}
-        onclick={() => controller.clearError()}
+        onclick={() => (failure = null)}
       >
         <X size={18} aria-hidden="true" />
       </button>
     </div>
+  {:else if cloud.error}
+    <div
+      class="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
+      role="alert"
+    >
+      <p class="min-w-0 break-words">{getToastMessage(cloud.error)}</p>
+      <Button variant="outline" size="sm" onclick={() => void cloud.loadAccount()}>
+        {m.errors_retry_page()}
+      </Button>
+    </div>
   {/if}
 
-  {#if controller.isConnected}
+  {#if cloud.isConnected}
     <div
       class="mt-4 flex flex-col gap-4 border-t border-border pt-4 md:flex-row md:items-center md:justify-between"
     >
       <div class="min-w-0">
         <p class="font-medium break-words">
-          {m.cloud_backup_connected_as({ email: controller.userEmail ?? '' })}
+          {m.cloud_backup_connected_as({ email: cloud.email ?? '' })}
         </p>
-        <p class="text-sm text-muted-foreground">{lastSync}</p>
+        <p class="text-sm text-muted-foreground">{lastBackup}</p>
       </div>
       <div class="flex gap-2">
-        <GoogleConnectButton />
-        <SyncButton class="flex-1 md:flex-none" />
+        <GoogleConnectButton onFailure={(error) => (failure = error)} />
+        <Button
+          onclick={() => void handleBackUp()}
+          disabled={cloud.isBackingUp || cloud.accountChange !== null || !cloud.isOnline}
+          class="flex-1 md:flex-none"
+        >
+          {#if cloud.isBackingUp}
+            <Loader2 class="animate-spin" aria-hidden="true" />
+            {m.cloud_backup_syncing()}
+          {:else}
+            <CloudUpload aria-hidden="true" />
+            {m.cloud_backup_sync_now()}
+          {/if}
+        </Button>
       </div>
     </div>
-
-    {#if controller.isSyncing}
-      <div class="mt-4 space-y-2">
-        <div
-          class="h-2 overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-label={m.cloud_backup_syncing()}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(controller.syncProgress)}
-        >
-          <div
-            class="h-full bg-primary transition-[width] duration-300"
-            style:width="{controller.syncProgress}%"
-          ></div>
-        </div>
-        <p class="text-sm text-muted-foreground">{controller.syncStatusMessage}</p>
-      </div>
-    {:else if controller.syncStatusMessage && controller.syncProgress === 100}
-      <p class="mt-4 text-sm" role="status">{controller.syncStatusMessage}</p>
-    {/if}
 
     <div class="mt-4 border-t border-border pt-4">
-      <BackupList onRestore={handleRestoreClick} />
+      <BackupList onRestored={handleRestored} />
     </div>
   {:else}
-    <GoogleConnectButton class="mt-4 w-full sm:w-auto" />
+    <GoogleConnectButton class="mt-4 w-full sm:w-auto" onFailure={(error) => (failure = error)} />
   {/if}
 </section>
-
-{#if toRestore}
-  <RestoreConfirmModal
-    bind:open={restoreOpen}
-    backupId={toRestore.id}
-    backupLabel={toRestore.label}
-    onConfirm={handleRestored}
-  />
-{/if}

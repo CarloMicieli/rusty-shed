@@ -1,12 +1,13 @@
 <script lang="ts">
   /** Connects a Google Drive account and restores one of its backups. */
+  import { onMount } from 'svelte';
   import {
     BackupList,
-    getCloudBackupController,
-    GoogleConnectButton,
-    RestoreConfirmModal
+    getCloudBackupContext,
+    GoogleConnectButton
   } from '#lib/features/cloud-backup/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
 
   interface Props {
     onRestored: () => void;
@@ -14,50 +15,36 @@
 
   const { onRestored }: Props = $props();
 
-  const controller = getCloudBackupController();
+  const cloud = getCloudBackupContext();
 
-  let restoreOpen = $state(false);
-  let toRestore = $state.raw<{ id: string; label: string } | null>(null);
+  let failure = $state.raw<NormalizedError | null>(null);
+  const error = $derived(failure ?? cloud.error);
 
-  function handleRestoreClick(backupId: string) {
-    const backup = controller.backups.find(({ id }) => id === backupId);
-    if (!backup) return;
-    toRestore = { id: backup.id, label: backup.label };
-    restoreOpen = true;
-  }
+  onMount(() => cloud.start());
 </script>
 
 <div class="space-y-4">
-  {#if controller.error}
+  {#if error}
     <p
       class="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm break-words"
       role="alert"
     >
-      {controller.error}
+      {getToastMessage(error)}
     </p>
   {/if}
 
-  {#if controller.isConnected}
+  {#if cloud.isConnected}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="min-w-0 text-sm font-medium break-words">
-        {m.cloud_backup_connected_as({ email: controller.userEmail ?? '' })}
+        {m.cloud_backup_connected_as({ email: cloud.email ?? '' })}
       </p>
-      <GoogleConnectButton />
+      <GoogleConnectButton onFailure={(reason) => (failure = reason)} />
     </div>
     <div class="border-t border-border pt-4">
-      <BackupList onRestore={handleRestoreClick} />
+      <BackupList {onRestored} />
     </div>
   {:else}
     <p class="text-sm text-muted-foreground">{m.cloud_backup_backups_connect_prompt()}</p>
-    <GoogleConnectButton class="w-full sm:w-auto" />
+    <GoogleConnectButton class="w-full sm:w-auto" onFailure={(reason) => (failure = reason)} />
   {/if}
 </div>
-
-{#if toRestore}
-  <RestoreConfirmModal
-    bind:open={restoreOpen}
-    backupId={toRestore.id}
-    backupLabel={toRestore.label}
-    onConfirm={onRestored}
-  />
-{/if}

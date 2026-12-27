@@ -4,29 +4,20 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Input } from '#lib/components/ui/input/index.ts';
   import Loader2 from '@lucide/svelte/icons/loader-2';
-  import { getCloudBackupController } from '../controllers/cloudBackup.svelte';
-  import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getCloudBackupContext } from '../CloudBackupState.svelte';
 
-  /**
-   * Props for the restore confirmation modal
-   */
   interface Props {
-    /** ID of the backup to restore */
     backupId: string;
-    /** Label/description of the backup */
     backupLabel: string;
-    /** Callback when user confirms the restore */
-    onConfirm?: () => void;
-    /** Callback when user cancels the restore */
-    onCancel?: () => void;
-    /** Whether the modal is open (bindable) */
-    open?: boolean;
+    onRestored: () => void;
+    open: boolean;
   }
 
-  let { backupId, backupLabel, onConfirm, onCancel, open = $bindable(false) }: Props = $props();
+  let { backupId, backupLabel, onRestored, open = $bindable() }: Props = $props();
 
-  const controller = getCloudBackupController();
+  const cloud = getCloudBackupContext();
 
   const confirmationKeyword = m.cloud_backup_restore_confirm_keyword();
 
@@ -47,23 +38,19 @@
     isRestoring = true;
     errorMessage = null;
 
-    try {
-      await controller.restoreBackup(backupId, confirmationText);
-
-      onConfirm?.();
-
-      // Reset state
-      open = false;
-      confirmationText = '';
-    } catch (err) {
-      errorMessage = normalizeError(err).message;
-    } finally {
-      isRestoring = false;
+    const result = await cloud.restore(backupId);
+    isRestoring = false;
+    if (!result.ok) {
+      errorMessage = getToastMessage(result.error);
+      return;
     }
+
+    onRestored();
+    open = false;
+    confirmationText = '';
   }
 
   function handleCancel() {
-    onCancel?.();
     open = false;
     confirmationText = '';
     errorMessage = null;

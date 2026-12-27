@@ -8,9 +8,9 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { ImportWizard } from '#lib/features/backup/import/index.ts';
   import { createImportController } from '#lib/features/backup/import/import.controller.svelte.ts';
+  import { isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { isMobilePlatform } from '#lib/platform.ts';
   import { safeInvoke } from '#lib/services/index.ts';
   import { getToastMessage } from '#lib/services/errors.ts';
   import DriveRestore from '../components/DriveRestore.svelte';
@@ -106,8 +106,7 @@
         m.onboarding_import_local_caption(),
         () => void openArchive()
       )}
-      <!-- Google Drive backup works only on desktop -->
-      {#if !isMobilePlatform()}
+      {#if isCloudBackupAvailable()}
         {@render Choice(
           CloudDownload,
           m.onboarding_import_drive(),

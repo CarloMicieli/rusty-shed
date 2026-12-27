@@ -27,13 +27,15 @@ const mocks = vi.hoisted(() => ({
     backups: [] as Array<Record<string, unknown>>,
     isConnected: false,
     isOnline: true,
-    isLoading: false,
-    isConnecting: false,
-    isSyncing: false,
-    userEmail: null as string | null,
-    error: null as string | null,
-    connectGoogle: vi.fn(),
-    restoreBackup: vi.fn()
+    connectivity: { isOnline: true, checkedAt: '2026-05-21T10:00:00Z' },
+    accountChange: null,
+    isBackingUp: false,
+    email: null as string | null,
+    error: null,
+    backupsError: null,
+    start: vi.fn(),
+    connect: vi.fn(),
+    restore: vi.fn()
   }
 }));
 
@@ -56,8 +58,8 @@ vi.mock('#lib/state/settings.svelte.ts', () => ({
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   getCollectionContext: () => ({ forceRefresh: vi.fn() })
 }));
-vi.mock('#lib/features/cloud-backup/controllers/cloudBackup.svelte.ts', () => ({
-  getCloudBackupController: () => mocks.cloud
+vi.mock('#lib/features/cloud-backup/CloudBackupState.svelte.ts', () => ({
+  getCloudBackupContext: () => mocks.cloud
 }));
 
 const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
@@ -83,8 +85,9 @@ describe('WelcomeWizard', () => {
     mocks.safeInvoke.mockResolvedValue({ ok: true, data: undefined });
     mocks.applyLanguage.mockResolvedValue(undefined);
     mocks.markOnboardingCompleted.mockResolvedValue(undefined);
-    mocks.cloud.restoreBackup.mockResolvedValue(undefined);
-    mocks.cloud.connectGoogle.mockResolvedValue(undefined);
+    vi.unstubAllEnvs();
+    mocks.cloud.restore.mockResolvedValue({ ok: true, data: null });
+    mocks.cloud.connect.mockResolvedValue({ ok: true, data: null });
     mocks.cloud.backups = [];
     mocks.cloud.isConnected = false;
   });
@@ -184,8 +187,12 @@ describe('WelcomeWizard', () => {
     expect(button(/onboarding_skip_start_fresh/)).toBeDisabled();
   });
 
-  it('does not offer Google Drive on mobile', async () => {
-    mockIsMobilePlatform.mockReturnValue(true);
+  it.each([
+    { where: 'on mobile', dev: true, mobile: true },
+    { where: 'in an app that was built', dev: false, mobile: false }
+  ])('does not offer Google Drive $where', async ({ dev, mobile }) => {
+    vi.stubEnv('DEV', dev);
+    mockIsMobilePlatform.mockReturnValue(mobile);
     render(WelcomeWizard, { onComplete: vi.fn() });
     await goToStep(3);
 
@@ -200,7 +207,21 @@ describe('WelcomeWizard', () => {
     await fireEvent.click(button(/onboarding_import_drive/));
     await fireEvent.click(button(/cloud_backup_connect_google/));
 
-    expect(mocks.cloud.connectGoogle).toHaveBeenCalledOnce();
+    expect(mocks.cloud.connect).toHaveBeenCalledOnce();
+  });
+
+  it('says why the account of Google Drive could not be connected', async () => {
+    mocks.cloud.connect.mockResolvedValue({
+      ok: false,
+      error: { kind: 'business_rule', message: 'OAuth rejected' }
+    });
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_import_drive/));
+    await fireEvent.click(button(/cloud_backup_connect_google/));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('OAuth rejected');
   });
 
   it('completes the welcome and announces the restart after a restore', async () => {
@@ -229,7 +250,7 @@ describe('WelcomeWizard', () => {
     await fireEvent.submit(confirm!.closest('form')!);
 
     expect(await screen.findByText('onboarding_restored_hint')).toBeInTheDocument();
-    expect(mocks.cloud.restoreBackup).toHaveBeenCalledOnce();
+    expect(mocks.cloud.restore).toHaveBeenCalledOnce();
     expect(mocks.markOnboardingCompleted).toHaveBeenCalledOnce();
     // The database stays closed until the app starts again
     expect(onComplete).not.toHaveBeenCalled();
