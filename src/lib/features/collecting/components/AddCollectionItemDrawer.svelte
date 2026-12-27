@@ -7,7 +7,7 @@
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { addCollectionSchema } from '#lib/schemas/collection-form.ts';
+  import { addCollectionSchema } from '../schemas/collection-form';
   import {
     DrawerShell,
     DrawerHeader,

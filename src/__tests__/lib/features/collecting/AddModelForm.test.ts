@@ -9,7 +9,7 @@ import {
   emptyRollingStock,
   toRollingStockInput
 } from '#lib/features/collecting/utils/catalogueMapper.ts';
-import { rollingStockEntrySchema } from '#lib/schemas/collection-form.ts';
+import { rollingStockEntrySchema } from '#lib/features/collecting/schemas/collection-form.ts';
 
 // Helper Functions for Form Logic (these will be implemented in the component)
 

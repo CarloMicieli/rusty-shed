@@ -8,7 +8,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import { maintenanceSchema } from '#lib/schemas/maintenance-form.ts';
+  import { maintenanceSchema } from '../schemas/maintenance-form';
   import {
     DrawerShell,
     DrawerHeader,
@@ -23,7 +23,7 @@
     acceptedSparePart,
     spareProductTitle,
     sparePartsErrorMessage
-  } from '#lib/features/spare-parts/utils/spare-parts.ts';
+  } from '#lib/features/spare-parts/index.ts';
   import { LogMaintenanceForm } from './MaintenanceFormStates.svelte';
   import { getMaintenanceTypes } from '#lib/utils/maintenance-types.ts';
 

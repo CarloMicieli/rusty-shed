@@ -4,7 +4,7 @@ import {
   filterSpareProducts,
   sparePartsErrorMessage
 } from '#lib/features/spare-parts/utils/spare-parts.ts';
-import { maintenanceSchema } from '#lib/schemas/maintenance-form.ts';
+import { maintenanceSchema } from '#lib/features/maintenance/schemas/maintenance-form.ts';
 import {
   sparePurchaseSchema,
   spareProductSchema,

@@ -11,8 +11,7 @@
     DrawerLoadError,
     QuickAddShell,
     ModelInfoSection,
-    WishlistPickerSection,
-    WishlistPreferencesSection
+    WishlistPickerSection
   } from '#lib/components/drawer/index.ts';
   import { onMount, untrack } from 'svelte';
   import { toaster } from '#lib/toaster.ts';
@@ -24,6 +23,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
 
+  import WishlistPreferencesSection from './components/WishlistPreferencesSection.svelte';
   import { POWER_METHODS, SCALES } from './constants';
   import { createManufacturerOptions } from './FormOptions.svelte';
   import { getWishlistContext } from './WishlistState.svelte';

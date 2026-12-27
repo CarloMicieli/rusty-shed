@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { MaintenanceType } from '#lib/bindings.ts';
-import { acceptedSparePart } from '#lib/features/spare-parts/utils/spare-parts.ts';
+import { acceptedSparePart } from '#lib/features/spare-parts/index.ts';
 import * as m from '#lib/paraglide/messages.js';
-import { isSparePartCount } from './spare-parts-forms';
+import { isSparePartCount } from '#lib/schemas/spare-parts-forms.ts';
 
 // ---------------------------------------------------------------------------
 // Schema for the Log Maintenance drawer.

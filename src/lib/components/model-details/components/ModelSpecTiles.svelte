@@ -28,15 +28,18 @@
   } from '#lib/utils/enum-options.ts';
   import { formatDeliveryDate, parseDeliveryDate } from '#lib/utils/user-input.ts';
   import type { RollingStockEditor, SpecField } from '../useRollingStockEditor.svelte';
-  import { getControlOptions, getDccInterfaceOptions } from './constants';
-  import type { LabelledOption } from '#lib/utils/vehicle-options.ts';
+  import {
+    getControlOptions,
+    getDccInterfaceOptions,
+    type LabelledOption
+  } from '#lib/utils/vehicle-options.ts';
   import type { Field, FieldEdit } from './fields';
   import {
     largestMinimumRadius,
     modelLength,
     poweredUnits,
     sharedFacts
-  } from './rolling-stock-summary';
+  } from '#lib/utils/rolling-stock-summary.ts';
   import SpecTile from './SpecTile.svelte';
   import { labelOf, lengthInputHint, withEmptyLabel } from './unit-fields';
 

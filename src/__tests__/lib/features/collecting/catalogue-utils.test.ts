@@ -9,7 +9,10 @@ import {
 } from '#lib/features/collecting/utils/catalogueMapper.ts';
 import { summarizeDetails } from '#lib/features/collecting/utils/rollingStockDetailsSummary.ts';
 import * as m from '#lib/paraglide/messages.js';
-import { addCollectionSchema, rollingStockEntrySchema } from '#lib/schemas/collection-form.ts';
+import {
+  addCollectionSchema,
+  rollingStockEntrySchema
+} from '#lib/features/collecting/schemas/collection-form.ts';
 
 const formOf = (overrides: Partial<AddModelFormState> = {}) =>
   ({ ...toFormFields(catalogueModel), ...overrides }) as AddModelFormState;

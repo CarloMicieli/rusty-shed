@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { isCarCategory } from '#lib/components/model-details/components/rolling-stock-summary.ts';
+  import { isCarCategory } from '#lib/utils/rolling-stock-summary.ts';
   import type { SpecsSection } from '../specs-sections';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { slide } from 'svelte/transition';

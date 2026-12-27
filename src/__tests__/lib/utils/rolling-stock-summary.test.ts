@@ -7,7 +7,7 @@ import {
   seriesLabel,
   sharedFacts,
   totalLengthMm
-} from '../components/rolling-stock-summary';
+} from '#lib/utils/rolling-stock-summary.ts';
 
 const unit = (overrides: Partial<RollingStock>) => overrides as RollingStock;
 

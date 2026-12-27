@@ -16,10 +16,7 @@
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
-  import {
-    getDccInterfaceOptions,
-    getControlOptions
-  } from '#lib/components/model-details/components/constants.ts';
+  import { getDccInterfaceOptions, getControlOptions } from '#lib/utils/vehicle-options.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import {
