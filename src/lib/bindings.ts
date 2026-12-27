@@ -69,8 +69,6 @@ export const commands = {
 	getRailwayModelTranslations: (railwayModelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelTranslations_Serialize | null>("get_railway_model_translations", { railwayModelId }, options),
 	/** Tauri command to replace the texts of a railway model in every language. */
 	updateRailwayModelTexts: (args: UpdateRailwayModelTextsArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_texts", { args }, options),
-	/** Tauri command to search railway models. */
-	searchRailwayModels: (args: SearchRailwayModelsArgs, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId[]>("search_railway_models", { args }, options),
 	/** Tauri command to add a rolling stock variant to a railway model. */
 	addRollingStockToModel: (args: AddRollingStockToModelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRollingStockResult_Serialize>("add_rolling_stock_to_model", { args }, options),
 	/** Tauri command to delete a rolling stock variant from a railway model. */
@@ -170,8 +168,6 @@ export const commands = {
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	getDepot: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DepotView_Serialize>("get_depot", { lang }, options),
-	/** Tauri command to retrieve the dashboard summary. */
-	getDashboardSummary: (criteria: QueryCriteria_Deserialize | null, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<DashboardSummary_Serialize>("get_dashboard_summary", { criteria, lang }, options),
 	/** Tauri command to retrieve all wishlists. */
 	getWishlists: (options?: InvokeOptions) => __TAURI_INVOKE<WishlistView_Serialize[]>("get_wishlists", undefined, options),
 	/**
@@ -1229,8 +1225,8 @@ export type AddTrackPurchaseArgs_Deserialize = {
 	trackId: TrackId,
 	/**  Quantity of tracks purchased */
 	quantity: number,
-	/**  Price paid for the purchase */
-	price: MonetaryAmount,
+	/**  Price of one piece; the total is computed from it */
+	unitPrice: MonetaryAmount,
 	/**  Optional seller ID from whom the track was purchased */
 	sellerId?: SellerId | null,
 	/**  Date of the purchase */
@@ -1245,8 +1241,8 @@ export type AddTrackPurchaseArgs_Serialize = {
 	trackId: TrackId,
 	/**  Quantity of tracks purchased */
 	quantity: number,
-	/**  Price paid for the purchase */
-	price: MonetaryAmount,
+	/**  Price of one piece; the total is computed from it */
+	unitPrice: MonetaryAmount,
 	/**  Optional seller ID from whom the track was purchased */
 	sellerId: SellerId | null,
 	/**  Date of the purchase */
@@ -2649,96 +2645,6 @@ export type Currency =
 /**  Swiss Franc */
 "CHF";
 
-export type DashboardRecentItem = DashboardRecentItem_Serialize | DashboardRecentItem_Deserialize;
-
-export type DashboardRecentItem_Deserialize = {
-	/**  Unique identifier for the recent item. */
-	id: RailwayModelId,
-	/**  Title of the recent item. */
-	title: string,
-	/**  Optional subtitle of the recent item. */
-	subtitle?: string | null,
-	/**  Source of the recent item (e.g., Collection or Wishlist). */
-	source: Source,
-	/**  Timestamp when the recent item was created. */
-	createdAt: string,
-};
-
-export type DashboardRecentItem_Serialize = {
-	/**  Unique identifier for the recent item. */
-	id: RailwayModelId,
-	/**  Title of the recent item. */
-	title: string,
-	/**  Optional subtitle of the recent item. */
-	subtitle: string | null,
-	/**  Source of the recent item (e.g., Collection or Wishlist). */
-	source: Source,
-	/**  Timestamp when the recent item was created. */
-	createdAt: string,
-};
-
-/**  Comprehensive summary data for the user's dashboard. */
-export type DashboardSummary = DashboardSummary_Serialize | DashboardSummary_Deserialize;
-
-/**  Comprehensive summary data for the user's dashboard. */
-export type DashboardSummary_Deserialize = {
-	/**  Aggregated totals for the dashboard. */
-	totals: DashboardTotals_Deserialize,
-	/**  List of recent items for quick access. */
-	recentItems: DashboardRecentItem_Deserialize[],
-	/**  Recent purchase groups (replaces or supplements recentItems) */
-	purchaseGroups: PurchaseGroup_Deserialize[],
-};
-
-/**  Comprehensive summary data for the user's dashboard. */
-export type DashboardSummary_Serialize = {
-	/**  Aggregated totals for the dashboard. */
-	totals: DashboardTotals_Serialize,
-	/**  List of recent items for quick access. */
-	recentItems: DashboardRecentItem_Serialize[],
-	/**  Recent purchase groups (replaces or supplements recentItems) */
-	purchaseGroups: PurchaseGroup_Serialize[],
-};
-
-/**
- *  Aggregated totals for the user's dashboard.
- *
- *  Fields represent various summary statistics about the user's collection.
- */
-export type DashboardTotals = DashboardTotals_Serialize | DashboardTotals_Deserialize;
-
-/**
- *  Aggregated totals for the user's dashboard.
- *
- *  Fields represent various summary statistics about the user's collection.
- */
-export type DashboardTotals_Deserialize = {
-	/**  Total number of unique items in the collection. */
-	collectionItems: number,
-	/**  Total number of unique items marked as wishlisted. */
-	wishlists: number,
-	/**  Total number of unique items that are due for maintenance. */
-	maintenanceDue: number,
-	/**  Total monetary value of the entire collection. */
-	totalValue?: MonetaryAmount | null,
-};
-
-/**
- *  Aggregated totals for the user's dashboard.
- *
- *  Fields represent various summary statistics about the user's collection.
- */
-export type DashboardTotals_Serialize = {
-	/**  Total number of unique items in the collection. */
-	collectionItems: number,
-	/**  Total number of unique items marked as wishlisted. */
-	wishlists: number,
-	/**  Total number of unique items that are due for maintenance. */
-	maintenanceDue: number,
-	/**  Total monetary value of the entire collection. */
-	totalValue: MonetaryAmount | null,
-};
-
 /**  Read model for a single SQLite table's high-level statistics. */
 export type DatabaseTableStat = DatabaseTableStat_Serialize | DatabaseTableStat_Deserialize;
 
@@ -3692,6 +3598,8 @@ export type GlobalSearchResultView_Deserialize = {
 	displayName: string,
 	/**  Manufacturer brand name (e.g. "A.C.M.E.", "Fleischmann"). */
 	manufacturerName: string,
+	/**  Product code given by the manufacturer (e.g. "60100"). */
+	productCode: string,
 };
 
 /**
@@ -3713,6 +3621,8 @@ export type GlobalSearchResultView_Serialize = {
 	displayName: string,
 	/**  Manufacturer brand name (e.g. "A.C.M.E.", "Fleischmann"). */
 	manufacturerName: string,
+	/**  Product code given by the manufacturer (e.g. "60100"). */
+	productCode: string,
 };
 
 /**  Details about a failed image import */
@@ -4432,67 +4342,6 @@ export type MissingIssues_Serialize = {
 	to: number,
 	/**  Only for magazines that number their issues from 1 again every year. */
 	year: number | null,
-};
-
-/**  Compact view of a railway model for dashboard card display */
-export type ModelCard = ModelCard_Serialize | ModelCard_Deserialize;
-
-/**  Compact view of a railway model for dashboard card display */
-export type ModelCard_Deserialize = {
-	/**  Unique collection item identifier (format: "trn:collection-item:{uuid}") */
-	id: CollectionItemId,
-	/**  Absolute path of the image of the model; the repository leaves it empty */
-	thumbnailPath?: string | null,
-	/**  Manufacturer name (e.g., "Roco", "Fleischmann") */
-	manufacturer: string,
-	/**  Product code from manufacturer */
-	productCode: string,
-	/**  Purchase condition status */
-	condition: PurchaseCondition,
-	/**  Catalog category of the railway model. */
-	category: Category,
-	/**  Primary power method of the railway model. */
-	powerMethod: PowerMethod,
-	/**
-	 *  Model description or auto-generated title
-	 *  Frontend will truncate to ~100 characters
-	 */
-	description: string,
-	/**  Scale (e.g., "H0", "N") — from railway_models.scale */
-	scale?: string | null,
-	/**  Era/epoch (e.g., "V", "IV") — from railway_models.epoch */
-	era?: string | null,
-	/**  Purchase price — from purchase_infos.purchased_price_amount/currency */
-	price?: MonetaryAmount | null,
-};
-
-/**  Compact view of a railway model for dashboard card display */
-export type ModelCard_Serialize = {
-	/**  Unique collection item identifier (format: "trn:collection-item:{uuid}") */
-	id: CollectionItemId,
-	/**  Absolute path of the image of the model; the repository leaves it empty */
-	thumbnailPath: string | null,
-	/**  Manufacturer name (e.g., "Roco", "Fleischmann") */
-	manufacturer: string,
-	/**  Product code from manufacturer */
-	productCode: string,
-	/**  Purchase condition status */
-	condition: PurchaseCondition,
-	/**  Catalog category of the railway model. */
-	category: Category,
-	/**  Primary power method of the railway model. */
-	powerMethod: PowerMethod,
-	/**
-	 *  Model description or auto-generated title
-	 *  Frontend will truncate to ~100 characters
-	 */
-	description: string,
-	/**  Scale (e.g., "H0", "N") — from railway_models.scale */
-	scale: string | null,
-	/**  Era/epoch (e.g., "V", "IV") — from railway_models.epoch */
-	era: string | null,
-	/**  Purchase price — from purchase_infos.purchased_price_amount/currency */
-	price: MonetaryAmount | null,
 };
 
 /**  This represents the physical and mechanical state of the locomotive or rolling stock. */
@@ -5345,41 +5194,6 @@ export type PurchaseCurrencyStatus = {
 	unconvertedCount: number,
 };
 
-/**  A group of models acquired together (same purchase date + seller) */
-export type PurchaseGroup = PurchaseGroup_Serialize | PurchaseGroup_Deserialize;
-
-/**  A group of models acquired together (same purchase date + seller) */
-export type PurchaseGroup_Deserialize = {
-	/**  Unique identifier for display purposes (format: "purchase-YYYY-MM-DD-{seller_id}") */
-	id: string,
-	/**  Date when the models were purchased (ISO 8601 date string) */
-	purchaseDate: string,
-	/**  Name of the seller/shop (optional) */
-	sellerName?: string | null,
-	/**  User notes about this purchase transaction */
-	notes?: string | null,
-	/**  List of model cards in this purchase (max 3 for display) */
-	modelCards: ModelCard_Deserialize[],
-	/**  Total number of models in this purchase (for "+N more" indicator) */
-	totalCount: number,
-};
-
-/**  A group of models acquired together (same purchase date + seller) */
-export type PurchaseGroup_Serialize = {
-	/**  Unique identifier for display purposes (format: "purchase-YYYY-MM-DD-{seller_id}") */
-	id: string,
-	/**  Date when the models were purchased (ISO 8601 date string) */
-	purchaseDate: string,
-	/**  Name of the seller/shop (optional) */
-	sellerName: string | null,
-	/**  User notes about this purchase transaction */
-	notes: string | null,
-	/**  List of model cards in this purchase (max 3 for display) */
-	modelCards: ModelCard_Serialize[],
-	/**  Total number of models in this purchase (for "+N more" indicator) */
-	totalCount: number,
-};
-
 /**
  *  Purchase information associated with a `CollectionItem`.
  *
@@ -5596,21 +5410,6 @@ export type QuarterlySummary = {
 	quarter: BudgetQuarter,
 	totalSpending: MonetaryAmountDto,
 	categoryBreakdown: CategorySpending[],
-};
-
-/**  Query criteria for retrieving the dashboard summary. */
-export type QueryCriteria = QueryCriteria_Serialize | QueryCriteria_Deserialize;
-
-/**  Query criteria for retrieving the dashboard summary. */
-export type QueryCriteria_Deserialize = {
-	/**  Number of recent items to retrieve for the dashboard. */
-	numberOfRecentItems?: number | null,
-};
-
-/**  Query criteria for retrieving the dashboard summary. */
-export type QueryCriteria_Serialize = {
-	/**  Number of recent items to retrieve for the dashboard. */
-	numberOfRecentItems: number | null,
 };
 
 /**
@@ -5987,8 +5786,6 @@ export type RefusalReason =
 export type RemoveCollectionItemArgs = {
 	/**  The ID of the collection item to remove. */
 	collectionItemId: string,
-	/**  The category of the item. */
-	category: string,
 	/**  The date the item was removed from the collection (YYYY-MM-DD). */
 	removedDate: string,
 };
@@ -6710,12 +6507,6 @@ export type SceneryTranslation_Serialize = {
 	details: string | null,
 };
 
-/**  Arguments for full-text search across railway model translations. */
-export type SearchRailwayModelsArgs = {
-	/**  Search query. Minimum 2 characters. */
-	query: string,
-};
-
 /**  Arguments structure for selling an owned item from the collection. */
 export type SellCollectionItemArgs = SellCollectionItemArgs_Serialize | SellCollectionItemArgs_Deserialize;
 
@@ -7138,8 +6929,6 @@ export type SoldInfo_Serialize = {
 	 */
 	seller: SellerId | null,
 };
-
-export type Source = "Collection" | "Wishlist";
 
 /**  Strongly-typed identifier for a stock movement of a spare product: `trn:spare-movement:{uuid}`. */
 export type SpareMovementId = string;

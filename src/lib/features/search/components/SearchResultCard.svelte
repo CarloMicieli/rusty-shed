@@ -40,6 +40,7 @@
     </p>
     <p class="truncate text-xs text-zinc-500">
       {result.manufacturerName}
+      <span class="font-mono">{result.productCode}</span>
     </p>
   </div>
 

@@ -40,8 +40,8 @@ pub struct AddTrackPurchaseArgs {
     pub track_id: TrackId,
     /// Quantity of tracks purchased
     pub quantity: i64,
-    /// Price paid for the purchase
-    pub price: MonetaryAmount,
+    /// Price of one piece; the total is computed from it
+    pub unit_price: MonetaryAmount,
     /// Optional seller ID from whom the track was purchased
     pub seller_id: Option<SellerId>,
     /// Date of the purchase
@@ -213,7 +213,10 @@ impl TryFrom<AddTrackPurchaseArgs> for AddTrackPurchaseInput {
             id: value.id,
             track_id: value.track_id,
             quantity: value.quantity,
-            price: value.price,
+            price: value
+                .unit_price
+                .times(value.quantity)
+                .map_err(|e| CommandError::validation_field("unit_price", e.to_string()))?,
             seller_id: value.seller_id,
             purchase_date: value.purchase_date,
         })
@@ -353,7 +356,7 @@ mod tests {
             id: TrackInventoryId::default(),
             track_id: TrackId::try_from("trn:track:acme:p-100").unwrap(),
             quantity: 3,
-            price: MonetaryAmount::new(100, Currency::EUR),
+            unit_price: MonetaryAmount::new(100, Currency::EUR),
             seller_id: Some(SellerId::try_from("trn:seller:seller-1").unwrap()),
             purchase_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         };
@@ -361,6 +364,7 @@ mod tests {
         let input: AddTrackPurchaseInput = args.try_into().expect("conversion");
 
         assert_eq!(input.quantity, 3);
+        assert_eq!(input.price, MonetaryAmount::new(300, Currency::EUR));
     }
 
     #[test]

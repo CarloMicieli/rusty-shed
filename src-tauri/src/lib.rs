@@ -6,7 +6,6 @@ pub mod catalog;
 pub mod cloud_backup;
 pub mod collecting;
 pub mod core;
-pub mod dashboard;
 
 pub mod dcc_management;
 pub mod depot;
@@ -49,7 +48,6 @@ use crate::core::infrastructure::logging::init_tracing;
 use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use crate::core::interface::command_handlers as core_command_handlers;
 use crate::core::interface::debug_command_handlers;
-use crate::dashboard::interface::command_handlers as dashboard_command_handlers;
 use crate::dcc_management::interface::command_handlers as dcc_management_command_handlers;
 use crate::depot::interface::command_handlers as depot_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
@@ -207,7 +205,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::update_rolling_stock_specifications,
             catalog_command_handlers::get_railway_model_translations,
             catalog_command_handlers::update_railway_model_texts,
-            catalog_command_handlers::search_railway_models,
             catalog_command_handlers::add_rolling_stock_to_model,
             catalog_command_handlers::delete_rolling_stock,
             catalog_command_handlers::get_coupler_types,
@@ -223,7 +220,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::add_railway_model_to_wish_list,
             collecting_command_handlers::get_collection,
             depot_command_handlers::get_depot,
-            dashboard_command_handlers::get_dashboard_summary,
             wishlist_command_handlers::get_wishlists,
             wishlist_command_handlers::get_wishlist_by_id,
             wishlist_command_handlers::create_wishlist,

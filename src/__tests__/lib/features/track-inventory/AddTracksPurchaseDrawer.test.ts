@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 // The test setup stubs form submission, so the drawer's save handler is captured
 // and called with the form values instead
@@ -79,6 +79,26 @@ describe('AddTracksPurchaseDrawer', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('sends the price of one piece with the quantity of a new purchase', async () => {
+    render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+    const field = (id: string) =>
+      waitFor(() => {
+        const input = document.getElementById(id);
+        if (!input) throw new Error(`No field ${id}`);
+        return input;
+      });
+    await fireEvent.input(await field('purchase-quantity'), { target: { value: '3' } });
+    const price = await field('purchase-price');
+    await fireEvent.input(price, { target: { value: '12.50' } });
+    await fireEvent.blur(price);
+
+    await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
+
+    expect(service.addPurchase).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ quantity: 3, unitPrice: { amount: 1250, currency: 'EUR' } })
+    );
+  });
+
   it('closes once the purchase is saved', async () => {
     const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
@@ -101,7 +121,7 @@ describe('AddTracksPurchaseDrawer', () => {
     await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
     expect(service.addPurchase).toHaveBeenCalledWith(
-      expect.objectContaining({ price: expect.objectContaining({ currency: 'CHF' }) })
+      expect.objectContaining({ unitPrice: expect.objectContaining({ currency: 'CHF' }) })
     );
     expect(await screen.findByText(/There is no exchange rate/)).toBeInTheDocument();
     settingsState.settings.currency = 'EUR';

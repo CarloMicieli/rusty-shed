@@ -75,6 +75,7 @@ mod tests {
             parent_id: None,
             display_name: "E.656".into(),
             manufacturer_name: "ACME".into(),
+            product_code: "60100".into(),
         }
     }
 

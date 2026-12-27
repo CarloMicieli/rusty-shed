@@ -117,7 +117,7 @@ describe('TrackInventoryState', () => {
     ['renameTrackInventory', () => state.rename('main', 'A')],
     ['deleteTrackInventory', () => state.delete('main')],
     ['removeTrack', () => state.removeTrack('main', 't')],
-    ['addTrackPurchase', () => state.addPurchase({ id: 'main', price, ...purchase })],
+    ['addTrackPurchase', () => state.addPurchase({ id: 'main', unitPrice: price, ...purchase })],
     [
       'updateTrackPurchase',
       () => state.updatePurchase({ inventoryId: 'main', purchaseId: 'p', price, ...purchase })

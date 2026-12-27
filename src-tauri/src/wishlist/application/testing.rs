@@ -271,10 +271,6 @@ impl<'a> RailwayModelRepository for RailwayRepoRef<'a> {
     async fn exists_by_id(&mut self, id: &RailwayModelId) -> Result<bool, DomainError> {
         self.inner.exists_by_id(id).await
     }
-
-    async fn search(&mut self, query: &str) -> Result<Vec<RailwayModelId>, DomainError> {
-        self.inner.search(query).await
-    }
 }
 
 /// Combined fake unit of work that exposes wishlist, collection and railway model repositories.

@@ -17,6 +17,7 @@ const makeResult = (overrides: Partial<GlobalSearchResultView> = {}): GlobalSear
   parentId: null,
   displayName: 'BR 88',
   manufacturerName: 'Roco',
+  productCode: '60100',
   ...overrides
 });
 
@@ -58,6 +59,21 @@ describe('SearchBar', () => {
     expect(globalSearch).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(globalSearch).toHaveBeenCalledExactlyOnceWith({ query: 'E.444', lang: 'en' });
+  });
+
+  it('tells models with the same name apart by their product code', async () => {
+    globalSearch.mockResolvedValue([
+      makeResult({ itemId: 'a', productCode: '73042' }),
+      makeResult({ itemId: 'b', productCode: '73043' })
+    ]);
+    render(SearchBar);
+    await searchFor('br 88');
+
+    const results = await screen.findAllByRole('button', { name: /^BR 88/ });
+    expect(results.map((result) => result.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+      `BR 88 Roco 73042 · ${m.search_source_collection()}`,
+      `BR 88 Roco 73043 · ${m.search_source_collection()}`
+    ]);
   });
 
   it('ignores the answer to an older search', async () => {

@@ -38,6 +38,7 @@ pub async fn global_search_inner(
             parent_id: r.parent_id,
             display_name: r.display_name,
             manufacturer_name: r.manufacturer_name,
+            product_code: r.product_code,
         })
         .collect();
 
@@ -116,6 +117,7 @@ mod tests {
                 parent_id: Some("wishlist-1".to_string()),
                 display_name: "E.656".to_string(),
                 manufacturer_name: "ACME".to_string(),
+                product_code: "60100".to_string(),
             }])
         });
 
@@ -134,5 +136,6 @@ mod tests {
         assert_eq!(results[0].source, "wishlist");
         assert_eq!(results[0].item_id, "wishlist-item-1");
         assert_eq!(results[0].parent_id.as_deref(), Some("wishlist-1"));
+        assert_eq!(results[0].product_code, "60100");
     }
 }

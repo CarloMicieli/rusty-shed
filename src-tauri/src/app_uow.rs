@@ -25,7 +25,6 @@ use crate::catalog::domain::railway_model::coupler_repository::{CouplerRepositor
 use crate::catalog::domain::railway_model::{RailwayModelRepository, RailwayModelUowExt};
 use crate::collecting::domain::{CollectionRepository, CollectionUowExt};
 use crate::core::infrastructure::error::CommandError;
-use crate::dashboard::domain::{DashboardRepository, DashboardUowExt};
 use crate::dcc_management::domain::{
     DccManagementUowExt, DecoderStockRepository, DigitalRollingStockRepository,
 };
@@ -53,7 +52,6 @@ pub trait AppUnitOfWork:
     BudgetUowExt
     + CollectionUowExt
     + CouplerUowExt
-    + DashboardUowExt
     + ExportUowExt
     + DccManagementUowExt
     + DepotUowExt
@@ -128,7 +126,6 @@ macro_rules! forward_every_uow_ext {
             BudgetUowExt :: budget_repo -> BudgetRepository,
             CouplerUowExt :: coupler_repository -> CouplerRepository,
             CollectionUowExt :: collections_repository -> CollectionRepository,
-            DashboardUowExt :: dashboard_repository -> DashboardRepository,
             DepotUowExt :: depot_reader -> DepotReader,
             ExportUowExt :: export_repo -> ExportRepository,
             GlobalSearchUowExt :: global_search_repo -> GlobalSearchRepository,
@@ -228,7 +225,6 @@ pub mod testing {
         budget: Option<RepoFactory<dyn BudgetRepository>>,
         collection: Option<RepoFactory<dyn CollectionRepository>>,
         coupler: Option<RepoFactory<dyn CouplerRepository>>,
-        dashboard: Option<RepoFactory<dyn DashboardRepository>>,
         depot: Option<RepoFactory<dyn DepotReader>>,
         export: Option<RepoFactory<dyn ExportRepository>>,
         dcc_management: Option<RepoFactory<dyn DigitalRollingStockRepository>>,
@@ -255,15 +251,6 @@ pub mod testing {
     impl MockAppUow {
         pub fn new() -> Self {
             Self::default()
-        }
-
-        pub fn with_dashboard(mut self, r: impl DashboardRepository + 'static) -> Self {
-            let mut opt = Some(Box::new(r) as Box<dyn DashboardRepository>);
-            self.dashboard = Some(Box::new(move || {
-                opt.take()
-                    .unwrap_or_else(|| panic!("MockAppUow::dashboard_repository already accessed"))
-            }));
-            self
         }
 
         pub fn with_depot(mut self, r: impl DepotReader + 'static) -> Self {
@@ -397,11 +384,6 @@ pub mod testing {
     impl CouplerUowExt for MockAppUow {
         fn coupler_repository(&mut self) -> Box<dyn CouplerRepository + '_> {
             get_or_panic!(self.coupler, "MockAppUow::coupler_repository")
-        }
-    }
-    impl DashboardUowExt for MockAppUow {
-        fn dashboard_repository(&mut self) -> Box<dyn DashboardRepository + '_> {
-            get_or_panic!(self.dashboard, "MockAppUow::dashboard_repository")
         }
     }
     impl DepotUowExt for MockAppUow {

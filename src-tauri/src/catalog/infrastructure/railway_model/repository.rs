@@ -683,32 +683,6 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
             details: details.trimmed(),
         }))
     }
-
-    async fn search(&mut self, query: &str) -> Result<Vec<RailwayModelId>, DomainError> {
-        // Use runtime query (not query!) for FTS5 MATCH — see research R-001
-        let rows = sqlx::query(
-            r#"SELECT DISTINCT railway_model_id
-               FROM railway_model_search_idx
-               WHERE railway_model_search_idx MATCH ?1
-               ORDER BY rank
-               LIMIT 200"#,
-        )
-        .bind(query)
-        .fetch_all(&mut *self.executor)
-        .await
-        .map_err(DomainError::from)?;
-
-        let ids = rows
-            .into_iter()
-            .map(|row| {
-                let id_str: String = row.get("railway_model_id");
-                RailwayModelId::try_from(id_str.as_str())
-                    .map_err(|e| DomainError::validation(e.to_string()))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(ids)
-    }
 }
 
 impl RailwayModelUowExt for SqliteUnitOfWork {

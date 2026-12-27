@@ -114,7 +114,6 @@ pub async fn delete_livery(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::RailwayModelUowExt;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
@@ -122,13 +121,16 @@ mod tests {
         LiveryId::try_from(value).expect("valid id")
     }
 
-    async fn found(state: &AppState, query: &str) -> usize {
-        let mut uow = state.unit_of_work().await.expect("unit of work");
-        uow.railway_model_repository()
-            .search(query)
-            .await
-            .expect("should search")
-            .len()
+    /// How many models the text finds, in any language
+    async fn found(pool: &SqlitePool, query: &str) -> i64 {
+        sqlx::query_scalar(
+            "SELECT COUNT(DISTINCT railway_model_id) FROM railway_model_search_idx
+             WHERE railway_model_search_idx MATCH ?1",
+        )
+        .bind(query)
+        .fetch_one(pool)
+        .await
+        .expect("should search")
     }
 
     #[sqlx::test(
@@ -136,7 +138,7 @@ mod tests {
         fixtures("../../../fixtures/test_railway_model.sql")
     )]
     async fn it_should_reach_the_models_in_every_language_on_livery_rename(pool: SqlitePool) {
-        let state = AppState::for_test(pool);
+        let state = AppState::for_test(pool.clone());
         let names = LocalizedText {
             it: Some("Verde vagone".to_string()),
             en: Some("Carriage green".to_string()),
@@ -155,9 +157,9 @@ mod tests {
         assert_eq!(livery.name, "Carriage green", "falls back to English");
         assert_eq!(livery.usage_count, 1);
         for query in ["vagone", "carriage", "wagengrün", "tartaruga"] {
-            assert_eq!(found(&state, query).await, 1, "{query}");
+            assert_eq!(found(&pool, query).await, 1, "{query}");
         }
-        assert_eq!(found(&state, "nebbia").await, 0);
+        assert_eq!(found(&pool, "nebbia").await, 0);
     }
 
     #[sqlx::test(

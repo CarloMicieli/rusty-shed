@@ -20,7 +20,8 @@ const result: GlobalSearchResultView = {
   itemId: 'trn:collection-item:1',
   parentId: null,
   displayName: 'Test locomotive',
-  manufacturerName: 'ACME'
+  manufacturerName: 'ACME',
+  productCode: '60100'
 };
 
 describe('routes/search/+page.svelte', () => {

@@ -12,7 +12,8 @@ const makeResult = (itemId: string): GlobalSearchResultView => ({
   itemId,
   parentId: null,
   displayName: 'Steam locomotive',
-  manufacturerName: 'ACME'
+  manufacturerName: 'ACME',
+  productCode: '60100'
 });
 
 /** A command that answers when the test says so */

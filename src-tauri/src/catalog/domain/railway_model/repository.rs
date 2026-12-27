@@ -81,15 +81,6 @@ pub trait RailwayModelRepository: Send + Sync {
     ///
     /// Cheaper than `find_by_id` — uses a single-table query with no JOINs.
     async fn exists_by_id(&mut self, id: &RailwayModelId) -> Result<bool, DomainError>;
-
-    /// Search for railway models using FTS5 full-text search across all languages.
-    ///
-    /// # Arguments
-    /// * `query` - The search query (minimum 2 characters).
-    ///
-    /// # Returns
-    /// * Returns a list of matching `RailwayModelId`s ordered by relevance.
-    async fn search(&mut self, query: &str) -> Result<Vec<RailwayModelId>, DomainError>;
 }
 
 /// An extension trait that provides access to the `RailwayModelRepository`.

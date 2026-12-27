@@ -121,7 +121,8 @@
                 {result.displayName || result.railwayModelId}
               </p>
               <p class="truncate text-xs text-zinc-500">
-                {result.manufacturerName} · {sourceLabel(result)}
+                {result.manufacturerName}
+                <span class="font-mono">{result.productCode}</span> · {sourceLabel(result)}
               </p>
             </div>
           </button>
@@ -178,7 +179,8 @@
                   {result.displayName || result.railwayModelId}
                 </p>
                 <p class="truncate text-xs text-zinc-500">
-                  {result.manufacturerName} · {sourceLabel(result)}
+                  {result.manufacturerName}
+                  <span class="font-mono">{result.productCode}</span> · {sourceLabel(result)}
                 </p>
               </div>
             </button>

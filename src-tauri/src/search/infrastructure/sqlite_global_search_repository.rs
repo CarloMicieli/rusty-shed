@@ -128,6 +128,7 @@ struct SearchResultRow {
     wishlist_id: Option<String>,
     display_name: String,
     manufacturer_name: String,
+    product_code: String,
 }
 
 impl TryFrom<SearchResultRow> for GlobalSearchResult {
@@ -154,6 +155,7 @@ impl TryFrom<SearchResultRow> for GlobalSearchResult {
             parent_id: row.wishlist_id,
             display_name: row.display_name,
             manufacturer_name: row.manufacturer_name,
+            product_code: row.product_code,
         })
     }
 }
@@ -195,7 +197,8 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
                      LIMIT 1),
                     ''
                 ) AS display_name,
-                m.name AS manufacturer_name
+                m.name AS manufacturer_name,
+                rm.product_code
             FROM matches
             JOIN items ON items.railway_model_id = matches.railway_model_id
             JOIN railway_models rm ON rm.id = matches.railway_model_id
@@ -383,6 +386,8 @@ mod tests {
             for language in [Language::English, Language::Italian] {
                 let results = db.search(text, language).await;
                 assert_eq!(item_ids(&results), [item_id], "{text} in {language}");
+                // Every item is named after the code of its model
+                assert_eq!(results[0].product_code, item_id);
             }
         }
     }

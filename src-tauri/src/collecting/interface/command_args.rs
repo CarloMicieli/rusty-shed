@@ -25,12 +25,6 @@ pub struct RemoveCollectionItemArgs {
     /// The ID of the collection item to remove.
     #[garde(length(min = 1), custom(validate_collection_item_id))]
     pub collection_item_id: String,
-    /// The category of the item.
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::railway_model::category::validate_category)
-    )]
-    pub category: String,
     /// The date the item was removed from the collection (YYYY-MM-DD).
     #[garde(custom(validate_iso_date), custom(validate_not_future_iso_date))]
     pub removed_date: String,
