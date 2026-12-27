@@ -752,12 +752,15 @@ describe('CollectionState', () => {
 
   describe('deleteItem', () => {
     it('refuses an item that does not exist', async () => {
+      mockInvoke.mockRejectedValueOnce({
+        NotFound: { message: 'CollectionItem not found', error_id: 'e-1' }
+      });
       const state = createCollectionState();
 
       const result = await state.deleteItem('missing-id');
 
       expect(result).toMatchObject({ ok: false, error: { kind: 'not_found' } });
-      expect(mockInvoke).not.toHaveBeenCalled();
+      expect(commandNames()).toEqual(['remove_collection_item']);
     });
 
     it('returns the backend error when the remove command fails', async () => {
@@ -793,7 +796,6 @@ describe('CollectionState', () => {
         {
           args: {
             collectionItemId: '1',
-            category: 'LOCOMOTIVES',
             removedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
           }
         }

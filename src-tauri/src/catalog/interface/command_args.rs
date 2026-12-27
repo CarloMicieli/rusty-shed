@@ -10,11 +10,10 @@ use crate::{
     catalog::application::{
         AddRollingStockToModelInput, CreateRailwayModelInput, DeleteRollingStockInput,
         PrototypeChange, RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel,
-        SearchRailwayModelsInput, SetRollingStockCouplerInput,
-        UpdateRailwayModelClassificationInput, UpdateRailwayModelDeliveryDateInput,
-        UpdateRailwayModelTextInput, UpdateRailwayModelTextsInput,
-        UpdateRailwayModelTotalLengthInput, UpdateRollingStockDccInput,
-        UpdateRollingStockIdentificationInput, UpdateRollingStockInput,
+        SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
+        UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
+        UpdateRailwayModelTextsInput, UpdateRailwayModelTotalLengthInput,
+        UpdateRollingStockDccInput, UpdateRollingStockIdentificationInput, UpdateRollingStockInput,
         UpdateRollingStockPrototypeInput, UpdateRollingStockSpecificationsInput,
     },
     catalog::domain::railway_model::{
@@ -624,25 +623,6 @@ impl From<UpdateRailwayModelTextsArgs> for UpdateRailwayModelTextsInput {
             description: args.description,
             details: args.details,
         }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// SearchRailwayModels args
-// ---------------------------------------------------------------------------
-
-/// Arguments for full-text search across railway model translations.
-#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
-#[serde(rename_all = "camelCase")]
-pub struct SearchRailwayModelsArgs {
-    /// Search query. Minimum 2 characters.
-    #[garde(length(min = 2, max = 500))]
-    pub query: String,
-}
-
-impl From<SearchRailwayModelsArgs> for SearchRailwayModelsInput {
-    fn from(args: SearchRailwayModelsArgs) -> Self {
-        Self { query: args.query }
     }
 }
 

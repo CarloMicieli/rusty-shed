@@ -8,10 +8,10 @@ import * as service from '#lib/features/track-inventory/services/TrackInventoryS
 
 const answer = { id: 'answer' };
 const refusal = { DatabaseError: { message: 'locked', error_id: 'e-1' } };
+const price = { amount: 500, currency: 'EUR' as const };
 const purchase = {
   trackId: 'track-1',
   quantity: 5,
-  price: { amount: 500, currency: 'EUR' as const },
   sellerId: null,
   purchaseDate: '2025-03-08'
 };
@@ -63,13 +63,19 @@ describe('TrackInventoryService', () => {
     ['create_railway_track_product', () => service.createTrackProduct(product), { input: product }],
     [
       'add_railway_track_purchase',
-      () => service.addTrackPurchase({ id: 'inv-1', ...purchase }),
-      { input: { id: 'inv-1', ...purchase } }
+      () => service.addTrackPurchase({ id: 'inv-1', unitPrice: price, ...purchase }),
+      { input: { id: 'inv-1', unitPrice: price, ...purchase } }
     ],
     [
       'update_railway_track_purchase',
-      () => service.updateTrackPurchase({ inventoryId: 'inv-1', purchaseId: 'p-1', ...purchase }),
-      { input: { inventoryId: 'inv-1', purchaseId: 'p-1', ...purchase } }
+      () =>
+        service.updateTrackPurchase({
+          inventoryId: 'inv-1',
+          purchaseId: 'p-1',
+          price,
+          ...purchase
+        }),
+      { input: { inventoryId: 'inv-1', purchaseId: 'p-1', price, ...purchase } }
     ],
     [
       'delete_railway_track_purchase',

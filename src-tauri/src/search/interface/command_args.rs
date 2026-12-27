@@ -36,4 +36,6 @@ pub struct GlobalSearchResultView {
     pub display_name: String,
     /// Manufacturer brand name (e.g. "A.C.M.E.", "Fleischmann").
     pub manufacturer_name: String,
+    /// Product code given by the manufacturer (e.g. "60100").
+    pub product_code: String,
 }

@@ -1,6 +1,9 @@
+use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::collecting::domain::{CollectionId, CollectionUowExt};
 use crate::collecting::domain::{CollectionItemId, RemoveCollectionItemInput};
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::{ErrorId, Language};
+use chrono::NaiveDate;
 
 /// Use case to remove an item from the collection.
 pub struct RemoveCollectionItem;
@@ -10,93 +13,183 @@ impl RemoveCollectionItem {
     ///
     /// # Arguments
     /// - `unit_of_work`: transactional unit providing repository access.
-    /// - `remove_cmd`: command carrying the details of the item to remove.
+    /// - `collection_item_id`: the item to remove.
+    /// - `removed_date`: the date the item was removed.
     ///
     /// # Returns
     /// * the `CollectionItemId` of the removed item on success
     ///
+    /// # Errors
+    /// Returns `DomainError::NotFound` when the collection, the item or its model is missing.
     ///
     /// # Type Parameters
-    /// - `U`: Unit of work type implementing `CollectionUowExt` and `Send`.
+    /// - `U`: Unit of work type implementing `CollectionUowExt`, `RailwayModelUowExt` and `Send`.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
-        remove_cmd: RemoveCollectionItemInput,
+        collection_item_id: CollectionItemId,
+        removed_date: NaiveDate,
     ) -> Result<CollectionItemId, DomainError>
     where
-        U: CollectionUowExt + Send,
+        U: CollectionUowExt + RailwayModelUowExt + Send,
     {
-        let mut repo = unit_of_work.collections_repository();
-
         let collection_id = CollectionId::default();
-        let collection_opt = repo.find_by_id(&collection_id).await?;
+        let mut collection = unit_of_work
+            .collections_repository()
+            .find_by_id(&collection_id)
+            .await?
+            .ok_or_else(|| not_found("Collection", &collection_id))?;
 
-        let mut collection = collection_opt.ok_or(DomainError::NotFound {
-            id: crate::core::domain::ErrorId::generate(),
-            resource: "Collection".to_string(),
-            identifier: collection_id.to_string(),
-        })?;
+        let railway_model_id = collection
+            .items
+            .iter()
+            .find(|item| item.id == collection_item_id)
+            .map(|item| item.railway_model_id.clone())
+            .ok_or_else(|| not_found("CollectionItem", &collection_item_id))?;
 
-        // capture id before passing command (remove_cmd is consumed)
-        let removed_id = remove_cmd.collection_item_id.clone();
+        // The collection counts its items by category, which only the catalogue knows
+        let railway_model = unit_of_work
+            .railway_model_repository()
+            .find_by_id(&railway_model_id, Language::English)
+            .await?
+            .ok_or_else(|| not_found("RailwayModel", &railway_model_id))?;
 
-        collection.remove_item(remove_cmd);
+        collection.remove_item(RemoveCollectionItemInput {
+            collection_item_id: collection_item_id.clone(),
+            category: railway_model.category,
+            removed_date,
+        });
 
-        repo.save(&mut collection).await?;
+        unit_of_work
+            .collections_repository()
+            .save(&mut collection)
+            .await?;
 
-        // Return the id of the removed collection item
-        Ok(removed_id)
+        Ok(collection_item_id)
+    }
+}
+
+fn not_found(resource: &str, identifier: &impl ToString) -> DomainError {
+    DomainError::NotFound {
+        id: ErrorId::generate(),
+        resource: resource.to_string(),
+        identifier: identifier.to_string(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_model::{Category, MockRailwayModelRepository};
+    use crate::catalog::domain::manufacturer::ManufacturerId;
+    use crate::catalog::domain::railway_model::{
+        Category, LocalizedField, MockRailwayModelRepository, PowerMethod, ProductCode,
+        RailwayModel, RailwayModelId,
+    };
+    use crate::catalog::domain::scale::Scale;
     use crate::collecting::application::testing::FakeUow;
     use crate::collecting::domain::{
-        CollectionId, CollectionItemId, CollectionSummary, MockCollectionRepository,
+        Collection, CollectionItem, CollectionSummary, MockCollectionRepository,
     };
     use pretty_assertions::assert_eq;
 
-    #[tokio::test]
-    async fn it_should_return_collection_view() {
-        let mut mock = MockCollectionRepository::new();
-        mock.expect_find_by_id().times(1).returning(move |_| {
-            let collection = crate::collecting::domain::Collection {
-                id: CollectionId::default(),
-                name: "My Collection".to_string(),
-                summary: CollectionSummary::default(),
-                total_value: None,
-                items: vec![],
-                pending_events: Vec::new(),
-                metadata: Default::default(),
-            };
-            Ok(Some(collection.clone()))
-        });
-
-        mock.expect_save().times(1).returning(move |_| Ok(()));
-
-        let mut unit_of_work = FakeUow::new(mock, MockRailwayModelRepository::new());
-
-        let date = chrono::NaiveDate::from_ymd_opt(2024, 6, 1).unwrap();
-        let remove_cmd = RemoveCollectionItemInput {
-            collection_item_id: CollectionItemId::try_from(
-                "trn:collection-item:89df34a4-ffee-49a2-9406-955264dea4f8",
-            )
-            .unwrap(),
+    fn locomotive() -> RailwayModel {
+        RailwayModel {
+            id: RailwayModelId::try_from("trn:railway-model:acme:60100").expect("valid id"),
+            manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme").expect("valid id"),
+            product_code: ProductCode::try_from("60100").expect("valid code"),
+            description: LocalizedField {
+                lang: Language::English,
+                value: "Tartaruga".to_string(),
+            },
+            details: None,
+            power_method: PowerMethod::DC,
+            scale: Scale::H0,
+            epoch: "IV".into(),
             category: Category::Locomotives,
-            removed_date: date,
-        };
-        let result = RemoveCollectionItem::execute(&mut unit_of_work, remove_cmd)
-            .await
-            .expect("Failed to remove collection item");
+            delivery_date: None,
+            availability_status: None,
+            total_length: None,
+            rolling_stocks: vec![],
+            pending_events: Vec::new(),
+        }
+    }
 
-        // Expect the returned id to match the requested removed id
-        assert_eq!(
-            result,
-            CollectionItemId::try_from("trn:collection-item:89df34a4-ffee-49a2-9406-955264dea4f8")
-                .unwrap()
-        );
+    fn collection_with(item: Option<CollectionItem>) -> Collection {
+        Collection {
+            summary: CollectionSummary {
+                locomotives_count: 1,
+                ..CollectionSummary::default()
+            },
+            items: item.into_iter().collect(),
+            ..Collection::default()
+        }
+    }
+
+    fn item_of(railway_model_id: &RailwayModelId) -> CollectionItem {
+        CollectionItem {
+            id: CollectionItemId::default(),
+            railway_model_id: railway_model_id.clone(),
+            added_date: date(),
+            removed_date: None,
+            purchase_condition: None,
+            model_condition: None,
+            box_condition: None,
+            notes: None,
+            rolling_stocks: vec![],
+            purchase_info: None,
+        }
+    }
+
+    fn date() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2024, 6, 1).expect("valid date")
+    }
+
+    #[tokio::test]
+    async fn it_should_remove_the_item_in_the_category_of_its_model() {
+        let model = locomotive();
+        let item = item_of(&model.id);
+        let item_id = item.id.clone();
+
+        let mut reader = MockCollectionRepository::new();
+        reader
+            .expect_find_by_id()
+            .once()
+            .returning(move |_| Ok(Some(collection_with(Some(item.clone())))));
+        let mut writer = MockCollectionRepository::new();
+        writer
+            .expect_save()
+            .withf(|collection| {
+                collection.summary.locomotives_count == 0
+                    && collection.items[0].removed_date == Some(date())
+            })
+            .once()
+            .returning(|_| Ok(()));
+        let mut models = MockRailwayModelRepository::new();
+        models
+            .expect_find_by_id()
+            .once()
+            .returning(move |_, _| Ok(Some(model.clone())));
+        let mut unit_of_work = FakeUow::new(reader, models).with_collection_repo(writer);
+
+        let result =
+            RemoveCollectionItem::execute(&mut unit_of_work, item_id.clone(), date()).await;
+
+        assert_eq!(result.expect("the item should be removed"), item_id);
+    }
+
+    #[tokio::test]
+    async fn it_should_save_nothing_when_the_item_is_missing() {
+        let mut reader = MockCollectionRepository::new();
+        reader
+            .expect_find_by_id()
+            .once()
+            .returning(|_| Ok(Some(collection_with(None))));
+        let mut unit_of_work = FakeUow::new(reader, MockRailwayModelRepository::new());
+
+        let result =
+            RemoveCollectionItem::execute(&mut unit_of_work, CollectionItemId::default(), date())
+                .await;
+
+        assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 }

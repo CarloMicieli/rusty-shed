@@ -15,6 +15,7 @@ const makeResult = (overrides: Partial<GlobalSearchResultView> = {}): GlobalSear
   parentId: null,
   displayName: 'Locomotiva E.444 Tartaruga',
   manufacturerName: 'ACME',
+  productCode: '60100',
   ...overrides
 });
 
@@ -29,9 +30,10 @@ describe('SearchResultCard', () => {
     expect(screen.getByText('Locomotiva E.444 Tartaruga')).toBeInTheDocument();
   });
 
-  it('renders the manufacturer name', () => {
+  it('renders the manufacturer name and the product code', () => {
     render(SearchResultCard, { props: { result: makeResult() } });
     expect(screen.getByText('ACME')).toBeInTheDocument();
+    expect(screen.getByText('60100')).toBeInTheDocument();
   });
 
   it('shows "Collection" badge for collection results', () => {

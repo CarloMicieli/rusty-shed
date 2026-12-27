@@ -80,19 +80,18 @@
         sellerId: $form.selectedSellerId || null,
         purchaseDate
       };
-      const amount = priceAmount ?? 0;
-      const currency = $form.priceCurrency;
+      const price = { amount: priceAmount ?? 0, currency: $form.priceCurrency };
       const result = purchase
         ? await tracks.updatePurchase({
             ...values,
             inventoryId,
             purchaseId: purchase.id,
-            price: { amount, currency }
+            price
           })
         : await tracks.addPurchase({
             ...values,
             id: inventoryId,
-            price: { amount: amount * quantity, currency }
+            unitPrice: price
           });
       isSubmitting = false;
 

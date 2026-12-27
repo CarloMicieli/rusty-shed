@@ -543,7 +543,6 @@ src-tauri/src/core/               // Shared domain types, errors and infrastruct
 src-tauri/src/catalog/            // Railway models, manufacturers, railway companies
 src-tauri/src/collecting/         // User collections
 src-tauri/src/tracks_inventory/   // Track inventory
-src-tauri/src/dashboard/          // Summary views
 ```
 
 ### Anti-Corruption Layer

@@ -12,7 +12,6 @@ pub use command_args::DeleteRollingStockArgs;
 pub use command_args::RollingStockLengthArgs;
 pub use command_args::RollingStockPrototypeArgs;
 pub use command_args::RollingStockSpecificationsArgs;
-pub use command_args::SearchRailwayModelsArgs;
 pub use command_args::SetRollingStockCouplerArgs;
 pub use command_args::SimplifiedRailwayModelArgs;
 pub use command_args::UpdateRailwayModelClassificationArgs;

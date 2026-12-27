@@ -1,11 +1,10 @@
 use crate::catalog::application::{
     AddRailwayModel, AddRollingStockToModel, AddRollingStockToModelInput, DeleteRollingStock,
     GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
-    SearchRailwayModels, SetRollingStockCoupler, UpdateRailwayModelClassification,
-    UpdateRailwayModelDeliveryDate, UpdateRailwayModelText, UpdateRailwayModelTexts,
-    UpdateRailwayModelTotalLength, UpdateRollingStock, UpdateRollingStockDcc,
-    UpdateRollingStockIdentification, UpdateRollingStockPrototype,
-    UpdateRollingStockSpecifications,
+    SetRollingStockCoupler, UpdateRailwayModelClassification, UpdateRailwayModelDeliveryDate,
+    UpdateRailwayModelText, UpdateRailwayModelTexts, UpdateRailwayModelTotalLength,
+    UpdateRollingStock, UpdateRollingStockDcc, UpdateRollingStockIdentification,
+    UpdateRollingStockPrototype, UpdateRollingStockSpecifications,
 };
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::domain::railway_model::RailwayModelView;
@@ -13,11 +12,11 @@ use crate::catalog::domain::railway_model::railway_model_translation::RailwayMod
 use crate::catalog::domain::railway_model::{CouplerType, CouplingSocket};
 use crate::catalog::interface::{
     AddRollingStockResult, AddRollingStockToModelArgs, CreateRailwayModelArgs,
-    DeleteRollingStockArgs, SearchRailwayModelsArgs, SetRollingStockCouplerArgs,
-    UpdateRailwayModelClassificationArgs, UpdateRailwayModelDeliveryDateArgs,
-    UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs, UpdateRailwayModelTotalLengthArgs,
-    UpdateRollingStockArgs, UpdateRollingStockDccArgs, UpdateRollingStockIdentificationArgs,
-    UpdateRollingStockPrototypeArgs, UpdateRollingStockSpecificationsArgs,
+    DeleteRollingStockArgs, SetRollingStockCouplerArgs, UpdateRailwayModelClassificationArgs,
+    UpdateRailwayModelDeliveryDateArgs, UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs,
+    UpdateRailwayModelTotalLengthArgs, UpdateRollingStockArgs, UpdateRollingStockDccArgs,
+    UpdateRollingStockIdentificationArgs, UpdateRollingStockPrototypeArgs,
+    UpdateRollingStockSpecificationsArgs,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::core::domain::Language;
@@ -363,28 +362,6 @@ pub async fn update_railway_model_texts(
     update_railway_model_texts_inner(&state, args).await
 }
 
-/// Search railway models using FTS5 full-text search across all language translations.
-pub async fn search_railway_models_inner(
-    state: &AppState,
-    args: SearchRailwayModelsArgs,
-) -> Result<Vec<RailwayModelId>, CommandError> {
-    info!("Searching railway models with query: {}", args.query);
-    args.validate().map_err(CommandError::from)?;
-    let mut session = state.read_session().await?;
-    let ids = SearchRailwayModels::execute(&mut session, args.into()).await?;
-    Ok(ids)
-}
-
-/// Tauri command to search railway models.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn search_railway_models(
-    state: tauri::State<'_, AppState>,
-    args: SearchRailwayModelsArgs,
-) -> Result<Vec<RailwayModelId>, CommandError> {
-    search_railway_models_inner(&state, args).await
-}
-
 /// Add a new rolling stock variant to an existing Railway Model.
 pub async fn add_rolling_stock_to_model_inner(
     state: &AppState,
@@ -681,17 +658,6 @@ mod tests {
 
         let result = update_railway_model_texts_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::NotFound { .. })));
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_a_validation_error_for_a_too_short_query(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = SearchRailwayModelsArgs {
-            query: "x".to_string(),
-        };
-
-        let result = search_railway_models_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
     }
 
     #[sqlx::test(migrations = "./migrations")]

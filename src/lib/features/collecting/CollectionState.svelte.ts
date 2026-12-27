@@ -388,22 +388,8 @@ export class CollectionState {
     this.#thenLoad(service.sellItem(args));
 
   /** Deletes a model, as of today */
-  deleteItem = async (id: string): Promise<SafeResult<CollectionItemId>> => {
-    const item = this.getItemById(id);
-    if (!item) {
-      return {
-        ok: false,
-        error: { kind: 'not_found', message: `No collection item ${id}`, retryable: false }
-      };
-    }
-    return this.#thenLoad(
-      service.removeItem({
-        collectionItemId: id,
-        category: item.railwayModel.category,
-        removedDate: todayIsoDate()
-      })
-    );
-  };
+  deleteItem = (id: string): Promise<SafeResult<CollectionItemId>> =>
+    this.#thenLoad(service.removeItem({ collectionItemId: id, removedDate: todayIsoDate() }));
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
     const result = await change;

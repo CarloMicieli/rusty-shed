@@ -1,12 +1,11 @@
 use crate::app_uow::AppUnitOfWork;
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
-use crate::catalog::domain::railway_model::Category;
 use crate::catalog::interface::AddRailwayModelResult;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
 use crate::collecting::application::{
     AddCollectionItem, GetCollection, ReceivePreorder, ReceivePreorderInput, RemoveCollectionItem,
-    RemoveCollectionItemInput as DomainRemoveCollectionItemInput, SellCollectionItem,
-    SellCollectionItemInput as DomainSellCollectionItemInput, UpdateCollectionItem,
+    SellCollectionItem, SellCollectionItemInput as DomainSellCollectionItemInput,
+    UpdateCollectionItem,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
@@ -133,25 +132,16 @@ pub async fn get_collection(
 
 fn parse_remove_collection_item_input(
     args: RemoveCollectionItemArgs,
-) -> Result<DomainRemoveCollectionItemInput, CommandError> {
+) -> Result<(CollectionItemId, NaiveDate), CommandError> {
     args.validate().map_err(CommandError::from)?;
 
     let collection_item_id = CollectionItemId::try_from(args.collection_item_id)
         .map_err(|_| CommandError::validation_field("collection_item_id", "invalid"))?;
 
-    let category = args
-        .category
-        .parse::<Category>()
-        .map_err(|_| CommandError::validation_field("category", "invalid"))?;
-
     let removed_date = NaiveDate::parse_from_str(&args.removed_date, "%Y-%m-%d")
         .map_err(|_| CommandError::validation_field("removed_date", "invalid"))?;
 
-    Ok(DomainRemoveCollectionItemInput {
-        collection_item_id,
-        category,
-        removed_date,
-    })
+    Ok((collection_item_id, removed_date))
 }
 
 pub async fn remove_collection_item_inner(
@@ -159,11 +149,12 @@ pub async fn remove_collection_item_inner(
     args: RemoveCollectionItemArgs,
 ) -> Result<CollectionItemId, CommandError> {
     info!("Removing collection item: {:?}", args);
-    let domain_cmd = parse_remove_collection_item_input(args)?;
+    let (item_id, removed_date) = parse_remove_collection_item_input(args)?;
 
     let mut unit_of_work = state.unit_of_work().await?;
 
-    let removed_id = RemoveCollectionItem::execute(&mut unit_of_work, domain_cmd).await?;
+    let removed_id =
+        RemoveCollectionItem::execute(&mut unit_of_work, item_id, removed_date).await?;
     unit_of_work.commit().await?;
 
     Ok(removed_id)
@@ -655,6 +646,7 @@ pub async fn receive_preorder(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::railway_model::Category;
     use crate::catalog::domain::railway_model::{RailwayModelDetail, RollingStockInput};
     use crate::catalog::interface::SimplifiedRailwayModelArgs;
     use crate::collecting::domain::PurchaseInfo;
@@ -675,7 +667,6 @@ mod tests {
         let state = app_state(pool);
         let args = RemoveCollectionItemArgs {
             collection_item_id: String::new(),
-            category: "LOCOMOTIVES".to_string(),
             removed_date: "2025-01-01".to_string(),
         };
         let result = remove_collection_item_inner(&state, args).await;
@@ -686,19 +677,55 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_a_validation_error_for_an_invalid_category(pool: SqlitePool) {
-        let state = app_state(pool);
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_remove_an_item_and_count_it_no_more(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let item_id = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
         let args = RemoveCollectionItemArgs {
-            collection_item_id: "trn:collection-item:some-id".to_string(),
-            category: "NOT_A_CATEGORY".to_string(),
+            collection_item_id: item_id.to_string(),
             removed_date: "2025-01-01".to_string(),
         };
-        let result = remove_collection_item_inner(&state, args).await;
+
+        let removed_id = remove_collection_item_inner(&state, args)
+            .await
+            .expect("the item should be removed");
+
+        assert_eq!(removed_id.to_string(), item_id);
+        let removed_date: Option<String> =
+            sqlx::query_scalar("SELECT removed_date FROM collection_items WHERE id = ?1")
+                .bind(item_id)
+                .fetch_one(&pool)
+                .await
+                .expect("the item is kept with its date");
+        assert_eq!(removed_date.as_deref(), Some("2025-01-01"));
+        let collection = get_collection_inner(&state, Language::English)
+            .await
+            .expect("the collection should load");
+        assert_eq!(
+            collection.items[0].railway_model.category,
+            Category::Locomotives
+        );
+        assert_eq!(collection.summary.locomotives_count, 0);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_return_not_found_when_removing_a_missing_item(pool: SqlitePool) {
+        let args = RemoveCollectionItemArgs {
+            collection_item_id: CollectionItemId::default().to_string(),
+            removed_date: "2025-01-01".to_string(),
+        };
+
+        let result = remove_collection_item_inner(&app_state(pool), args).await;
+
         assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
+            matches!(result, Err(CommandError::NotFound { .. })),
+            "{result:?}"
         );
     }
 

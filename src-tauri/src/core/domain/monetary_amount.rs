@@ -95,6 +95,17 @@ impl MonetaryAmount {
         Ok(MonetaryAmount::new(sum, self.currency))
     }
 
+    /// The price of `quantity` pieces that cost this amount each.
+    ///
+    /// Returns an error when the result would overflow.
+    pub fn times(&self, quantity: i64) -> Result<MonetaryAmount, MonetaryAmountError> {
+        let total = self
+            .amount
+            .checked_mul(quantity)
+            .ok_or(MonetaryAmountError::Overflow)?;
+        Ok(MonetaryAmount::new(total, self.currency))
+    }
+
     /// Convenience helper to combine two optional monetary amounts.
     ///
     /// - If both are `None` -> `Ok(None)`
@@ -167,6 +178,20 @@ mod tests {
     use crate::core::domain::currency::Currency;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
+
+    #[test]
+    fn it_should_multiply_by_a_quantity_unless_it_overflows() {
+        let price = MonetaryAmount::new(1234, Currency::CHF);
+
+        assert_eq!(
+            price.times(3).expect("no overflow"),
+            MonetaryAmount::new(3702, Currency::CHF)
+        );
+        assert!(matches!(
+            price.times(i64::MAX),
+            Err(MonetaryAmountError::Overflow)
+        ));
+    }
 
     #[rstest]
     #[case(1050, Currency::EUR, "10.50 €")]
