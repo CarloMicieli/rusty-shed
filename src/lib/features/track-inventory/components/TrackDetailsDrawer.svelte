@@ -2,8 +2,11 @@
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import type { TrackInventoryItemView, TrackProductView } from '#lib/bindings.ts';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
-  import { ProductImage, PurchaseHistory } from '#lib/features/accessories/index.ts';
-  import type { PurchaseRow } from '#lib/features/accessories/utils/purchases.ts';
+  import {
+    ProductImage,
+    PurchaseHistory,
+    type PurchaseRow
+  } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { trackCodeLabel, trackLength, trackTitle, trackTypeLabel } from '../utils/track-items';
 

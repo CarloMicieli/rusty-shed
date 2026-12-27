@@ -14,7 +14,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export const rollingStockCreateSchema = z.object({
-  prototypeId: z.string().min(1, m.prototypes_validation_required()),
+  prototypeId: z.string().min(1, { error: () => m.prototypes_validation_required() }),
   liveryId: z.string().nullable().default(null),
   type: z.string().default(''),
   serviceLevel: z.union([serviceLevelSchema, z.literal('')]).default(''),

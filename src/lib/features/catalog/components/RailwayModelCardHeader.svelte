@@ -17,6 +17,7 @@
     /** Shown while editing */
     reference?: ReferenceText | null;
     onEditStart?: () => void;
+    /** Rejects when nothing was saved, after telling the user */
     onDescriptionSave?: (value: string) => Promise<void>;
   }
 
@@ -66,18 +67,24 @@
   }
 
   async function saveDescription() {
+    // Leaving the field while it is saved would save it twice
+    if (isSavingDescription) return;
     const value = descriptionDraft.trim();
     if (!onDescriptionSave || value === '' || value === ownDescription.trim()) {
       isEditingDescription = false;
       return;
     }
 
+    const hadFocus = document.activeElement === descriptionInput;
+    isSavingDescription = true;
     try {
-      isSavingDescription = true;
       await onDescriptionSave(value);
+      isEditingDescription = false;
+    } catch {
+      // Whoever saves it says why; what was written stays, to save it again
+      if (hadFocus) void tick().then(() => descriptionInput?.focus());
     } finally {
       isSavingDescription = false;
-      isEditingDescription = false;
     }
   }
 </script>

@@ -19,7 +19,8 @@ vi.mock('$app/paths', () => ({
 }));
 
 // Mock paraglide messages with new navigation keys
-vi.mock('#lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   app_name: () => 'Rusty Shed',
   app_nav_main: () => 'Main navigation',
   app_nav_group_models: () => 'Your models',

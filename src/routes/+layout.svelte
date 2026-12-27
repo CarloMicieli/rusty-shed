@@ -15,9 +15,10 @@
   import * as m from '#lib/paraglide/messages.js';
   import { generateErrorId } from '#lib/services/error-id.ts';
   import {
+    AddWishlistItemDrawer,
     createWishlistState,
     setWishlistContext
-  } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  } from '#lib/features/wishlists/index.ts';
   import { DashboardState, setDashboardContext } from '#lib/features/dashboard/index.ts';
   import { ExportState, setExportContext } from '#lib/features/backup/index.ts';
   import { CloudBackupState, setCloudBackupContext } from '#lib/features/cloud-backup/index.ts';
@@ -33,7 +34,6 @@
   import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { PurchaseDrawer } from '#lib/features/purchases/index.ts';
   import { LibraryState, setLibraryContext } from '#lib/features/settings/index.ts';
-  import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
   import { WelcomeWizard } from '#lib/features/onboarding/index.ts';
 

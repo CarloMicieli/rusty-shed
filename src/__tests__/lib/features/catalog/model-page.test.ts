@@ -12,15 +12,23 @@ const commands = vi.hoisted(() => ({
   updateRailwayModelClassification: vi.fn().mockResolvedValue(null),
   updateRailwayModelDeliveryDate: vi.fn().mockResolvedValue(null),
   updateRailwayModelTotalLength: vi.fn().mockResolvedValue(null),
+  updateRailwayModelText: vi.fn().mockResolvedValue(null),
   updateRollingStockDcc: vi.fn().mockResolvedValue(null),
   updateRollingStockIdentification: vi.fn().mockResolvedValue(null),
   updateRollingStockPrototype: vi.fn().mockResolvedValue(null),
   updateRollingStockSpecifications: vi.fn().mockResolvedValue(null)
 }));
+const toaster = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  loading: vi.fn(),
+  dismiss: vi.fn()
+}));
 vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
   (await import('../../../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
 );
 vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
 
 import RailwayModelCard from '#lib/features/catalog/components/RailwayModelCard.svelte';
@@ -206,6 +214,45 @@ describe('the page of a model', () => {
       await fireEvent.click(within(tile('minimumRadius')).getByRole('button'));
       await fireEvent.blur(within(tile('minimumRadius')).getByRole('textbox'));
       expect(commands.updateRollingStockSpecifications).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the description', () => {
+    const input = () => screen.findByRole('textbox', { name: 'Description' });
+
+    async function write(text: string) {
+      await fireEvent.click(screen.getByRole('button', { name: 'A model' }));
+      await fireEvent.input(await input(), { target: { value: text } });
+      await fireEvent.keyDown(await input(), { key: 'Enter' });
+    }
+
+    it('is saved in the language of the app', async () => {
+      const onModelUpdated = await show(makeModel([makeUnit()]));
+      await write('Another model');
+
+      await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
+      expect(commands.updateRailwayModelText).toHaveBeenCalledWith({
+        railwayModelId: 'trn:railway-model:acme:1',
+        field: 'Description',
+        value: 'Another model',
+        lang: 'en'
+      });
+      await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    });
+
+    it('keeps what was written when it cannot be saved, and says so', async () => {
+      const onModelUpdated = await show(makeModel([makeUnit()]));
+      commands.updateRailwayModelText.mockRejectedValueOnce(new Error('Locked'));
+      await write('Another model');
+
+      await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+      await waitFor(async () => expect(await input()).toBeEnabled());
+      expect(await input()).toHaveValue('Another model');
+      expect(onModelUpdated).not.toHaveBeenCalled();
+
+      await fireEvent.keyDown(await input(), { key: 'Enter' });
+      await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
+      expect(commands.updateRailwayModelText).toHaveBeenCalledTimes(2);
     });
   });
 

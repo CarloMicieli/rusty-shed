@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Languages from '@lucide/svelte/icons/languages';
-  import { commands, type RailwayModelId } from '#lib/bindings.ts';
+  import type { RailwayModelId } from '#lib/bindings.ts';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage, normalizeError } from '#lib/services/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { isDescriptionTooLong, LANGUAGES, localizedText } from '#lib/utils/localized-text.ts';
+
+  import { ModelTexts } from '../ModelTexts.svelte';
 
   interface Props {
     railwayModelId: RailwayModelId;
@@ -18,6 +20,7 @@
   const { railwayModelId, onSaved, onClose }: Props = $props();
 
   const fieldId = $props.id();
+  const texts = new ModelTexts();
 
   let isLoaded = $state(false);
   let isSaving = $state(false);
@@ -37,18 +40,14 @@
   }
 
   onMount(async () => {
-    try {
-      const texts = await commands.getRailwayModelTranslations(railwayModelId);
-      if (!texts) throw new Error(`${railwayModelId} not found`);
-      form.reset({
-        description: localizedText(texts.description),
-        details: localizedText(texts.details)
-      });
-      isLoaded = true;
-    } catch (err) {
-      console.error('Failed to load the model texts:', err);
+    const result = await texts.load(railwayModelId);
+    if (!result.ok || !result.data) {
       error = m.model_texts_error_load();
+      return;
     }
+    const { description, details } = result.data;
+    form.reset({ description: localizedText(description), details: localizedText(details) });
+    isLoaded = true;
   });
 
   async function handleSubmit(event?: SubmitEvent) {
@@ -58,15 +57,12 @@
     if (!form.isValid) return;
     isSaving = true;
     error = null;
-    try {
-      const { description, details } = $state.snapshot(form.values);
-      await commands.updateRailwayModelTexts({ railwayModelId, description, details });
-    } catch (err) {
-      console.error('Failed to save the model texts:', err);
-      error = `${m.model_texts_error_save()}: ${getErrorMessage(normalizeError(err))}`;
+    const { description, details } = $state.snapshot(form.values);
+    const result = await texts.save({ railwayModelId, description, details });
+    isSaving = false;
+    if (!result.ok) {
+      error = `${m.model_texts_error_save()}: ${getErrorMessage(result.error)}`;
       return;
-    } finally {
-      isSaving = false;
     }
     onClose();
     await onSaved();

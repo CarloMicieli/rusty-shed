@@ -3,16 +3,19 @@
   import type { RailwayModel } from '#lib/types/railway-model.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { commands, type Language, type RailwayModelTranslations } from '#lib/bindings.ts';
+  import type { Language, RailwayModelTextField } from '#lib/bindings.ts';
   import Languages from '@lucide/svelte/icons/languages';
   import { Button } from '#lib/components/ui/button/index.ts';
   import ModelTextsDrawer from './ModelTextsDrawer.svelte';
+  import { toaster } from '#lib/toaster.ts';
   import { LANGUAGES, type ReferenceText } from '#lib/utils/localized-text.ts';
   import { deleteImage, saveImage } from '#lib/state/images.ts';
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
   import RailwayModelCardHeader from './RailwayModelCardHeader.svelte';
   import RollingStockSection from './RollingStockSection.svelte';
   import ModelSpecTiles from './ModelSpecTiles.svelte';
+  import { ModelEditor } from '../ModelEditor';
+  import { ModelTexts } from '../ModelTexts.svelte';
   import { RollingStockEditor } from '../RollingStockEditor.svelte';
   import ModelDetails from './ModelDetails.svelte';
 
@@ -29,7 +32,7 @@
     /** Callback when image is uploaded (if editable=true) */
     onImageUploaded?: (imagePath: string) => void;
 
-    /** Callback when errors occur */
+    /** Shows a failure; a toast by default */
     onError?: (error: string) => void;
 
     /** Callback after a successful model update */
@@ -46,12 +49,16 @@
     editable = false,
     class: className = '',
     onImageUploaded,
-    onError,
+    onError = (error) => toaster.error(error),
     onModelUpdated,
     isWishlist = false,
     beforeDetails
   }: RailwayModelCardProps = $props();
 
+  const modelEditor = new ModelEditor(
+    () => model.id,
+    () => onModelUpdated?.()
+  );
   const editor = new RollingStockEditor(
     () => model,
     () => onModelUpdated?.()
@@ -81,22 +88,15 @@
   const locale = getLocale() as Language;
 
   let isTextsDrawerOpen = $state(false);
-  let texts = $state.raw<RailwayModelTranslations | null>(null);
+  const texts = new ModelTexts();
 
   /** Only needed to show the English text next to the one being written */
   async function loadTexts() {
-    if (locale === 'en') return;
-    const { id } = model;
-    try {
-      const loaded = await commands.getRailwayModelTranslations(id);
-      if (id === model.id) texts = loaded;
-    } catch (err) {
-      console.error('Failed to load the model texts:', err);
-    }
+    if (locale !== 'en') await texts.load(model.id);
   }
 
   function referenceFor(field: 'description' | 'details'): ReferenceText | null {
-    const english = texts?.railwayModelId === model.id ? texts[field].en : null;
+    const english = texts.of(model.id)?.[field].en;
     if (locale !== 'en' && english) return { lang: 'en', text: english };
     const [text, lang] =
       field === 'description'
@@ -105,35 +105,16 @@
     return text && lang && lang !== locale ? { lang, text } : null;
   }
 
-  async function saveDescription(value: string) {
-    try {
-      await commands.updateRailwayModelText({
-        railwayModelId: model.id,
-        field: 'Description',
-        value,
-        lang: locale
-      });
-    } catch {
-      onError?.(m.edit_save_error());
-      throw new Error('Failed to save description');
-    }
-    await onModelUpdated?.();
+  /** Rejects when nothing was saved, so that the text stays open with what was written */
+  async function saveText(field: RailwayModelTextField, value: string, failure: string) {
+    const result = await modelEditor.saveText(field, value, locale);
+    if (result.ok) return;
+    onError(failure);
+    throw new Error(result.error.message);
   }
 
-  async function saveDetails(value: string) {
-    try {
-      await commands.updateRailwayModelText({
-        railwayModelId: model.id,
-        field: 'Details',
-        value,
-        lang: locale
-      });
-    } catch {
-      onError?.(m.details_save_failed());
-      throw new Error('Failed to save details');
-    }
-    await onModelUpdated?.();
-  }
+  const saveDescription = (value: string) => saveText('Description', value, m.edit_save_error());
+  const saveDetails = (value: string) => saveText('Details', value, m.details_save_failed());
 </script>
 
 <div class="railway-model-card @container space-y-4 {className}">
@@ -163,7 +144,7 @@
           onDescriptionSave={editable ? saveDescription : undefined}
         />
 
-        <ModelSpecTiles {model} {editable} {editor} {onModelUpdated} />
+        <ModelSpecTiles {model} {editable} {editor} {modelEditor} />
       </div>
     </div>
   </section>

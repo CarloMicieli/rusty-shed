@@ -451,9 +451,7 @@ The code is older than these rules. New code follows them; existing code changes
 on or in a planned migration. `src/__tests__/architecture/known-violations.json` lists the files of
 the gaps that the architecture test checks.
 
-- Many state classes and components call `commands` directly.
 - Services use `safeInvoke` with the name of the command as text.
-- Features import from inside other features.
 - Some feature states are exported instances, such as `collectionState`.
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - `getErrorMessage`, which isn't localized, is shown to the user in several places.

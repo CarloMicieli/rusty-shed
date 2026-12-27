@@ -81,7 +81,7 @@
       localValue = value === shown ? markdown : (value ?? '');
       isEditing = false;
     } catch {
-      // Keep editor open on error — onSave should surface the error toast
+      // Keep editor open on error — onSave shows the error
     } finally {
       isSaving = false;
     }
