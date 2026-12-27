@@ -10,10 +10,9 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
 
 const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
-  safeInvoke: vi.fn(),
+  initDatabase: vi.fn(),
   applyTheme: vi.fn(),
   applyLanguage: vi.fn(),
-  markOnboardingCompleted: vi.fn(),
   settings: {
     currency: 'EUR',
     language: 'it',
@@ -42,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ onDragDropEvent: vi.fn().mockResolvedValue(vi.fn()) })
 }));
-vi.mock('#lib/services/index.ts', () => ({ safeInvoke: mocks.safeInvoke }));
+vi.mock('#lib/services/app-shell.ts', () => ({ initDatabase: mocks.initDatabase }));
 vi.mock('#lib/state/theme.svelte.ts', () => ({ themeState: { apply: mocks.applyTheme } }));
 vi.mock('#lib/state/locale.svelte.ts', () => ({
   applyLanguage: mocks.applyLanguage,
@@ -51,8 +50,7 @@ vi.mock('#lib/state/locale.svelte.ts', () => ({
 vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: {
     settings: mocks.settings,
-    update: mocks.updateSettings,
-    markOnboardingCompleted: mocks.markOnboardingCompleted
+    update: mocks.updateSettings
   }
 }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
@@ -85,9 +83,8 @@ describe('WelcomeWizard', () => {
     vi.clearAllMocks();
     mockIsMobilePlatform.mockReturnValue(false);
     mocks.updateSettings.mockResolvedValue({ ok: true, data: mocks.settings });
-    mocks.safeInvoke.mockResolvedValue({ ok: true, data: undefined });
+    mocks.initDatabase.mockResolvedValue({ ok: true, data: null });
     mocks.applyLanguage.mockResolvedValue(undefined);
-    mocks.markOnboardingCompleted.mockResolvedValue(undefined);
     vi.unstubAllEnvs();
     mocks.cloud.restore.mockResolvedValue({ ok: true, data: null });
     mocks.cloud.connect.mockResolvedValue({ ok: true, data: null });
@@ -173,14 +170,45 @@ describe('WelcomeWizard', () => {
     await fireEvent.click(button(/onboarding_import_local/));
 
     expect(await screen.findByText('import.dropzone.title')).toBeInTheDocument();
-    expect(mocks.safeInvoke).toHaveBeenCalledWith('init_database');
+    expect(mocks.initDatabase).toHaveBeenCalledOnce();
 
     await fireEvent.click(button(/onboarding_back/));
     expect(await screen.findByText('onboarding_import_drive')).toBeInTheDocument();
   });
 
+  it('tells when the database cannot be prepared, and lets the user try again', async () => {
+    mocks.initDatabase.mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'database', message: 'locked' }
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+
+    await fireEvent.click(button(/onboarding_import_local/));
+    expect(await screen.findByRole('alert')).toHaveTextContent('error_toast_database');
+
+    await fireEvent.click(button(/onboarding_import_local/));
+    expect(await screen.findByText('import.dropzone.title')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the choices when the user goes back', async () => {
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(2);
+    await fireEvent.click(radio(/^N \(1:160\)/));
+    await fireEvent.click(button(/onboarding_continue/));
+    await screen.findByText('onboarding_step_3_title');
+
+    await fireEvent.click(button(/onboarding_back/));
+    expect(radio(/^N \(1:160\)/)).toBeChecked();
+    await fireEvent.click(button(/onboarding_back/));
+    expect(await screen.findByText('onboarding_step_1_title')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /onboarding_back/ })).not.toBeInTheDocument();
+  });
+
   it('locks the choices while the database is being prepared', async () => {
-    mocks.safeInvoke.mockReturnValue(new Promise(() => {}));
+    mocks.initDatabase.mockReturnValue(new Promise(() => {}));
     render(WelcomeWizard, { onComplete: vi.fn() });
     await goToStep(3);
 
@@ -254,7 +282,7 @@ describe('WelcomeWizard', () => {
 
     expect(await screen.findByText('onboarding_restored_hint')).toBeInTheDocument();
     expect(mocks.cloud.restore).toHaveBeenCalledOnce();
-    expect(mocks.markOnboardingCompleted).toHaveBeenCalledOnce();
+    expect(mocks.updateSettings).toHaveBeenLastCalledWith({ hasCompletedOnboarding: true });
     // The database stays closed until the app starts again
     expect(onComplete).not.toHaveBeenCalled();
   });

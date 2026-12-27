@@ -35,7 +35,7 @@
   import { LibraryState, setLibraryContext } from '#lib/features/settings/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
-  import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
+  import { WelcomeWizard } from '#lib/features/onboarding/index.ts';
 
   let sidebarCollapsed = $state(false);
   let { children } = $props();

@@ -8,47 +8,40 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { ImportState, ImportWizard } from '#lib/features/backup/index.ts';
   import { isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
-  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { safeInvoke } from '#lib/services/index.ts';
-  import { getToastMessage } from '#lib/services/errors.ts';
+  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import DriveRestore from '../components/DriveRestore.svelte';
+  import type { OnboardingState } from '../OnboardingState.svelte';
 
   interface Props {
+    onboarding: OnboardingState;
     onBack: () => void;
     onComplete: () => void;
   }
 
-  const { onBack, onComplete }: Props = $props();
+  const { onboarding, onBack, onComplete }: Props = $props();
 
   const importer = new ImportState();
 
   let view = $state<'choice' | 'archive' | 'drive' | 'restored'>('choice');
-  let preparing = $state(false);
-  let error = $state<string | null>(null);
+  let failure = $state.raw<NormalizedError | null>(null);
 
   const busy = $derived(
-    preparing || importer.isChoosing || importer.isReading || importer.isImporting
+    onboarding.isBusy || importer.isChoosing || importer.isReading || importer.isImporting
   );
 
   async function openArchive() {
-    preparing = true;
-    error = null;
-    // The app creates its tables after the welcome, but an import needs them now
-    const result = await safeInvoke<void>('init_database');
-    preparing = false;
+    failure = null;
+    const result = await onboarding.prepareImport();
     if (result.ok) view = 'archive';
-    else error = getToastMessage(result.error);
+    else failure = result.error;
   }
 
   async function handleRestored() {
     // The restore closed the database, which opens again when the app restarts by itself
     view = 'restored';
-    try {
-      await settingsState.markOnboardingCompleted();
-    } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
-    }
+    const result = await onboarding.complete();
+    if (!result.ok) failure = result.error;
   }
 
   function handleImportFinished(imported: boolean) {
@@ -83,12 +76,12 @@
 {/snippet}
 
 <div class="space-y-6">
-  {#if error}
+  {#if failure}
     <p
       class="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm break-words"
       role="alert"
     >
-      {error}
+      {getToastMessage(failure)}
     </p>
   {/if}
 

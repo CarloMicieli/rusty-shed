@@ -3,7 +3,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { scaleOptions } from '#lib/utils/enum-options.ts';
   import ChoiceGroup from '../components/ChoiceGroup.svelte';
-  import type { OnboardingConfig } from '../onboarding-state.svelte';
+  import type { OnboardingConfig } from '../types';
 
   interface Props {
     config: OnboardingConfig;

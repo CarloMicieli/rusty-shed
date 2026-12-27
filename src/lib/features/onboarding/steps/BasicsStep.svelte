@@ -2,7 +2,7 @@
   import type { AppTheme, Language } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import ChoiceGroup from '../components/ChoiceGroup.svelte';
-  import type { OnboardingConfig } from '../onboarding-state.svelte';
+  import type { OnboardingConfig } from '../types';
 
   interface Props {
     config: OnboardingConfig;
