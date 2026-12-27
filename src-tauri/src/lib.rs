@@ -478,7 +478,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .permission("mcp-bridge:default"),
             )?;
 
-            start_connectivity_monitor(app.handle().clone());
+            // Only the cloud backup needs it, which release builds don't offer yet
+            if cfg!(debug_assertions) {
+                start_connectivity_monitor(app.handle().clone());
+            }
 
             // Setup viewport and icon for main window
             if let Some(window) = app.get_webview_window("main") {
