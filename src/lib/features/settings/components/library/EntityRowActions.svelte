@@ -4,7 +4,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
+  import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
 
   interface Props {
     row: LibraryEntityRow;

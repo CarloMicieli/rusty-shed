@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import EntityCards from '#lib/features/settings/components/library/EntityCards.svelte';
 import EntityTabs from '#lib/features/settings/components/library/EntityTabs.svelte';
-import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
+import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
 
 const rows: LibraryEntityRow[] = [
   { id: 'row-1', name: 'Acme', countryCode: 'DE', usageCount: 2, isSystemSeeded: false },

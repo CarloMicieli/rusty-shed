@@ -30,6 +30,7 @@
   import { SearchBar } from '#lib/features/search/index.ts';
   import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { LibraryState, setLibraryContext } from '#lib/features/settings/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
   import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
@@ -54,8 +55,9 @@
   // Create and provide contexts
   const drawers = new GlobalDrawers();
   const collectionState = createCollectionState();
-  // The collection shows the names of prototypes and liveries
+  // The collection has the names of prototypes, liveries and manufacturers, and the ids of sellers
   const prototypeLibrary = new PrototypeLibrary(() => collectionState.invalidate());
+  const libraryState = new LibraryState(() => collectionState.invalidate());
   const wishlistState = createWishlistState();
   const dashboardState = new DashboardState();
   const depotState = createDepotState();
@@ -64,6 +66,7 @@
   setGlobalDrawers(drawers);
   setCollectionContext(collectionState);
   setPrototypeLibrary(prototypeLibrary);
+  setLibraryContext(libraryState);
   setWishlistContext(wishlistState);
   setDashboardContext(dashboardState);
   setDepotContext(depotState);

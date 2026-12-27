@@ -1,8 +1,15 @@
+import type { FormSeller } from '#lib/services/sellerAdapter.ts';
+
 export type LibraryTab = 'manufacturers' | 'sellers';
 
-export interface LibraryUiState {
-  activeTab: LibraryTab;
-  searchQuery: string;
-  loading: boolean;
-  error: string | null;
+/** A manufacturer or a seller */
+export interface LibraryEntityRow {
+  id: string;
+  name: string;
+  countryCode: string | null;
+  websiteUrl?: string | null;
+  usageCount: number;
+  isSystemSeeded: boolean;
+  /** All stored values of a seller, so an edit can keep the ones its form doesn't show. */
+  seller?: FormSeller;
 }

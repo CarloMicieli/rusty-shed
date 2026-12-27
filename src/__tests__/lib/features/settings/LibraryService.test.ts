@@ -7,15 +7,15 @@ const { mockCommands } = vi.hoisted(() => ({
   }
 }));
 
-import { commandErrors } from '../../mocks/command-errors';
+import { commandErrors } from '../../../mocks/command-errors';
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-import { getManufacturers, getSellers } from '#lib/services/entityLibrary.ts';
+import { getManufacturers, getSellers } from '#lib/features/settings/services/LibraryService.ts';
 
-describe('entityLibrary service', () => {
+describe('LibraryService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as m from '#lib/paraglide/messages.js';
   import { deriveEntityStatusBadge } from '#lib/features/settings/types.ts';
-  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
+  import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
   import EntityStatusBadge from './EntityStatusBadge.svelte';
   import EntityRowActions from './EntityRowActions.svelte';
 

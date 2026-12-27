@@ -13,8 +13,7 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), signal: vi.fn() }));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import LibraryHarness from './LibraryHarness.svelte';
 
 const maker = (id: string, name: string, countryCode: string | null = null) => ({
   id: `trn:manufacturer:${id}`,
@@ -28,7 +27,7 @@ const maker = (id: string, name: string, countryCode: string | null = null) => (
 
 /** The section with the form it really uses; LibrarySection.test.ts replaces it with a stub */
 async function renderLibrary() {
-  render(LibrarySection);
+  render(LibraryHarness);
   await screen.findAllByText('ACME');
   return userEvent.setup();
 }
@@ -42,10 +41,6 @@ describe('editing the library', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    libraryState.setLibraryTab('manufacturers');
-    libraryState.setLibrarySearchQuery('');
-    libraryState.libraryError = null;
-    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     commands.getManufacturers.mockResolvedValue([
       maker('acme', 'ACME', 'IT'),
       maker('roco', 'Roco')
@@ -56,6 +51,10 @@ describe('editing the library', () => {
   it('starts from the stored values, and shows the saved ones in the list', async () => {
     commands.updateManufacturer.mockResolvedValue(maker('acme', 'ACME Treni', 'DE'));
     const user = await renderLibrary();
+    commands.getManufacturers.mockResolvedValue([
+      { ...maker('acme', 'ACME Treni', 'DE'), usageCount: 2 },
+      maker('roco', 'Roco')
+    ]);
     const form = await openEditor(user, 'ACME');
     const name = form.getByLabelText('Name');
     const country = form.getByLabelText('Country');
@@ -77,6 +76,10 @@ describe('editing the library', () => {
       })
     );
     expect(screen.queryByText('ACME')).not.toBeInTheDocument();
+    // It is still used, so it can't be deleted
+    for (const button of screen.getAllByRole('button', { name: 'Delete ACME Treni' })) {
+      expect(button).toBeDisabled();
+    }
   });
 
   it('refuses the name of another record, but not its own', async () => {

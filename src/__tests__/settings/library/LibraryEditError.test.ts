@@ -19,8 +19,7 @@ vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), signal: mockSignal }
 }));
 
-import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import LibraryHarness from './LibraryHarness.svelte';
 
 const failure = { DatabaseError: { message: 'locked', error_id: 'd-1' } };
 
@@ -50,8 +49,6 @@ const seller = {
 describe('Library save errors', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    libraryState.setLibrarySearchQuery('');
-    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     mockCommands.getManufacturers.mockResolvedValue([manufacturer]);
     mockCommands.getSellers.mockResolvedValue([seller]);
     mockCommands.createSeller.mockRejectedValue(failure);
@@ -59,32 +56,50 @@ describe('Library save errors', () => {
     mockCommands.updateSeller.mockRejectedValue(failure);
   });
 
-  async function saveAs(name: string, button: string): Promise<string> {
+  async function saveAs(name: string, button: string): Promise<void> {
     await fireEvent.input(await screen.findByLabelText('Name'), { target: { value: name } });
     await fireEvent.click(screen.getByRole('button', { name: button }));
-    await waitFor(() => expect(mockSignal).toHaveBeenCalledOnce());
-    return mockSignal.mock.calls[0][1].description;
+  }
+
+  /** The form stays open and says it: a message elsewhere would repeat it */
+  async function expectFailureInForm(name: string): Promise<void> {
+    const form = within(screen.getByRole('dialog'));
+    expect(await form.findByRole('alert')).toHaveTextContent(/save/i);
+    expect(form.getByLabelText('Name')).toHaveValue(name);
+    expect(mockSignal).not.toHaveBeenCalled();
   }
 
   it.each([
     { tab: 'manufacturers', name: 'ACME' },
     { tab: 'sellers', name: 'Model Shop' }
   ] as const)('says that $name could not be updated', async ({ tab, name }) => {
-    libraryState.setLibraryTab(tab);
-    render(LibrarySection);
+    render(LibraryHarness, { tab: tab });
     const [edit] = await screen.findAllByRole('button', { name: `Edit ${name}` });
     await fireEvent.click(edit);
 
-    expect(await saveAs('Renamed', 'Update')).toContain('Could not update entity');
+    await saveAs('Renamed', 'Update');
+    await expectFailureInForm('Renamed');
   });
 
   it('says in words that the library could not be loaded', async () => {
-    libraryState.setLibraryTab('manufacturers');
     mockCommands.getSellers.mockRejectedValue(failure);
-    render(LibrarySection);
+    render(LibraryHarness);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Database error occurred');
     expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
+  });
+
+  it('does not say that the library is empty when it could not be loaded', async () => {
+    mockCommands.getManufacturers.mockRejectedValueOnce(failure);
+    render(LibraryHarness);
+
+    const alert = within(await screen.findByRole('alert'));
+    expect(screen.queryByText('No matching entities')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Sellers' })).toBeInTheDocument();
+
+    await fireEvent.click(alert.getByRole('button'));
+    expect((await screen.findAllByText('ACME')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -94,9 +109,8 @@ describe('Library save errors', () => {
     ],
     [failure, 'Could not delete entity: Database error occurred']
   ])('tells why a manufacturer could not be deleted: %o', async (error, message) => {
-    libraryState.setLibraryTab('manufacturers');
     mockCommands.deleteManufacturer.mockRejectedValue(error);
-    render(LibrarySection);
+    render(LibraryHarness);
     const [remove] = await screen.findAllByRole('button', { name: 'Delete ACME' });
     await fireEvent.click(remove);
     const dialog = await screen.findByRole('alertdialog');
@@ -107,10 +121,10 @@ describe('Library save errors', () => {
   });
 
   it('says that a new seller could not be created', async () => {
-    libraryState.setLibraryTab('sellers');
-    render(LibrarySection);
+    render(LibraryHarness, { tab: 'sellers' });
     await fireEvent.click(await screen.findByRole('button', { name: 'Add New' }));
 
-    expect(await saveAs('New Shop', 'Save')).toContain('Could not create entity');
+    await saveAs('New Shop', 'Save');
+    await expectFailureInForm('New Shop');
   });
 });

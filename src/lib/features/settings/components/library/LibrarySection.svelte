@@ -1,409 +1,161 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
+  import { QuickAddShell } from '#lib/components/drawer/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { QuickAddShell } from '#lib/components/drawer/index.ts';
-  import { QuickAddEntityForm, type QuickAddTarget } from '#lib/features/quick-add/index.ts';
-  import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
-  import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
   import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
-  import { normalizeError } from '#lib/shared/services/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import {
-    getManufacturers,
-    getSellers,
-    type LibraryEntityRow
-  } from '#lib/services/entityLibrary.ts';
-  import { mapSellerToForm } from '#lib/services/sellerAdapter.ts';
+  import type { LibraryEntityRow } from '../../library-types';
+  import { getLibraryContext } from '../../LibraryState.svelte';
   import DeleteEntityDialog from './DeleteEntityDialog.svelte';
-  import MergeEntityDialog from './MergeEntityDialog.svelte';
   import EntitySearch from './EntitySearch.svelte';
   import EntityTabs from './EntityTabs.svelte';
+  import MergeEntityDialog from './MergeEntityDialog.svelte';
 
-  let quickFormIntent = $state<'create' | 'edit'>('create');
-  let quickAddTarget = $state<QuickAddTarget | null>(null);
-  let editingRow = $state<LibraryEntityRow | null>(null);
-  let pendingDeleteRow = $state<LibraryEntityRow | null>(null);
+  const PAGE_SIZE = 10;
+
+  const library = getLibraryContext();
+
+  /** The open form: it adds a new one when there is no row */
+  let form = $state.raw<{ row: LibraryEntityRow | null } | null>(null);
+  let pendingDelete = $state.raw<LibraryEntityRow | null>(null);
   let deleting = $state(false);
-  let pendingMergeSourceRow = $state<LibraryEntityRow | null>(null);
-  let pendingMergeTargetId = $state<string | null>(null);
+  let pendingMerge = $state.raw<LibraryEntityRow | null>(null);
+  let mergeTargetId = $state<string | null>(null);
   let merging = $state(false);
-  let currentPage = $state(1);
-  let itemsPerPage = $state(10);
-  let previousPaginationResetKey = $state('');
+  let requestedPage = $state(1);
 
-  const query = $derived(libraryState.librarySearchQuery.trim().toLowerCase());
+  const isManufacturer = $derived(library.tab === 'manufacturers');
+  const totalItems = $derived(library.visible?.length ?? 0);
+  const totalPages = $derived(Math.ceil(totalItems / PAGE_SIZE));
+  // The last page may be gone after a change
+  const currentPage = $derived(Math.max(1, Math.min(requestedPage, totalPages)));
+  const pageStart = $derived((currentPage - 1) * PAGE_SIZE);
+  const pageRows = $derived(library.visible?.slice(pageStart, pageStart + PAGE_SIZE) ?? null);
 
-  const filteredManufacturers = $derived.by(() =>
-    libraryState.libraryManufacturers.filter((row) =>
-      `${row.name} ${row.countryCode ?? ''}`.toLowerCase().includes(query)
-    )
+  const formTitle = $derived.by(() => {
+    if (form?.row) {
+      return isManufacturer
+        ? m.settings_library_edit_manufacturer_title()
+        : m.settings_library_edit_seller_title();
+    }
+    return isManufacturer
+      ? m.settings_library_add_manufacturer_title()
+      : m.settings_library_add_seller_title();
+  });
+  const initialValues = $derived({
+    name: form?.row?.name ?? '',
+    websiteUrl: form?.row?.websiteUrl ?? '',
+    countryCode: form?.row?.countryCode ?? ''
+  });
+  const otherNames = $derived(
+    (library.rows ?? []).filter(({ id }) => id !== form?.row?.id).map(({ name }) => name)
   );
 
-  const filteredSellers = $derived.by(() =>
-    libraryState.librarySellers.filter((row) =>
-      `${row.name} ${row.countryCode ?? ''}`.toLowerCase().includes(query)
-    )
-  );
-
-  const mergeCandidates = $derived.by(() => {
-    if (libraryState.libraryActiveTab === 'manufacturers') {
-      return libraryState.libraryManufacturers;
-    }
-    return libraryState.librarySellers;
+  onMount(() => {
+    void library.load();
   });
 
-  const visibleRows = $derived.by(() => {
-    if (libraryState.libraryActiveTab === 'manufacturers') {
-      return filteredManufacturers;
-    }
-
-    return filteredSellers;
-  });
-
-  const totalItems = $derived(visibleRows.length);
-  const totalPages = $derived(Math.ceil(totalItems / itemsPerPage));
-  const pageStart = $derived(totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1);
-  const pageEnd = $derived(totalItems === 0 ? 0 : Math.min(currentPage * itemsPerPage, totalItems));
-
-  const paginatedRows = $derived.by(() =>
-    visibleRows.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
-  );
-
-  const quickAddTitle = $derived.by(() => {
-    if (quickFormIntent === 'edit') {
-      if (quickAddTarget === 'manufacturer') return m.settings_library_edit_manufacturer_title();
-      if (quickAddTarget === 'buyer') return m.settings_library_edit_buyer_title();
-      return m.settings_library_edit_seller_title();
-    }
-
-    if (quickAddTarget === 'manufacturer') return m.settings_library_add_manufacturer_title();
-    if (quickAddTarget === 'buyer') return m.settings_library_add_buyer_title();
-    return m.settings_library_add_seller_title();
-  });
-
-  const quickSubmitLabel = $derived.by(() =>
-    quickFormIntent === 'edit' ? m.settings_library_update_action() : m.quick_add_save()
-  );
-
-  const quickFormInitialValues = $derived.by(() => {
-    if (!editingRow) {
-      return {
-        name: '',
-        websiteUrl: '',
-        countryCode: ''
-      };
-    }
-
-    return {
-      name: editingRow.name,
-      websiteUrl: editingRow.websiteUrl ?? '',
-      countryCode: editingRow.countryCode ?? ''
-    };
-  });
-
-  const quickAddNames = $derived.by(() => {
-    const editingId = editingRow?.id ?? null;
-
-    if (quickAddTarget === 'manufacturer') {
-      return libraryState.libraryManufacturers
-        .filter((row) => row.id !== editingId)
-        .map((row) => row.name);
-    }
-
-    const merged = [
-      ...libraryState.librarySellers.filter((row) => row.id !== editingId).map((row) => row.name),
-      ...libraryState.libraryBuyers.filter((row) => row.id !== editingId).map((row) => row.name)
-    ];
-    return [...new Set(merged)];
-  });
-
-  $effect(() => {
-    const paginationResetKey = `${libraryState.libraryActiveTab}:${libraryState.librarySearchQuery}`;
-    if (paginationResetKey !== previousPaginationResetKey) {
-      previousPaginationResetKey = paginationResetKey;
-      currentPage = 1;
-    }
-  });
-
-  $effect(() => {
-    if (totalPages > 0 && currentPage > totalPages) {
-      currentPage = totalPages;
-    }
-  });
-
-  async function loadLibraryRows(): Promise<void> {
-    libraryState.libraryLoading = true;
-    libraryState.libraryError = null;
-
-    const [manufacturers, sellers] = await Promise.all([getManufacturers(), getSellers()]);
-
-    // A seller is also a buyer
-    const sellerRows = sellers.ok ? sellers.data : [];
-    libraryState.setLibraryRows({
-      manufacturers: manufacturers.ok ? manufacturers.data : [],
-      sellers: sellerRows,
-      buyers: sellerRows
-    });
-
-    const failed = [manufacturers, sellers].find((result) => !result.ok);
-    if (failed && !failed.ok) libraryState.libraryError = getToastMessage(failed.error);
-
-    libraryState.libraryLoading = false;
-  }
-
-  function openQuickAdd(): void {
-    quickFormIntent = 'create';
-    editingRow = null;
-
-    if (libraryState.libraryActiveTab === 'manufacturers') {
-      quickAddTarget = 'manufacturer';
-      return;
-    }
-
-    quickAddTarget = 'seller';
-  }
-
-  function closeQuickAdd(): void {
-    quickAddTarget = null;
-    editingRow = null;
-    quickFormIntent = 'create';
-  }
-
-  function openQuickEdit(row: LibraryEntityRow): void {
-    quickFormIntent = 'edit';
-    editingRow = row;
-
-    if (libraryState.libraryActiveTab === 'manufacturers') {
-      quickAddTarget = 'manufacturer';
-      return;
-    }
-
-    quickAddTarget = 'seller';
-  }
-
-  function toLibraryRow(entity: Manufacturer | Seller): LibraryEntityRow {
-    if ('sellerType' in entity) {
-      return {
-        id: entity.id,
-        name: entity.name,
-        countryCode: entity.address?.country ?? null,
-        websiteUrl: entity.websiteUrl ?? null,
-        usageCount: 0,
-        isSystemSeeded: false,
-        seller: mapSellerToForm(entity)
-      };
-    }
-
-    return {
-      id: entity.id,
-      name: entity.name,
-      countryCode: entity.countryCode ?? null,
-      websiteUrl: entity.websiteUrl ?? null,
-      usageCount: 0,
-      isSystemSeeded: false
-    };
-  }
-
-  function handleQuickAddSuccess(entity: Manufacturer | Seller): void {
-    const row = toLibraryRow(entity);
-
-    if (quickAddTarget === 'manufacturer') {
-      libraryState.upsertLibraryManufacturer(row);
+  function handleSaved({ name }: QuickAddEntity): void {
+    if (form?.row) {
       toaster.success(
-        quickFormIntent === 'edit'
-          ? m.settings_library_update_success_manufacturer({ name: row.name })
-          : m.settings_library_create_success_manufacturer({ name: row.name })
+        isManufacturer
+          ? m.settings_library_update_success_manufacturer({ name })
+          : m.settings_library_update_success_seller({ name })
       );
-      closeQuickAdd();
-      return;
-    }
-
-    libraryState.upsertCanonicalParty(row);
-
-    if (quickFormIntent === 'edit') {
-      if (quickAddTarget === 'buyer') {
-        toaster.success(m.settings_library_update_success_buyer({ name: row.name }));
-      } else {
-        toaster.success(m.settings_library_update_success_seller({ name: row.name }));
-      }
-    } else if (quickAddTarget === 'buyer') {
-      toaster.success(m.settings_library_create_success_buyer({ name: row.name }));
     } else {
-      toaster.success(m.settings_library_create_success_seller({ name: row.name }));
+      toaster.success(
+        isManufacturer
+          ? m.settings_library_create_success_manufacturer({ name })
+          : m.settings_library_create_success_seller({ name })
+      );
+      // The form creates it without the library
+      void library.load();
     }
-
-    closeQuickAdd();
+    form = null;
   }
 
-  function handleQuickAddError(message: string): void {
-    toaster.signal(m.signal_toast_title(), {
-      description:
-        quickFormIntent === 'edit'
-          ? m.settings_library_update_error({ message })
-          : m.settings_library_create_error({ message })
-    });
+  function showFailure(description: string): void {
+    toaster.signal(m.signal_toast_title(), { description });
   }
 
-  function openDeleteDialog(row: LibraryEntityRow): void {
-    pendingDeleteRow = row;
-  }
-
-  function closeDeleteDialog(): void {
-    if (deleting) {
-      return;
-    }
-    pendingDeleteRow = null;
-  }
-
-  function toDeleteErrorMessage(error: NormalizedError): string {
+  function deleteErrorMessage(error: NormalizedError): string {
     // Only the text of the backend tells why it refused
-    const lower = error.message.toLowerCase();
-
-    if (lower.includes('protected')) {
-      return m.settings_library_delete_error_protected();
-    }
-
-    if (lower.includes('in use')) {
-      return m.settings_library_delete_error_in_use();
-    }
-
+    const reason = error.message.toLowerCase();
+    if (reason.includes('protected')) return m.settings_library_delete_error_protected();
+    if (reason.includes('in use')) return m.settings_library_delete_error_in_use();
     return m.settings_library_delete_error_generic({ message: getToastMessage(error) });
   }
 
-  function openMergeDialog(row: LibraryEntityRow): void {
-    pendingMergeSourceRow = row;
-    pendingMergeTargetId = null;
-  }
-
-  function closeMergeDialog(): void {
-    if (merging) {
-      return;
-    }
-    pendingMergeSourceRow = null;
-    pendingMergeTargetId = null;
-  }
-
-  function toMergeErrorMessage(error: NormalizedError): string {
+  function mergeErrorMessage(error: NormalizedError): string {
     // Only the text of the backend tells why it refused
-    const lower = error.message.toLowerCase();
-
-    if (lower.includes('protected')) {
-      return m.settings_library_merge_error_protected();
-    }
-
-    return m.settings_library_merge_error_generic({ message: getToastMessage(error) });
+    return error.message.toLowerCase().includes('protected')
+      ? m.settings_library_merge_error_protected()
+      : m.settings_library_merge_error_generic({ message: getToastMessage(error) });
   }
 
-  async function handleMergeConfirm(): Promise<void> {
-    if (!pendingMergeSourceRow || !pendingMergeTargetId) {
-      return;
-    }
+  async function handleDelete(): Promise<void> {
+    if (!pendingDelete || deleting) return;
 
-    merging = true;
-
-    const source = pendingMergeSourceRow;
-    const targetId = pendingMergeTargetId;
-    try {
-      const result =
-        libraryState.libraryActiveTab === 'manufacturers'
-          ? await commands.mergeManufacturers({ sourceId: source.id, targetId })
-          : await commands.mergeSellers({ sourceId: source.id, targetId });
-
-      if (libraryState.libraryActiveTab === 'manufacturers') {
-        libraryState.mergeLibraryManufacturer(source.id);
-      } else {
-        libraryState.mergeCanonicalParty(source.id);
-      }
-
-      toaster.success(
-        m.settings_library_merge_success({
-          source: source.name,
-          count: result.relinkedCount
-        })
-      );
-
-      // closeMergeDialog() does nothing while a merge is running
-      merging = false;
-      closeMergeDialog();
-      await loadLibraryRows();
-      return;
-    } catch (error) {
-      toaster.signal(m.signal_toast_title(), {
-        description: toMergeErrorMessage(normalizeError(error))
-      });
-      merging = false;
-      return;
-    }
-  }
-
-  async function handleDeleteConfirm(): Promise<void> {
-    if (!pendingDeleteRow) {
-      return;
-    }
-
+    const { id, name } = pendingDelete;
     deleting = true;
+    const result = await library.delete(id);
+    deleting = false;
+    if (!result.ok) return showFailure(deleteErrorMessage(result.error));
 
-    const row = pendingDeleteRow;
-    try {
-      if (libraryState.libraryActiveTab === 'manufacturers') {
-        await commands.deleteManufacturer(row.id);
-      } else {
-        await commands.deleteSeller(row.id);
-      }
-
-      if (libraryState.libraryActiveTab === 'manufacturers') {
-        libraryState.removeLibraryManufacturer(row.id);
-      } else {
-        libraryState.removeCanonicalParty(row.id);
-      }
-      toaster.success(m.settings_library_delete_success({ name: row.name }));
-      pendingDeleteRow = null;
-      deleting = false;
-      return;
-    } catch (error) {
-      toaster.signal(m.signal_toast_title(), {
-        description: toDeleteErrorMessage(normalizeError(error))
-      });
-      deleting = false;
-      return;
-    }
+    toaster.success(m.settings_library_delete_success({ name }));
+    pendingDelete = null;
   }
 
-  onMount(() => {
-    void loadLibraryRows();
-  });
+  async function handleMerge(): Promise<void> {
+    if (!pendingMerge || !mergeTargetId || merging) return;
+
+    const { id, name } = pendingMerge;
+    merging = true;
+    const result = await library.merge(id, mergeTargetId);
+    merging = false;
+    if (!result.ok) return showFailure(mergeErrorMessage(result.error));
+
+    toaster.success(
+      m.settings_library_merge_success({ source: name, count: result.data.relinkedCount })
+    );
+    pendingMerge = null;
+  }
 </script>
 
 <section class="space-y-4" aria-label={m.settings_library_title()}>
   <div class="flex items-center justify-between gap-4">
     <p class="text-sm text-muted-foreground">{m.settings_library_subtitle()}</p>
-    <Button variant="outline" onclick={openQuickAdd}>
+    <Button variant="outline" onclick={() => (form = { row: null })}>
       <Plus aria-hidden="true" />
       {m.settings_library_add_new()}
     </Button>
   </div>
 
   <EntitySearch
-    value={libraryState.librarySearchQuery}
-    onChange={(value) => libraryState.setLibrarySearchQuery(value)}
+    value={library.query}
+    onChange={(value) => {
+      library.query = value;
+      requestedPage = 1;
+    }}
   />
 
-  {#if libraryState.libraryError}
+  {#if library.error}
     <div
       class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm"
       role="alert"
     >
-      <p>{libraryState.libraryError}</p>
-      <Button variant="outline" onclick={() => void loadLibraryRows()}>
+      <p>{getToastMessage(library.error)}</p>
+      <Button variant="outline" disabled={library.isLoading} onclick={() => void library.load()}>
         {m.errors_retry_page()}
       </Button>
     </div>
   {/if}
 
-  {#if libraryState.libraryLoading && mergeCandidates.length === 0}
+  {#if library.isLoading && !library.rows}
     <div class="space-y-3" role="status" aria-label={m.settings_loading()}>
       {#each { length: 6 }, i (i)}
         <Skeleton class="h-12 w-full" />
@@ -411,67 +163,65 @@
     </div>
   {:else}
     <EntityTabs
-      activeTab={libraryState.libraryActiveTab}
-      onTabChange={(tab) => libraryState.setLibraryTab(tab)}
-      onEdit={openQuickEdit}
-      onDelete={openDeleteDialog}
-      onMerge={openMergeDialog}
-      rows={paginatedRows}
+      activeTab={library.tab}
+      onTabChange={(tab) => {
+        library.tab = tab;
+        requestedPage = 1;
+      }}
+      onEdit={(row) => (form = { row })}
+      onDelete={(row) => (pendingDelete = row)}
+      onMerge={(row) => {
+        pendingMerge = row;
+        mergeTargetId = null;
+      }}
+      rows={pageRows}
       {totalItems}
       {totalPages}
-      {pageStart}
-      {pageEnd}
+      pageStart={pageStart + 1}
+      pageEnd={Math.min(pageStart + PAGE_SIZE, totalItems)}
       {currentPage}
-      onPageChange={(page) => (currentPage = page)}
+      onPageChange={(page) => (requestedPage = page)}
     />
   {/if}
 </section>
 
 <MergeEntityDialog
-  open={pendingMergeSourceRow !== null}
-  sourceName={pendingMergeSourceRow?.name ?? ''}
-  sourceId={pendingMergeSourceRow?.id ?? ''}
-  options={mergeCandidates}
-  targetId={pendingMergeTargetId}
+  open={pendingMerge !== null}
+  sourceName={pendingMerge?.name ?? ''}
+  sourceId={pendingMerge?.id ?? ''}
+  options={library.rows ?? []}
+  targetId={mergeTargetId}
   {merging}
-  onTargetChange={(value) => {
-    pendingMergeTargetId = value;
+  onTargetChange={(id) => (mergeTargetId = id)}
+  onOpenChange={(open) => {
+    if (!open && !merging) pendingMerge = null;
   }}
-  onOpenChange={(next) => {
-    if (!next) {
-      closeMergeDialog();
-    }
-  }}
-  onConfirm={handleMergeConfirm}
+  onConfirm={() => void handleMerge()}
 />
 
 <DeleteEntityDialog
-  open={pendingDeleteRow !== null}
-  entityName={pendingDeleteRow?.name ?? ''}
-  linkedCount={pendingDeleteRow?.usageCount ?? 0}
+  open={pendingDelete !== null}
+  entityName={pendingDelete?.name ?? ''}
+  linkedCount={pendingDelete?.usageCount ?? 0}
   {deleting}
-  onOpenChange={(next) => {
-    if (!next) {
-      closeDeleteDialog();
-    }
+  onOpenChange={(open) => {
+    if (!open && !deleting) pendingDelete = null;
   }}
-  onConfirm={handleDeleteConfirm}
+  onConfirm={() => void handleDelete()}
 />
 
-<QuickAddShell open={quickAddTarget !== null} title={quickAddTitle} onDismiss={closeQuickAdd}>
-  {#if quickAddTarget}
-    {const target = $derived(quickAddTarget)}
-    {const edited = $derived(editingRow)}
+<QuickAddShell open={form !== null} title={formTitle} onDismiss={() => (form = null)}>
+  {#if form}
+    {const row = $derived(form.row)}
     <QuickAddEntityForm
-      {target}
+      target={isManufacturer ? 'manufacturer' : 'seller'}
       mode="FULL"
-      existingNames={quickAddNames}
-      initialValues={quickFormInitialValues}
-      submitLabel={quickSubmitLabel}
-      onSubmit={edited ? (values) => libraryState.updateEntity(target, edited, values) : undefined}
-      onSuccess={handleQuickAddSuccess}
-      onCancel={closeQuickAdd}
-      onError={handleQuickAddError}
+      existingNames={otherNames}
+      {initialValues}
+      submitLabel={row ? m.settings_library_update_action() : m.quick_add_save()}
+      onSubmit={row ? (values) => library.update(row, values) : undefined}
+      onSuccess={handleSaved}
+      onCancel={() => (form = null)}
     />
   {/if}
 

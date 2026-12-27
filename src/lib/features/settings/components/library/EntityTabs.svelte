@@ -4,8 +4,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
-  import type { LibraryTab } from '#lib/features/settings/library-types.ts';
-  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
+  import type { LibraryEntityRow, LibraryTab } from '#lib/features/settings/library-types.ts';
   import EntityTable from './EntityTable.svelte';
   import EntityCards from './EntityCards.svelte';
 
@@ -15,7 +14,8 @@
     onEdit: (row: LibraryEntityRow) => void;
     onDelete: (row: LibraryEntityRow) => void;
     onMerge: (row: LibraryEntityRow) => void;
-    rows: LibraryEntityRow[];
+    /** Null when they could not be loaded */
+    rows: LibraryEntityRow[] | null;
     totalItems: number;
     totalPages: number;
     pageStart: number;
@@ -58,13 +58,13 @@
   </TabsList>
 
   <TabsContent value={activeTab}>
-    {#if rows.length === 0}
+    {#if rows?.length === 0}
       <p
         class="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground"
       >
         {m.settings_library_empty_state()}
       </p>
-    {:else}
+    {:else if rows}
       <div class="hidden md:block" data-layout="desktop">
         <EntityTable {rows} {onEdit} {onDelete} {onMerge} />
       </div>

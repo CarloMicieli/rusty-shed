@@ -6,7 +6,6 @@ const {
   mockGetSellers,
   mockUpdateManufacturer,
   mockUpdateSeller,
-  mockUpdateBuyer,
   mockToasterSuccess,
   mockToasterSignal
 } = vi.hoisted(() => ({
@@ -14,7 +13,6 @@ const {
   mockGetSellers: vi.fn(),
   mockUpdateManufacturer: vi.fn(),
   mockUpdateSeller: vi.fn(),
-  mockUpdateBuyer: vi.fn(),
   mockToasterSuccess: vi.fn(),
   mockToasterSignal: vi.fn()
 }));
@@ -38,16 +36,12 @@ vi.mock('#lib/toaster.ts', () => ({
   }
 }));
 
-vi.mock('#lib/services/entityLibrary.ts', () => ({
-  getManufacturers: (...args: unknown[]) => mockGetManufacturers(...args),
-  getSellers: (...args: unknown[]) => mockGetSellers(...args)
-}));
-
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
+    getManufacturers: () => mockGetManufacturers(),
+    getSellers: () => mockGetSellers(),
     updateManufacturer: (...args: unknown[]) => mockUpdateManufacturer(...args),
-    updateSeller: (...args: unknown[]) => mockUpdateSeller(...args),
-    updateBuyer: (...args: unknown[]) => mockUpdateBuyer(...args)
+    updateSeller: (...args: unknown[]) => mockUpdateSeller(...args)
   }
 }));
 
@@ -56,8 +50,8 @@ vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
   return { default: module.default };
 });
 
-import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import { LibraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import LibraryHarness from './LibraryHarness.svelte';
 
 const manufacturerRow = {
   id: 'trn:manufacturer:acme',
@@ -71,38 +65,28 @@ const manufacturerRow = {
 const sellerRow = {
   id: 'trn:seller:model-shop',
   name: 'Model Shop',
-  countryCode: 'DE',
+  sellerType: 'MARKETPLACE',
+  email: 'shop@example.com',
+  phone: '12345',
   websiteUrl: 'https://www.model-shop.example',
-  usageCount: 0,
-  isSystemSeeded: false,
-  seller: {
-    id: 'trn:seller:model-shop',
-    name: 'Model Shop',
-    sellerType: 'MARKETPLACE',
-    email: 'shop@example.com',
-    phone: '12345',
-    websiteUrl: 'https://www.model-shop.example',
-    streetAddress: 'Hauptstrasse 1',
-    extendedAddress: 'Hof 2',
+  address: {
+    street_address: 'Hauptstrasse 1',
+    extended_address: 'Hof 2',
     city: 'Berlin',
-    stateRegion: 'BE',
-    postalCode: '10115',
-    countryCode: 'DE',
-    createdAt: null,
-    updatedAt: null
-  }
+    region: 'BE',
+    postal_code: '10115',
+    country: 'DE'
+  },
+  usageCount: 0,
+  isSystemSeeded: false
 };
 
 describe('LibrarySection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    libraryState.setLibraryTab('manufacturers');
-    libraryState.setLibrarySearchQuery('');
-    libraryState.libraryError = null;
-    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
 
-    mockGetManufacturers.mockResolvedValue({ ok: true, data: [manufacturerRow] });
-    mockGetSellers.mockResolvedValue({ ok: true, data: [sellerRow] });
+    mockGetManufacturers.mockResolvedValue([manufacturerRow]);
+    mockGetSellers.mockResolvedValue([sellerRow]);
     mockUpdateManufacturer.mockResolvedValue({
       id: manufacturerRow.id,
       name: 'acme updated',
@@ -122,19 +106,10 @@ describe('LibrarySection', () => {
       websiteUrl: null,
       address: null
     });
-    mockUpdateBuyer.mockResolvedValue({
-      id: sellerRow.id,
-      name: 'model shop updated',
-      sellerType: 'SHOP',
-      email: null,
-      phone: null,
-      websiteUrl: null,
-      address: null
-    });
   });
 
   it('loads library rows on mount and renders initial tab', async () => {
-    render(LibrarySection);
+    render(LibraryHarness);
 
     await waitFor(() => {
       expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
@@ -144,13 +119,17 @@ describe('LibrarySection', () => {
     expect(mockGetSellers).toHaveBeenCalledOnce();
   });
 
-  it('adds a new manufacturer via quick-add success and prepends it to the list', async () => {
-    render(LibrarySection);
+  it('loads the list again once a manufacturer is added', async () => {
+    render(LibraryHarness);
 
     await waitFor(() => {
       expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
     });
 
+    mockGetManufacturers.mockResolvedValue([
+      manufacturerRow,
+      { ...manufacturerRow, id: 'trn:manufacturer:new-maker', name: 'New Maker' }
+    ]);
     await fireEvent.click(screen.getByRole('button', { name: 'settings_library_add_new' }));
     await fireEvent.click(screen.getByRole('button', { name: 'quick-form-success' }));
 
@@ -159,7 +138,7 @@ describe('LibrarySection', () => {
   });
 
   it('edits a manufacturer and calls updateManufacturer through onSubmit', async () => {
-    render(LibrarySection);
+    render(LibraryHarness);
 
     await waitFor(() => {
       expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
@@ -172,6 +151,7 @@ describe('LibrarySection', () => {
     );
 
     expect(screen.getByText('settings_library_update_action')).toBeInTheDocument();
+    mockGetManufacturers.mockResolvedValue([{ ...manufacturerRow, name: 'acme updated' }]);
 
     await fireEvent.click(screen.getByRole('button', { name: 'quick-form-success' }));
 
@@ -189,8 +169,7 @@ describe('LibrarySection', () => {
   });
 
   it('applies seller edit updates in sellers tab', async () => {
-    libraryState.setLibraryTab('sellers');
-    render(LibrarySection);
+    render(LibraryHarness, { tab: 'sellers' });
 
     await waitFor(() => {
       expect(screen.getAllByText('Model Shop').length).toBeGreaterThan(0);
@@ -202,6 +181,7 @@ describe('LibrarySection', () => {
       })[0]
     );
 
+    mockGetSellers.mockResolvedValue([{ ...sellerRow, name: 'model shop updated' }]);
     await fireEvent.click(screen.getByRole('button', { name: 'quick-form-success' }));
 
     await waitFor(() => {
@@ -213,8 +193,7 @@ describe('LibrarySection', () => {
   });
 
   it('keeps the stored seller values that the edit form does not show', async () => {
-    libraryState.setLibraryTab('sellers');
-    render(LibrarySection);
+    render(LibraryHarness, { tab: 'sellers' });
 
     const [editButton] = await screen.findAllByRole('button', {
       name: 'settings_library_edit_row:Model Shop'
@@ -240,5 +219,40 @@ describe('LibrarySection', () => {
       countryCode: 'DE',
       createdAt: null
     });
+  });
+
+  it('keeps the tab and the search for the next visit', async () => {
+    const library = new LibraryState();
+    const { unmount } = render(LibraryHarness, { library, tab: 'sellers' });
+    await screen.findAllByText('Model Shop');
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
+    expect(screen.getByText('settings_library_empty_state')).toBeInTheDocument();
+    unmount();
+
+    render(LibraryHarness, { library, tab: 'sellers' });
+    expect(screen.getByRole('searchbox')).toHaveValue('nothing');
+  });
+
+  it('shows the first page of the results, and an earlier page when the last one is gone', async () => {
+    const makers = Array.from({ length: 11 }, (_, i) => ({
+      ...manufacturerRow,
+      id: `maker-${i}`,
+      name: `Maker ${i}`
+    }));
+    mockGetManufacturers.mockResolvedValue(makers);
+    const library = new LibraryState();
+    render(LibraryHarness, { library });
+    const next = { name: 'settings_library_pagination_next_aria' };
+    await fireEvent.click(await screen.findByRole('button', next));
+    expect(screen.getAllByText('Maker 10').length).toBeGreaterThan(0);
+
+    mockGetManufacturers.mockResolvedValue(makers.slice(0, 10));
+    await library.load();
+    expect((await screen.findAllByText('Maker 0')).length).toBeGreaterThan(0);
+
+    mockGetManufacturers.mockResolvedValue(makers);
+    await library.load();
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'maker' } });
+    expect(screen.getAllByText('Maker 0').length).toBeGreaterThan(0);
   });
 });
