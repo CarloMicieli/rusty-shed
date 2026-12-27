@@ -11,12 +11,14 @@
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const collectionState = getCollectionContext();
   const purchaseCurrency = new PurchaseCurrencyState();
+  const drawers = getGlobalDrawers();
 
   let settings = $state.raw<UserSettings_Serialize | null>(null);
   let loading = $state(true);
@@ -33,6 +35,7 @@
   onMount(() => {
     void loadSettings();
     void purchaseCurrency.load();
+    return drawers.onSaved('purchase', () => void purchaseCurrency.load());
   });
 
   async function handleConvert() {

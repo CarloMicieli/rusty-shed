@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
@@ -12,11 +13,13 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
 
   const depot = getDepotContext();
+  const drawers = getGlobalDrawers();
 
   let showDrawer = $state(false);
 
   onMount(() => {
     void depot.load();
+    return drawers.onSaved('purchase', () => void depot.load());
   });
 </script>
 

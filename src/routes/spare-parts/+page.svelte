@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Bolt from '@lucide/svelte/icons/bolt';
   import Package from '@lucide/svelte/icons/package';
   import Plus from '@lucide/svelte/icons/plus';
@@ -25,7 +25,7 @@
     type NormalizedError,
     type SafeResult
   } from '#lib/shared/domain/index.ts';
-  import { recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 
@@ -41,6 +41,7 @@
   const spareParts = new SparePartsState();
   setSparePartsContext(spareParts);
   const dashboard = getDashboardContext();
+  const drawers = getGlobalDrawers();
 
   const products = $derived(spareParts.products);
   const history = $derived(spareParts.history);
@@ -52,13 +53,15 @@
   let purchasedProductId = $state('');
   let confirmation = $state.raw<Confirmation | null>(null);
 
-  // The layout reloads the due list after a service is logged, from any page through the Add
-  // menu, so a new list is the signal that some pieces may have been used; others may have been
-  // bought from there
-  $effect(() => {
-    void dashboard.dueMaintenance;
-    void recordedPurchases.count;
-    untrack(() => void spareParts.load());
+  onMount(() => {
+    const load = () => void spareParts.load();
+    load();
+    const stops = [
+      drawers.onSaved('purchase', load),
+      // It may have used some pieces
+      drawers.onSaved('service', load)
+    ];
+    return () => stops.forEach((stop) => stop());
   });
   $effect(() => {
     if (!spareParts.historyError) return;

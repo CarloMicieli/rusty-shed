@@ -20,7 +20,7 @@ vi.mock('#lib/toaster.ts', () => ({
 }));
 
 const context = vi.hoisted(() => ({
-  drawers: { logMaintenance: vi.fn() },
+  drawers: { logMaintenance: vi.fn(), onSaved: vi.fn(() => () => {}) },
   collection: { rawItems: [] as unknown[] }
 }));
 

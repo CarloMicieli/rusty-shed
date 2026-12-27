@@ -31,7 +31,7 @@
   import { createCollectionState, setCollectionContext } from '#lib/features/collecting/index.ts';
   import { SearchBar } from '#lib/features/search/index.ts';
   import { PrototypeLibrary, setPrototypeLibrary } from '#lib/features/prototypes/index.ts';
-  import { PurchaseDrawer, recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { PurchaseDrawer } from '#lib/features/purchases/index.ts';
   import { LibraryState, setLibraryContext } from '#lib/features/settings/index.ts';
   import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
   import { LogMaintenanceDrawer } from '#lib/features/maintenance/index.ts';
@@ -198,7 +198,7 @@
             void collectionState.forceRefresh();
             void dashboardState.loadBudget();
             void publicationsState.load();
-            recordedPurchases.announce();
+            drawers.announceSaved('purchase');
           }}
         />
       {/if}
@@ -216,7 +216,10 @@
           open
           initialLocoId={drawers.vehicleId}
           onClose={() => drawers.closeMaintenance()}
-          onSuccess={() => void dashboardState.loadDueMaintenance()}
+          onSuccess={() => {
+            void dashboardState.loadDueMaintenance();
+            drawers.announceSaved('service');
+          }}
         />
       {/if}
     </Tooltip.Provider>

@@ -8,6 +8,9 @@ const mockInvoke = vi.hoisted(() => vi.fn());
 vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
   (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
 );
+vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
+);
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn().mockResolvedValue(vi.fn())
@@ -111,9 +114,11 @@ vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
 }));
 
 const loadBudget = vi.hoisted(() => vi.fn());
+const loadDueMaintenance = vi.hoisted(() => vi.fn());
 vi.mock('#lib/features/dashboard/DashboardState.svelte.ts', () => ({
   DashboardState: class {
     loadBudget = loadBudget;
+    loadDueMaintenance = loadDueMaintenance;
   },
   setDashboardContext: vi.fn(),
   getDashboardContext: vi.fn(() => ({}))
@@ -142,13 +147,22 @@ vi.mock('#lib/features/search/components/SearchBar.svelte', () => ({
 vi.mock('#lib/components/ui/sonner/index.ts', () => ({
   Toaster: function ToasterStub() {}
 }));
+const saveInDrawer = vi.hoisted(() => ({ purchase: () => {}, service: () => {} }));
 vi.mock('#lib/features/purchases/PurchaseDrawer.svelte', () => ({
-  default: function PurchaseDrawerStub() {}
+  default: function PurchaseDrawerStub(_: unknown, { onSaved }: { onSaved: () => void }) {
+    saveInDrawer.purchase = onSaved;
+  }
+}));
+vi.mock('#lib/features/maintenance/components/LogMaintenanceDrawer.svelte', () => ({
+  default: function LogMaintenanceDrawerStub(_: unknown, props: { onSuccess: () => void }) {
+    saveInDrawer.service = props.onSuccess;
+  }
 }));
 
 // ── Test target ───────────────────────────────────────────────
 
 import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
+import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
 import { toaster } from '#lib/toaster.ts';
 import Layout from '../../routes/+layout.svelte';
 
@@ -274,6 +288,35 @@ describe('routes/+layout.svelte', () => {
     // The library that the layout gives to the pages
     await getPrototypeLibrary().deleteLivery('livery-1');
     expect(collectionState.invalidate).toHaveBeenCalledOnce();
+  });
+
+  it('loads what a purchase or a service changes once, and tells the page behind', async () => {
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await screen.findByTestId('layout-slot');
+    const drawers = getGlobalDrawers();
+    const reload = { purchase: vi.fn(), service: vi.fn() };
+    drawers.onSaved('purchase', reload.purchase);
+    drawers.onSaved('service', reload.service);
+    const publicationLoads = () => invoked().filter((name) => name === 'get_publications').length;
+    loadBudget.mockClear();
+
+    drawers.addPurchase();
+    await vi.advanceTimersByTimeAsync(0);
+    saveInDrawer.purchase();
+    expect(collectionState.forceRefresh).toHaveBeenCalledOnce();
+    expect(loadBudget).toHaveBeenCalledOnce();
+    expect(publicationLoads()).toBe(1);
+    expect(reload.purchase).toHaveBeenCalledOnce();
+    expect(reload.service).not.toHaveBeenCalled();
+    expect(loadDueMaintenance).not.toHaveBeenCalled();
+
+    drawers.logMaintenance();
+    await vi.advanceTimersByTimeAsync(0);
+    saveInDrawer.service();
+    expect(loadDueMaintenance).toHaveBeenCalledOnce();
+    expect(reload.service).toHaveBeenCalledOnce();
+    expect(reload.purchase).toHaveBeenCalledOnce();
   });
 
   it('leaves nothing of the loading screen above the application shell', async () => {

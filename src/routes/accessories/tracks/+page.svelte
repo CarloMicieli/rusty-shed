@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import { Button, EmptyState, Input, Skeleton } from '#lib/components/index.ts';
@@ -22,7 +22,7 @@
   } from '#lib/features/track-inventory/TrackInventoryState.svelte.ts';
   import { trackTitle } from '#lib/features/track-inventory/utils/track-items.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
-  import { recordedPurchases } from '#lib/features/purchases/index.ts';
+  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 
@@ -36,6 +36,7 @@
 
   const tracks = new TrackInventoryState();
   setTrackInventoryContext(tracks);
+  const drawers = getGlobalDrawers();
 
   const activeId = $derived(tracks.activeId);
   const inventories = $derived(tracks.inventories);
@@ -117,10 +118,9 @@
     }
   }
 
-  // Loads again what was bought from the menu while this page is open
-  $effect(() => {
-    void recordedPurchases.count;
-    untrack(() => void tracks.load());
+  onMount(() => {
+    void tracks.load();
+    return drawers.onSaved('purchase', () => void tracks.load());
   });
 </script>
 

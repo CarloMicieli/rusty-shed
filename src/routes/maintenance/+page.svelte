@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import ClipboardPlus from '@lucide/svelte/icons/clipboard-plus';
   import Wrench from '@lucide/svelte/icons/wrench';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
@@ -7,7 +7,6 @@
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
-  import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import MaintenanceState, {
     setMaintenanceState
   } from '#lib/features/maintenance/MaintenanceState.svelte.ts';
@@ -21,7 +20,6 @@
   const maintenanceState = new MaintenanceState();
   setMaintenanceState(maintenanceState);
 
-  const dashboard = getDashboardContext();
   const drawers = getGlobalDrawers();
 
   const groups = $derived(groupMaintenance(maintenanceState.cards, collectionState.rawItems));
@@ -31,11 +29,9 @@
 
   let showAddCardModal = $state(false);
 
-  // The layout reloads the due list after a service is logged, from here or from the Add menu,
-  // so a new list is the signal that the cards may have changed too
-  $effect(() => {
-    void dashboard.dueMaintenance;
-    untrack(() => void maintenanceState.loadCards());
+  onMount(() => {
+    void maintenanceState.loadCards();
+    return drawers.onSaved('service', () => void maintenanceState.loadCards());
   });
 </script>
 
