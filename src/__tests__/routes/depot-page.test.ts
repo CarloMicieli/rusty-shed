@@ -6,7 +6,7 @@ const goto = vi.hoisted(() => vi.fn());
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('#lib/state/images.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
   default: vi.fn()
 }));

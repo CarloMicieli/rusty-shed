@@ -7,9 +7,9 @@ import {
   type PublicationView,
   type SellerView
 } from '#lib/bindings.ts';
+import { uploadImage } from '#lib/services/images.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
-import { uploadImage } from '#lib/utils/model-image.ts';
 
 export interface Library {
   publications: PublicationView[];
@@ -44,8 +44,8 @@ export function createPublication(
 export function uploadCover(
   id: string,
   { fileName, fileData }: CoverFile
-): Promise<SafeResult<void>> {
-  return safeCmd(() => uploadImage({ kind: 'publication', id }, fileName, fileData));
+): Promise<SafeResult<unknown>> {
+  return uploadImage({ kind: 'publication', id }, fileName, fileData);
 }
 
 export function updatePublication(

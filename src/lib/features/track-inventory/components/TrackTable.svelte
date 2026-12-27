@@ -7,7 +7,7 @@
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { loadTrackImage } from '#lib/utils/model-image.ts';
+  import { loadTrackImage } from '#lib/state/images.ts';
   import { shortage, trackTitle, trackTypeLabel } from '../utils/track-items';
   import type { TrackGroup } from '../utils/track-items';
 

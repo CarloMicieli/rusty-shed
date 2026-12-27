@@ -1,13 +1,11 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { listen } from '@tauri-apps/api/event';
-  import { readFile } from '@tauri-apps/plugin-fs';
   import * as m from '#lib/paraglide/messages.js';
-  import { toaster } from '#lib/toaster.ts';
+  import { ImagePanelState, MAX_IMAGE_SIZE_MB, type DropHandlers } from './ImagePanelState.svelte';
   import ImagePlaceholder from './ImagePlaceholder.svelte';
 
   interface Props {
@@ -42,58 +40,17 @@
     onError
   }: Props = $props();
 
+  const image = new ImagePanelState();
+
   let panel = $state<HTMLElement | null>(null);
-  let dragState = $state(false);
   let isEnlarged = $state(false);
-  let blobUrl = $state<string | null>(null);
 
-  const src = $derived(imageUrl ?? (imagePath ? blobUrl : null));
+  const src = $derived(imageUrl ?? image.url);
 
-  // Read the image directly from disk into a blob URL so the WebView asset
-  // cache (which ignores query parameters) is bypassed completely.
-  // Re-runs whenever imagePath or version changes (upload trigger).
   $effect(() => {
-    const path = imagePath;
-    void version; // register as dependency so upload bumps re-read
-
-    if (!path) {
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
-      blobUrl = null;
-      return;
-    }
-
-    let stale = false;
-    const ext = path.split('.').pop()?.toLowerCase() ?? 'jpg';
-    const mime = extMimeMap[ext] ?? 'image/jpeg';
-
-    void readFile(path)
-      .then((bytes) => {
-        if (stale) return;
-        const prev = blobUrl;
-        blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        if (prev) URL.revokeObjectURL(prev);
-      })
-      .catch((err: unknown) => {
-        if (!stale) console.error('[ImagePanel] readFile failed:', err);
-      });
-
-    return () => {
-      stale = true;
-    };
+    void version; // the file may be another one, under the same path
+    void image.show(imagePath);
   });
-
-  onDestroy(() => {
-    if (blobUrl) URL.revokeObjectURL(blobUrl);
-  });
-
-  const extMimeMap: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp'
-  };
-  const validMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  const MAX_SIZE_MB = 50;
 
   /**
    * Tauri reports drops for the whole window, so a panel underneath a dialog
@@ -106,94 +63,35 @@
     return onTop !== null && !panel.contains(onTop);
   }
 
-  $effect(() => {
-    let unlistenEnter: (() => void) | undefined;
-    let unlistenLeave: (() => void) | undefined;
-    let unlistenDrop: (() => void) | undefined;
-    let isDestroyed = false;
+  const drops: DropHandlers = {
+    isTarget: () => editable && !isCovered(),
+    onDropped: (file) => onImageDropped?.(file, URL.createObjectURL(file)),
+    onRefused: (reason) => {
+      if (reason === 'format') onError?.(m.upload_error_unsupported_format());
+      else if (reason === 'size')
+        onError?.(m.error_image_too_large({ maxSize: MAX_IMAGE_SIZE_MB }));
+      else onError?.(m.upload_error_unknown());
+    }
+  };
 
-    listen<{ paths: string[]; position: unknown }>('tauri://drag-enter', () => {
-      if (!editable || isCovered()) return;
-      dragState = true;
-    }).then((fn) => {
-      if (isDestroyed) fn();
-      else unlistenEnter = fn;
-    });
-
-    listen<{ paths: string[]; position: unknown }>('tauri://drag-leave', () => {
-      dragState = false;
-    }).then((fn) => {
-      if (isDestroyed) fn();
-      else unlistenLeave = fn;
-    });
-
-    listen<{ paths: string[]; position: unknown }>('tauri://drag-drop', async (event) => {
-      dragState = false;
-      if (!editable || isCovered()) return;
-
-      const paths = event.payload.paths;
-      if (paths.length === 0) return;
-
-      const filePath = paths[0];
-      const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
-      const mime = extMimeMap[ext];
-
-      if (!mime || !validMimeTypes.includes(mime)) {
-        toaster.error(m.upload_error_unsupported_format());
-        return;
-      }
-
-      try {
-        const bytes = await readFile(filePath);
-        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        const file = new File([bytes], filePath.split(/[\\/]/).pop() ?? 'image', { type: mime });
-        onImageDropped?.(file, blobUrl);
-      } catch {
-        toaster.error(m.upload_error_unknown());
-      }
-    }).then((fn) => {
-      if (isDestroyed) fn();
-      else unlistenDrop = fn;
-    });
-
-    return () => {
-      isDestroyed = true;
-      unlistenEnter?.();
-      unlistenLeave?.();
-      unlistenDrop?.();
-    };
-  });
+  onMount(() => image.followDrags(drops));
+  onDestroy(() => image.destroy());
 
   function handleDragOver(e: DragEvent) {
     e.preventDefault();
-    dragState = true;
+    image.isDraggedOver = true;
   }
 
   function handleDragLeave() {
-    dragState = false;
+    image.isDraggedOver = false;
   }
 
   function handleDrop(e: DragEvent) {
     e.preventDefault();
-    dragState = false;
+    image.isDraggedOver = false;
 
-    const files = e.dataTransfer?.files;
-    if (!files || files.length === 0) return;
-
-    const file = files[0];
-
-    if (!file.type.startsWith('image/')) {
-      onError?.(m.upload_error_unsupported_format());
-      return;
-    }
-
-    if (file.size > MAX_SIZE_MB * 1024 * 1024) {
-      onError?.(m.error_image_too_large({ maxSize: MAX_SIZE_MB }));
-      return;
-    }
-
-    const dropBlobUrl = URL.createObjectURL(file);
-    onImageDropped?.(file, dropBlobUrl);
+    const file = e.dataTransfer?.files[0];
+    if (file) image.accept(file, drops);
   }
 </script>
 
@@ -202,7 +100,7 @@
   class={[
     'hero-section relative overflow-hidden rounded-lg bg-muted',
     compact ? 'aspect-[3/2]' : imagePath || imageUrl ? 'aspect-[4/3] sm:aspect-[2/1]' : 'py-6',
-    dragState && 'ring-2 ring-primary'
+    image.isDraggedOver && 'ring-2 ring-primary'
   ]}
   role={compact ? 'group' : 'img'}
   aria-label={label}
@@ -253,8 +151,8 @@
     {/if}
   {:else}
     <ImagePlaceholder
-      text={dragState ? m.drag_drop_image_here() : undefined}
-      compact={compact && editable && !dragState}
+      text={image.isDraggedOver ? m.drag_drop_image_here() : undefined}
+      compact={compact && editable && !image.isDraggedOver}
     >
       {#if editable}
         <Button variant="secondary" size="sm" onclick={onBrowseImage}>

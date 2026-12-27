@@ -94,10 +94,9 @@
   import Layers from '@lucide/svelte/icons/layers';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
-  import { readFile } from '@tauri-apps/plugin-fs';
   import PreviewCardActions from '#lib/components/model-details/components/PreviewCardActions.svelte';
-  import { getCachedImage, setCachedImage } from '#lib/state/image-cache.ts';
-  import { getImage } from '#lib/utils/model-image.ts';
+  import { getCachedImage, imageVersion } from '#lib/state/image-cache.ts';
+  import { loadModelImage } from '#lib/state/images.ts';
 
   const displayManufacturer = $derived(model.manufacturer ?? m.components_unknownManufacturer());
 
@@ -179,75 +178,26 @@
     }
   });
 
-  let resolvedPhotoUrl = $state<string | null>(null);
+  const version = $derived(imageVersion(model.id));
 
-  function mimeFromPath(path: string): string {
-    const ext = path.split('.').pop()?.toLowerCase() ?? 'jpg';
-    const mimes: Record<string, string> = {
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-      webp: 'image/webp'
-    };
-    return mimes[ext] ?? 'image/jpeg';
-  }
-
-  async function pathToBlobUrl(filePath: string): Promise<string> {
-    const bytes = await readFile(filePath);
-    return URL.createObjectURL(new Blob([bytes], { type: mimeFromPath(filePath) }));
-  }
+  let loaded = $state.raw<{ id: string; version: number; url: string | null } | null>(null);
+  // Never show the photo of another model, or a replaced one, while the next one loads
+  const resolvedPhotoUrl = $derived(
+    model.photoUrl ??
+      (loaded?.id === model.id && loaded.version === version
+        ? loaded.url
+        : (getCachedImage(model.id) ?? null))
+  );
 
   $effect(() => {
-    const photoUrl = model.photoUrl;
-    const modelId = model.id;
+    if (model.photoUrl) return;
+    const wanted = { id: model.id, version };
     let stale = false;
-
-    async function load() {
-      // Cache hit — no IPC or file-system read needed (covers virtual scroll remounts).
-      const cached = getCachedImage(modelId);
-      if (cached) {
-        if (!stale) resolvedPhotoUrl = cached;
-        return;
-      }
-
-      let newUrl: string | null = null;
-      try {
-        if (photoUrl) {
-          newUrl =
-            photoUrl.startsWith('/') || photoUrl.includes('\\')
-              ? await pathToBlobUrl(photoUrl)
-              : photoUrl;
-        } else {
-          const path = await getImage({ kind: 'railwayModel', id: modelId });
-          if (path) newUrl = await pathToBlobUrl(path);
-        }
-      } catch (e) {
-        console.warn(`Failed to load image for model ${modelId}:`, e);
-      }
-
-      if (stale) {
-        // Effect was superseded — discard the URL we just created.
-        if (newUrl?.startsWith('blob:')) URL.revokeObjectURL(newUrl);
-        return;
-      }
-
-      // Store blob URLs in the cache so remounts are instant.
-      if (newUrl?.startsWith('blob:')) {
-        setCachedImage(modelId, newUrl);
-      }
-
-      const prev = resolvedPhotoUrl;
-      resolvedPhotoUrl = newUrl;
-      // Only revoke the previous URL if it is not the shared cached value.
-      if (prev?.startsWith('blob:') && getCachedImage(modelId) !== prev) {
-        URL.revokeObjectURL(prev);
-      }
-    }
-
-    void load();
+    void loadModelImage(wanted.id).then((url) => {
+      if (!stale) loaded = { ...wanted, url };
+    });
     return () => {
       stale = true;
-      // Do not revoke resolvedPhotoUrl here — it lives in the cache.
     };
   });
 </script>

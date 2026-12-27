@@ -47,7 +47,7 @@ async function renderDialog() {
 describe('ImageCropDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    onSave.mockResolvedValue(undefined);
+    onSave.mockResolvedValue({ ok: true, data: null });
   });
 
   it('saves the crop as a JPEG', async () => {
@@ -58,7 +58,10 @@ describe('ImageCropDialog', () => {
   });
 
   it('stays open and tells why the image was not saved', async () => {
-    onSave.mockRejectedValue({ BusinessRule: { message: 'Disk is full', error_id: 'x' } });
+    onSave.mockResolvedValue({
+      ok: false,
+      error: { kind: 'business_rule', message: 'Disk is full' }
+    });
     await fireEvent.click(await renderDialog());
     expect(await screen.findByText(/Disk is full/)).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();

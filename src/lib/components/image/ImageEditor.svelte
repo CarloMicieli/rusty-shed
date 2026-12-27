@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { convertFileSrc } from '@tauri-apps/api/core';
-  import { homeDir } from '@tauri-apps/api/path';
-  import { open } from '@tauri-apps/plugin-dialog';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { clearCachedImage } from '#lib/state/image-cache.ts';
+  import type { SafeResult } from '#lib/shared/domain/index.ts';
+  import { chooseImage } from '#lib/state/images.ts';
   import { toaster } from '#lib/toaster.ts';
   import ImageCropDialog from './ImageCropDialog.svelte';
   import ImagePanel from './ImagePanel.svelte';
@@ -23,10 +22,8 @@
     isCover?: boolean;
     /** A thumbnail that opens the full image, for headers */
     compact?: boolean;
-    /** Rejects when the image could not be stored */
-    onSave: (fileName: string, fileData: number[]) => Promise<void>;
-    /** Rejects when the image could not be deleted */
-    onDelete: () => Promise<void>;
+    onSave: (fileName: string, fileData: number[]) => Promise<SafeResult<unknown>>;
+    onDelete: () => Promise<SafeResult<unknown>>;
     /** Called after the image was saved or deleted */
     onChanged?: (change: 'saved' | 'deleted') => Promise<void> | void;
     onError?: (error: string) => void;
@@ -48,27 +45,19 @@
   }: Props = $props();
 
   let pending = $state.raw<{ src: string; fileName: string } | null>(null);
+  let isChoosing = false;
   let confirmingDelete = $state(false);
   // Incremented after each upload, as the new file may have the path of the old one
   let version = $state(0);
 
   async function handleBrowse() {
-    try {
-      const selected = await open({
-        multiple: false,
-        defaultPath: await homeDir().catch(() => undefined),
-        filters: [{ name: m.image_file_filter(), extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
-      });
-      if (typeof selected === 'string') {
-        pending = {
-          src: convertFileSrc(selected),
-          fileName: selected.split(/[\\/]/).pop() ?? 'image.jpg'
-        };
-      }
-    } catch (err) {
-      console.error('File selection error:', err);
-      onError(m.upload_error_unknown());
-    }
+    if (isChoosing) return;
+
+    isChoosing = true;
+    const chosen = await chooseImage(m.image_file_filter());
+    isChoosing = false;
+    if (!chosen.ok) onError(m.upload_error_unknown());
+    else if (chosen.data) pending = chosen.data;
   }
 
   function handleDropped(file: File, src: string) {
@@ -96,10 +85,8 @@
 
   async function handleDelete() {
     confirmingDelete = false;
-    try {
-      await onDelete();
-    } catch (err) {
-      console.error('Image deletion failed:', err);
+    const result = await onDelete();
+    if (!result.ok) {
       toaster.error(m.delete_image_error());
       return;
     }

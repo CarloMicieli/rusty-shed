@@ -1,10 +1,11 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import RailwayModelPreviewCard, {
   type ModelCategory
 } from '#lib/components/RailwayModelPreviewCard.svelte';
 import { commands } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
+import { clearCachedImage } from '#lib/state/image-cache.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 
 // Mock Paraglide messages
@@ -37,6 +38,10 @@ vi.mock('#lib/bindings.ts', () => ({
     getImage: vi.fn().mockResolvedValue(null),
     getLocale: vi.fn().mockResolvedValue('en-US')
   }
+}));
+
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  readFile: vi.fn().mockResolvedValue(new Uint8Array([1]))
 }));
 
 describe('RailwayModelPreviewCard', () => {
@@ -282,6 +287,21 @@ describe('RailwayModelPreviewCard', () => {
       expect(img).toBeTruthy();
       expect(img?.getAttribute('src')).toBe('https://example.com/photo.jpg');
     });
+  });
+
+  it('shows the stored photo, and the new one when it is replaced', async () => {
+    let next = 0;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:photo-${next++}`);
+    vi.mocked(commands.getImage).mockResolvedValue('/images/photo.jpg');
+    const { container } = render(RailwayModelPreviewCard, {
+      props: { model: { ...mockModel, id: 'with-photo' } }
+    });
+    const src = () => container.querySelector('img')?.getAttribute('src');
+    await waitFor(() => expect(src()).toBe('blob:photo-0'));
+
+    clearCachedImage('with-photo');
+    await waitFor(() => expect(src()).toBe('blob:photo-1'));
+    vi.mocked(commands.getImage).mockResolvedValue(null);
   });
 
   describe('Accessibility', () => {

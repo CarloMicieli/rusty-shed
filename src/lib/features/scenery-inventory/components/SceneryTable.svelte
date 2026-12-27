@@ -8,7 +8,7 @@
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { loadSceneryImage } from '#lib/utils/model-image.ts';
+  import { loadSceneryImage } from '#lib/state/images.ts';
   import { sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {

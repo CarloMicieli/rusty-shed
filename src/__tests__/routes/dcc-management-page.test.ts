@@ -6,7 +6,7 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
-vi.mock('#lib/utils/model-image.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('#lib/state/images.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
 
 import DigitalPage from '../../routes/dcc-management/+page.svelte';
 import {
