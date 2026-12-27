@@ -11,7 +11,7 @@
   import SettingsForm from '#lib/components/SettingsForm.svelte';
   import CloudBackupSection from '#lib/features/cloud-backup/components/CloudBackupSection.svelte';
   import ExportArchiveSection from '#lib/features/backup/export/components/ExportArchiveSection.svelte';
-  import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
+  import { LibrarySection } from '#lib/features/settings/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';

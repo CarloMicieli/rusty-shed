@@ -16,8 +16,7 @@ vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), signal: vi.fn() }
 }));
 
-import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
-import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import LibraryHarness from './LibraryHarness.svelte';
 
 const website = 'https://www.example.com/';
 
@@ -54,8 +53,6 @@ const seller = {
 describe('Library edit form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    libraryState.setLibrarySearchQuery('');
-    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
     mockCommands.getManufacturers.mockResolvedValue([manufacturer]);
     mockCommands.getSellers.mockResolvedValue([seller]);
     mockCommands.updateManufacturer.mockResolvedValue(manufacturer);
@@ -66,8 +63,7 @@ describe('Library edit form', () => {
     { tab: 'manufacturers', name: 'ACME', update: mockCommands.updateManufacturer },
     { tab: 'sellers', name: 'Model Shop', update: mockCommands.updateSeller }
   ] as const)('shows, keeps and clears the stored website of $tab', async (entity) => {
-    libraryState.setLibraryTab(entity.tab);
-    render(LibrarySection);
+    render(LibraryHarness, { tab: entity.tab });
 
     const openForm = async () => {
       const [edit] = await screen.findAllByRole('button', { name: `Edit ${entity.name}` });
@@ -82,6 +78,8 @@ describe('Library edit form', () => {
         expect.objectContaining({ websiteUrl: website })
       );
     });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     const input = await openForm();
     expect(input).toHaveValue(website);

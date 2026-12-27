@@ -1,15 +1,49 @@
-import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
+import {
+  commands,
+  type Manufacturer,
+  type ManufacturerMergeResult,
+  type Seller,
+  type SellerMergeResult,
+  type SellerView
+} from '#lib/bindings.ts';
 import type { QuickAddValues } from '#lib/features/quick-add/index.ts';
-import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
-import { mapFormToUpdatePayload } from '#lib/services/sellerAdapter.ts';
+import { mapFormToUpdatePayload, mapSellerToForm } from '#lib/services/sellerAdapter.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
+import type { LibraryEntityRow } from '../library-types';
 
 const cleaned = ({ name, websiteUrl, countryCode }: QuickAddValues) => ({
   name: name.trim(),
   websiteUrl: websiteUrl.trim() || null,
   countryCode: countryCode.trim().toUpperCase() || null
 });
+
+const manufacturerRow = (row: Manufacturer): LibraryEntityRow => ({
+  id: row.id,
+  name: row.name,
+  countryCode: row.countryCode ?? null,
+  websiteUrl: row.websiteUrl ?? null,
+  usageCount: row.usageCount,
+  isSystemSeeded: row.isSystemSeeded
+});
+
+const sellerRow = (row: SellerView): LibraryEntityRow => ({
+  id: row.id,
+  name: row.name,
+  countryCode: row.address?.country ?? null,
+  websiteUrl: row.websiteUrl ?? null,
+  usageCount: row.usageCount,
+  isSystemSeeded: row.isSystemSeeded,
+  seller: mapSellerToForm(row)
+});
+
+export function getManufacturers(): Promise<SafeResult<LibraryEntityRow[]>> {
+  return safeCmd(async () => (await commands.getManufacturers()).map(manufacturerRow));
+}
+
+export function getSellers(): Promise<SafeResult<LibraryEntityRow[]>> {
+  return safeCmd(async () => (await commands.getSellers()).map(sellerRow));
+}
 
 export function updateManufacturer(
   { id }: LibraryEntityRow,
@@ -30,4 +64,27 @@ export function updateSeller(
     ...cleaned(values)
   });
   return safeCmd(() => commands.updateSeller(payload));
+}
+
+export function deleteManufacturer(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteManufacturer(id));
+}
+
+export function deleteSeller(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteSeller(id));
+}
+
+/** Everything that used the source uses the target afterwards, and the source is deleted */
+export function mergeManufacturers(
+  sourceId: string,
+  targetId: string
+): Promise<SafeResult<ManufacturerMergeResult>> {
+  return safeCmd(() => commands.mergeManufacturers({ sourceId, targetId }));
+}
+
+export function mergeSellers(
+  sourceId: string,
+  targetId: string
+): Promise<SafeResult<SellerMergeResult>> {
+  return safeCmd(() => commands.mergeSellers({ sourceId, targetId }));
 }

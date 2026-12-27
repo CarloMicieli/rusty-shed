@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { LibraryEntityRow } from '#lib/services/entityLibrary.ts';
+  import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
 
   interface Props {
     open: boolean;

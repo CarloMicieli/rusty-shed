@@ -14,9 +14,8 @@ const { mockCommands, mockToaster } = vi.hoisted(() => ({
 vi.mock('#lib/bindings.ts', () => ({ commands: mockCommands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster: mockToaster }));
 
-import LibrarySection from '#lib/features/settings/components/library/LibrarySection.svelte';
 import MergeEntityDialog from '#lib/features/settings/components/library/MergeEntityDialog.svelte';
-import { libraryState } from '#lib/features/settings/LibraryState.svelte.ts';
+import LibraryHarness from './LibraryHarness.svelte';
 
 describe('MergeEntities', () => {
   it('requires selecting a target before merge confirm is enabled', () => {
@@ -127,9 +126,6 @@ describe.each([
 
   beforeEach(() => {
     vi.resetAllMocks();
-    libraryState.setLibrarySearchQuery('');
-    libraryState.setLibraryRows({ manufacturers: [], sellers: [], buyers: [] });
-    libraryState.setLibraryTab(tab);
     mockCommands.getManufacturers.mockResolvedValue([source, target]);
     mockCommands.getSellers.mockResolvedValue([source, target]);
   });
@@ -137,7 +133,7 @@ describe.each([
   async function startMerge() {
     const pending = Promise.withResolvers<{ relinkedCount: number }>();
     merge.mockReturnValue(pending.promise);
-    render(LibrarySection);
+    render(LibraryHarness, { tab });
 
     const [open] = await screen.findAllByRole('button', { name: 'Merge Source' });
     await fireEvent.click(open);

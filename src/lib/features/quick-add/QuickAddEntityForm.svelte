@@ -20,7 +20,6 @@
     onSubmit?: (values: QuickAddValues) => Promise<SafeResult<QuickAddEntity>>;
     onSuccess: (entity: QuickAddEntity) => void;
     onCancel: () => void;
-    onError?: (message: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
   }
 
@@ -33,7 +32,6 @@
     onSubmit,
     onSuccess,
     onCancel,
-    onError,
     onDirtyChange
   }: Props = $props();
 
@@ -94,7 +92,6 @@
         kind === 'conflict'
           ? m.quick_add_name_conflict({ entity: entityLabel })
           : m.quick_add_save_failed();
-      onError?.(saveError);
     }
   }
 
@@ -192,7 +189,7 @@
   {/if}
 
   {#if saveError}
-    <p class="text-xs text-destructive">{saveError}</p>
+    <p class="text-xs text-destructive" role="alert">{saveError}</p>
   {/if}
 
   <div class="flex items-center justify-end gap-2 pt-2">

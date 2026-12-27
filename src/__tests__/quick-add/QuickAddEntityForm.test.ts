@@ -107,19 +107,17 @@ describe('QuickAddEntityForm', () => {
     async (target, create) => {
       const user = userEvent.setup();
       const onSuccess = vi.fn();
-      const onError = vi.fn();
       create.mockRejectedValue({ Conflict: { message: 'clash', error_id: 'c-1' } });
 
       render(QuickAddEntityForm, {
-        props: { target, existingNames: ['QA Twin'], onSuccess, onCancel: vi.fn(), onError }
+        props: { target, existingNames: ['QA Twin'], onSuccess, onCancel: vi.fn() }
       });
 
       await user.type(screen.getByLabelText('Name'), 'QA-Twin');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       const message = `A ${target} with a very similar name already exists.`;
-      expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(onError).toHaveBeenCalledWith(message);
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expect(onSuccess).not.toHaveBeenCalled();
     }
   );
