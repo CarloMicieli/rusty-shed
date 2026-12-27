@@ -4,8 +4,6 @@ import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
 
 // Mock Paraglide messages used by InPlaceEdit
 vi.mock('#lib/paraglide/messages.js', () => ({
-  edit_field_save: () => 'Save',
-  edit_field_cancel: () => 'Cancel',
   edit_field_placeholder_empty: () => 'Click to add...',
   edit_save_error: () => 'Failed to save. Your changes are preserved.'
 }));

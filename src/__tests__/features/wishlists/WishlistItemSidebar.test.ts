@@ -56,7 +56,6 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   input_invalid_amount: () => 'This is not a valid amount',
   wishlist_item_price_negative: () => 'Price must be zero or greater',
   wishlist_item_edit_field_label: ({ field }: { field: string }) => `Edit ${field}`,
-  wishlist_item_edit_cancel_label: () => 'Cancel editing',
   wishlist_item_error: () => 'Failed to load item',
   placeholder_amount: () => '0.00',
   wishlist_price_section: () => 'Seller prices',
