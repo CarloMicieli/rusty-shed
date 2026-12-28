@@ -14,6 +14,7 @@ import type {
   TrainFormationSummary,
   TrainFormationView,
   SetPlaceDetailsArgs,
+  SetWagonLoadsArgs,
   UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
@@ -238,6 +239,13 @@ export class TrainFormationState {
     return this.#thenLoadDetail(
       'change the details of the place',
       service.setPlaceDetails(elementId, args)
+    );
+  }
+
+  setWagonLoads(elementId: string, args: SetWagonLoadsArgs): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'change the loads of the wagon',
+      service.setWagonLoads(elementId, args)
     );
   }
 

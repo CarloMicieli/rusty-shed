@@ -5,6 +5,7 @@ use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeView;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
 use crate::train_formations::domain::formation::place_details::Evidence;
+use crate::train_formations::domain::formation::wagon_load::{LoadsTooLong, WagonLoad};
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -76,6 +77,10 @@ pub struct FormationElementView {
     pub match_rule: MatchRule,
     /// What else is known of the vehicle of the real train.
     pub details: PlaceDetailsView,
+    /// The containers on the wagon.
+    pub loads: Vec<WagonLoad>,
+    /// Set when the loads are longer than the assigned wagon, as far as its length is known.
+    pub loads_too_long: Option<LoadsTooLong>,
     /// Derived: whether this slot counts as a traction source.
     pub is_traction_slot: bool,
 }

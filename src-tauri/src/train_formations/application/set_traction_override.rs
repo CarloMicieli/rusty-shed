@@ -49,6 +49,8 @@ mod tests {
             traction_override,
             match_rule: MatchRule::default(),
             details: PlaceDetailsView::default(),
+            loads: Vec::new(),
+            loads_too_long: None,
             is_traction_slot: traction_override >= 0,
         }
     }

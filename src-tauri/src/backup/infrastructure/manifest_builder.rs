@@ -1319,6 +1319,21 @@ async fn export_train_formations_if_needed(
                     .map_err(|e| ExportError::DatabaseError(e.to_string()))
             };
 
+            let loads: Vec<(String, Option<String>, i64)> = sqlx::query_as(
+                "SELECT size, livery, quantity FROM formation_element_loads \
+                 WHERE element_id = ? ORDER BY position",
+            )
+            .bind(&element_id)
+            .fetch_all(pool)
+            .await
+            .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+            let loads: Vec<Value> = loads
+                .into_iter()
+                .map(|(size, livery, quantity)| {
+                    json!({ "size": size, "livery": livery, "quantity": quantity })
+                })
+                .collect();
+
             elements.push(strip_null_fields(json!({
                 "id": element_id,
                 "prototypeId": row.try_get::<String, _>("prototype_id").ok(),
@@ -1333,6 +1348,7 @@ async fn export_train_formations_if_needed(
                 "roadNumber": optional_text("road_number")?,
                 "note": optional_text("note")?,
                 "evidence": optional_text("evidence")?,
+                "loads": (!loads.is_empty()).then_some(loads),
             })));
         }
 

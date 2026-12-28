@@ -20,6 +20,7 @@ const commands = vi.hoisted(() => ({
   getFormationCandidates: vi.fn(),
   setMatchRule: vi.fn(),
   setPlaceDetails: vi.fn(),
+  setWagonLoads: vi.fn(),
   getLiveries: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
@@ -700,6 +701,79 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       );
       expect(commands.assignRollingStockToElement).not.toHaveBeenCalled();
       expect(drawer.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    });
+  });
+
+  describe('with containers on a wagon', () => {
+    const wagon = makeElement({
+      id: 'wagon-slot',
+      prototype: makePrototype({ seriesCode: 'Sgns', category: 'FREIGHT_CAR', isMotorized: false }),
+      is_traction_slot: false,
+      loads: [
+        { size: 'FEET45', livery: 'Hapag-Lloyd', quantity: 1 },
+        { size: 'FEET20', livery: null, quantity: 2 }
+      ]
+    });
+    const show = (...places: (typeof wagon)[]) =>
+      commands.getTrainFormation.mockResolvedValue(makeDetail({ id: 'tee', elements: places }));
+
+    it('lists them, and warns when they are too long', async () => {
+      show(
+        { ...wagon, loads_too_long: { loads_mm: 296.9, wagon_mm: 228.7 } },
+        { ...wagon, id: 'other' }
+      );
+      await renderPage(FormationPage);
+      const [first, second] = screen.getAllByRole('list', { name: 'Containers' });
+      expect(
+        within(first)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['1 × 45 feet · Hapag-Lloyd', '2 × 20 feet']);
+      expect(second).toBeInTheDocument();
+      expect(screen.getAllByText(/longer than the wagon/)).toHaveLength(1);
+      expect(screen.getByText(/longer than the wagon: 296.9 mm.* 228.7 mm/)).toBeInTheDocument();
+    });
+
+    it('changes, adds and removes them', async () => {
+      show(wagon);
+      commands.setWagonLoads.mockRejectedValueOnce(new Error('Locked'));
+      commands.setWagonLoads.mockResolvedValue(wagon);
+      await renderPage(FormationPage);
+      await chooseAction(/More actions: 1,/, 'Containers');
+      const drawer = within(await screen.findByRole('dialog'));
+      await fireEvent.click(drawer.getByRole('button', { name: 'Remove the containers 1' }));
+      await fireEvent.click(drawer.getByRole('button', { name: 'Add containers' }));
+      const quantities = drawer.getAllByLabelText('Quantity');
+      expect(quantities).toHaveLength(2);
+      await fireEvent.input(quantities[1], { target: { value: '0' } });
+      await fireEvent.input(drawer.getAllByLabelText('Livery')[1], { target: { value: ' DB ' } });
+      await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+      expect(drawer.getByText('Use a whole number from 1 to 99')).toBeInTheDocument();
+      expect(commands.setWagonLoads).not.toHaveBeenCalled();
+      await fireEvent.input(quantities[1], { target: { value: '3' } });
+      await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+      expect(await drawer.findByRole('alert')).toBeInTheDocument();
+      await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.setWagonLoads).toHaveBeenLastCalledWith(
+        'wagon-slot',
+        {
+          loads: [
+            { size: 'FEET20', livery: null, quantity: 2 },
+            { size: 'FEET20', livery: 'DB', quantity: 3 }
+          ]
+        },
+        'en'
+      );
+    });
+
+    it('offers them only for a wagon', async () => {
+      await renderPage(FormationPage);
+      const trigger = screen.getByRole('button', { name: /More actions: 2,/ });
+      await fireEvent.pointerDown(trigger, { button: 0 });
+      await fireEvent.click(trigger);
+      expect(await screen.findByRole('menuitem', { name: 'Assign a model' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Containers' })).not.toBeInTheDocument();
     });
   });
 

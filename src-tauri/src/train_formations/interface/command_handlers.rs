@@ -20,6 +20,7 @@ use crate::train_formations::application::{
     set_match_rule::SetMatchRuleUseCase,
     set_place_details::SetPlaceDetailsUseCase,
     set_traction_override::SetTractionOverrideUseCase,
+    set_wagon_loads::SetWagonLoadsUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::formation::formation_element::RemovedElement;
@@ -31,7 +32,7 @@ use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, DuplicateTrainFormationArgs, MoveRollingStockToElementArgs,
     ReorderFormationElementsArgs, SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs,
-    UpdateTrainFormationArgs,
+    SetWagonLoadsArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -302,6 +303,23 @@ pub async fn set_place_details_inner(
     Ok(result)
 }
 
+pub async fn set_wagon_loads_inner(
+    state: &AppState,
+    element_id: String,
+    args: SetWagonLoadsArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Setting the loads of element {element_id}");
+
+    args.validate().map_err(CommandError::from)?;
+    let loads = args.loads.into_iter().map(Into::into).collect();
+
+    let mut uow = state.unit_of_work().await?;
+    let result = SetWagonLoadsUseCase::execute(&mut uow, element_id, loads, lang).await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
 pub async fn set_traction_override_inner(
     state: &AppState,
     element_id: String,
@@ -510,6 +528,18 @@ pub async fn set_place_details(
     set_place_details_inner(&state, element_id, args, lang).await
 }
 
+/// Put containers on the wagon of a formation element, in place of those that it has.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_wagon_loads(
+    state: tauri::State<'_, AppState>,
+    element_id: String,
+    args: SetWagonLoadsArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    set_wagon_loads_inner(&state, element_id, args, lang).await
+}
+
 /// Choose which vehicles are the right ones for a formation element.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -558,7 +588,10 @@ mod tests {
     use super::*;
     use crate::core::domain::calendar::Year;
     use crate::core::domain::domain_error::RefusalReason;
+    use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::formation::place_details::Evidence;
+    use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
+    use crate::train_formations::interface::command_args::WagonLoadArgs;
     use pretty_assertions::{assert_eq, assert_ne};
     use sqlx::SqlitePool;
 
@@ -1246,5 +1279,100 @@ mod tests {
 
         let after = detail_of(&state, &id).await;
         assert_eq!(format!("{after:?}"), format!("{before:?}"));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_loads_in_a_copy_and_after_an_undo(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        insert_vehicle(&pool).await;
+        sqlx::query(
+            "UPDATE prototypes SET specification_type = 'FREIGHT_CAR', family_code = 'Sgns' WHERE id = 'coach'",
+        )
+            .execute(&pool)
+            .await
+            .expect("make it a wagon");
+        let id = create_train_formation_inner(&state, args_named("Containers"))
+            .await
+            .expect("create")
+            .id;
+        let wagon = add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add")
+            .remove(0);
+        let loads = vec![
+            WagonLoad {
+                size: ContainerSize::Feet40,
+                livery: Some("Maersk".into()),
+                quantity: 1,
+            },
+            WagonLoad {
+                size: ContainerSize::Feet20,
+                livery: None,
+                quantity: 2,
+            },
+        ];
+        let args = SetWagonLoadsArgs {
+            loads: loads
+                .iter()
+                .cloned()
+                .map(|load| WagonLoadArgs {
+                    size: load.size,
+                    livery: load.livery,
+                    quantity: load.quantity,
+                })
+                .collect(),
+        };
+        set_wagon_loads_inner(&state, wagon.clone(), args, Language::English)
+            .await
+            .expect("load the wagon");
+        set_match_rule_inner(
+            &state,
+            wagon.clone(),
+            SetMatchRuleArgs {
+                match_rule: MatchRule::Family,
+            },
+            Language::English,
+        )
+        .await
+        .expect("accept the family");
+        set_place_details_inner(
+            &state,
+            wagon.clone(),
+            SetPlaceDetailsArgs {
+                service_level: None,
+                livery_id: None,
+                road_number: Some("4505 123".into()),
+                note: None,
+                evidence: None,
+            },
+            Language::English,
+        )
+        .await
+        .expect("describe the wagon");
+
+        let copy = duplicate_train_formation_inner(
+            &state,
+            id.clone(),
+            DuplicateTrainFormationArgs { with_models: false },
+        )
+        .await
+        .expect("duplicate");
+        let copied = detail_of(&state, &copy.id).await.elements.remove(0);
+        assert_eq!(copied.loads, loads);
+        assert_eq!(copied.match_rule, MatchRule::Family);
+        assert_eq!(copied.details.road_number.as_deref(), Some("4505 123"));
+
+        let original = detail_of(&state, &id).await.elements.remove(0);
+        assert_eq!(original.loads, loads);
+        let removed = remove_formation_element_inner(&state, wagon)
+            .await
+            .expect("remove");
+        let json = serde_json::to_string(&removed).expect("serialize");
+        let removed = serde_json::from_str(&json).expect("deserialize");
+        restore_formation_element_inner(&state, removed, Language::English)
+            .await
+            .expect("restore");
+        let restored = detail_of(&state, &id).await.elements.remove(0);
+        assert_eq!(format!("{restored:?}"), format!("{original:?}"));
     }
 }

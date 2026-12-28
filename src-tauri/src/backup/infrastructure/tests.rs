@@ -527,6 +527,61 @@ mod roundtrip {
         assert_eq!(place, (None, Some("101 001".into())));
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_loads_of_the_wagons(pool: sqlx::SqlitePool) {
+        const LOADS: &str = "SELECT element_id, position, size, livery, quantity \
+                             FROM formation_element_loads ORDER BY element_id, position";
+        type Load = (String, i64, String, Option<String>, i64);
+        seed_pool(&pool).await;
+        // The locomotive can't have loads: the application would not let the user add them
+        sqlx::raw_sql(
+            "INSERT INTO prototypes \
+             (id, railway_company_id, series_code, specification_type, is_motorized, is_custom) \
+             VALUES ('wagon', 'trn:railway-company:test-railway', 'Sgns', 'FREIGHT_CAR', 0, 1); \
+             INSERT INTO formation_elements (id, formation_id, prototype_id, position_order) \
+             VALUES ('fe-wagon', 'tf-test-001', 'wagon', 1); \
+             INSERT INTO formation_element_loads (element_id, position, size, livery, quantity) \
+             VALUES ('fe-wagon', 0, 'FEET45', 'Hapag-Lloyd', 1), ('fe-wagon', 1, 'FEET20', NULL, 2); \
+             INSERT INTO formation_element_loads (element_id, position, size, quantity) \
+             SELECT id, 0, 'FEET20', 1 FROM formation_elements WHERE position_order = 0;",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed loads");
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        assert_eq!(
+            result.issues,
+            [ImportIssue {
+                record_type: ImportRecordType::FormationElements,
+                record: "Test Formation: 1".into(),
+                reason: ImportIssueReason::InvalidValue,
+                detail: Some("loads".into()),
+            }]
+        );
+        let imported: Vec<Load> = sqlx::query_as(LOADS)
+            .fetch_all(&import_pool)
+            .await
+            .expect("imported loads");
+        assert_eq!(
+            imported,
+            [
+                (
+                    "fe-wagon".into(),
+                    0,
+                    "FEET45".into(),
+                    Some("Hapag-Lloyd".into()),
+                    1
+                ),
+                ("fe-wagon".into(), 1, "FEET20".into(), None, 2),
+            ]
+        );
+    }
+
     /// A slot with a model, one never assigned, and one whose model was deleted.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_the_unassigned_slots_of_a_formation(pool: sqlx::SqlitePool) {

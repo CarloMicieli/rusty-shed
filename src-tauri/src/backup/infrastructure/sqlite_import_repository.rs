@@ -1934,6 +1934,41 @@ impl SqliteImportRepository {
                     );
                 }
                 vehicles.extend(vehicle);
+
+                if element.loads.is_empty() {
+                    continue;
+                }
+                if !Self::exists_by_id(
+                    tx,
+                    "SELECT COUNT(1) FROM prototypes \
+                     WHERE id = ? AND specification_type = 'FREIGHT_CAR'",
+                    &element.prototype_id,
+                )
+                .await?
+                {
+                    log.add(
+                        ImportRecordType::FormationElements,
+                        &element_label,
+                        ImportIssueReason::InvalidValue,
+                        Some("loads".to_string()),
+                    );
+                    continue;
+                }
+                for (position, load) in (0_i64..).zip(&element.loads) {
+                    let result = sqlx::query(
+                        "INSERT INTO formation_element_loads \
+                         (element_id, position, size, livery, quantity) \
+                         VALUES (?, ?, ?, ?, ?)",
+                    )
+                    .bind(&element.id)
+                    .bind(position)
+                    .bind(&load.size)
+                    .bind(&load.livery)
+                    .bind(load.quantity)
+                    .execute(&mut **tx)
+                    .await;
+                    log.saved(ImportRecordType::FormationElements, &element_label, result)?;
+                }
             }
         }
 

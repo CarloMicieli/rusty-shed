@@ -26,6 +26,7 @@ import type {
   SetMatchRuleArgs,
   SetPlaceDetailsArgs,
   SetTractionOverrideArgs,
+  SetWagonLoadsArgs,
   PrototypeArgs,
   CreateFormationCategoryArgs
 } from '#lib/bindings.ts';
@@ -131,6 +132,13 @@ export async function setPlaceDetails(
   args: SetPlaceDetailsArgs
 ): Promise<SafeResult<FormationElementView>> {
   return safeCmd(() => commands.setPlaceDetails(elementId, args, getLocale()));
+}
+
+export async function setWagonLoads(
+  elementId: string,
+  args: SetWagonLoadsArgs
+): Promise<SafeResult<FormationElementView>> {
+  return safeCmd(() => commands.setWagonLoads(elementId, args, getLocale()));
 }
 
 export async function setTractionOverride(

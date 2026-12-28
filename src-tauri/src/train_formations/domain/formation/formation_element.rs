@@ -1,6 +1,7 @@
 use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
+use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
 /// An ordered slot in a `TrainFormation`'s composition.
@@ -37,6 +38,9 @@ pub struct FormationElement {
 
     /// What else is known of the vehicle of the real train.
     pub details: PlaceDetails,
+
+    /// The containers on the wagon.
+    pub loads: Vec<WagonLoad>,
 }
 
 impl FormationElement {

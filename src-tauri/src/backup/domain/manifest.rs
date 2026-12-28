@@ -831,6 +831,20 @@ pub struct FormationElementRecord {
     /// `DOCUMENTED` or `ASSUMED`
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
+    /// The containers on the wagon
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub loads: Vec<WagonLoadRecord>,
+}
+
+/// Containers of the same kind on a wagon of a train formation.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct WagonLoadRecord {
+    /// `FEET20`, `FEET30`, `FEET40` or `FEET45`
+    pub size: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub livery: Option<String>,
+    pub quantity: i64,
 }
 
 /// A user wishlist with its items.
