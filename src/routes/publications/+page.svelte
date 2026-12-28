@@ -27,14 +27,18 @@
     publicationForm,
     type PublicationForm
   } from '#lib/features/publications/schemas/publication-forms.ts';
-  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import {
+    getErrorMessage,
+    type NormalizedError,
+    type SafeResult
+  } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   interface Confirmation {
     title: string;
     message: string;
     action: string;
-    failure: string;
+    failure: (error: NormalizedError) => string;
     run: () => Promise<SafeResult<unknown>>;
   }
 
@@ -112,7 +116,7 @@
         ? m.publications_remove_purchase_confirm_message({ title: publicationTitle(publication) })
         : m.publications_remove_confirm_message({ title: publicationTitle(publication) }),
       action,
-      failure: m.publications_error_status(),
+      failure: () => m.publications_error_status(),
       run: () => publications.setOwnership(publication.id, null)
     };
   }
@@ -122,7 +126,7 @@
       title: m.publications_purchase_remove(),
       message: m.publications_purchase_remove_confirm({ title: publicationTitle(publication) }),
       action: m.publications_purchase_remove(),
-      failure: m.publications_error_remove_purchase(),
+      failure: () => m.publications_error_remove_purchase(),
       run: () => publications.setPurchase(publication.id, null)
     };
   }
@@ -132,7 +136,10 @@
       title: m.publications_delete_confirm_title(),
       message: m.publications_delete_confirm_message({ title: publicationTitle(publication) }),
       action: m.common_delete(),
-      failure: m.publications_error_delete(),
+      failure: ({ reason }) =>
+        reason?.code === 'IN_USE'
+          ? m.publications_error_delete_purchased()
+          : m.publications_error_delete(),
       run: () => publications.delete(publication.id)
     };
   }
@@ -142,7 +149,7 @@
     confirmation = null;
     if (!confirmed) return;
     const result = await confirmed.run();
-    if (!result.ok) toaster.error({ title: confirmed.failure });
+    if (!result.ok) toaster.error({ title: confirmed.failure(result.error) });
   }
 
   onMount(() => {

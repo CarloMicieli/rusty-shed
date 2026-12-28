@@ -418,6 +418,23 @@ describe('routes/publications/+page.svelte', () => {
     expect(titles()).toContain('Steam');
   });
 
+  it('explains that the purchase of a publication has to go before it', async () => {
+    commands.deletePublication.mockRejectedValueOnce({
+      Conflict: { reason: { code: 'IN_USE' }, message: 'The publication has a purchase' }
+    });
+    await renderPage();
+    const details = await openDetails('Steam');
+    await fireEvent.click(details.getByRole('button', { name: 'Delete publication' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    await fireEvent.click(question.getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledExactlyOnceWith({
+        title: m.publications_error_delete_purchased()
+      })
+    );
+    expect(titles()).toContain('Steam');
+  });
+
   it('adds to the want list and takes off it without asking', async () => {
     await renderPage();
     const alpine = await openDetails('Alpine Lines');

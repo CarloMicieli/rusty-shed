@@ -78,6 +78,9 @@ impl UpdatePublicationUseCase {
 }
 
 /// Deletes a publication, and its magazine when that was the last issue.
+///
+/// A publication with a purchase is refused, like a spare part: the money spent would disappear
+/// from the budget of a past year.
 pub struct DeletePublicationUseCase;
 
 impl DeletePublicationUseCase {
@@ -87,6 +90,12 @@ impl DeletePublicationUseCase {
         U: PublicationsUowExt,
     {
         let mut repo = unit_of_work.publications_repo();
+        if load(repo.as_mut(), id).await?.purchase.is_some() {
+            return Err(DomainError::conflict(
+                RefusalReason::InUse,
+                format!("The publication {id} has a purchase"),
+            ));
+        }
         if !repo.delete(id).await? {
             return Err(publication_not_found(id));
         }

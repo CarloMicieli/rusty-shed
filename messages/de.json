@@ -1407,6 +1407,7 @@
   "publications_error_duplicate_issue": "Dieses Heft ist bereits unter Ihren Publikationen",
   "publications_error_status": "Der Status konnte nicht geändert werden",
   "publications_error_delete": "Die Publikation konnte nicht gelöscht werden",
+  "publications_error_delete_purchased": "Eine gekaufte Publikation kann nicht gelöscht werden. Entfernen Sie zuerst den Kauf.",
   "publications_error_rename": "Die Zeitschrift konnte nicht umbenannt werden",
   "publications_error_rename_duplicate": "Es gibt bereits eine Zeitschrift mit diesem Namen",
   "publications_validation_title": "Titel ist erforderlich",

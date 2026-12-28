@@ -4,7 +4,7 @@ use super::command_args::*;
 use super::command_handlers::*;
 use super::query_handlers::*;
 use crate::core::domain::currency::Currency;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::error::CommandError;
 use crate::media::domain::ImageKind;
@@ -262,6 +262,20 @@ async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
 
         let stored = get_image_inner(&state, image.clone()).await.unwrap();
         assert!(stored.is_some());
+
+        // The purchase has to go first
+        let refused = delete_publication_inner(&state, id.clone()).await;
+        assert!(matches!(
+            refused,
+            Err(CommandError::Conflict {
+                reason: RefusalReason::InUse,
+                ..
+            })
+        ));
+        assert!(find(&state, &id).await.purchase.is_some());
+        let stored = get_image_inner(&state, image.clone()).await.unwrap();
+        assert!(stored.is_some());
+        correct(&state, &id, None).await.unwrap();
 
         delete_publication_inner(&state, id.clone()).await.unwrap();
 
