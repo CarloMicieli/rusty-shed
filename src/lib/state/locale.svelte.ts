@@ -8,8 +8,14 @@ import type { Language } from '#lib/bindings.ts';
 class LocaleStateClass {
   activeLocale = $state<Language>((getLocale() as Language) ?? 'en');
 
+  constructor() {
+    document.documentElement.lang = this.activeLocale;
+  }
+
   setActiveLocale(locale: Language): void {
     this.activeLocale = locale;
+    // Screen readers choose the pronunciation from it
+    document.documentElement.lang = locale;
   }
 }
 
