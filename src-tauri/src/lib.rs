@@ -121,6 +121,27 @@ async fn init_database(state: tauri::State<'_, AppState>) -> Result<(), CommandE
         .record_trace_err()
 }
 
+pub async fn check_database_inner(state: &AppState) -> Result<(), CommandError> {
+    Database::check(&state.db_pool()).await.map_err(|e| {
+        tracing::error!(error = %e, path = %state.db_path().display(), "the database can't be read");
+        CommandError::database(e.to_string())
+    })
+}
+
+/// Tells whether the database can be read, before anything is written to it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+async fn check_database(state: tauri::State<'_, AppState>) -> Result<(), CommandError> {
+    check_database_inner(&state).await.record_trace_err()
+}
+
+/// Returns where the file of the database is, for a user who has to restore it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+fn get_database_path(state: tauri::State<'_, AppState>) -> String {
+    state.db_path().display().to_string()
+}
+
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 fn show_main_window(window: tauri::Window) -> Result<(), CommandError> {
@@ -172,6 +193,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             debug_command_handlers::get_db_stats,
             debug_command_handlers::get_recent_logs,
             init_database,
+            check_database,
+            get_database_path,
             show_main_window,
             manufacturers_command_handlers::get_manufacturers,
             manufacturers_command_handlers::create_manufacturer,
@@ -424,8 +447,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
             let db_path = data_dir::database_path(app)
                 .map_err(|e| anyhow::anyhow!("Failed to resolve db path: {e}"))?;
-            let pool = tauri::async_runtime::block_on(Database::new_sqlite_pool(&db_path))
-                .map_err(|e| anyhow::anyhow!(e))?;
+            // Not opened yet: an error here would end the application before it has a window, while
+            // the frontend can tell the user about the one of `check_database`
+            let pool =
+                tauri::async_runtime::block_on(async { Database::lazy_sqlite_pool(&db_path) })
+                    .map_err(|e| anyhow::anyhow!(e))?;
 
             // The folders of the images are created below
             let media_root = app.path().app_local_data_dir()?;

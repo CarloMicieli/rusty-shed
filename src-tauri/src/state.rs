@@ -314,7 +314,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::init_database_inner;
+    use crate::{check_database_inner, init_database_inner};
     use pretty_assertions::assert_eq;
 
     /// A restore replaces the database file, so that no connection may be left on it.
@@ -349,6 +349,52 @@ mod tests {
         assert!(outcomes.1.is_ok(), "{:?}", outcomes.1);
         assert!(outcomes.2.is_ok(), "{:?}", outcomes.2);
         assert!(state.is_initialized());
+    }
+
+    /// A file with the header of a database, but nothing else that can be read.
+    async fn damaged_database(folder: &Path) -> Vec<u8> {
+        let path = folder.join("healthy.sqlite");
+        let pool = Database::new_sqlite_pool(&path).await.expect("pool");
+        Database::run_migrations(&pool).await.expect("migrations");
+        pool.close().await;
+        let mut bytes = std::fs::read(&path).expect("the file should be readable");
+        std::fs::remove_file(&path).expect("the file should be removable");
+        bytes[100..].fill(0xff);
+        bytes
+    }
+
+    #[tokio::test]
+    async fn it_should_report_a_damaged_database_and_leave_it_as_it_is() {
+        let folder = tempfile::tempdir().expect("folder");
+        let damaged = damaged_database(folder.path()).await;
+        let path = folder.path().join("database.sqlite");
+
+        for content in [b"not a database, but the only copy".to_vec(), damaged] {
+            std::fs::write(&path, &content).expect("the file should be writable");
+            let state =
+                AppState::for_test(Database::lazy_sqlite_pool(&path).expect("a pool without file"));
+
+            let checked = check_database_inner(&state).await;
+            assert!(
+                matches!(checked, Err(CommandError::DatabaseError { .. })),
+                "{checked:?}"
+            );
+            let initialized = init_database_inner(&state).await;
+            assert!(
+                matches!(initialized, Err(CommandError::DatabaseError { .. })),
+                "{initialized:?}"
+            );
+            state.close_database().await;
+            assert!(content == std::fs::read(&path).expect("the file should still be there"));
+
+            // The user moves the file away, and tries again
+            std::fs::remove_file(&path).expect("the file should be removable");
+            let state =
+                AppState::for_test(Database::lazy_sqlite_pool(&path).expect("a pool without file"));
+            let checked = check_database_inner(&state).await;
+            assert!(checked.is_ok(), "{checked:?}");
+            state.close_database().await;
+        }
     }
 
     #[sqlx::test]

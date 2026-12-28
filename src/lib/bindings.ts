@@ -12,6 +12,10 @@ export const commands = {
 	/** Return the latest persisted application log lines. */
 	getRecentLogs: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("get_recent_logs", { limit }, options),
 	initDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("init_database", undefined, options),
+	/** Tells whether the database can be read, before anything is written to it. */
+	checkDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("check_database", undefined, options),
+	/** Returns where the file of the database is, for a user who has to restore it. */
+	getDatabasePath: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_database_path", undefined, options),
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),
 	/** Tauri command to retrieve all manufacturers. */
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
