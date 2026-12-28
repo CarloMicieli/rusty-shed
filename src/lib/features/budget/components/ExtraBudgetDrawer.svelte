@@ -13,6 +13,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { monthNames } from '../utils/budget-year';
 
   interface Props {
@@ -35,6 +36,7 @@
 
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
 
   const form = createDrawerForm<
     { month: string; amount: number | null; reason: string },
@@ -61,7 +63,10 @@
     if (isSubmitting) return;
     form.touch();
     const { month, amount, reason } = form.values;
-    if (!form.isValid || amount === null) return;
+    if (!form.isValid || amount === null) {
+      void focusFirstError(formElement);
+      return;
+    }
     isSubmitting = true;
     error = null;
     const result = await onSave({
@@ -98,6 +103,7 @@
   {/snippet}
 
   <form
+    bind:this={formElement}
     class="space-y-6"
     novalidate
     onsubmit={(event) => {

@@ -56,6 +56,7 @@ describe('TrackPriceDrawer', () => {
     await save();
     expect(await screen.findByText(m.wishlist_price_validation_seller())).toBeInTheDocument();
     expect(screen.getByText(m.track_purchase_validation_price())).toBeInTheDocument();
+    await waitFor(() => expect(document.getElementById('track-price-seller')).toHaveFocus());
     expect(commands.trackWishlistPrice).not.toHaveBeenCalled();
   });
 

@@ -132,6 +132,22 @@ describe('PurchaseDrawer', () => {
     commands.recordPurchase.mockResolvedValue(null);
   });
 
+  it('goes to the first wrong field, also in an item that is folded', async () => {
+    await open();
+    await click('Add Another Item');
+    await click('Add Another Item');
+    expect(screen.queryByLabelText('Manufacturer *')).toHaveAttribute(
+      'id',
+      'purchase-item-3-manufacturer'
+    );
+
+    await click('Save purchase');
+
+    await waitFor(() =>
+      expect(document.getElementById('purchase-item-1-manufacturer')).toHaveFocus()
+    );
+  });
+
   it('records products of different kinds together', async () => {
     await open();
     await pick('Seller', 'Shop');
@@ -268,6 +284,8 @@ describe('PurchaseDrawer', () => {
     await click('Save purchase');
     expect(await screen.findByText('Manufacturer is required')).toBeInTheDocument();
     expect(screen.getByText('Decoders and spare parts need a seller')).toBeInTheDocument();
+    // It is above the form, with the other fields that the items share
+    await waitFor(() => expect(screen.getByLabelText('Seller')).toHaveFocus());
     expect(screen.getByText('Price must be greater than zero')).toBeInTheDocument();
     expect(commands.recordPurchase).not.toHaveBeenCalled();
   });

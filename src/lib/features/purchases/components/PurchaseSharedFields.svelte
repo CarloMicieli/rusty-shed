@@ -42,9 +42,11 @@
       bind:value={values.purchaseDate}
       maxValue={today(getLocalTimeZone())}
       {disabled}
+      aria-invalid={errors.purchaseDate ? 'true' : undefined}
+      aria-describedby={errors.purchaseDate ? 'purchase-date-error' : undefined}
     />
     {#if errors.purchaseDate}
-      <p class="text-xs text-destructive">{errors.purchaseDate}</p>
+      <p id="purchase-date-error" class="text-xs text-destructive">{errors.purchaseDate}</p>
     {/if}
   </div>
   <div class="col-span-2">
