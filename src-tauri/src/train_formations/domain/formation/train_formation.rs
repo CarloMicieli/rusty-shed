@@ -1,5 +1,6 @@
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
+use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
 use serde::{Deserialize, Serialize};
@@ -115,6 +116,17 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// The slot with the given ID.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::NotFound`] when no element with the given ID exists.
+    pub fn element(&self, element_id: &str) -> Result<&FormationElement, DomainError> {
+        self.elements
+            .iter()
+            .find(|element| element.id == element_id)
+            .ok_or_else(|| DomainError::not_found("FormationElement", element_id))
+    }
+
     /// Append a new element slot to the composition.
     pub fn add_element(&mut self, element: FormationElement) {
         let ev = TrainFormationEvent::ElementAdded { element };
@@ -168,25 +180,41 @@ impl TrainFormation {
         Ok(())
     }
 
-    /// Assign a physical model to an element slot.
+    /// Assign a physical model to an element slot, given what the slot asks for.
+    ///
+    /// The same model can be in several formations, but only once in each. Assigning it again to
+    /// the slot it already has is fine.
     ///
     /// # Errors
-    /// Returns [`DomainError::NotFound`] when no element with the given ID exists.
+    /// - [`DomainError::NotFound`] when no element with the given ID exists.
+    /// - [`DomainError::BusinessRule`] when the model is of another kind than the slot, or has
+    ///   another slot of this formation.
     pub fn assign_rolling_stock(
         &mut self,
         element_id: &str,
-        owned_rolling_stock_id: String,
+        slot: &SlotRequirement,
+        vehicle: &OwnedVehicle,
     ) -> Result<(), DomainError> {
-        if !self.elements.iter().any(|e| e.id == element_id) {
-            return Err(DomainError::NotFound {
-                id: crate::core::domain::ErrorId::generate(),
-                resource: "FormationElement".into(),
-                identifier: element_id.into(),
-            });
+        self.element(element_id)?;
+        if !slot.accepts(vehicle) {
+            return Err(DomainError::business_rule(
+                RefusalReason::IncompatibleVehicle,
+                "Owned rolling stock is not compatible with this formation element",
+            ));
+        }
+        if self.elements.iter().any(|element| {
+            element.id != element_id
+                && element.owned_rolling_stock_id.as_deref() == Some(vehicle.id.as_str())
+        }) {
+            return Err(DomainError::business_rule(
+                RefusalReason::VehicleInFormation,
+                "Owned rolling stock already has another slot of this formation",
+            ));
         }
         let ev = TrainFormationEvent::RollingStockAssigned {
             element_id: element_id.into(),
-            owned_rolling_stock_id,
+            owned_rolling_stock_id: vehicle.id.clone(),
+            snapshot: slot.into(),
         };
         self.pending_events.push(ev.clone());
         self.apply_event(&ev);
@@ -293,14 +321,17 @@ impl TrainFormation {
             TrainFormationEvent::RollingStockAssigned {
                 element_id,
                 owned_rolling_stock_id,
+                snapshot,
             } => {
                 if let Some(el) = self.elements.iter_mut().find(|e| e.id == *element_id) {
                     el.owned_rolling_stock_id = Some(owned_rolling_stock_id.clone());
+                    el.snapshot = Some(snapshot.clone());
                 }
             }
             TrainFormationEvent::RollingStockUnassigned { element_id } => {
                 if let Some(el) = self.elements.iter_mut().find(|e| e.id == *element_id) {
                     el.owned_rolling_stock_id = None;
+                    el.snapshot = None;
                 }
             }
             TrainFormationEvent::TractionOverrideSet {
@@ -321,7 +352,95 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prototypes::domain::classification::RollingStockCategory;
     use pretty_assertions::assert_eq;
+
+    fn slot(category: RollingStockCategory) -> SlotRequirement {
+        SlotRequirement {
+            category,
+            series_code: "E.626".into(),
+            company_name: "FS".into(),
+        }
+    }
+
+    fn vehicle(id: &str, category: RollingStockCategory) -> OwnedVehicle {
+        OwnedVehicle {
+            id: id.into(),
+            category,
+        }
+    }
+
+    /// A formation with the empty slots `el-0`, `el-1`...
+    fn formation_with_slots(count: i32) -> TrainFormation {
+        let mut formation = make_formation();
+        for position_order in 0..count {
+            formation.add_element(FormationElement {
+                id: format!("el-{position_order}"),
+                prototype_id: "p-1".into(),
+                owned_rolling_stock_id: None,
+                snapshot: None,
+                position_order,
+                traction_override: 0,
+            });
+        }
+        formation
+    }
+
+    #[test]
+    fn it_should_refuse_a_vehicle_twice_in_the_same_formation() {
+        use RollingStockCategory::Locomotive;
+        let mut formation = formation_with_slots(2);
+        let loco = vehicle("ors-1", Locomotive);
+        formation
+            .assign_rolling_stock("el-0", &slot(Locomotive), &loco)
+            .expect("first slot");
+
+        let result = formation.assign_rolling_stock("el-1", &slot(Locomotive), &loco);
+
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
+        assert_eq!(formation.elements[1].owned_rolling_stock_id, None);
+
+        formation
+            .assign_rolling_stock("el-0", &slot(Locomotive), &loco)
+            .expect("the slot it already has");
+        formation.unassign_rolling_stock("el-0").expect("unassign");
+        formation
+            .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
+            .expect("another slot, once the first is free");
+    }
+
+    #[test]
+    fn it_should_refuse_a_vehicle_of_another_kind() {
+        use RollingStockCategory::{ElectricMultipleUnit, Locomotive, PassengerCar, Railcar};
+        let mut formation = formation_with_slots(1);
+
+        let result = formation.assign_rolling_stock(
+            "el-0",
+            &slot(Locomotive),
+            &vehicle("ors-1", PassengerCar),
+        );
+
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::IncompatibleVehicle,
+                ..
+            })
+        ));
+        formation
+            .assign_rolling_stock(
+                "el-0",
+                &slot(Railcar),
+                &vehicle("ors-1", ElectricMultipleUnit),
+            )
+            .expect("railcars and multiple units are one kind");
+    }
 
     fn make_formation() -> TrainFormation {
         TrainFormation::create("trn:formation:test".into(), "Test Formation".into()).unwrap()
@@ -375,6 +494,7 @@ mod tests {
             id: "el-1".into(),
             prototype_id: "p-1".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -390,6 +510,7 @@ mod tests {
             id: "el-1".into(),
             prototype_id: "p-1".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -413,14 +534,23 @@ mod tests {
             id: "el-1".into(),
             prototype_id: "p-1".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
         f.add_element(el);
         assert_eq!(f.elements.len(), 1);
 
-        f.assign_rolling_stock("el-1", "ors-1".into())
-            .expect("assign should succeed");
+        f.assign_rolling_stock(
+            "el-1",
+            &slot(RollingStockCategory::Locomotive),
+            &vehicle("ors-1", RollingStockCategory::Locomotive),
+        )
+        .expect("assign should succeed");
+        assert_eq!(
+            f.elements[0].snapshot,
+            Some((&slot(RollingStockCategory::Locomotive)).into())
+        );
         assert_eq!(
             f.elements[0].owned_rolling_stock_id.as_deref(),
             Some("ors-1")
@@ -429,6 +559,7 @@ mod tests {
         f.unassign_rolling_stock("el-1")
             .expect("unassign should succeed");
         assert_eq!(f.elements[0].owned_rolling_stock_id, None);
+        assert_eq!(f.elements[0].snapshot, None);
 
         f.set_traction_override("el-1", -1)
             .expect("override should succeed");
@@ -445,6 +576,7 @@ mod tests {
             id: "el-1".into(),
             prototype_id: "p-1".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         });
@@ -452,6 +584,7 @@ mod tests {
             id: "el-2".into(),
             prototype_id: "p-2".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 1,
             traction_override: 0,
         });

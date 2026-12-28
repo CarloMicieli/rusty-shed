@@ -51,6 +51,9 @@ pub enum ImportIssueReason {
     MissingReference,
     /// The record was imported, but without a link to something that is not here
     LinkRemoved,
+    /// The place in a formation was imported, but without its vehicle, which has another place in
+    /// the same formation
+    RepeatedVehicle,
     /// Another record here has the same identifier
     AlreadyExists,
     /// One of its values is not allowed

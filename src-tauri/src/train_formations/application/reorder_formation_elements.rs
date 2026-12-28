@@ -61,6 +61,7 @@ mod tests {
                 id: eid.to_string(),
                 prototype_id: "pt-1".into(),
                 owned_rolling_stock_id: None,
+                snapshot: None,
                 position_order: i as i32,
                 traction_override: 0,
             })

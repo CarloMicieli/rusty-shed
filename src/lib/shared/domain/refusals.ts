@@ -46,6 +46,8 @@ export function refusalMessage(reason: RefusalReason): string | null {
       return m.refusal_invalid_years();
     case 'INCOMPATIBLE_VEHICLE':
       return m.refusal_incompatible_vehicle();
+    case 'VEHICLE_IN_FORMATION':
+      return m.refusal_vehicle_in_formation();
     case 'INVALID_IMAGE':
       return m.refusal_invalid_image();
     case 'UNSUPPORTED_VERSION':
