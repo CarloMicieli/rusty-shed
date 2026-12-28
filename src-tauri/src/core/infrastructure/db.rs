@@ -953,8 +953,48 @@ mod tests {
         assert_eq!(italian, "Roco Line G1/2 Straight Track 115mm");
     }
 
+    /// The products of Tillig that the older seed had, and the present one has not.
+    const NO_LONGER_BUILT_IN: [(&str, Option<f64>, Option<f64>, &str); 3] = [
+        ("83108", None, Some(484.0), "Tillig HO Elite Curved R31 30°"),
+        (
+            "83126",
+            Some(890.0),
+            None,
+            "Tillig HO Elite Flex Track Concrete Sleeper",
+        ),
+        (
+            "83301",
+            None,
+            Some(366.0),
+            "Tillig HO Elite Curved Turnout Right R11/R21",
+        ),
+    ];
+
     /// Puts back what the older seed had, before migration 37 corrected it.
     async fn restore_the_older_tillig_tracks(pool: &SqlitePool) {
+        for (code, length, radius, description) in NO_LONGER_BUILT_IN {
+            let track_id = format!("trn:track:tillig:{code}");
+            sqlx::query(
+                "INSERT INTO track_products (id, track_id, manufacturer_id, product_code, length_mm, radius_mm)
+                 VALUES (?1, ?1, 'trn:manufacturer:tillig', ?2, ?3, ?4)",
+            )
+            .bind(&track_id)
+            .bind(code)
+            .bind(length)
+            .bind(radius)
+            .execute(pool)
+            .await
+            .expect("the older product should be stored");
+            sqlx::query(
+                "INSERT INTO track_product_translations (track_id, language_code, description)
+                 VALUES (?1, 'en', ?2)",
+            )
+            .bind(&track_id)
+            .bind(description)
+            .execute(pool)
+            .await
+            .expect("the description of the older product should be stored");
+        }
         let older: [(&str, Option<f64>, Option<f64>, &str); 21] = [
             (
                 "83100",
@@ -1101,7 +1141,8 @@ mod tests {
              VALUES ('inventory', 'trn:track:tillig:83102', 4);
              INSERT INTO track_purchases
                  (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date)
-             VALUES ('purchase', 'inventory', 'trn:track:tillig:83102', 4, 1200, 'EUR', '2026-01-02');",
+             VALUES ('purchase', 'inventory', 'trn:track:tillig:83102', 4, 1200, 'EUR', '2026-01-02'),
+                    ('other', 'inventory', 'trn:track:tillig:83108', 2, 600, 'EUR', '2026-01-02');",
         )
         .execute(&pool)
         .await
@@ -1109,14 +1150,38 @@ mod tests {
         let changed = track_products(&pool)
             .await
             .iter()
-            .zip(&new_installation)
-            .filter(|(old, new)| old != new)
+            .filter(|old| !new_installation.contains(old))
             .count();
-        assert_eq!(changed, 21);
+        assert_eq!(changed, 21 + NO_LONGER_BUILT_IN.len());
 
         Database::run_migrations(&pool).await.expect("migrations");
         Database::run_initial_seed(&pool).await.expect("seed");
-        assert_eq!(track_products(&pool).await, new_installation);
+        // Only the products that are no longer built in are left over, as they were
+        let (left_over, built_in): (Vec<_>, Vec<_>) = track_products(&pool)
+            .await
+            .into_iter()
+            .partition(|(id, ..)| {
+                NO_LONGER_BUILT_IN
+                    .iter()
+                    .any(|(code, ..)| *id == format!("trn:track:tillig:{code}"))
+            });
+        assert_eq!(built_in, new_installation);
+        assert_eq!(
+            left_over,
+            NO_LONGER_BUILT_IN.map(|(code, length, radius, description)| (
+                format!("trn:track:tillig:{code}"),
+                length,
+                radius,
+                Some(description.to_string())
+            ))
+        );
+        let kept: i64 = sqlx::query_scalar(
+            "SELECT quantity FROM track_purchases WHERE track_id = 'trn:track:tillig:83108'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("the purchase of the older product should still be there");
+        assert_eq!(kept, 2);
 
         // The purchase is still the one of the same product, with its new length
         let owned: (i64, i64, f64) = sqlx::query_as(
@@ -1184,7 +1249,7 @@ mod tests {
             ),
             ("83102", None, None, "Tillig TT Straight 83mm"),
             ("83106", None, Some(353.0), "My curve"),
-            // No source confirms this one
+            // No longer built in
             (
                 "83126",
                 Some(890.0),

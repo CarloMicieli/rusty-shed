@@ -68,7 +68,7 @@ trn:track:roco:42476,42476,roco,42476,0,,543,83,turnout,Roco Line Curved Turnout
 trn:track:roco:42477,42477,roco,42477,0,,543,83,turnout,Roco Line Curved Turnout BWr5/6 Right
 trn:track:roco:42493,42493,roco,42493,0,230,,83,crossing,Roco Line Crossing K15
 trn:track:roco:42496,42496,roco,42496,0,230,,83,crossing,Roco Line Crossing K30
-trn:track:peco:sl-102,sl-102,peco,sl-102,0,914,,75,flex,Peco Streamline Code 75 Flex Track Wood
+trn:track:peco:sl-100f,sl-100f,peco,sl-100f,0,914,,75,flex,Peco Streamline Code 75 Flex Track Wood
 trn:track:peco:sl-103,sl-103,peco,sl-103,0,914,,75,flex,Peco Streamline Code 75 Flex Track Concrete
 trn:track:peco:sl-104,sl-104,peco,sl-104,0,914,,75,flex,Peco Streamline Code 75 Flex Track Steel
 trn:track:peco:sl-e191,sl-e191,peco,sl-e191,0,185,610,75,turnout,Peco Code 75 Small Radius RH Electrofrog
@@ -121,10 +121,8 @@ trn:track:tillig:83104,83104,tillig,83104,0,36.5,,83,straight,Tillig TT Straight
 trn:track:tillig:83105,83105,tillig,83105,0,43,,83,straight,Tillig TT Straight 43mm
 trn:track:tillig:83100,83100,tillig,83100,0,41.5,,83,straight,Tillig TT Buffer Stop with Track 41.5mm
 trn:track:tillig:83125,83125,tillig,83125,0,664,,83,flex,Tillig TT Flex Track Wood Sleeper
-trn:track:tillig:83126,83126,tillig,83126,0,890,,83,flex,Tillig HO Elite Flex Track Concrete Sleeper
 trn:track:tillig:83106,83106,tillig,83106,0,,353,83,curved,Tillig TT Curved R21 30°
 trn:track:tillig:83107,83107,tillig,83107,0,,353,83,curved,Tillig TT Curved R22 15°
-trn:track:tillig:83108,83108,tillig,83108,0,,484,83,curved,Tillig HO Elite Curved R31 30°
 trn:track:tillig:83109,83109,tillig,83109,0,,310,83,curved,Tillig TT Curved R11 30°
 trn:track:tillig:83110,83110,tillig,83110,0,,310,83,curved,Tillig TT Curved R12 15°
 trn:track:tillig:83113,83113,tillig,83113,0,,310,83,curved,Tillig TT Curved R14 7.5°
@@ -136,5 +134,4 @@ trn:track:tillig:83341,83341,tillig,83341,0,207,984,83,turnout,Tillig TT Right T
 trn:track:tillig:83342,83342,tillig,83342,0,207,984,83,turnout,Tillig TT Left Turnout EW3 12°
 trn:track:tillig:83380,83380,tillig,83380,0,167,1273,83,turnout,Tillig TT Outer Curved Turnout ABW 15°
 trn:track:tillig:83300,83300,tillig,83300,0,166,310,83,turnout,Tillig TT Double Slip DKW 15°
-trn:track:tillig:83301,83301,tillig,83301,0,,366,83,turnout,Tillig HO Elite Curved Turnout Right R11/R21
 trn:track:tillig:83361,83361,tillig,83361,0,284,310,83,turnout,Tillig TT Right Inner Curved Turnout IBW R310/R631
