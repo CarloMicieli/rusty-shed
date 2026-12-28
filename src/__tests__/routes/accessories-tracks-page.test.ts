@@ -78,6 +78,14 @@ async function chooseAction(menu: string | RegExp, action: string) {
   await fireEvent.click(item);
 }
 
+async function chooseManufacturer(dialog: ReturnType<typeof within>, name: string) {
+  await fireEvent.pointerDown(dialog.getByLabelText(/Manufacturer/), {
+    button: 0,
+    pointerType: 'mouse'
+  });
+  await fireEvent.pointerUp(await screen.findByRole('option', { name }));
+}
+
 describe('routes/accessories/tracks/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -317,14 +325,51 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       makeTrackItem('new', 0, 0, 'Brand new turnout').track_product
     ]);
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
-    await fireEvent.change(dialog.getByLabelText(/Manufacturer/), { target: { value: 'roco' } });
+    await chooseManufacturer(dialog, 'Roco');
     await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
     await fireEvent.input(dialog.getByLabelText(/Description/), { target: { value: 'Turnout' } });
+    await fireEvent.input(dialog.getByLabelText('Length (mm)'), { target: { value: '111.06' } });
     await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
-    await waitFor(() => expect(commands.createRailwayTrackProduct).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(commands.createRailwayTrackProduct).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          manufacturerId: 'roco',
+          productCode: 'new',
+          description: 'Turnout',
+          length: { Millimeters: '111.06' },
+          radius: null
+        })
+      )
+    );
     await waitFor(() =>
       expect(screen.getByLabelText('Track Product')).toHaveTextContent('Brand new turnout')
     );
+  });
+
+  it('names every wrong field of a new product, next to it', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(await screen.findByTitle('Create new product'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
+    // Not even the only manufacturer is chosen for the user
+    expect(dialog.getByLabelText(/Manufacturer/)).not.toHaveTextContent('Roco');
+
+    await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
+    await fireEvent.input(dialog.getByLabelText('Length (mm)'), { target: { value: '-5' } });
+    await fireEvent.input(dialog.getByLabelText('Radius (mm)'), { target: { value: '0' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
+
+    await waitFor(() => expect(dialog.getByLabelText(/Manufacturer/)).toHaveFocus());
+    for (const [label, message] of [
+      [/Manufacturer/, 'Please select a manufacturer'],
+      [/Description/, 'Description is required'],
+      ['Length (mm)', 'Enter a number greater than zero.'],
+      ['Radius (mm)', 'Enter a number greater than zero.']
+    ] as const) {
+      expect(dialog.getByLabelText(label)).toHaveAccessibleDescription(message);
+    }
+    expect(dialog.getByLabelText(/Product Code/)).toBeValid();
+    expect(commands.createRailwayTrackProduct).not.toHaveBeenCalled();
   });
 
   it('closes only the product dialog on Escape', async () => {

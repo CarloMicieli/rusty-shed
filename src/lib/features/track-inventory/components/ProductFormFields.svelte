@@ -1,23 +1,23 @@
 <script lang="ts">
   import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
   import * as m from '#lib/paraglide/messages.js';
-  import Ruler from '@lucide/svelte/icons/ruler';
-  import Compass from '@lucide/svelte/icons/compass';
   import X from '@lucide/svelte/icons/x';
   import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
-  import { Input } from '#lib/components/index.ts';
-  import { FormSelect } from '#lib/components/drawer/index.ts';
+  import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
+  import type { TrackProductErrors } from '../utils/track-product-form';
   import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface Props {
+    /** What is wrong with each field, shown next to it */
+    errors?: TrackProductErrors;
     manufacturerId?: string;
     productCode?: string;
     description?: string;
     trackType?: TrackType;
     trackCode?: TrackCode;
     withRoadbed?: boolean;
-    length?: string;
-    radius?: string;
+    length?: number | null;
+    radius?: number | null;
     submitting?: boolean;
     error?: string | null;
     manufacturers?: Array<{ id: ManufacturerId; name: string }>;
@@ -27,14 +27,15 @@
   const trackCodes: TrackCode[] = ['CODE_70', 'CODE_75', 'CODE_83', 'CODE_100'];
 
   let {
+    errors = {},
     manufacturerId = $bindable(''),
     productCode = $bindable(''),
     description = $bindable(''),
     trackType = $bindable('STRAIGHT' as TrackType),
     trackCode = $bindable('CODE_83' as TrackCode),
     withRoadbed = $bindable(false),
-    length = $bindable(''),
-    radius = $bindable(''),
+    length = $bindable<number | null>(null),
+    radius = $bindable<number | null>(null),
     submitting = false,
     error = null,
     manufacturers = []
@@ -82,43 +83,33 @@
       options={manufacturerOptions}
       bind:value={manufacturerId}
       placeholder={m.wishlist_modal_manufacturer_placeholder()}
+      error={errors.manufacturerId}
       disabled={submitting}
       required
     />
 
     <!-- Product Code -->
-    <div class="space-y-2">
-      <label for="product-code-input" class="text-xs text-muted-foreground">
-        {m.track_product_field_product_code()} *
-      </label>
-      <Input
-        id="product-code-input"
-        bind:value={productCode}
-        disabled={submitting}
-        required
-        placeholder={m.wishlist_modal_product_code_placeholder()}
-        class="h-12 rounded-xl border-border bg-background text-foreground focus:border-border focus:ring-0"
-      />
-    </div>
+    <FormInput
+      id="product-code-input"
+      label={m.track_product_field_product_code()}
+      bind:value={productCode}
+      placeholder={m.wishlist_modal_product_code_placeholder()}
+      error={errors.productCode}
+      disabled={submitting}
+      required
+    />
   </div>
 
   <!-- Description -->
-  <div class="space-y-2">
-    <label
-      for="track-description-input"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-    >
-      {m.track_product_field_description()} *
-    </label>
-    <Input
-      id="track-description-input"
-      bind:value={description}
-      disabled={submitting}
-      required
-      placeholder={m.track_product_field_description_placeholder()}
-      class="h-12 rounded-xl border-border bg-background text-foreground focus:border-border focus:ring-0"
-    />
-  </div>
+  <FormInput
+    id="track-description-input"
+    label={m.track_product_field_description()}
+    bind:value={description}
+    placeholder={m.track_product_field_description_placeholder()}
+    error={errors.description}
+    disabled={submitting}
+    required
+  />
 
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <!-- Track Type -->
@@ -144,44 +135,30 @@
 
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
     <!-- Length -->
-    <div class="space-y-2">
-      <label
-        for="track-length-input"
-        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-      >
-        <Ruler size={10} />
-        {m.track_product_field_length_mm()}
-      </label>
-      <Input
-        id="track-length-input"
-        type="number"
-        step="0.01"
-        bind:value={length}
-        disabled={submitting}
-        placeholder={m.placeholder_amount()}
-        class="h-12 rounded-xl border-border bg-background font-mono text-foreground placeholder:text-muted-foreground"
-      />
-    </div>
+    <FormInput
+      id="track-length-input"
+      type="number"
+      min="0.01"
+      step="0.01"
+      label={m.track_product_field_length_mm()}
+      bind:value={length}
+      placeholder={m.placeholder_amount()}
+      error={errors.length}
+      disabled={submitting}
+    />
 
     <!-- Radius -->
-    <div class="space-y-2">
-      <label
-        for="track-radius-input"
-        class="ml-1 flex items-center gap-2 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-      >
-        <Compass size={10} />
-        {m.track_product_field_radius_mm()}
-      </label>
-      <Input
-        id="track-radius-input"
-        type="number"
-        step="0.01"
-        bind:value={radius}
-        disabled={submitting}
-        placeholder={m.placeholder_amount()}
-        class="h-12 rounded-xl border-border bg-background font-mono text-foreground placeholder:text-muted-foreground"
-      />
-    </div>
+    <FormInput
+      id="track-radius-input"
+      type="number"
+      min="0.01"
+      step="0.01"
+      label={m.track_product_field_radius_mm()}
+      bind:value={radius}
+      placeholder={m.placeholder_amount()}
+      error={errors.radius}
+      disabled={submitting}
+    />
 
     <!-- With Roadbed -->
     <div class="flex items-center justify-center">

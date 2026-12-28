@@ -182,8 +182,8 @@ describe('ProductFormFields', () => {
       props: {
         productCode: '',
         description: '',
-        length: '',
-        radius: '',
+        length: null,
+        radius: null,
         withRoadbed: false
       }
     });
