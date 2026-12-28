@@ -10,12 +10,19 @@ CREATE TABLE railway_models
     id                  TEXT PRIMARY KEY,
     manufacturer_id     TEXT    NOT NULL,
     product_code        TEXT    NOT NULL,
-    power_method        TEXT    NOT NULL,
-    scale               TEXT    NOT NULL,
+    power_method        TEXT    NOT NULL
+        CHECK (power_method IN ('AC', 'DC', 'TRIX_EXPRESS')),
+    scale               TEXT    NOT NULL
+        CHECK (scale IN ('H0', 'H0m', 'H0e', 'N', 'TT', 'Z', 'G', '1', '0', '00')),
     epoch               TEXT    NOT NULL,
-    category            TEXT    NOT NULL,
+    category            TEXT    NOT NULL
+        CHECK (category IN ('LOCOMOTIVES', 'TRAIN_SETS', 'STARTER_SETS', 'FREIGHT_CARS', 'PASSENGER_CARS', 'ELECTRIC_MULTIPLE_UNITS', 'RAILCARS')),
     delivery_date       TEXT,
-    availability_status TEXT,
+    availability_status TEXT
+        CHECK (availability_status IN ('ANNOUNCED', 'AVAILABLE', 'CANCELLED', 'DISCONTINUED')),
+    -- The length of a whole set as its maker states it: often the only one known, and not always
+    -- the sum of the vehicles. NULL when it was not recorded.
+    total_length_mm     REAL CHECK (total_length_mm > 0),
     created_at          TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     version             INTEGER NOT NULL DEFAULT 0,
@@ -82,6 +89,7 @@ CREATE VIRTUAL TABLE railway_model_search_idx USING fts5 (
     description,
     details,
     manufacturer_name,
+    product_code,
     rolling_stocks_text, -- road numbers, classes, nicknames, liveries and depots
     tokenize = 'unicode61'
 );

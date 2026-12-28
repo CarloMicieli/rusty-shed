@@ -10,7 +10,8 @@ CREATE TABLE budget_config
     id              INTEGER PRIMARY KEY CHECK (id = 1),
     mode            TEXT    NOT NULL CHECK (mode IN ('YEARLY', 'MONTHLY')),
     base_amount     INTEGER NOT NULL CHECK (base_amount >= 0),
-    currency        TEXT    NOT NULL,
+    currency        TEXT    NOT NULL
+        CHECK (currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     last_reset_year INTEGER NOT NULL, -- When the annual reset was last performed
     created_at      TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -23,7 +24,8 @@ CREATE TABLE extra_budgets
     year       INTEGER NOT NULL CHECK (year >= 2000 AND year <= 2100),
     month      INTEGER NOT NULL CHECK (month >= 1 AND month <= 12),
     amount     INTEGER NOT NULL CHECK (amount > 0),
-    currency   TEXT    NOT NULL,
+    currency   TEXT    NOT NULL
+        CHECK (currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     reason     TEXT,
     created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     version    INTEGER NOT NULL DEFAULT 0

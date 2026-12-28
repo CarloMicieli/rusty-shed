@@ -7,7 +7,8 @@ CREATE TABLE manufacturers
     id                      TEXT PRIMARY KEY,
     name                    TEXT    NOT NULL,
     registered_company_name TEXT,
-    status                  TEXT    NOT NULL DEFAULT 'ACTIVE',
+    status                  TEXT    NOT NULL DEFAULT 'ACTIVE'
+        CHECK (status IN ('ACTIVE', 'MERGED', 'OUT_OF_BUSINESS')),
     street_address          TEXT,
     extended_address        TEXT,
     city                    TEXT,
