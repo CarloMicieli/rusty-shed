@@ -11,6 +11,8 @@
   interface Props {
     /** The railway model data to display in the card */
     model: RailwayModelCardData;
+    /** Its owned vehicles, which the question before a deletion is about */
+    vehicleIds?: string[];
     /**
      * Optional callback invoked when user confirms deletion.
      * If not provided, delete button will not be rendered.
@@ -20,7 +22,7 @@
     class?: string;
   }
 
-  let { model, onDelete, class: className }: Props = $props();
+  let { model, vehicleIds = [], onDelete, class: className }: Props = $props();
 
   import { Card, CardHeader, CardContent } from '#lib/components/ui/card/index.ts';
   import { Badge } from '#lib/components/ui/badge/index.ts';
@@ -176,6 +178,7 @@
           modelSeries={displayDescription ||
             model.series ||
             [displayManufacturer, model.productCode].filter(Boolean).join(' ')}
+          {vehicleIds}
           {onDelete}
         />
       {/if}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn() }));
+const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn(), getFormationUsages: vi.fn() }));
 
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
   (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
@@ -12,7 +12,7 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 import SellCollectionItemDialog from '#lib/features/collecting/components/SellCollectionItemDialog.svelte';
 
 /** Opens the dialog as the app does: mounted closed, then opened */
-async function renderDialog(props: { purchaseDate?: string | null } = {}) {
+async function renderDialog(props: { purchaseDate?: string | null; vehicleIds?: string[] } = {}) {
   const onClose = vi.fn();
   const onSold = vi.fn(() => Promise.resolve());
   const { rerender } = render(SellCollectionItemDialog, {
@@ -45,6 +45,16 @@ describe('SellCollectionItemDialog', () => {
     vi.clearAllMocks();
     vi.setSystemTime(new Date('2026-03-15T12:00:00Z'));
     commands.sellCollectionItem.mockResolvedValue(null);
+  });
+
+  it('should say first which formations use the item', async () => {
+    commands.getFormationUsages.mockResolvedValue([
+      { owned_rolling_stock_id: 'mine', formation_id: 'a', formation_name: 'Rapido' },
+      { owned_rolling_stock_id: 'other', formation_id: 'b', formation_name: 'Local' }
+    ]);
+    await renderDialog({ vehicleIds: ['mine'] });
+
+    expect(await screen.findByText(/^In use in formations: Rapido\. /)).toBeInTheDocument();
   });
 
   it('should not record a sale without a price', async () => {

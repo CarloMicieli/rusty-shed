@@ -7244,6 +7244,8 @@ export type TrainFormationSummary_Deserialize = {
 	id: string,
 	name: string,
 	category?: FormationCategoryView | null,
+	start_year?: number | null,
+	end_year?: number | null,
 	epoch?: string | null,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7259,6 +7261,8 @@ export type TrainFormationSummary_Serialize = {
 	id: string,
 	name: string,
 	category: FormationCategoryView | null,
+	start_year: number | null,
+	end_year: number | null,
 	epoch: string | null,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */

@@ -27,6 +27,8 @@ mod tests {
             id: id.into(),
             name: name.into(),
             category: None,
+            start_year: None,
+            end_year: None,
             epoch: None,
             element_count: 0,
             has_traction: false,

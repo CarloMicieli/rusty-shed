@@ -13,11 +13,13 @@
     modelId: string;
     /** What the model is called in the confirmation dialog body. */
     modelSeries: string;
+    /** The owned vehicles that leave the collection with it. */
+    vehicleIds: string[];
     /** Invoked with `modelId` after the user confirms deletion. */
     onDelete: (modelId: string) => void;
   }
 
-  let { modelId, modelSeries, onDelete }: Props = $props();
+  let { modelId, modelSeries, vehicleIds, onDelete }: Props = $props();
 
   import { Button } from '#lib/components/ui/button/index.ts';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -45,5 +47,6 @@
 <DeleteModelDialog
   bind:open={showDeleteDialog}
   name={modelSeries}
+  {vehicleIds}
   onConfirm={() => onDelete(modelId)}
 />

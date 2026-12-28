@@ -3,6 +3,7 @@
   import { getLocalTimeZone, today } from '@internationalized/date';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
+  import FormationUseWarning from '#lib/components/FormationUseWarning.svelte';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import type { SellerView } from '#lib/bindings.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
@@ -15,6 +16,8 @@
   interface Props {
     open: boolean;
     itemId: string;
+    /** Its vehicles, to say which train formations use them */
+    vehicleIds?: string[];
     defaultCurrency?: string;
     /** When the item was bought: it can't be sold before that day */
     purchaseDate?: string | null;
@@ -27,6 +30,7 @@
   let {
     open,
     itemId,
+    vehicleIds = [],
     defaultCurrency = 'EUR',
     purchaseDate = null,
     buyers = [],
@@ -125,6 +129,7 @@
         <p id="sell-dialog-description" class="text-sm text-muted-foreground">
           {m.collection_item_sell_dialog_description()}
         </p>
+        <FormationUseWarning {vehicleIds} />
       </div>
 
       <div class="space-y-3">
