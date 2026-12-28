@@ -43,7 +43,7 @@ pub fn row_to_budget_config(row: BudgetConfigRow) -> Result<BudgetConfiguration,
     let updated_at = parse_db_datetime_or_fallback("updated_at", &row.updated_at, created_at);
 
     let metadata = Metadata {
-        version: row.version as u8,
+        version: u32::try_from(row.version).map_err(|e| format!("Invalid version: {}", e))?,
         created_at,
         updated_at,
     };
@@ -106,6 +106,24 @@ mod tests {
         assert_eq!(config.mode, BudgetMode::Yearly);
         assert_eq!(config.base_amount.amount, 120_000);
         assert_eq!(config.monthly_amount(), 10_000);
+    }
+
+    #[test]
+    fn it_should_keep_a_version_above_255() {
+        let row = BudgetConfigRow {
+            id: 1,
+            mode: "YEARLY".to_string(),
+            base_amount: 120_000,
+            currency: "USD".to_string(),
+            last_reset_year: 2026,
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            updated_at: "2026-01-01T00:00:00Z".to_string(),
+            version: 256,
+        };
+
+        let config = row_to_budget_config(row).expect("budget config should map");
+
+        assert_eq!(config.metadata.version, 256);
     }
 
     #[test]

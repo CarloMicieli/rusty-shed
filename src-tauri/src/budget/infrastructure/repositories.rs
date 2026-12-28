@@ -53,6 +53,9 @@ impl<'conn> SqliteBudgetRepository<'conn> {
             crate::budget::domain::BudgetMode::Monthly => "MONTHLY",
         };
 
+        let version = i32::try_from(*version)
+            .map_err(|_| DomainError::validation("Budget version exceeds database range"))?;
+
         database::save_budget_config(
             self.executor,
             config_id.value(),
@@ -62,7 +65,7 @@ impl<'conn> SqliteBudgetRepository<'conn> {
             last_reset_year.value(),
             &created_at.to_rfc3339(),
             &timestamp.to_rfc3339(),
-            i32::from(*version),
+            version,
         )
         .await
     }

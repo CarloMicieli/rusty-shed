@@ -538,7 +538,7 @@ impl<'conn> RailwayModelRepository for SqliteRailwayModelRepository<'conn> {
             };
 
             let metadata = crate::core::domain::metadata::Metadata {
-                version: u8::try_from(row.version).map_err(|error| {
+                version: u32::try_from(row.version).map_err(|error| {
                     DomainError::infrastructure(format!(
                         "invalid railway model metadata version {}: {error}",
                         row.version
@@ -1133,6 +1133,10 @@ mod tests {
     )]
     async fn it_should_map_an_existing_model_and_its_rolling_stock(pool: sqlx::SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
+        sqlx::query("UPDATE railway_models SET version = 256")
+            .execute(&mut *conn)
+            .await
+            .expect("should set the version");
         let mut repo = SqliteRailwayModelRepository::new(&mut conn);
         let id = RailwayModelId::try_from("trn:railway-model:acme:60100")
             .expect("valid fixture railway model id");
@@ -1144,6 +1148,7 @@ mod tests {
             .expect("fixture model should exist");
 
         assert_eq!(view.id, id);
+        assert_eq!(view.metadata.version, 256);
         assert_eq!(view.manufacturer.display, "ACME");
         assert_eq!(view.product_code.to_string(), "60100");
         assert_eq!(view.description_lang, Language::English);

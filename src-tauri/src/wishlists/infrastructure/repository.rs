@@ -440,7 +440,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
             name: wishlist.name.clone(),
             notes: wishlist.notes.clone(),
             is_default: if wishlist.is_default { 1 } else { 0 },
-            version: wishlist.metadata.version as i64,
+            version: i64::from(wishlist.metadata.version),
             created_at: wishlist.metadata.created_at.naive_utc(),
             updated_at: wishlist.metadata.updated_at.naive_utc(),
         };

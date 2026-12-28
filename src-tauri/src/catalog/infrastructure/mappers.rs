@@ -64,7 +64,7 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
             website_url,
             is_system_seeded: row.is_system_seeded != 0,
             metadata: Metadata {
-                version: u8::try_from(row.version).map_err(|error| {
+                version: u32::try_from(row.version).map_err(|error| {
                     DomainError::infrastructure(format!(
                         "invalid manufacturer metadata version {}: {error}",
                         row.version
@@ -241,7 +241,7 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
             registered_company_name: row.registered_company_name,
             country_code: row.country_code,
             metadata: Metadata {
-                version: u8::try_from(row.version).map_err(|error| {
+                version: u32::try_from(row.version).map_err(|error| {
                     DomainError::infrastructure(format!(
                         "invalid railway company metadata version {}: {error}",
                         row.version
@@ -391,13 +391,14 @@ mod tests {
                 website_url: Some("https://www.acmetreni.com".to_string()),
                 created_at: utc_timestamp,
                 updated_at: utc_timestamp,
-                version: 0,
+                version: 256,
                 is_system_seeded: 0,
             };
 
             let domain = Manufacturer::try_from(row).expect("mapping should succeed");
 
             assert_eq!(domain.id, id);
+            assert_eq!(domain.metadata.version, 256);
             assert_eq!(domain.name, "ACME Models");
             assert_eq!(domain.status, ManufacturerStatus::Active);
             assert_eq!(
@@ -438,12 +439,13 @@ mod tests {
                     operating_until: Some(NaiveDate::from_ymd_opt(1925, 2, 1).unwrap()),
                     created_at: utc_timestamp,
                     updated_at: utc_timestamp,
-                    version: 0,
+                    version: 256,
                 };
 
                 let domain = RailwayCompany::try_from(row).expect("mapping should succeed");
 
                 assert_eq!(domain.id, railway_company_id);
+                assert_eq!(domain.metadata.version, 256);
                 assert_eq!(domain.name, "Name");
                 assert_eq!(
                     domain.registered_company_name.as_deref(),

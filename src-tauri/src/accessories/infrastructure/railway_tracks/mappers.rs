@@ -207,16 +207,9 @@ pub fn assemble_track_inventory(
 
     let created_at: DateTime<Utc> = header.created_at;
     let updated_at: DateTime<Utc> = header.updated_at;
-    let version_u8: u8 = if header.version < 0 {
-        0
-    } else if header.version > (u8::MAX as i64) {
-        u8::MAX
-    } else {
-        header.version as u8
-    };
 
     let metadata = Metadata {
-        version: version_u8,
+        version: header.version.clamp(0, i64::from(u32::MAX)) as u32,
         created_at,
         updated_at,
     };
@@ -308,6 +301,18 @@ mod tests {
         let inv = result.unwrap();
         assert!(inv.inventory.is_empty());
         assert!(inv.purchase_history.is_empty());
+    }
+
+    #[test]
+    fn it_should_keep_a_version_above_255() {
+        let header = TrackInventoryRow {
+            version: 256,
+            ..make_header()
+        };
+
+        let inventory = assemble_track_inventory(header, vec![], vec![]).expect("assemble");
+
+        assert_eq!(inventory.metadata.version, 256);
     }
 
     #[test]

@@ -32,7 +32,7 @@ fn map_budget_config_dto(config: crate::budget::domain::BudgetConfiguration) -> 
         last_reset_year: config.last_reset_year.value(),
         created_at: config.metadata.created_at.to_rfc3339(),
         updated_at: config.metadata.updated_at.to_rfc3339(),
-        version: config.metadata.version as u32,
+        version: config.metadata.version,
     }
 }
 

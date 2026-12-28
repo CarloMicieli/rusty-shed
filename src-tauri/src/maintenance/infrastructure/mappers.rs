@@ -56,7 +56,8 @@ impl TryFrom<MaintenanceCardRow> for MaintenanceCard {
             last_maintenance_date: last,
             next_maintenance_date: next,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u32::try_from(row.version)
+                    .map_err(|e| format!("Invalid maintenance card version: {}", e))?,
                 created_at,
                 updated_at,
             },
@@ -103,5 +104,29 @@ impl TryFrom<MaintenanceEventRow> for MaintenanceEvent {
             maintenance_type,
             notes: row.notes,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::collecting::domain::OwnedRollingStockId;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn it_should_keep_a_version_above_255() {
+        let row = MaintenanceCardRow {
+            id: MaintenanceCardId::default(),
+            owned_rolling_stock_id: OwnedRollingStockId::default(),
+            last_maintenance_date: None,
+            next_maintenance_date: None,
+            created_at: None,
+            updated_at: None,
+            version: 256,
+        };
+
+        let card = MaintenanceCard::try_from(row).expect("mapping should succeed");
+
+        assert_eq!(card.metadata.version, 256);
     }
 }
