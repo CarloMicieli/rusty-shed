@@ -377,31 +377,17 @@ impl PrototypeUowExt for SqliteUnitOfWork {
 mod tests {
     use super::*;
     use crate::core::domain::LocalizedText;
-    use crate::core::infrastructure::db::Database;
+    use crate::core::infrastructure::seed_files::SeedFiles;
+    use crate::core::infrastructure::seeder;
     use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_read_every_seeded_prototype(pool: sqlx::SqlitePool) {
-        Database::run_initial_seed(&pool).await.expect("seed");
-        let mut conn = pool.acquire().await.expect("connection");
-
-        let views = SqlitePrototypeRepository::new(&mut conn)
-            .find_views(Language::Italian)
+    async fn it_should_read_the_data_and_texts_of_a_prototype(pool: sqlx::SqlitePool) {
+        seeder::seed(&pool, &SeedFiles::made_up())
             .await
-            .expect("every value of the seeds should be known");
-
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM prototypes")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count");
-        assert_eq!(views.len() as i64, count);
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_read_the_data_and_texts_of_a_seeded_prototype(pool: sqlx::SqlitePool) {
-        Database::run_initial_seed(&pool).await.expect("seed");
+            .expect("seed");
         let mut conn = pool.acquire().await.expect("connection");
-        let id = PrototypeId::try_from("trn:prototype:fs-e646-1").expect("valid id");
+        let id = PrototypeId::try_from("trn:prototype:alfa-1").expect("valid id");
 
         let prototype = SqlitePrototypeRepository::new(&mut conn)
             .find_by_id(&id)
@@ -413,11 +399,11 @@ mod tests {
             prototype,
             Some(Prototype {
                 id,
-                railway_company_id: RailwayCompanyId::try_from("trn:railway-company:fs")
+                railway_company_id: RailwayCompanyId::try_from("trn:railway-company:alfa")
                     .expect("valid id"),
                 category: RollingStockCategory::Locomotive,
-                series_code: "E.646".to_string(),
-                variant_code: text("1"),
+                series_code: "Alfa 1".to_string(),
+                variant_code: text("b"),
                 rolling_stock_type: Some(
                     RollingStockType::parse(
                         RollingStockCategory::Locomotive,

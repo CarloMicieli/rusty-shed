@@ -1,3 +1,5 @@
+use crate::accessories::domain::railway_tracks::{TrackCode, TrackType};
+use crate::core::infrastructure::seed_files::{SeedFile, SeedFiles};
 use crate::core::infrastructure::unit_of_work::begin_write;
 use anyhow::Context;
 use chrono::Utc;
@@ -5,41 +7,44 @@ use csv::{ReaderBuilder, StringRecord};
 use sqlx::{QueryBuilder, SqliteConnection, SqlitePool};
 use std::collections::{HashMap, HashSet};
 
-static MANUFACTURES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/seed/manufacturers.csv"
-));
-static RAILWAY_COMPANIES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/seed/railway_companies.csv"
-));
-static DECODERS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/decoders.csv"));
-static SELLERS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/sellers.csv"));
-static TRACK_PRODUCTS: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/seed/track_products.csv"
-));
-static TRAIN_CATEGORIES: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/seed/train_categories.csv"
-));
-static PROTOTYPES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/prototypes.csv"));
-static PROTOTYPE_TRANSLATIONS: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/seed/prototype_translations.csv"
-));
-static LIVERIES: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/liveries.csv"));
-static COUPLERS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/seed/couplers.csv"));
-
 const CHUNK_SIZE: usize = 50;
 
 /// The languages of `prototype_translations.csv`, in the order of its columns.
 const TRANSLATION_LANGUAGES: [&str; 4] = ["it", "en", "de", "fr"];
 
-pub async fn seed_manufacturers(pool: &SqlitePool) -> anyhow::Result<()> {
+/// Import every file of the seed. Safe to call on every startup.
+pub async fn seed(pool: &SqlitePool, files: &SeedFiles) -> anyhow::Result<()> {
+    for file in SeedFile::ALL {
+        seed_file(pool, files, file).await?;
+    }
+    Ok(())
+}
+
+/// Import one file of the seed. The files that it refers to must be there already.
+pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> anyhow::Result<()> {
+    let content = files.content(file);
+    match file {
+        SeedFile::RailwayCompanies => seed_railway_companies(pool, content).await,
+        SeedFile::Manufacturers => seed_manufacturers(pool, content).await,
+        SeedFile::Decoders => seed_decoders(pool, content).await,
+        SeedFile::TrackProducts => seed_track_products(pool, content).await,
+        SeedFile::Sellers => seed_sellers(pool, content).await,
+        SeedFile::TrainCategories => seed_train_categories(pool, content).await,
+        SeedFile::Prototypes => {
+            let translations = files.content(SeedFile::PrototypeTranslations);
+            seed_prototypes(pool, content, translations).await
+        }
+        // The texts are stored together with their prototypes
+        SeedFile::PrototypeTranslations => Ok(()),
+        SeedFile::Liveries => seed_liveries(pool, content).await,
+        SeedFile::Couplers => seed_coupler_types(pool, content).await,
+    }
+}
+
+async fn seed_manufacturers(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .from_reader(MANUFACTURES.as_bytes());
+        .from_reader(content.as_bytes());
 
     let now = Utc::now().to_rfc3339();
 
@@ -109,13 +114,37 @@ pub async fn seed_manufacturers(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn seed_railway_companies(pool: &SqlitePool) -> anyhow::Result<()> {
+/// Puts together the `registered_company_name` of a row of `railway_companies.csv` when it has
+/// commas and no quotes, such as `London, Midland and Scottish Railway`.
+pub(super) fn with_whole_company_name(record: StringRecord) -> StringRecord {
+    const NAME: usize = 2;
+    let columns = SeedFile::RailwayCompanies.columns().len();
+    if record.len() <= columns {
+        return record;
+    }
+    let after_name = NAME + 1 + record.len() - columns;
+    let fields: Vec<&str> = record.iter().collect();
+    let name = fields[NAME..after_name]
+        .iter()
+        .map(|part| part.trim())
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut whole = StringRecord::from(fields[..NAME].to_vec());
+    whole.push_field(&name);
+    whole.extend(&fields[after_name..]);
+    whole
+}
+
+async fn seed_railway_companies(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .flexible(true)
-        .from_reader(RAILWAY_COMPANIES.as_bytes());
+        .from_reader(content.as_bytes());
 
-    let records: Vec<_> = rdr.records().collect::<Result<Vec<_>, _>>()?;
+    let records = rdr
+        .records()
+        .map(|record| record.map(with_whole_company_name))
+        .collect::<Result<Vec<_>, _>>()?;
     let now = Utc::now().to_rfc3339();
 
     let mut tx = pool.begin().await.context("Failed to start transaction")?;
@@ -132,80 +161,15 @@ pub async fn seed_railway_companies(pool: &SqlitePool) -> anyhow::Result<()> {
         let mut query_builder: QueryBuilder<sqlx::Sqlite> = QueryBuilder::new(insert_cmd);
 
         query_builder.push_values(chunk, |mut b, record| {
-            // Handle CSV rows that may contain stray commas inside the registered_company_name
-            // column (e.g. "London, Midland and Scottish Railway" unquoted). The CSV has
-            // 7 columns: id, name, registered_company_name, country_code, status, operating_since, operating_until.
-            // If a row has more than 7 fields, join the middle fields into the registered_company_name.
-            let len = record.len();
-            let id = record.get(0).unwrap_or_default();
-            let name = record.get(1).unwrap_or_default();
+            let text = |column| optional(record, column).map(str::to_string);
 
-            // Reconstruct registered_company_name: everything between the first two columns and the last 4 columns
-            let registered_company_name: Option<String> = if len > 7 {
-                // join the middle parts (from index 2 up to len-4)
-                let middle_count = len - 6; // number of fields that belong to registered_company_name
-                let joined = record
-                    .iter()
-                    .skip(2)
-                    .take(middle_count)
-                    .map(|s| s.trim())
-                    .collect::<Vec<_>>()
-                    .join(",");
-                if joined.is_empty() {
-                    None
-                } else {
-                    Some(joined)
-                }
-            } else {
-                record
-                    .get(2)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.to_string())
-            };
-
-            let country_code = if len >= 4 {
-                record
-                    .get(len - 4)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.to_string())
-            } else {
-                None
-            };
-
-            let status = if len >= 3 {
-                record
-                    .get(len - 3)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.to_string())
-            } else {
-                None
-            };
-
-            let operating_since = if len >= 2 {
-                record
-                    .get(len - 2)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.to_string())
-            } else {
-                None
-            };
-
-            let operating_until = if len >= 1 {
-                record
-                    .get(len - 1)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.to_string())
-            } else {
-                None
-            };
-
-            b.push_bind(id.to_string())
-                .push_bind(name.to_string())
-                .push_bind(registered_company_name)
-                .push_bind(country_code)
-                .push_bind(status)
-                .push_bind(operating_since)
-                .push_bind(operating_until)
+            b.push_bind(record.get(0).unwrap_or_default().to_string())
+                .push_bind(record.get(1).unwrap_or_default().to_string())
+                .push_bind(text(2))
+                .push_bind(text(3))
+                .push_bind(text(4))
+                .push_bind(text(5))
+                .push_bind(text(6))
                 .push_bind(&now) // Use reference to avoid cloning inside loop
                 .push_bind(&now);
         });
@@ -233,14 +197,14 @@ pub async fn seed_railway_companies(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Seed the decoders from the embedded CSV file.
+/// Seed the decoders from the CSV file.
 ///
 /// The user cannot edit them, but merging manufacturers moves them to another manufacturer, which
 /// is kept.
-pub async fn seed_decoders(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn seed_decoders(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .from_reader(DECODERS.as_bytes());
+        .from_reader(content.as_bytes());
 
     let mut records: Vec<_> = rdr.records().collect::<Result<Vec<_>, _>>()?;
 
@@ -300,13 +264,13 @@ pub async fn seed_decoders(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Seed the sellers from the embedded CSV file.
+/// Seed the sellers from the CSV file.
 ///
 /// Only **new** entries are inserted: the changes made by the user are kept.
-pub async fn seed_sellers(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn seed_sellers(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .from_reader(SELLERS.as_bytes());
+        .from_reader(content.as_bytes());
 
     let records: Vec<_> = rdr
         .records()
@@ -403,14 +367,13 @@ pub async fn seed_sellers(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Seed the track products and their English descriptions from the embedded CSV file.
+/// Seed the track products and their English descriptions from the CSV file.
 ///
 /// Only **new** entries are inserted: the changes made by the user are kept.
-pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn seed_track_products(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .flexible(true)
-        .from_reader(TRACK_PRODUCTS.as_bytes());
+        .from_reader(content.as_bytes());
 
     let mut records: Vec<_> = rdr
         .records()
@@ -466,22 +429,9 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
                 .filter(|s| !s.is_empty())
                 .and_then(|s| s.parse().ok());
 
-            let track_code: Option<String> = match record.get(7).unwrap_or_default() {
-                "70" => Some("CODE_70".to_string()),
-                "75" => Some("CODE_75".to_string()),
-                "83" => Some("CODE_83".to_string()),
-                "100" => Some("CODE_100".to_string()),
-                _ => None,
-            };
-
-            let track_type: Option<String> =
-                match record.get(8).unwrap_or_default().to_lowercase().as_str() {
-                    "straight" => Some("STRAIGHT".to_string()),
-                    "curved" => Some("CURVE".to_string()),
-                    "turnout" => Some("TURNOUT".to_string()),
-                    "flex" => Some("FLEX_TRACK".to_string()),
-                    _ => None,
-                };
+            // The check of the seed files refuses a value that can't be read
+            let track_code = track_code(record.get(7).unwrap_or_default()).unwrap_or(None);
+            let track_type = track_type(record.get(8).unwrap_or_default()).unwrap_or(None);
 
             b.push_bind(id.to_string())
                 .push_bind(id.to_string())
@@ -530,14 +480,34 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Seed the default formation categories from the embedded CSV file.
+/// Reads the rail height of `track_products.csv`, which is a number such as `83`.
+pub(super) fn track_code(value: &str) -> Result<Option<TrackCode>, strum::ParseError> {
+    match value {
+        "" => Ok(None),
+        height => format!("CODE_{height}").parse().map(Some),
+    }
+}
+
+/// Reads the type of `track_products.csv`. The application has no type for a crossing.
+pub(super) fn track_type(value: &str) -> Result<Option<TrackType>, strum::ParseError> {
+    match value {
+        "" | "crossing" => Ok(None),
+        "straight" => Ok(Some(TrackType::Straight)),
+        "curved" => Ok(Some(TrackType::Curve)),
+        "turnout" => Ok(Some(TrackType::Turnout)),
+        "flex" => Ok(Some(TrackType::FlexTrack)),
+        _ => Err(strum::ParseError::VariantNotFound),
+    }
+}
+
+/// Seed the default formation categories from the CSV file.
 ///
 /// Uses an `ON CONFLICT(id) DO UPDATE SET` upsert so it is safe to call
 /// on every application startup. `is_custom` is always `0`.
-pub async fn seed_train_categories(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn seed_train_categories(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .from_reader(TRAIN_CATEGORIES.as_bytes());
+        .from_reader(content.as_bytes());
 
     let records: Vec<_> = rdr
         .records()
@@ -572,7 +542,7 @@ pub async fn seed_train_categories(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Seed the prototypes and their translations from the embedded CSV files.
+/// Seed the prototypes and their translations from the CSV files.
 ///
 /// CSV columns of `prototype_translations.csv`: `prototype_id`, then `series_label`,
 /// `friendly_name` and `notes`, each with one column for every language (`series_label_it`, ...).
@@ -582,15 +552,19 @@ pub async fn seed_train_categories(pool: &SqlitePool) -> anyhow::Result<()> {
 ///
 /// Prototypes can be edited in the application, so only **missing** rows are inserted: a row
 /// which is already there keeps its values and its translations. Safe to call on every startup.
-pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
-    let prototypes = csv_records(PROTOTYPES).context("Failed to parse prototypes CSV records")?;
-    let mut translations: HashMap<String, StringRecord> = HashMap::new();
-    for record in csv_records(PROTOTYPE_TRANSLATIONS)
-        .context("Failed to parse prototype translations CSV records")?
+async fn seed_prototypes(
+    pool: &SqlitePool,
+    prototypes: &str,
+    translations: &str,
+) -> anyhow::Result<()> {
+    let prototypes = csv_records(prototypes).context("Failed to parse prototypes CSV records")?;
+    let mut texts: HashMap<String, StringRecord> = HashMap::new();
+    for record in
+        csv_records(translations).context("Failed to parse prototype translations CSV records")?
     {
         let prototype_id = record.get(0).unwrap_or_default().to_string();
         anyhow::ensure!(
-            translations.insert(prototype_id, record).is_none(),
+            texts.insert(prototype_id, record).is_none(),
             "A prototype has two lines of translations"
         );
     }
@@ -637,7 +611,7 @@ pub async fn seed_prototypes(pool: &SqlitePool) -> anyhow::Result<()> {
         if inserted.rows_affected() == 0 {
             continue;
         }
-        for translation in translations.get(id).into_iter().flat_map(translations_of) {
+        for translation in texts.get(id).into_iter().flat_map(translations_of) {
             sqlx::query(
                 r#"INSERT INTO prototype_translations
                        (prototype_id, language_code, series_label, friendly_name, notes)
@@ -684,12 +658,12 @@ fn translations_of(record: &StringRecord) -> impl Iterator<Item = PrototypeTexts
         })
 }
 
-/// Seed the liveries and their names from the embedded CSV file.
+/// Seed the liveries and their names from the CSV file.
 ///
 /// CSV columns: `id, railway_company_id, code, it, en, de, fr`. As for the prototypes, only
 /// **missing** rows are inserted, so that the names edited by the user are kept.
-pub async fn seed_liveries(pool: &SqlitePool) -> anyhow::Result<()> {
-    let records = csv_records(LIVERIES).context("Failed to parse liveries CSV records")?;
+async fn seed_liveries(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
+    let records = csv_records(content).context("Failed to parse liveries CSV records")?;
     let mut tx = pool.begin().await.context("Failed to start transaction")?;
 
     for record in &records {
@@ -777,7 +751,7 @@ async fn retain_known_manufacturers(
     Ok(())
 }
 
-/// Read every record of an embedded CSV file with a header.
+/// Read every record of a CSV file with a header.
 fn csv_records(content: &str) -> Result<Vec<StringRecord>, csv::Error> {
     ReaderBuilder::new()
         .has_headers(true)
@@ -802,16 +776,16 @@ fn optional_number(record: &StringRecord, column: usize) -> anyhow::Result<Optio
         .transpose()
 }
 
-/// Seed the coupler type catalogue from the embedded CSV file.
+/// Seed the coupler type catalogue from the CSV file.
 ///
 /// CSV columns (0-based): id, manufacturer_id, name, compatible_socket
 /// The manufacturers must be there already. The user cannot edit the couplers, but merging
 /// manufacturers moves them to another manufacturer, which is kept.
 /// Uses an `ON CONFLICT(id) DO UPDATE SET` upsert so it is safe to call on every startup.
-pub async fn seed_coupler_types(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn seed_coupler_types(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
-        .from_reader(COUPLERS.as_bytes());
+        .from_reader(content.as_bytes());
 
     let mut records: Vec<_> = rdr
         .records()
@@ -863,264 +837,19 @@ mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::{ManufacturerId, ManufacturerRepository};
     use crate::catalog::infrastructure::manufacturer::SqliteManufacturerRepository;
-    use crate::core::infrastructure::db::Database;
+    use crate::core::infrastructure::seed_check::check_seed;
     use pretty_assertions::assert_eq;
 
-    fn csv_record_count(csv_content: &str, flexible: bool) -> i64 {
-        let mut rdr = ReaderBuilder::new()
-            .has_headers(true)
-            .flexible(flexible)
-            .from_reader(csv_content.as_bytes());
-
-        rdr.records().count() as i64
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_railway_companies(pool: SqlitePool) {
-        seed_railway_companies(&pool)
+    /// The only test of the files that come with the application: `pnpm seed:check` runs the same
+    /// check. The other tests use made-up records.
+    #[tokio::test]
+    async fn it_should_have_valid_seed_files() {
+        let report = check_seed(&SeedFiles::embedded())
             .await
-            .expect("seeder should run without errors");
+            .expect("the check should run");
 
-        let mut conn = pool.acquire().await.expect("acquire conn");
-
-        // Ensure table has rows
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM railway_companies")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count query should succeed");
-
-        let expected = csv_record_count(RAILWAY_COMPANIES, true);
-        assert_eq!(
-            count, expected,
-            "railway_companies row count should match CSV records"
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_manufacturers(pool: SqlitePool) {
-        // Run the manufacturers seeder
-        seed_manufacturers(&pool)
-            .await
-            .expect("seed_manufacturers should run without errors");
-
-        let mut conn = pool.acquire().await.expect("acquire conn");
-
-        // Ensure table has rows
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM manufacturers")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count query should succeed");
-
-        let expected = csv_record_count(MANUFACTURES, false);
-        assert_eq!(
-            count, expected,
-            "manufacturers row count should match CSV records"
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_decoders(pool: SqlitePool) {
-        // Ensure manufacturers exist (decoders have FK -> manufacturers)
-        seed_manufacturers(&pool)
-            .await
-            .expect("seed_manufacturers should run without errors");
-
-        // Run the decoders seeder
-        seed_decoders(&pool)
-            .await
-            .expect("seed_decoders should run without errors");
-
-        let mut conn = pool.acquire().await.expect("acquire conn");
-
-        // Ensure table has rows
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM decoders")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count query should succeed");
-
-        let expected = csv_record_count(DECODERS, false);
-        assert_eq!(
-            count, expected,
-            "decoders row count should match CSV records"
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_track_products(pool: SqlitePool) {
-        seed_manufacturers(&pool)
-            .await
-            .expect("seed manufacturers first");
-        seed_track_products(&pool)
-            .await
-            .expect("seed track_products");
-
-        let mut conn = pool.acquire().await.expect("acquire conn");
-
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM track_products")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count query");
-
-        assert_eq!(count, csv_record_count(TRACK_PRODUCTS, true));
-    }
-
-    /// Of two products with the same id, only one can reach the application.
-    #[test]
-    fn it_should_have_every_track_product_id_once() {
-        let mut seen = HashSet::new();
-        let repeated: Vec<String> = csv_records(TRACK_PRODUCTS)
-            .expect("tracks")
-            .iter()
-            .map(|record| record[0].to_string())
-            .filter(|id| !seen.insert(id.clone()))
-            .collect();
-        assert_eq!(repeated, Vec::<String>::new());
-    }
-
-    const PECO_FLEX_TRACKS: &str =
-        "SELECT p.product_code || '|' || CAST(p.length_mm AS INTEGER) || '|' || p.track_code || '|' || t.description
-         FROM track_products p JOIN track_product_translations t USING (track_id)
-         WHERE p.track_id IN ('trn:track:peco:sl-100f', 'trn:track:peco:sl-102')
-         ORDER BY 1";
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_add_the_wooden_code_75_track_of_peco(pool: SqlitePool) {
-        start(&pool).await;
-        let wooden = "sl-100f|914|CODE_75|Peco Streamline Code 75 Flex Track Wood";
-        assert_eq!(
-            texts(&pool, PECO_FLEX_TRACKS).await,
-            [
-                wooden,
-                "sl-102|914|CODE_100|Peco Streamline Code 100 Flex Concrete Sleeper"
-            ]
-        );
-
-        // An older installation, where the user changed the other track
-        execute(
-            &pool,
-            "DELETE FROM track_product_translations WHERE track_id = 'trn:track:peco:sl-100f';
-             DELETE FROM track_products WHERE id = 'trn:track:peco:sl-100f';
-             DELETE FROM seeded_entries WHERE id = 'trn:track:peco:sl-100f';
-             UPDATE track_products SET length_mm = 900 WHERE id = 'trn:track:peco:sl-102';",
-        )
-        .await;
-        start(&pool).await;
-        assert_eq!(
-            texts(&pool, PECO_FLEX_TRACKS).await,
-            [
-                wooden,
-                "sl-102|900|CODE_100|Peco Streamline Code 100 Flex Concrete Sleeper"
-            ]
-        );
-    }
-
-    /// The user can have added a product before the seed had it. An import gives it another id.
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_keep_an_imported_track_product_of_the_user(pool: SqlitePool) {
-        start(&pool).await;
-        execute(
-            &pool,
-            "UPDATE track_products SET id = 'imported', length_mm = 500 WHERE id = 'trn:track:peco:sl-100f';
-             UPDATE track_product_translations SET description = 'Mine' WHERE track_id = 'trn:track:peco:sl-100f';
-             DELETE FROM seeded_entries WHERE id = 'trn:track:peco:sl-100f';",
-        )
-        .await;
-        start(&pool).await;
-        assert_eq!(
-            texts(&pool, PECO_FLEX_TRACKS).await[0],
-            "sl-100f|500|CODE_75|Mine"
-        );
-    }
-
-    /// A description such as "Straight 171.7mm" has the length. One in parentheses with two
-    /// numbers has radii instead.
-    #[test]
-    fn it_should_have_the_track_lengths_of_the_descriptions() {
-        let mut checked = 0;
-        for record in csv_records(TRACK_PRODUCTS).expect("tracks") {
-            let description = record.get(9).expect("description");
-            let measures: Vec<f64> = description
-                .split([' ', '(', ')', '/'])
-                .filter_map(|word| word.strip_suffix("mm")?.parse().ok())
-                .collect();
-            if let [length] = measures[..] {
-                let stored = record.get(5).and_then(|text| text.parse().ok());
-                assert_eq!(stored, Some(length), "{description}");
-                checked += 1;
-            }
-        }
-        assert_eq!(checked, 16);
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_sellers(pool: SqlitePool) {
-        seed_sellers(&pool)
-            .await
-            .expect("seed_sellers should run without errors");
-
-        let mut conn = pool.acquire().await.expect("acquire conn");
-
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sellers")
-            .fetch_one(&mut *conn)
-            .await
-            .expect("count query should succeed");
-
-        let expected = csv_record_count(SELLERS, false);
-        assert_eq!(
-            count, expected,
-            "sellers row count should match CSV records"
-        );
-    }
-
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_prototypes_and_liveries_with_translations(pool: SqlitePool) {
-        seed_railway_companies(&pool).await.expect("companies");
-        seed_prototypes(&pool).await.expect("prototypes");
-        seed_liveries(&pool).await.expect("liveries");
-
-        for (table, content) in [("prototypes", PROTOTYPES), ("liveries", LIVERIES)] {
-            let count: i64 =
-                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
-                    .fetch_one(&pool)
-                    .await
-                    .expect("count");
-            assert_eq!(count, csv_record_count(content, false), "{table}");
-        }
-        let texts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM prototype_translations")
-            .fetch_one(&pool)
-            .await
-            .expect("count");
-        let expected: usize = csv_records(PROTOTYPE_TRANSLATIONS)
-            .expect("translations")
-            .iter()
-            .map(|record| translations_of(record).count())
-            .sum();
-        assert_eq!(texts, expected as i64);
-
-        let without_all_names: Vec<String> = sqlx::query_scalar(
-            "SELECT livery_id FROM livery_translations GROUP BY livery_id HAVING COUNT(*) <> 4",
-        )
-        .fetch_all(&pool)
-        .await
-        .expect("names");
-        assert_eq!(without_all_names, Vec::<String>::new());
-    }
-
-    #[test]
-    fn it_should_have_a_translation_column_for_every_field_and_language() {
-        let mut reader = ReaderBuilder::new().from_reader(PROTOTYPE_TRANSLATIONS.as_bytes());
-        let header: Vec<String> = reader
-            .headers()
-            .expect("header")
-            .iter()
-            .map(str::to_string)
-            .collect();
-
-        let mut expected = vec!["prototype_id".to_string()];
-        for field in ["series_label", "friendly_name", "notes"] {
-            expected.extend(TRANSLATION_LANGUAGES.map(|language| format!("{field}_{language}")));
-        }
-        assert_eq!(header, expected);
+        let problems: Vec<String> = report.problems.iter().map(ToString::to_string).collect();
+        assert_eq!(problems, Vec::<String>::new());
     }
 
     #[test]
@@ -1168,35 +897,6 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_keep_user_edits_when_seeding_again(pool: SqlitePool) {
-        seed_railway_companies(&pool).await.expect("companies");
-        seed_prototypes(&pool).await.expect("prototypes");
-        seed_liveries(&pool).await.expect("liveries");
-        sqlx::raw_sql(
-            "UPDATE prototypes SET series_code = 'Edited' WHERE id = 'trn:prototype:db-191';
-             DELETE FROM prototype_translations WHERE prototype_id = 'trn:prototype:db-191';
-             UPDATE livery_translations SET name = 'Edited'
-             WHERE livery_id = 'trn:livery:db-rosso' AND language_code = 'en';",
-        )
-        .execute(&pool)
-        .await
-        .expect("edit");
-
-        seed_prototypes(&pool).await.expect("prototypes again");
-        seed_liveries(&pool).await.expect("liveries again");
-
-        let kept: (String, i64, String) = sqlx::query_as(
-            "SELECT (SELECT series_code FROM prototypes WHERE id = 'trn:prototype:db-191'),
-                    (SELECT COUNT(*) FROM prototype_translations WHERE prototype_id = 'trn:prototype:db-191'),
-                    (SELECT name FROM livery_translations WHERE livery_id = 'trn:livery:db-rosso' AND language_code = 'en')",
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("read back");
-        assert_eq!(kept, ("Edited".to_string(), 0, "Edited".to_string()));
-    }
-
     async fn execute(pool: &SqlitePool, sql: &'static str) {
         sqlx::raw_sql(sql)
             .execute(pool)
@@ -1211,31 +911,94 @@ mod tests {
             .expect("the query should run")
     }
 
+    /// A start of the application, with made-up records in the seed.
     async fn start(pool: &SqlitePool) {
-        Database::run_initial_seed(pool)
-            .await
-            .expect("the seed should succeed");
+        start_with(pool, SeedFiles::made_up()).await;
+    }
+
+    async fn start_with(pool: &SqlitePool, files: SeedFiles) {
+        seed(pool, &files).await.expect("the seed should succeed");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_user_edits_when_seeding_again(pool: SqlitePool) {
+        start(&pool).await;
+        execute(
+            &pool,
+            "UPDATE prototypes SET series_code = 'Edited' WHERE id = 'trn:prototype:alfa-1';
+             DELETE FROM prototype_translations WHERE prototype_id = 'trn:prototype:alfa-1';
+             UPDATE livery_translations SET name = 'Edited'
+             WHERE livery_id = 'trn:livery:alfa-red' AND language_code = 'en';",
+        )
+        .await;
+
+        start(&pool).await;
+
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT id || '|' || series_code FROM prototypes
+                 UNION ALL SELECT prototype_id FROM prototype_translations
+                 UNION ALL SELECT language_code || '|' || name FROM livery_translations
+                 ORDER BY 1"
+            )
+            .await,
+            [
+                "de|Rot",
+                "en|Edited",
+                "fr|Rouge",
+                "it|Rosso",
+                "trn:prototype:alfa-1|Edited",
+                "trn:prototype:alfa-2|Alfa 2",
+            ]
+        );
+    }
+
+    /// The user can have added a product before the seed had it. An import gives it another id.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_an_imported_track_product_of_the_user(pool: SqlitePool) {
+        start(&pool).await;
+        execute(
+            &pool,
+            "UPDATE track_products SET id = 'imported', length_mm = 500 WHERE id = 'trn:track:first:1';
+             UPDATE track_product_translations SET description = 'Mine' WHERE track_id = 'trn:track:first:1';
+             DELETE FROM seeded_entries WHERE id = 'trn:track:first:1';",
+        )
+        .await;
+
+        start(&pool).await;
+
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT p.id || '|' || CAST(p.length_mm AS INTEGER) || '|' || t.description
+                 FROM track_products p JOIN track_product_translations t USING (track_id)
+                 WHERE p.track_id = 'trn:track:first:1'"
+            )
+            .await,
+            ["imported|500|Mine"]
+        );
     }
 
     const EDIT_LIBRARY: &str =
-        "UPDATE manufacturers SET name = 'Accurascale QA', country_code = NULL WHERE id = 'trn:manufacturer:accurascale';
-         DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
-         UPDATE sellers SET name = 'Edited', phone = NULL WHERE id = 'trn:seller:ago-model';
-         DELETE FROM sellers WHERE id = 'trn:seller:action-models';
-         UPDATE track_products SET length_mm = 1 WHERE id = 'trn:track:trix:62172';
-         DELETE FROM track_product_translations WHERE track_id = 'trn:track:trix:62172';
-         DELETE FROM track_products WHERE id = 'trn:track:trix:62188';";
+        "UPDATE manufacturers SET name = 'Edited name', country_code = NULL WHERE id = 'trn:manufacturer:first';
+         DELETE FROM manufacturers WHERE id = 'trn:manufacturer:second';
+         UPDATE sellers SET name = 'Edited', phone = NULL WHERE id = 'trn:seller:first';
+         DELETE FROM sellers WHERE id = 'trn:seller:second';
+         UPDATE track_products SET length_mm = 1 WHERE id = 'trn:track:first:1';
+         DELETE FROM track_product_translations WHERE track_id = 'trn:track:first:1';
+         DELETE FROM track_products WHERE id = 'trn:track:first:2';";
 
     const EDITED_LIBRARY: &str =
-        "SELECT name || '|' || COALESCE(country_code, '-') FROM manufacturers WHERE id = 'trn:manufacturer:accurascale'
-         UNION ALL SELECT name || '|' || COALESCE(phone, '-') FROM sellers WHERE id = 'trn:seller:ago-model'
-         UNION ALL SELECT CAST(length_mm AS INTEGER) || '' FROM track_products WHERE id = 'trn:track:trix:62172'
-         UNION ALL SELECT description FROM track_product_translations WHERE track_id = 'trn:track:trix:62172'";
+        "SELECT name || '|' || COALESCE(country_code, '-') FROM manufacturers WHERE id = 'trn:manufacturer:first'
+         UNION ALL SELECT name || '|' || COALESCE(phone, '-') FROM sellers WHERE id = 'trn:seller:first'
+         UNION ALL SELECT CAST(length_mm AS INTEGER) || '' FROM track_products WHERE id = 'trn:track:first:1'
+         UNION ALL SELECT description FROM track_product_translations WHERE track_id = 'trn:track:first:1'";
 
     const DELETED_FROM_LIBRARY: &str =
-        "SELECT id FROM manufacturers WHERE id = 'trn:manufacturer:heljan'
-         UNION ALL SELECT id FROM sellers WHERE id = 'trn:seller:action-models'
-         UNION ALL SELECT id FROM track_products WHERE id = 'trn:track:trix:62188'";
+        "SELECT id FROM manufacturers WHERE id = 'trn:manufacturer:second'
+         UNION ALL SELECT id FROM sellers WHERE id = 'trn:seller:second'
+         UNION ALL SELECT id FROM track_products WHERE id = 'trn:track:first:2'";
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_keep_edited_and_deleted_library_entries(pool: SqlitePool) {
@@ -1248,7 +1011,7 @@ mod tests {
 
         assert_eq!(
             texts(&pool, EDITED_LIBRARY).await,
-            ["Accurascale QA|-", "Edited|-", "1"]
+            ["Edited name|-", "Edited|-", "1"]
         );
         assert_eq!(
             texts(&pool, DELETED_FROM_LIBRARY).await,
@@ -1267,13 +1030,13 @@ mod tests {
         start(&pool).await;
         assert_eq!(
             texts(&pool, EDITED_LIBRARY).await,
-            ["Accurascale QA|-", "Edited|-", "1"]
+            ["Edited name|-", "Edited|-", "1"]
         );
         execute(
             &pool,
-            "DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
-             DELETE FROM sellers WHERE id = 'trn:seller:action-models';
-             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';",
+            "DELETE FROM manufacturers WHERE id = 'trn:manufacturer:second';
+             DELETE FROM sellers WHERE id = 'trn:seller:second';
+             DELETE FROM track_products WHERE id = 'trn:track:first:2';",
         )
         .await;
 
@@ -1287,67 +1050,93 @@ mod tests {
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_add_the_entries_of_a_newer_seed(pool: SqlitePool) {
         start(&pool).await;
-        // As if the installed version had not known them
-        execute(
-            &pool,
-            "DELETE FROM manufacturers WHERE id = 'trn:manufacturer:heljan';
-             DELETE FROM sellers WHERE id = 'trn:seller:action-models';
-             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';
-             DELETE FROM seeded_entries WHERE id IN
-                 ('trn:manufacturer:heljan', 'trn:seller:action-models', 'trn:track:trix:62188');",
-        )
-        .await;
+        execute(&pool, EDIT_LIBRARY).await;
 
-        start(&pool).await;
+        let newer = SeedFiles::made_up()
+            .with(
+                SeedFile::Manufacturers,
+                &["trn:manufacturer:new,New,,ACTIVE,,"],
+            )
+            .with(SeedFile::Sellers, &["trn:seller:new,New,SHOP,,,,,,,,"])
+            .with(
+                SeedFile::TrackProducts,
+                &["trn:track:new:1,1,new,1,0,100,,83,straight,New"],
+            );
+        start_with(&pool, newer).await;
 
-        assert_eq!(texts(&pool, DELETED_FROM_LIBRARY).await.len(), 3);
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT id FROM manufacturers WHERE id LIKE '%:new%'
+                 UNION ALL SELECT id FROM sellers WHERE id LIKE '%:new%'
+                 UNION ALL SELECT track_id FROM track_product_translations WHERE description = 'New'"
+            )
+            .await,
+            [
+                "trn:manufacturer:new",
+                "trn:seller:new",
+                "trn:track:new:1"
+            ]
+        );
+        assert_eq!(
+            texts(&pool, EDITED_LIBRARY).await,
+            ["Edited name|-", "Edited|-", "1"]
+        );
+        assert_eq!(
+            texts(&pool, DELETED_FROM_LIBRARY).await,
+            Vec::<String>::new()
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_keep_merged_manufacturers(pool: SqlitePool) {
-        start(&pool).await;
-        let mut connection = pool.acquire().await.expect("connection");
-        let manufacturer = |id: &str| ManufacturerId::try_from(id).expect("valid id");
-        // Trix has tracks, decoders come from ESU and couplers from Kadee
-        for source in [
-            "trn:manufacturer:trix",
-            "trn:manufacturer:esu",
-            "trn:manufacturer:kadee-quality-products",
-        ] {
-            let mut repository = SqliteManufacturerRepository::new(&mut connection);
-            let source = manufacturer(source);
-            repository
-                .relink_products(&source, &manufacturer("trn:manufacturer:heljan"))
-                .await
-                .expect("relink");
-            repository.delete_by_id(&source).await.expect("delete");
-        }
-        drop(connection);
-        // As if a newer seed had a decoder, a coupler and a track of a merged manufacturer
-        execute(
-            &pool,
-            "DELETE FROM decoders WHERE id = 'trn:decoder:esu:58410';
-             DELETE FROM track_products WHERE id = 'trn:track:trix:62188';
-             DELETE FROM seeded_entries WHERE id = 'trn:track:trix:62188';",
-        )
-        .await;
         const PRODUCTS: &str = "SELECT id || '|' || manufacturer_id FROM decoders
              UNION ALL SELECT id || '|' || manufacturer_id FROM coupler_types
              UNION ALL SELECT id || '|' || manufacturer_id FROM track_products
              ORDER BY 1";
-        let merged = texts(&pool, PRODUCTS).await;
-
         start(&pool).await;
+        // The third manufacturer has a track, decoders and a coupler
+        let source = ManufacturerId::try_from("trn:manufacturer:third").expect("valid id");
+        let target = ManufacturerId::try_from("trn:manufacturer:second").expect("valid id");
+        let mut connection = pool.acquire().await.expect("connection");
+        let mut repository = SqliteManufacturerRepository::new(&mut connection);
+        repository
+            .relink_products(&source, &target)
+            .await
+            .expect("relink");
+        repository.delete_by_id(&source).await.expect("delete");
+        drop(connection);
 
-        assert_eq!(texts(&pool, PRODUCTS).await, merged);
-        assert_eq!(
-            texts(
-                &pool,
-                "SELECT id FROM manufacturers WHERE id IN
-                 ('trn:manufacturer:trix', 'trn:manufacturer:esu', 'trn:manufacturer:kadee-quality-products')"
+        // A newer seed can still have products of the merged manufacturer
+        let newer = SeedFiles::made_up()
+            .with(
+                SeedFile::Decoders,
+                &["trn:decoder:third:9,third,9,Sound,Dcc,NEM_652"],
             )
-            .await,
-            Vec::<String>::new()
+            .with(
+                SeedFile::Couplers,
+                &["trn:coupler:third:9,trn:manufacturer:third,Third 9,NEM_362"],
+            )
+            .with(
+                SeedFile::TrackProducts,
+                &["trn:track:third:9,9,third,9,0,100,,83,straight,Straight"],
+            );
+        start_with(&pool, newer).await;
+
+        assert_eq!(
+            texts(&pool, PRODUCTS).await,
+            [
+                "trn:coupler:third:1|trn:manufacturer:second",
+                "trn:decoder:third:1|trn:manufacturer:second",
+                "trn:decoder:third:2|trn:manufacturer:second",
+                "trn:track:first:1|trn:manufacturer:first",
+                "trn:track:first:2|trn:manufacturer:first",
+                "trn:track:third:1|trn:manufacturer:second",
+            ]
+        );
+        assert_eq!(
+            texts(&pool, "SELECT id FROM manufacturers ORDER BY id").await,
+            ["trn:manufacturer:first", "trn:manufacturer:second"]
         );
     }
 
@@ -1355,7 +1144,7 @@ mod tests {
     async fn it_should_start_when_a_manufacturer_has_the_name_of_a_new_entry(pool: SqlitePool) {
         execute(
             &pool,
-            "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:mine', 'ESU')",
+            "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:mine', 'SECOND')",
         )
         .await;
 
@@ -1364,7 +1153,7 @@ mod tests {
         assert_eq!(
             texts(
                 &pool,
-                "SELECT id FROM manufacturers WHERE LOWER(name) = 'esu'"
+                "SELECT id FROM manufacturers WHERE LOWER(name) = 'second'"
             )
             .await,
             ["trn:manufacturer:mine"]

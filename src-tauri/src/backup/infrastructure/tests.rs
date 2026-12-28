@@ -2622,7 +2622,6 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
-    /// The archive of a real installation, which holds all the seeded records, can be imported.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_a_renamed_seller_on_roundtrip(pool: sqlx::SqlitePool) {
         // A renamed seller keeps its id, so the id of a new one can have a number
@@ -2651,9 +2650,11 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
+    /// Records that come from the seed can be exported and imported, also a track without a type.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_accept_seeded_records_on_roundtrip(pool: sqlx::SqlitePool) {
-        crate::core::infrastructure::db::Database::run_initial_seed(&pool)
+        let seed = crate::core::infrastructure::seed_files::SeedFiles::made_up();
+        crate::core::infrastructure::seeder::seed(&pool, &seed)
             .await
             .expect("seed the database");
         let media_dir = tempfile::tempdir().expect("media tempdir");
@@ -2674,6 +2675,7 @@ mod roundtrip {
             .fetch_one(&pool)
             .await
             .unwrap();
+        assert_eq!(products, 3);
         assert_eq!(i64::from(result.added.track_products), products);
         assert_eq!(
             count(&import_pool, "decoders").await,

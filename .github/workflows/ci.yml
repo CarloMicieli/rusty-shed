@@ -113,6 +113,13 @@ jobs:
         run: cargo fmt --all --check
         working-directory: src-tauri
 
+      - name: 🗄️ Validate the migrations
+        run: cargo run --bin check_seed -- --migrations
+        working-directory: src-tauri
+
+      - name: 🌱 Validate the seed files
+        run: pnpm seed:check
+
       - name: 🦀 Run Clippy
         run: cargo clippy --all-targets --all-features --keep-going -- -D warnings
         working-directory: src-tauri
