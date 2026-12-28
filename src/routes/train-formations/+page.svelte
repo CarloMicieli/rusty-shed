@@ -11,6 +11,7 @@
   } from '#lib/bindings.ts';
   import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
   import FormationTable from '#lib/features/train-formations/components/FormationTable.svelte';
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
@@ -24,6 +25,7 @@
   let query = $state('');
   /** The open drawer; without a formation, it creates one */
   let drawer = $state.raw<{ formation: TrainFormationDetail | null } | null>(null);
+  let toDuplicate = $state.raw<TrainFormationSummary | null>(null);
   let toDelete = $state.raw<TrainFormationSummary | null>(null);
 
   const matching = $derived(
@@ -61,6 +63,23 @@
     // A new train is empty, so the next step is to add its vehicles
     await goto(resolve(`train-formations/${encodeURIComponent(result.data)}`));
     return result;
+  }
+
+  function askToDuplicate(formation: TrainFormationSummary) {
+    // Without models there is nothing to choose
+    if (formation.owned_count > 0) toDuplicate = formation;
+    else void duplicate(formation, false);
+  }
+
+  async function duplicate({ id }: TrainFormationSummary, withModels: boolean) {
+    toDuplicate = null;
+    const result = await formations.duplicate(id, withModels);
+    if (!result.ok) {
+      toaster.error(getErrorMessage(result.error));
+      return;
+    }
+    toaster.success(m.formations_duplicated({ name: result.data.name }));
+    await goto(resolve(`train-formations/${encodeURIComponent(result.data.id)}`));
   }
 
   async function handleDelete() {
@@ -146,6 +165,7 @@
         <FormationTable
           formations={matching}
           onEdit={(formation) => void openEditor(formation)}
+          onDuplicate={askToDuplicate}
           onDelete={(formation) => (toDelete = formation)}
         />
       {:else}
@@ -168,6 +188,15 @@
     formation={drawer.formation}
     onSave={handleSave}
     onClose={() => (drawer = null)}
+  />
+{/if}
+
+{#if toDuplicate}
+  {const formation = $derived(toDuplicate)}
+  <DuplicateFormationDialog
+    name={formation.name}
+    onChoose={(withModels) => void duplicate(formation, withModels)}
+    onClose={() => (toDuplicate = null)}
   />
 {/if}
 

@@ -703,6 +703,8 @@ export const commands = {
 	createTrainFormation: (args: CreateTrainFormationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("create_train_formation", { args }, options),
 	/** Update the metadata of an existing train formation. */
 	updateTrainFormation: (id: string, args: UpdateTrainFormationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("update_train_formation", { id, args }, options),
+	/** Copy a train formation with its places, under a free name. */
+	duplicateTrainFormation: (id: string, args: DuplicateTrainFormationArgs, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("duplicate_train_formation", { id, args }, options),
 	/** Delete a train formation by ID. */
 	deleteTrainFormation: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_train_formation", { id }, options),
 	/** Get a single train formation with full element detail. */
@@ -710,7 +712,7 @@ export const commands = {
 	/** List all train formations as summaries. */
 	getTrainFormations: (options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationSummary_Serialize[]>("get_train_formations", undefined, options),
 	/** Add a prototype element to a train formation. */
-	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("add_formation_element", { formationId, args, lang }, options),
+	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize[]>("add_formation_element", { formationId, args, lang }, options),
 	/** Remove an element from a train formation. */
 	removeFormationElement: (elementId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_formation_element", { elementId }, options),
 	/** Reorder the elements within a train formation. */
@@ -872,6 +874,10 @@ export type AddFormationElementArgs_Deserialize = {
 	owned_rolling_stock_id?: string | null,
 	/**  Which vehicles are the right ones; only the prototype when missing. */
 	match_rule?: MatchRule | null,
+	/**  How many places to add, one when missing. Only the first gets the vehicle. */
+	count?: number | null,
+	/**  How many vehicles stay in front of the new ones; at the end of the train when missing. */
+	position?: number | null,
 };
 
 /**  Arguments for `add_formation_element`. */
@@ -880,6 +886,10 @@ export type AddFormationElementArgs_Serialize = {
 	owned_rolling_stock_id: string | null,
 	/**  Which vehicles are the right ones; only the prototype when missing. */
 	match_rule: MatchRule | null,
+	/**  How many places to add, one when missing. Only the first gets the vehicle. */
+	count: number | null,
+	/**  How many vehicles stay in front of the new ones; at the end of the train when missing. */
+	position: number | null,
 };
 
 /**  Arguments for adding a maintenance record. */
@@ -3008,6 +3018,12 @@ export type DuplicateDetails = {
 	decoderPurchases: string[],
 	/**  Duplicate digital roster entries (by owned_rolling_stock_id) */
 	digitalRollingStocks: string[],
+};
+
+/**  Arguments for `duplicate_train_formation`. */
+export type DuplicateTrainFormationArgs = {
+	/**  Whether the models have a place in the copy too, or its places are empty. */
+	with_models: boolean,
 };
 
 /**

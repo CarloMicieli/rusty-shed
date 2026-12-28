@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Copy from '@lucide/svelte/icons/copy';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { TrainFormationSummary } from '#lib/bindings.ts';
@@ -11,10 +12,11 @@
   interface Props {
     formations: TrainFormationSummary[];
     onEdit: (formation: TrainFormationSummary) => void;
+    onDuplicate: (formation: TrainFormationSummary) => void;
     onDelete: (formation: TrainFormationSummary) => void;
   }
 
-  const { formations, onEdit, onDelete }: Props = $props();
+  const { formations, onEdit, onDuplicate, onDelete }: Props = $props();
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -81,6 +83,11 @@
                   label: m.formations_edit_formation(),
                   icon: Pencil,
                   onSelect: () => onEdit(formation)
+                },
+                {
+                  label: m.formations_duplicate_formation(),
+                  icon: Copy,
+                  onSelect: () => onDuplicate(formation)
                 },
                 {
                   label: m.formations_delete_formation(),

@@ -4,6 +4,7 @@ import {
   candidateGroups,
   formationMatches,
   moveItem,
+  nextEmptyPlace,
   yearRange
 } from '#lib/features/train-formations/utils/formation-vehicles.ts';
 import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
@@ -61,6 +62,37 @@ describe('yearRange', () => {
     [null, null, null]
   ])('%s to %s', (start_year, end_year, expected) => {
     expect(yearRange(makeDetail({ start_year, end_year }))).toBe(expected);
+  });
+});
+
+describe('nextEmptyPlace', () => {
+  const place = (id: string, hasModel: boolean) =>
+    makeElement({
+      id,
+      assigned_vehicle: hasModel
+        ? {
+            collection_item_id: 'item',
+            railway_model_id: 'model',
+            series_code: null,
+            road_number: null,
+            livery: null,
+            ...makeCandidate(id)
+          }
+        : null
+    });
+  const train = [place('a', false), place('b', true), place('c', false), place('d', true)];
+
+  it.each([
+    ['a', 'c'],
+    ['b', 'c'],
+    ['c', 'a'],
+    ['d', 'a']
+  ])('after %s is %s', (current, next) => {
+    expect(nextEmptyPlace(train, current)?.id).toBe(next);
+  });
+
+  it('is never the current one', () => {
+    expect(nextEmptyPlace(train.slice(0, 2), 'a')).toBeNull();
   });
 });
 

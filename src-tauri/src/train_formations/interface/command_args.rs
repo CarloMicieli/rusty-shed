@@ -63,6 +63,22 @@ pub struct AddFormationElementArgs {
     /// Which vehicles are the right ones; only the prototype when missing.
     #[garde(skip)]
     pub match_rule: Option<MatchRule>,
+
+    /// How many places to add, one when missing. Only the first gets the vehicle.
+    #[garde(inner(range(min = 1, max = 50)))]
+    pub count: Option<u32>,
+
+    /// How many vehicles stay in front of the new ones; at the end of the train when missing.
+    #[garde(skip)]
+    pub position: Option<u32>,
+}
+
+/// Arguments for `duplicate_train_formation`.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct DuplicateTrainFormationArgs {
+    /// Whether the models have a place in the copy too, or its places are empty.
+    #[garde(skip)]
+    pub with_models: bool,
 }
 
 /// Arguments for `reorder_formation_elements`.

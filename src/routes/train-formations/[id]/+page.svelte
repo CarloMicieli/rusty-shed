@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Copy from '@lucide/svelte/icons/copy';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
@@ -16,6 +17,7 @@
   import AddVehicleDrawer from '#lib/features/train-formations/components/AddVehicleDrawer.svelte';
   import AssignModelDrawer from '#lib/features/train-formations/components/AssignModelDrawer.svelte';
   import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
   import PlaceDetailsDrawer from '#lib/features/train-formations/components/PlaceDetailsDrawer.svelte';
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
@@ -31,10 +33,14 @@
   const formations = new TrainFormationState();
 
   let isEditing = $state(false);
-  let isAdding = $state(false);
+  /** The open drawer, with the vehicle to add others after; without one, they go to the end */
+  let adding = $state.raw<{ after: FormationElementView | null } | null>(null);
+  let isDuplicating = $state(false);
   let isDeleting = $state(false);
   let toDescribe = $state.raw<FormationElementView | null>(null);
   let toAssign = $state.raw<FormationElementView | null>(null);
+  /** Stays as chosen the next time that a model is assigned here */
+  let continuesAssigning = $state(false);
 
   const id = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const formation = $derived(formations.detail);
@@ -120,6 +126,24 @@
     if (!saved) throw new Error('The notes were not saved');
   }
 
+  function askToDuplicate() {
+    // Without models there is nothing to choose
+    if (ownedCount > 0) isDuplicating = true;
+    else void duplicate(false);
+  }
+
+  async function duplicate(withModels: boolean) {
+    isDuplicating = false;
+    if (!formation) return;
+    const result = await formations.duplicate(formation.id, withModels);
+    if (!result.ok) {
+      toaster.error(getErrorMessage(result.error));
+      return;
+    }
+    toaster.success(m.formations_duplicated({ name: result.data.name }));
+    await goto(resolve(`train-formations/${encodeURIComponent(result.data.id)}`));
+  }
+
   async function handleDelete() {
     isDeleting = false;
     if (formation && (await report(formations.delete(formation.id)))) {
@@ -146,7 +170,7 @@
         </div>
         <div class="flex items-center gap-2">
           {#if formation.elements.length > 0}
-            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (isAdding = true)}>
+            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (adding = { after: null })}>
               <Plus size={18} aria-hidden="true" />
               {m.formations_add_vehicle()}
             </Button>
@@ -158,6 +182,11 @@
                 label: m.formations_edit_formation(),
                 icon: Pencil,
                 onSelect: () => (isEditing = true)
+              },
+              {
+                label: m.formations_duplicate_formation(),
+                icon: Copy,
+                onSelect: askToDuplicate
               },
               {
                 label: m.formations_delete_formation(),
@@ -177,7 +206,7 @@
           title={m.formations_no_vehicles()}
           description={m.formations_no_vehicles_hint()}
           ctaLabel={m.formations_add_vehicle()}
-          onCta={() => (isAdding = true)}
+          onCta={() => (adding = { after: null })}
         />
       {:else}
         <section aria-labelledby="formation-vehicles">
@@ -203,6 +232,7 @@
           <TrainStrip elements={formation.elements} />
           <VehicleList
             elements={formation.elements}
+            onAddAfter={(element) => (adding = { after: element })}
             onReorder={(elements) =>
               void report(formations.reorderElements(formation.id, elements))}
             onAssign={(element) => (toAssign = element)}
@@ -274,17 +304,13 @@
       onClose={() => (isEditing = false)}
     />
   {/if}
-  {#if isAdding}
+  {#if adding}
     <AddVehicleDrawer
       {formations}
       elements={formation.elements}
-      onAdd={(prototype, rule) =>
-        formations.addElement(formation.id, {
-          prototype_id: prototype.id,
-          owned_rolling_stock_id: null,
-          match_rule: rule
-        })}
-      onClose={() => (isAdding = false)}
+      after={adding.after}
+      onAdd={(args) => formations.addElement(formation.id, args)}
+      onClose={() => (adding = null)}
     />
   {/if}
   {#if toAssign}
@@ -296,6 +322,8 @@
       onAssign={(vehicleId) =>
         formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
       onMove={(vehicleId) => formations.moveRollingStock(element.id, vehicleId)}
+      bind:continues={continuesAssigning}
+      onNext={(place) => (toAssign = place)}
       onClose={() => void closeAssign(element.id)}
     />
   {/if}
@@ -305,6 +333,13 @@
       {element}
       onSave={(args) => formations.setPlaceDetails(element.id, args)}
       onClose={() => (toDescribe = null)}
+    />
+  {/if}
+  {#if isDuplicating}
+    <DuplicateFormationDialog
+      name={formation.name}
+      onChoose={(withModels) => void duplicate(withModels)}
+      onClose={() => (isDuplicating = false)}
     />
   {/if}
   {#if isDeleting}

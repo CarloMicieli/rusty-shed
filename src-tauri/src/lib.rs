@@ -349,6 +349,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             search_command_handlers::global_search,
             train_formations_command_handlers::create_train_formation,
             train_formations_command_handlers::update_train_formation,
+            train_formations_command_handlers::duplicate_train_formation,
             train_formations_command_handlers::delete_train_formation,
             train_formations_command_handlers::get_train_formation,
             train_formations_command_handlers::get_train_formations,

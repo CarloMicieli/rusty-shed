@@ -108,6 +108,16 @@ export function candidateGroups(
   })).filter((group) => group.items.length > 0);
 }
 
+/** The first place without a model after the given one, starting again from the head of the train */
+export function nextEmptyPlace(
+  elements: FormationElementView[],
+  currentId: string
+): FormationElementView | null {
+  const current = elements.findIndex(({ id }) => id === currentId);
+  const others = [...elements.slice(current + 1), ...elements.slice(0, Math.max(current, 0))];
+  return others.find((element) => !element.assigned_vehicle) ?? null;
+}
+
 /** Moves an item to another position of a copy of the list */
 export function moveItem<T>(items: T[], from: number, to: number): T[] {
   const moved = [...items];

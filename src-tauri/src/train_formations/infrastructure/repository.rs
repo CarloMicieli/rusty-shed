@@ -1196,7 +1196,9 @@ mod tests {
     use crate::prototypes::domain::classification::ServiceLevel;
     use crate::prototypes::domain::livery::{LiveryId, LiveryRepository};
     use crate::prototypes::infrastructure::livery::SqliteLiveryRepository;
-    use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
+    use crate::train_formations::application::add_formation_element::{
+        AddFormationElementUseCase, NewPlaces,
+    };
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
     use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
     use crate::train_formations::application::set_match_rule::SetMatchRuleUseCase;
@@ -1300,12 +1302,17 @@ mod tests {
         AddFormationElementUseCase::execute(
             &mut ConnectionUow(&mut *repo.conn),
             "tf".into(),
-            prototype_id.into(),
-            Some(owned_id.into()),
-            MatchRule::default(),
+            NewPlaces {
+                prototype_id: prototype_id.into(),
+                owned_rolling_stock_id: Some(owned_id.into()),
+                match_rule: MatchRule::default(),
+                count: 1,
+                position: None,
+            },
             Language::English,
         )
         .await
+        .map(|mut added| added.remove(0))
     }
 
     /// Insert the three railway companies referenced by the default prototype seeds.
@@ -1589,9 +1596,13 @@ mod tests {
         AddFormationElementUseCase::execute(
             &mut uow,
             "tf".into(),
-            "loco".into(),
-            None,
-            MatchRule::default(),
+            NewPlaces {
+                prototype_id: "loco".into(),
+                owned_rolling_stock_id: None,
+                match_rule: MatchRule::default(),
+                count: 1,
+                position: None,
+            },
             Language::English,
         )
         .await

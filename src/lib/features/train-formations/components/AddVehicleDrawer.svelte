@@ -1,9 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { FormationElementView, MatchRule, PrototypeView } from '#lib/bindings.ts';
+  import type {
+    AddFormationElementArgs,
+    FormationElementView,
+    PrototypeView
+  } from '#lib/bindings.ts';
   import { Button, Checkbox, Input, Skeleton } from '#lib/components/index.ts';
-  import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerHeader,
+    DrawerShell,
+    FormInput,
+    FormSelect
+  } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import {
@@ -21,16 +30,27 @@
     formations: TrainFormationState;
     /** The vehicles in the train so far */
     elements: FormationElementView[];
-    onAdd: (prototype: PrototypeView, rule: MatchRule) => Promise<SafeResult<unknown>>;
+    /** The vehicle to add the new ones after; at the end of the train without one */
+    after?: FormationElementView | null;
+    /** Returns the places that were added */
+    onAdd: (args: AddFormationElementArgs) => Promise<SafeResult<FormationElementView[]>>;
     onClose: () => void;
   }
 
-  const { formations, elements, onAdd, onClose }: Props = $props();
+  const { formations, elements, after = null, onAdd, onClose }: Props = $props();
+
+  // The limit of the backend
+  const MAX_VEHICLES = 50;
+  /** The places that are not after a certain vehicle, whose value is its id */
+  const FRONT = 'front';
+  const END = 'end';
 
   let query = $state('');
   let kind = $state<VehicleKind | null>(null);
   /** Whether the places added from now on accept the family of their prototype */
   let acceptsFamilies = $state(false);
+  let count = $state<string | number | null>('1');
+  let place = $state(untrack(() => after?.id ?? END));
   let isCreating = $state(false);
   let isFormDirty = $state(false);
   let isAdding = $state(false);
@@ -40,6 +60,24 @@
     groupByCompany(filterPrototypes(formations.prototypes ?? [], { query, category: kind }))
   );
 
+  const isCountValid = $derived(
+    Number.isInteger(Number(count)) && Number(count) >= 1 && Number(count) <= MAX_VEHICLES
+  );
+  const placeOptions = $derived([
+    { value: END, label: m.formations_place_end() },
+    { value: FRONT, label: m.formations_place_front() },
+    ...elements.map(({ id, prototype }, index) => ({
+      value: id,
+      label: m.formations_place_after({ vehicle: `${index + 1} · ${prototype.seriesCode}` })
+    }))
+  ]);
+  /** How many vehicles stay in front of the new ones; null at the end of the train */
+  const position = $derived.by(() => {
+    if (place === FRONT) return 0;
+    const index = elements.findIndex(({ id }) => id === place);
+    return index === -1 ? null : index + 1;
+  });
+
   onMount(() => {
     void formations.loadPrototypes();
   });
@@ -48,15 +86,27 @@
     elements.filter((element) => element.prototype.id === prototype.id).length;
 
   async function add(prototype: PrototypeView) {
-    if (isAdding) return;
+    // The field tells why
+    if (isAdding || !isCountValid) return;
     isAdding = true;
     error = null;
-    const result = await onAdd(
-      prototype,
-      acceptsFamilies && prototype.familyCode ? 'FAMILY' : 'PROTOTYPE'
-    );
+    const result = await onAdd({
+      prototype_id: prototype.id,
+      owned_rolling_stock_id: null,
+      match_rule: acceptsFamilies && prototype.familyCode ? 'FAMILY' : 'PROTOTYPE',
+      count: Number(count),
+      position
+    });
     isAdding = false;
-    if (!result.ok) error = getErrorMessage(result.error);
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
+    }
+    // The next vehicle is probably another one
+    count = '1';
+    // It follows the ones just added
+    const last = result.data.at(-1);
+    if (place !== END && last) place = last.id;
   }
 
   function closeForm() {
@@ -121,6 +171,18 @@
             {kindLabel(option)}
           </button>
         {/each}
+      </div>
+
+      <div class="grid grid-cols-[6rem_1fr] gap-4">
+        <FormInput
+          label={m.track_purchase_field_quantity()}
+          type="number"
+          min={1}
+          max={MAX_VEHICLES}
+          error={isCountValid ? undefined : m.formations_validation_count({ max: MAX_VEHICLES })}
+          bind:value={count}
+        />
+        <FormSelect label={m.formations_place()} options={placeOptions} bind:value={place} />
       </div>
 
       <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm md:min-h-9">

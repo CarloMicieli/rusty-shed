@@ -3,6 +3,7 @@ pub mod assign_rolling_stock_to_element;
 pub mod create_formation_category;
 pub mod create_train_formation;
 pub mod delete_train_formation;
+pub mod duplicate_train_formation;
 pub mod get_formation_candidates;
 pub mod get_formation_categories;
 pub mod get_formation_usages;

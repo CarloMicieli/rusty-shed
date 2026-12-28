@@ -18,6 +18,7 @@ import type {
   CreateTrainFormationArgs,
   UpdateTrainFormationArgs,
   AddFormationElementArgs,
+  DuplicateTrainFormationArgs,
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
   MoveRollingStockToElementArgs,
@@ -54,6 +55,14 @@ export async function updateTrainFormation(
   return safeCmd(() => commands.updateTrainFormation(id, args));
 }
 
+/** The copy gets a free name */
+export async function duplicateTrainFormation(
+  id: string,
+  args: DuplicateTrainFormationArgs
+): Promise<SafeResult<TrainFormationView>> {
+  return safeCmd(() => commands.duplicateTrainFormation(id, args));
+}
+
 export async function deleteTrainFormation(id: string): Promise<SafeResult<null>> {
   return safeCmd(() => commands.deleteTrainFormation(id));
 }
@@ -63,7 +72,7 @@ export async function deleteTrainFormation(id: string): Promise<SafeResult<null>
 export async function addFormationElement(
   formationId: string,
   args: AddFormationElementArgs
-): Promise<SafeResult<FormationElementView>> {
+): Promise<SafeResult<FormationElementView[]>> {
   return safeCmd(() => commands.addFormationElement(formationId, args, getLocale()));
 }
 
