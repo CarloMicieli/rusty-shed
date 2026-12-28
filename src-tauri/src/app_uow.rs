@@ -76,7 +76,7 @@ pub trait AppUnitOfWork:
     async fn commit(self: Box<Self>) -> Result<(), CommandError>;
 }
 
-/// Read-only access to the repositories, for the queries (ADR 15).
+/// Read-only access to the repositories, for the queries (ADR 13).
 ///
 /// All the statements of a session see the same state of the database: what was saved when it was
 /// first read. It cannot be committed, and SQLite refuses its writes. Open one for each query and

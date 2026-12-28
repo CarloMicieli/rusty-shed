@@ -1,7 +1,7 @@
 //! Prototypes module — the real vehicles, and the liveries of the railway companies.
 //!
 //! They are master data: a rolling stock of the catalogue and an element of a
-//! train formation refer to a prototype instead of repeating its facts (ADR 13).
+//! train formation refer to a prototype instead of repeating its facts.
 //! The module also owns how a real vehicle is classified: its category, its type
 //! and its service level.
 //!

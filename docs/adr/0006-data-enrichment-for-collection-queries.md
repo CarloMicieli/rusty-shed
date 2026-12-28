@@ -1,4 +1,4 @@
-# ADR 5: Data Enrichment for Collection Queries
+# ADR 6: Data Enrichment for Collection Queries
 
 Status: Accepted
 
