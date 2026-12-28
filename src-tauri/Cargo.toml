@@ -8,13 +8,7 @@ license = "Apache-2.0"
 rust-version = "1.101.0"
 default-run = "rusty-shed"
 
-[[bin]]
-name = "gen_types"
-path = "src/bin/gen_types.rs"
-
-[[bin]]
-name = "check_seed"
-path = "src/bin/check_seed.rs"
+# The tools for developers are in `examples/`: Tauri packs every binary into the installers.
 
 [lib]
 # The `_lib` suffix may seem redundant, but it is necessary
