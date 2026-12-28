@@ -18,16 +18,25 @@
   const categories = [
     { key: 'models', label: m.home_models, color: 'bg-chart-1' },
     { key: 'accessories', label: m.category_value_accessories, color: 'bg-chart-2' },
-    { key: 'decoders', label: m.category_value_decoders, color: 'bg-chart-3' }
+    { key: 'decoders', label: m.category_value_decoders, color: 'bg-chart-3' },
+    { key: 'spareParts', label: m.app_spare_parts, color: 'bg-chart-4' },
+    { key: 'publications', label: m.app_publications, color: 'bg-chart-5' }
   ] as const;
 
   const years = $derived(
-    spending.map(({ year, amount, accessoriesAmount, decodersAmount }) => ({
-      year,
-      total: amount,
-      models: amount - accessoriesAmount - decodersAmount,
-      accessories: accessoriesAmount,
-      decoders: decodersAmount
+    spending.map((point) => ({
+      year: point.year,
+      total: point.amount,
+      models:
+        point.amount -
+        point.accessoriesAmount -
+        point.decodersAmount -
+        point.sparePartsAmount -
+        point.publicationsAmount,
+      accessories: point.accessoriesAmount,
+      decoders: point.decodersAmount,
+      spareParts: point.sparePartsAmount,
+      publications: point.publicationsAmount
     }))
   );
   const highest = $derived(Math.max(0, ...years.map(({ total }) => total)));

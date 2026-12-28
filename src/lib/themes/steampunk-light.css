@@ -218,6 +218,8 @@
   --chart-1: #a85a10;
   --chart-2: #2a66b8;
   --chart-3: #0f7a55;
+  --chart-4: #6a4bc0;
+  --chart-5: #c23b6c;
 
   --surface-elevated: var(--color-surface-100);
   --surface-hover: var(--color-surface-50);

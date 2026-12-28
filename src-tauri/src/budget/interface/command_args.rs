@@ -203,12 +203,16 @@ pub struct MonthlySpendingPoint {
 #[serde(rename_all = "camelCase")]
 pub struct YearlySpendingPoint {
     pub year: i32,
-    /// Everything spent in the year, accessories and decoders included
+    /// Everything spent in the year, on whatever it was
     pub amount: i64,
     /// The part of `amount` that went on accessories
     pub accessories_amount: i64,
     /// The part of `amount` that went on decoders
     pub decoders_amount: i64,
+    /// The part of `amount` that went on spare parts
+    pub spare_parts_amount: i64,
+    /// The part of `amount` that went on publications
+    pub publications_amount: i64,
     pub currency: Currency,
 }
 

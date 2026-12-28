@@ -319,22 +319,19 @@ fn build_yearly_spending_points(
 ) -> Vec<YearlySpendingPoint> {
     (current_year - PREVIOUS_YEARS..current_year)
         .map(|year| {
-            let spending = all_spending
+            let spending: Spending = all_spending
                 .iter()
                 .filter(|(spending_year, _, _)| *spending_year == year)
-                .fold(Spending::default(), |sum, (_, _, month)| {
-                    Spending::new(
-                        sum.models + month.models,
-                        sum.accessories + month.accessories,
-                        sum.decoders + month.decoders,
-                    )
-                });
+                .map(|(_, _, month)| *month)
+                .sum();
 
             YearlySpendingPoint {
                 year,
                 amount: spending.total(),
                 accessories_amount: spending.accessories,
                 decoders_amount: spending.decoders,
+                spare_parts_amount: spending.spare_parts,
+                publications_amount: spending.publications,
                 currency,
             }
         })
@@ -699,6 +696,25 @@ mod tests {
 
         let quarters = build_quarterly_activity_points(2026, 2026, &spending);
         assert_eq!(quarters[0].amount, 200);
+    }
+
+    #[test]
+    fn it_should_count_every_kind_of_product_in_the_yearly_spending() {
+        let may = Spending::new(1_000, 200, 30)
+            .with_spare_parts(4)
+            .with_publications(300_000);
+        let june = Spending::default().with_spare_parts(6);
+
+        let points =
+            build_yearly_spending_points(Currency::EUR, 2026, &[(2025, 5, may), (2025, 6, june)]);
+
+        let year = points.last().expect("the previous year");
+        assert_eq!(year.year, 2025);
+        assert_eq!(year.amount, 301_240);
+        assert_eq!(year.accessories_amount, 200);
+        assert_eq!(year.decoders_amount, 30);
+        assert_eq!(year.spare_parts_amount, 10);
+        assert_eq!(year.publications_amount, 300_000);
     }
 
     #[test]
@@ -1090,22 +1106,6 @@ mod tests {
         }
     }
 
-    mod build_quarterly_activity_points_tests {
-        use super::*;
-        use pretty_assertions::assert_eq;
-
-        #[test]
-        fn it_should_map_quarters_and_relative_spending() {
-            let start_year = 2024;
-            let current_year = 2025;
-
-            // Data:
-            // 2024 Q1: 1000 (Max) -> 100%
-            // 2024 Q2: 500        -> 50%
-            // 2025 Q1: 2000 (Max) -> 100% (Independent of 2024)
-            let spending = vec![
-                (2024, 1, Spending::new(1000, 0, 0)), // Q1
-                (2024, 4, Spending::new(500, 0, 0)),  // Q2
     mod build_monthly_budget_records_tests {
         use super::*;
         use crate::budget::BudgetMode;
@@ -1134,6 +1134,22 @@ mod tests {
         }
     }
 
+    mod build_quarterly_activity_points_tests {
+        use super::*;
+        use pretty_assertions::assert_eq;
+
+        #[test]
+        fn it_should_map_quarters_and_relative_spending() {
+            let start_year = 2024;
+            let current_year = 2025;
+
+            // Data:
+            // 2024 Q1: 1000 (Max) -> 100%
+            // 2024 Q2: 500        -> 50%
+            // 2025 Q1: 2000 (Max) -> 100% (Independent of 2024)
+            let spending = vec![
+                (2024, 1, Spending::new(1000, 0, 0)), // Q1
+                (2024, 4, Spending::new(500, 0, 0)),  // Q2
                 (2025, 2, Spending::new(2000, 0, 0)), // Q1
             ];
 

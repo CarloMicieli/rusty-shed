@@ -8301,12 +8301,16 @@ export type Year = number;
 /**  What was spent in one year, for the yearly bar chart. */
 export type YearlySpendingPoint = {
 	year: number,
-	/**  Everything spent in the year, accessories and decoders included */
+	/**  Everything spent in the year, on whatever it was */
 	amount: number,
 	/**  The part of `amount` that went on accessories */
 	accessoriesAmount: number,
 	/**  The part of `amount` that went on decoders */
 	decodersAmount: number,
+	/**  The part of `amount` that went on spare parts */
+	sparePartsAmount: number,
+	/**  The part of `amount` that went on publications */
+	publicationsAmount: number,
 	currency: Currency,
 };
 

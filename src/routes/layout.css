@@ -12,10 +12,6 @@
   --radius: 0.625rem;
   --page-content-max-width: 88rem;
   --shell-radius: 1.75rem;
-
-  /* More chart colors: the first three depend on the theme */
-  --chart-4: hsl(35 55% 55%);
-  --chart-5: hsl(30 35% 35%);
 }
 
 @theme inline {
