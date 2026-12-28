@@ -19,7 +19,7 @@
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import { Button } from '#lib/components/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { isTractionSlot } from '../domain/traction';
+  import { isTractionSlot } from '../utils/traction';
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
   import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, placeSummary } from '../utils/vehicle-match';

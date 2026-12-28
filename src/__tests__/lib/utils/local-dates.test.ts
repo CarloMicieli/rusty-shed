@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocalTimeZone, resetLocalTimeZone, today } from '@internationalized/date';
 import type { CollectionItemView, MaintenanceCardView } from '#lib/bindings.ts';
-import { attentionItems } from '#lib/features/dashboard/home-items.ts';
+import { attentionItems } from '#lib/features/dashboard/utils/home-items.ts';
 import { groupMaintenance, isDue } from '#lib/features/maintenance/utils/maintenance-entries.ts';
 
 const card = (nextMaintenanceDate: string) =>

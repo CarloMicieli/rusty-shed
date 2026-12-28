@@ -19,12 +19,12 @@
   import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './EditableValue.svelte';
-  import { orReject, type Field } from './fields';
+  import { orReject, type Field } from '../utils/fields';
   import { seriesLabel, sharedFacts } from '#lib/utils/rolling-stock-summary.ts';
   import RollingStockMultiUnit from './RollingStockMultiUnit.svelte';
   import RollingStockSingleUnit from './RollingStockSingleUnit.svelte';
   import SharedClassDrawer from './SharedClassDrawer.svelte';
-  import { liveryOptions, unitFields } from './unit-fields';
+  import { liveryOptions, unitFields } from '../utils/unit-fields';
   import { FittedParts } from '../FittedParts.svelte';
   import type { RollingStockEditor } from '../RollingStockEditor.svelte';
 

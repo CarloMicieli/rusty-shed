@@ -21,7 +21,7 @@ import type {
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
-import { hasTraction } from './domain/traction';
+import { hasTraction } from './utils/traction';
 import * as service from './services/formations.service';
 
 /**

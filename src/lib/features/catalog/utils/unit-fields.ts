@@ -16,7 +16,7 @@ import {
 } from '#lib/utils/vehicle-options.ts';
 import { orReject, type Field, type FieldEdit } from './fields';
 import { isCarCategory, seriesLabel, type SharedFacts } from '#lib/utils/rolling-stock-summary.ts';
-import type { InstalledParts } from './rolling-stock-unit-specs-form-state';
+import type { InstalledParts } from '../components/rolling-stock-unit-specs-form-state';
 
 export interface UnitFieldsContext {
   editor: RollingStockEditor;

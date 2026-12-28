@@ -136,11 +136,7 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            '\\#lib/features/*/components/**',
-            '\\#lib/features/*/services/**',
-            '\\#lib/features/*/domain/**'
-          ]
+          patterns: ['\\#lib/features/*/components/**', '\\#lib/features/*/services/**']
         }
       ]
     }

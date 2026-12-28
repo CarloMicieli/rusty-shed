@@ -5,7 +5,7 @@
   import type { RailwayModelId, RollingStockId, RollingStockView } from '#lib/bindings.ts';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
-  import { flagToBoolean } from '../feature-flag';
+  import { flagToBoolean } from '../utils/feature-flag';
   import { RollingStockForm, type VehicleChanges } from '../RollingStockForm.svelte';
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';

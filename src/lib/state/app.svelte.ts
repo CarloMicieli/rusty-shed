@@ -13,10 +13,3 @@ class AppStateClass {
 
 // Singleton instance
 export const appState = new AppStateClass();
-
-/**
- * Backwards-compat: Legacy function for migration path
- */
-export function setAppVersion(v: string): void {
-  appState.setVersion(v);
-}

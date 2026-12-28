@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existingModelMessage } from '#lib/features/catalog/existing-model-message.ts';
+import { existingModelMessage } from '#lib/features/catalog/utils/existing-model-message.ts';
 
 describe('existingModelMessage', () => {
   it('says that nothing was saved when nothing was missing', () => {

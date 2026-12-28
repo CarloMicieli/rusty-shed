@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Badge } from '#lib/components/ui/badge/index.ts';
-  import type { EntityStatusBadge } from '#lib/features/settings/types.ts';
+  import type { EntityStatusBadge } from '../../utils/entity-status-badge';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {

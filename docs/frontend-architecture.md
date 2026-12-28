@@ -418,16 +418,16 @@ How to write them is in the [testing guide](testing.md).
 
 ### What checks the rules
 
-| Rule                                                                              | Checked by                |
-| --------------------------------------------------------------------------------- | ------------------------- |
-| Strict TypeScript, no `any`                                                       | `pnpm check`, `pnpm lint` |
-| Bindings up to date                                                               | CI                        |
-| `shared/` doesn't import features                                                 | ESLint                    |
-| No imports of `components/`, `services/` or `domain/` of a feature through `#lib` | ESLint                    |
-| Layers and feature boundaries, as listed below                                    | `pnpm test`               |
-| Messages: in every language, all used, not read while a schema loads              | `pnpm test`               |
-| Formatting, tests, production build                                               | CI                        |
-| Everything else in this document                                                  | Code review               |
+| Rule                                                                   | Checked by                |
+| ---------------------------------------------------------------------- | ------------------------- |
+| Strict TypeScript, no `any`                                            | `pnpm check`, `pnpm lint` |
+| Bindings up to date                                                    | CI                        |
+| `shared/` doesn't import features                                      | ESLint                    |
+| No imports of `components/` or `services/` of a feature through `#lib` | ESLint                    |
+| Layers and feature boundaries, as listed below                         | `pnpm test`               |
+| Messages: in every language, all used, not read while a schema loads   | `pnpm test`               |
+| Formatting, tests, production build                                    | CI                        |
+| Everything else in this document                                       | Code review               |
 
 The [architecture test](testing.md#architecture-test) reads the imports of every source file and
 checks that:
@@ -460,6 +460,5 @@ same exception is needed again, change this document instead.
 The code is older than these rules. New code follows them; existing code changes when it is worked
 on or in a planned migration.
 
-- Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
 - The refusals of the cloud backup have no reason of their own yet, so their text comes from Rust and
   isn't localized.
