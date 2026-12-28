@@ -322,6 +322,7 @@
   "enum_track_type_straight": "Straight",
   "enum_track_type_curve": "Curve",
   "enum_track_type_turnout": "Turnout",
+  "enum_track_type_crossing": "Crossing",
   "enum_track_type_flex_track": "Flex Track",
   "enum_track_code_70": "Code 70",
   "enum_track_code_75": "Code 75",

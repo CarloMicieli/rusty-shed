@@ -4,7 +4,8 @@ import {
   matchesQuery,
   shortage,
   trackLength,
-  trackTitle
+  trackTitle,
+  trackTypeLabel
 } from '#lib/features/track-inventory/utils/track-items.ts';
 import { purchaseTotals } from '#lib/features/accessories/utils/purchases.ts';
 import { makeTrackItem, makeTrackPurchase } from './fixtures';
@@ -31,6 +32,13 @@ describe('track items', () => {
 
   it.each(['', 'ROCO 424', 'curve 10', 'straight'])('finds "%s"', (query) => {
     expect(matchesQuery(makeTrackItem('42410', 1, 0, 'Curve 10'), query)).toBe(true);
+  });
+
+  it('finds a crossing by its type', () => {
+    const item = makeTrackItem('42493', 1, 0);
+    item.track_product.track_type = 'CROSSING';
+    expect(trackTypeLabel('CROSSING')).toBe('Crossing');
+    expect(matchesQuery(item, 'crossing')).toBe(true);
   });
 
   it('does not find anything else', () => {

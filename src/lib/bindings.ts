@@ -7166,7 +7166,7 @@ export type TrackPurchaseView_Serialize = {
 	purchase_date: string,
 };
 
-export type TrackType = "STRAIGHT" | "CURVE" | "TURNOUT" | "FLEX_TRACK";
+export type TrackType = "STRAIGHT" | "CURVE" | "TURNOUT" | "CROSSING" | "FLEX_TRACK";
 
 /**  Arguments for recording the price a seller asks for a wishlist item. */
 export type TrackWishlistPriceArgs = {

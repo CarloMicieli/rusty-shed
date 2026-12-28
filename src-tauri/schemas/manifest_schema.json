@@ -991,7 +991,7 @@
         },
         "trackType": {
           "type": "string",
-          "enum": ["STRAIGHT", "CURVE", "TURNOUT", "FLEX_TRACK"],
+          "enum": ["STRAIGHT", "CURVE", "TURNOUT", "CROSSING", "FLEX_TRACK"],
           "description": "Geometric class of track piece"
         },
         "trackCode": {

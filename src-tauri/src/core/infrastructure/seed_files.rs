@@ -187,7 +187,7 @@ impl SeedFiles {
                 &[
                     "trn:track:first:1,1,first,1,1,171.5,,83,straight,Straight",
                     "trn:track:first:2,2,first,2,0,,360,100,curved,Curve",
-                    "trn:track:third:1,1,third,1,0,230,,,crossing,Crossing",
+                    "trn:track:third:1,1,third,1,0,230,,,,Piece",
                 ],
             )
             .with(

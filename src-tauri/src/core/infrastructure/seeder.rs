@@ -488,13 +488,14 @@ pub(super) fn track_code(value: &str) -> Result<Option<TrackCode>, strum::ParseE
     }
 }
 
-/// Reads the type of `track_products.csv`. The application has no type for a crossing.
+/// Reads the type of `track_products.csv`.
 pub(super) fn track_type(value: &str) -> Result<Option<TrackType>, strum::ParseError> {
     match value {
-        "" | "crossing" => Ok(None),
+        "" => Ok(None),
         "straight" => Ok(Some(TrackType::Straight)),
         "curved" => Ok(Some(TrackType::Curve)),
         "turnout" => Ok(Some(TrackType::Turnout)),
+        "crossing" => Ok(Some(TrackType::Crossing)),
         "flex" => Ok(Some(TrackType::FlexTrack)),
         _ => Err(strum::ParseError::VariantNotFound),
     }
@@ -1138,6 +1139,11 @@ mod tests {
             texts(&pool, "SELECT id FROM manufacturers ORDER BY id").await,
             ["trn:manufacturer:first", "trn:manufacturer:second"]
         );
+    }
+
+    #[test]
+    fn it_should_read_the_type_of_a_crossing() {
+        assert_eq!(track_type("crossing"), Ok(Some(TrackType::Crossing)));
     }
 
     #[sqlx::test(migrations = "./migrations")]

@@ -308,6 +308,7 @@
   "enum_track_type_straight": "Droit",
   "enum_track_type_curve": "Courbe",
   "enum_track_type_turnout": "Aiguillage",
+  "enum_track_type_crossing": "Croisement",
   "enum_track_type_flex_track": "Voie flexible",
   "enum_track_code_70": "Code 70",
   "enum_track_code_75": "Code 75",
