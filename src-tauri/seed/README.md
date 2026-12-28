@@ -22,8 +22,8 @@ Before adding a prototype, check the railway-company seed CSV in the
 For example:
 
 ```csv
-id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy
-trn:prototype:rhb-ge-4-4-iii,trn:railway-company:rhb,Ge 4/4 III,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy,family_code
+trn:prototype:rhb-ge-4-4-iii,trn:railway-company:rhb,Ge 4/4 III,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,
 ```
 
 The example is illustrative: use only enum values and field meanings
@@ -35,7 +35,7 @@ Add one row to the railway prototype master-data CSV. Preserve the exact
 header and column order already used by the file:
 
 ```csv
-id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy
+id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy,family_code
 ```
 
 Column guidance:
@@ -89,6 +89,11 @@ the seed files (normally `0` or
 `default_is_dummy` Boolean value in the format used by
 the seed files (normally `0` or
 `1`).
+
+`family_code` Optional family of the vehicle, such as
+`E.656` for all its series. Leave empty
+unless the vehicles really belong
+together: see the family rules below.
 ------------------------------------------------------------------------
 
 ### Identifier rules
@@ -101,6 +106,23 @@ the seed files (normally `0` or
   IDs.
 - Do not include individual vehicle numbers when the row represents a
   whole class or series.
+
+### Family rules
+
+A place in a train formation can accept one prototype or its whole
+family. Prototypes of the same company and category with the same
+`family_code` can stand in for each other there, so a wrong family lets
+the wrong vehicle in.
+
+- Fill in `family_code` only when the vehicles really belong together,
+  such as the series of one class. **Similar names don't make a
+  family**: E.655 and E.656 are separate, and so are wagons whose names
+  differ by a letter.
+- When in doubt, leave it empty. The prototype then stands on its own.
+- Write the code in exactly the same way in every row of the family.
+- A family for a prototype that is already in the seed data needs a
+  database migration too. The application only adds missing
+  prototypes, and never changes the ones that a user already has.
 
 ## 3. Add translations
 
@@ -150,7 +172,8 @@ Follow these rules:
 8.  Avoid line breaks inside individual field values. Keep each record
     on one physical line.
 9.  Use consistent line endings (LF is recommended).
-10. Do not add trailing commas to rows.
+10. Do not add extra trailing commas to rows. A row without a family
+    ends with one comma, as `family_code` is the last column.
 11. Represent missing values as empty fields between delimiters. For
     example, `series_code,,FREIGHT_CAR` has an empty second field.
 12. Use `0` and `1` for boolean fields if that is what the existing seed
@@ -181,8 +204,8 @@ Correct --- comma-delimited CSV with the required full header and one
 field per column:
 
 ```csv
-id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy
-trn:prototype:rhb-example,trn:railway-company:rhb,Example,,,,,,,0,0
+id,railway_company_id,series_code,variant_code,specification_type,type,service_level,elements_count,is_permanently_coupled,is_motorized,default_is_dummy,family_code
+trn:prototype:rhb-example,trn:railway-company:rhb,Example,,,,,,,0,0,
 ```
 
 The example row is illustrative only; populate the correct
@@ -232,6 +255,8 @@ to `SeedFile::columns` in `src-tauri/src/core/infrastructure/seed_files.rs`.
 
 The command can't tell whether the data is true. Check these by hand:
 
+- [ ] `family_code` is filled in only for vehicles that really belong
+      together, and is written in the same way in all their rows.
 - [ ] GitHub recognizes the file as a CSV and displays a normal table
       preview.
 - [ ] Empty values are represented by empty fields, not placeholder

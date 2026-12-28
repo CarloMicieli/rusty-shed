@@ -99,6 +99,30 @@ describe('routes/prototypes/+page.svelte', () => {
     expect(commands.getPrototypes).toHaveBeenCalledTimes(2);
   });
 
+  it('offers the families that the company has in the category', async () => {
+    const sixth = { ...e656, id: 'sixth', seriesCode: 'E.656 VI', familyCode: 'E.656' };
+    const other = { ...coach, familyCode: 'Silberlinge' };
+    commands.getPrototypes.mockResolvedValue([used, sixth, other]);
+    commands.updatePrototype.mockResolvedValue(used);
+    const user = await open();
+
+    await user.click(screen.getByText('E.656', { selector: 'button span' }));
+    const dialog = await screen.findByRole('dialog');
+    const known = within(dialog).getByRole('group', { name: m.prototypes_family_known() });
+    expect(within(known).getAllByRole('button')).toHaveLength(1);
+    await user.click(within(known).getByRole('button', { name: 'E.656' }));
+    expect(within(dialog).getByLabelText('Family')).toHaveValue('E.656');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(commands.updatePrototype).toHaveBeenCalledExactlyOnceWith(
+        used.id,
+        expect.objectContaining({ familyCode: 'E.656' }),
+        'en'
+      )
+    );
+  });
+
   it('keeps the form open when the class is taken', async () => {
     commands.updatePrototype.mockRejectedValue({ Conflict: { message: 'taken' } });
     const user = await open();

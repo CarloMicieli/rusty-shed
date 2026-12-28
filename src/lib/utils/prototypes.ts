@@ -5,6 +5,18 @@ export function prototypeName(prototype: Pick<PrototypeView, 'seriesCode' | 'ser
   return [prototype.seriesCode, prototype.seriesLabel].filter(Boolean).join(' · ');
 }
 
+/** The names of the families that a company has in a category */
+export function familiesOf(
+  prototypes: PrototypeView[],
+  companyId: string,
+  category: RollingStockCategory | null
+): string[] {
+  const families = prototypes
+    .filter((item) => item.railwayCompanyId === companyId && item.category === category)
+    .flatMap((item) => item.familyCode ?? []);
+  return [...new Set(families)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
 export function hasServiceLevel(category: RollingStockCategory | null): boolean {
   return category !== null && category !== 'LOCOMOTIVE' && category !== 'FREIGHT_CAR';
 }
@@ -36,7 +48,12 @@ export function filterPrototypes(
       (!companyId || prototype.railwayCompanyId === companyId) &&
       (!category || prototype.category === category) &&
       includesText(
-        [prototypeName(prototype), prototype.friendlyName, prototype.railwayCompanyName],
+        [
+          prototypeName(prototype),
+          prototype.friendlyName,
+          prototype.familyCode,
+          prototype.railwayCompanyName
+        ],
         query
       )
   );

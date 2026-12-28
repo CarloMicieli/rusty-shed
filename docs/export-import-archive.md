@@ -198,6 +198,8 @@ Schema validation guarantees structural correctness. It does not, by itself, pro
 
 ### Prototypes and liveries
 
+A prototype can have a `familyCode`, such as `E.656` for each series of that class. Optional: archives made before it existed still import, but versions of the application from before it refuse an archive that has one.
+
 The prototypes and liveries used by the exported models are always included in the archive. A prototype that is already present, by id or by company, class, sub-series and category, and a livery that is already present, by id or by company and code, is skipped and never changed. Changes made to the ones that come with the application, such as a corrected translation, are therefore not carried into an installation that already has them.
 
 ### Older archives

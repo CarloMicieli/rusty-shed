@@ -16,6 +16,8 @@ pub struct PrototypeView {
     pub category: RollingStockCategory,
     pub series_code: String,
     pub variant_code: Option<String>,
+    /// The name of the family, the same for all of its series.
+    pub family_code: Option<String>,
     /// The name of the sub-series in the language asked for, or else its code.
     pub series_label: Option<String>,
     /// The nickname in the language asked for.
@@ -51,6 +53,7 @@ impl PrototypeView {
             category: prototype.category,
             series_code: prototype.series_code,
             variant_code: prototype.variant_code,
+            family_code: prototype.family_code,
             rolling_stock_type: prototype.rolling_stock_type,
             service_level: prototype.service_level,
             elements_count: prototype.elements_count,

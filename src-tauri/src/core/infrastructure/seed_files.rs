@@ -86,7 +86,7 @@ impl SeedFile {
             Self::Prototypes => &[
                 "id", "railway_company_id", "series_code", "variant_code", "specification_type",
                 "type", "service_level", "elements_count", "is_permanently_coupled",
-                "is_motorized", "default_is_dummy",
+                "is_motorized", "default_is_dummy", "family_code",
             ],
             Self::PrototypeTranslations => &[
                 "prototype_id",
@@ -204,8 +204,8 @@ impl SeedFiles {
             .with(
                 SeedFile::Prototypes,
                 &[
-                    "trn:prototype:alfa-1,trn:railway-company:alfa,Alfa 1,b,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0",
-                    "trn:prototype:alfa-2,trn:railway-company:alfa,Alfa 2,,PASSENGER_CAR,,FIRST_SECOND,2,1,0,0",
+                    "trn:prototype:alfa-1,trn:railway-company:alfa,Alfa 1,b,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,Alfa",
+                    "trn:prototype:alfa-2,trn:railway-company:alfa,Alfa 2,,PASSENGER_CAR,,FIRST_SECOND,2,1,0,0,",
                 ],
             )
             .with(

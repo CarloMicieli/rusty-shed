@@ -667,9 +667,9 @@ mod tests {
             .with(
                 SeedFile::Prototypes,
                 &[
-                    "trn:prototype:a,trn:railway-company:none,A,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0",
-                    "trn:prototype:b,trn:railway-company:alfa,B,,WAGON,HOPPER_WAGON,,,,0,0",
-                    "trn:prototype:c,trn:railway-company:alfa,C,,FREIGHT_CAR,ELECTRIC_LOCOMOTIVE,REGIONAL,,,0,",
+                    "trn:prototype:a,trn:railway-company:none,A,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,",
+                    "trn:prototype:b,trn:railway-company:alfa,B,,WAGON,HOPPER_WAGON,,,,0,0,",
+                    "trn:prototype:c,trn:railway-company:alfa,C,,FREIGHT_CAR,ELECTRIC_LOCOMOTIVE,REGIONAL,,,0,,",
                     "trn:prototype:d,trn:railway-company:alfa,D,,FREIGHT_CAR",
                 ],
             )
@@ -695,7 +695,7 @@ mod tests {
                 "prototypes.csv:6 [trn:prototype:c] default_is_dummy: a value is needed",
                 "prototypes.csv:6 [trn:prototype:c] type: `ELECTRIC_LOCOMOTIVE` is not a type of FREIGHT_CAR",
                 "prototypes.csv:6 [trn:prototype:c] service_level: `REGIONAL` is not a service level",
-                "prototypes.csv:7 [trn:prototype:d] 5 columns, but the header has 11",
+                "prototypes.csv:7 [trn:prototype:d] 5 columns, but the header has 12",
                 "prototype_translations.csv:3 [trn:prototype:none] prototype_id: `trn:prototype:none` is not in prototypes.csv",
                 "liveries.csv:3 [trn:livery:alfa-blue] en: a value is needed",
             ]
@@ -750,7 +750,7 @@ mod tests {
             )
             .with(
                 SeedFile::Prototypes,
-                &["trn:prototype:other,trn:railway-company:alfa,Alfa 2,,PASSENGER_CAR,,,,,0,0"],
+                &["trn:prototype:other,trn:railway-company:alfa,Alfa 2,,PASSENGER_CAR,,,,,0,0,"],
             )
             .with(
                 SeedFile::Liveries,

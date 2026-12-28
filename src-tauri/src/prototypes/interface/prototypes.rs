@@ -26,6 +26,9 @@ pub struct PrototypeArgs {
     /// The code of the sub-series; when missing, it comes from its name.
     #[garde(inner(length(max = 50)))]
     pub variant_code: Option<String>,
+    /// The family, the same for all of its series, such as `E.656`.
+    #[garde(inner(length(max = 50)))]
+    pub family_code: Option<String>,
     /// The type within the category, such as `ELECTRIC_LOCOMOTIVE`.
     pub rolling_stock_type: Option<String>,
     pub service_level: Option<ServiceLevel>,
@@ -45,6 +48,7 @@ impl From<PrototypeArgs> for PrototypeInput {
             category: args.category,
             series_code: args.series_code,
             variant_code: args.variant_code,
+            family_code: args.family_code,
             rolling_stock_type: args.rolling_stock_type,
             service_level: args.service_level,
             elements_count: args.elements_count,
@@ -193,6 +197,7 @@ mod tests {
             category: RollingStockCategory::PassengerCar,
             series_code: "UIC-Z".to_string(),
             variant_code: None,
+            family_code: None,
             rolling_stock_type: Some("COMPARTMENT_COACH".to_string()),
             service_level: Some(ServiceLevel::First),
             elements_count: None,

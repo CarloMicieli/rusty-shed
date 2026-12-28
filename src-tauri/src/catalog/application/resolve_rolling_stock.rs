@@ -118,6 +118,7 @@ async fn find_or_create_prototype<U: PrototypeUowExt + Send>(
         category,
         series_code: description.series_code.clone(),
         variant_code: series.map(variant_code_of),
+        family_code: None,
         rolling_stock_type,
         service_level: input.service_level.filter(|_| category.has_service_level()),
         elements_count: None,

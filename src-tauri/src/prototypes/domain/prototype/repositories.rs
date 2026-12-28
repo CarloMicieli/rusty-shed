@@ -33,6 +33,13 @@ pub trait PrototypeRepository: Send + Sync {
     /// no longer differ from it, and the search index of their models.
     async fn update(&mut self, prototype: &Prototype) -> Result<(), DomainError>;
 
+    /// Gives several prototypes the same family.
+    async fn save_family(
+        &mut self,
+        ids: Vec<PrototypeId>,
+        family_code: String,
+    ) -> Result<(), DomainError>;
+
     async fn delete(&mut self, id: &PrototypeId) -> Result<(), DomainError>;
 }
 

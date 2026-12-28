@@ -210,6 +210,11 @@
                 value: (item) => item.friendlyName ?? null
               },
               {
+                title: m.prototypes_family(),
+                class: 'hidden @2xl:table-cell',
+                value: (item) => item.familyCode ?? null
+              },
+              {
                 title: m.rolling_stock_field_category(),
                 class: 'hidden @3xl:table-cell',
                 value: categoryLabel
