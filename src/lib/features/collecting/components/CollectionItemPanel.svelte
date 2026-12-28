@@ -54,7 +54,9 @@
     class="aspect-video h-auto w-full shrink-0 rounded-md"
   />
   <div>
-    <p class="text-lg leading-snug font-semibold text-foreground">{model.description}</p>
+    <p class="text-lg leading-snug font-semibold wrap-anywhere text-foreground">
+      {model.description}
+    </p>
     <p class="text-sm text-muted-foreground">
       {model.manufacturer}
       <span class="font-mono">{model.productCode}</span>
