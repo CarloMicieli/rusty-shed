@@ -29,8 +29,16 @@ export const rollingStockSpecsSchema = z.object({
   closeCouplers: featureFlagSchema.default('NOT_APPLICABLE'),
   digitalShunting: featureFlagSchema.default('NOT_APPLICABLE'),
   selectedCouplerTypeId: z.string().nullable().default(null),
-  lengthMm: z.number().nullable().default(null),
-  minimumRadius: z.number().nonnegative().nullable().default(null),
+  lengthMm: z
+    .number()
+    .positive({ error: () => m.input_invalid_length() })
+    .nullable()
+    .default(null),
+  minimumRadius: z
+    .number()
+    .nonnegative({ error: () => m.input_invalid_length() })
+    .nullable()
+    .default(null),
   isDummy: featureFlagSchema.default('NOT_APPLICABLE')
 });
 

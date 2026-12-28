@@ -4,6 +4,7 @@
   import { toaster } from '#lib/toaster.ts';
   import type { RailwayModelId, RollingStockId, RollingStockView } from '#lib/bindings.ts';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { flagToBoolean } from '../feature-flag';
   import { RollingStockForm, type VehicleChanges } from '../RollingStockForm.svelte';
   import type { SpecsSection } from '../specs-sections';
@@ -84,11 +85,13 @@
     isDummy: 'NOT_APPLICABLE'
   };
 
-  const { form, tainted, reset, isTainted } = superForm<RollingStockSpecsFormData>(emptyForm, {
-    SPA: true,
-    dataType: 'json',
-    validators: zod(rollingStockSpecsSchema)
-  });
+  const { form, errors, tainted, reset, isTainted, validateForm } =
+    superForm<RollingStockSpecsFormData>(emptyForm, {
+      SPA: true,
+      dataType: 'json',
+      validators: zod(rollingStockSpecsSchema)
+    });
+  let fieldsElement = $state<HTMLElement>();
   let originalForm = $state<RollingStockSpecsFormData>({ ...emptyForm });
   let isLoading = $state(false);
   let loadFailed = $state(false);
@@ -249,9 +252,15 @@
 
   // ── Save ────────────────────────────────────────────────────────────────────
   async function handleSave() {
-    if (loadedVehicleId !== rollingStockId) return;
+    if (isSaving || loadedVehicleId !== rollingStockId) return;
     isSaving = true;
     inlineError = null;
+    const { valid } = await validateForm({ update: true });
+    if (!valid) {
+      isSaving = false;
+      void focusFirstError(fieldsElement);
+      return;
+    }
     const result = await vehicleForm.save(railwayModelId, rollingStockId, changes());
     isSaving = false;
     if (!result.ok) {
@@ -329,7 +338,7 @@
   {:else if loadFailed}
     <DrawerLoadError message={m.specs_drawer_error_load()} onRetry={() => void loadData()} />
   {:else}
-    <div class="space-y-3">
+    <div bind:this={fieldsElement} class="space-y-3">
       <RollingStockPrototypeSection
         bind:prototypeId={$form.prototypeId}
         bind:liveryId={$form.liveryId}
@@ -356,7 +365,9 @@
         bind:digitalShunting={$form.digitalShunting}
         bind:isDummy={$form.isDummy}
         bind:lengthMm={$form.lengthMm}
+        lengthErrors={$errors.lengthMm}
         bind:minimumRadius={$form.minimumRadius}
+        radiusErrors={$errors.minimumRadius}
         {category}
         {bodyShellOptions}
         {chassisOptions}
