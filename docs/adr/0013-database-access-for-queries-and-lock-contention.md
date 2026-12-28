@@ -1,4 +1,4 @@
-# ADR 15: Database Access for Queries and Lock Contention
+# ADR 13: Database Access for Queries and Lock Contention
 
 Status: Accepted
 

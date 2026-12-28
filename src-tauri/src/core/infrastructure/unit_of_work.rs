@@ -5,7 +5,7 @@ use crate::core::infrastructure::error::CommandError;
 ///
 /// `BEGIN IMMEDIATE` takes the write lock at once, waiting for another writer up to the busy
 /// timeout. With a plain `BEGIN`, a transaction that reads first asks for the lock only when it
-/// starts to write, and SQLite then fails at once instead of waiting (ADR 15).
+/// starts to write, and SQLite then fails at once instead of waiting (ADR 13).
 pub async fn begin_write(
     pool: &sqlx::SqlitePool,
 ) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, sqlx::Error> {
