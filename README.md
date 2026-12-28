@@ -25,7 +25,8 @@ sudo apt install -y \
 	libjavascriptcoregtk-4.1-dev \
 	libgtk-3-dev \
 	libwebkit2gtk-4.1-dev \
-	librsvg2-dev
+	librsvg2-dev \
+	libdav1d-dev
 ```
 
 If you want to run the native end-to-end tests locally on Linux, install the WebDriver and X11 helpers used by the test harness as well:

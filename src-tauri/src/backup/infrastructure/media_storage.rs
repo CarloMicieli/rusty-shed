@@ -1,3 +1,4 @@
+use crate::media::infrastructure::image_layout::has_image_extension;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::{Path, PathBuf};
@@ -54,7 +55,7 @@ impl MediaStorage {
     /// Copy an image file from source to the media storage directory.
     ///
     /// Applies UUID-prefix collision avoidance to the filename.
-    /// Valid extensions: .png, .jpg, .jpeg
+    /// Valid extensions: .png, .jpg, .jpeg, .webp, .avif
     ///
     /// # Arguments
     /// * `source_bytes` - The raw file data from the archive
@@ -136,17 +137,12 @@ impl MediaStorage {
 
     /// Validate file extension.
     fn validate_extension(filename: &str) -> Result<(), MediaStorageError> {
-        let path = Path::new(filename);
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_lowercase());
-
-        match ext.as_deref() {
-            Some("png") | Some("jpg") | Some("jpeg") => Ok(()),
+        if has_image_extension(filename) {
+            return Ok(());
+        }
+        match Path::new(filename).extension().and_then(|e| e.to_str()) {
             Some(ext) => Err(MediaStorageError::InvalidExtension(format!(
-                "'.{}' is not allowed. Use .png, .jpg, or .jpeg",
-                ext
+                "'.{ext}' is not allowed. Use .png, .jpg, .jpeg, .webp or .avif"
             ))),
             None => Err(MediaStorageError::InvalidExtension(
                 "File has no extension".to_string(),
@@ -195,6 +191,8 @@ mod tests {
         assert!(MediaStorage::validate_extension("image.png").is_ok());
         assert!(MediaStorage::validate_extension("image.jpg").is_ok());
         assert!(MediaStorage::validate_extension("image.jpeg").is_ok());
+        assert!(MediaStorage::validate_extension("image.webp").is_ok());
+        assert!(MediaStorage::validate_extension("image.avif").is_ok());
         assert!(MediaStorage::validate_extension("PHOTO.PNG").is_ok());
     }
 

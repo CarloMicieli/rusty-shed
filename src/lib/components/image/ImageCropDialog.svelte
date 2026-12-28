@@ -18,6 +18,7 @@
   import {
     crop_dialog_title,
     crop_confirm,
+    crop_use_original,
     crop_cancel,
     crop_aspect_free,
     crop_aspect_wide,
@@ -25,12 +26,15 @@
     crop_rotate_left,
     crop_rotate_right,
     crop_reset,
+    error_image_too_large,
     upload_error_corrupted,
     upload_error_unknown,
     uploading
   } from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { encodeAvif } from '#lib/state/images.ts';
   import { log } from '#lib/tauri-logger.ts';
+  import { AVIF_TYPE, imageTypeOf, isTooLarge, MAX_IMAGE_SIZE_MB } from '#lib/utils/image-types.ts';
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
   let _cropperCtor: (new (image: HTMLImageElement) => Cropper) | null = null;
@@ -38,6 +42,8 @@
   interface Props {
     imageSrc: string;
     fileName: string;
+    /** Reads the file of the user, to store it as it is */
+    readOriginal: () => Promise<SafeResult<Blob>>;
     /** Tells what the image belongs to */
     label: string;
     /** Starts with a frame around the picture, instead of a wide one with white sides */
@@ -47,7 +53,19 @@
     onCancel: () => void;
   }
 
-  const { imageSrc, fileName, label, isCover = false, onSave, onSaved, onCancel }: Props = $props();
+  const {
+    imageSrc,
+    fileName,
+    readOriginal,
+    label,
+    isCover = false,
+    onSave,
+    onSaved,
+    onCancel
+  }: Props = $props();
+
+  /** Stays an AVIF when it is cropped, as it may be transparent. The others become a JPEG. */
+  const isAvif = $derived(imageTypeOf(fileName) === AVIF_TYPE);
 
   let imageEl = $state<HTMLImageElement | null>(null);
   let cropperInstance: Cropper | null = null;
@@ -156,48 +174,66 @@
     if (!isSaving) onCancel();
   }
 
-  async function handleConfirm() {
-    if (!cropperInstance || !isReady) return;
+  async function bytesOf(blob: Blob): Promise<number[]> {
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }
 
+  function drawWhite(ctx: CanvasRenderingContext2D, { width, height }: HTMLCanvasElement) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  async function saveCrop(selection: CropperSelection): Promise<SafeResult<unknown>> {
+    const canvas = await selection.$toCanvas({
+      // A cover is narrow: the same width would make it several times larger
+      width: isCover ? 1200 : 2560,
+      beforeDraw: isAvif ? undefined : drawWhite
+    });
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, isAvif ? 'image/png' : 'image/jpeg', 0.9)
+    );
+    if (!blob) throw new Error('toBlob returned null');
+
+    const name = fileName.replace(/\.[^.]+$/, '');
+    const fileData = await bytesOf(blob);
+    if (!isAvif) return onSave(`${name}.jpg`, fileData);
+    const encoded = await encodeAvif(fileData);
+    return encoded.ok ? onSave(`${name}.avif`, encoded.data) : encoded;
+  }
+
+  async function saveOriginal(): Promise<SafeResult<unknown>> {
+    const original = await readOriginal();
+    if (!original.ok) return original;
+    if (isTooLarge(original.data.size)) {
+      const message = error_image_too_large({ maxSize: MAX_IMAGE_SIZE_MB });
+      return { ok: false, error: { kind: 'business_rule', message, retryable: false } };
+    }
+    return onSave(fileName, await bytesOf(original.data));
+  }
+
+  async function save(run: () => Promise<SafeResult<unknown>>) {
     isSaving = true;
     saveError = null;
 
     try {
-      const sel = cropperInstance.getCropperSelection()!;
-      const canvas = await sel.$toCanvas({
-        // A cover is narrow: the same width would make it several times larger
-        width: isCover ? 1200 : 2560,
-        beforeDraw(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, c.width, c.height);
-        }
-      });
-
-      const fileData = await new Promise<number[]>((resolve, reject) => {
-        canvas.toBlob(
-          async (blob) => {
-            if (!blob) return reject(new Error('toBlob returned null'));
-            resolve(Array.from(new Uint8Array(await blob.arrayBuffer())));
-          },
-          'image/jpeg',
-          0.9
-        );
-      });
-
-      const normalizedFileName = fileName.replace(/\.[^.]+$/, '.jpg');
-      const result = await onSave(normalizedFileName, fileData);
+      const result = await run();
       if (!result.ok) {
         saveError = `${upload_error_unknown()}: ${getErrorMessage(result.error)}`;
         return;
       }
     } catch (err) {
-      log.error(`[Images] Failed to crop an image: ${String(err)}`);
+      log.error(`[Images] Failed to save an image: ${String(err)}`);
       saveError = upload_error_unknown();
       return;
     } finally {
       isSaving = false;
     }
     onSaved();
+  }
+
+  function handleConfirm() {
+    const selection = isReady ? cropperInstance?.getCropperSelection() : null;
+    if (selection) void save(() => saveCrop(selection));
   }
 </script>
 
@@ -294,6 +330,9 @@
 
     <DialogFooter>
       <Button variant="outline" onclick={handleCancel} disabled={isSaving}>{crop_cancel()}</Button>
+      <Button variant="secondary" onclick={() => save(saveOriginal)} disabled={isSaving}>
+        {crop_use_original()}
+      </Button>
 
       <Button
         class="bg-amber-600 text-black hover:bg-amber-500 focus-visible:ring-amber-500"

@@ -1,6 +1,8 @@
 <script lang="ts">
   import ImageEditor from '#lib/components/image/ImageEditor.svelte';
   import * as m from '#lib/paraglide/messages.js';
+  import { showImage } from '#lib/state/images.ts';
+  import { AVIF_TYPE, imageTypeOf } from '#lib/utils/image-types.ts';
   import type { CoverFile } from '../services/PublicationsService';
 
   interface Props {
@@ -14,13 +16,25 @@
 
   $effect(() => {
     if (!cover) return;
-    const url = URL.createObjectURL(
-      new Blob([new Uint8Array(cover.fileData)], { type: 'image/jpeg' })
-    );
-    imageUrl = url;
+    const type = imageTypeOf(cover.fileName) ?? 'image/jpeg';
+    const image = new Blob([new Uint8Array(cover.fileData)], { type });
+    let isCurrent = true;
+    let url: string | null = null;
+
+    function show(src: string) {
+      // Only the URLs of blobs keep something in memory
+      if (!isCurrent) return URL.revokeObjectURL(src);
+      url = src;
+      imageUrl = src;
+    }
+
+    if (type === AVIF_TYPE) void showImage(image).then((shown) => shown.ok && show(shown.data));
+    else show(URL.createObjectURL(image));
+
     return () => {
+      isCurrent = false;
       imageUrl = null;
-      URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
     };
   });
 </script>

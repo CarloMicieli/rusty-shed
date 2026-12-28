@@ -46,7 +46,7 @@ impl ArchiveExtractor {
 
     /// Validate that a file path has an allowed image extension.
     ///
-    /// Allowed extensions: .png, .jpg, .jpeg, .webp
+    /// Allowed extensions: .png, .jpg, .jpeg, .webp, .avif
     ///
     /// # Returns
     /// `true` if the file has a valid image extension, `false` otherwise.
@@ -420,6 +420,11 @@ mod tests {
         assert!(ArchiveExtractor::is_valid_image_extension(
             "images/model.jpeg"
         ));
+    }
+
+    #[test]
+    fn it_should_accept_the_avif_extension() {
+        assert!(ArchiveExtractor::is_valid_image_extension("image.avif"));
     }
 
     #[test]

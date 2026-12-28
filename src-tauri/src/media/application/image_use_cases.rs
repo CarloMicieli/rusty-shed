@@ -2,7 +2,7 @@ use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
 use crate::accessories::domain::scenery_kits::SceneryInventoryUowExt;
 use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::core::domain::domain_error::DomainError;
-use crate::media::application::{ImageSource, MediaStoragePort};
+use crate::media::application::{ImageCodecPort, ImageSource, MediaStoragePort};
 use crate::media::domain::{ImageKind, StorageError};
 use crate::publications::domain::PublicationsUowExt;
 use std::path::PathBuf;
@@ -29,6 +29,30 @@ impl GetImage {
         storage: &dyn MediaStoragePort,
     ) -> Result<Option<PathBuf>, ImageUseCaseError> {
         Ok(storage.find(image).await?)
+    }
+}
+
+/// Makes an image that the web view can show; `None` when it can show the image as it is.
+pub struct PreviewImage;
+
+impl PreviewImage {
+    pub async fn execute(
+        source: ImageSource,
+        codec: &dyn ImageCodecPort,
+    ) -> Result<Option<PathBuf>, ImageUseCaseError> {
+        Ok(codec.preview(source).await?)
+    }
+}
+
+/// Converts an image to AVIF, as the web view cannot do it.
+pub struct EncodeAvif;
+
+impl EncodeAvif {
+    pub async fn execute(
+        content: Vec<u8>,
+        codec: &dyn ImageCodecPort,
+    ) -> Result<Vec<u8>, ImageUseCaseError> {
+        Ok(codec.encode_avif(content).await?)
     }
 }
 

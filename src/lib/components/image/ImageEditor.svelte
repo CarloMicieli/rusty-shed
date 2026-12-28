@@ -2,8 +2,8 @@
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { clearCachedImage } from '#lib/state/image-cache.ts';
-  import type { SafeResult } from '#lib/shared/domain/index.ts';
-  import { chooseImage } from '#lib/state/images.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { chooseImage, type ChosenImage } from '#lib/state/images.ts';
   import { toaster } from '#lib/toaster.ts';
   import ImageCropDialog from './ImageCropDialog.svelte';
   import ImagePanel from './ImagePanel.svelte';
@@ -44,7 +44,7 @@
     onError = (error) => toaster.error(error)
   }: Props = $props();
 
-  let pending = $state.raw<{ src: string; fileName: string } | null>(null);
+  let pending = $state.raw<ChosenImage | null>(null);
   let isChoosing = false;
   let confirmingDelete = $state(false);
   // Incremented after each upload, as the new file may have the path of the old one
@@ -56,13 +56,18 @@
     isChoosing = true;
     const chosen = await chooseImage(m.image_file_filter());
     isChoosing = false;
-    if (!chosen.ok) onError(m.upload_error_unknown());
-    else if (chosen.data) pending = chosen.data;
+    if (chosen.ok) pending = chosen.data ?? pending;
+    else if (chosen.error.kind === 'business_rule') onError(getErrorMessage(chosen.error));
+    else onError(m.upload_error_unknown());
   }
 
   function handleDropped(file: File, src: string) {
     closeCrop();
-    pending = { src, fileName: file.name };
+    pending = {
+      src,
+      fileName: file.name,
+      readOriginal: () => Promise.resolve({ ok: true, data: file })
+    };
   }
 
   function closeCrop() {
@@ -131,6 +136,7 @@
   <ImageCropDialog
     imageSrc={pending.src}
     fileName={pending.fileName}
+    readOriginal={pending.readOriginal}
     label={id ?? label}
     {isCover}
     {onSave}

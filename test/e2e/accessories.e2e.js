@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { $, browser, expect } from '@wdio/globals';
 import {
   buttonIn,
@@ -77,6 +78,29 @@ describe('Accessories', () => {
     const quantity = '//main//button[starts-with(@aria-label, "Edit quantities: E2E straight")]';
     await expect($(quantity)).toHaveText('4');
     await changeQuantity(quantity, 'Edit quantities', 6);
+  });
+
+  // The web view of some systems cannot show an AVIF by itself
+  it('shows an AVIF image, upright', async () => {
+    const fixture = '../../src-tauri/src/media/fixtures/rotated.avif';
+    const fileData = Array.from(readFileSync(new URL(fixture, import.meta.url)));
+    const products = await invoke('get_railway_track_products', { lang: 'en' });
+    const { track_id: id } = products.find(({ product_code }) => product_code === 'E2E-TRACK');
+    await invoke('upload_image_bytes', {
+      args: { image: { kind: 'track', id }, fileName: 'rotated.avif', fileData }
+    });
+
+    await goTo('/accessories/tracks');
+    const image = '[role="dialog"] img:not([aria-hidden])';
+    await pressUntil('//main//button[normalize-space()="E2E straight"]', () =>
+      $('[role="dialog"]').isExisting()
+    );
+    await $(image).waitForExist();
+    // The file is 32 x 16 before it is turned
+    await expect($(image)).toHaveElementProperty('naturalWidth', 16);
+    await expect($(image)).toHaveElementProperty('naturalHeight', 32);
+    await browser.keys('Escape');
+    await $('[role="dialog"]').waitForExist({ reverse: true });
   });
 
   it('counts the scenery kits', async () => {

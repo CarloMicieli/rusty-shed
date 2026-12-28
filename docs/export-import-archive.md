@@ -44,7 +44,7 @@ It is pretty-printed in archives created by Rusty Shed.
 
 `images/` contains media referenced by the manifest. Each file is stored using only its filename, for example `images/photo.jpg`; nested media directories are not created by the exporter.
 
-The supported image extensions are `.png`, `.jpg`, `.jpeg`, and `.webp`. Manifest image references are bare filenames, without the `images/` folder.
+The supported image extensions are `.png`, `.jpg`, `.jpeg`, `.webp`, and `.avif`. Manifest image references are bare filenames, without the `images/` folder.
 
 Paths containing `..`, absolute paths, or platform-specific prefixes are rejected. The `manifest.json` entry must be named exactly `manifest.json`.
 
@@ -170,7 +170,7 @@ The exporter:
 
 1. Builds `manifest.json` from the selected entity groups.
 2. Removes null-valued JSON fields.
-3. Collects `.png`, `.jpg`, and `.jpeg` media files.
+3. Collects `.png`, `.jpg`, `.jpeg`, `.webp`, and `.avif` media files.
 4. Stores media directly below `images/`.
 5. Creates a ZIP archive at the requested output path.
 

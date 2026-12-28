@@ -1,15 +1,20 @@
 import { onFileDrag } from '#lib/services/files.ts';
-import { readImage } from '#lib/services/images.ts';
+import { readImage, readOriginal, showImage } from '#lib/services/images.ts';
 import { logged } from '#lib/shared/services/index.ts';
-import { fileNameOf, imageTypeOf, isImageType } from '#lib/utils/image-types.ts';
-
-export const MAX_IMAGE_SIZE_MB = 50;
+import {
+  AVIF_TYPE,
+  fileNameOf,
+  imageTypeOf,
+  isImageType,
+  isTooLarge
+} from '#lib/utils/image-types.ts';
 
 export interface DropHandlers {
   /** The window reports every drop, also those that are not for this panel */
   isTarget: () => boolean;
-  onDropped: (file: File) => void;
-  onRefused: (reason: 'format' | 'size' | 'unreadable') => void;
+  /** Takes the file and the URL that shows it */
+  onDropped: (file: File, src: string) => void;
+  onRefused: (reason: 'format' | 'size' | 'invalid' | 'unreadable') => void;
 }
 
 /** The image that a panel shows, and the files that are dropped on it. The panel creates it. */
@@ -59,10 +64,11 @@ export class ImagePanelState {
   }
 
   /** Checks a dropped file, wherever it comes from */
-  accept(file: File, { onDropped, onRefused }: DropHandlers): void {
-    if (!isImageType(file.type)) onRefused('format');
-    else if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) onRefused('size');
-    else onDropped(file);
+  accept(file: File, handlers: DropHandlers): void {
+    if (!isImageType(file.type)) handlers.onRefused('format');
+    else if (isTooLarge(file.size)) handlers.onRefused('size');
+    else if (file.type === AVIF_TYPE) void this.#acceptAvif(file, handlers);
+    else handlers.onDropped(file, URL.createObjectURL(file));
   }
 
   /** Forgets the image, when the panel goes away */
@@ -71,11 +77,17 @@ export class ImagePanelState {
     this.#setUrl(null);
   }
 
+  async #acceptAvif(file: File, { onDropped, onRefused }: DropHandlers): Promise<void> {
+    const src = await logged('[Images] Failed to show a dropped file', showImage(file));
+    if (src.ok) onDropped(file, src.data);
+    else onRefused(src.error.kind === 'business_rule' ? 'invalid' : 'unreadable');
+  }
+
   async #readDropped(path: string, handlers: DropHandlers): Promise<void> {
     const type = imageTypeOf(path);
     if (!type) return handlers.onRefused('format');
 
-    const image = await logged('[Images] Failed to read a dropped file', readImage(path));
+    const image = await logged('[Images] Failed to read a dropped file', readOriginal(path));
     if (image.ok) this.accept(new File([image.data], fileNameOf(path), { type }), handlers);
     else handlers.onRefused('unreadable');
   }

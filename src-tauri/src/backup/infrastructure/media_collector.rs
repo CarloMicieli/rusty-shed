@@ -114,7 +114,7 @@ mod tests {
     #[tokio::test]
     async fn it_should_collect_images_from_every_folder() {
         let pool = make_pool().await;
-        let dir = media_root(&["a.png", "b.jpg", "c.jpeg", "d.webp"]);
+        let dir = media_root(&["a.png", "b.jpg", "c.jpeg", "d.webp", "e.avif"]);
         let selection = all_selection();
 
         let mut files = collect_media_files(&pool, &selection, dir.path())
@@ -126,10 +126,10 @@ mod tests {
             .iter()
             .filter_map(|p| p.file_name()?.to_str())
             .collect();
-        for name in ["a.png", "b.jpg", "c.jpeg", "d.webp"] {
+        for name in ["a.png", "b.jpg", "c.jpeg", "d.webp", "e.avif"] {
             assert!(names.contains(&name), "{name}");
         }
-        assert_eq!(files.len(), 4);
+        assert_eq!(files.len(), 5);
     }
 
     #[tokio::test]

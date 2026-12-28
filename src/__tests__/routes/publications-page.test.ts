@@ -12,7 +12,9 @@ const commands = vi.hoisted(() => ({
   getSellers: vi.fn(),
   renameMagazineSeries: vi.fn(),
   getImage: vi.fn(),
-  uploadImageBytes: vi.fn()
+  uploadImageBytes: vi.fn(),
+  previewImage: vi.fn(),
+  encodeAvif: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -21,9 +23,8 @@ vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
 }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({
-  open: vi.fn(() => Promise.resolve('/a/front.png'))
-}));
+const openFile = vi.hoisted(() => vi.fn(() => Promise.resolve('/a/front.png')));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openFile }));
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn(() => Promise.resolve('/home')) }));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve(null)),
@@ -187,7 +188,7 @@ describe('routes/publications/+page.svelte', () => {
   });
 
   describe('cover of a new publication', () => {
-    async function fillFormWithCover() {
+    async function fillFormWithCover(action = 'Apply Crop') {
       await renderPage();
       await click('Add publication');
       const form = within(await screen.findByRole('dialog', { name: 'Add publication' }));
@@ -196,7 +197,7 @@ describe('routes/publications/+page.svelte', () => {
       await type(form.getByLabelText('Publisher *'), 'Ian Allan');
       await fireEvent.click(form.getByRole('button', { name: 'Upload Image' }));
       const crop = within(await screen.findByRole('dialog', { name: 'Crop Image' }));
-      const confirm = crop.getByRole('button', { name: 'Apply Crop' });
+      const confirm = crop.getByRole('button', { name: action });
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.click(confirm);
       await form.findByRole('button', { name: 'Change Image' });
@@ -216,6 +217,26 @@ describe('routes/publications/+page.svelte', () => {
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(toaster.error).not.toHaveBeenCalled();
+    });
+
+    it('can be an original AVIF, shown through its preview', async () => {
+      openFile.mockResolvedValueOnce('/a/front.avif');
+      commands.previewImage.mockResolvedValue('/previews/1.png');
+      const form = await fillFormWithCover('Use original');
+      expect(commands.previewImage).toHaveBeenLastCalledWith({ kind: 'bytes', value: [1] });
+      await waitFor(() =>
+        expect(
+          form.getAllByRole('img', { name: 'Front cover' })[0].querySelector('img')
+        ).toHaveAttribute('src', '/previews/1.png')
+      );
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(commands.uploadImageBytes).toHaveBeenCalledExactlyOnceWith({
+          image: { kind: 'publication', id: 'trn:publication:new' },
+          fileName: 'front.avif',
+          fileData: [1]
+        })
+      );
     });
 
     it('can be removed again without asking', async () => {
