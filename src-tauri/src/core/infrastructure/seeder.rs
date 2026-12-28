@@ -990,15 +990,11 @@ mod tests {
     }
 
     /// A description such as "Straight 171.7mm" has the length. One in parentheses with two
-    /// numbers has radii instead. The rows of Tillig are left out: some of its articles are for
-    /// another scale, and have other measures.
+    /// numbers has radii instead.
     #[test]
     fn it_should_have_the_track_lengths_of_the_descriptions() {
         let mut checked = 0;
         for record in csv_records(TRACK_PRODUCTS).expect("tracks") {
-            if record.get(2) == Some("tillig") {
-                continue;
-            }
             let description = record.get(9).expect("description");
             let measures: Vec<f64> = description
                 .split([' ', '(', ')', '/'])
@@ -1010,7 +1006,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 10);
+        assert_eq!(checked, 16);
     }
 
     #[sqlx::test(migrations = "./migrations")]
