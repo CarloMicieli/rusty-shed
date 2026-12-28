@@ -34,6 +34,17 @@ pub trait TrackProductRepository: Send + Sync {
         details: Option<String>,
     ) -> Result<(), DomainError>;
 
+    /// Save the changes to the master record of a product, which keeps its `TrackId`.
+    async fn update_track(&mut self, track: &TrackProduct) -> Result<(), DomainError>;
+
+    /// Set the description in one language, leaving its details and the other languages alone.
+    async fn update_description(
+        &mut self,
+        track_id: &TrackId,
+        lang: Language,
+        description: &str,
+    ) -> Result<(), DomainError>;
+
     /// Return all track products as display views (joined with manufacturer name).
     async fn find_all_views(
         &mut self,

@@ -452,6 +452,17 @@ export const commands = {
 	 */
 	createRailwayTrackProduct: (input: CreateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrackId>("create_railway_track_product", { input }, options),
 	/**
+	 * Command handler to change a track product, in every inventory that has it.
+	 *
+	 * # Arguments
+	 * - `state`: The application state.
+	 * - `input`: The new values of the track product.
+	 *
+	 * # Returns
+	 * nothing on success.
+	 */
+	updateRailwayTrackProduct: (input: UpdateTrackProductArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_track_product", { input }, options),
+	/**
 	 * Query handler to fetch all track inventories with summary information.
 	 *
 	 * # Arguments
@@ -7543,6 +7554,8 @@ export type TrackProductView = TrackProductView_Serialize | TrackProductView_Des
 export type TrackProductView_Deserialize = {
 	/**  Track product identifier. */
 	track_id: TrackId,
+	/**  Manufacturer identifier. */
+	manufacturer_id: ManufacturerId,
 	/**  Manufacturer name (denormalised for display). */
 	manufacturer_name: string,
 	/**  Manufacturer's product code. */
@@ -7565,6 +7578,8 @@ export type TrackProductView_Deserialize = {
 export type TrackProductView_Serialize = {
 	/**  Track product identifier. */
 	track_id: TrackId,
+	/**  Manufacturer identifier. */
+	manufacturer_id: ManufacturerId,
 	/**  Manufacturer name (denormalised for display). */
 	manufacturer_name: string,
 	/**  Manufacturer's product code. */
@@ -8239,6 +8254,57 @@ export type UpdateSparePurchaseArgs = {
 	spareProductId: SpareProductId,
 	purchaseId: SparePurchaseId,
 	purchase: SparePurchaseArgs,
+};
+
+/**  Command argument to change a track product */
+export type UpdateTrackProductArgs = UpdateTrackProductArgs_Serialize | UpdateTrackProductArgs_Deserialize;
+
+/**  Command argument to change a track product */
+export type UpdateTrackProductArgs_Deserialize = {
+	/**  The product to change, which keeps this identifier */
+	trackId: TrackId,
+	/**  Language of the description */
+	lang: Language,
+	/**  Manufacturer that produces this track product */
+	manufacturerId: ManufacturerId,
+	/**  Manufacturer's product code or name */
+	productCode: string,
+	/**  The new description in `lang`, or nothing to leave it as it is */
+	description?: string | null,
+	/**  Geometric type of the track piece */
+	trackType: TrackType,
+	/**  Rail profile code describing the rail height */
+	trackCode: TrackCode,
+	/**  Whether this track piece includes an integrated roadbed */
+	withRoadbed: boolean,
+	/**  Length for straight track pieces, when applicable */
+	length?: Length | null,
+	/**  Radius for curved track elements, when applicable */
+	radius?: Length | null,
+};
+
+/**  Command argument to change a track product */
+export type UpdateTrackProductArgs_Serialize = {
+	/**  The product to change, which keeps this identifier */
+	trackId: TrackId,
+	/**  Language of the description */
+	lang: Language,
+	/**  Manufacturer that produces this track product */
+	manufacturerId: ManufacturerId,
+	/**  Manufacturer's product code or name */
+	productCode: string,
+	/**  The new description in `lang`, or nothing to leave it as it is */
+	description: string | null,
+	/**  Geometric type of the track piece */
+	trackType: TrackType,
+	/**  Rail profile code describing the rail height */
+	trackCode: TrackCode,
+	/**  Whether this track piece includes an integrated roadbed */
+	withRoadbed: boolean,
+	/**  Length for straight track pieces, when applicable */
+	length: Length | null,
+	/**  Radius for curved track elements, when applicable */
+	radius: Length | null,
 };
 
 /**  Command argument to change a purchase of an inventory */

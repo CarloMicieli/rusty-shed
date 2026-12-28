@@ -1,5 +1,13 @@
-import type { CreateTrackProductArgs, Language, TrackCode, TrackType } from '#lib/bindings.ts';
+import type {
+  CreateTrackProductArgs,
+  Language,
+  TrackCode,
+  TrackProductView,
+  TrackType,
+  UpdateTrackProductArgs
+} from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
+import { toMillimeters } from './track-items';
 
 export interface TrackProductForm {
   /** Empty until one is chosen */
@@ -29,6 +37,19 @@ export function emptyTrackProduct(): TrackProductForm {
   };
 }
 
+export function trackProductForm(product: TrackProductView): TrackProductForm {
+  return {
+    manufacturerId: product.manufacturer_id,
+    productCode: product.product_code,
+    description: product.description,
+    trackType: product.track_type,
+    trackCode: product.track_code,
+    withRoadbed: product.with_roadbed,
+    length: toMillimeters(product.length),
+    radius: toMillimeters(product.radius)
+  };
+}
+
 const measureError = (millimetres: number | null): string | undefined =>
   millimetres === null || millimetres > 0 ? undefined : m.input_invalid_length();
 
@@ -42,19 +63,39 @@ export function trackProductErrors(form: TrackProductForm): TrackProductErrors {
   };
 }
 
-export function toTrackProductArgs(form: TrackProductForm, lang: Language): CreateTrackProductArgs {
+/** What the form holds, as the commands to create and to change a product take it */
+function commonArgs(form: TrackProductForm) {
   const measure = (millimetres: number | null) =>
     millimetres === null ? null : { Millimeters: String(millimetres) };
   return {
-    lang,
     manufacturerId: form.manufacturerId,
     productCode: form.productCode.trim(),
-    description: form.description.trim(),
-    details: null,
     trackType: form.trackType,
     trackCode: form.trackCode,
     withRoadbed: form.withRoadbed,
     length: measure(form.length),
     radius: measure(form.radius)
+  };
+}
+
+export function toTrackProductArgs(form: TrackProductForm, lang: Language): CreateTrackProductArgs {
+  return { ...commonArgs(form), lang, description: form.description.trim(), details: null };
+}
+
+/**
+ * The description is left out when it is still the one shown: it may be in another language, and
+ * must not be saved as the text of this one.
+ */
+export function toUpdateTrackProductArgs(
+  form: TrackProductForm,
+  product: TrackProductView,
+  lang: Language
+): UpdateTrackProductArgs {
+  const description = form.description.trim();
+  return {
+    ...commonArgs(form),
+    trackId: product.track_id,
+    lang,
+    description: description === product.description.trim() ? null : description
   };
 }

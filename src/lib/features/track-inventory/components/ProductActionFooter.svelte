@@ -4,11 +4,13 @@
   import { Button } from '#lib/components/index.ts';
 
   interface Props {
+    submitLabel: string;
+    submittingLabel: string;
     onCancel: () => void;
     submitting?: boolean;
   }
 
-  let { onCancel, submitting = false }: Props = $props();
+  let { submitLabel, submittingLabel, onCancel, submitting = false }: Props = $props();
 </script>
 
 <div class="flex justify-end gap-3 pt-4">
@@ -24,9 +26,9 @@
   <Button type="submit" variant="rusty" class="h-12 min-w-[180px] px-8" disabled={submitting}>
     {#if submitting}
       <Loader2 size={18} class="mr-2 animate-spin" />
-      <span>{m.track_product_creating()}</span>
+      <span>{submittingLabel}</span>
     {:else}
-      {m.track_product_submit()}
+      {submitLabel}
     {/if}
   </Button>
 </div>

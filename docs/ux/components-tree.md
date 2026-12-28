@@ -149,6 +149,10 @@ inventory tabs and dialogs and the purchase history are shared, under
       _Summary:_ The pieces, with how many the user has and needs.
     - **QuantitiesDialog**  
       _Summary:_ Corrects how many pieces the user has and needs.
+    - **TrackDetailsDrawer**  
+      _Summary:_ A track with its purchases, which opens the forms of its product and quantities.
+    - **TrackProductDialog**  
+      _Summary:_ The form to add or edit a track product.
     - **PurchaseHistory**
     - **CreateInventoryDialog**
     - **RenameInventoryDialog**

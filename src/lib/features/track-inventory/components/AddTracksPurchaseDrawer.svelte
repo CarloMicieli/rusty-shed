@@ -14,7 +14,7 @@
     DrawerLoadError
   } from '#lib/components/drawer/index.ts';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-  import CreateProductDialog from './CreateProductDialog.svelte';
+  import TrackProductDialog from './TrackProductDialog.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
@@ -205,9 +205,9 @@
   {/snippet}
 </DrawerShell>
 
-<CreateProductDialog
+<TrackProductDialog
   bind:open={showCreateProduct}
   manufacturers={options.manufacturers.map((mfr) => ({ id: mfr.id, name: mfr.name }))}
   onClose={() => (showCreateProduct = false)}
-  onProductCreated={handleProductCreated}
+  onSaved={handleProductCreated}
 />

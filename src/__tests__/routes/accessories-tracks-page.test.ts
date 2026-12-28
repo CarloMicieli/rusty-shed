@@ -11,6 +11,7 @@ const commands = vi.hoisted(() => ({
   deleteImage: vi.fn(),
   getManufacturers: vi.fn(),
   createRailwayTrackProduct: vi.fn(),
+  updateRailwayTrackProduct: vi.fn(),
   addRailwayTrackPurchase: vi.fn(),
   updateRailwayTrackPurchase: vi.fn(),
   deleteRailwayTrackPurchase: vi.fn(),
@@ -488,5 +489,110 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
     await fireEvent.click(details.getByRole('button', { name: 'Edit quantities' }));
     expect(await screen.findByLabelText('Have')).toHaveValue(2);
+  });
+
+  describe('editing a product', () => {
+    const inventoryWith = (product: object) => {
+      const item = makeTrackItem('42425', 2, 10);
+      const purchase = makeTrackPurchase('42425', '2026-03-01', 2500);
+      Object.assign(item.track_product, product);
+      Object.assign(purchase.track_product, product);
+      return {
+        id: 'main',
+        name: 'main',
+        description: null,
+        items: [item],
+        purchases: [purchase]
+      };
+    };
+
+    async function openForm() {
+      await renderPage();
+      await chooseAction('More actions: Straight 42425', 'Show details');
+      const details = await screen.findByRole('dialog', { name: 'Straight 42425' });
+      await fireEvent.click(within(details).getByRole('button', { name: 'Edit product' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit Track Product' });
+      return { details, dialog, form: within(dialog) };
+    }
+
+    beforeEach(() => {
+      commands.getRailwayTrackInventory.mockResolvedValue(
+        inventoryWith({ length: { Millimeters: '111' } })
+      );
+      commands.updateRailwayTrackProduct.mockResolvedValue(null);
+    });
+
+    it('starts from the product and shows the corrected length', async () => {
+      const { details, dialog, form } = await openForm();
+      expect(form.getByLabelText(/Manufacturer/)).toHaveTextContent('Roco');
+      expect(form.getByLabelText(/Product Code/)).toHaveValue('42425');
+      expect(form.getByLabelText('Length (mm)')).toHaveValue(111);
+
+      commands.getRailwayTrackInventory.mockResolvedValue(
+        inventoryWith({ length: { Millimeters: '111.06' } })
+      );
+      await fireEvent.input(form.getByLabelText('Length (mm)'), { target: { value: '111.06' } });
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(commands.updateRailwayTrackProduct).toHaveBeenCalledExactlyOnceWith({
+        trackId: 'trn:track:42425',
+        lang: 'en',
+        manufacturerId: 'roco',
+        productCode: '42425',
+        description: null,
+        trackType: 'STRAIGHT',
+        trackCode: 'CODE_83',
+        withRoadbed: false,
+        length: { Millimeters: '111.06' },
+        radius: null
+      });
+      expect(within(details).getByText('Length').nextElementSibling).toHaveTextContent('111.06');
+    });
+
+    it('names a wrong field next to it', async () => {
+      const { form } = await openForm();
+      await fireEvent.input(form.getByLabelText('Length (mm)'), { target: { value: '-5' } });
+      await fireEvent.input(form.getByLabelText(/Product Code/), { target: { value: ' ' } });
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+
+      expect(form.getByLabelText('Length (mm)')).toHaveAccessibleDescription(
+        'Enter a number greater than zero.'
+      );
+      expect(form.getByLabelText(/Product Code/)).toHaveAccessibleDescription(
+        'Product code is required'
+      );
+      expect(commands.updateRailwayTrackProduct).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form open when the code is already in use', async () => {
+      commands.updateRailwayTrackProduct.mockRejectedValue({
+        Conflict: { message: 'in use', error_id: 'e-1', reason: { code: 'DUPLICATE_CODE' } }
+      });
+      const { form } = await openForm();
+      await fireEvent.input(form.getByLabelText(/Product Code/), { target: { value: '42410' } });
+      await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+
+      expect(
+        await form.findByText(/The manufacturer already has a product with this code/)
+      ).toBeInTheDocument();
+      expect(form.getByLabelText(/Product Code/)).toHaveValue('42410');
+    });
+
+    it('closes only the form on Escape', async () => {
+      const { details, dialog } = await openForm();
+      await fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(details).toBeInTheDocument();
+    });
+
+    it('reports manufacturers that could not be loaded', async () => {
+      commands.getManufacturers.mockRejectedValue(new Error('offline'));
+      await renderPage();
+      await chooseAction('More actions: Straight 42425', 'Show details');
+      await fireEvent.click(await screen.findByRole('button', { name: 'Edit product' }));
+      await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('dialog', { name: 'Edit Track Product' })).not.toBeInTheDocument();
+    });
   });
 });

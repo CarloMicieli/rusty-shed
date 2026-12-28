@@ -1,15 +1,18 @@
 import { createContext } from 'svelte';
 import type {
   AddTrackPurchaseArgs,
+  Manufacturer,
   TrackInventoryItemView,
   TrackInventoryListItem,
   TrackInventoryView,
   TrackProductView,
   TrackPurchaseView,
+  UpdateTrackProductArgs,
   UpdateTrackPurchaseArgs
 } from '#lib/bindings.ts';
 import { InventoryState } from '#lib/features/accessories/index.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/TrackInventoryService';
 import { groupItems, matchesQuery } from './utils/track-items';
 
@@ -74,6 +77,15 @@ export class TrackInventoryState extends InventoryState<
 
   removeTrack(inventoryId: string, trackId: string): Promise<SafeResult<null>> {
     return this.thenLoad(service.removeTrack(inventoryId, trackId));
+  }
+
+  updateProduct(args: UpdateTrackProductArgs): Promise<SafeResult<null>> {
+    return this.thenLoad(service.updateTrackProduct(args));
+  }
+
+  /** The manufacturers that a product can have */
+  readManufacturers(): Promise<SafeResult<Manufacturer[]>> {
+    return logged('[Tracks] Failed to load the manufacturers', service.getManufacturers());
   }
 
   addPurchase(args: AddTrackPurchaseArgs): Promise<SafeResult<string>> {

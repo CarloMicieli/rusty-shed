@@ -1829,5 +1829,9 @@
   "refusal_invalid_image": "Questa immagine non può essere usata: è troppo grande, danneggiata o non è un file JPEG, PNG, WebP o AVIF.",
   "refusal_unsupported_version": "Il file proviene da una versione dell’app non supportata.",
   "refusal_invalid_package": "Il file contiene dati non utilizzabili: {detail}",
-  "refusal_other": "Questa modifica non è possibile."
+  "refusal_other": "Questa modifica non è possibile.",
+  "track_product_edit": "Modifica prodotto",
+  "track_product_edit_title": "Modifica Prodotto Binario",
+  "track_product_edit_hint": "Le modifiche valgono per tutti gli inventari che contengono questo binario.",
+  "track_product_update_failed": "Impossibile salvare il prodotto"
 }

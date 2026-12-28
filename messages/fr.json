@@ -1829,5 +1829,9 @@
   "refusal_invalid_image": "Cette image ne peut pas être utilisée : elle est trop grande, endommagée ou n’est pas au format JPEG, PNG, WebP ou AVIF.",
   "refusal_unsupported_version": "Le fichier provient d’une version de l’application non prise en charge.",
   "refusal_invalid_package": "Le fichier contient des données inutilisables : {detail}",
-  "refusal_other": "Cette modification n’est pas possible."
+  "refusal_other": "Cette modification n’est pas possible.",
+  "track_product_edit": "Modifier le produit",
+  "track_product_edit_title": "Modifier un produit de voie",
+  "track_product_edit_hint": "Les modifications s'appliquent à tous les inventaires qui contiennent cette voie.",
+  "track_product_update_failed": "Impossible d'enregistrer le produit"
 }

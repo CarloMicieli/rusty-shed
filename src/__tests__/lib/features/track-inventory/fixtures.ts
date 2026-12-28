@@ -10,6 +10,7 @@ export function makeTrackItem(
     track_id: `trn:track:${id}`,
     track_product: {
       track_id: `trn:track:${id}`,
+      manufacturer_id: 'roco',
       manufacturer_name: 'Roco',
       product_code: id,
       description,

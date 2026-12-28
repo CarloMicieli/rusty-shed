@@ -35,13 +35,7 @@ impl CreateTrackProductUseCase {
             .await?
             .is_some()
         {
-            return Err(DomainError::conflict(
-                RefusalReason::DuplicateCode,
-                format!(
-                    "Product code '{}' already exists for this manufacturer",
-                    input.product_code
-                ),
-            ));
+            return Err(duplicate_code(&input.product_code));
         }
 
         let mut attempt = 0;
@@ -71,6 +65,14 @@ impl CreateTrackProductUseCase {
 
         Ok(track_id)
     }
+}
+
+/// The refusal of a product code that the manufacturer already uses.
+pub(super) fn duplicate_code(product_code: &str) -> DomainError {
+    DomainError::conflict(
+        RefusalReason::DuplicateCode,
+        format!("Product code '{product_code}' already exists for this manufacturer"),
+    )
 }
 
 #[cfg(test)]

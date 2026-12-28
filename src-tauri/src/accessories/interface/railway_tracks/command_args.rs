@@ -1,6 +1,7 @@
 use crate::accessories::application::railway_tracks::{
     AddTrackPurchaseInput, CreateTrackProductInput, NewTrackInventoryInput,
-    RenameTrackInventoryInput, SetTrackItemQuantitiesInput, UpdateTrackPurchaseInput,
+    RenameTrackInventoryInput, SetTrackItemQuantitiesInput, UpdateTrackProductInput,
+    UpdateTrackPurchaseInput,
 };
 use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
@@ -134,6 +135,33 @@ pub struct CreateTrackProductArgs {
     pub radius: Option<Length>,
 }
 
+/// Command argument to change a track product
+#[derive(Debug, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+#[garde(allow_unvalidated)]
+pub struct UpdateTrackProductArgs {
+    /// The product to change, which keeps this identifier
+    pub track_id: TrackId,
+    /// Language of the description
+    pub lang: Language,
+    /// Manufacturer that produces this track product
+    pub manufacturer_id: ManufacturerId,
+    /// Manufacturer's product code or name
+    pub product_code: String,
+    /// The new description in `lang`, or nothing to leave it as it is
+    pub description: Option<String>,
+    /// Geometric type of the track piece
+    pub track_type: TrackType,
+    /// Rail profile code describing the rail height
+    pub track_code: TrackCode,
+    /// Whether this track piece includes an integrated roadbed
+    pub with_roadbed: bool,
+    /// Length for straight track pieces, when applicable
+    pub length: Option<Length>,
+    /// Radius for curved track elements, when applicable
+    pub radius: Option<Length>,
+}
+
 impl TryFrom<NewTrackInventoryArgs> for NewTrackInventoryInput {
     type Error = CommandError;
 
@@ -195,6 +223,23 @@ impl TryFrom<CreateTrackProductArgs> for CreateTrackProductInput {
             length: value.length,
             radius: value.radius,
         })
+    }
+}
+
+impl From<UpdateTrackProductArgs> for UpdateTrackProductInput {
+    fn from(value: UpdateTrackProductArgs) -> Self {
+        UpdateTrackProductInput {
+            track_id: value.track_id,
+            lang: value.lang,
+            manufacturer_id: value.manufacturer_id,
+            product_code: value.product_code,
+            description: value.description,
+            track_type: value.track_type,
+            track_code: value.track_code,
+            with_roadbed: value.with_roadbed,
+            length: value.length,
+            radius: value.radius,
+        }
     }
 }
 

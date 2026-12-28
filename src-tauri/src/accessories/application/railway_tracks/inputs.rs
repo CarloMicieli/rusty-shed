@@ -101,3 +101,28 @@ pub struct CreateTrackProductInput {
     /// Radius for curved track elements, when applicable.
     pub radius: Option<Length>,
 }
+
+/// Input used to change a track product.
+#[derive(Debug, Clone)]
+pub struct UpdateTrackProductInput {
+    /// The product to change, which keeps this identifier
+    pub track_id: TrackId,
+    /// Language of the description
+    pub lang: Language,
+    /// Manufacturer that produces this track product
+    pub manufacturer_id: ManufacturerId,
+    /// Manufacturer's product code or name
+    pub product_code: String,
+    /// The new description in `lang`, or nothing to leave it as it is
+    pub description: Option<String>,
+    /// Geometric type of the track piece
+    pub track_type: TrackType,
+    /// Rail profile code describing the rail height
+    pub track_code: TrackCode,
+    /// Whether this track piece includes an integrated roadbed
+    pub with_roadbed: bool,
+    /// Length for straight track pieces, when applicable
+    pub length: Option<Length>,
+    /// Radius for curved track elements, when applicable
+    pub radius: Option<Length>,
+}

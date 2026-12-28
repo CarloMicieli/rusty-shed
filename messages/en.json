@@ -1829,5 +1829,9 @@
   "refusal_invalid_image": "This image can't be used: it is too large, damaged, or not a JPEG, PNG, WebP or AVIF.",
   "refusal_unsupported_version": "The file comes from a version of the app that is not supported.",
   "refusal_invalid_package": "The file has data that can't be used: {detail}",
-  "refusal_other": "This change isn't possible."
+  "refusal_other": "This change isn't possible.",
+  "track_product_edit": "Edit product",
+  "track_product_edit_title": "Edit Track Product",
+  "track_product_edit_hint": "The changes apply to every inventory that has this track.",
+  "track_product_update_failed": "Failed to save the product"
 }

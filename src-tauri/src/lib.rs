@@ -282,6 +282,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             railway_tracks_command_handlers::set_railway_track_item_quantities,
             railway_tracks_command_handlers::delete_railway_track_inventory,
             railway_tracks_command_handlers::create_railway_track_product,
+            railway_tracks_command_handlers::update_railway_track_product,
             railway_tracks_query_handlers::get_railway_track_inventories,
             railway_tracks_query_handlers::get_railway_track_inventory,
             railway_tracks_query_handlers::get_railway_track_products,

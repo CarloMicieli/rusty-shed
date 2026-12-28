@@ -419,6 +419,7 @@ pub async fn find_inventory_item_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_inventory_items tii
         INNER JOIN track_products tp ON tii.track_id = tp.track_id
@@ -476,6 +477,7 @@ pub async fn find_inventory_purchase_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_purchases tp_hist
         INNER JOIN track_products tp ON tp_hist.track_id = tp.track_id
@@ -562,6 +564,7 @@ pub async fn find_all_product_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_products tp
         INNER JOIN manufacturers m ON tp.manufacturer_id = m.id
@@ -643,5 +646,73 @@ pub async fn upsert_track_product_translation(
     .execute(executor)
     .await?;
 
+    Ok(())
+}
+
+/// Updates the master record of a track product, without its identifiers.
+///
+/// Returns how many rows changed.
+#[allow(clippy::too_many_arguments)]
+pub async fn update_track_product(
+    executor: &mut sqlx::SqliteConnection,
+    track_id: &TrackId,
+    manufacturer_id: &str,
+    product_code: &str,
+    with_roadbed: i64,
+    length_mm: Option<f64>,
+    radius_mm: Option<f64>,
+    track_code: TrackCode,
+    track_type: TrackType,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        r#"
+            UPDATE track_products
+            SET manufacturer_id = ?2,
+                product_code = ?3,
+                with_roadbed = ?4,
+                length_mm = ?5,
+                radius_mm = ?6,
+                track_code = ?7,
+                track_type = ?8,
+                updated_at = CURRENT_TIMESTAMP,
+                version = version + 1
+            WHERE track_id = ?1
+        "#,
+    )
+    .bind(track_id)
+    .bind(manufacturer_id)
+    .bind(product_code)
+    .bind(with_roadbed)
+    .bind(length_mm)
+    .bind(radius_mm)
+    .bind(track_code)
+    .bind(track_type)
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+/// Creates or updates the description of a track product in one language, keeping its details.
+pub async fn upsert_track_product_description(
+    executor: &mut sqlx::SqliteConnection,
+    track_id: &TrackId,
+    language_code: &str,
+    description: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+            INSERT INTO track_product_translations (track_id, language_code, description)
+            VALUES (?1, ?2, ?3)
+            ON CONFLICT(track_id, language_code)
+            DO UPDATE SET
+                description = excluded.description,
+                updated_at = CURRENT_TIMESTAMP
+        "#,
+    )
+    .bind(track_id)
+    .bind(language_code)
+    .bind(description)
+    .execute(executor)
+    .await?;
     Ok(())
 }
