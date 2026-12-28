@@ -300,6 +300,29 @@ describe('CollectionState', () => {
       expect(state.filteredItems).toHaveLength(1);
     });
 
+    it('filters by query (road number of any vehicle)', async () => {
+      const vehicles = (...roadNumbers: (string | null)[]) =>
+        roadNumbers.map((roadNumber, index) => ({
+          id: `owned-${index}`,
+          rollingStockId: `rs-${index}`,
+          roadNumber
+        }));
+      const items = [
+        { ...makeItem('1'), rollingStocks: vehicles(null) },
+        { ...makeItem('2'), rollingStocks: vehicles('E 5.002', 'E 5.001') }
+      ];
+      mockInvoke.mockResolvedValueOnce(makeCollection(items));
+      const state = createCollectionState();
+      await state.fetchCollection();
+
+      flushSync(() => state.setQuery('e 5.001'));
+      expect(state.filteredItems.map((item) => item.id)).toEqual(['2']);
+
+      // A vehicle without a number doesn't match the word
+      flushSync(() => state.setQuery('null'));
+      expect(state.filteredItems).toHaveLength(0);
+    });
+
     it('returns empty array when no items match filter', async () => {
       const items = [makeItem('1', { manufacturer: 'Roco' })];
       mockInvoke.mockResolvedValueOnce(makeCollection(items));

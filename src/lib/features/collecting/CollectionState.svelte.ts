@@ -193,9 +193,11 @@ export class CollectionState {
         typeof item.railwayModel.manufacturer === 'object'
           ? ((item.railwayModel.manufacturer as { name?: string }).name ?? '')
           : item.railwayModel.manufacturer;
-      const haystack =
-        `${manufacturer} ${item.railwayModel.productCode} ${item.railwayModel.description}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
+      const haystack = [
+        `${manufacturer} ${item.railwayModel.productCode} ${item.railwayModel.description}`,
+        ...item.rollingStocks.map((rs) => rs.roadNumber ?? '')
+      ];
+      if (!haystack.some((text) => text.toLowerCase().includes(q))) return false;
     }
     return true;
   }

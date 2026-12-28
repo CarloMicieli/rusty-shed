@@ -45,7 +45,7 @@
           ondblclick={() => onRowOpen?.(item)}
         >
           <td class={cellClass}><ModelThumbnail modelId={model.railwayModelId} /></td>
-          <th scope="row" class="{cellClass} text-left font-normal">
+          <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
             <button
               type="button"
               class="w-full cursor-pointer rounded-sm text-left"

@@ -74,6 +74,12 @@ describe('CollectionTableView', () => {
     expect(onRowOpen).toHaveBeenCalledWith(items[0]);
   });
 
+  it('breaks a long description without spaces, instead of widening the table', () => {
+    render(CollectionTableView, { props: { items: [makeItem('1')], onRowClick: vi.fn() } });
+
+    expect(screen.getByRole('rowheader')).toHaveClass('wrap-anywhere');
+  });
+
   it('has no road number column', () => {
     render(CollectionTableView, { props: { items: [makeItem('1')], onRowClick: vi.fn() } });
 
