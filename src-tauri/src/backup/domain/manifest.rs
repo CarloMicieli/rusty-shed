@@ -732,6 +732,9 @@ pub struct PrototypeRecord {
     /// The sub-series, whatever the language
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant_code: Option<String>,
+    /// The family, the same for all of its series
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_code: Option<String>,
     /// The name of the sub-series
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub series_label: Option<LocalizedTextRecord>,

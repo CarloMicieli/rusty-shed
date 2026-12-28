@@ -4631,6 +4631,8 @@ export type PrototypeArgs_Deserialize = {
 	seriesCode: string,
 	/**  The code of the sub-series; when missing, it comes from its name. */
 	variantCode?: string | null,
+	/**  The family, the same for all of its series, such as `E.656`. */
+	familyCode?: string | null,
 	/**  The type within the category, such as `ELECTRIC_LOCOMOTIVE`. */
 	rollingStockType?: string | null,
 	serviceLevel?: ServiceLevel | null,
@@ -4650,6 +4652,8 @@ export type PrototypeArgs_Serialize = {
 	seriesCode: string,
 	/**  The code of the sub-series; when missing, it comes from its name. */
 	variantCode: string | null,
+	/**  The family, the same for all of its series, such as `E.656`. */
+	familyCode: string | null,
 	/**  The type within the category, such as `ELECTRIC_LOCOMOTIVE`. */
 	rollingStockType: string | null,
 	serviceLevel: ServiceLevel | null,
@@ -4745,6 +4749,8 @@ export type PrototypeView_Deserialize = {
 	category: RollingStockCategory,
 	seriesCode: string,
 	variantCode?: string | null,
+	/**  The name of the family, the same for all of its series. */
+	familyCode?: string | null,
 	/**  The name of the sub-series in the language asked for, or else its code. */
 	seriesLabel?: string | null,
 	/**  The nickname in the language asked for. */
@@ -4770,6 +4776,8 @@ export type PrototypeView_Serialize = {
 	category: RollingStockCategory,
 	seriesCode: string,
 	variantCode: string | null,
+	/**  The name of the family, the same for all of its series. */
+	familyCode: string | null,
 	/**  The name of the sub-series in the language asked for, or else its code. */
 	seriesLabel: string | null,
 	/**  The nickname in the language asked for. */

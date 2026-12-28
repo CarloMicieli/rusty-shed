@@ -925,6 +925,29 @@ mod roundtrip {
         assert!(image_path(local_media.path(), "local_model.png").exists());
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_family_of_a_prototype(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        for family in [None, Some("BR 101".to_string())] {
+            sqlx::query("UPDATE prototypes SET family_code = ?")
+                .bind(&family)
+                .execute(&pool)
+                .await
+                .expect("set family");
+            let archive_path = build_archive(&pool, media_dir.path()).await;
+
+            let import_pool = fresh_import_pool().await;
+            run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+            let imported: Option<String> = sqlx::query_scalar("SELECT family_code FROM prototypes")
+                .fetch_one(&import_pool)
+                .await
+                .expect("query family");
+            assert_eq!(imported, family);
+        }
+    }
+
     /// A formation category known here under another id: the imported formation must use it.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_link_imported_formations_to_the_local_category(pool: sqlx::SqlitePool) {

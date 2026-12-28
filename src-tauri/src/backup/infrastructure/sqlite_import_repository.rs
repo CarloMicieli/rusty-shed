@@ -1725,8 +1725,8 @@ impl SqliteImportRepository {
                   service_level, passenger_car_type, \
                   freight_car_type, railcar_type, \
                   electric_multiple_unit_type, elements_count, is_permanently_coupled, \
-                  is_motorized, default_is_dummy, is_custom) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  is_motorized, default_is_dummy, is_custom, family_code) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&prototype.id)
             .bind(&prototype.railway_company_id)
@@ -1744,6 +1744,7 @@ impl SqliteImportRepository {
             .bind(prototype.is_motorized)
             .bind(prototype.default_is_dummy)
             .bind(prototype.is_custom)
+            .bind(&prototype.family_code)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::Prototypes, &label, result)? {

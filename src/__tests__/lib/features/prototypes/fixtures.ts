@@ -10,6 +10,7 @@ export function makePrototype(overrides: Partial<PrototypeView> = {}): Prototype
     category: 'LOCOMOTIVE',
     seriesCode: 'Re 4/4 II',
     variantCode: null,
+    familyCode: null,
     seriesLabel: null,
     friendlyName: null,
     rollingStockType: null,

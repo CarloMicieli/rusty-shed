@@ -1154,6 +1154,7 @@ async fn export_prototypes_and_liveries_if_needed(
                 "railwayCompanyId": text("railway_company_id"),
                 "seriesCode": text("series_code"),
                 "variantCode": text("variant_code"),
+                "familyCode": text("family_code"),
                 "seriesLabel": labels.take(&id),
                 "friendlyName": nicknames.take(&id),
                 "notes": notes.take(&id),

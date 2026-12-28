@@ -26,7 +26,7 @@ impl<'conn> SqlitePrototypeRepository<'conn> {
 /// Selects all the prototypes, or only one (`?1`), or those of a company (`?2`).
 const SELECT_PROTOTYPES: &str = r#"
     SELECT p.id, p.railway_company_id, rc.name AS railway_company_name, p.series_code,
-           p.variant_code, p.specification_type,
+           p.variant_code, p.family_code, p.specification_type,
            COALESCE(p.locomotive_type, p.passenger_car_type, p.freight_car_type,
                     p.railcar_type, p.electric_multiple_unit_type) AS rolling_stock_type,
            p.service_level, p.elements_count, p.is_permanently_coupled, p.is_motorized,
@@ -46,6 +46,7 @@ struct PrototypeRow {
     railway_company_name: String,
     series_code: String,
     variant_code: Option<String>,
+    family_code: Option<String>,
     specification_type: RollingStockCategory,
     rolling_stock_type: Option<String>,
     service_level: Option<ServiceLevel>,
@@ -89,6 +90,7 @@ impl PrototypeRow {
                 category,
                 series_code: self.series_code,
                 variant_code: self.variant_code,
+                family_code: self.family_code,
                 rolling_stock_type,
                 service_level: self.service_level,
                 elements_count: self.elements_count,
@@ -263,8 +265,8 @@ impl PrototypeRepository for SqlitePrototypeRepository<'_> {
                    id, railway_company_id, series_code, variant_code, specification_type,
                    locomotive_type, passenger_car_type, freight_car_type, railcar_type,
                    electric_multiple_unit_type, service_level, elements_count,
-                   is_permanently_coupled, is_motorized, default_is_dummy, is_custom
-               ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"#,
+                   is_permanently_coupled, is_motorized, default_is_dummy, is_custom, family_code
+               ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"#,
         )
         .bind(&prototype.id)
         .bind(&prototype.railway_company_id)
@@ -285,6 +287,7 @@ impl PrototypeRepository for SqlitePrototypeRepository<'_> {
         .bind(prototype.is_motorized)
         .bind(prototype.default_is_dummy)
         .bind(prototype.is_custom)
+        .bind(&prototype.family_code)
         .execute(&mut *self.executor)
         .await
         .map_err(|error| map_save_error(error, prototype))?;
@@ -299,7 +302,7 @@ impl PrototypeRepository for SqlitePrototypeRepository<'_> {
                    specification_type = ?5, locomotive_type = ?6, passenger_car_type = ?7,
                    freight_car_type = ?8, railcar_type = ?9, electric_multiple_unit_type = ?10,
                    service_level = ?11, elements_count = ?12, is_permanently_coupled = ?13,
-                   is_motorized = ?14, default_is_dummy = ?15,
+                   is_motorized = ?14, default_is_dummy = ?15, family_code = ?16,
                    updated_at = CURRENT_TIMESTAMP, version = version + 1
                WHERE id = ?1"#,
         )
@@ -321,6 +324,7 @@ impl PrototypeRepository for SqlitePrototypeRepository<'_> {
         .bind(prototype.is_permanently_coupled)
         .bind(prototype.is_motorized)
         .bind(prototype.default_is_dummy)
+        .bind(&prototype.family_code)
         .execute(&mut *self.executor)
         .await
         .map_err(|error| map_save_error(error, prototype))?;
@@ -356,6 +360,25 @@ impl PrototypeRepository for SqlitePrototypeRepository<'_> {
             self.executor,
         )
         .await
+    }
+
+    async fn save_family(
+        &mut self,
+        ids: Vec<PrototypeId>,
+        family_code: String,
+    ) -> Result<(), DomainError> {
+        for id in ids {
+            sqlx::query(
+                r#"UPDATE prototypes
+                   SET family_code = ?2, updated_at = CURRENT_TIMESTAMP, version = version + 1
+                   WHERE id = ?1"#,
+            )
+            .bind(id)
+            .bind(&family_code)
+            .execute(&mut *self.executor)
+            .await?;
+        }
+        Ok(())
     }
 
     async fn delete(&mut self, id: &PrototypeId) -> Result<(), DomainError> {
@@ -404,6 +427,7 @@ mod tests {
                 category: RollingStockCategory::Locomotive,
                 series_code: "Alfa 1".to_string(),
                 variant_code: text("b"),
+                family_code: text("Alfa"),
                 rolling_stock_type: Some(
                     RollingStockType::parse(
                         RollingStockCategory::Locomotive,

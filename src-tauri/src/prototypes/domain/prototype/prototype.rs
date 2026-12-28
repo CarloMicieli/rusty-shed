@@ -21,6 +21,9 @@ pub struct Prototype {
     pub series_code: String,
     /// The sub-series, in a language neutral form, e.g. `1` or `PROTO`.
     pub variant_code: Option<String>,
+    /// The name of the family, e.g. `E.656` for each series of it. It is the same in every
+    /// language, and stands for one family in each company and category.
+    pub family_code: Option<String>,
     pub rolling_stock_type: Option<RollingStockType>,
     pub service_level: Option<ServiceLevel>,
     /// Number of vehicles of a multiple unit.
@@ -69,6 +72,10 @@ impl Prototype {
             .variant_code
             .map(|code| code.trim().to_string())
             .filter(|code| !code.is_empty());
+        self.family_code = self
+            .family_code
+            .map(|code| code.trim().to_string())
+            .filter(|code| !code.is_empty());
         if let Some(value) = self.rolling_stock_type
             && value.category() != self.category
         {
@@ -86,6 +93,30 @@ impl Prototype {
             notes: self.texts.notes.trimmed(),
         };
         Ok(self)
+    }
+
+    /// Whether both belong to one family. Only the case of the letters may differ: similar names,
+    /// such as those of freight wagons, are different families.
+    ///
+    /// Without a family, a prototype has nothing in common with any other.
+    pub fn is_same_family(&self, other: &Self) -> bool {
+        self.railway_company_id == other.railway_company_id
+            && self.category == other.category
+            && self
+                .family_code
+                .as_deref()
+                .zip(other.family_code.as_deref())
+                .is_some_and(|(one, two)| one.to_lowercase() == two.to_lowercase())
+    }
+
+    /// Takes the spelling that the family has in the other prototypes, so that it has only one.
+    pub fn with_known_family(mut self, others: &[Prototype]) -> Self {
+        let known = others
+            .iter()
+            .find(|other| other.id != self.id && self.is_same_family(other))
+            .and_then(|other| other.family_code.clone());
+        self.family_code = known.or(self.family_code);
+        self
     }
 }
 
@@ -124,6 +155,7 @@ impl Prototype {
             category,
             series_code: series_code.to_string(),
             variant_code: None,
+            family_code: None,
             rolling_stock_type: None,
             service_level: None,
             elements_count: None,
@@ -176,6 +208,60 @@ mod tests {
         let prototype = prototype.validated().expect("valid");
         assert_eq!(prototype.series_code, "ALn 668");
         assert_eq!(prototype.variant_code, None);
+    }
+
+    fn in_family(id: &str, family: &str) -> Prototype {
+        Prototype {
+            family_code: Some(family.to_string()),
+            ..Prototype::for_test(id, RollingStockCategory::Locomotive, "E.656")
+        }
+    }
+
+    #[test]
+    fn it_should_compare_families_by_name() {
+        let first = in_family("fs-e656-1", "E.656");
+        assert!(first.is_same_family(&in_family("fs-e656-6", "e.656")));
+        for other in ["E.655", "E656", "E.656R"] {
+            assert!(!first.is_same_family(&in_family("fs-other", other)));
+        }
+        assert!(!first.is_same_family(&Prototype {
+            railway_company_id: RailwayCompanyId::new_from_parts(&["db"]),
+            ..first.clone()
+        }));
+        assert!(!first.is_same_family(&Prototype {
+            category: RollingStockCategory::Railcar,
+            ..first.clone()
+        }));
+
+        let without = Prototype {
+            family_code: None,
+            ..first.clone()
+        };
+        assert!(!without.is_same_family(&first));
+        assert!(!without.is_same_family(&without));
+    }
+
+    #[test]
+    fn it_should_spell_a_family_as_the_other_prototypes_do() {
+        let others = [in_family("fs-e656-1", "E.656")];
+        let family = |spelled: &str| {
+            in_family("fs-e656-6", spelled)
+                .with_known_family(&others)
+                .family_code
+        };
+        assert_eq!(family("e.656"), Some("E.656".to_string()));
+        assert_eq!(family("E.655"), Some("E.655".to_string()));
+    }
+
+    #[test]
+    fn it_should_drop_a_blank_family() {
+        let family = |code: &str| {
+            in_family("fs-e656", code)
+                .validated()
+                .map(|prototype| prototype.family_code)
+        };
+        assert_eq!(family("  ").expect("valid"), None);
+        assert_eq!(family(" E.656 ").expect("valid"), Some("E.656".to_string()));
     }
 
     #[test]

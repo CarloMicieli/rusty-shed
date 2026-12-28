@@ -552,6 +552,7 @@ async fn seed_train_categories(pool: &SqlitePool, content: &str) -> anyhow::Resu
 ///
 /// Prototypes can be edited in the application, so only **missing** rows are inserted: a row
 /// which is already there keeps its values and its translations. Safe to call on every startup.
+/// A family added here needs a migration too, to reach the databases that have the prototype.
 async fn seed_prototypes(
     pool: &SqlitePool,
     prototypes: &str,
@@ -585,8 +586,8 @@ async fn seed_prototypes(
                    id, railway_company_id, series_code, variant_code, specification_type,
                    locomotive_type, passenger_car_type, freight_car_type, railcar_type,
                    electric_multiple_unit_type, service_level, elements_count,
-                   is_permanently_coupled, is_motorized, default_is_dummy, is_custom
-               ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0)
+                   is_permanently_coupled, is_motorized, default_is_dummy, is_custom, family_code
+               ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0, ?16)
                ON CONFLICT DO NOTHING"#,
         )
         .bind(id)
@@ -604,6 +605,7 @@ async fn seed_prototypes(
         .bind(optional_number(record, 8)?)
         .bind(optional_number(record, 9)?.unwrap_or(0))
         .bind(optional_number(record, 10)?.unwrap_or(0))
+        .bind(optional(record, 11))
         .execute(&mut *tx)
         .await
         .with_context(|| format!("Failed to insert the prototype {id}"))?;

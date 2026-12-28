@@ -1551,6 +1551,11 @@
           "minLength": 1,
           "description": "Sub-series, the same in every language"
         },
+        "familyCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Family, the same for all of its series; one family for each company and specificationType"
+        },
         "seriesLabel": {
           "$ref": "#/$defs/LocalizedText",
           "description": "Name of the sub-series"

@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import type { PrototypeView, RollingStockCategory, ServiceLevel } from '#lib/bindings.ts';
-  import { Checkbox } from '#lib/components/index.ts';
+  import { Button, Checkbox } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
@@ -21,7 +21,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { getPrototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
-  import { hasServiceLevel } from '#lib/utils/prototypes.ts';
+  import { familiesOf, hasServiceLevel } from '#lib/utils/prototypes.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 
@@ -50,6 +50,7 @@
         category: (prototype?.category ?? '') as RollingStockCategory | '',
         seriesCode: prototype?.seriesCode ?? seriesCode,
         variantCode: prototype?.variantCode ?? '',
+        familyCode: prototype?.familyCode ?? '',
         type: (prototype?.rollingStockType ?? '') as string,
         serviceLevel: (prototype?.serviceLevel ?? '') as ServiceLevel | '',
         elementsCount: (prototype?.elementsCount ?? '') as number | string | null,
@@ -91,6 +92,13 @@
     getSubcategoryOptions(category).map(({ id, label }) => ({ value: id, label }))
   );
 
+  /** The families that the vehicle may belong to, to choose one instead of typing it */
+  const families = $derived(
+    familiesOf(prototypeLibrary.prototypes ?? [], values.companyId, category).filter(
+      (family) => family !== values.familyCode
+    )
+  );
+
   function changeCategory(value: string | null) {
     values.category = (value ?? '') as RollingStockCategory | '';
     // The types and the service levels depend on the category
@@ -112,6 +120,7 @@
       category,
       seriesCode: values.seriesCode.trim(),
       variantCode: values.variantCode.trim() || null,
+      familyCode: values.familyCode.trim() || null,
       rollingStockType: values.type || null,
       serviceLevel: values.serviceLevel || null,
       elementsCount: values.elementsCount ? Number(values.elementsCount) : null,
@@ -200,6 +209,37 @@
           <p id="{fieldId}-variant-hint" class="mt-1 text-xs text-muted-foreground">
             {m.prototypes_variant_hint()}
           </p>
+        </div>
+        <div class="sm:col-span-2">
+          <FormInput
+            id="{fieldId}-family"
+            label={m.prototypes_family()}
+            bind:value={form.values.familyCode}
+            aria-describedby="{fieldId}-family-hint"
+            disabled={isSaving}
+          />
+          <p id="{fieldId}-family-hint" class="mt-1 text-xs text-muted-foreground">
+            {m.prototypes_family_hint()}
+          </p>
+          {#if families.length > 0}
+            <div
+              class="mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto p-0.5"
+              role="group"
+              aria-label={m.prototypes_family_known()}
+            >
+              {#each families as family (family)}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="h-11 md:h-8"
+                  disabled={isSaving}
+                  onclick={() => (values.familyCode = family)}
+                >
+                  {family}
+                </Button>
+              {/each}
+            </div>
+          {/if}
         </div>
         {#if category}
           <FormSelect

@@ -15,6 +15,7 @@ pub struct PrototypeInput {
     pub series_code: String,
     /// The code of the sub-series; when missing, it comes from its name.
     pub variant_code: Option<String>,
+    pub family_code: Option<String>,
     pub rolling_stock_type: Option<String>,
     pub service_level: Option<ServiceLevel>,
     pub elements_count: Option<i64>,
@@ -41,6 +42,7 @@ impl PrototypeInput {
             category: self.category,
             series_code: self.series_code,
             variant_code: self.variant_code,
+            family_code: self.family_code,
             rolling_stock_type: parse_type(self.category, self.rolling_stock_type.as_deref())?,
             service_level: self.service_level,
             elements_count: self.elements_count,
@@ -91,6 +93,7 @@ impl CreatePrototype {
             .find_by_company(&prototype.railway_company_id)
             .await?;
         prototype.id = free_id(&prototype, &others);
+        let prototype = prototype.with_known_family(&others);
         repository.insert(&prototype).await?;
         Ok(prototype.id)
     }
@@ -99,7 +102,7 @@ impl CreatePrototype {
 /// Use case that replaces the data of a prototype.
 ///
 /// Company and category cannot change as long as the prototype is in use: the liveries and the
-/// types of its rolling stocks depend on them.
+/// types of its rolling stocks depend on them. A new spelling of the family is for all of it.
 pub struct UpdatePrototype;
 
 impl UpdatePrototype {
@@ -125,8 +128,29 @@ impl UpdatePrototype {
                 "Railway company and category of a prototype in use cannot change",
             ));
         }
-        prototype.id = current.id;
+        prototype.id = current.id.clone();
         prototype.is_custom = current.is_custom;
+
+        let others = repository
+            .find_by_company(&prototype.railway_company_id)
+            .await?;
+        if let Some(family_code) = &prototype.family_code
+            && prototype.is_same_family(&current)
+        {
+            let respelled: Vec<_> = others
+                .iter()
+                .filter(|other| other.id != prototype.id && prototype.is_same_family(other))
+                .filter(|other| other.family_code != prototype.family_code)
+                .map(|other| other.id.clone())
+                .collect();
+            if !respelled.is_empty() {
+                repository
+                    .save_family(respelled, family_code.clone())
+                    .await?;
+            }
+        } else {
+            prototype = prototype.with_known_family(&others);
+        }
         repository.update(&prototype).await
     }
 }
@@ -182,6 +206,7 @@ mod tests {
             category: RollingStockCategory::Locomotive,
             series_code: "E.646".to_string(),
             variant_code: None,
+            family_code: None,
             rolling_stock_type: Some("ELECTRIC_LOCOMOTIVE".to_string()),
             service_level: None,
             elements_count: None,
@@ -214,6 +239,59 @@ mod tests {
             .expect("valid");
 
         assert_eq!(id.as_ref(), "trn:prototype:fs-e646-2");
+    }
+
+    fn e646(id: &str, family: Option<&str>) -> Prototype {
+        Prototype {
+            family_code: family.map(str::to_string),
+            ..Prototype::for_test(id, RollingStockCategory::Locomotive, "E.646")
+        }
+    }
+
+    /// Saves the first of two prototypes with the family `E.646`, which the second one has.
+    async fn save_in_family(current: Prototype, respelled: usize) {
+        let id = current.id.clone();
+        let company = vec![current.clone(), e646("fs-e646-2", Some("e.646"))];
+        let mut repository = MockPrototypeRepository::new();
+        repository
+            .expect_find_by_id()
+            .returning(move |_| Ok(Some(current.clone())));
+        repository
+            .expect_find_by_company()
+            .returning(move |_| Ok(company.clone()));
+        repository
+            .expect_save_family()
+            .withf(|ids, family| {
+                ids.iter().map(PrototypeId::as_ref).collect::<Vec<_>>()
+                    == ["trn:prototype:fs-e646-2"]
+                    && family == "E.646"
+            })
+            .times(respelled)
+            .returning(|_, _| Ok(()));
+        let expected = if respelled > 0 { "E.646" } else { "e.646" };
+        repository
+            .expect_update()
+            .withf(move |prototype| prototype.family_code.as_deref() == Some(expected))
+            .times(1)
+            .returning(|_| Ok(()));
+
+        let input = PrototypeInput {
+            family_code: Some("E.646".to_string()),
+            ..input()
+        };
+        UpdatePrototype::execute(&mut FakeUow::with_prototypes(repository), &id, input)
+            .await
+            .expect("valid");
+    }
+
+    #[tokio::test]
+    async fn it_should_join_a_family_as_it_is_spelled() {
+        save_in_family(e646("fs-e646-1", None), 0).await;
+    }
+
+    #[tokio::test]
+    async fn it_should_change_the_spelling_of_the_whole_family() {
+        save_in_family(e646("fs-e646-1", Some("e.646")), 1).await;
     }
 
     #[test]
