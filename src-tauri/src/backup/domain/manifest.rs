@@ -800,8 +800,23 @@ pub struct TrainFormationRecord {
     pub destination: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub train_number: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<FormationSourceRecord>,
     #[serde(default)]
     pub elements: Vec<FormationElementRecord>,
+}
+
+/// Where the user knows a train from.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FormationSourceRecord {
+    pub id: String,
+    pub title: String,
+    /// The address of a page on the web
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// A single slot in a train formation's composition.

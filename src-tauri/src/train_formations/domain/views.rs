@@ -4,6 +4,7 @@ use crate::prototypes::domain::classification::{
 };
 use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeView;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
 use crate::train_formations::domain::formation::place_details::Evidence;
 use crate::train_formations::domain::formation::train_route::TrainRoute;
@@ -54,6 +55,8 @@ pub struct TrainFormationDetail {
     pub epoch: Option<String>,
     pub notes: Option<String>,
     pub route: TrainRoute,
+    /// Where the user knows the train from.
+    pub sources: Vec<FormationSource>,
     /// Ordered composition slots.
     pub elements: Vec<FormationElementView>,
     /// Whether the formation has at least one effective traction slot.

@@ -1,5 +1,6 @@
 pub mod assignment;
 pub mod formation_element;
+pub mod formation_source;
 pub mod matching;
 pub mod place_details;
 pub mod repositories;

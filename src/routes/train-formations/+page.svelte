@@ -12,7 +12,7 @@
   } from '#lib/bindings.ts';
   import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import CategoriesDrawer from '#lib/features/train-formations/components/CategoriesDrawer.svelte';
-  import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import ConfirmDeleteDialog from '#lib/features/train-formations/components/ConfirmDeleteDialog.svelte';
   import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
   import FormationTable from '#lib/features/train-formations/components/FormationTable.svelte';
@@ -223,8 +223,9 @@
 {/if}
 
 {#if toDelete}
-  <DeleteFormationDialog
-    name={toDelete.name}
+  <ConfirmDeleteDialog
+    title={m.formations_delete_formation()}
+    description={m.formations_delete_description({ name: toDelete.name })}
     onConfirm={() => void handleDelete()}
     onClose={() => (toDelete = null)}
   />

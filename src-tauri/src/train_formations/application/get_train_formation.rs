@@ -42,6 +42,7 @@ mod tests {
             epoch: Some("V".into()),
             notes: None,
             route: TrainRoute::default(),
+            sources: vec![],
             elements: vec![FormationElementView {
                 id: "el-1".into(),
                 position_order: 0,

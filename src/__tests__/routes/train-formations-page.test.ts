@@ -8,6 +8,10 @@ const commands = vi.hoisted(() => ({
   createFormationCategory: vi.fn(),
   renameFormationCategory: vi.fn(),
   deleteFormationCategory: vi.fn(),
+  addFormationSource: vi.fn(),
+  updateFormationSource: vi.fn(),
+  deleteFormationSource: vi.fn(),
+  openFormationSource: vi.fn(),
   createTrainFormation: vi.fn(),
   updateTrainFormation: vi.fn(),
   duplicateTrainFormation: vi.fn(),
@@ -1216,5 +1220,81 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     commands.deleteTrainFormation.mockResolvedValueOnce(null);
     await confirm();
     await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations'));
+  });
+
+  describe('the sources', () => {
+    const page = {
+      id: 'page',
+      title: 'Seat61',
+      link: 'https://example.org/tee',
+      note: 'With photos'
+    };
+    const book = { id: 'book', title: 'TEE book', link: null, note: null };
+    beforeEach(() => {
+      commands.getTrainFormation.mockResolvedValue(
+        makeDetail({ id: 'tee', sources: [page, book] })
+      );
+    });
+
+    it('opens the page of the one with a link', async () => {
+      await renderPage(FormationPage);
+      const list = within(screen.getByRole('region', { name: 'Sources' }));
+      expect(list.getByText('With photos')).toBeInTheDocument();
+      expect(list.queryByRole('button', { name: /^TEE book/ })).not.toBeInTheDocument();
+      commands.openFormationSource.mockResolvedValueOnce(null);
+      await click(/^Seat61/);
+      expect(commands.openFormationSource).toHaveBeenCalledExactlyOnceWith('page');
+      expect(toaster.error).not.toHaveBeenCalled();
+
+      commands.openFormationSource.mockRejectedValueOnce(new Error('No browser'));
+      await click(/^Seat61/);
+      await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    });
+
+    it('adds one, only with a title and a link to the web', async () => {
+      commands.addFormationSource.mockResolvedValue(book);
+      await renderPage(FormationPage);
+      await click('Add source');
+      const type = (label: RegExp | string, value: string) =>
+        fireEvent.input(screen.getByLabelText(label), { target: { value } });
+      await type('Link', 'file:///etc/passwd');
+      await click('Save');
+      expect(screen.getByText('Enter a title')).toBeInTheDocument();
+      expect(
+        screen.getByText('Enter a link that starts with http:// or https://')
+      ).toBeInTheDocument();
+      expect(commands.addFormationSource).not.toHaveBeenCalled();
+
+      await type(/Title/, ' Timetable ');
+      await type('Link', ' https://example.org ');
+      await click('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.addFormationSource).toHaveBeenCalledExactlyOnceWith('tee', {
+        title: 'Timetable',
+        link: 'https://example.org',
+        note: null
+      });
+    });
+
+    it('changes and deletes one', async () => {
+      commands.updateFormationSource.mockResolvedValue(page);
+      commands.deleteFormationSource.mockResolvedValue(null);
+      await renderPage(FormationPage);
+      await click('Edit Seat61');
+      await fireEvent.input(screen.getByLabelText('Link'), { target: { value: '' } });
+      await click('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.updateFormationSource).toHaveBeenCalledExactlyOnceWith('page', {
+        title: 'Seat61',
+        link: null,
+        note: 'With photos'
+      });
+
+      await click('Delete TEE book');
+      expect(commands.deleteFormationSource).not.toHaveBeenCalled();
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(commands.getTrainFormation).toHaveBeenCalledTimes(3));
+      expect(commands.deleteFormationSource).toHaveBeenCalledExactlyOnceWith('book');
+    });
   });
 });

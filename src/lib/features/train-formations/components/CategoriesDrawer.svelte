@@ -13,10 +13,10 @@
     FormInput
   } from '#lib/components/drawer/index.ts';
   import { Badge, Button } from '#lib/components/index.ts';
-  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { categoryName } from '../utils/category-name';
+  import ConfirmDeleteDialog from './ConfirmDeleteDialog.svelte';
 
   interface Props {
     categories: FormationCategoryView[];
@@ -211,20 +211,10 @@
 </DrawerShell>
 
 {#if toDelete}
-  <AlertDialog.Root open onOpenChange={(open) => !open && (toDelete = null)}>
-    <AlertDialog.Content>
-      <AlertDialog.Header>
-        <AlertDialog.Title>{m.formations_delete_category()}</AlertDialog.Title>
-        <AlertDialog.Description>
-          {m.settings_library_delete_confirm_message({ name: toDelete.name })}
-        </AlertDialog.Description>
-      </AlertDialog.Header>
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
-        <AlertDialog.Action onclick={() => void confirmDelete()}>
-          {m.common_delete()}
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
+  <ConfirmDeleteDialog
+    title={m.formations_delete_category()}
+    description={m.settings_library_delete_confirm_message({ name: toDelete.name })}
+    onConfirm={() => void confirmDelete()}
+    onClose={() => (toDelete = null)}
+  />
 {/if}

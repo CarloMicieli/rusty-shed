@@ -5,6 +5,7 @@ pub mod create_train_formation;
 pub mod delete_formation_category;
 pub mod delete_train_formation;
 pub mod duplicate_train_formation;
+pub mod formation_sources;
 pub mod get_formation_candidates;
 pub mod get_formation_categories;
 pub mod get_formation_usages;

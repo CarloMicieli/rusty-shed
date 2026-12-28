@@ -16,6 +16,8 @@ import type {
   FormationElementView,
   PrototypeView,
   FormationCategoryView,
+  FormationSource,
+  SourceContent,
   CreateTrainFormationArgs,
   UpdateTrainFormationArgs,
   AddFormationElementArgs,
@@ -176,6 +178,29 @@ export async function renameFormationCategory(
   args: RenameFormationCategoryArgs
 ): Promise<SafeResult<FormationCategoryView>> {
   return safeCmd(() => commands.renameFormationCategory(id, args));
+}
+
+export async function addFormationSource(
+  formationId: string,
+  args: SourceContent
+): Promise<SafeResult<FormationSource>> {
+  return safeCmd(() => commands.addFormationSource(formationId, args));
+}
+
+export async function updateFormationSource(
+  id: string,
+  args: SourceContent
+): Promise<SafeResult<FormationSource>> {
+  return safeCmd(() => commands.updateFormationSource(id, args));
+}
+
+export async function deleteFormationSource(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteFormationSource(id));
+}
+
+/** Shows the page that a source links to in the browser of the system */
+export async function openFormationSource(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.openFormationSource(id));
 }
 
 export async function deleteFormationCategory(id: string): Promise<SafeResult<null>> {

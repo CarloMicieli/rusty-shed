@@ -1758,12 +1758,36 @@
         "origin": { "type": "string", "description": "Where the real train started" },
         "destination": { "type": "string", "description": "Where the real train ended" },
         "trainNumber": { "type": "string", "description": "Number of the real train" },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FormationSource" },
+          "default": [],
+          "description": "Where the user knows the train from, in their order"
+        },
         "elements": {
           "type": "array",
           "items": { "$ref": "#/$defs/FormationElement" },
           "default": [],
           "description": "Ordered composition slots that make up the formation"
         }
+      },
+      "additionalProperties": false
+    },
+    "FormationSource": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for the source"
+        },
+        "title": { "type": "string", "minLength": 1, "description": "Name of the source" },
+        "link": {
+          "type": "string",
+          "description": "Address of a page on the web, starting with http:// or https://"
+        },
+        "note": { "type": "string", "description": "Optional note about the source" }
       },
       "additionalProperties": false
     },

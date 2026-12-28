@@ -10,6 +10,7 @@ use crate::train_formations::domain::formation::assignment::{
     AssignmentSnapshot, OwnedVehicle, SlotRequirement,
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::matching::VehicleProfile;
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
@@ -349,9 +350,25 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             epoch: row.epoch,
             notes: row.notes,
             route: row.route,
+            sources: self.list_sources(id).await?,
             elements,
             has_traction,
         })
+    }
+
+    /// Return the sources of a formation, in their order.
+    pub async fn list_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError> {
+        sqlx::query_as(
+            "SELECT id, title, link, note FROM formation_sources
+             WHERE formation_id = ? ORDER BY position",
+        )
+        .bind(formation_id)
+        .fetch_all(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))
     }
 
     /// Return a list of formation summaries.
@@ -1311,6 +1328,67 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
             .execute(&mut *self.conn)
             .await
             .map_err(|e| map_unique_violation(e, format!("Category '{name}' already exists")))?;
+        Ok(())
+    }
+
+    async fn add_formation_source(
+        &mut self,
+        formation_id: &str,
+        source: &FormationSource,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "INSERT INTO formation_sources (id, formation_id, position, title, link, note)
+             VALUES (?1, ?2, (SELECT COALESCE(MAX(position) + 1, 0) FROM formation_sources
+                              WHERE formation_id = ?2), ?3, ?4, ?5)",
+        )
+        .bind(&source.id)
+        .bind(formation_id)
+        .bind(&source.content.title)
+        .bind(&source.content.link)
+        .bind(&source.content.note)
+        .execute(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn get_formation_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError> {
+        self.list_sources(formation_id).await
+    }
+
+    async fn find_formation_source(&mut self, id: &str) -> Result<FormationSource, DomainError> {
+        sqlx::query_as("SELECT id, title, link, note FROM formation_sources WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?
+            .ok_or_else(|| DomainError::not_found("FormationSource", id))
+    }
+
+    async fn update_formation_source(
+        &mut self,
+        source: &FormationSource,
+    ) -> Result<(), DomainError> {
+        sqlx::query("UPDATE formation_sources SET title = ?, link = ?, note = ? WHERE id = ?")
+            .bind(&source.content.title)
+            .bind(&source.content.link)
+            .bind(&source.content.note)
+            .bind(&source.id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn delete_formation_source(&mut self, id: &str) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM formation_sources WHERE id = ?")
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
         Ok(())
     }
 

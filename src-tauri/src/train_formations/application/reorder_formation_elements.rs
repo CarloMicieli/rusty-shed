@@ -97,6 +97,7 @@ mod tests {
             epoch: None,
             notes: None,
             route: TrainRoute::default(),
+            sources: vec![],
             elements: vec![],
             has_traction: false,
         }

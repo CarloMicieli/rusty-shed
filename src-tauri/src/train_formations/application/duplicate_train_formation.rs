@@ -1,4 +1,5 @@
 use crate::core::domain::domain_error::DomainError;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::train_formation::numbered_name;
 use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 use uuid::Uuid;
@@ -29,6 +30,13 @@ impl DuplicateTrainFormationUseCase {
         repo.save_formation(&copy).await?;
         for element in copy.elements {
             repo.add_formation_element(&id, element).await?;
+        }
+        for source in repo.get_formation_sources(&formation_id).await? {
+            let source = FormationSource {
+                id: Uuid::new_v4().to_string(),
+                ..source
+            };
+            repo.add_formation_source(&id, &source).await?;
         }
         repo.get_formation_view(&id).await
     }

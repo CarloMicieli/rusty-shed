@@ -91,6 +91,7 @@ export function makeDetail(overrides: Partial<TrainFormationDetail> = {}): Train
     epoch: 'IV',
     notes: 'Classic consist',
     route: { origin: null, destination: null, train_number: null },
+    sources: [],
     elements: [makeElement()],
     has_traction: true,
     ...overrides

@@ -2,6 +2,7 @@ use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::domain::views::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
@@ -83,6 +84,32 @@ pub trait TrainFormationsRepository: Send + Sync {
     /// Return which formations use which vehicles, by formation name. Vehicles that were sold or
     /// removed are included for as long as they keep their slots.
     async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError>;
+
+    /// Add a source after the ones that a formation has.
+    async fn add_formation_source(
+        &mut self,
+        formation_id: &str,
+        source: &FormationSource,
+    ) -> Result<(), DomainError>;
+
+    /// The sources of a formation, in their order.
+    async fn get_formation_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError>;
+
+    /// Find a source.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::NotFound`] when there is no source with this ID.
+    async fn find_formation_source(&mut self, id: &str) -> Result<FormationSource, DomainError>;
+
+    async fn update_formation_source(
+        &mut self,
+        source: &FormationSource,
+    ) -> Result<(), DomainError>;
+
+    async fn delete_formation_source(&mut self, id: &str) -> Result<(), DomainError>;
 
     /// Append a new element slot to a formation.
     ///

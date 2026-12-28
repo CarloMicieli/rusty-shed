@@ -1,6 +1,11 @@
 use crate::core::domain::Language;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
+use crate::train_formations::application::formation_sources::{
+    AddFormationSourceUseCase, DeleteFormationSourceUseCase, GetSourceAddressUseCase,
+    UpdateFormationSourceUseCase,
+};
 use crate::train_formations::application::{
     add_formation_element::{AddFormationElementUseCase, NewPlaces},
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
@@ -26,6 +31,9 @@ use crate::train_formations::application::{
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::formation::formation_element::RemovedElement;
+use crate::train_formations::domain::formation::formation_source::{
+    FormationSource, SourceContent,
+};
 use crate::train_formations::domain::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -633,6 +641,89 @@ pub async fn delete_formation_category(
     id: String,
 ) -> Result<(), CommandError> {
     delete_formation_category_inner(&state, id).await
+}
+
+pub async fn add_formation_source_inner(
+    state: &AppState,
+    formation_id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    info!("Adding a source to formation {}", formation_id);
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    let source = AddFormationSourceUseCase::execute(&mut uow, formation_id, args).await?;
+    uow.commit().await?;
+    Ok(source)
+}
+
+pub async fn update_formation_source_inner(
+    state: &AppState,
+    id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    info!("Updating formation source {}", id);
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    let source = UpdateFormationSourceUseCase::execute(&mut uow, id, args).await?;
+    uow.commit().await?;
+    Ok(source)
+}
+
+pub async fn delete_formation_source_inner(
+    state: &AppState,
+    id: String,
+) -> Result<(), CommandError> {
+    info!("Deleting formation source {}", id);
+    let mut uow = state.unit_of_work().await?;
+    DeleteFormationSourceUseCase::execute(&mut uow, id).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Adds a source to a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn add_formation_source(
+    state: tauri::State<'_, AppState>,
+    formation_id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    add_formation_source_inner(&state, formation_id, args).await
+}
+
+/// Changes a source of a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    update_formation_source_inner(&state, id, args).await
+}
+
+/// Deletes a source of a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    delete_formation_source_inner(&state, id).await
+}
+
+/// Opens the page that a source links to in the browser of the system.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn open_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    let address = GetSourceAddressUseCase::execute(&mut uow, id).await?;
+    tauri_plugin_opener::open_url(address, None::<&str>)
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1570,5 +1661,88 @@ mod tests {
             .expect("restore");
         let restored = detail_of(&state, &id).await.elements.remove(0);
         assert_eq!(format!("{restored:?}"), format!("{original:?}"));
+    }
+
+    fn source(title: &str, link: Option<&str>) -> SourceContent {
+        SourceContent {
+            title: title.into(),
+            link: link.map(Into::into),
+            note: None,
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_sources_of_a_formation(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = create_train_formation_inner(&state, args_named("Gottardo"))
+            .await
+            .expect("create")
+            .id;
+        let page = source("Page", Some("https://example.org/tee"));
+        for args in [source("Book", None), page.clone(), source("Photo", None)] {
+            add_formation_source_inner(&state, id.clone(), args)
+                .await
+                .expect("add a source");
+        }
+        let sources = detail_of(&state, &id).await.sources;
+
+        delete_formation_source_inner(&state, sources[0].id.clone())
+            .await
+            .expect("delete the first");
+        update_formation_source_inner(&state, sources[2].id.clone(), source(" Slide ", None))
+            .await
+            .expect("change the last");
+        let copy = duplicate_train_formation_inner(
+            &state,
+            id.clone(),
+            DuplicateTrainFormationArgs { with_models: false },
+        )
+        .await
+        .expect("duplicate");
+
+        for id in [&id, &copy.id] {
+            let sources = detail_of(&state, id).await.sources;
+            let contents: Vec<_> = sources.into_iter().map(|source| source.content).collect();
+            assert_eq!(contents, [page.clone(), source("Slide", None)]);
+        }
+        let mut uow = state.unit_of_work().await.expect("unit of work");
+        let address = GetSourceAddressUseCase::execute(&mut uow, sources[1].id.clone()).await;
+        assert_eq!(
+            address.expect("an address").as_str(),
+            "https://example.org/tee"
+        );
+        let without_link = GetSourceAddressUseCase::execute(&mut uow, sources[2].id.clone()).await;
+        assert!(without_link.is_err());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_a_source_with_a_link_to_a_file(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = create_train_formation_inner(&state, args_named("Gottardo"))
+            .await
+            .expect("create")
+            .id;
+        let args = source("Scan", Some("file:///home/scan.pdf"));
+        assert!(
+            add_formation_source_inner(&state, id.clone(), args)
+                .await
+                .is_err()
+        );
+        assert_eq!(detail_of(&state, &id).await.sources, []);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_find_a_source_that_does_not_exist(pool: SqlitePool) {
+        let state = app_state(pool);
+        let deleted = delete_formation_source_inner(&state, "gone".into()).await;
+        assert!(
+            matches!(deleted, Err(CommandError::NotFound { .. })),
+            "{deleted:?}"
+        );
+        let added = add_formation_source_inner(&state, "gone".into(), source("Book", None)).await;
+        assert!(
+            matches!(added, Err(CommandError::NotFound { .. })),
+            "{added:?}"
+        );
     }
 }

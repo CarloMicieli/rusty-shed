@@ -14,6 +14,7 @@ import type {
   TrainFormationSummary,
   TrainFormationView,
   SetPlaceDetailsArgs,
+  SourceContent,
   SetWagonLoadsArgs,
   UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
@@ -254,6 +255,23 @@ export class TrainFormationState {
       'change the traction',
       service.setTractionOverride(elementId, { traction_override: override })
     );
+  }
+
+  addSource(formationId: string, args: SourceContent): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('add the source', service.addFormationSource(formationId, args));
+  }
+
+  updateSource(id: string, args: SourceContent): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('change the source', service.updateFormationSource(id, args));
+  }
+
+  deleteSource(id: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('delete the source', service.deleteFormationSource(id));
+  }
+
+  /** Shows the page that a source links to in the browser */
+  openSource(id: string): Promise<SafeResult<null>> {
+    return logged('[Formations] Failed to open the source', service.openFormationSource(id));
   }
 
   /** Shows the new order at once, and the saved one again when it is refused */

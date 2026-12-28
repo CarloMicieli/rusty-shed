@@ -743,6 +743,14 @@ export const commands = {
 	renameFormationCategory: (id: string, args: RenameFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("rename_formation_category", { id, args }, options),
 	/** Delete a category of the user that no formation has. */
 	deleteFormationCategory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_category", { id }, options),
+	/** Adds a source to a formation. */
+	addFormationSource: (formationId: string, args: SourceContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationSource_Serialize>("add_formation_source", { formationId, args }, options),
+	/** Changes a source of a formation. */
+	updateFormationSource: (id: string, args: SourceContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationSource_Serialize>("update_formation_source", { id, args }, options),
+	/** Deletes a source of a formation. */
+	deleteFormationSource: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_source", { id }, options),
+	/** Opens the page that a source links to in the browser of the system. */
+	openFormationSource: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_formation_source", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -3355,6 +3363,19 @@ export type FormationElement_Serialize = {
 	loads: WagonLoad_Serialize[],
 };
 
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource = FormationSource_Serialize | FormationSource_Deserialize;
+
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource_Deserialize = {
+	id: string,
+} & SourceContent_Deserialize;
+
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource_Serialize = {
+	id: string,
+} & SourceContent_Serialize;
+
 /**  One use of an owned vehicle: a vehicle has a row for each formation it is in. */
 export type FormationUsageView = {
 	owned_rolling_stock_id: string,
@@ -3712,7 +3733,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "spareProducts" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "usedSpareParts" | "formationElements" | "wishlistItems" | "wishlistPrices";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "spareProducts" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "usedSpareParts" | "formationElements" | "formationSources" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -7040,6 +7061,23 @@ export type SoldInfo_Serialize = {
 	seller: SellerId | null,
 };
 
+/**  What the user writes about a source. */
+export type SourceContent = SourceContent_Serialize | SourceContent_Deserialize;
+
+/**  What the user writes about a source. */
+export type SourceContent_Deserialize = {
+	title: string,
+	link?: string | null,
+	note?: string | null,
+};
+
+/**  What the user writes about a source. */
+export type SourceContent_Serialize = {
+	title: string,
+	link: string | null,
+	note: string | null,
+};
+
 /**  Strongly-typed identifier for a stock movement of a spare product: `trn:spare-movement:{uuid}`. */
 export type SpareMovementId = string;
 
@@ -7552,6 +7590,8 @@ export type TrainFormationDetail_Deserialize = {
 	epoch?: string | null,
 	notes?: string | null,
 	route: TrainRoute_Deserialize,
+	/**  Where the user knows the train from. */
+	sources: FormationSource_Deserialize[],
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Deserialize[],
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7568,6 +7608,8 @@ export type TrainFormationDetail_Serialize = {
 	epoch: string | null,
 	notes: string | null,
 	route: TrainRoute_Serialize,
+	/**  Where the user knows the train from. */
+	sources: FormationSource_Serialize[],
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Serialize[],
 	/**  Whether the formation has at least one effective traction slot. */
