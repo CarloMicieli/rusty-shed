@@ -261,6 +261,12 @@ importers:
       '@inlang/paraglide-js':
         specifier: 3.5.1
         version: 3.5.1(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+      '@inlang/plugin-m-function-matcher':
+        specifier: 2.4.6
+        version: 2.4.6(@typescript-eslint/types@8.77.0)
+      '@inlang/plugin-message-format':
+        specifier: 4.6.0
+        version: 4.6.0
       '@internationalized/date':
         specifier: ^3.12.4
         version: 3.12.4
@@ -825,8 +831,18 @@ packages:
       vite:
         optional: true
 
+  '@inlang/plugin-m-function-matcher@2.4.6':
+    resolution: {integrity: sha512-LcjtBqDXBmU8RjaPHXQpkCS6FJIjJtRjlb+giORYFxM6AzWXQQLygjO92yppJ0Saro0GMBWqtBp3zK8MssVCpA==}
+
+  '@inlang/plugin-message-format@4.6.0':
+    resolution: {integrity: sha512-DK2GZvypDygLchnUaFK/RdCIm2baiRlQftOiesGNKDtjNqioqWHnnu0zg6NKNlo3kD42h5xlRCke7zEjBFzZrg==}
+
   '@inlang/recommend-sherlock@0.2.2':
     resolution: {integrity: sha512-HKhzE++z+G9ZhiQGChxIB7XJMdVhS93iyNSHWQeMdKrKxqfkLXXQXIV15xB11IvH7qeB00Cca+wtPmFIRwlsrA==}
+
+  '@inlang/sdk@4.2.0':
+    resolution: {integrity: sha512-Cmaqvn34wsxiF27318Zw2rg+017HHNJWV5MH8rfyVKVANZNpzlztxzRbFienE/gASMLD8oluYHHolIb/p6Egrw==}
+    engines: {node: '>=20.0.0'}
 
   '@inlang/sdk@4.3.2':
     resolution: {integrity: sha512-ejqbb5u6ELbkVeWvPZVgpsfNfr+O+zfCGAUE2HRKNg/k7Hmc0FV1KCLWYQliyYoRZ63eafmQvOPqw6Z2izdr8g==}
@@ -4681,9 +4697,29 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
+  '@inlang/plugin-m-function-matcher@2.4.6(@typescript-eslint/types@8.77.0)':
+    dependencies:
+      '@babel/parser': 7.29.21
+      '@inlang/sdk': 4.3.2
+      svelte: 5.63.0(@typescript-eslint/types@8.77.0)
+    transitivePeerDependencies:
+      - '@typescript-eslint/types'
+
+  '@inlang/plugin-message-format@4.6.0':
+    dependencies:
+      '@inlang/sdk': 4.2.0
+      '@sinclair/typebox': 0.31.30
+
   '@inlang/recommend-sherlock@0.2.2':
     dependencies:
       comment-json: 4.6.2
+
+  '@inlang/sdk@4.2.0':
+    dependencies:
+      '@lix-js/sdk': 0.20.1
+      '@sinclair/typebox': 0.31.30
+      kysely: 0.28.21
+      uuid: 14.0.3
 
   '@inlang/sdk@4.3.2':
     dependencies:
