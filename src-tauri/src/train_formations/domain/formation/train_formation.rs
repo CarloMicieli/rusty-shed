@@ -4,6 +4,7 @@ use crate::core::domain::metadata::Metadata;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
 use serde::{Deserialize, Serialize};
 
@@ -334,6 +335,30 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Note what is known of the vehicle of the real train.
+    ///
+    /// # Errors
+    /// - [`DomainError::NotFound`] when no element with the given ID exists.
+    /// - [`DomainError::Validation`] when the vehicle is of a kind without classes.
+    pub fn set_details(
+        &mut self,
+        element_id: &str,
+        details: PlaceDetails,
+        slot: &SlotRequirement,
+    ) -> Result<(), DomainError> {
+        self.element(element_id)?;
+        if details.service_level.is_some() && !slot.category.has_service_level() {
+            return Err(DomainError::validation("This kind of vehicle has no class"));
+        }
+        let ev = TrainFormationEvent::DetailsSet {
+            element_id: element_id.into(),
+            details: details.trimmed(),
+        };
+        self.pending_events.push(ev.clone());
+        self.apply_event(&ev);
+        Ok(())
+    }
+
     /// Drain pending events.  Called by the repository after persisting changes.
     pub fn take_events(&mut self) -> Vec<TrainFormationEvent> {
         std::mem::take(&mut self.pending_events)
@@ -411,6 +436,14 @@ impl TrainFormation {
                     el.match_rule = *match_rule;
                 }
             }
+            TrainFormationEvent::DetailsSet {
+                element_id,
+                details,
+            } => {
+                if let Some(el) = self.elements.iter_mut().find(|e| e.id == *element_id) {
+                    el.details = details.clone();
+                }
+            }
             TrainFormationEvent::Deleted { .. } => {}
         }
     }
@@ -421,7 +454,7 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prototypes::domain::classification::RollingStockCategory;
+    use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
     use pretty_assertions::assert_eq;
 
     fn slot(category: RollingStockCategory) -> SlotRequirement {
@@ -452,6 +485,7 @@ mod tests {
                 position_order,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
             });
         }
         formation
@@ -510,6 +544,35 @@ mod tests {
             formation.set_match_rule("el-9", MatchRule::Prototype, &without),
             Err(DomainError::NotFound { .. })
         ));
+    }
+
+    #[test]
+    fn it_should_note_the_class_only_of_the_vehicles_that_have_one() {
+        let mut formation = formation_with_slots(1);
+        let details = PlaceDetails {
+            service_level: Some(ServiceLevel::Second),
+            road_number: Some(" 61 83 ".into()),
+            note: Some("  ".into()),
+            ..PlaceDetails::default()
+        };
+        let locomotive = slot(RollingStockCategory::Locomotive);
+        let coach = slot(RollingStockCategory::PassengerCar);
+
+        let result = formation.set_details("el-0", details.clone(), &locomotive);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        assert_eq!(formation.elements[0].details, PlaceDetails::default());
+
+        formation
+            .set_details("el-0", details.clone(), &coach)
+            .expect("the details");
+        assert_eq!(
+            formation.elements[0].details,
+            PlaceDetails {
+                road_number: Some("61 83".into()),
+                note: None,
+                ..details
+            }
+        );
     }
 
     fn set_epoch(formation: &mut TrainFormation, epoch: &str) -> Result<(), DomainError> {
@@ -664,6 +727,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         f.add_element(el);
         let result = f.reorder_elements(vec!["wrong-id".into()]);
@@ -681,6 +745,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         f.add_element(el);
         let result = f.set_traction_override("el-1", 2);
@@ -706,6 +771,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         f.add_element(el);
         assert_eq!(f.elements.len(), 1);
@@ -749,6 +815,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         });
         f.add_element(FormationElement {
             id: "el-2".into(),
@@ -758,6 +825,7 @@ mod tests {
             position_order: 1,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         });
 
         f.reorder_elements(vec!["el-2".into(), "el-1".into()])

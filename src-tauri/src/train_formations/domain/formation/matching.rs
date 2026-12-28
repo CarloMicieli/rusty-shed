@@ -7,7 +7,9 @@ use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
 };
+use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::{PrototypeFamily, PrototypeId, PrototypeView};
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use serde::{Deserialize, Serialize};
 
 /// Which vehicles are the right ones for a place.
@@ -52,10 +54,13 @@ pub struct VehicleProfile {
     pub is_custom: bool,
     pub rolling_stock_type: Option<RollingStockType>,
     pub service_level: Option<ServiceLevel>,
+    pub livery_id: Option<LiveryId>,
+    pub road_number: Option<String>,
 }
 
-impl From<&PrototypeView> for VehicleProfile {
-    fn from(prototype: &PrototypeView) -> Self {
+impl VehicleProfile {
+    /// What a place asks for: its details win over the prototype.
+    pub fn of_place(prototype: &PrototypeView, details: &PlaceDetails) -> Self {
         Self {
             prototype_id: prototype.id.clone(),
             railway_company_id: prototype.railway_company_id.clone(),
@@ -65,12 +70,12 @@ impl From<&PrototypeView> for VehicleProfile {
             family_code: prototype.family_code.clone(),
             is_custom: prototype.is_custom,
             rolling_stock_type: prototype.rolling_stock_type,
-            service_level: prototype.service_level,
+            service_level: details.service_level.or(prototype.service_level),
+            livery_id: details.livery_id.clone(),
+            road_number: details.road_number.clone(),
         }
     }
-}
 
-impl VehicleProfile {
     fn family(&self) -> Option<PrototypeFamily> {
         self.family_code
             .as_deref()
@@ -116,6 +121,8 @@ pub enum MatchAspect {
     Prototype,
     Type,
     ServiceLevel,
+    Livery,
+    RoadNumber,
 }
 
 /// The result of comparing a vehicle with a place.
@@ -146,6 +153,15 @@ fn compare_value<T: PartialEq>(wanted: Option<T>, actual: Option<T>) -> Finding 
     }
 }
 
+/// A road number without its separators, which everybody writes in another way.
+fn comparable_number(number: &str) -> String {
+    number
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
 fn compare_prototype(wanted: &VehicleProfile, rule: MatchRule, actual: &VehicleProfile) -> Finding {
     if wanted.prototype_id == actual.prototype_id {
         return Finding::Same;
@@ -170,7 +186,8 @@ fn compare_prototype(wanted: &VehicleProfile, rule: MatchRule, actual: &VehicleP
 /// Compares a vehicle with what a place asks for.
 ///
 /// Type and class count as well as the prototype: a couchette car or a van is no match for a day
-/// coach of the same family.
+/// coach of the same family. The livery and the road number count only when the place has them,
+/// and never for the closeness.
 pub fn compare(wanted: &VehicleProfile, rule: MatchRule, actual: &VehicleProfile) -> VehicleMatch {
     let rolling_stock_type = compare_value(wanted.rolling_stock_type, actual.rolling_stock_type);
     let service_level = compare_value(wanted.service_level, actual.service_level);
@@ -181,6 +198,17 @@ pub fn compare(wanted: &VehicleProfile, rule: MatchRule, actual: &VehicleProfile
         ),
         (MatchAspect::Type, rolling_stock_type),
         (MatchAspect::ServiceLevel, service_level),
+        (
+            MatchAspect::Livery,
+            compare_value(wanted.livery_id.as_ref(), actual.livery_id.as_ref()),
+        ),
+        (
+            MatchAspect::RoadNumber,
+            compare_value(
+                wanted.road_number.as_deref().map(comparable_number),
+                actual.road_number.as_deref().map(comparable_number),
+            ),
+        ),
     ];
     let aspects = |wanted: Finding| -> Vec<MatchAspect> {
         findings
@@ -240,6 +268,8 @@ mod tests {
             is_custom: false,
             rolling_stock_type: None,
             service_level: None,
+            livery_id: None,
+            road_number: None,
         }
     }
 
@@ -386,6 +416,36 @@ mod tests {
         check(&wanted, rule, &without_class, Unknown, closeness, &[Class]);
         // The place doesn't ask for a class
         check(&without_class, rule, &wanted, Meets, closeness, &[]);
+    }
+
+    #[test]
+    fn it_should_compare_the_livery_and_the_number_that_the_place_asks_for() {
+        let vehicle = |livery: Option<&str>, number: Option<&str>| VehicleProfile {
+            livery_id: livery.map(|livery| LiveryId::new_from_parts(&[livery])),
+            road_number: number.map(str::to_string),
+            ..e656(Some("6"))
+        };
+        let wanted = vehicle(Some("blue-grey"), Some("E.656.439"));
+        let rule = MatchRule::Prototype;
+        // It is still the best model to start from
+        let closeness = Closeness::Prototype;
+        let number = MatchAspect::RoadNumber;
+        let livery = MatchAspect::Livery;
+
+        let same = vehicle(Some("blue-grey"), Some("E 656 439"));
+        check(&wanted, rule, &same, Meets, closeness, &[]);
+        let other = vehicle(Some("xmpr"), Some("E.656.440"));
+        check(
+            &wanted,
+            rule,
+            &other,
+            Substitute,
+            closeness,
+            &[livery, number],
+        );
+        let plain = vehicle(None, None);
+        check(&wanted, rule, &plain, Unknown, closeness, &[livery, number]);
+        check(&plain, rule, &other, Meets, closeness, &[]);
     }
 
     #[test]

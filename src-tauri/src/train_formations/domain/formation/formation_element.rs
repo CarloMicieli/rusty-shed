@@ -1,5 +1,6 @@
 use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use serde::{Deserialize, Serialize};
 
 /// An ordered slot in a `TrainFormation`'s composition.
@@ -33,4 +34,7 @@ pub struct FormationElement {
 
     /// Which vehicles are the right ones for this slot.
     pub match_rule: MatchRule,
+
+    /// What else is known of the vehicle of the real train.
+    pub details: PlaceDetails,
 }

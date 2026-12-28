@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Layers from '@lucide/svelte/icons/layers';
@@ -18,7 +19,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { isTractionSlot } from '../domain/traction';
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
-  import { acceptedFamily } from '../utils/vehicle-match';
+  import { acceptedFamily, placeSummary } from '../utils/vehicle-match';
   import MatchMark from './MatchMark.svelte';
   import VehicleShape from './VehicleShape.svelte';
 
@@ -28,6 +29,7 @@
     onAssign: (element: FormationElementView) => void;
     onUnassign: (element: FormationElementView) => void;
     onMatchRule: (element: FormationElementView, rule: MatchRule) => void;
+    onEditDetails: (element: FormationElementView) => void;
     onToggleTraction: (element: FormationElementView) => void;
     onRemove: (element: FormationElementView) => void;
   }
@@ -38,6 +40,7 @@
     onAssign,
     onUnassign,
     onMatchRule,
+    onEditDetails,
     onToggleTraction,
     onRemove
   }: Props = $props();
@@ -66,6 +69,11 @@
             }
           ]
         : []),
+      {
+        label: m.formations_place_details(),
+        icon: ClipboardList,
+        onSelect: () => onEditDetails(element)
+      },
       ...(acceptedFamily(element)
         ? [
             {
@@ -141,6 +149,8 @@
   {#each items as element, index (element.id)}
     {const series = $derived(element.prototype.seriesCode)}
     {const family = $derived(acceptedFamily(element))}
+    {const summary = $derived(placeSummary(element))}
+    {const { evidence, note } = $derived(element.details)}
     {const assigned = $derived(assignedVehicleLabel(element))}
     <li
       animate:flip={{ duration: FLIP_MS }}
@@ -184,6 +194,15 @@
         {#if family}
           <p class="text-foreground">{m.formations_any_of_family({ family })}</p>
         {/if}
+        {#if summary}<p class="text-foreground">{summary}</p>{/if}
+        {#if evidence}
+          <p class="text-foreground">
+            {evidence === 'ASSUMED'
+              ? m.formations_evidence_assumed()
+              : m.formations_evidence_documented()}
+          </p>
+        {/if}
+        {#if note}<p class="whitespace-pre-line text-muted-foreground">{note}</p>{/if}
         {#if element.assigned_vehicle}
           <div class="flex flex-wrap items-center gap-x-1">
             <a

@@ -17,6 +17,7 @@
   import AssignModelDrawer from '#lib/features/train-formations/components/AssignModelDrawer.svelte';
   import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
+  import PlaceDetailsDrawer from '#lib/features/train-formations/components/PlaceDetailsDrawer.svelte';
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
   import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
@@ -32,6 +33,7 @@
   let isEditing = $state(false);
   let isAdding = $state(false);
   let isDeleting = $state(false);
+  let toDescribe = $state.raw<FormationElementView | null>(null);
   let toAssign = $state.raw<FormationElementView | null>(null);
 
   const id = $derived(decodeURIComponent(page.params['id'] ?? ''));
@@ -209,6 +211,7 @@
                 formations.assignRollingStock(element.id, { owned_rolling_stock_id: null })
               )}
             onMatchRule={(element, rule) => void report(formations.setMatchRule(element.id, rule))}
+            onEditDetails={(element) => (toDescribe = element)}
             onToggleTraction={(element) =>
               void report(
                 formations.setTractionOverride(element.id, toggledTractionOverride(element))
@@ -294,6 +297,14 @@
         formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
       onMove={(vehicleId) => formations.moveRollingStock(element.id, vehicleId)}
       onClose={() => void closeAssign(element.id)}
+    />
+  {/if}
+  {#if toDescribe}
+    {const element = $derived(toDescribe)}
+    <PlaceDetailsDrawer
+      {element}
+      onSave={(args) => formations.setPlaceDetails(element.id, args)}
+      onClose={() => (toDescribe = null)}
     />
   {/if}
   {#if isDeleting}

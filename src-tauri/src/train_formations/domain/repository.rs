@@ -119,6 +119,10 @@ pub trait TrainFormationsRepository: Send + Sync {
         element: &FormationElement,
     ) -> Result<(), DomainError>;
 
+    /// Persist what is known of the vehicle of an element.
+    async fn save_element_details(&mut self, element: &FormationElement)
+    -> Result<(), DomainError>;
+
     /// Return the vehicles at home that an element could have, compared with what it asks for.
     ///
     /// Returns [`DomainError::NotFound`] when no element has the ID.

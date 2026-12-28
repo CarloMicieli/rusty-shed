@@ -26,7 +26,9 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
-    use crate::train_formations::domain::views::{FormationElementView, TrainFormationDetail};
+    use crate::train_formations::domain::views::{
+        FormationElementView, PlaceDetailsView, TrainFormationDetail,
+    };
     use pretty_assertions::assert_eq;
 
     fn make_detail() -> TrainFormationDetail {
@@ -55,6 +57,7 @@ mod tests {
                 stock_not_found: false,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetailsView::default(),
                 is_traction_slot: true,
             }],
             has_traction: true,

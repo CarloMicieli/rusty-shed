@@ -493,6 +493,40 @@ mod roundtrip {
         );
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_a_place_whose_livery_is_missing(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        sqlx::raw_sql(
+            "PRAGMA foreign_keys = OFF; \
+             UPDATE formation_elements SET livery_id = 'gone', road_number = '101 001'; \
+             PRAGMA foreign_keys = ON;",
+        )
+        .execute(&pool)
+        .await
+        .expect("set a livery that is not there");
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        assert_eq!(
+            result.issues,
+            [ImportIssue {
+                record_type: ImportRecordType::FormationElements,
+                record: "Test Formation: 0".into(),
+                reason: ImportIssueReason::LinkRemoved,
+                detail: Some("gone".into()),
+            }]
+        );
+        let place: (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT livery_id, road_number FROM formation_elements")
+                .fetch_one(&import_pool)
+                .await
+                .expect("imported place");
+        assert_eq!(place, (None, Some("101 001".into())));
+    }
+
     /// A slot with a model, one never assigned, and one whose model was deleted.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_the_unassigned_slots_of_a_formation(pool: sqlx::SqlitePool) {
@@ -505,10 +539,12 @@ mod roundtrip {
             i64,
             i64,
             String,
+            Option<String>,
         );
         const SLOTS: &str = "SELECT id, prototype_id, owned_rolling_stock_id, \
                 snapshot_series_code, snapshot_company_name, position_order, traction_override, \
-                match_rule \
+                match_rule, \
+                service_level || livery_id || road_number || note || evidence \
              FROM formation_elements ORDER BY position_order";
         seed_pool(&pool).await;
         for sql in [
@@ -519,7 +555,13 @@ mod roundtrip {
               position_order, traction_override) \
              VALUES ('fe-never-assigned', 'tf-test-001', 'proto-test-001', NULL, NULL, 1, -1), \
                     ('fe-deleted', 'tf-test-001', 'proto-test-001', 'BR 101', 'Test Railway', 2, 1)",
-            "UPDATE formation_elements SET match_rule = 'FAMILY' WHERE id = 'fe-deleted'",
+            "INSERT INTO liveries (id, railway_company_id, code) \
+             VALUES ('livery-of-the-train', 'trn:railway-company:test-railway', 'ORIENTROT')",
+            "UPDATE formation_elements \
+             SET match_rule = 'FAMILY', service_level = 'SECOND', \
+                 livery_id = 'livery-of-the-train', road_number = '101 001', note = 'Seen', \
+                 evidence = 'ASSUMED' \
+             WHERE id = 'fe-deleted'",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed slots");
         }
@@ -542,6 +584,11 @@ mod roundtrip {
         assert_eq!(imported, exported);
         let rules: Vec<&str> = imported.iter().map(|slot| slot.7.as_str()).collect();
         assert_eq!(rules, ["PROTOTYPE", "PROTOTYPE", "FAMILY"]);
+        assert_eq!(
+            imported[2].8.as_deref(),
+            Some("SECONDlivery-of-the-train101 001SeenASSUMED")
+        );
+        assert_eq!(imported[0].8, None);
         tokio::fs::remove_file(&archive).await.ok();
     }
 
@@ -877,11 +924,17 @@ mod roundtrip {
         let media_dir = tempfile::tempdir().expect("media tempdir");
         let image = "trn_railway-model_test-manufacturer_test-001.png";
         std::fs::write(image_path(media_dir.path(), image), b"FAKE_PNG_DATA").expect("write image");
+        sqlx::query("UPDATE formation_elements SET livery_id = 'livery-test-001'")
+            .execute(&pool)
+            .await
+            .expect("set the livery of the place");
         let archive_path = build_archive(&pool, media_dir.path()).await;
 
         let local = fresh_import_pool().await;
         seed_local_names(&local).await;
         for statement in [
+            "INSERT INTO liveries (id, railway_company_id, code) \
+             VALUES ('local-livery', 'local-company', 'VERKEHRSROT')",
             "INSERT INTO railway_models \
              (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
              VALUES ('local:model', 'local-maker', 'TEST-001', 'DC', 'H0', 'VI', 'LOCOMOTIVES')",
@@ -919,6 +972,7 @@ mod roundtrip {
                 "SELECT prototype_id FROM formation_elements",
                 "local-prototype",
             ),
+            ("SELECT livery_id FROM formation_elements", "local-livery"),
         ] {
             let id: String = sqlx::query_scalar(query)
                 .fetch_one(&local)

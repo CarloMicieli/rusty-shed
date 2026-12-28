@@ -381,6 +381,7 @@ pub async fn use_local_ids(
         .flat_map(|f| &mut f.elements)
     {
         rename(&mut element.prototype_id, &prototypes);
+        rename_optional(&mut element.livery_id, &liveries);
     }
 
     Ok(LocalizedData {

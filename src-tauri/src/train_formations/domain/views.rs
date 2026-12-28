@@ -1,8 +1,10 @@
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
 };
+use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeView;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
+use crate::train_formations::domain::formation::place_details::Evidence;
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -72,8 +74,23 @@ pub struct FormationElementView {
     pub traction_override: i32,
     /// Which vehicles are the right ones for this slot.
     pub match_rule: MatchRule,
+    /// What else is known of the vehicle of the real train.
+    pub details: PlaceDetailsView,
     /// Derived: whether this slot counts as a traction source.
     pub is_traction_slot: bool,
+}
+
+/// What the real train had at a slot, besides the prototype.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct PlaceDetailsView {
+    /// The class, when it isn't the one of the prototype.
+    pub service_level: Option<ServiceLevel>,
+    pub livery_id: Option<LiveryId>,
+    /// The name of the livery.
+    pub livery: Option<String>,
+    pub road_number: Option<String>,
+    pub note: Option<String>,
+    pub evidence: Option<Evidence>,
 }
 
 /// The article to look for on the shelf, or that was there.
@@ -107,6 +124,8 @@ pub struct VehicleFactsView {
     pub series_label: Option<String>,
     pub rolling_stock_type: Option<RollingStockType>,
     pub service_level: Option<ServiceLevel>,
+    pub livery: Option<String>,
+    pub road_number: Option<String>,
 }
 
 /// An owned vehicle that a slot could have.

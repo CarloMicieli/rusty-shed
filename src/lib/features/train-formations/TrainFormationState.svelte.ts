@@ -11,6 +11,7 @@ import type {
   RailwayCompany,
   TrainFormationDetail,
   TrainFormationSummary,
+  SetPlaceDetailsArgs,
   UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
@@ -208,6 +209,13 @@ export class TrainFormationState {
     return this.#thenLoadDetail(
       'change what the place accepts',
       service.setMatchRule(elementId, { match_rule: rule })
+    );
+  }
+
+  setPlaceDetails(elementId: string, args: SetPlaceDetailsArgs): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'change the details of the place',
+      service.setPlaceDetails(elementId, args)
     );
   }
 

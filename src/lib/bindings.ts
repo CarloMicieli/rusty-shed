@@ -725,6 +725,8 @@ export const commands = {
 	getFormationCandidates: (elementId: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationCandidateView_Serialize[]>("get_formation_candidates", { elementId, lang }, options),
 	/** Choose which vehicles are the right ones for a formation element. */
 	setMatchRule: (elementId: string, args: SetMatchRuleArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_match_rule", { elementId, args, lang }, options),
+	/** Note what the real train had at a formation element. */
+	setPlaceDetails: (elementId: string, args: SetPlaceDetailsArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_place_details", { elementId, args, lang }, options),
 	/** Override the traction status of a formation element. */
 	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args, lang }, options),
 	/** List all formation categories. */
@@ -3060,6 +3062,13 @@ export type Epoch = string;
  */
 export type ErrorId = string;
 
+/**  How sure the user is of a place in a train. */
+export type Evidence =
+/**  A source, such as a photo or a timetable, tells it. */
+"DOCUMENTED" |
+/**  It is a guess. */
+"ASSUMED";
+
 /**  Why an exchange rate could not be obtained. */
 export type ExchangeRateFailure =
 /**  The provider did not answer, e.g. because there is no connection. */
@@ -3183,6 +3192,8 @@ export type FormationElementView_Deserialize = {
 	traction_override: number,
 	/**  Which vehicles are the right ones for this slot. */
 	match_rule: MatchRule,
+	/**  What else is known of the vehicle of the real train. */
+	details: PlaceDetailsView_Deserialize,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -3206,6 +3217,8 @@ export type FormationElementView_Serialize = {
 	traction_override: number,
 	/**  Which vehicles are the right ones for this slot. */
 	match_rule: MatchRule,
+	/**  What else is known of the vehicle of the real train. */
+	details: PlaceDetailsView_Serialize,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -4126,7 +4139,7 @@ export type Manufacturer_Serialize = {
 };
 
 /**  Something that a place can ask for. */
-export type MatchAspect = "PROTOTYPE" | "TYPE" | "SERVICE_LEVEL";
+export type MatchAspect = "PROTOTYPE" | "TYPE" | "SERVICE_LEVEL" | "LIVERY" | "ROAD_NUMBER";
 
 /**  How well a vehicle fits a place. */
 export type MatchOutcome =
@@ -4594,6 +4607,33 @@ export type PeriodOfActivity_Serialize = {
 	operatingUntil: string | null,
 	/**  the railway status */
 	status: RailwayStatus,
+};
+
+/**  What the real train had at a slot, besides the prototype. */
+export type PlaceDetailsView = PlaceDetailsView_Serialize | PlaceDetailsView_Deserialize;
+
+/**  What the real train had at a slot, besides the prototype. */
+export type PlaceDetailsView_Deserialize = {
+	/**  The class, when it isn't the one of the prototype. */
+	service_level?: ServiceLevel | null,
+	livery_id?: LiveryId | null,
+	/**  The name of the livery. */
+	livery?: string | null,
+	road_number?: string | null,
+	note?: string | null,
+	evidence?: Evidence | null,
+};
+
+/**  What the real train had at a slot, besides the prototype. */
+export type PlaceDetailsView_Serialize = {
+	/**  The class, when it isn't the one of the prototype. */
+	service_level: ServiceLevel | null,
+	livery_id: LiveryId | null,
+	/**  The name of the livery. */
+	livery: string | null,
+	road_number: string | null,
+	note: string | null,
+	evidence: Evidence | null,
 };
 
 /**
@@ -6540,6 +6580,27 @@ export type SetMatchRuleArgs = {
 	match_rule: MatchRule,
 };
 
+/**  Arguments for `set_place_details`; what is missing is cleared. */
+export type SetPlaceDetailsArgs = SetPlaceDetailsArgs_Serialize | SetPlaceDetailsArgs_Deserialize;
+
+/**  Arguments for `set_place_details`; what is missing is cleared. */
+export type SetPlaceDetailsArgs_Deserialize = {
+	service_level?: ServiceLevel | null,
+	livery_id?: LiveryId | null,
+	road_number?: string | null,
+	note?: string | null,
+	evidence?: Evidence | null,
+};
+
+/**  Arguments for `set_place_details`; what is missing is cleared. */
+export type SetPlaceDetailsArgs_Serialize = {
+	service_level: ServiceLevel | null,
+	livery_id: LiveryId | null,
+	road_number: string | null,
+	note: string | null,
+	evidence: Evidence | null,
+};
+
 export type SetPublicationOwnershipArgs = SetPublicationOwnershipArgs_Serialize | SetPublicationOwnershipArgs_Deserialize;
 
 export type SetPublicationOwnershipArgs_Deserialize = {
@@ -8126,6 +8187,8 @@ export type VehicleFactsView_Deserialize = {
 	series_label?: string | null,
 	rolling_stock_type?: RollingStockType | null,
 	service_level?: ServiceLevel | null,
+	livery?: string | null,
+	road_number?: string | null,
 };
 
 /**  What a vehicle is, to tell how it differs from the one that a slot asks for. */
@@ -8136,6 +8199,8 @@ export type VehicleFactsView_Serialize = {
 	series_label: string | null,
 	rolling_stock_type: RollingStockType | null,
 	service_level: ServiceLevel | null,
+	livery: string | null,
+	road_number: string | null,
 };
 
 /**  The result of comparing a vehicle with a place. */

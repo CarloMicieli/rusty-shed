@@ -11,8 +11,8 @@ use crate::train_formations::infrastructure::entities::{
 // call-sites continue to compile without modification.
 pub use crate::train_formations::domain::views::{
     AssignedModelView, AssignedVehicleView, FormationCandidateView, FormationCategoryView,
-    FormationElementView, TrainFormationDetail, TrainFormationSummary, TrainFormationView,
-    VehicleFactsView,
+    FormationElementView, PlaceDetailsView, TrainFormationDetail, TrainFormationSummary,
+    TrainFormationView, VehicleFactsView,
 };
 
 /// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
@@ -36,10 +36,10 @@ pub fn is_traction_slot(
     (is_motorized && !default_is_dummy && traction_override != -1) || traction_override == 1
 }
 
-/// Compare an owned vehicle with a slot that has the given prototype.
+/// Compare an owned vehicle with what a slot asks for.
 pub fn owned_vehicle_row_to_candidate(
     row: OwnedVehicleRow,
-    prototype: &PrototypeView,
+    wanted: &VehicleProfile,
     match_rule: MatchRule,
 ) -> Result<FormationCandidateView, DomainError> {
     let rolling_stock_type = row
@@ -57,10 +57,12 @@ pub fn owned_vehicle_row_to_candidate(
         is_custom: row.is_custom,
         rolling_stock_type,
         service_level: row.service_level,
+        livery_id: row.livery_id,
+        road_number: row.road_number.clone(),
     };
     Ok(FormationCandidateView {
         owned_rolling_stock_id: row.id,
-        comparison: compare(&prototype.into(), match_rule, &profile),
+        comparison: compare(wanted, match_rule, &profile),
         facts: VehicleFactsView {
             category: row.category,
             railway_company_name: row.railway_company_name,
@@ -68,6 +70,8 @@ pub fn owned_vehicle_row_to_candidate(
             series_label: row.series_label,
             rolling_stock_type,
             service_level: row.service_level,
+            livery: row.livery,
+            road_number: row.road_number,
         },
     })
 }
@@ -126,6 +130,14 @@ pub fn element_detail_row_to_view(
         stock_not_found,
         traction_override: row.traction_override,
         match_rule,
+        details: PlaceDetailsView {
+            service_level: row.details.service_level,
+            livery_id: row.details.livery_id,
+            livery: row.livery,
+            road_number: row.details.road_number,
+            note: row.details.note,
+            evidence: row.details.evidence,
+        },
         is_traction_slot: traction_slot,
     }
 }

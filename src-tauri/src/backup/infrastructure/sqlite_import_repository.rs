@@ -1875,12 +1875,21 @@ impl SqliteImportRepository {
                 let element_label = format!("{label}: {}", element.position_order);
                 let vehicle = element.owned_rolling_stock_id.as_deref();
                 let is_repeated = vehicle.is_some_and(|id| vehicles.contains(id));
+                let mut livery_id = element.livery_id.as_deref();
+                let mut missing_livery = None;
+                if let Some(id) = livery_id
+                    && !Self::exists_by_id(tx, "SELECT COUNT(1) FROM liveries WHERE id = ?", id)
+                        .await?
+                {
+                    missing_livery = livery_id.take();
+                }
                 let result = sqlx::query(
                     "INSERT INTO formation_elements \
                      (id, formation_id, prototype_id, owned_rolling_stock_id, \
                       snapshot_series_code, snapshot_company_name, \
-                      position_order, traction_override, match_rule) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      position_order, traction_override, match_rule, \
+                      service_level, livery_id, road_number, note, evidence) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&element.id)
                 .bind(&formation.id)
@@ -1901,10 +1910,23 @@ impl SqliteImportRepository {
                 .bind(element.position_order)
                 .bind(element.traction_override)
                 .bind(element.match_rule.as_deref().unwrap_or("PROTOTYPE"))
+                .bind(&element.service_level)
+                .bind(livery_id)
+                .bind(&element.road_number)
+                .bind(&element.note)
+                .bind(&element.evidence)
                 .execute(&mut **tx)
                 .await;
                 if !log.saved(ImportRecordType::FormationElements, &element_label, result)? {
                     continue;
+                }
+                if let Some(id) = missing_livery {
+                    log.add(
+                        ImportRecordType::FormationElements,
+                        &element_label,
+                        ImportIssueReason::LinkRemoved,
+                        Some(id.to_string()),
+                    );
                 }
                 if is_repeated {
                     log.add(
@@ -3490,6 +3512,7 @@ mod tests {
                     position_order: 0,
                     traction_override: 0,
                     match_rule: None,
+                    ..Default::default()
                 }],
             });
 
