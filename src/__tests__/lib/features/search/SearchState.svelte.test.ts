@@ -16,6 +16,8 @@ const makeResult = (itemId: string): GlobalSearchResultView => ({
   productCode: '60100'
 });
 
+const found = (results: GlobalSearchResultView[], total = results.length) => ({ results, total });
+
 /** A command that answers when the test says so */
 function delayed() {
   let answer = (_value: unknown) => {};
@@ -28,7 +30,7 @@ const calls = () => invoke.mock.calls.map((call) => call.slice(0, 2));
 describe('SearchState', () => {
   beforeEach(() => {
     invoke.mockReset();
-    invoke.mockResolvedValue([]);
+    invoke.mockResolvedValue(found([]));
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -46,24 +48,28 @@ describe('SearchState', () => {
     const searching = search.search('steam');
     expect(search.isLoading).toBe(true);
 
-    answer(results);
+    answer(found(results, 120));
     await searching;
     expect(search.isLoading).toBe(false);
     expect(search.results).toEqual(results);
+    expect(search.total).toBe(120);
+    expect(search.hasMore).toBe(true);
   });
 
   it.each(['freight', '  freight  ', 'E.444', 'test@#$%', 'Märklin', 'a'.repeat(500)])(
     'searches the text without the spaces around it: %s',
     async (query) => {
       await new SearchState().search(query);
-      expect(calls()).toEqual([['global_search', { args: { query: query.trim(), lang: 'en' } }]]);
+      expect(calls()).toEqual([
+        ['global_search', { args: { query: query.trim(), lang: 'en', offset: 0 } }]
+      ]);
     }
   );
 
   it.each(['', 'a', '   ', ' a '])(
     'finds nothing for a text that is too short: "%s"',
     async (q) => {
-      invoke.mockResolvedValueOnce([makeResult('item-1')]);
+      invoke.mockResolvedValueOnce(found([makeResult('item-1')]));
       const search = new SearchState();
       await search.search('steam');
 
@@ -94,10 +100,10 @@ describe('SearchState', () => {
     const answerFirst = delayed();
     const search = new SearchState();
     const older = search.search('old');
-    invoke.mockResolvedValueOnce([makeResult('new')]);
+    invoke.mockResolvedValueOnce(found([makeResult('new')]));
     await search.search('new');
 
-    answerFirst([makeResult('old')]);
+    answerFirst(found([makeResult('old')]));
     await older;
     expect(search.results.map(({ itemId }) => itemId)).toEqual(['new']);
   });
@@ -109,8 +115,71 @@ describe('SearchState', () => {
     search.reset();
     expect(search.isLoading).toBe(false);
 
-    answer([makeResult('late')]);
+    answer(found([makeResult('late')]));
     await searching;
     expect(search.results).toEqual([]);
+  });
+
+  describe('loadMore', () => {
+    const ids = (search: SearchState) => search.results.map(({ itemId }) => itemId);
+
+    async function searched(): Promise<SearchState> {
+      invoke.mockResolvedValueOnce(found([makeResult('1'), makeResult('2')], 4));
+      const search = new SearchState();
+      await search.search(' steam ');
+      return search;
+    }
+
+    it('adds the next results, without the ones that come again', async () => {
+      const search = await searched();
+      invoke.mockResolvedValueOnce(found([makeResult('2'), makeResult('3')], 3));
+      await search.loadMore();
+
+      expect(calls()[1]).toEqual([
+        'global_search',
+        { args: { query: 'steam', lang: 'en', offset: 2 } }
+      ]);
+      expect(ids(search)).toEqual(['1', '2', '3']);
+      expect(search.hasMore).toBe(false);
+
+      await search.loadMore();
+      expect(invoke).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops when nothing is left, even if there should be more', async () => {
+      const search = await searched();
+      invoke.mockResolvedValueOnce(found([], 4));
+      await search.loadMore();
+      expect(search.hasMore).toBe(false);
+    });
+
+    it('keeps the results when it fails, and can be tried again', async () => {
+      const search = await searched();
+      invoke.mockRejectedValueOnce(new Error('locked'));
+      await search.loadMore();
+      expect(search.moreError?.kind).toBe('unknown');
+      expect(search.error).toBeNull();
+      expect(ids(search)).toEqual(['1', '2']);
+
+      invoke.mockResolvedValueOnce(found([makeResult('3'), makeResult('4')], 4));
+      await search.loadMore();
+      expect(search.moreError).toBeNull();
+      expect(ids(search)).toEqual(['1', '2', '3', '4']);
+    });
+
+    it('asks once at a time, and ignores the answer after another search', async () => {
+      const search = await searched();
+      const answer = delayed();
+      const loading = search.loadMore();
+      void search.loadMore();
+      expect(invoke).toHaveBeenCalledTimes(2);
+
+      invoke.mockResolvedValueOnce(found([makeResult('new')]));
+      await search.search('new');
+      answer(found([makeResult('3')], 4));
+      await loading;
+      expect(ids(search)).toEqual(['new']);
+      expect(search.isLoadingMore).toBe(false);
+    });
   });
 });

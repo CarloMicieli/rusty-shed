@@ -27,7 +27,7 @@ const result: GlobalSearchResultView = {
 describe('routes/search/+page.svelte', () => {
   beforeEach(() => {
     invoke.mockReset();
-    invoke.mockResolvedValue([]);
+    invoke.mockResolvedValue({ results: [], total: 0 });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -48,7 +48,7 @@ describe('routes/search/+page.svelte', () => {
   );
 
   it('searches for the text in the address', async () => {
-    invoke.mockResolvedValue([result]);
+    invoke.mockResolvedValue({ results: [result], total: 1 });
     const { container } = open('?q=steam');
     expect(container.querySelector('.animate-spin')).not.toBeNull();
     expect(
@@ -59,7 +59,7 @@ describe('routes/search/+page.svelte', () => {
     expect(screen.getByText(m.search_result_count({ count: 1 }))).toBeInTheDocument();
     expect(container.querySelector('.animate-spin')).toBeNull();
     expect(invoke.mock.calls.map((call) => call.slice(0, 2))).toEqual([
-      ['global_search', { args: { query: 'steam', lang: 'en' } }]
+      ['global_search', { args: { query: 'steam', lang: 'en', offset: 0 } }]
     ]);
   });
 
@@ -73,7 +73,7 @@ describe('routes/search/+page.svelte', () => {
     open('?q=steam');
     expect(await screen.findByRole('alert')).toHaveTextContent(m.error_toast_database());
 
-    invoke.mockResolvedValue([result]);
+    invoke.mockResolvedValue({ results: [result], total: 1 });
     await fireEvent.click(screen.getByRole('button', { name: m.maintenance_error_retry() }));
     expect(await screen.findByRole('button', { name: /Test locomotive/ })).toBeInTheDocument();
   });

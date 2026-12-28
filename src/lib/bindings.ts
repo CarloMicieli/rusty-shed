@@ -687,14 +687,14 @@ export const commands = {
 	 *
 	 * # Arguments
 	 * - `state` - Tauri-managed application state providing the DB pool.
-	 * - `args`  - Validated search input (query string and locale).
+	 * - `args`  - Validated search input (query string, locale and offset).
 	 *
 	 * # Returns
-	 * An ordered list of at most 50 `GlobalSearchResultView` items, ranked by
-	 * FTS5 BM25 relevance. A model appearing in both collection and wishlist
+	 * At most 50 `GlobalSearchResultView` items after the offset, ranked by FTS5 BM25
+	 * relevance, and how many there are in all. A model appearing in both collection and wishlist
 	 * produces two separate result entries.
 	 */
-	globalSearch: (args: GlobalSearchArgs, options?: InvokeOptions) => __TAURI_INVOKE<GlobalSearchResultView_Serialize[]>("global_search", { args }, options),
+	globalSearch: (args: GlobalSearchArgs, options?: InvokeOptions) => __TAURI_INVOKE<GlobalSearchPageView_Serialize>("global_search", { args }, options),
 	/** Create a new train formation. */
 	createTrainFormation: (args: CreateTrainFormationArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationView_Serialize>("create_train_formation", { args }, options),
 	/** Update the metadata of an existing train formation. */
@@ -3300,6 +3300,25 @@ export type GlobalSearchArgs = {
 	query: string,
 	/**  Language for the search. */
 	lang: Language,
+	/**  How many of the best results to skip: those already on screen. */
+	offset: number,
+};
+
+/**  At most 50 results of a search, best first, and how many there are in all. */
+export type GlobalSearchPageView = GlobalSearchPageView_Serialize | GlobalSearchPageView_Deserialize;
+
+/**  At most 50 results of a search, best first, and how many there are in all. */
+export type GlobalSearchPageView_Deserialize = {
+	results: GlobalSearchResultView_Deserialize[],
+	/**  Every result of the search, not only the ones on this page. */
+	total: number,
+};
+
+/**  At most 50 results of a search, best first, and how many there are in all. */
+export type GlobalSearchPageView_Serialize = {
+	results: GlobalSearchResultView_Serialize[],
+	/**  Every result of the search, not only the ones on this page. */
+	total: number,
 };
 
 /**

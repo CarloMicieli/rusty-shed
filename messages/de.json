@@ -880,6 +880,8 @@
   "search_no_results_title": "Keine Modelle gefunden",
   "search_no_results_body": "Kein Artikel in Ihrer Sammlung oder Wunschliste entspricht „{query}“.",
   "search_result_count": "Gefundene Ergebnisse: {count}",
+  "search_results_shown": "{shown} von {total} werden angezeigt",
+  "search_show_more": "Mehr anzeigen",
   "search_min_length_hint": "Geben Sie mindestens 2 Zeichen ein, um zu suchen",
   "search_loading": "Suche läuft…",
   "rolling_stock_create_drawer_title": "Fahrzeug hinzufügen",

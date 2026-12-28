@@ -30,6 +30,8 @@ async function searchFor(value: string) {
   await vi.advanceTimersByTimeAsync(300);
 }
 
+const found = (results: GlobalSearchResultView[]) => ({ results, total: results.length });
+
 describe('SearchBar', () => {
   beforeEach(() => {
     cleanup();
@@ -37,7 +39,7 @@ describe('SearchBar', () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     globalSearch.mockReset();
-    globalSearch.mockResolvedValue([]);
+    globalSearch.mockResolvedValue(found([]));
   });
 
   afterEach(() => {
@@ -66,14 +68,16 @@ describe('SearchBar', () => {
     await vi.advanceTimersByTimeAsync(299);
     expect(globalSearch).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(globalSearch).toHaveBeenCalledExactlyOnceWith({ query: 'E.444', lang: 'en' });
+    expect(globalSearch).toHaveBeenCalledExactlyOnceWith({ query: 'E.444', lang: 'en', offset: 0 });
   });
 
   it('tells models with the same name apart by their product code', async () => {
-    globalSearch.mockResolvedValue([
-      makeResult({ itemId: 'a', productCode: '73042' }),
-      makeResult({ itemId: 'b', productCode: '73043' })
-    ]);
+    globalSearch.mockResolvedValue(
+      found([
+        makeResult({ itemId: 'a', productCode: '73042' }),
+        makeResult({ itemId: 'b', productCode: '73043' })
+      ])
+    );
     render(SearchBar);
     await searchFor('br 88');
 
@@ -85,21 +89,21 @@ describe('SearchBar', () => {
   });
 
   it('ignores the answer to an older search', async () => {
-    let answerOld = (_results: GlobalSearchResultView[]) => {};
+    let answerOld = (_page: ReturnType<typeof found>) => {};
     globalSearch.mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)));
     render(SearchBar);
     await searchFor('old');
-    globalSearch.mockResolvedValue([makeResult({ displayName: 'Newest result' })]);
+    globalSearch.mockResolvedValue(found([makeResult({ displayName: 'Newest result' })]));
     await searchFor('new');
     expect(await screen.findByText('Newest result')).toBeInTheDocument();
 
-    answerOld([makeResult({ displayName: 'Old result' })]);
+    answerOld(found([makeResult({ displayName: 'Old result' })]));
     await vi.advanceTimersByTimeAsync(0);
     expect(screen.queryByText('Old result')).not.toBeInTheDocument();
   });
 
   it('opens the search page on Enter, without a list that covers it', async () => {
-    globalSearch.mockResolvedValue([makeResult()]);
+    globalSearch.mockResolvedValue(found([makeResult()]));
     render(SearchBar);
     await type('  br 101  ');
     await fireEvent.keyDown(input(), { key: 'Enter' });
@@ -125,7 +129,7 @@ describe('SearchBar', () => {
   });
 
   it('forgets the search on Escape', async () => {
-    globalSearch.mockResolvedValue([makeResult()]);
+    globalSearch.mockResolvedValue(found([makeResult()]));
     render(SearchBar);
     await searchFor('br 88');
     expect(await screen.findByText('BR 88')).toBeInTheDocument();
@@ -149,7 +153,7 @@ describe('SearchBar', () => {
       '/wishlists/trn:wishlist:3/items/trn:wishlist-item:2'
     ]
   ])('opens the page of the chosen model (%#)', async (result, path) => {
-    globalSearch.mockResolvedValue([result]);
+    globalSearch.mockResolvedValue(found([result]));
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
     render(SearchBar);
     await searchFor('br 88');

@@ -1,6 +1,6 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
-use crate::search::domain::global_search_result::GlobalSearchResult;
+use crate::search::domain::global_search_result::GlobalSearchPage;
 
 /// Repository contract for global cross-domain search.
 ///
@@ -17,16 +17,18 @@ pub trait GlobalSearchRepository: Send {
     ///   `/`, `:` and quotes are syntax errors.
     /// * `lang`  - Language of the texts to search and of the display name. A text missing in this
     ///   language falls back to English, and then to any other.
+    /// * `offset` - How many of the best results to skip: those of the pages before.
     ///
     /// # Returns
-    /// An ordered list of at most 50 `GlobalSearchResult` values, ranked by
-    /// BM25 relevance (most relevant first). A model appearing in both
+    /// At most 50 `GlobalSearchResult` values, ranked by BM25 relevance (most relevant first),
+    /// with the number of all the results. A model appearing in both
     /// collection and wishlist produces two separate results.
     async fn search(
         &mut self,
         query: &str,
         lang: Language,
-    ) -> Result<Vec<GlobalSearchResult>, DomainError>;
+        offset: u32,
+    ) -> Result<GlobalSearchPage, DomainError>;
 }
 
 /// Extension trait that attaches the `GlobalSearchRepository` to the Unit of Work.

@@ -5,7 +5,9 @@ use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
-use crate::search::domain::global_search_result::{GlobalSearchResult, SearchSource};
+use crate::search::domain::global_search_result::{
+    GlobalSearchPage, GlobalSearchResult, SearchSource,
+};
 use crate::search::domain::repository::{GlobalSearchRepository, GlobalSearchUowExt};
 
 /// SQLite implementation of [`GlobalSearchRepository`].
@@ -117,8 +119,8 @@ pub async fn remove_search_index(
     Ok(())
 }
 
-/// The most results a search returns.
-const MAX_RESULTS: i64 = 50;
+/// The most results on one page.
+const PAGE_SIZE: i64 = 50;
 
 /// Row type used internally to map the FTS5 search query results.
 #[derive(Debug, sqlx::FromRow)]
@@ -166,7 +168,8 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
         &mut self,
         query: &str,
         lang: Language,
-    ) -> Result<Vec<GlobalSearchResult>, DomainError> {
+        offset: u32,
+    ) -> Result<GlobalSearchPage, DomainError> {
         // bm25() only works in a query on the FTS5 table itself, hence MATERIALIZED. The best
         // matches have the lowest score.
         let rows = sqlx::query_as::<_, SearchResultRow>(
@@ -204,17 +207,43 @@ impl<'conn> GlobalSearchRepository for SqliteGlobalSearchRepository<'conn> {
             JOIN railway_models rm ON rm.id = matches.railway_model_id
             JOIN manufacturers m ON m.id = rm.manufacturer_id
             ORDER BY matches.score, rm.id, items.item_id, items.wishlist_id
-            LIMIT ?3
+            LIMIT ?3 OFFSET ?4
             "#,
         )
         .bind(query)
         .bind(lang.to_string())
-        .bind(MAX_RESULTS)
+        .bind(PAGE_SIZE)
+        .bind(offset)
         .fetch_all(&mut *self.executor)
         .await
         .map_err(DomainError::from)?;
 
-        rows.into_iter().map(GlobalSearchResult::try_from).collect()
+        // Not a window function over the page, which has no rows after the last one
+        let total: u32 = sqlx::query_scalar(
+            r#"
+            WITH matches AS MATERIALIZED (
+                SELECT railway_model_id
+                FROM railway_model_search_idx
+                WHERE railway_model_search_idx MATCH ?1 AND language_code = ?2
+            )
+            SELECT
+                (SELECT COUNT(*) FROM collection_items
+                 WHERE removed_date IS NULL AND railway_model_id IN matches)
+                + (SELECT COUNT(*) FROM wishlist_items
+                   WHERE removed_date IS NULL AND railway_model_id IN matches)
+            "#,
+        )
+        .bind(query)
+        .bind(lang.to_string())
+        .fetch_one(&mut *self.executor)
+        .await
+        .map_err(DomainError::from)?;
+
+        let results = rows
+            .into_iter()
+            .map(GlobalSearchResult::try_from)
+            .collect::<Result<_, _>>()?;
+        Ok(GlobalSearchPage { results, total })
     }
 }
 
@@ -321,8 +350,19 @@ mod tests {
 
         /// Searches a text as the user types it.
         async fn search(&mut self, text: &str, lang: Language) -> Vec<GlobalSearchResult> {
+            let page = self.search_from(text, lang, 0).await;
+            assert_eq!(page.total as usize, page.results.len(), "{text}");
+            page.results
+        }
+
+        async fn search_from(
+            &mut self,
+            text: &str,
+            lang: Language,
+            offset: u32,
+        ) -> GlobalSearchPage {
             SqliteGlobalSearchRepository::new(&mut self.conn)
-                .search(&to_fts_query(text), lang)
+                .search(&to_fts_query(text), lang, offset)
                 .await
                 .expect(text)
         }
@@ -588,19 +628,27 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_global_search.sql")
     )]
-    async fn it_should_limit_complete_domain_results_to_fifty(pool: SqlitePool) {
+    async fn it_should_return_fifty_results_at_a_time_and_count_them_all(pool: SqlitePool) {
         let mut db = TestDb::with_model(&pool).await;
-        for index in (1..=55).rev() {
+        for index in (1..=53).rev() {
             db.collect(&format!("item-{index:02}"), MODEL_ID, None)
                 .await;
         }
+        db.collect("removed", MODEL_ID, REMOVED).await;
+        db.wish("wished-1", MODEL_ID, None).await;
+        db.wish("wished-2", MODEL_ID, None).await;
+        db.wish("wished-removed", MODEL_ID, REMOVED).await;
+        db.reindex(MODEL_ID).await;
 
-        let results = db
-            .reindex_and_search("Test locomotive", Language::English)
-            .await;
-
-        let expected: Vec<String> = (1..=50).map(|index| format!("item-{index:02}")).collect();
-        assert_eq!(item_ids(&results), expected);
+        let mut expected: Vec<String> = (1..=53).map(|index| format!("item-{index:02}")).collect();
+        expected.extend(["wished-1".to_string(), "wished-2".to_string()]);
+        for (offset, found) in [(0, &expected[..50]), (50, &expected[50..]), (55, &[])] {
+            let page = db
+                .search_from("Test locomotive", Language::English, offset)
+                .await;
+            assert_eq!(item_ids(&page.results), found, "from {offset}");
+            assert_eq!(page.total, 55, "from {offset}");
+        }
     }
 
     #[sqlx::test(
@@ -636,7 +684,7 @@ mod tests {
         db.reindex("corrupted").await;
 
         let result = SqliteGlobalSearchRepository::new(&mut db.conn)
-            .search(&to_fts_query("SearchBrand"), Language::English)
+            .search(&to_fts_query("SearchBrand"), Language::English, 0)
             .await;
 
         assert!(

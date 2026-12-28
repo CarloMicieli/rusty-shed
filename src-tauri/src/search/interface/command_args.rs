@@ -15,6 +15,9 @@ pub struct GlobalSearchArgs {
     /// Language for the search.
     #[garde(skip)]
     pub lang: Language,
+    /// How many of the best results to skip: those already on screen.
+    #[garde(skip)]
+    pub offset: u32,
 }
 
 /// A single search result item returned by the `global_search` command.
@@ -38,4 +41,13 @@ pub struct GlobalSearchResultView {
     pub manufacturer_name: String,
     /// Product code given by the manufacturer (e.g. "60100").
     pub product_code: String,
+}
+
+/// At most 50 results of a search, best first, and how many there are in all.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSearchPageView {
+    pub results: Vec<GlobalSearchResultView>,
+    /// Every result of the search, not only the ones on this page.
+    pub total: u32,
 }

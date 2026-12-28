@@ -326,11 +326,12 @@ async fn it_should_find_a_new_model_with_the_search(pool: SqlitePool) {
     let search = GlobalSearchArgs {
         query: "krokodil".to_string(),
         lang: Language::Italian,
+        offset: 0,
     };
-    let results = global_search_inner(&state, search)
+    let page = global_search_inner(&state, search)
         .await
         .expect("search should succeed");
-    assert_eq!(results.len(), 1);
+    assert_eq!(page.results.len(), 1);
 }
 
 #[sqlx::test(
