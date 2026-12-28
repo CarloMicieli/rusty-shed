@@ -48,6 +48,8 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    fe.snapshot_company_name,
                    fe.position_order,
                    fe.traction_override,
+                   m.name AS model_manufacturer,
+                   rm.product_code AS model_product_code,
                    v.collection_item_id AS assigned_collection_item_id,
                    v.railway_model_id AS assigned_railway_model_id,
                    v.series_code AS assigned_series_code,
@@ -56,12 +58,18 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
 
 /// Query for [`FormationElementDetailRow`]s that match the condition on `formation_elements fe`,
 /// with the livery in the language `?1`.
+///
+/// A sold or removed vehicle stays in the collection's tables, so its article can still be read.
 fn element_detail_query(condition: &str) -> String {
     format!(
         "{ELEMENT_DETAIL_COLUMNS}
                FROM formation_elements fe
                LEFT JOIN {OWNED_VEHICLES} v
                    ON v.id = fe.owned_rolling_stock_id AND v.language_code = ?1
+               LEFT JOIN owned_rolling_stocks ors ON ors.id = fe.owned_rolling_stock_id
+               LEFT JOIN collection_items ci ON ci.id = ors.collection_item_id
+               LEFT JOIN railway_models rm ON rm.id = ci.railway_model_id
+               LEFT JOIN manufacturers m ON m.id = rm.manufacturer_id
                WHERE {condition}"
     )
 }
@@ -938,9 +946,9 @@ mod tests {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
-    use crate::train_formations::domain::FormationElementView;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::{AssignedModelView, FormationElementView};
     use chrono::Utc;
     use pretty_assertions::assert_eq;
     use sqlx::{SqliteConnection, SqlitePool};
@@ -953,6 +961,14 @@ mod tests {
     impl TrainFormationsUowExt for ConnectionUow<'_> {
         fn train_formations_repo(&mut self) -> Box<dyn TrainFormationsRepository + '_> {
             Box::new(SqlxTrainFormationRepository::new(&mut *self.0))
+        }
+    }
+
+    /// The article of `insert_owned_stock_for_prototype`.
+    fn test_model() -> AssignedModelView {
+        AssignedModelView {
+            manufacturer: "Test Manufacturer".into(),
+            product_code: "RM-001".into(),
         }
     }
 
@@ -1671,6 +1687,7 @@ mod tests {
         assert_eq!(vehicle.collection_item_id, "ci-test");
         assert_eq!(vehicle.road_number.as_deref(), Some("E.636.001"));
         assert!(!view.stock_not_found);
+        assert_eq!(view.assigned_model, Some(test_model()));
 
         sqlx::query("UPDATE rolling_stocks SET prototype_id = 'emu'")
             .execute(&mut *repo.conn)
@@ -1804,6 +1821,8 @@ mod tests {
             .expect("detail");
         assert!(detail.elements[0].stock_not_found);
         assert!(detail.elements[0].assigned_vehicle.is_none());
+        assert_eq!(detail.elements[0].assigned_model, Some(test_model()));
+        assert_eq!(detail.elements[1].assigned_model, None);
         assert!(!detail.elements[1].stock_not_found);
         let result = assign(&mut repo, "el-1", Some("ors")).await;
         assert!(matches!(result, Err(DomainError::NotFound { .. })));

@@ -57,6 +57,8 @@ pub struct FormationElementView {
     pub snapshot_series_code: Option<String>,
     /// Snapshotted company name retained even after owned model deletion.
     pub snapshot_company_name: Option<String>,
+    /// The article that the assigned vehicle belongs to, also once the user no longer has it.
+    pub assigned_model: Option<AssignedModelView>,
     /// The assigned vehicle, as long as the user still has it at home.
     pub assigned_vehicle: Option<AssignedVehicleView>,
     /// `true` when a vehicle was assigned but the user no longer has it.
@@ -64,6 +66,13 @@ pub struct FormationElementView {
     pub traction_override: i32,
     /// Derived: whether this slot counts as a traction source.
     pub is_traction_slot: bool,
+}
+
+/// The article to look for on the shelf, or that was there.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct AssignedModelView {
+    pub manufacturer: String,
+    pub product_code: String,
 }
 
 /// The owned vehicle that takes a slot of a formation.

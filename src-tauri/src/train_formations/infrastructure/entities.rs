@@ -51,6 +51,10 @@ pub struct FormationElementDetailRow {
     pub position_order: i32,
     pub traction_override: i32,
 
+    // the article of the assigned vehicle, whether the user still has it or not
+    pub model_manufacturer: Option<String>,
+    pub model_product_code: Option<String>,
+
     // assigned vehicle columns; all NULL when the user doesn't have it any more
     pub assigned_collection_item_id: Option<String>,
     pub assigned_railway_model_id: Option<String>,

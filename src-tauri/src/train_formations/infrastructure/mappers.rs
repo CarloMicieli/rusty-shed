@@ -6,8 +6,8 @@ use crate::train_formations::infrastructure::entities::{
 // Re-export all view types so existing `use crate::train_formations::infrastructure::mappers::*`
 // call-sites continue to compile without modification.
 pub use crate::train_formations::domain::views::{
-    AssignedVehicleView, FormationCategoryView, FormationElementView, TrainFormationDetail,
-    TrainFormationSummary, TrainFormationView,
+    AssignedModelView, AssignedVehicleView, FormationCategoryView, FormationElementView,
+    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
 };
 
 /// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
@@ -42,6 +42,14 @@ pub fn element_detail_row_to_view(
         row.traction_override,
     );
 
+    let assigned_model =
+        row.model_manufacturer
+            .zip(row.model_product_code)
+            .map(|(manufacturer, product_code)| AssignedModelView {
+                manufacturer,
+                product_code,
+            });
+
     let assigned_vehicle = row
         .assigned_collection_item_id
         .zip(row.assigned_railway_model_id)
@@ -66,6 +74,7 @@ pub fn element_detail_row_to_view(
         owned_rolling_stock_id: row.owned_rolling_stock_id,
         snapshot_series_code: row.snapshot_series_code,
         snapshot_company_name: row.snapshot_company_name,
+        assigned_model,
         assigned_vehicle,
         stock_not_found,
         traction_override: row.traction_override,

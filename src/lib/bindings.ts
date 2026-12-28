@@ -1264,6 +1264,12 @@ export type AssignRollingStockToElementArgs_Serialize = {
 	owned_rolling_stock_id: string | null,
 };
 
+/**  The article to look for on the shelf, or that was there. */
+export type AssignedModelView = {
+	manufacturer: string,
+	product_code: string,
+};
+
 /**  The owned vehicle that takes a slot of a formation. */
 export type AssignedVehicleView = AssignedVehicleView_Serialize | AssignedVehicleView_Deserialize;
 
@@ -3124,6 +3130,8 @@ export type FormationElementView_Deserialize = {
 	snapshot_series_code?: string | null,
 	/**  Snapshotted company name retained even after owned model deletion. */
 	snapshot_company_name?: string | null,
+	/**  The article that the assigned vehicle belongs to, also once the user no longer has it. */
+	assigned_model?: AssignedModelView | null,
 	/**  The assigned vehicle, as long as the user still has it at home. */
 	assigned_vehicle?: AssignedVehicleView_Deserialize | null,
 	/**  `true` when a vehicle was assigned but the user no longer has it. */
@@ -3143,6 +3151,8 @@ export type FormationElementView_Serialize = {
 	snapshot_series_code: string | null,
 	/**  Snapshotted company name retained even after owned model deletion. */
 	snapshot_company_name: string | null,
+	/**  The article that the assigned vehicle belongs to, also once the user no longer has it. */
+	assigned_model: AssignedModelView | null,
 	/**  The assigned vehicle, as long as the user still has it at home. */
 	assigned_vehicle: AssignedVehicleView_Serialize | null,
 	/**  `true` when a vehicle was assigned but the user no longer has it. */

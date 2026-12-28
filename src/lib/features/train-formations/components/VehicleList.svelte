@@ -161,6 +161,12 @@
         {:else if element.stock_not_found}
           <p class="font-medium text-foreground">{m.formations_stock_not_found()}</p>
         {/if}
+        {#if element.assigned_model}
+          <p class="text-muted-foreground">
+            {element.assigned_model.manufacturer}
+            <span class="font-mono">{element.assigned_model.product_code}</span>
+          </p>
+        {/if}
       </div>
       {#if !element.assigned_vehicle}
         <Button

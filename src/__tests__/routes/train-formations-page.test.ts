@@ -52,6 +52,7 @@ const elements = [
     id: 'loco-slot',
     prototype: makePrototype({ id: 'loco', seriesCode: 'E.444' }),
     owned_rolling_stock_id: 'owned-loco',
+    assigned_model: { manufacturer: 'Rivarossi', product_code: 'HR4366' },
     assigned_vehicle: {
       collection_item_id: 'trn:collection-item:42',
       railway_model_id: 'model',
@@ -61,7 +62,14 @@ const elements = [
     }
   }),
   makeElement({ id: 'coach-slot', prototype: coach, is_traction_slot: false }),
-  makeElement({ id: 'sold-slot', prototype: coach, is_traction_slot: false, stock_not_found: true })
+  makeElement({
+    id: 'sold-slot',
+    prototype: coach,
+    is_traction_slot: false,
+    owned_rolling_stock_id: 'sold-coach',
+    assigned_model: { manufacturer: 'ACME', product_code: '50001' },
+    stock_not_found: true
+  })
 ];
 
 const renderPage = async (component: typeof FormationsPage | typeof FormationPage) => {
@@ -216,6 +224,14 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     expect(within(vehicles[0]).getByRole('link')).toHaveAttribute('href', '/collection/42');
     expect(within(vehicles[0]).getByText('Powered')).toBeInTheDocument();
     expect(within(vehicles[2]).getByText('Model no longer in inventory')).toBeInTheDocument();
+  });
+
+  it('shows the article of each model, also once it was sold', async () => {
+    await renderPage(FormationPage);
+    const [assigned, empty, sold] = screen.getAllByRole('listitem');
+    expect(assigned).toHaveTextContent('Rivarossi HR4366');
+    expect(empty).not.toHaveTextContent('ACME');
+    expect(sold).toHaveTextContent('Model no longer in inventory ACME 50001');
   });
 
   it('shows a failed load and tries again', async () => {

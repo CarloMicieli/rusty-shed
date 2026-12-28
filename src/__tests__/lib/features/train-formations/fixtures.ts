@@ -30,6 +30,7 @@ export function makeElement(overrides: Partial<FormationElementView> = {}): Form
     snapshot_series_code: null,
     snapshot_company_name: null,
     stock_not_found: false,
+    assigned_model: null,
     assigned_vehicle: null,
     traction_override: 0,
     is_traction_slot: prototype.isMotorized && !prototype.defaultIsDummy,
