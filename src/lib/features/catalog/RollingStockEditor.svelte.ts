@@ -10,7 +10,7 @@ import { logged } from '#lib/shared/services/index.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { RollingStockUnitSpecsFormState } from './components/rolling-stock-unit-specs-form-state';
-import { flagToBoolean } from './feature-flag';
+import { flagToBoolean } from './utils/feature-flag';
 import * as service from './services/RollingStockService';
 
 export interface RsFormState extends RollingStockUnitSpecsFormState {

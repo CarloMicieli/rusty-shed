@@ -2,7 +2,7 @@
   import type { Component } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import EditableValue from './EditableValue.svelte';
-  import type { Field } from './fields';
+  import type { Field } from '../utils/fields';
 
   interface Props {
     field: Field;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CollectionItemView, MaintenanceCardView, PurchaseInfo } from '#lib/bindings.ts';
-import { attentionItems, latestArrivals } from '#lib/features/dashboard/home-items.ts';
+import { attentionItems, latestArrivals } from '#lib/features/dashboard/utils/home-items.ts';
 
 const TODAY = new Date(2026, 11, 19);
 const eur = (amount: number) => ({ amount, currency: 'EUR' as const });

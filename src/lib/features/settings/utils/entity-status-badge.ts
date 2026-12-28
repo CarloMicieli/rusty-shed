@@ -1,7 +1,3 @@
-/**
- * Settings types
- */
-
 export type EntityStatusBadge =
   { kind: 'protected' } | { kind: 'in-use'; usageCount: number } | { kind: 'unused' };
 

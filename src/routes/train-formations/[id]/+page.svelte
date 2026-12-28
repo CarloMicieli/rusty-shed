@@ -31,7 +31,7 @@
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
   import WagonLoadsDrawer from '#lib/features/train-formations/components/WagonLoadsDrawer.svelte';
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
-  import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
+  import { toggledTractionOverride } from '#lib/features/train-formations/utils/traction.ts';
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
   import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
   import {

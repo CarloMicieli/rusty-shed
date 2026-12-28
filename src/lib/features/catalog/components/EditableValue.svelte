@@ -2,7 +2,7 @@
   import BadgePicker from '#lib/components/BadgePicker.svelte';
   import InPlaceEdit from '#lib/components/InPlaceEdit.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import type { Field } from './fields';
+  import type { Field } from '../utils/fields';
 
   interface Props {
     field: Field;

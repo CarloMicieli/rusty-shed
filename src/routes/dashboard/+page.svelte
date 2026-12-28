@@ -20,7 +20,7 @@
     attentionItems,
     latestArrivals,
     ownedItems
-  } from '#lib/features/dashboard/home-items.ts';
+  } from '#lib/features/dashboard/utils/home-items.ts';
   import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';

@@ -7,7 +7,7 @@
   import type { RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
   import EditableValue from './EditableValue.svelte';
-  import type { UnitFields } from './unit-fields';
+  import type { UnitFields } from '../utils/unit-fields';
   import UnitActionsMenu from './UnitActionsMenu.svelte';
 
   interface Props {

@@ -16,7 +16,7 @@
     type PurchaseKind
   } from '#lib/schemas/purchase-form.ts';
   import type { PurchaseState } from '../PurchaseState.svelte';
-  import { purchaseKindLabel, purchaseKindOptions } from '../utils';
+  import { purchaseKindLabel, purchaseKindOptions } from '../utils/purchase-kinds';
   import PurchaseModelFields from './PurchaseModelFields.svelte';
   import PurchaseProductFields from './PurchaseProductFields.svelte';
 

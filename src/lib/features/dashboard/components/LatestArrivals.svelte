@@ -3,7 +3,7 @@
   import type { CollectionItemView } from '#lib/bindings.ts';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
-  import { arrivalDate } from '../home-items';
+  import { arrivalDate } from '../utils/home-items';
 
   interface Props {
     items: CollectionItemView[];

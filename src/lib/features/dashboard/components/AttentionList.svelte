@@ -5,7 +5,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
-  import type { AttentionItem } from '../home-items';
+  import type { AttentionItem } from '../utils/home-items';
 
   interface Props {
     items: AttentionItem[];
