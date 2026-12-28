@@ -78,6 +78,7 @@ describe('WishlistsDashboard', () => {
       error: null,
       data: {},
       state: {},
+      shallow: null,
       form: undefined
     });
   });
@@ -160,6 +161,19 @@ describe('WishlistsDashboard', () => {
     Object.assign(page, {
       url: new URL('http://localhost/wishlists?view=table'),
       state: {}
+    });
+    mockWishlistState.wishlists = [{ id: 'wishlist-1', name: 'Main', isDefault: true }];
+    mockWishlistState.activeWishlist = mockWishlistState.wishlists[0];
+    mockWishlistState.activeWishlistId = 'wishlist-1';
+    render(WishlistsDashboard);
+
+    expect(screen.getByTitle('wishlist_view_table')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the chosen view when the user goes back to it', () => {
+    // SvelteKit restores the first URL of the page, and gives the one of the shallow `goto` apart
+    Object.assign(page, {
+      shallow: { params: {}, route: null, url: new URL('http://localhost/wishlists?view=table') }
     });
     mockWishlistState.wishlists = [{ id: 'wishlist-1', name: 'Main', isDefault: true }];
     mockWishlistState.activeWishlist = mockWishlistState.wishlists[0];

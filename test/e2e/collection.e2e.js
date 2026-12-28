@@ -57,6 +57,27 @@ describe('Collection', () => {
     );
   });
 
+  it('goes back to the page that the model was opened from', async () => {
+    const path = async () => new URL(await browser.getUrl()).pathname;
+    const isOnModel = async () => /^\/collection\/.+/.test(await path());
+    const back = '//main//a[@aria-label="Back"]';
+    // The depot names the vehicle, and the model only by its product code
+    const vehicle = '//main//table//tr[contains(., "E2E-COLL")]//th//a';
+
+    await goTo('/depot');
+    await pressUntil(vehicle, isOnModel);
+    await pressUntil(back, async () => (await path()) === '/depot');
+
+    // The search bar loads the app again to open a model
+    await $('header input[type="text"]').setValue('Collected locomotive');
+    await press($('//header//button[contains(., "Collected locomotive")]'));
+    await browser.waitUntil(isOnModel);
+    await pressUntil(back, async () => (await path()) === '/depot');
+    await expect($(vehicle)).toBeExisting();
+
+    await pressUntil(vehicle, isOnModel);
+  });
+
   it('keeps an edited field', async () => {
     await pressUntil(`${notes}button`, () => $(`${notes}*//textarea`).isExisting());
     await $(`${notes}*//textarea`).setValue('Runs quietly');

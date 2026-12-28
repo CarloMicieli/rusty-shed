@@ -52,9 +52,10 @@
   const groups = $derived(groupWishlistItems(items));
   const otherTargets = $derived(wishlists.filter((w) => w.id !== activeWishlistId));
 
-  // The URL only gives the initial view: a shallow `goto` doesn't update `page.url`
+  // The URL only gives the initial view: a shallow `goto` doesn't update `page.url`. After going
+  // back to this page, the URL of that `goto` is in `page.shallow`.
   let viewMode = $state<'grid' | 'table'>(
-    page.url.searchParams.get('view') === 'table' ? 'table' : 'grid'
+    (page.shallow?.url ?? page.url).searchParams.get('view') === 'table' ? 'table' : 'grid'
   );
 
   let showAddModelDrawer = $state(false);
