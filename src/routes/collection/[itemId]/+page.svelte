@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
+  import { goBack } from '#lib/go-back.ts';
   import Wrench from '@lucide/svelte/icons/wrench';
   import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
   import { CollectionItemState } from '#lib/features/collecting/CollectionItemState.svelte.ts';
@@ -69,8 +69,8 @@
     const result = await collectionState.deleteItem(itemId);
     isDeleting = false;
     showDeleteResult(result);
-    // Going back must not lead to a model that is gone
-    if (result.ok) await goto(resolve('collection'), { replace: true });
+    // Only going forward again leads to the model that is gone, and its page says so
+    if (result.ok) await goBack(resolve('collection'));
   }
 
   onMount(() => {
@@ -103,18 +103,18 @@
   <div class="flex h-64 flex-col items-center justify-center gap-4 text-center">
     <p class="text-lg font-semibold text-destructive">{m.collection_item_not_found()}</p>
     <p class="text-sm text-muted-foreground">{m.collection_item_not_found_message()}</p>
-    <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
+    <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} toOrigin />
   </div>
 {:else if itemState.error}
   <div class="flex h-64 flex-col items-center justify-center gap-4 text-center">
     <p class="text-lg font-semibold text-destructive">{m.collection_item_error()}</p>
     <p class="text-sm text-muted-foreground">{getErrorMessage(itemState.error)}</p>
-    <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
+    <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} toOrigin />
   </div>
 {:else if collectionItem}
   <div class="w-full max-w-full">
     <div class="mb-4 flex items-center justify-between gap-4">
-      <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} />
+      <DetailBackLink path="/collection" ariaLabel={m.collection_item_back()} toOrigin />
       <div class="flex flex-wrap items-center justify-end gap-2">
         {#if serviceableIds.length > 0 && dueCards.length === 0}
           {#if serviceableVehicles.length === 1}

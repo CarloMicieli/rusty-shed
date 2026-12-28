@@ -108,12 +108,22 @@
   <div class="flex h-64 flex-col items-center justify-center gap-4 text-center">
     <p class="text-lg font-semibold text-destructive">{m.wishlist_item_not_found()}</p>
     <p class="text-sm text-muted-foreground">{m.wishlist_item_not_found_message()}</p>
-    <DetailBackLink path="/wishlists" ariaLabel={m.wishlist_item_back()} query={backQuery} />
+    <DetailBackLink
+      path="/wishlists"
+      ariaLabel={m.wishlist_item_back()}
+      query={backQuery}
+      toOrigin
+    />
   </div>
 {:else if itemState.error && !wishlistItem}
   <div class="flex h-64 flex-col items-center justify-center gap-4 text-center">
     <p class="text-lg font-semibold text-destructive">{getErrorMessage(itemState.error)}</p>
-    <DetailBackLink path="/wishlists" ariaLabel={m.wishlist_item_back()} query={backQuery} />
+    <DetailBackLink
+      path="/wishlists"
+      ariaLabel={m.wishlist_item_back()}
+      query={backQuery}
+      toOrigin
+    />
   </div>
 {:else if wishlistItem}
   <div class="w-full max-w-full">
@@ -121,6 +131,7 @@
       path="/wishlists"
       ariaLabel={m.wishlist_item_back()}
       query={backQuery}
+      toOrigin
       class="mb-4"
     />
 

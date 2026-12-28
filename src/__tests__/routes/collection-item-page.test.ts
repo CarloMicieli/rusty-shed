@@ -236,6 +236,21 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     expect(toaster.error).toHaveBeenCalledTimes(deleted ? 0 : 1);
   });
 
+  it('returns to the page the model was opened from after deleting it', async () => {
+    const length = vi.spyOn(history, 'length', 'get').mockReturnValue(2);
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    mockCollectionState.deleteItem.mockResolvedValue({ ok: true, data: collectionItem.id });
+    renderItem(collectionItem);
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'components_deleteButton' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'common_delete' }));
+
+    await waitFor(() => expect(back).toHaveBeenCalledOnce());
+    expect(goto).not.toHaveBeenCalled();
+    length.mockRestore();
+    back.mockRestore();
+  });
+
   it('does not offer to delete a sold model', async () => {
     renderItem({ ...collectionItem, removedDate: '2026-11-20' });
 

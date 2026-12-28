@@ -70,6 +70,21 @@ describe('Wishlists', () => {
     await goTo('/wishlists');
   });
 
+  it('goes back to the table that the model was opened from', async () => {
+    const table = '//main//button[@title="Table View"]';
+    const isTable = async () => (await $(table).getAttribute('aria-pressed')) === 'true';
+    const row = '//main//tr//*[contains(text(), "Wished locomotive")]';
+    await pressUntil(table, isTable);
+    await pressUntil(row, async () => (await browser.getUrl()).includes('/items/'));
+    await pressUntil(
+      '//main//a[@aria-label="Back"]',
+      async () => new URL(await browser.getUrl()).pathname === '/wishlists'
+    );
+    await browser.waitUntil(isTable);
+    await expect($(row)).toBeExisting();
+    await pressUntil('//main//button[@title="Grid View"]', async () => !(await isTable()));
+  });
+
   it('tracks the price of a shop', async () => {
     await pressUntil(model, async () => (await browser.getUrl()).includes('/items/'));
     const drawer = await openDialog(
