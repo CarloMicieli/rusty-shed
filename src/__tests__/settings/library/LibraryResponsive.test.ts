@@ -21,7 +21,13 @@ const paginationProps = {
 describe('EntityCards – mobile card layout', () => {
   it('renders all rows as card items', () => {
     render(EntityCards, {
-      props: { rows, onEdit: vi.fn(), onDelete: vi.fn(), onMerge: vi.fn() }
+      props: {
+        rows,
+        onEdit: vi.fn(),
+        onDelete: vi.fn(),
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
+      }
     });
 
     expect(screen.getByText('Acme')).toBeInTheDocument();
@@ -30,7 +36,13 @@ describe('EntityCards – mobile card layout', () => {
 
   it('includes edit, delete, and merge buttons per row (action parity)', () => {
     render(EntityCards, {
-      props: { rows: [rows[0]], onEdit: vi.fn(), onDelete: vi.fn(), onMerge: vi.fn() }
+      props: {
+        rows: [rows[0]],
+        onEdit: vi.fn(),
+        onDelete: vi.fn(),
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
+      }
     });
 
     expect(screen.getByRole('button', { name: /edit acme/i })).toBeInTheDocument();
@@ -40,7 +52,13 @@ describe('EntityCards – mobile card layout', () => {
 
   it('disables edit and merge for protected rows', () => {
     render(EntityCards, {
-      props: { rows: [rows[1]], onEdit: vi.fn(), onDelete: vi.fn(), onMerge: vi.fn() }
+      props: {
+        rows: [rows[1]],
+        onEdit: vi.fn(),
+        onDelete: vi.fn(),
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
+      }
     });
 
     expect(screen.getByRole('button', { name: /edit protected co/i })).toBeDisabled();
@@ -50,7 +68,13 @@ describe('EntityCards – mobile card layout', () => {
 
   it('shows country code when present', () => {
     render(EntityCards, {
-      props: { rows: [rows[0]], onEdit: vi.fn(), onDelete: vi.fn(), onMerge: vi.fn() }
+      props: {
+        rows: [rows[0]],
+        onEdit: vi.fn(),
+        onDelete: vi.fn(),
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
+      }
     });
 
     expect(screen.getByText('DE')).toBeInTheDocument();
@@ -66,6 +90,7 @@ describe('EntityTabs – both layouts are rendered to DOM', () => {
         onEdit: vi.fn(),
         onDelete: vi.fn(),
         onMerge: vi.fn(),
+        onToggleFavourite: vi.fn(),
         rows: [rows[0]],
         ...paginationProps
       }
@@ -84,6 +109,7 @@ describe('EntityTabs – both layouts are rendered to DOM', () => {
         onEdit: vi.fn(),
         onDelete: vi.fn(),
         onMerge: vi.fn(),
+        onToggleFavourite: vi.fn(),
         rows: [],
         totalItems: 0,
         totalPages: 0,

@@ -212,6 +212,18 @@ impl<'conn> SellerMergePort for SqliteSellerMergePort<'conn> {
                 .map_err(|e| DomainError::infrastructure(e.to_string()))?
                 .rows_affected() as i64;
 
+        // What was decided for the target stays, and otherwise that of the source goes on
+        sqlx::query(
+            "UPDATE sellers \
+             SET is_favourite = (SELECT is_favourite FROM sellers WHERE id = ?1) \
+             WHERE id = ?2 AND is_favourite IS NULL",
+        )
+        .bind(source_id.as_ref())
+        .bind(target_id.as_ref())
+        .execute(&mut *self.executor)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
         let deleted = sqlx::query(
             r#"
             DELETE FROM sellers

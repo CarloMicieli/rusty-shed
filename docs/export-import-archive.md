@@ -100,7 +100,7 @@ The relevant entity groups are:
 - `railwayModels`: catalogue models, including localized descriptions/details and nested rolling-stock records.
 - `collectionItems`: owned collection records, condition, notes, images, and purchase/sale information.
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
-- `sellers`: shops or private sellers and optional addresses.
+- `sellers`: shops or private sellers and optional addresses. `isFavourite` is `true` for a favourite and `false` when the user removed the seller from the favourites, so that it isn't added again automatically; without it, nothing was decided yet. On import, a seller that is already in the app takes the value only when nothing was decided there. Versions of the application from before `isFavourite` refuse an archive that has it. Optional: archives made before it existed still import.
 - `budget`: the spending limit, and `extraBudgets`: the amounts added to single months.
 - `maintenanceCards` and their nested `events`: service history for collection items.
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.

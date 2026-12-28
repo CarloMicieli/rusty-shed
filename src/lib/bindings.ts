@@ -361,6 +361,8 @@ export const commands = {
 	 */
 	deleteSeller: (id: SellerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_seller", { id }, options),
 	mergeSellers: (args: MergeSellerArgs, options?: InvokeOptions) => __TAURI_INVOKE<SellerMergeResult>("merge_sellers", { args }, options),
+	/** Add a seller to the favourites, or remove it. A removed one never comes back on its own. */
+	setSellerFavourite: (id: SellerId, isFavourite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_seller_favourite", { id, isFavourite }, options),
 	/**
 	 * Command handler to create a new track inventory.
 	 *
@@ -6740,6 +6742,8 @@ export type SellerView_Deserialize = {
 	address?: Address_Deserialize | null,
 	/**  Whether this row is system-seeded and protected. */
 	isSystemSeeded: boolean,
+	/**  Whether it is one of the favourite sellers of the user. */
+	isFavourite: boolean,
 	/**  Total usage count across buyer and seller references. */
 	usageCount: number,
 };
@@ -6767,6 +6771,8 @@ export type SellerView_Serialize = {
 	address: Address_Serialize | null,
 	/**  Whether this row is system-seeded and protected. */
 	isSystemSeeded: boolean,
+	/**  Whether it is one of the favourite sellers of the user. */
+	isFavourite: boolean,
 	/**  Total usage count across buyer and seller references. */
 	usageCount: number,
 };

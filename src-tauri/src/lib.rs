@@ -272,6 +272,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             sellers_command_handlers::update_seller,
             sellers_command_handlers::delete_seller,
             sellers_command_handlers::merge_sellers,
+            sellers_command_handlers::set_seller_favourite,
             railway_tracks_command_handlers::create_railway_track_inventory,
             railway_tracks_command_handlers::rename_railway_track_inventory,
             railway_tracks_command_handlers::add_railway_track_purchase,

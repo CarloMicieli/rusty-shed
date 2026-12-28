@@ -46,6 +46,7 @@ mod tests {
             website_url: None,
             address: None,
             is_system_seeded: false,
+            is_favourite: false,
             usage_count: 0,
         };
 

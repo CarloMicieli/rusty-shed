@@ -1,10 +1,12 @@
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
-use crate::core::infrastructure::usage_queries::canonical_party_usage_count;
+use crate::core::infrastructure::usage_queries::{
+    canonical_party_usage_count, seller_purchase_counts,
+};
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_event::SellerEvent;
 use crate::sellers::domain::seller_id::SellerId;
-use crate::sellers::domain::{SellersRepository, SellersUowExt};
+use crate::sellers::domain::{SellerPurchaseCounts, SellersRepository, SellersUowExt};
 use crate::sellers::infrastructure::database;
 use chrono::Utc;
 use isocountry::CountryCode;
@@ -207,6 +209,18 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
                         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
                     }
                 }
+                SellerEvent::FavouriteChanged {
+                    aggregate_id,
+                    status,
+                } => {
+                    database::set_seller_favourite(
+                        &mut *self.executor,
+                        &aggregate_id.0,
+                        status.to_flag(),
+                    )
+                    .await
+                    .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+                }
                 SellerEvent::Deleted { aggregate_id } => {
                     database::delete_seller(&mut *self.executor, &aggregate_id.0)
                         .await
@@ -222,6 +236,16 @@ impl<'conn> SellersRepository for SqliteSellersRepository<'conn> {
         canonical_party_usage_count(&mut *self.executor, id.as_ref())
             .await
             .map_err(|e| DomainError::infrastructure(e.to_string()))
+    }
+
+    async fn purchase_counts(
+        &mut self,
+        id: &SellerId,
+    ) -> Result<SellerPurchaseCounts, DomainError> {
+        let (from_seller, total) = seller_purchase_counts(&mut *self.executor, id.as_ref())
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(SellerPurchaseCounts { from_seller, total })
     }
 }
 

@@ -13,6 +13,8 @@
   import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { publicationTitle } from '../utils/publications';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import type { SelectOption } from '#lib/types/select-option.ts';
 
   interface Props {
     item: PublicationView;
@@ -34,7 +36,7 @@
       untrack(() => item.ownership?.acquiredAt) ??
       today(getLocalTimeZone()).toString()
   );
-  let sellers = $state.raw(
+  let sellers = $state.raw<SelectOption[]>(
     current?.sellerId ? [{ value: current.sellerId, label: current.sellerName ?? '' }] : []
   );
   let isSubmitted = $state(false);
@@ -47,7 +49,7 @@
 
   onMount(async () => {
     const result = await publications.loadSellers();
-    if (result.ok) sellers = result.data.map(({ id: value, name: label }) => ({ value, label }));
+    if (result.ok) sellers = sellerOptions(result.data);
     else error = m.scenery_error_load_form();
   });
 

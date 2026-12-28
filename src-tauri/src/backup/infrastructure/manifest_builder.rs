@@ -200,7 +200,7 @@ fn localized_texts(rows: &[sqlx::sqlite::SqliteRow]) -> (Map<String, Value>, Map
 /// Centralises the field mapping so both the explicit-sellers export and the
 /// auto-include-sellers-for-track-purchases path produce identical output.
 /// Expects the row to contain: id, name, type, email, phone, website_url,
-/// street_address, city, state_region, postal_code, country_code.
+/// street_address, city, state_region, postal_code, country_code, is_favourite.
 fn build_seller_value(row: &sqlx::sqlite::SqliteRow) -> Value {
     let address_obj = strip_null_fields(json!({
         "street": row.try_get::<Option<String>, _>("street_address").ok().flatten(),
@@ -226,6 +226,7 @@ fn build_seller_value(row: &sqlx::sqlite::SqliteRow) -> Value {
         "phone": row.try_get::<Option<String>, _>("phone").ok().flatten(),
         "websiteUrl": row.try_get::<Option<String>, _>("website_url").ok().flatten(),
         "address": address,
+        "isFavourite": row.try_get::<Option<bool>, _>("is_favourite").ok().flatten(),
     }))
 }
 
@@ -613,7 +614,7 @@ async fn export_sellers_if_needed(
 
     let rows = sqlx::query(
         "SELECT id, name, type, email, phone, website_url, \
-                street_address, city, state_region, postal_code, country_code \
+                street_address, city, state_region, postal_code, country_code, is_favourite \
          FROM sellers ORDER BY name",
     )
     .fetch_all(pool)
@@ -855,7 +856,7 @@ async fn add_referenced_sellers(
             .join(", ");
         let query = format!(
             "SELECT id, name, type, email, phone, website_url, \
-                    street_address, city, state_region, postal_code, country_code \
+                    street_address, city, state_region, postal_code, country_code, is_favourite \
              FROM sellers WHERE id IN ({}) ORDER BY name",
             placeholders
         );

@@ -33,6 +33,7 @@
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import { SparePurchaseOptions } from './SparePartsFormStates.svelte';
   import SpareProductDrawer from './SpareProductDrawer.svelte';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     open?: boolean;
@@ -234,7 +235,7 @@
       <FormSelect
         id="spare-purchase-seller"
         label={m.track_purchase_field_seller()}
-        options={options.sellers.map(({ id: value, name: label }) => ({ value, label }))}
+        options={sellerOptions(options.sellers)}
         bind:value={$form.sellerId}
         placeholder={m.spare_parts_seller_placeholder()}
         error={$errors.sellerId?.[0]}

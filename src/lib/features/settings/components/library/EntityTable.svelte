@@ -18,9 +18,10 @@
     onEdit: (row: LibraryEntityRow) => void;
     onDelete: (row: LibraryEntityRow) => void;
     onMerge: (row: LibraryEntityRow) => void;
+    onToggleFavourite: (row: LibraryEntityRow) => void;
   }
 
-  let { rows, onEdit, onDelete, onMerge }: Props = $props();
+  let { rows, onEdit, onDelete, onMerge, onToggleFavourite }: Props = $props();
 </script>
 
 <div class="overflow-hidden rounded-lg border border-border bg-card">
@@ -60,6 +61,7 @@
               {onEdit}
               {onDelete}
               {onMerge}
+              {onToggleFavourite}
               editDisabled={badge.kind === 'protected'}
               deleteDisabled={badge.kind === 'protected' || badge.kind === 'in-use'}
               mergeDisabled={badge.kind === 'protected'}

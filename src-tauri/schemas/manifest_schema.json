@@ -873,6 +873,10 @@
         "address": {
           "$ref": "#/$defs/Address",
           "description": "Postal address of the seller"
+        },
+        "isFavourite": {
+          "type": "boolean",
+          "description": "Whether the seller is a favourite. False when the user removed it from the favourites, absent when nobody decided yet"
         }
       },
       "additionalProperties": false

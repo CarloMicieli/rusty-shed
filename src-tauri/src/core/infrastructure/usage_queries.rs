@@ -59,3 +59,31 @@ pub async fn canonical_party_usage_count(
     .fetch_one(executor)
     .await
 }
+
+/// Counts the purchases of every kind from a seller, and all of them.
+pub async fn seller_purchase_counts(
+    executor: &mut sqlx::SqliteConnection,
+    seller_id: &str,
+) -> sqlx::Result<(i64, i64)> {
+    sqlx::query_as::<_, (i64, i64)>(
+        r#"
+        SELECT COUNT(CASE WHEN seller_id = ?1 THEN 1 END), COUNT(*)
+        FROM (
+            SELECT seller_id FROM purchase_infos
+            UNION ALL
+            SELECT seller_id FROM track_purchases
+            UNION ALL
+            SELECT seller_id FROM scenery_purchases
+            UNION ALL
+            SELECT seller_id FROM decoder_purchases
+            UNION ALL
+            SELECT seller_id FROM spare_purchases
+            UNION ALL
+            SELECT seller_id FROM publication_purchases
+        )
+        "#,
+    )
+    .bind(seller_id)
+    .fetch_one(executor)
+    .await
+}

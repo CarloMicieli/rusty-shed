@@ -1,5 +1,6 @@
 use crate::core::domain::address::AddressFields;
 use crate::core::domain::metadata::Metadata;
+use crate::sellers::domain::FavouriteStatus;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::infrastructure::entities::SellerRow;
@@ -49,6 +50,7 @@ impl From<SellerRow> for Seller {
             address,
             metadata,
             is_system_seeded: row.is_system_seeded != 0,
+            favourite: FavouriteStatus::from_flag(row.is_favourite),
             pending_events: Vec::new(),
         }
     }
@@ -79,6 +81,7 @@ mod tests {
             updated_at: "2026-01-01T00:00:00Z".to_string(),
             version: 256,
             is_system_seeded: 0,
+            is_favourite: None,
         };
 
         assert_eq!(Seller::from(row).metadata.version, 256);

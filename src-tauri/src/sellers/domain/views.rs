@@ -27,6 +27,8 @@ pub struct SellerView {
     pub address: Option<Address>,
     /// Whether this row is system-seeded and protected.
     pub is_system_seeded: bool,
+    /// Whether it is one of the favourite sellers of the user.
+    pub is_favourite: bool,
     /// Total usage count across buyer and seller references.
     pub usage_count: i64,
 }
@@ -42,6 +44,7 @@ impl From<Seller> for SellerView {
             website_url: s.website_url,
             address: s.address,
             is_system_seeded: s.is_system_seeded,
+            is_favourite: s.favourite.is_favourite(),
             usage_count: 0,
         }
     }

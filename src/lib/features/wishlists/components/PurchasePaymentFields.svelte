@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FormCurrency } from '#lib/components/drawer/index.ts';
+  import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import * as Select from '#lib/components/ui/select/index.ts';
   import { CurrencyInput } from '#lib/components/index.ts';
@@ -7,6 +7,7 @@
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { CalendarDate } from '@internationalized/date';
   import type { Currency, SellerView } from '#lib/bindings.ts';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     priceAmount: number | null;
@@ -134,26 +135,16 @@
 </div>
 
 <!-- Seller (optional) -->
-<div class="space-y-2">
-  <label
-    for="purchase-seller"
-    class="text-[10px] font-bold tracking-widest text-muted-foreground uppercase"
-  >
-    {m.purchase_dialog_seller_label()}
-  </label>
-  <select
-    id="purchase-seller"
-    bind:value={selectedSellerId}
-    disabled={isSubmitting}
-    class="h-10 w-full rounded-md border border-layout-border bg-layout-surface px-3 text-sm text-foreground focus-visible:border-primary/60 focus-visible:ring-[3px] focus-visible:ring-primary/20 focus-visible:outline-none"
-  >
-    <option value="">{m.purchase_dialog_seller_placeholder()}</option>
-    {#each sellers as seller (seller.id)}
-      <option value={seller.id}>{seller.name}</option>
-    {/each}
-  </select>
-  {#if sellersError}<p class="text-xs text-destructive">{sellersError}</p>{/if}
-</div>
+<FormSelect
+  id="purchase-seller"
+  label={m.purchase_dialog_seller_label()}
+  options={sellerOptions(sellers)}
+  bind:value={selectedSellerId}
+  emptyOption={{ value: '', label: m.purchase_dialog_seller_placeholder() }}
+  error={sellersError}
+  disabled={isSubmitting}
+  isSearchable
+/>
 
 <!-- Condition inputs (2×2: Purchase + Model on row 1, Box spanning row 2) -->
 <div class="grid grid-cols-2 gap-4">

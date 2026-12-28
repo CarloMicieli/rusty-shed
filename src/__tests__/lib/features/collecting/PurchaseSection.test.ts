@@ -219,6 +219,7 @@ describe('PurchaseSection', () => {
         websiteUrl: null,
         address: null,
         isSystemSeeded: false,
+        isFavourite: false,
         usageCount: 0
       },
       {
@@ -230,6 +231,7 @@ describe('PurchaseSection', () => {
         websiteUrl: null,
         address: null,
         isSystemSeeded: false,
+        isFavourite: false,
         usageCount: 0
       }
     ];

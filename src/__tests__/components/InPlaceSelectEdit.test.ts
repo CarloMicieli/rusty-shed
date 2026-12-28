@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/svelte';
+import { render, fireEvent, screen } from '@testing-library/svelte';
 import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
 
 vi.mock('#lib/paraglide/messages.js', () => ({
   edit_save_error: () => 'Failed to save',
-  edit_field_placeholder_empty: () => '—'
+  edit_field_placeholder_empty: () => '—',
+  seller_option_favourite: () => 'favourite'
 }));
 
 const OPTIONS = [
@@ -119,5 +120,31 @@ describe('InPlaceSelectEdit', () => {
       });
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('Failed to save');
     });
+  });
+
+  it('moves over the options with the keyboard, skipping the headings', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(InPlaceSelectEdit, {
+      props: {
+        value: 'a',
+        displayLabel: 'A',
+        options: [
+          { value: 'a', label: 'A', isFavourite: true, group: 'Favourites' },
+          { value: 'b', label: 'B', group: 'Others' }
+        ],
+        onSave
+      }
+    });
+    await fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByText('Favourites')).toBeInTheDocument();
+    expect(screen.getByText('Others')).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.getByRole('option', { name: /favourite/ })).toHaveTextContent('A');
+
+    const list = screen.getByRole('listbox');
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+    await fireEvent.keyDown(list, { key: 'Enter' });
+    expect(onSave).toHaveBeenCalledWith('b');
   });
 });

@@ -1,6 +1,7 @@
 use crate::core::domain::address::AddressFields;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
+use crate::sellers::domain::FavouriteStatus;
 use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_event::SellerEvent;
@@ -62,6 +63,7 @@ impl CreateSeller {
             address,
             metadata: Metadata::default(),
             is_system_seeded: false,
+            favourite: FavouriteStatus::default(),
             pending_events: Vec::new(),
         };
 

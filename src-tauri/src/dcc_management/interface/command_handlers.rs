@@ -18,6 +18,7 @@ use crate::dcc_management::interface::command_args::{
 };
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use garde::Validate;
 use tracing::info;
@@ -181,6 +182,7 @@ pub async fn add_decoder_purchase_inner(
         .pricing()
         .quote([args.unit_price.currency], args.purchase_date)
         .await?;
+    let seller_id = Some(args.seller_id.clone());
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddDecoderPurchaseUseCase::execute(
         &mut unit_of_work,
@@ -195,6 +197,7 @@ pub async fn add_decoder_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(result)
 }
@@ -230,6 +233,7 @@ pub async fn update_decoder_purchase_inner(
             args.purchase_date,
         )
         .await?;
+    let seller_id = Some(args.seller_id.clone());
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateDecoderPurchaseUseCase::execute(&mut unit_of_work, purchase_id.clone(), args.into())
         .await?;
@@ -240,6 +244,7 @@ pub async fn update_decoder_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(())
 }

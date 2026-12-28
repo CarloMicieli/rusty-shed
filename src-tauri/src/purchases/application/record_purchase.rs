@@ -28,6 +28,8 @@ use crate::maintenance::domain::{
 use crate::publications::application::PurchasePublicationUseCase;
 use crate::publications::domain::{PublicationId, PublicationPurchase, PublicationsUowExt};
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
+use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 
@@ -127,6 +129,7 @@ impl RecordPurchase {
             + SceneryInventoryUowExt
             + SparePartsUowExt
             + PurchaseValuesUowExt
+            + SellersUowExt
             + Send,
         P: IdProvider<DecoderPurchaseId>
             + IdProvider<TrackPurchaseId>
@@ -251,7 +254,7 @@ impl RecordPurchase {
 
         if !models.is_empty() {
             let input = RecordAcquisitionInput {
-                seller_id,
+                seller_id: seller_id.clone(),
                 purchase_date,
                 lang,
                 items: models,
@@ -272,7 +275,7 @@ impl RecordPurchase {
         for (kind, id) in recorded {
             ValuePurchase::execute(unit_of_work, kind, &id, quote).await?;
         }
-        Ok(())
+        FavouriteFrequentSeller::execute(unit_of_work, seller_id.as_ref()).await
     }
 }
 

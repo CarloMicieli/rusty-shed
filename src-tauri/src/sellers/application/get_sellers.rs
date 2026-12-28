@@ -34,6 +34,7 @@ mod tests {
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::metadata::Metadata;
     use crate::sellers::application::testing::FakeUow;
+    use crate::sellers::domain::FavouriteStatus;
     use crate::sellers::domain::MockSellersRepository;
     use crate::sellers::domain::seller::Seller;
     use crate::sellers::domain::seller_id::SellerId;
@@ -64,6 +65,7 @@ mod tests {
             address: None,
             metadata: Metadata::default(),
             is_system_seeded: false,
+            favourite: FavouriteStatus::default(),
             pending_events: Vec::new(),
         };
 

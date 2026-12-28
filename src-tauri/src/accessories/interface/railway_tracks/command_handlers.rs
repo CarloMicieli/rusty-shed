@@ -14,6 +14,7 @@ use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use garde::Validate;
 use std::convert::TryInto;
@@ -101,11 +102,13 @@ pub async fn add_railway_track_purchase_inner(
         .quote([input.price.currency], input.purchase_date)
         .await?;
 
+    let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let id_provider = RuntimeIdProvider::new();
 
     let id = AddTrackPurchaseUseCase::execute(&mut unit_of_work, id_provider, input).await?;
     ValuePurchase::execute(&mut unit_of_work, PurchaseKind::Track, id.as_ref(), &quote).await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
 
     unit_of_work.commit().await?;
 
@@ -149,6 +152,7 @@ pub async fn update_railway_track_purchase_inner(
         .quote_change(current.as_ref(), input.price.currency, input.purchase_date)
         .await?;
 
+    let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
 
     UpdateTrackPurchaseUseCase::execute(&mut unit_of_work, input).await?;
@@ -159,6 +163,7 @@ pub async fn update_railway_track_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
 
     unit_of_work.commit().await?;
 

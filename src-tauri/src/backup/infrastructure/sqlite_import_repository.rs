@@ -1003,8 +1003,8 @@ impl SqliteImportRepository {
             let result = sqlx::query(
                 "INSERT INTO sellers \
                  (id, name, type, email, phone, website_url, \
-                  street_address, city, state_region, postal_code, country_code) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  street_address, city, state_region, postal_code, country_code, is_favourite) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&seller.id)
             .bind(&seller.name)
@@ -1017,12 +1017,30 @@ impl SqliteImportRepository {
             .bind(address.and_then(|a| a.region.as_deref()))
             .bind(address.and_then(|a| a.postal_code.as_deref()))
             .bind(address.and_then(|a| a.country_code.as_deref()))
+            .bind(seller.is_favourite)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::Sellers, &label, result)? {
                 continue;
             }
             added += 1;
+        }
+
+        // The shops that come with the application are always there already. What was decided
+        // here about a seller stays.
+        for seller in data
+            .sellers
+            .iter()
+            .filter(|s| !new_ids.seller_ids.contains(&s.id) && s.is_favourite.is_some())
+        {
+            sqlx::query(
+                "UPDATE sellers SET is_favourite = ?2 WHERE id = ?1 AND is_favourite IS NULL",
+            )
+            .bind(&seller.id)
+            .bind(seller.is_favourite)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
         }
 
         Ok(added)
@@ -3435,6 +3453,7 @@ mod tests {
             id: "trn:seller:e2e".to_string(),
             name: "E2E Seller".to_string(),
             seller_type: "SHOP".to_string(),
+            is_favourite: None,
             email: None,
             phone: None,
             website_url: None,

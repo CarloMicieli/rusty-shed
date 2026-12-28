@@ -8,6 +8,7 @@ use crate::sellers::application::get_seller_by_id::GetSellerById;
 use crate::sellers::application::get_sellers::GetSellers;
 use crate::sellers::application::merge_seller::MergeSeller;
 use crate::sellers::application::seller_view::SellerView;
+use crate::sellers::application::set_seller_favourite::SetSellerFavourite;
 use crate::sellers::application::update_seller::{UpdateSellerInput, UpdateSellerUseCase};
 use crate::sellers::domain::SellersUowExt;
 use crate::sellers::domain::seller_id::SellerId;
@@ -256,6 +257,29 @@ pub async fn delete_seller(
     id: SellerId,
 ) -> Result<(), CommandError> {
     delete_seller_inner(&state, id).await
+}
+
+pub async fn set_seller_favourite_inner(
+    state: &AppState,
+    id: SellerId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    info!("Setting seller {} as a favourite: {}", id, is_favourite);
+
+    let mut unit_of_work = state.unit_of_work().await?;
+    SetSellerFavourite::execute(&mut unit_of_work, &id, is_favourite).await?;
+    unit_of_work.commit().await
+}
+
+/// Add a seller to the favourites, or remove it. A removed one never comes back on its own.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_seller_favourite(
+    state: tauri::State<'_, AppState>,
+    id: SellerId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    set_seller_favourite_inner(&state, id, is_favourite).await
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -1439,5 +1463,98 @@ mod tests {
             "Expected Conflict, got: {result:?}"
         );
         assert_eq!(stored_sellers(&pool).await[1].1, "Second Shop");
+    }
+
+    async fn add_seller(pool: &SqlitePool, id: &str, is_seeded: bool, favourite: Option<bool>) {
+        sqlx::query(
+            "INSERT INTO sellers (id, name, type, is_system_seeded, is_favourite) \
+             VALUES (?1, ?1, 'SHOP', ?2, ?3)",
+        )
+        .bind(id)
+        .bind(is_seeded)
+        .bind(favourite)
+        .execute(pool)
+        .await
+        .expect("seller should insert");
+    }
+
+    async fn stored_favourite(pool: &SqlitePool, id: &str) -> Option<bool> {
+        sqlx::query_scalar("SELECT is_favourite FROM sellers WHERE id = ?1")
+            .bind(id)
+            .fetch_one(pool)
+            .await
+            .expect("seller should be stored")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_and_remove_a_built_in_favourite(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = SellerId("trn:seller:built-in".to_string());
+        add_seller(&pool, &id.0, true, None).await;
+
+        for is_favourite in [true, false, true] {
+            set_seller_favourite_inner(&state, id.clone(), is_favourite)
+                .await
+                .expect("the favourite should be saved");
+
+            assert_eq!(stored_favourite(&pool, &id.0).await, Some(is_favourite));
+            let sellers = get_sellers_inner(&state).await.expect("sellers");
+            assert_eq!(sellers[0].is_favourite, is_favourite);
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_find_a_missing_seller_to_favour(pool: SqlitePool) {
+        let id = SellerId("trn:seller:missing".to_string());
+
+        let result = set_seller_favourite_inner(&app_state(pool), id, true).await;
+
+        assert!(
+            matches!(result, Err(CommandError::NotFound { .. })),
+            "{result:?}"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_a_favourite_when_the_seller_is_edited(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let id = "trn:seller:shop";
+        add_seller(&pool, id, false, Some(true)).await;
+
+        update_seller_inner(&state, update_payload(id, "New name"))
+            .await
+            .expect("seller should be updated");
+
+        assert_eq!(stored_favourite(&pool, id).await, Some(true));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_merge_a_favourite_into_an_undecided_seller_only(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let source_id = "trn:seller:source";
+        let target_id = "trn:seller:target";
+        let cases = [
+            (Some(true), None, Some(true)),
+            (Some(false), None, Some(false)),
+            (Some(true), Some(false), Some(false)),
+            (None, Some(true), Some(true)),
+            (None, None, None),
+        ];
+        for (source, target, expected) in cases {
+            add_seller(&pool, source_id, false, source).await;
+            add_seller(&pool, target_id, false, target).await;
+            let args = MergeSellerArgs {
+                source_id: SellerId(source_id.to_string()),
+                target_id: SellerId(target_id.to_string()),
+            };
+
+            merge_sellers_inner(&state, args).await.expect("a merge");
+
+            assert_eq!(stored_favourite(&pool, target_id).await, expected);
+            sqlx::query("DELETE FROM sellers")
+                .execute(&pool)
+                .await
+                .expect("delete");
+        }
     }
 }

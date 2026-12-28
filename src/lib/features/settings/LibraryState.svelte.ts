@@ -83,6 +83,13 @@ export class LibraryState {
     return this.#thenLoad(logged('[Library] Failed to delete', remove(id)));
   }
 
+  /** Adds a seller to the favourites, or removes it */
+  setFavourite(id: string, isFavourite: boolean): Promise<SafeResult<null>> {
+    return this.#thenLoad(
+      logged('[Library] Failed to change a favourite', service.setSellerFavourite(id, isFavourite))
+    );
+  }
+
   /** Moves everything from the source to the target, and deletes the source */
   merge(sourceId: string, targetId: string): Promise<SafeResult<{ relinkedCount: number }>> {
     const merge = this.tab === 'manufacturers' ? service.mergeManufacturers : service.mergeSellers;

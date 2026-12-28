@@ -40,3 +40,36 @@ describe('SearchableSelect in Italian', () => {
     expect(screen.getByText('Nessun risultato trovato')).toBeInTheDocument();
   });
 });
+
+describe('SearchableSelect with groups', () => {
+  const options = [
+    { value: 'a', label: 'Zeta Models', isFavourite: true, group: 'Favourites' },
+    { value: 'b', label: 'Alpha Models', group: 'Others' },
+    { value: 'c', label: 'Beta Trains', group: 'Others' }
+  ];
+
+  it('shows a heading above each group and marks the favourites', async () => {
+    render(SearchableSelect, { options });
+    await fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getAllByText('Favourites')).toHaveLength(1);
+    expect(screen.getAllByText('Others')).toHaveLength(1);
+    expect(screen.getAllByText('(favourite)')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Zeta Models/ })).toHaveTextContent('(favourite)');
+  });
+
+  it('keeps only the headings of the options found', async () => {
+    render(SearchableSelect, { options });
+    await fireEvent.click(screen.getByRole('button'));
+    const search = screen.getByPlaceholderText('Search…');
+
+    await fireEvent.input(search, { target: { value: 'models' } });
+    expect(screen.getByText('Favourites')).toBeInTheDocument();
+    expect(screen.getByText('Others')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Trains')).not.toBeInTheDocument();
+
+    await fireEvent.input(search, { target: { value: 'beta' } });
+    expect(screen.queryByText('Favourites')).not.toBeInTheDocument();
+    expect(screen.getByText('Beta Trains')).toBeInTheDocument();
+  });
+});

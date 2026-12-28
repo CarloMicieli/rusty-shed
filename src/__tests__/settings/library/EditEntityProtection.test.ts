@@ -19,7 +19,8 @@ describe('EditEntityProtection', () => {
         ],
         onEdit,
         onDelete: vi.fn(),
-        onMerge: vi.fn()
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
       }
     });
 
@@ -44,7 +45,8 @@ describe('EditEntityProtection', () => {
         rows: [row],
         onEdit,
         onDelete: vi.fn(),
-        onMerge: vi.fn()
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
       }
     });
 

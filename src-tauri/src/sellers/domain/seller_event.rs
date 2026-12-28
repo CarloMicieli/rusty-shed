@@ -1,5 +1,6 @@
 use crate::core::domain::address::Address;
 use crate::core::domain::metadata::Metadata;
+use crate::sellers::domain::favourite::FavouriteStatus;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::domain::seller_type::SellerType;
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,11 @@ pub enum SellerEvent {
         website_url: Option<String>,
         address: Option<Address>,
         metadata: Metadata,
+    },
+    /// The seller was added to the favourites, or removed from them.
+    FavouriteChanged {
+        aggregate_id: SellerId,
+        status: FavouriteStatus,
     },
     Deleted {
         aggregate_id: SellerId,

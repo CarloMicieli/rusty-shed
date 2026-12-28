@@ -18,4 +18,5 @@ pub struct SellerRow {
     pub updated_at: String,
     pub version: i64,
     pub is_system_seeded: i64,
+    pub is_favourite: Option<bool>,
 }

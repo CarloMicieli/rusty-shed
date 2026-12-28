@@ -284,6 +284,7 @@
         websiteUrl: created.websiteUrl,
         address: created.address,
         isSystemSeeded: false,
+        isFavourite: false,
         usageCount: 0
       };
       options.addSeller(nextSeller);

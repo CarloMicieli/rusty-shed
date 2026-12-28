@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Select from '#lib/components/ui/select/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import SelectOptionLabel from '#lib/components/SelectOptionLabel.svelte';
   import type { SelectOption } from '#lib/types/select-option.ts';
   import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
@@ -50,7 +51,6 @@
   }: Props = $props();
 
   const selectedOption = $derived(options.find((o) => o.value === value));
-  const selectedLabel = $derived(selectedOption?.label ?? '');
   const componentId = $props.id();
   const fieldId = $derived(id ?? `drawer-select-${componentId}`);
   const describedBy = $derived(error ? `${fieldId}-error` : undefined);
@@ -93,18 +93,21 @@
             {#if trigger}
               {@render trigger(selectedOption)}
             {:else if value}
-              {selectedLabel}
+              {#if selectedOption}<SelectOptionLabel option={selectedOption} />{/if}
             {:else}
               <span class="text-muted-foreground">{placeholder}</span>
             {/if}
           </Select.Trigger>
           <Select.Content class={contentClass}>
-            {#each options as opt (opt.value)}
+            {#each options as opt, index (opt.value)}
+              {#if opt.group && opt.group !== options[index - 1]?.group}
+                <Select.Label>{opt.group}</Select.Label>
+              {/if}
               <Select.Item value={opt.value} label={opt.label}>
                 {#if item}
                   {@render item(opt)}
                 {:else}
-                  {opt.label}
+                  <SelectOptionLabel option={opt} />
                 {/if}
               </Select.Item>
             {/each}

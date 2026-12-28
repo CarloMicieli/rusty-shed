@@ -1127,6 +1127,80 @@ mod roundtrip {
         }
     }
 
+    async fn favourites(pool: &sqlx::SqlitePool) -> Vec<(String, Option<bool>)> {
+        sqlx::query_as(
+            "SELECT name, is_favourite FROM sellers WHERE id LIKE 'trn:seller:fav-%' ORDER BY id",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("query favourites")
+    }
+
+    async fn add_favourites(pool: &sqlx::SqlitePool, sellers: [(&str, Option<bool>); 3]) {
+        for (index, (name, is_favourite)) in sellers.into_iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO sellers (id, name, type, is_favourite) VALUES (?, ?, 'SHOP', ?)",
+            )
+            .bind(format!("trn:seller:fav-{index}"))
+            .bind(name)
+            .bind(is_favourite)
+            .execute(pool)
+            .await
+            .expect("insert seller");
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_favourite_sellers(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        add_favourites(
+            &pool,
+            [
+                ("Favourite", Some(true)),
+                ("Removed", Some(false)),
+                ("Undecided", None),
+            ],
+        )
+        .await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(favourites(&import_pool).await, favourites(&pool).await);
+    }
+
+    /// The shops that come with the application are always there before an import.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_favourites_only_where_nothing_was_decided(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        add_favourites(
+            &pool,
+            [("A", Some(true)), ("B", Some(true)), ("C", Some(false))],
+        )
+        .await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        add_favourites(
+            &import_pool,
+            [("A", None), ("B", Some(false)), ("C", Some(true))],
+        )
+        .await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(
+            favourites(&import_pool).await,
+            [
+                ("A".to_string(), Some(true)),
+                ("B".to_string(), Some(false)),
+                ("C".to_string(), Some(true)),
+            ]
+        );
+    }
+
     /// A formation category known here under another id: the imported formation must use it.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_link_imported_formations_to_the_local_category(pool: sqlx::SqlitePool) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { favouritesFirst } from '#lib/utils/seller-options.ts';
   import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
 
   interface Props {
@@ -27,8 +28,15 @@
     onConfirm
   }: Props = $props();
 
+  const targets = $derived(favouritesFirst(options.filter(({ id }) => id !== sourceId)));
   const canConfirm = $derived(targetId !== null && targetId.length > 0);
 </script>
+
+{#snippet targetOptions(rows: LibraryEntityRow[])}
+  {#each rows as row (row.id)}
+    <option value={row.id}>{row.name}</option>
+  {/each}
+{/snippet}
 
 <AlertDialog.Root {open} {onOpenChange}>
   <AlertDialog.Content
@@ -61,11 +69,16 @@
         }}
       >
         <option value="">{m.settings_library_merge_target_placeholder()}</option>
-        {#each options as option (option.id)}
-          {#if option.id !== sourceId}
-            <option value={option.id}>{option.name}</option>
-          {/if}
-        {/each}
+        {#if targets.favourites.length > 0}
+          <optgroup label={m.seller_options_favourites()}>
+            {@render targetOptions(targets.favourites)}
+          </optgroup>
+          <optgroup label={m.seller_options_others()}>
+            {@render targetOptions(targets.others)}
+          </optgroup>
+        {:else}
+          {@render targetOptions(targets.others)}
+        {/if}
       </select>
       {#if !canConfirm}
         <p class="text-xs text-muted-foreground">{m.settings_library_merge_target_required()}</p>

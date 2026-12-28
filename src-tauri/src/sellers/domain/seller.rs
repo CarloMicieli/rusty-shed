@@ -1,6 +1,7 @@
 use crate::core::domain::address::Address;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
+use crate::sellers::domain::favourite::{FavouriteStatus, SellerPurchaseCounts};
 use crate::sellers::domain::seller_event::SellerEvent;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::domain::seller_type::SellerType;
@@ -45,6 +46,9 @@ pub struct Seller {
     /// Whether this seller is system-seeded (protected from deletion/rename).
     pub is_system_seeded: bool,
 
+    /// Whether this seller is a favourite, and who may still change that.
+    pub favourite: FavouriteStatus,
+
     /// Events produced by operations on the aggregate that have not yet been
     /// persisted/handled by a repository or unit of work.
     pub pending_events: Vec<SellerEvent>,
@@ -54,6 +58,29 @@ impl Seller {
     /// Pull and clear pending events for persistence.
     pub fn pull_events(&mut self) -> Vec<SellerEvent> {
         std::mem::take(&mut self.pending_events)
+    }
+
+    /// Adds the seller to the favourites, or removes it, because the user asked for it.
+    pub fn set_favourite(&mut self, is_favourite: bool) {
+        self.change_favourite(FavouriteStatus::from_flag(Some(is_favourite)));
+    }
+
+    /// Makes a seller the user buys from often a favourite, unless the user removed it before.
+    pub fn favour_if_frequent(&mut self, counts: SellerPurchaseCounts) {
+        if self.favourite == FavouriteStatus::Undecided && counts.is_frequent() {
+            self.change_favourite(FavouriteStatus::Favourite);
+        }
+    }
+
+    fn change_favourite(&mut self, status: FavouriteStatus) {
+        if self.favourite == status {
+            return;
+        }
+        self.favourite = status;
+        self.pending_events.push(SellerEvent::FavouriteChanged {
+            aggregate_id: self.id.clone(),
+            status,
+        });
     }
 
     /// Whether `name` differs from the name of this seller at most in case, spaces and
