@@ -62,6 +62,8 @@
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
     "@inlang/paraglide-js": "3.5.1",
+    "@inlang/plugin-m-function-matcher": "2.4.6",
+    "@inlang/plugin-message-format": "4.6.0",
     "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "^1.96.0",
     "@sveltejs/adapter-auto": "^10.0.0",
