@@ -10,8 +10,11 @@ export const trackPurchaseSchema = z.object({
   selectedProductId: z.string().min(1, { error: () => m.track_purchase_validation_product() }),
   quantity: z
     .number()
-    .min(1, { error: () => m.track_purchase_validation_quantity() })
-    .max(MAX_COUNT, { error: () => m.spare_parts_validation_count() }),
+    .nullable()
+    .refine((v) => v !== null && v >= 1, { error: () => m.track_purchase_validation_quantity() })
+    .refine((v) => v === null || v < 1 || (Number.isInteger(v) && v <= MAX_COUNT), {
+      error: () => m.spare_parts_validation_count()
+    }),
   priceAmount: z
     .number({ error: () => m.track_purchase_validation_price() })
     .nullable()

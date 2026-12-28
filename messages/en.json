@@ -577,6 +577,7 @@
   "maintenance_add_event_error": "Failed to log maintenance event",
   "maintenance_schedule_next_date_label": "Next Maintenance Date",
   "maintenance_schedule_next_date_hint": "Set when the next service is due. Left blank, a date that has already come is cleared and a later one is kept.",
+  "maintenance_schedule_next_date_too_early": "The next service can't be before this one",
   "maintenance_schedule_missing_due_hint": "Log the latest service and set the next due date so this card can return to the proper queue.",
   "maintenance_type_wheel_cleaning": "Wheel Cleaning",
   "maintenance_type_track_cleaning": "Track Cleaning",

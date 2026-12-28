@@ -154,12 +154,26 @@ describe('AddTracksPurchaseDrawer', () => {
     expect(alert.closest('form')).toBeNull();
   });
 
-  it('shows the first validation error outside the scrolling form', async () => {
-    validation.errors = { priceAmount: ['Price is required'] };
+  it('shows each validation error below its field', async () => {
+    validation.errors = {
+      selectedProductId: ['Select a product'],
+      quantity: ['Quantity is wrong'],
+      priceAmount: ['Price is required'],
+      purchaseDate: ['Date is wrong']
+    };
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Price is required');
-    expect(alert.closest('form')).toBeNull();
+    await screen.findByText('Price is required');
+    for (const [id, message] of [
+      ['track-product-select', 'Select a product'],
+      ['purchase-quantity', 'Quantity is wrong'],
+      ['purchase-price', 'Price is required'],
+      ['purchase-date', 'Date is wrong']
+    ]) {
+      const field = document.getElementById(id);
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(message);
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

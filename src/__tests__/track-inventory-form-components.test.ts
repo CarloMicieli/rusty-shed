@@ -38,6 +38,10 @@ describe('RenameInventoryDialog', () => {
     await fireEvent.input(screen.getByDisplayValue('Main Layout'), { target: { value: '   ' } });
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
     expect(screen.getByText('track_inventory_rename_validation_name')).toBeInTheDocument();
+    const name = screen.getByLabelText('track_inventory_rename_field_name');
+    expect(name).toHaveAccessibleDescription('track_inventory_rename_validation_name');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name.closest('form')).toHaveAttribute('novalidate');
   });
 
   it('closes unchanged names without calling rename', async () => {

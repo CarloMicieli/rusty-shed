@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/paraglide/messages.js', () => ({
   error_required: () => 'Required',
-  maintenance_add_event_type_required: () => 'Type required'
+  maintenance_add_event_type_required: () => 'Type required',
+  maintenance_schedule_next_date_too_early: () => 'Too early',
+  purchase_validation_future_date: () => 'In the future'
 }));
 
 import { maintenanceSchema } from '#lib/features/maintenance/schemas/maintenance-form.ts';
@@ -56,6 +58,22 @@ describe('maintenanceSchema', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it.each([
+    ['2999-01-01', null, 'datePerformed', 'In the future'],
+    ['2026-02-01', '2026-01-31', 'nextMaintenanceDate', 'Too early']
+  ])('refuses a service of %s with the next on %s', (datePerformed, next, field, message) => {
+    const { error } = maintenanceSchema.safeParse({
+      selectedLocoId: 'rolling-stock-1',
+      datePerformed,
+      maintenanceType: 'LUBRICATION',
+      nextMaintenanceDate: next
+    });
+
+    expect(error?.issues.map(({ path, message }) => [path[0], message])).toEqual([
+      [field, message]
+    ]);
   });
 
   it('defaults optional fields to null or empty strings', () => {

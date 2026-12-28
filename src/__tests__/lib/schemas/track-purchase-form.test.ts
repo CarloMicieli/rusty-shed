@@ -9,10 +9,12 @@ describe('trackPurchaseSchema', () => {
   });
 
   it.each([
+    [null, 'Quantity must be greater than 0'],
     [0, 'Quantity must be greater than 0'],
+    [1.5, 'Use a whole number from 1 to 1,000,000'],
     [1_000_001, 'Use a whole number from 1 to 1,000,000'],
     [99_999_999_999, 'Use a whole number from 1 to 1,000,000']
-  ])('refuses a quantity of %d', (quantity, message) => {
+  ])('refuses a quantity of %s', (quantity, message) => {
     const { error } = trackPurchaseSchema.safeParse({ ...purchase, quantity });
     expect(error?.issues.map(({ path, message }) => [path[0], message])).toEqual([
       ['quantity', message]

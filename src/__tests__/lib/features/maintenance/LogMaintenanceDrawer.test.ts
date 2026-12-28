@@ -13,6 +13,8 @@ vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
 import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
+import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { makeSpareProduct, stockError } from '../spare-parts/fixtures';
 
 const close = makeSpareProduct('close', { name: 'Close couplers', stock: 3 });
@@ -142,6 +144,42 @@ describe('LogMaintenanceDrawer', () => {
     expect(type).toBeInvalid();
     await waitFor(() => expect(type).toHaveFocus());
     expect(commands.logMaintenance).not.toHaveBeenCalled();
+  });
+
+  it('uses the date control of the other forms, without messages of the web view', async () => {
+    await openDrawer('LUBRICATION');
+
+    expect(document.querySelector('form')).toHaveAttribute('novalidate');
+    expect(document.querySelector('input[type="date"]')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Date Performed')).toHaveTextContent(
+      regionalManager.formatDate(todayIsoDate())
+    );
+  });
+
+  it('can leave out the next date again', async () => {
+    await openDrawer('LUBRICATION');
+    const next = screen.getByLabelText('Next Maintenance Date');
+    expect(screen.queryByRole('button', { name: 'Clear the date' })).not.toBeInTheDocument();
+    await fireEvent.click(next);
+    // Today is the first day that can be chosen
+    const days = await waitFor(() => {
+      const found = document.querySelectorAll<HTMLElement>(
+        '[data-calendar-day]:not([data-disabled]):not([data-outside-month])'
+      );
+      expect(found.length).toBeGreaterThan(0);
+      return found;
+    });
+    await fireEvent.click(days[0]);
+    await waitFor(() => expect(next).toHaveTextContent(regionalManager.formatDate(todayIsoDate())));
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear the date' }));
+    await fireEvent.click(logButton());
+
+    await waitFor(() =>
+      expect(commands.logMaintenance).toHaveBeenCalledWith(
+        expect.objectContaining({ nextMaintenanceDate: null })
+      )
+    );
   });
 
   it('offers no spare part for the other services', async () => {
