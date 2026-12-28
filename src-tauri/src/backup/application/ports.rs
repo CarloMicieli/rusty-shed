@@ -117,6 +117,6 @@ pub trait PackageManipulationPort: Send + Sync {
 
     /// Check if a file has a valid image extension.
     ///
-    /// Valid extensions: .png, .jpg, .jpeg
+    /// Valid extensions: .png, .jpg, .jpeg, .webp, .avif
     fn is_valid_image_extension(&self, filename: &str) -> bool;
 }

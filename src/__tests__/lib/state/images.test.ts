@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-const commands = vi.hoisted(() => ({ getImage: vi.fn() }));
+const commands = vi.hoisted(() => ({ getImage: vi.fn(), previewImage: vi.fn() }));
 const readFile = vi.hoisted(() => vi.fn());
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readFile }));
@@ -34,6 +34,26 @@ describe('loading an image', () => {
     expect(await loadModelImage(id)).toBe(url);
     expect(readFile).toHaveBeenCalledExactlyOnceWith('/images/photo.PNG');
     expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/png');
+  });
+
+  it('reads the preview of an AVIF', async () => {
+    commands.getImage.mockResolvedValue('/images/photo.avif');
+    commands.previewImage.mockResolvedValue('/previews/1.png');
+    expect(await loadModelImage(id)).toBe(`blob:${id}-0`);
+    expect(commands.previewImage).toHaveBeenCalledExactlyOnceWith({
+      kind: 'path',
+      value: '/images/photo.avif'
+    });
+    expect(readFile).toHaveBeenCalledExactlyOnceWith('/previews/1.png');
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/png');
+  });
+
+  it('reads the AVIF itself where the web view can show it', async () => {
+    commands.getImage.mockResolvedValue('/images/photo.avif');
+    commands.previewImage.mockResolvedValue(null);
+    await loadModelImage(id);
+    expect(readFile).toHaveBeenCalledExactlyOnceWith('/images/photo.avif');
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/avif');
   });
 
   it('asks for the kind of image it shows', async () => {

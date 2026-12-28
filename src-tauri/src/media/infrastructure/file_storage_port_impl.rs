@@ -33,16 +33,19 @@ impl FileStoragePortImpl {
     }
 }
 
-fn directory_error(path: &Path, error: &std::io::Error) -> StorageError {
+pub(super) fn directory_error(path: &Path, error: &std::io::Error) -> StorageError {
     StorageError::DirectoryCreation(format!("{}: {error}", path.display()))
 }
 
-fn write_error(error: impl std::fmt::Display) -> StorageError {
+pub(super) fn write_error(error: impl std::fmt::Display) -> StorageError {
     StorageError::WriteFailed(error.to_string())
 }
 
 /// Copies the new image to `target`, without reading more than the size allowed.
-fn copy_source(source: ImageSource, target: &mut File) -> Result<(), StorageError> {
+pub(super) fn copy_source(
+    source: ImageSource,
+    target: &mut impl Write,
+) -> Result<(), StorageError> {
     match source {
         ImageSource::Bytes(bytes) => {
             ImageValidator::validate_size(bytes.len() as u64)?;
@@ -162,7 +165,7 @@ impl MediaStoragePort for FileStoragePortImpl {
 mod tests {
     use super::*;
     use crate::media::domain::ValidationError;
-    use crate::media::test_images::{jpeg, png, webp};
+    use crate::media::test_images::{avif, jpeg, png, webp};
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use tempfile::TempDir;
@@ -219,7 +222,12 @@ mod tests {
             std::fs::write(dir.path().join(format!("{stem}.jpeg")), b"old").unwrap();
             assert!(storage.find(&image).await.unwrap().is_some());
 
-            for (bytes, extension) in [(jpeg(), "jpg"), (png(), "png"), (webp(), "webp")] {
+            for (bytes, extension) in [
+                (jpeg(), "jpg"),
+                (png(), "png"),
+                (webp(), "webp"),
+                (avif(), "avif"),
+            ] {
                 let source = ImageSource::Bytes(bytes.clone());
                 let format = storage.store(&image, source).await.expect("store");
                 assert_eq!(format.extension(), extension);
@@ -239,7 +247,7 @@ mod tests {
     async fn it_should_delete_every_extension() {
         let (dir, storage) = setup().await;
         let [(image, stem), ..] = every_kind();
-        for extension in ["jpg", "jpeg", "png", "webp"] {
+        for extension in ["jpg", "jpeg", "png", "webp", "avif"] {
             std::fs::write(dir.path().join(format!("{stem}.{extension}")), b"x").unwrap();
         }
         storage.delete(&image).await.expect("delete");

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({ readFile: vi.fn(), onDragDropEvent: vi.fn(), stop: vi.fn() }));
+const commands = vi.hoisted(() => ({ previewImage: vi.fn() }));
+vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (path: string) => `asset:${path}` }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readFile: native.readFile }));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ onDragDropEvent: native.onDragDropEvent })
@@ -92,6 +95,28 @@ describe('ImagePanelState', () => {
       expect(state.isDraggedOver).toBe(false);
       await vi.waitFor(() => expect(onDropped).toHaveBeenCalledOnce());
       expect(onDropped.mock.calls[0][0]).toMatchObject({ name: 'E 656.PNG', type: 'image/png' });
+    });
+
+    it('takes an AVIF as it is, with a preview to show it', async () => {
+      commands.previewImage.mockResolvedValueOnce('/previews/1.png');
+      const { send, onDropped } = follow();
+      send('drop', '/photos/E 656.avif');
+      await vi.waitFor(() => expect(onDropped).toHaveBeenCalledOnce());
+      const [file, src] = onDropped.mock.calls[0];
+      expect(file).toMatchObject({ name: 'E 656.avif', type: 'image/avif', size: 3 });
+      expect(src).toBe('asset:/previews/1.png');
+      expect(commands.previewImage).toHaveBeenCalledWith({ kind: 'bytes', value: [1, 2, 3] });
+      expect(native.readFile).toHaveBeenCalledExactlyOnceWith('/photos/E 656.avif');
+    });
+
+    it('refuses a damaged AVIF', async () => {
+      commands.previewImage.mockRejectedValueOnce({
+        BusinessRule: { reason: { code: 'INVALID_IMAGE' }, message: 'corrupted' }
+      });
+      const { send, onDropped, onRefused } = follow();
+      send('drop', '/a.avif');
+      await vi.waitFor(() => expect(onRefused).toHaveBeenCalledExactlyOnceWith('invalid'));
+      expect(onDropped).not.toHaveBeenCalled();
     });
 
     it('refuses what is not an image without reading it', () => {

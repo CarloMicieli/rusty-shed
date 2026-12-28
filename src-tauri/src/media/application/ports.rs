@@ -31,3 +31,16 @@ pub trait MediaStoragePort: Send + Sync {
     /// Deletes an image; does nothing when there is none.
     async fn delete(&self, image: &ImageKind) -> Result<(), StorageError>;
 }
+
+/// Port for the images that the web view cannot read or write by itself.
+#[cfg_attr(test, mockall::automock)]
+#[async_trait::async_trait]
+pub trait ImageCodecPort: Send + Sync {
+    /// Converts an image to a PNG that any web view shows, upright, and returns its path.
+    ///
+    /// `None` when the web view of this system shows the image as it is.
+    async fn preview(&self, source: ImageSource) -> Result<Option<PathBuf>, StorageError>;
+
+    /// Converts an image in any supported format to AVIF. Transparency is kept.
+    async fn encode_avif(&self, content: Vec<u8>) -> Result<Vec<u8>, StorageError>;
+}

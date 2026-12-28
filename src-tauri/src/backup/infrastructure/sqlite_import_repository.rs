@@ -127,7 +127,7 @@ async fn save_image(
         ImportTarget::Owner { folder, id, .. } => {
             if !ArchiveExtractor::is_valid_image_extension(&image.source) {
                 return Err(BackupError::IoError(
-                    "Only .png, .jpg, .jpeg and .webp images are supported".to_string(),
+                    "Only .png, .jpg, .jpeg, .webp and .avif images are supported".to_string(),
                 ));
             }
             let extension = Path::new(&image.source)

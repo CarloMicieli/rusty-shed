@@ -22,3 +22,7 @@ pub fn png() -> Vec<u8> {
 pub fn webp() -> Vec<u8> {
     encode(ImageFormat::WebP)
 }
+
+pub fn avif() -> Vec<u8> {
+    encode(ImageFormat::Avif)
+}

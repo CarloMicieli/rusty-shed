@@ -11,6 +11,7 @@ pub enum ImageFormat {
     Jpeg,
     Png,
     WebP,
+    Avif,
 }
 
 impl ImageFormat {
@@ -20,6 +21,7 @@ impl ImageFormat {
             Self::Jpeg => "jpg",
             Self::Png => "png",
             Self::WebP => "webp",
+            Self::Avif => "avif",
         }
     }
 }
@@ -30,7 +32,7 @@ pub enum ValidationError {
     #[error("File size ({size_mb} MB) exceeds maximum allowed size ({max_mb} MB)")]
     FileTooLarge { size_mb: u64, max_mb: u64 },
 
-    #[error("Unsupported format: {format}. Supported formats: JPEG, PNG, WebP")]
+    #[error("Unsupported format: {format}. Supported formats: JPEG, PNG, WebP, AVIF")]
     UnsupportedFormat { format: String },
 
     #[error("Image file is corrupted or invalid")]
@@ -67,6 +69,7 @@ impl ImageValidator {
             Some(image::ImageFormat::Jpeg) => ImageFormat::Jpeg,
             Some(image::ImageFormat::Png) => ImageFormat::Png,
             Some(image::ImageFormat::WebP) => ImageFormat::WebP,
+            Some(image::ImageFormat::Avif) => ImageFormat::Avif,
             Some(other) => {
                 return Err(ValidationError::UnsupportedFormat {
                     format: format!("{other:?}"),
@@ -74,6 +77,10 @@ impl ImageValidator {
             }
             None => return Err(ValidationError::CorruptedImage),
         };
+        // There is no decoder for it on Android, where the web view shows the image by itself
+        if format == ImageFormat::Avif && cfg!(target_os = "android") {
+            return Ok(format);
+        }
         // The reader limits the memory that an image can ask for
         reader.decode().map_err(|error| match error {
             ImageError::Limits(_) => ValidationError::TooManyPixels,
@@ -86,7 +93,7 @@ impl ImageValidator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::test_images::{jpeg, png, webp};
+    use crate::media::test_images::{avif, jpeg, png, webp};
     use pretty_assertions::assert_eq;
     use std::io::Cursor;
 
@@ -99,11 +106,12 @@ mod tests {
         assert_eq!(validate(&jpeg()), Ok(ImageFormat::Jpeg));
         assert_eq!(validate(&png()), Ok(ImageFormat::Png));
         assert_eq!(validate(&webp()), Ok(ImageFormat::WebP));
+        assert_eq!(validate(&avif()), Ok(ImageFormat::Avif));
     }
 
     #[test]
     fn it_should_reject_damaged_images() {
-        for image in [jpeg(), png(), webp()] {
+        for image in [jpeg(), png(), webp(), avif()] {
             let truncated = &image[..image.len() / 2];
             assert_eq!(validate(truncated), Err(ValidationError::CorruptedImage));
             assert_eq!(validate(&image[..4]), Err(ValidationError::CorruptedImage));

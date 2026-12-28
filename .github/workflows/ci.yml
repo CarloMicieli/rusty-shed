@@ -64,7 +64,8 @@ jobs:
             libwebkit2gtk-4.1-dev \
             webkitgtk-webdriver \
             xvfb \
-            librsvg2-dev
+            librsvg2-dev \
+            libdav1d-dev
 
       - name: 📦 Install pnpm
         uses: pnpm/action-setup@v6

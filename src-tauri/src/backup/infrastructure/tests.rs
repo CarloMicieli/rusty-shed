@@ -2533,7 +2533,7 @@ mod roundtrip {
         )
         .unwrap();
         std::fs::write(
-            image_path(media_dir, &format!("{STATION_IMAGE}.webp")),
+            image_path(media_dir, &format!("{STATION_IMAGE}.avif")),
             b"station",
         )
         .unwrap();
@@ -2566,7 +2566,7 @@ mod roundtrip {
         assert_eq!(result.images_imported, 2);
         assert!(result.images_failed.is_empty());
         let track = format!("{TRACK_IMAGE}.jpg");
-        let station = format!("{STATION_IMAGE}.webp");
+        let station = format!("{STATION_IMAGE}.avif");
         assert_eq!(read(target.path(), &track).as_deref(), Some("track"));
         assert_eq!(read(target.path(), &format!("{TRACK_IMAGE}.png")), None);
         assert_eq!(read(target.path(), &station).as_deref(), Some("station"));
@@ -2604,10 +2604,10 @@ mod roundtrip {
         run_import(&import_pool, &archive_path, target.path()).await;
 
         assert_eq!(
-            read(target.path(), "trn_scenery_local.webp").as_deref(),
+            read(target.path(), "trn_scenery_local.avif").as_deref(),
             Some("station")
         );
-        assert_eq!(read(target.path(), &format!("{STATION_IMAGE}.webp")), None);
+        assert_eq!(read(target.path(), &format!("{STATION_IMAGE}.avif")), None);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
     }

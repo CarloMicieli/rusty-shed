@@ -3,9 +3,9 @@ use crate::backup::application::ImportSessionStore;
 use crate::core::infrastructure::db::Database;
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::unit_of_work::SqliteUowFactory;
-use crate::media::application::MediaStoragePort;
+use crate::media::application::{ImageCodecPort, MediaStoragePort};
 use crate::media::domain::StorageError;
-use crate::media::infrastructure::FileStoragePortImpl;
+use crate::media::infrastructure::{FileStoragePortImpl, ImageCodecPortImpl};
 use crate::purchases::application::PurchasePricing;
 #[cfg(test)]
 use crate::purchases::application::pricing_testing as testing;
@@ -56,6 +56,7 @@ pub struct AppState {
     /// Folder that contains the folders of the images.
     media_root: PathBuf,
     image_storage: FileStoragePortImpl,
+    image_codec: ImageCodecPortImpl,
     /// Resolved path to the SQLite database file.
     db_path: PathBuf,
     /// Resolved path to the application log directory.
@@ -90,6 +91,7 @@ impl AppState {
             read_pool,
             uow_factory,
             image_storage: FileStoragePortImpl::new(media_root.clone()),
+            image_codec: ImageCodecPortImpl::new(&media_root),
             media_root,
             db_path,
             log_dir,
@@ -118,6 +120,7 @@ impl AppState {
             read_pool,
             uow_factory,
             image_storage: FileStoragePortImpl::new(PathBuf::new()),
+            image_codec: ImageCodecPortImpl::new(Path::new("")),
             media_root: PathBuf::new(),
             db_path: PathBuf::new(),
             log_dir: PathBuf::new(),
@@ -179,8 +182,14 @@ impl AppState {
         &self.image_storage
     }
 
-    /// Create the folders of the images. Call it once, at startup.
+    /// Return the converter of the images that the web view cannot read or write.
+    pub fn image_codec(&self) -> &dyn ImageCodecPort {
+        &self.image_codec
+    }
+
+    /// Create the folders of the images, and remove old previews. Call it once, at startup.
     pub async fn prepare_image_storage(&self) -> Result<(), StorageError> {
+        self.image_codec.clear_previews().await?;
         self.image_storage.prepare().await
     }
 

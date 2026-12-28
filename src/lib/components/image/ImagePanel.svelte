@@ -5,7 +5,8 @@
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import * as m from '#lib/paraglide/messages.js';
-  import { ImagePanelState, MAX_IMAGE_SIZE_MB, type DropHandlers } from './ImagePanelState.svelte';
+  import { MAX_IMAGE_SIZE_MB } from '#lib/utils/image-types.ts';
+  import { ImagePanelState, type DropHandlers } from './ImagePanelState.svelte';
   import ImagePlaceholder from './ImagePlaceholder.svelte';
 
   interface Props {
@@ -22,7 +23,7 @@
     version?: number;
     onBrowseImage?: () => void;
     onDeleteImage?: () => void;
-    onImageDropped?: (file: File, blobUrl: string) => void;
+    onImageDropped?: (file: File, src: string) => void;
     onError?: (error: string) => void;
   }
 
@@ -65,11 +66,12 @@
 
   const drops: DropHandlers = {
     isTarget: () => editable && !isCovered(),
-    onDropped: (file) => onImageDropped?.(file, URL.createObjectURL(file)),
+    onDropped: (file, src) => onImageDropped?.(file, src),
     onRefused: (reason) => {
       if (reason === 'format') onError?.(m.upload_error_unsupported_format());
       else if (reason === 'size')
         onError?.(m.error_image_too_large({ maxSize: MAX_IMAGE_SIZE_MB }));
+      else if (reason === 'invalid') onError?.(m.refusal_invalid_image());
       else onError?.(m.upload_error_unknown());
     }
   };

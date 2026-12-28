@@ -678,6 +678,10 @@ export const commands = {
 	uploadImageBytes: (args: UploadImageBytesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_image_bytes", { args }, options),
 	/** Deletes an image; does nothing when there is none. */
 	deleteImage: (image: ImageKind, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_image", { image }, options),
+	/** The absolute path of a copy that the web view can show; nothing when it can show the original. */
+	previewImage: (args: PreviewImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("preview_image", { args }, options),
+	/** Converts an image to AVIF, without storing it. */
+	encodeAvif: (args: EncodeAvifArgs, options?: InvokeOptions) => __TAURI_INVOKE<number[]>("encode_avif", { args }, options),
 	/** Initialize settings on first run */
 	initializeSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("initialize_settings", undefined, options),
 	/** Get current user settings */
@@ -3100,6 +3104,11 @@ export type ElectricMultipleUnitType =
 /**  A trainset is working as whole unit */
 "TRAIN_SET";
 
+export type EncodeAvifArgs = {
+	/**  An image in any supported format */
+	fileData: number[],
+};
+
 /**
  *  Backwards-compatible wrapper used across the codebase and DB rows.
  *
@@ -4925,6 +4934,13 @@ export type PreOrderInfo_Serialize = {
 	/**  Optional expected delivery date (ETA) for the preorder. */
 	expectedDate: string | null,
 };
+
+/**  The image to make a preview of */
+export type PreviewImageArgs =
+/**  A file of the user, or a stored image */
+{ kind: "path"; value: string } |
+/**  An image that is not in a file yet */
+{ kind: "bytes"; value: number[] };
 
 /**
  *  A product identifier (manufacturer model/code) used to uniquely identify

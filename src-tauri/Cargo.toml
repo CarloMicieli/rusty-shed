@@ -77,7 +77,10 @@ zeroize                      = { version = "1.9.2", features = ["derive"] }
 zip                          = "9.10.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+# Decodes AVIF with the dav1d library of the system. The web view of Android shows AVIF by itself.
+image                        = { version = "0.25.10", features = ["avif-native"] }
 keyring                      = { version = "4.2.0", features = ["windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
+mp4parse                     = "0.17.0"
 
 [dev-dependencies]
 archunit                     = "0.0.9"
@@ -96,6 +99,16 @@ incremental = true
 
 [profile.dev.package."*"]
 debug = false
+
+# Encoding an AVIF takes minutes without optimizations
+[profile.dev.package.rav1e]
+opt-level = 3
+
+[profile.dev.package.ravif]
+opt-level = 3
+
+[profile.release.package.rav1e]
+opt-level = 3
 
 [profile.release]
 codegen-units = 1

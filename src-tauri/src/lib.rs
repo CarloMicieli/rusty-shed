@@ -342,6 +342,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             media_command_handlers::get_image,
             media_command_handlers::upload_image_bytes,
             media_command_handlers::delete_image,
+            media_command_handlers::preview_image,
+            media_command_handlers::encode_avif,
             initialize_settings,
             get_settings,
             update_settings,

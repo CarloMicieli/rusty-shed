@@ -6,7 +6,7 @@ use crate::media::domain::ImageKind;
 use std::path::{Path, PathBuf};
 
 /// The extensions of the stored images; an import can also bring `.jpeg` files.
-pub const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+pub const EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 /// The folder of the images of one kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +46,7 @@ impl ImageFolder {
     }
 
     /// Every file that can hold the image of `id`, whether it exists or not.
-    pub fn candidates(self, media_root: &Path, id: &str) -> [PathBuf; 4] {
+    pub fn candidates(self, media_root: &Path, id: &str) -> [PathBuf; EXTENSIONS.len()] {
         let folder = self.path(media_root);
         EXTENSIONS.map(|extension| folder.join(file_name(id, extension)))
     }
@@ -87,13 +87,14 @@ mod tests {
         );
         assert_eq!(
             ImageFolder::Tracks.candidates(root, "a:b"),
-            ["jpg", "jpeg", "png", "webp"].map(|ext| root.join(format!("tracks/a_b.{ext}")))
+            ["jpg", "jpeg", "png", "webp", "avif"]
+                .map(|ext| root.join(format!("tracks/a_b.{ext}")))
         );
     }
 
     #[test]
     fn it_should_recognise_image_files() {
-        for name in ["a.png", "a.jpg", "b/a.JPEG", "a.webp"] {
+        for name in ["a.png", "a.jpg", "b/a.JPEG", "a.webp", "a.AVIF"] {
             assert!(has_image_extension(name), "{name}");
         }
         for name in ["a.gif", "a", "png", ""] {

@@ -2,6 +2,7 @@ import type { ImageKind } from '#lib/bindings.ts';
 import * as service from '#lib/services/images.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+export type { ChosenImage } from '#lib/services/images.ts';
 import { getCachedImage, imageVersion, setCachedImage } from './image-cache';
 
 /** The path of a stored image. The data is null when there is none. */
@@ -29,6 +30,16 @@ export function deleteImage(image: ImageKind): Promise<SafeResult<unknown>> {
 /** Asks the user for an image. The data is null when they cancel. */
 export function chooseImage(filterName: string): Promise<SafeResult<service.ChosenImage | null>> {
   return logged('[Images] Failed to ask for an image', service.chooseImage(filterName));
+}
+
+/** The URL that shows an image which is not stored yet. Revoke it when it is a `blob:` one. */
+export function showImage(image: Blob): Promise<SafeResult<string>> {
+  return logged('[Images] Failed to show an image', service.showImage(image));
+}
+
+/** Converts an image to AVIF */
+export function encodeAvif(fileData: number[]): Promise<SafeResult<number[]>> {
+  return logged('[Images] Failed to convert an image to AVIF', service.encodeAvif(fileData));
 }
 
 async function loadImage(image: ImageKind): Promise<string | null> {
