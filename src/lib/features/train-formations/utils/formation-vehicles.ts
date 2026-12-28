@@ -1,5 +1,11 @@
-import type { FormationElementView, PrototypeView, TrainFormationSummary } from '#lib/bindings.ts';
-import type { DepotGroupId, DepotVehicle } from '#lib/features/depot/index.ts';
+import type {
+  Closeness,
+  FormationCandidateView,
+  FormationElementView,
+  PrototypeView,
+  TrainFormationSummary
+} from '#lib/bindings.ts';
+import type { DepotVehicle } from '#lib/features/depot/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 import { categoryName } from './category-name';
@@ -13,15 +19,6 @@ export const VEHICLE_KINDS = [
 ] as const;
 
 export type VehicleKind = (typeof VEHICLE_KINDS)[number];
-
-/** The kinds that can be assigned to each other are in the same depot group */
-const DEPOT_GROUP_BY_KIND: Record<VehicleKind, DepotGroupId> = {
-  LOCOMOTIVE: 'locomotives',
-  PASSENGER_CAR: 'passengerCars',
-  FREIGHT_CAR: 'freightCars',
-  RAILCAR: 'railcarsAndMultipleUnits',
-  ELECTRIC_MULTIPLE_UNIT: 'railcarsAndMultipleUnits'
-};
 
 export function vehicleKind(prototype: PrototypeView): VehicleKind {
   return VEHICLE_KINDS.find((kind) => kind === prototype.category) ?? 'PASSENGER_CAR';
@@ -83,34 +80,32 @@ function ranInYear({ start_year, end_year }: Years, query: string): boolean {
   return (start_year ?? year) <= year && year <= (end_year ?? year);
 }
 
-/**
- * The owned vehicles that can take the place, split into those of the same series
- * and the rest. Leaves out the ones that are in the train already.
- */
-export function assignableVehicles(
-  prototype: PrototypeView,
-  vehicles: DepotVehicle[],
-  elements: FormationElementView[]
-): { sameSeries: DepotVehicle[]; others: DepotVehicle[] } {
-  const taken = new Set(elements.map((element) => element.owned_rolling_stock_id));
-  const group = DEPOT_GROUP_BY_KIND[vehicleKind(prototype)];
-  const candidates = vehicles
-    .filter((vehicle) => vehicle.group === group && !taken.has(vehicle.id))
-    .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-  const isSameSeries = (vehicle: DepotVehicle) => isOfSeries(vehicle.title, prototype.seriesCode);
-  return {
-    sameSeries: candidates.filter(isSameSeries),
-    others: candidates.filter((vehicle) => !isSameSeries(vehicle))
-  };
+/** The groups of the models to choose from, the best ones first */
+const CLOSENESS = ['PROTOTYPE', 'FAMILY_AND_TYPE', 'FAMILY', 'OTHER'] as const;
+
+export interface CandidateGroup {
+  id: Closeness;
+  items: { vehicle: DepotVehicle; candidate: FormationCandidateView }[];
 }
 
-/** "D445 1032" is a "D.445", but "E.4440" is not an "E.444" */
-function isOfSeries(vehicleTitle: string, seriesCode: string): boolean {
-  const parts = (text: string) => text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [];
-  // The catalogue notes the builder in brackets: "ALn 56 (Fiat)"
-  const series = parts(seriesCode.replace(/\(.*\)/, ''));
-  const title = parts(vehicleTitle);
-  return series.length > 0 && series.every((part, index) => part === title[index]);
+/** The models that can take a place, without the ones that are in the train already */
+export function candidateGroups(
+  candidates: FormationCandidateView[],
+  vehicles: DepotVehicle[],
+  elements: FormationElementView[]
+): CandidateGroup[] {
+  const taken = new Set(elements.map((element) => element.owned_rolling_stock_id));
+  const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+  const items = candidates
+    .flatMap((candidate) => {
+      const vehicle = byId.get(candidate.owned_rolling_stock_id);
+      return vehicle && !taken.has(vehicle.id) ? [{ vehicle, candidate }] : [];
+    })
+    .sort((a, b) => a.vehicle.title.localeCompare(b.vehicle.title, undefined, { numeric: true }));
+  return CLOSENESS.map((id) => ({
+    id,
+    items: items.filter(({ candidate }) => candidate.comparison.closeness === id)
+  })).filter((group) => group.items.length > 0);
 }
 
 /** Moves an item to another position of a copy of the list */

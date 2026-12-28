@@ -1295,7 +1295,8 @@ async fn export_train_formations_if_needed(
 
         let elem_rows = sqlx::query(
             "SELECT id, prototype_id, owned_rolling_stock_id, snapshot_series_code, \
-                    snapshot_company_name, position_order, traction_override \
+                    snapshot_company_name, position_order, traction_override, \
+                    NULLIF(match_rule, 'PROTOTYPE') AS match_rule \
              FROM formation_elements \
              WHERE formation_id = ? ORDER BY position_order",
         )
@@ -1322,6 +1323,7 @@ async fn export_train_formations_if_needed(
                 "snapshotCompanyName": optional_text("snapshot_company_name")?,
                 "positionOrder": row.try_get::<i64, _>("position_order").ok(),
                 "tractionOverride": row.try_get::<i64, _>("traction_override").ok().unwrap_or(0),
+                "matchRule": optional_text("match_rule")?,
             })));
         }
 

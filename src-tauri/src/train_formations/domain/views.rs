@@ -1,4 +1,8 @@
+use crate::prototypes::domain::classification::{
+    RollingStockCategory, RollingStockType, ServiceLevel,
+};
 use crate::prototypes::domain::prototype::PrototypeView;
+use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -66,6 +70,8 @@ pub struct FormationElementView {
     /// `true` when a vehicle was assigned but the user no longer has it.
     pub stock_not_found: bool,
     pub traction_override: i32,
+    /// Which vehicles are the right ones for this slot.
+    pub match_rule: MatchRule,
     /// Derived: whether this slot counts as a traction source.
     pub is_traction_slot: bool,
 }
@@ -87,6 +93,28 @@ pub struct AssignedVehicleView {
     pub series_code: Option<String>,
     pub road_number: Option<String>,
     pub livery: Option<String>,
+    pub facts: VehicleFactsView,
+    /// How well it fits the slot.
+    pub comparison: VehicleMatch,
+}
+
+/// What a vehicle is, to tell how it differs from the one that a slot asks for.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct VehicleFactsView {
+    pub category: RollingStockCategory,
+    pub railway_company_name: String,
+    pub series_code: String,
+    pub series_label: Option<String>,
+    pub rolling_stock_type: Option<RollingStockType>,
+    pub service_level: Option<ServiceLevel>,
+}
+
+/// An owned vehicle that a slot could have.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct FormationCandidateView {
+    pub owned_rolling_stock_id: String,
+    pub facts: VehicleFactsView,
+    pub comparison: VehicleMatch,
 }
 
 /// One use of an owned vehicle: a vehicle has a row for each formation it is in.

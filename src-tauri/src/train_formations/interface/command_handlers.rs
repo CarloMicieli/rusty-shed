@@ -7,23 +7,24 @@ use crate::train_formations::application::{
     create_formation_category::CreateFormationCategoryUseCase,
     create_train_formation::CreateTrainFormationUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
+    get_formation_candidates::GetFormationCandidatesUseCase,
     get_formation_categories::GetFormationCategoriesUseCase,
     get_formation_usages::GetFormationUsagesUseCase, get_train_formation::GetTrainFormationUseCase,
     get_train_formations::GetTrainFormationsUseCase,
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
-    set_traction_override::SetTractionOverrideUseCase,
+    set_match_rule::SetMatchRuleUseCase, set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::{
-    FormationCategoryView, FormationElementView, FormationUsageView, TrainFormationDetail,
-    TrainFormationSummary, TrainFormationView,
+    FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
+    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
 };
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, MoveRollingStockToElementArgs, ReorderFormationElementsArgs,
-    SetTractionOverrideArgs, UpdateTrainFormationArgs,
+    SetMatchRuleArgs, SetTractionOverrideArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -126,6 +127,7 @@ pub async fn add_formation_element_inner(
         formation_id,
         args.prototype_id,
         args.owned_rolling_stock_id,
+        args.match_rule.unwrap_or_default(),
         lang,
     )
     .await?;
@@ -218,6 +220,31 @@ pub async fn get_formation_usages_inner(
 ) -> Result<Vec<FormationUsageView>, CommandError> {
     let mut session = state.read_session().await?;
     Ok(GetFormationUsagesUseCase::execute(&mut session).await?)
+}
+
+pub async fn get_formation_candidates_inner(
+    state: &AppState,
+    element_id: String,
+    lang: Language,
+) -> Result<Vec<FormationCandidateView>, CommandError> {
+    let mut session = state.read_session().await?;
+    Ok(GetFormationCandidatesUseCase::execute(&mut session, element_id, lang).await?)
+}
+
+pub async fn set_match_rule_inner(
+    state: &AppState,
+    element_id: String,
+    args: SetMatchRuleArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Setting match rule for element {}: {:?}", element_id, args);
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = SetMatchRuleUseCase::execute(&mut uow, element_id, args.match_rule, lang).await?;
+    uow.commit().await?;
+    Ok(result)
 }
 
 pub async fn set_traction_override_inner(
@@ -383,6 +410,29 @@ pub async fn get_formation_usages(
     get_formation_usages_inner(&state).await
 }
 
+/// Compare the vehicles at home with what a formation element asks for.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_formation_candidates(
+    state: tauri::State<'_, AppState>,
+    element_id: String,
+    lang: Language,
+) -> Result<Vec<FormationCandidateView>, CommandError> {
+    get_formation_candidates_inner(&state, element_id, lang).await
+}
+
+/// Choose which vehicles are the right ones for a formation element.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_match_rule(
+    state: tauri::State<'_, AppState>,
+    element_id: String,
+    args: SetMatchRuleArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    set_match_rule_inner(&state, element_id, args, lang).await
+}
+
 /// Override the traction status of a formation element.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -543,6 +593,7 @@ mod tests {
             AddFormationElementArgs {
                 prototype_id: prototype_id.clone(),
                 owned_rolling_stock_id: None,
+                match_rule: None,
             },
             Language::English,
         )
@@ -584,6 +635,7 @@ mod tests {
             AddFormationElementArgs {
                 prototype_id,
                 owned_rolling_stock_id: None,
+                match_rule: None,
             },
             Language::English,
         )
@@ -740,6 +792,7 @@ mod tests {
                     AddFormationElementArgs {
                         prototype_id: prototype_id.into(),
                         owned_rolling_stock_id: None,
+                        match_rule: None,
                     },
                     Language::English,
                 )

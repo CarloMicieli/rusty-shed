@@ -3,6 +3,7 @@ use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
 use serde::{Deserialize, Serialize};
 
@@ -309,6 +310,30 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Choose whether a slot needs its very prototype, or accepts the whole family of it.
+    ///
+    /// # Errors
+    /// - [`DomainError::NotFound`] when no element with the given ID exists.
+    /// - [`DomainError::Validation`] when the prototype has no family to accept.
+    pub fn set_match_rule(
+        &mut self,
+        element_id: &str,
+        match_rule: MatchRule,
+        slot: &SlotRequirement,
+    ) -> Result<(), DomainError> {
+        self.element(element_id)?;
+        if match_rule.for_family(slot.family_code.as_deref()) != match_rule {
+            return Err(DomainError::validation("The prototype has no family"));
+        }
+        let ev = TrainFormationEvent::MatchRuleSet {
+            element_id: element_id.into(),
+            match_rule,
+        };
+        self.pending_events.push(ev.clone());
+        self.apply_event(&ev);
+        Ok(())
+    }
+
     /// Drain pending events.  Called by the repository after persisting changes.
     pub fn take_events(&mut self) -> Vec<TrainFormationEvent> {
         std::mem::take(&mut self.pending_events)
@@ -378,6 +403,14 @@ impl TrainFormation {
                     el.traction_override = *traction_override;
                 }
             }
+            TrainFormationEvent::MatchRuleSet {
+                element_id,
+                match_rule,
+            } => {
+                if let Some(el) = self.elements.iter_mut().find(|e| e.id == *element_id) {
+                    el.match_rule = *match_rule;
+                }
+            }
             TrainFormationEvent::Deleted { .. } => {}
         }
     }
@@ -396,6 +429,7 @@ mod tests {
             category,
             series_code: "E.626".into(),
             company_name: "FS".into(),
+            family_code: None,
         }
     }
 
@@ -417,6 +451,7 @@ mod tests {
                 snapshot: None,
                 position_order,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             });
         }
         formation
@@ -449,6 +484,32 @@ mod tests {
         formation
             .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
             .expect("another slot, once the first is free");
+    }
+
+    #[test]
+    fn it_should_accept_a_family_only_when_the_prototype_has_one() {
+        let mut formation = formation_with_slots(1);
+        let without = slot(RollingStockCategory::Locomotive);
+        let with_family = SlotRequirement {
+            family_code: Some("E.626".into()),
+            ..without.clone()
+        };
+
+        let result = formation.set_match_rule("el-0", MatchRule::Family, &without);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        assert_eq!(formation.elements[0].match_rule, MatchRule::Prototype);
+
+        formation
+            .set_match_rule("el-0", MatchRule::Family, &with_family)
+            .expect("the family");
+        assert_eq!(formation.elements[0].match_rule, MatchRule::Family);
+        formation
+            .set_match_rule("el-0", MatchRule::Prototype, &without)
+            .expect("the prototype");
+        assert!(matches!(
+            formation.set_match_rule("el-9", MatchRule::Prototype, &without),
+            Err(DomainError::NotFound { .. })
+        ));
     }
 
     fn set_epoch(formation: &mut TrainFormation, epoch: &str) -> Result<(), DomainError> {
@@ -602,6 +663,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         f.add_element(el);
         let result = f.reorder_elements(vec!["wrong-id".into()]);
@@ -618,6 +680,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         f.add_element(el);
         let result = f.set_traction_override("el-1", 2);
@@ -642,6 +705,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         f.add_element(el);
         assert_eq!(f.elements.len(), 1);
@@ -684,6 +748,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         });
         f.add_element(FormationElement {
             id: "el-2".into(),
@@ -692,6 +757,7 @@ mod tests {
             snapshot: None,
             position_order: 1,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         });
 
         f.reorder_elements(vec!["el-2".into(), "el-1".into()])

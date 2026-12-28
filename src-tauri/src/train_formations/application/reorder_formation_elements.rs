@@ -49,6 +49,7 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::core::domain::metadata::Metadata;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
+    use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::TrainFormationDetail;
@@ -64,6 +65,7 @@ mod tests {
                 snapshot: None,
                 position_order: i as i32,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             })
             .collect();
         TrainFormation {

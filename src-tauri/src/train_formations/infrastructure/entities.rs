@@ -1,3 +1,7 @@
+use crate::catalog::domain::railway_company::RailwayCompanyId;
+use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+use crate::prototypes::domain::prototype::PrototypeId;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use sqlx::FromRow;
 
 /// Row representation for `train_formations`.
@@ -26,6 +30,7 @@ pub struct FormationElementRow {
     pub snapshot_company_name: Option<String>,
     pub position_order: i32,
     pub traction_override: i32,
+    pub match_rule: MatchRule,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -50,6 +55,7 @@ pub struct FormationElementDetailRow {
     pub snapshot_company_name: Option<String>,
     pub position_order: i32,
     pub traction_override: i32,
+    pub match_rule: MatchRule,
 
     // the article of the assigned vehicle, whether the user still has it or not
     pub model_manufacturer: Option<String>,
@@ -61,6 +67,23 @@ pub struct FormationElementDetailRow {
     pub assigned_series_code: Option<String>,
     pub assigned_road_number: Option<String>,
     pub assigned_livery: Option<String>,
+}
+
+/// A vehicle the user has at home, with what is compared with a slot.
+#[derive(Debug, Clone, FromRow)]
+pub struct OwnedVehicleRow {
+    pub id: String,
+    pub prototype_id: PrototypeId,
+    pub railway_company_id: RailwayCompanyId,
+    pub railway_company_name: String,
+    pub category: RollingStockCategory,
+    pub series_code: String,
+    pub variant_code: Option<String>,
+    pub series_label: Option<String>,
+    pub family_code: Option<String>,
+    pub is_custom: bool,
+    pub rolling_stock_type: Option<String>,
+    pub service_level: Option<ServiceLevel>,
 }
 
 /// Summary row for the formation list page.

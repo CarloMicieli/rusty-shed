@@ -1,4 +1,5 @@
 use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use serde::{Deserialize, Serialize};
 
 /// An ordered slot in a `TrainFormation`'s composition.
@@ -29,4 +30,7 @@ pub struct FormationElement {
     /// - `1` = count as traction regardless of prototype classification
     /// - `-1` = exclude from traction count regardless of prototype
     pub traction_override: i32,
+
+    /// Which vehicles are the right ones for this slot.
+    pub match_rule: MatchRule,
 }

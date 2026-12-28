@@ -1,13 +1,18 @@
+use crate::core::domain::domain_error::DomainError;
+use crate::prototypes::domain::classification::RollingStockType;
 use crate::prototypes::domain::prototype::PrototypeView;
+use crate::train_formations::domain::formation::matching::{MatchRule, VehicleProfile, compare};
 use crate::train_formations::infrastructure::entities::{
-    FormationCategoryRow, FormationElementDetailRow, TrainFormationRow, TrainFormationSummaryRow,
+    FormationCategoryRow, FormationElementDetailRow, OwnedVehicleRow, TrainFormationRow,
+    TrainFormationSummaryRow,
 };
 
 // Re-export all view types so existing `use crate::train_formations::infrastructure::mappers::*`
 // call-sites continue to compile without modification.
 pub use crate::train_formations::domain::views::{
-    AssignedModelView, AssignedVehicleView, FormationCategoryView, FormationElementView,
-    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    AssignedModelView, AssignedVehicleView, FormationCandidateView, FormationCategoryView,
+    FormationElementView, TrainFormationDetail, TrainFormationSummary, TrainFormationView,
+    VehicleFactsView,
 };
 
 /// Map a [`FormationCategoryRow`] to a [`FormationCategoryView`].
@@ -31,16 +36,55 @@ pub fn is_traction_slot(
     (is_motorized && !default_is_dummy && traction_override != -1) || traction_override == 1
 }
 
-/// Map a [`FormationElementDetailRow`] and its prototype to a [`FormationElementView`].
+/// Compare an owned vehicle with a slot that has the given prototype.
+pub fn owned_vehicle_row_to_candidate(
+    row: OwnedVehicleRow,
+    prototype: &PrototypeView,
+    match_rule: MatchRule,
+) -> Result<FormationCandidateView, DomainError> {
+    let rolling_stock_type = row
+        .rolling_stock_type
+        .map(|value| RollingStockType::parse(row.category, &value))
+        .transpose()
+        .map_err(|error| DomainError::infrastructure(format!("{}: {error}", row.id)))?;
+    let profile = VehicleProfile {
+        prototype_id: row.prototype_id,
+        railway_company_id: row.railway_company_id,
+        category: row.category,
+        series_code: row.series_code.clone(),
+        variant_code: row.variant_code,
+        family_code: row.family_code,
+        is_custom: row.is_custom,
+        rolling_stock_type,
+        service_level: row.service_level,
+    };
+    Ok(FormationCandidateView {
+        owned_rolling_stock_id: row.id,
+        comparison: compare(&prototype.into(), match_rule, &profile),
+        facts: VehicleFactsView {
+            category: row.category,
+            railway_company_name: row.railway_company_name,
+            series_code: row.series_code,
+            series_label: row.series_label,
+            rolling_stock_type,
+            service_level: row.service_level,
+        },
+    })
+}
+
+/// Map a [`FormationElementDetailRow`], its prototype and its vehicle to a [`FormationElementView`].
 pub fn element_detail_row_to_view(
     row: FormationElementDetailRow,
     prototype: PrototypeView,
+    vehicle: Option<FormationCandidateView>,
 ) -> FormationElementView {
     let traction_slot = is_traction_slot(
         prototype.is_motorized,
         prototype.default_is_dummy,
         row.traction_override,
     );
+
+    let match_rule = row.match_rule.for_family(prototype.family_code.as_deref());
 
     let assigned_model =
         row.model_manufacturer
@@ -53,13 +97,16 @@ pub fn element_detail_row_to_view(
     let assigned_vehicle = row
         .assigned_collection_item_id
         .zip(row.assigned_railway_model_id)
+        .zip(vehicle)
         .map(
-            |(collection_item_id, railway_model_id)| AssignedVehicleView {
+            |((collection_item_id, railway_model_id), vehicle)| AssignedVehicleView {
                 collection_item_id,
                 railway_model_id,
                 series_code: row.assigned_series_code,
                 road_number: row.assigned_road_number,
                 livery: row.assigned_livery,
+                facts: vehicle.facts,
+                comparison: vehicle.comparison,
             },
         );
 
@@ -78,6 +125,7 @@ pub fn element_detail_row_to_view(
         assigned_vehicle,
         stock_not_found,
         traction_override: row.traction_override,
+        match_rule,
         is_traction_slot: traction_slot,
     }
 }

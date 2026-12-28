@@ -1,5 +1,6 @@
 use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use serde::{Deserialize, Serialize};
 
 /// Discrete events emitted by the `TrainFormation` aggregate.
@@ -48,6 +49,12 @@ pub enum TrainFormationEvent {
     TractionOverrideSet {
         element_id: String,
         traction_override: i32,
+    },
+
+    /// The vehicles that a slot accepts as the right ones were changed.
+    MatchRuleSet {
+        element_id: String,
+        match_rule: MatchRule,
     },
 
     /// The formation was deleted.

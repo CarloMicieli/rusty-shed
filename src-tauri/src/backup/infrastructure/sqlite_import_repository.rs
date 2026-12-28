@@ -1879,8 +1879,8 @@ impl SqliteImportRepository {
                     "INSERT INTO formation_elements \
                      (id, formation_id, prototype_id, owned_rolling_stock_id, \
                       snapshot_series_code, snapshot_company_name, \
-                      position_order, traction_override) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      position_order, traction_override, match_rule) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&element.id)
                 .bind(&formation.id)
@@ -1900,6 +1900,7 @@ impl SqliteImportRepository {
                 )
                 .bind(element.position_order)
                 .bind(element.traction_override)
+                .bind(element.match_rule.as_deref().unwrap_or("PROTOTYPE"))
                 .execute(&mut **tx)
                 .await;
                 if !log.saved(ImportRecordType::FormationElements, &element_label, result)? {
@@ -3488,6 +3489,7 @@ mod tests {
                     snapshot_company_name: None,
                     position_order: 0,
                     traction_override: 0,
+                    match_rule: None,
                 }],
             });
 

@@ -40,6 +40,7 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
     use crate::train_formations::domain::formation::formation_element::FormationElement;
+    use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::FormationElementView;
@@ -62,6 +63,7 @@ mod tests {
             assigned_vehicle: None,
             stock_not_found: false,
             traction_override: 0,
+            match_rule: MatchRule::default(),
             is_traction_slot: true,
         }
     }
@@ -76,6 +78,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         });
         formation
     }
@@ -94,6 +97,7 @@ mod tests {
                     category: RollingStockCategory::Locomotive,
                     series_code: "E.444".into(),
                     company_name: "FS".into(),
+                    family_code: None,
                 })
             });
         repo.expect_find_owned_vehicle().times(1).returning(|id| {

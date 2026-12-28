@@ -1,4 +1,5 @@
 import type {
+  FormationCandidateView,
   FormationCategoryView,
   FormationElementView,
   TrainFormationDetail,
@@ -33,9 +34,37 @@ export function makeElement(overrides: Partial<FormationElementView> = {}): Form
     assigned_model: null,
     assigned_vehicle: null,
     traction_override: 0,
+    match_rule: 'PROTOTYPE',
     is_traction_slot: prototype.isMotorized && !prototype.defaultIsDummy,
     ...overrides
   };
+}
+
+/** A second class coach that is what the place asks for */
+export function makeCandidate(
+  id: string,
+  comparison: Partial<FormationCandidateView['comparison']> = {},
+  facts: Partial<FormationCandidateView['facts']> = {}
+) {
+  return {
+    owned_rolling_stock_id: id,
+    facts: {
+      category: 'PASSENGER_CAR',
+      railway_company_name: 'FS',
+      series_code: 'UIC-X Tipo 1968',
+      series_label: null,
+      rolling_stock_type: 'COMPARTMENT_COACH',
+      service_level: 'SECOND',
+      ...facts
+    },
+    comparison: {
+      outcome: 'MEETS',
+      closeness: 'PROTOTYPE',
+      different: [],
+      unknown: [],
+      ...comparison
+    }
+  } satisfies FormationCandidateView;
 }
 
 export function makeDetail(overrides: Partial<TrainFormationDetail> = {}): TrainFormationDetail {

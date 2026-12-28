@@ -11,6 +11,7 @@ import type {
   TrainFormationSummary,
   TrainFormationDetail,
   TrainFormationView,
+  FormationCandidateView,
   FormationElementView,
   PrototypeView,
   FormationCategoryView,
@@ -20,6 +21,7 @@ import type {
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
   MoveRollingStockToElementArgs,
+  SetMatchRuleArgs,
   SetTractionOverrideArgs,
   PrototypeArgs,
   CreateFormationCategoryArgs
@@ -88,6 +90,20 @@ export async function moveRollingStockToElement(
   args: MoveRollingStockToElementArgs
 ): Promise<SafeResult<FormationElementView>> {
   return safeCmd(() => commands.moveRollingStockToElement(elementId, args, getLocale()));
+}
+
+/** The vehicles at home, compared with what the element asks for */
+export async function getFormationCandidates(
+  elementId: string
+): Promise<SafeResult<FormationCandidateView[]>> {
+  return safeCmd(() => commands.getFormationCandidates(elementId, getLocale()));
+}
+
+export async function setMatchRule(
+  elementId: string,
+  args: SetMatchRuleArgs
+): Promise<SafeResult<FormationElementView>> {
+  return safeCmd(() => commands.setMatchRule(elementId, args, getLocale()));
 }
 
 export async function setTractionOverride(

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DepotVehicle } from '#lib/features/depot/utils/depot-vehicles.ts';
 import {
-  assignableVehicles,
+  candidateGroups,
   formationMatches,
   moveItem,
   yearRange
 } from '#lib/features/train-formations/utils/formation-vehicles.ts';
 import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
-import { makeCategory, makeDetail, makeElement, makePrototype, makeSummary } from '../fixtures';
+import { makeCandidate, makeCategory, makeDetail, makeElement, makeSummary } from '../fixtures';
 
 const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): DepotVehicle => ({
   id: title,
@@ -26,45 +26,29 @@ const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): D
   control: null
 });
 
-describe('assignableVehicles', () => {
-  const titles = (vehicles: DepotVehicle[]) => vehicles.map((other) => other.title);
-
-  it.each([
-    ['D.445', 'D445 1032', true],
-    ['E.444', 'E.444.005', true],
-    ['E.444', 'E.444R 071', true],
-    ['E.444', 'E.4440', false],
-    ['Re 4/4 II', 'Re 4/4 II 11108', true],
-    ['ALn 56 (Fiat)', 'ALn 56.1234', true],
-    ['E.646', 'E.645 016', false]
-  ])('series %s: %s', (seriesCode, title, same) => {
-    const result = assignableVehicles(makePrototype({ seriesCode }), [vehicle(title)], []);
-    expect(titles(same ? result.sameSeries : result.others)).toEqual([title]);
-  });
-
-  it('offers only the same kind, without the vehicles already in the train', () => {
-    const result = assignableVehicles(
-      makePrototype({ seriesCode: 'E.656' }),
+describe('candidateGroups', () => {
+  it('puts the best matches first, without the vehicles already in the train', () => {
+    const groups = candidateGroups(
       [
-        vehicle('E.656.10'),
-        vehicle('E.656.9'),
-        vehicle('E.656.1'),
-        vehicle('UIC-X', 'passengerCars')
+        makeCandidate('E.636.1', { closeness: 'OTHER' }),
+        makeCandidate('E.656.10', { closeness: 'FAMILY_AND_TYPE' }),
+        makeCandidate('E.656.9', { closeness: 'FAMILY_AND_TYPE' }),
+        makeCandidate('E.656.401'),
+        makeCandidate('E.656.402'),
+        makeCandidate('E.656.300', { closeness: 'FAMILY' }),
+        makeCandidate('not in the depot')
       ],
-      [makeElement({ owned_rolling_stock_id: 'E.656.1' })]
+      ['E.636.1', 'E.656.10', 'E.656.9', 'E.656.401', 'E.656.402', 'E.656.300'].map((title) =>
+        vehicle(title)
+      ),
+      [makeElement({ owned_rolling_stock_id: 'E.656.402' })]
     );
-    expect(titles(result.sameSeries)).toEqual(['E.656.9', 'E.656.10']);
-    expect(result.others).toEqual([]);
-  });
-
-  it('takes railcars and multiple units for each other', () => {
-    const railcar = makePrototype({ category: 'RAILCAR', seriesCode: 'ALe 601' });
-    const result = assignableVehicles(
-      railcar,
-      [vehicle('ALe 601', 'railcarsAndMultipleUnits')],
-      []
-    );
-    expect(titles(result.sameSeries)).toEqual(['ALe 601']);
+    expect(groups.map(({ id, items }) => [id, items.map((item) => item.vehicle.title)])).toEqual([
+      ['PROTOTYPE', ['E.656.401']],
+      ['FAMILY_AND_TYPE', ['E.656.9', 'E.656.10']],
+      ['FAMILY', ['E.656.300']],
+      ['OTHER', ['E.636.1']]
+    ]);
   });
 });
 
