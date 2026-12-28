@@ -119,6 +119,7 @@ pub struct TrainFormationSummaryRow {
     pub name: String,
     pub category_id: Option<String>,
     pub category_name: Option<String>,
+    pub category_is_custom: Option<bool>,
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub epoch: Option<String>,

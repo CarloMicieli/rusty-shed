@@ -4,12 +4,14 @@
   import { resolve } from '$app/paths';
   import Combine from '@lucide/svelte/icons/combine';
   import Plus from '@lucide/svelte/icons/plus';
+  import Tags from '@lucide/svelte/icons/tags';
   import type {
     CreateTrainFormationArgs,
     TrainFormationDetail,
     TrainFormationSummary
   } from '#lib/bindings.ts';
   import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import CategoriesDrawer from '#lib/features/train-formations/components/CategoriesDrawer.svelte';
   import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
   import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
@@ -25,6 +27,7 @@
   let query = $state('');
   /** The open drawer; without a formation, it creates one */
   let drawer = $state.raw<{ formation: TrainFormationDetail | null } | null>(null);
+  let isManagingCategories = $state(false);
   let toDuplicate = $state.raw<TrainFormationSummary | null>(null);
   let toDelete = $state.raw<TrainFormationSummary | null>(null);
 
@@ -106,6 +109,15 @@
       description={m.formations_description()}
     >
       {#snippet actions()}
+        <Button
+          variant="outline"
+          class="h-11 md:h-9"
+          aria-label={m.formations_categories()}
+          onclick={() => (isManagingCategories = true)}
+        >
+          <Tags size={18} aria-hidden="true" />
+          <span class="hidden md:inline">{m.formations_categories()}</span>
+        </Button>
         {#if formations.summaries.length > 0}
           <Button
             variant="rusty"
@@ -188,6 +200,16 @@
     formation={drawer.formation}
     onSave={handleSave}
     onClose={() => (drawer = null)}
+  />
+{/if}
+
+{#if isManagingCategories}
+  <CategoriesDrawer
+    categories={formations.categories}
+    onCreate={(name) => formations.createCategory(name)}
+    onRename={(id, name) => formations.renameCategory(id, name)}
+    onDelete={(id) => formations.deleteCategory(id)}
+    onClose={() => (isManagingCategories = false)}
   />
 {/if}
 

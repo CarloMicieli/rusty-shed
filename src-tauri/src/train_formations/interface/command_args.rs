@@ -184,6 +184,13 @@ impl From<WagonLoadArgs> for WagonLoad {
 /// Arguments for `create_formation_category`.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
 pub struct CreateFormationCategoryArgs {
-    #[garde(length(min = 1, max = 80))]
+    #[garde(length(chars, min = 1, max = 80))]
+    pub name: String,
+}
+
+/// Arguments for `rename_formation_category`.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct RenameFormationCategoryArgs {
+    #[garde(length(chars, min = 1, max = 80))]
     pub name: String,
 }

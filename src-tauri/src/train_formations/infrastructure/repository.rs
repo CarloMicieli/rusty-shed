@@ -353,6 +353,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                    tf.name,
                    tf.category_id,
                    fc.name AS category_name,
+                   fc.is_custom AS category_is_custom,
                    tf.start_year,
                    tf.end_year,
                    tf.epoch,
@@ -387,7 +388,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                     .map(|name| FormationCategoryView {
                         id: cat_id.clone(),
                         name: name.clone(),
-                        is_custom: false,
+                        is_custom: row.category_is_custom.unwrap_or_default(),
                     })
             } else {
                 None
@@ -1049,6 +1050,20 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
+    /// The ID of a category whose name is the same, apart from the case of the letters.
+    pub async fn find_other_category(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        Ok(self
+            .list_categories()
+            .await?
+            .into_iter()
+            .find(|other| other.id != except && is_same_name(&other.name, name))
+            .map(|other| other.id))
+    }
+
     async fn get_category_view(
         &mut self,
         category_id: Option<&str>,
@@ -1249,6 +1264,51 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         name: &str,
     ) -> Result<FormationCategoryView, DomainError> {
         self.create_category(id, name).await
+    }
+
+    async fn find_category(&mut self, id: &str) -> Result<FormationCategoryView, DomainError> {
+        self.get_category_view(Some(id))
+            .await?
+            .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "FormationCategory".into(),
+                identifier: id.into(),
+            })
+    }
+
+    async fn find_category_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        self.find_other_category(name, except).await
+    }
+
+    async fn is_category_in_use(&mut self, id: &str) -> Result<bool, DomainError> {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM train_formations WHERE category_id = ?)")
+            .bind(id)
+            .fetch_one(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))
+    }
+
+    async fn rename_formation_category(&mut self, id: &str, name: &str) -> Result<(), DomainError> {
+        sqlx::query("UPDATE formation_categories SET name = ? WHERE id = ?")
+            .bind(name)
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| map_unique_violation(e, format!("Category '{name}' already exists")))?;
+        Ok(())
+    }
+
+    async fn delete_formation_category(&mut self, id: &str) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM formation_categories WHERE id = ?")
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
     }
 }
 

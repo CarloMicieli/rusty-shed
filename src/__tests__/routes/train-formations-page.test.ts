@@ -5,6 +5,9 @@ const commands = vi.hoisted(() => ({
   getTrainFormations: vi.fn(),
   getTrainFormation: vi.fn(),
   getFormationCategories: vi.fn(),
+  createFormationCategory: vi.fn(),
+  renameFormationCategory: vi.fn(),
+  deleteFormationCategory: vi.fn(),
   createTrainFormation: vi.fn(),
   updateTrainFormation: vi.fn(),
   duplicateTrainFormation: vi.fn(),
@@ -264,6 +267,71 @@ describe('routes/train-formations/+page.svelte', () => {
       with_models: false
     });
     expect(goto).not.toHaveBeenCalled();
+  });
+
+  describe('the categories', () => {
+    const night = makeCategory({ id: 'night', name: 'Night', is_custom: true });
+    const openCategories = async () => {
+      await renderPage(FormationsPage);
+      await click('Categories');
+      return within(screen.getByRole('dialog', { name: 'Categories' }));
+    };
+
+    it('creates one, and leaves the built-in ones alone', async () => {
+      commands.createFormationCategory.mockResolvedValue(night);
+      const drawer = await openCategories();
+      expect(drawer.getByRole('listitem')).toHaveTextContent('EuroCity Built-in');
+      expect(within(drawer.getByRole('listitem')).queryByRole('button')).not.toBeInTheDocument();
+      expect(drawer.getByRole('button', { name: 'Add' })).toBeDisabled();
+
+      const input = drawer.getByLabelText('New category');
+      await fireEvent.input(input, { target: { value: ' Night ' } });
+      commands.getFormationCategories.mockResolvedValue([makeCategory(), night]);
+      await click('Add');
+      expect(await drawer.findByRole('button', { name: 'Rename Night' })).toBeInTheDocument();
+      expect(commands.createFormationCategory).toHaveBeenCalledExactlyOnceWith({ name: 'Night' });
+      await waitFor(() => expect(input).toHaveValue(''));
+    });
+
+    it('renames one, or keeps its name', async () => {
+      commands.getFormationCategories.mockResolvedValue([night]);
+      commands.renameFormationCategory.mockResolvedValue(night);
+      const drawer = await openCategories();
+      await click('Rename Night');
+      const input = await drawer.findByRole('textbox', { name: 'Rename Night' });
+      await fireEvent.keyDown(input, { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Rename Night' })).toHaveFocus()
+      );
+      expect(drawer.getByLabelText('New category')).toBeInTheDocument();
+
+      await click('Rename Night');
+      await fireEvent.input(drawer.getByRole('textbox', { name: 'Rename Night' }), {
+        target: { value: 'Overnight' }
+      });
+      commands.getFormationCategories.mockResolvedValue([{ ...night, name: 'Overnight' }]);
+      await click('Save');
+      expect(await drawer.findByText('Overnight')).toBeInTheDocument();
+      expect(commands.renameFormationCategory).toHaveBeenCalledExactlyOnceWith('night', {
+        name: 'Overnight'
+      });
+    });
+
+    it('asks before deleting one, and tells when it is in use', async () => {
+      commands.getFormationCategories.mockResolvedValue([night]);
+      commands.deleteFormationCategory.mockRejectedValue({
+        BusinessRule: { message: 'in use', reason: { code: 'IN_USE' } }
+      });
+      const drawer = await openCategories();
+      await click('Delete Night');
+      expect(commands.deleteFormationCategory).not.toHaveBeenCalled();
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      expect(await drawer.findByRole('alert')).toHaveTextContent(
+        "This entry is in use, so it can't be deleted."
+      );
+      expect(commands.deleteFormationCategory).toHaveBeenCalledExactlyOnceWith('night');
+      expect(drawer.getByText('Night')).toBeInTheDocument();
+    });
   });
 
   it('asks before deleting a formation', async () => {

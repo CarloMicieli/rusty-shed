@@ -6,6 +6,7 @@ use crate::train_formations::application::{
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
     create_formation_category::CreateFormationCategoryUseCase,
     create_train_formation::CreateTrainFormationUseCase,
+    delete_formation_category::DeleteFormationCategoryUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
     duplicate_train_formation::DuplicateTrainFormationUseCase,
     get_formation_candidates::GetFormationCandidatesUseCase,
@@ -15,6 +16,7 @@ use crate::train_formations::application::{
     get_train_formations::GetTrainFormationsUseCase,
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
+    rename_formation_category::RenameFormationCategoryUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
     restore_formation_element::RestoreFormationElementUseCase,
     set_match_rule::SetMatchRuleUseCase,
@@ -31,8 +33,8 @@ use crate::train_formations::domain::{
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, DuplicateTrainFormationArgs, MoveRollingStockToElementArgs,
-    ReorderFormationElementsArgs, SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs,
-    SetWagonLoadsArgs, UpdateTrainFormationArgs,
+    RenameFormationCategoryArgs, ReorderFormationElementsArgs, SetMatchRuleArgs,
+    SetPlaceDetailsArgs, SetTractionOverrideArgs, SetWagonLoadsArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -365,6 +367,33 @@ pub async fn create_formation_category_inner(
     Ok(result)
 }
 
+pub async fn rename_formation_category_inner(
+    state: &AppState,
+    id: String,
+    args: RenameFormationCategoryArgs,
+) -> Result<FormationCategoryView, CommandError> {
+    info!("Renaming formation category {}: {:?}", id, args);
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = RenameFormationCategoryUseCase::execute(&mut uow, id, args.name).await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
+pub async fn delete_formation_category_inner(
+    state: &AppState,
+    id: String,
+) -> Result<(), CommandError> {
+    info!("Deleting formation category {}", id);
+
+    let mut uow = state.unit_of_work().await?;
+    DeleteFormationCategoryUseCase::execute(&mut uow, id).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
 /// Create a new train formation.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -581,6 +610,27 @@ pub async fn create_formation_category(
     args: CreateFormationCategoryArgs,
 ) -> Result<FormationCategoryView, CommandError> {
     create_formation_category_inner(&state, args).await
+}
+
+/// Rename a category of the user.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn rename_formation_category(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    args: RenameFormationCategoryArgs,
+) -> Result<FormationCategoryView, CommandError> {
+    rename_formation_category_inner(&state, id, args).await
+}
+
+/// Delete a category of the user that no formation has.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_formation_category(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    delete_formation_category_inner(&state, id).await
 }
 
 #[cfg(test)]
@@ -897,6 +947,115 @@ mod tests {
             !matches!(result, Err(CommandError::ValidationError { .. })),
             "Did not expect ValidationError, got: {:?}",
             result
+        );
+    }
+
+    async fn category(state: &AppState, name: &str) -> Result<FormationCategoryView, CommandError> {
+        create_formation_category_inner(state, CreateFormationCategoryArgs { name: name.into() })
+            .await
+    }
+
+    async fn rename(state: &AppState, id: &str, name: &str) -> Result<String, CommandError> {
+        let args = RenameFormationCategoryArgs { name: name.into() };
+        rename_formation_category_inner(state, id.into(), args)
+            .await
+            .map(|category| category.name)
+    }
+
+    fn refusal<T: std::fmt::Debug>(result: Result<T, CommandError>) -> RefusalReason {
+        match result {
+            Err(CommandError::BusinessRule { reason, .. }) => reason,
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_rename_and_delete_a_category_of_the_user(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "  Night ").await.expect("create");
+        assert_eq!((night.name.as_str(), night.is_custom), ("Night", true));
+
+        // The case of its own name can change
+        assert_eq!(rename(&state, &night.id, "NIGHT").await.unwrap(), "NIGHT");
+        delete_formation_category_inner(&state, night.id.clone())
+            .await
+            .expect("delete");
+
+        let left = get_formation_categories_inner(&state).await.expect("list");
+        assert!(left.is_empty(), "{left:?}");
+        assert!(matches!(
+            rename(&state, &night.id, "Night").await,
+            Err(CommandError::NotFound { .. })
+        ));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_the_name_of_another_category(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "Notte È").await.expect("create");
+        let day = category(&state, "Day").await.expect("create");
+
+        assert_eq!(
+            refusal(category(&state, "notte è").await),
+            RefusalReason::DuplicateName
+        );
+        assert_eq!(
+            refusal(rename(&state, &day.id, &night.name).await),
+            RefusalReason::DuplicateName
+        );
+        assert!(matches!(
+            category(&state, "   ").await,
+            Err(CommandError::ValidationError { .. })
+        ));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_change_a_category_that_comes_with_the_app(pool: SqlitePool) {
+        sqlx::raw_sql("INSERT INTO formation_categories (id, name) VALUES ('built-in', 'Express')")
+            .execute(&pool)
+            .await
+            .expect("insert");
+        let state = app_state(pool);
+
+        assert_eq!(
+            refusal(rename(&state, "built-in", "Fast").await),
+            RefusalReason::Protected
+        );
+        assert_eq!(
+            refusal(delete_formation_category_inner(&state, "built-in".into()).await),
+            RefusalReason::Protected
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_delete_a_category_that_a_formation_has(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "Night").await.expect("create");
+        let args = CreateTrainFormationArgs {
+            name: "T1".to_string(),
+            category_id: Some(night.id.clone()),
+            start_year: None,
+            end_year: None,
+            epoch: None,
+            notes: None,
+        };
+        create_train_formation_inner(&state, args)
+            .await
+            .expect("create");
+
+        assert_eq!(
+            refusal(delete_formation_category_inner(&state, night.id.clone()).await),
+            RefusalReason::InUse
+        );
+        rename(&state, &night.id, "Overnight")
+            .await
+            .expect("rename");
+
+        let formations = get_train_formations_inner(&state).await.expect("list");
+        let listed = formations[0].category.as_ref().expect("category");
+        assert_eq!(
+            (listed.name.as_str(), listed.is_custom),
+            ("Overnight", true)
         );
     }
 

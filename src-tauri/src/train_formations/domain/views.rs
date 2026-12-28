@@ -1,3 +1,4 @@
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
 };
@@ -157,4 +158,17 @@ pub struct FormationCategoryView {
     pub id: String,
     pub name: String,
     pub is_custom: bool,
+}
+
+impl FormationCategoryView {
+    /// Refuses to change a category that comes with the application.
+    pub fn ensure_custom(&self) -> Result<(), DomainError> {
+        if self.is_custom {
+            return Ok(());
+        }
+        Err(DomainError::business_rule(
+            RefusalReason::Protected,
+            "The category comes with the application",
+        ))
+    }
 }

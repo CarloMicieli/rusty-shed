@@ -20,6 +20,7 @@ import type {
   UpdateTrainFormationArgs,
   AddFormationElementArgs,
   DuplicateTrainFormationArgs,
+  RenameFormationCategoryArgs,
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
   MoveRollingStockToElementArgs,
@@ -168,6 +169,17 @@ export async function createFormationCategory(
   args: CreateFormationCategoryArgs
 ): Promise<SafeResult<FormationCategoryView>> {
   return safeCmd(() => commands.createFormationCategory(args));
+}
+
+export async function renameFormationCategory(
+  id: string,
+  args: RenameFormationCategoryArgs
+): Promise<SafeResult<FormationCategoryView>> {
+  return safeCmd(() => commands.renameFormationCategory(id, args));
+}
+
+export async function deleteFormationCategory(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteFormationCategory(id));
 }
 
 // ── Lookups in other features ─────────────────────────────────────────────────

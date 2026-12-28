@@ -15,7 +15,9 @@ const { commandMocks } = vi.hoisted(() => ({
     getPrototypes: vi.fn(),
     createPrototype: vi.fn(),
     getFormationCategories: vi.fn(),
-    createFormationCategory: vi.fn()
+    createFormationCategory: vi.fn(),
+    renameFormationCategory: vi.fn(),
+    deleteFormationCategory: vi.fn()
   }
 }));
 
@@ -28,6 +30,8 @@ import {
   assignRollingStockToElement,
   createPrototype,
   createFormationCategory,
+  deleteFormationCategory,
+  renameFormationCategory,
   createTrainFormation,
   deleteTrainFormation,
   getFormationCategories,
@@ -94,6 +98,15 @@ describe('formations.service', () => {
     expect(await createPrototype({} as never)).toEqual({ ok: true, data: { id: 'p-1' } });
     expect(await getFormationCategories()).toEqual({ ok: true, data: [{ id: 'cat-1' }] });
     expect(await createFormationCategory({} as never)).toEqual({ ok: true, data: { id: 'cat-2' } });
+
+    commandMocks.renameFormationCategory.mockResolvedValueOnce({ id: 'cat-2' });
+    commandMocks.deleteFormationCategory.mockResolvedValueOnce(null);
+    expect(await renameFormationCategory('cat-2', { name: 'Night' })).toEqual({
+      ok: true,
+      data: { id: 'cat-2' }
+    });
+    expect(commandMocks.renameFormationCategory).toHaveBeenCalledWith('cat-2', { name: 'Night' });
+    expect(await deleteFormationCategory('cat-2')).toEqual({ ok: true, data: null });
   });
 
   it('maps all command error variants into normalized safe errors', async () => {

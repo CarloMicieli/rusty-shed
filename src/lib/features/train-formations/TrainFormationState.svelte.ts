@@ -294,6 +294,28 @@ export class TrainFormationState {
     return result;
   }
 
+  /** The formations that have the category show its new name */
+  async renameCategory(id: string, name: string): Promise<SafeResult<unknown>> {
+    const result = await logged(
+      '[Formations] Failed to rename the category',
+      service.renameFormationCategory(id, { name })
+    );
+    if (result.ok) {
+      await Promise.all([this.loadCategories(), this.#reloadList(), this.#reloadDetail()]);
+    }
+    return result;
+  }
+
+  /** Refused while a formation has the category */
+  async deleteCategory(id: string): Promise<SafeResult<unknown>> {
+    const result = await logged(
+      '[Formations] Failed to delete the category',
+      service.deleteFormationCategory(id)
+    );
+    if (result.ok) await this.loadCategories();
+    return result;
+  }
+
   async loadPrototypes(): Promise<void> {
     const request = ++this.#prototypesRequest;
     const result = await logged(

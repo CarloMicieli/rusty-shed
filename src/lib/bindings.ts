@@ -739,6 +739,10 @@ export const commands = {
 	getFormationCategories: (options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView[]>("get_formation_categories", undefined, options),
 	/** Create a new custom formation category. */
 	createFormationCategory: (args: CreateFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("create_formation_category", { args }, options),
+	/** Rename a category of the user. */
+	renameFormationCategory: (id: string, args: RenameFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("rename_formation_category", { id, args }, options),
+	/** Delete a category of the user that no formation has. */
+	deleteFormationCategory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_category", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -5870,6 +5874,11 @@ export type RemovedElement_Deserialize = {
 export type RemovedElement_Serialize = {
 	formation_id: string,
 	element: FormationElement_Serialize,
+};
+
+/**  Arguments for `rename_formation_category`. */
+export type RenameFormationCategoryArgs = {
+	name: string,
 };
 
 export type RenameMagazineSeriesArgs = {

@@ -11,6 +11,8 @@ const commands = vi.hoisted(() => ({
   reorderFormationElements: vi.fn(),
   getFormationCategories: vi.fn(),
   createFormationCategory: vi.fn(),
+  renameFormationCategory: vi.fn(),
+  deleteFormationCategory: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
   assignRollingStockToElement: vi.fn(),
@@ -278,6 +280,24 @@ describe('TrainFormationState', () => {
     const state = new TrainFormationState();
     expect((await state.createCategory('Regional')).ok).toBe(true);
     expect(state.categories.map(({ id }) => id)).toEqual(['custom']);
+  });
+
+  it('shows a renamed category in the list, and drops a deleted one', async () => {
+    commands.getTrainFormations.mockResolvedValue([]);
+    commands.getFormationCategories.mockResolvedValue([]);
+    commands.renameFormationCategory.mockResolvedValue(makeCategory({ id: 'custom' }));
+    commands.deleteFormationCategory.mockResolvedValue(null);
+    const state = new TrainFormationState();
+    await state.load();
+
+    expect((await state.renameCategory('custom', 'Night')).ok).toBe(true);
+    expect(commands.getTrainFormations).toHaveBeenCalledTimes(2);
+    expect((await state.deleteCategory('custom')).ok).toBe(true);
+    expect(commands.getFormationCategories).toHaveBeenCalledTimes(2);
+
+    commands.deleteFormationCategory.mockRejectedValue(new Error('In use'));
+    expect(await state.deleteCategory('custom')).toMatchObject(failure('In use'));
+    expect(commands.getFormationCategories).toHaveBeenCalledTimes(2);
   });
 
   it('has no categories when they cannot be loaded', async () => {

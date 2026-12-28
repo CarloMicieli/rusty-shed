@@ -160,6 +160,27 @@ pub trait TrainFormationsRepository: Send + Sync {
         id: &str,
         name: &str,
     ) -> Result<FormationCategoryView, DomainError>;
+
+    /// Return a formation category.
+    ///
+    /// Returns [`DomainError::NotFound`] when it doesn't exist.
+    async fn find_category(&mut self, id: &str) -> Result<FormationCategoryView, DomainError>;
+
+    /// The ID of a category with the given name, whatever the case of the letters.
+    ///
+    /// `except` is left out, as a category doesn't take its own name.
+    async fn find_category_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError>;
+
+    /// Whether a formation has the category.
+    async fn is_category_in_use(&mut self, id: &str) -> Result<bool, DomainError>;
+
+    async fn rename_formation_category(&mut self, id: &str, name: &str) -> Result<(), DomainError>;
+
+    async fn delete_formation_category(&mut self, id: &str) -> Result<(), DomainError>;
 }
 
 /// Extension trait that exposes a [`TrainFormationsRepository`] through the Unit of Work.
