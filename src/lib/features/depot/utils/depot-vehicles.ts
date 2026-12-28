@@ -73,7 +73,7 @@ export function toDepotVehicle(view: DepotRollingStockView): DepotVehicle {
   };
 }
 
-/** Looks for the text in everything the depot shows about a vehicle */
+/** Looks for the text in everything that describes the vehicle itself */
 export function matchesQuery(vehicle: DepotVehicle, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;

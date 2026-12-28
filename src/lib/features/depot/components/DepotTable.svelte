@@ -3,6 +3,8 @@
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import type { FormationUsageView } from '#lib/bindings.ts';
+  import FormationLinks from '#lib/components/FormationLinks.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import type { DepotGroup, DepotSort, DepotSortKey, DepotVehicle } from '../utils/depot-vehicles';
@@ -12,16 +14,18 @@
     groups: DepotGroup[];
     sort: DepotSort;
     onSort: (key: DepotSortKey) => void;
+    /** The train formations that a vehicle is in */
+    formationsOf: (vehicleId: string) => FormationUsageView[];
   }
 
-  const { groups, sort, onSort }: Props = $props();
+  const { groups, sort, onSort, formationsOf }: Props = $props();
 
   const headClass = 'border-b border-border px-3 text-left text-xs font-medium';
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
   const vehicleHref = (vehicle: DepotVehicle) =>
     resolve(`collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
 
-  /** The whole row opens the vehicle; its link already does so by itself */
+  /** The whole row opens the vehicle; its links already open something by themselves */
   function openRow(event: MouseEvent, vehicle: DepotVehicle) {
     if (event.target instanceof Element && event.target.closest('a')) return;
     void goto(vehicleHref(vehicle));
@@ -83,6 +87,7 @@
           </th>
         </tr>
         {#each group.vehicles as vehicle (vehicle.id)}
+          {const formations = $derived(formationsOf(vehicle.id))}
           <tr class="cursor-pointer hover:bg-muted/50" onclick={(event) => openRow(event, vehicle)}>
             <td class={cellClass}><ModelThumbnail modelId={vehicle.railwayModelId} /></td>
             <!-- Long words may break, or they would push the table past a phone screen -->
@@ -100,6 +105,12 @@
                 <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
                   {[vehicle.company, vehicle.livery].filter(Boolean).join(' · ')}
                 </span>
+              {/if}
+              {#if formations.length > 0}
+                <div class="flex flex-wrap gap-x-2 text-muted-foreground">
+                  <span>{m.formations_page_title()}:</span>
+                  <FormationLinks {formations} />
+                </div>
               {/if}
             </th>
             <td class="{cellClass} hidden @2xl:table-cell">{vehicle.company ?? '—'}</td>

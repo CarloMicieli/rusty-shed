@@ -16,7 +16,8 @@ const mockDashboard = vi.hoisted(() => ({
 }));
 const mockCommands = vi.hoisted(() => ({
   getCollectionItemDetails: vi.fn(),
-  getCollectionItemMaintenance: vi.fn()
+  getCollectionItemMaintenance: vi.fn(),
+  getFormationUsages: vi.fn()
 }));
 
 const drawers = vi.hoisted(() => ({
@@ -82,6 +83,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     mockDashboard.dueMaintenance = [];
     mockCollectionState.error = null;
     mockCommands.getCollectionItemMaintenance.mockResolvedValue([]);
+    mockCommands.getFormationUsages.mockResolvedValue([]);
     Object.assign(page, {
       url: new URL('http://localhost/collection/item-1'),
       params: { itemId: 'item-1' },

@@ -15,8 +15,10 @@
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import CollectionItemSidebar from '#lib/features/collecting/components/CollectionItemSidebar.svelte';
   import DeleteModelButton from '#lib/features/collecting/components/DeleteModelButton.svelte';
+  import SetVehicles from '#lib/features/collecting/components/SetVehicles.svelte';
   import ServiceHistory from '#lib/features/collecting/components/ServiceHistory.svelte';
   import ServiceDueNotice from '#lib/features/collecting/components/ServiceDueNotice.svelte';
+  import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { isOwnedItem } from '#lib/utils/collection-item.ts';
   import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { modelTitle } from '#lib/utils/rolling-stock-summary.ts';
@@ -35,6 +37,7 @@
 
   const dashboard = getDashboardContext();
   const drawers = getGlobalDrawers();
+  const formationUsage = new FormationUsageState();
 
   /** Vehicles on the shelf: a preorder hasn't arrived and a sold one is someone else's to service */
   const serviceableIds = $derived(
@@ -74,6 +77,7 @@
     void dashboard.loadDueMaintenance();
     void itemState.load();
     void itemState.loadServices();
+    void formationUsage.load();
     return drawers.onSaved('service', () => void itemState.loadServices());
   });
 </script>
@@ -177,6 +181,10 @@
           seller={itemState.seller}
           onItemUpdated={() => itemState.load()}
         />
+
+        {#if collectionItem.rollingStocks.length > 1}
+          <SetVehicles item={collectionItem} usage={formationUsage} />
+        {/if}
 
         {#if showServiceHistory}
           <ServiceHistory
