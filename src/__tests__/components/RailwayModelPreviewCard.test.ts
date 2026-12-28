@@ -34,7 +34,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
 
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
-    getImage: vi.fn().mockResolvedValue(null),
+    getRailwayModelImage: vi.fn().mockResolvedValue(null),
     getLocale: vi.fn().mockResolvedValue('en-US')
   }
 }));
@@ -291,7 +291,7 @@ describe('RailwayModelPreviewCard', () => {
   it('shows the stored photo, and the new one when it is replaced', async () => {
     let next = 0;
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:photo-${next++}`);
-    vi.mocked(commands.getImage).mockResolvedValue('/images/photo.jpg');
+    vi.mocked(commands.getRailwayModelImage).mockResolvedValue('/images/photo.jpg');
     const { container } = render(RailwayModelPreviewCard, {
       props: { model: { ...mockModel, id: 'with-photo' } }
     });
@@ -300,7 +300,7 @@ describe('RailwayModelPreviewCard', () => {
 
     clearCachedImage('with-photo');
     await waitFor(() => expect(src()).toBe('blob:photo-1'));
-    vi.mocked(commands.getImage).mockResolvedValue(null);
+    vi.mocked(commands.getRailwayModelImage).mockResolvedValue(null);
   });
 
   describe('Accessibility', () => {

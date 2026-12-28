@@ -65,7 +65,7 @@ The system maintains a consistent identity while optimizing for the user's devic
 
 ## 4. System Intelligence & Media
 
-- **Smart Media:** Upload images via drag-and-drop; includes a built-in cropper to standardize photo framing.
+- **Smart Media:** Upload images via drag-and-drop; includes a built-in cropper to standardize photo framing. A railway model can have several images: the one marked as preferred, or else the first, stands for it in lists and grids. Tracks, scenery products and publications have one image at most.
 - **Background Continuity:** Syncing and saving happen in the background with non-blocking status toasts.
 - **Proactive Defaults:** The system remembers favorite scales, common sellers, and recent dates to speed up data entry.
 - **Error Recovery:** Critical issues trigger a "Signal Failure" view with clear instructions on how to retry or seek support.

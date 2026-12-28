@@ -9,8 +9,7 @@
   import ModelTextsDrawer from './ModelTextsDrawer.svelte';
   import { toaster } from '#lib/toaster.ts';
   import { LANGUAGES, type ReferenceText } from '#lib/utils/localized-text.ts';
-  import { deleteImage, saveImage } from '#lib/state/images.ts';
-  import ImageEditor from '#lib/components/image/ImageEditor.svelte';
+  import ModelGallery from './ModelGallery.svelte';
   import RailwayModelCardHeader from './RailwayModelCardHeader.svelte';
   import RollingStockSection from './RollingStockSection.svelte';
   import ModelSpecTiles from './ModelSpecTiles.svelte';
@@ -29,9 +28,6 @@
     /** Optional class for styling customization */
     class?: string;
 
-    /** Callback when image is uploaded (if editable=true) */
-    onImageUploaded?: (imagePath: string) => void;
-
     /** Shows a failure; a toast by default */
     onError?: (error: string) => void;
 
@@ -48,7 +44,6 @@
     model,
     editable = false,
     class: className = '',
-    onImageUploaded,
     onError = (error) => toaster.error(error),
     onModelUpdated,
     isWishlist = false,
@@ -67,19 +62,6 @@
   $effect(() => {
     if (editable) void editor.loadSpecs(model.rolling_stock.map((unit) => unit.id));
   });
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // Image handling
-  // ─────────────────────────────────────────────────────────────────────────
-
-  const image = $derived({ kind: 'railwayModel', id: model.id } as const);
-
-  async function handleImageChanged(change: 'saved' | 'deleted') {
-    if (change === 'saved') {
-      onImageUploaded?.(`models/${model.manufacturer}_${model.product_code}`);
-    }
-    await onModelUpdated?.();
-  }
 
   // ─────────────────────────────────────────────────────────────────────────
   // Texts
@@ -121,16 +103,10 @@
   <section class="rounded-lg border border-border bg-card p-4">
     <div class="flex flex-col gap-4 @lg:flex-row @lg:items-start">
       <div class="w-full max-w-72 shrink-0 @lg:w-56 @3xl:w-64">
-        <ImageEditor
-          id={model.id}
-          imagePath={model.image_path ?? null}
+        <ModelGallery
+          modelId={model.id}
           alt="{model.manufacturer} {model.product_code}"
-          label={m.railway_model_image_alt()}
           {editable}
-          compact
-          onSave={(fileName, fileData) => saveImage(image, fileName, fileData)}
-          onDelete={() => deleteImage(image)}
-          onChanged={handleImageChanged}
           {onError}
         />
       </div>

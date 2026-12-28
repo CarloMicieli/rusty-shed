@@ -128,7 +128,6 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     mockCollectionState.getItemById.mockReturnValue(collectionItem);
     mockCommands.getCollectionItemDetails.mockResolvedValue({
       model: { id: 'model-1' },
-      image_path: null,
       seller: null
     });
     render(CollectionItemPage);
@@ -147,7 +146,6 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     mockCollectionState.getItemById.mockReturnValue(item);
     mockCommands.getCollectionItemDetails.mockResolvedValue({
       model: { id: 'model-1' },
-      image_path: null,
       seller: null
     });
     render(CollectionItemPage);

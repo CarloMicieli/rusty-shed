@@ -190,8 +190,12 @@ pub struct RailwayModelRecord {
     /// Length of the whole set, for models with several rolling stocks
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total_length_millimeters: Option<f64>,
+    /// The name of a file in `images/`: the one the user chose to stand for the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// The names of all its files in `images/`, in order
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
     #[serde(default)]
     pub rolling_stocks: Vec<RollingStockRecord>,
 }

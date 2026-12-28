@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-const commands = vi.hoisted(() => ({ getImage: vi.fn(), previewImage: vi.fn() }));
+const commands = vi.hoisted(() => ({
+  getImage: vi.fn(),
+  getRailwayModelImage: vi.fn(),
+  previewImage: vi.fn()
+}));
 const readFile = vi.hoisted(() => vi.fn());
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readFile }));
@@ -23,7 +27,7 @@ describe('loading an image', () => {
     createObjectURL = vi
       .spyOn(URL, 'createObjectURL')
       .mockImplementation(() => `blob:${id}-${nextUrl++}`);
-    commands.getImage.mockResolvedValue('/images/photo.PNG');
+    commands.getRailwayModelImage.mockResolvedValue('/images/photo.PNG');
     readFile.mockResolvedValue(new Uint8Array([1, 2, 3]));
   });
 
@@ -37,7 +41,7 @@ describe('loading an image', () => {
   });
 
   it('reads the preview of an AVIF', async () => {
-    commands.getImage.mockResolvedValue('/images/photo.avif');
+    commands.getRailwayModelImage.mockResolvedValue('/images/photo.avif');
     commands.previewImage.mockResolvedValue('/previews/1.png');
     expect(await loadModelImage(id)).toBe(`blob:${id}-0`);
     expect(commands.previewImage).toHaveBeenCalledExactlyOnceWith({
@@ -49,7 +53,7 @@ describe('loading an image', () => {
   });
 
   it('reads the AVIF itself where the web view can show it', async () => {
-    commands.getImage.mockResolvedValue('/images/photo.avif');
+    commands.getRailwayModelImage.mockResolvedValue('/images/photo.avif');
     commands.previewImage.mockResolvedValue(null);
     await loadModelImage(id);
     expect(readFile).toHaveBeenCalledExactlyOnceWith('/images/photo.avif');
@@ -57,7 +61,9 @@ describe('loading an image', () => {
   });
 
   it('asks for the kind of image it shows', async () => {
+    commands.getImage.mockResolvedValue('/images/track.png');
     await loadTrackImage(id);
+    expect(commands.getRailwayModelImage).not.toHaveBeenCalled();
     expect(commands.getImage).toHaveBeenCalledExactlyOnceWith({ kind: 'track', id });
   });
 
@@ -68,7 +74,7 @@ describe('loading an image', () => {
   });
 
   it('returns nothing without a photo, or when it cannot be read, and tries again later', async () => {
-    commands.getImage.mockResolvedValueOnce(null);
+    commands.getRailwayModelImage.mockResolvedValueOnce(null);
     expect(await loadModelImage(id)).toBeNull();
     readFile.mockRejectedValueOnce(new Error('missing file'));
     expect(await loadModelImage(id)).toBeNull();

@@ -17,8 +17,13 @@ use crate::backup::infrastructure::schema_mapper::{
     schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
+use crate::catalog::domain::railway_model::RailwayModelId;
+use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::identifiers::Identifier;
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::maintenance::domain::SpareMovementId;
+use crate::media::domain::{RailwayModelImageId, RailwayModelImageRepository};
+use crate::media::infrastructure::SqliteRailwayModelImageRepository;
 use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
 use crate::purchases::domain::PurchaseKind;
 use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
@@ -67,8 +72,6 @@ struct PersistAccumulator {
     added: RecordCounts,
     skipped: RecordCounts,
     pending_images: Vec<PendingImage>,
-    /// Local ids of the railway models that have another id in the archive
-    renamed_model_ids: HashSet<String>,
     log: IssueLog,
 }
 
@@ -97,9 +100,13 @@ struct PendingImage {
 
 #[derive(Debug)]
 enum ImportTarget {
-    /// The image of a railway model, which keeps the name it has in the archive
-    SameName,
-    /// The archive may name the image after an id that is not in use here
+    /// One of the images of a railway model, which gets a new id
+    RailwayModel {
+        model_id: String,
+        /// Whether the user chose it to stand for the model
+        is_preferred: bool,
+    },
+    /// The only image of a product, named after its id, which may be another one in the archive
     Owner {
         folder: ImageFolder,
         id: String,
@@ -116,25 +123,102 @@ fn stored_images(media_root: &Path, folder: ImageFolder, id: &str) -> Vec<PathBu
         .collect()
 }
 
+/// The images of the railway models, in order.
+///
+/// Older archives have one image at most, usually stated by the collection items.
+fn railway_model_images(data: &DataContainerDto) -> Vec<PendingImage> {
+    let mut item_images: HashMap<&str, &String> = HashMap::new();
+    for item in &data.collection_items {
+        if let Some(image) = &item.image {
+            item_images.entry(&item.railway_model_id).or_insert(image);
+        }
+    }
+
+    let mut pending = Vec::new();
+    for model in &data.railway_models {
+        let mut sources: Vec<&String> = model.images.iter().collect();
+        if let Some(image) = &model.image
+            && !sources.contains(&image)
+        {
+            sources.push(image);
+        }
+        if sources.is_empty() {
+            sources.extend(item_images.get(model.id.as_str()));
+        }
+        pending.extend(sources.into_iter().map(|source| PendingImage {
+            source: source.clone(),
+            target: ImportTarget::RailwayModel {
+                model_id: model.id.clone(),
+                is_preferred: model.image.as_ref() == Some(source),
+            },
+        }));
+    }
+    pending
+}
+
+/// Whether a railway model is here and has no images yet.
+async fn lacks_images(pool: &SqlitePool, model_id: &str) -> Result<bool, BackupError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM railway_models WHERE id = ?1) \
+         AND NOT EXISTS (SELECT 1 FROM railway_model_images WHERE railway_model_id = ?1)",
+    )
+    .bind(model_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|e| BackupError::DatabaseError(e.to_string()))
+}
+
+/// Records an image of a railway model whose file was just stored.
+async fn record_model_image(
+    pool: &SqlitePool,
+    model_id: &str,
+    image_id: RailwayModelImageId,
+    is_preferred: bool,
+) -> Result<(), BackupError> {
+    let database_error = |e: sqlx::Error| BackupError::DatabaseError(e.to_string());
+    let domain_error = |e: DomainError| BackupError::DatabaseError(e.to_string());
+    // An import can keep models with ids in another format
+    let model_id = RailwayModelId::from_string_unchecked(model_id.to_string());
+    let mut tx = begin_write(pool).await.map_err(database_error)?;
+    let mut images = SqliteRailwayModelImageRepository::new(&mut tx);
+    images
+        .add(&model_id, image_id)
+        .await
+        .map_err(domain_error)?;
+    if is_preferred {
+        images
+            .set_preferred(&model_id, image_id)
+            .await
+            .map_err(domain_error)?;
+    }
+    tx.commit().await.map_err(database_error)
+}
+
 async fn save_image(
+    pool: &SqlitePool,
     media_root: &Path,
     image: &PendingImage,
     bytes: &[u8],
 ) -> Result<(), BackupError> {
     let io_error = |e: std::io::Error| BackupError::IoError(e.to_string());
+    if !ArchiveExtractor::is_valid_image_extension(&image.source) {
+        return Err(BackupError::IoError(
+            "Only .png, .jpg, .jpeg, .webp and .avif images are supported".to_string(),
+        ));
+    }
+    let extension = Path::new(&image.source)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("jpg")
+        .to_lowercase();
+    let image_id = RailwayModelImageId::generate();
     let (folder, name, previous) = match &image.target {
-        ImportTarget::SameName => (ImageFolder::Models, image.source.clone(), vec![]),
+        ImportTarget::RailwayModel { .. } => (
+            ImageFolder::Models,
+            file_name(&image_id.to_string(), &extension),
+            vec![],
+        ),
         ImportTarget::Owner { folder, id, .. } => {
-            if !ArchiveExtractor::is_valid_image_extension(&image.source) {
-                return Err(BackupError::IoError(
-                    "Only .png, .jpg, .jpeg, .webp and .avif images are supported".to_string(),
-                ));
-            }
-            let extension = Path::new(&image.source)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("jpg")
-                .to_lowercase();
             let name = file_name(id, &extension);
             if !is_plain_file_name(&name) {
                 return Err(BackupError::IoError(format!("Invalid image name: {name}")));
@@ -147,9 +231,22 @@ async fn save_image(
     for old in previous {
         tokio::fs::remove_file(old).await.map_err(io_error)?;
     }
-    tokio::fs::write(folder.join(name), bytes)
-        .await
-        .map_err(io_error)
+    let path = folder.join(name);
+    tokio::fs::write(&path, bytes).await.map_err(io_error)?;
+
+    if let ImportTarget::RailwayModel {
+        model_id,
+        is_preferred,
+    } = &image.target
+        && let Err(error) = record_model_image(pool, model_id, image_id, *is_preferred).await
+    {
+        // Without its record the file is of no use
+        if let Err(e) = tokio::fs::remove_file(&path).await {
+            warn!("Failed to remove the image {}: {e}", path.display());
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 fn is_plain_file_name(name: &str) -> bool {
@@ -435,8 +532,6 @@ impl SqliteImportRepository {
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
-        renamed_model_ids: &HashSet<String>,
-        pending_images: &mut Vec<PendingImage>,
         log: &mut IssueLog,
     ) -> Result<u32, BackupError> {
         let mut added = 0u32;
@@ -476,25 +571,11 @@ impl SqliteImportRepository {
             .bind(&item.notes)
             .execute(&mut **tx)
             .await;
-            // The purchase and image belong to a record that was not imported
+            // The purchase belongs to a record that was not imported
             if !log.saved(ImportRecordType::CollectionItems, &label, result)? {
                 continue;
             }
             added += 1;
-
-            if let Some(ref image_filename) = item.image {
-                pending_images.push(PendingImage {
-                    source: image_filename.clone(),
-                    target: match renamed_model_ids.contains(&item.railway_model_id) {
-                        true => ImportTarget::Owner {
-                            folder: ImageFolder::Models,
-                            id: item.railway_model_id.clone(),
-                            is_new: false,
-                        },
-                        false => ImportTarget::SameName,
-                    },
-                });
-            }
 
             if let Some(ref purchase) = item.purchase {
                 Self::insert_purchase(tx, item, purchase, &label, log).await?;
@@ -2296,6 +2377,8 @@ impl SqliteImportRepository {
             added,
         );
 
+        acc.pending_images.extend(railway_model_images(data));
+
         Self::persist_duplicate_model_rolling_stocks(tx, data, new_ids, &mut acc.log).await?;
 
         let added = Self::persist_sellers(tx, data, new_ids, &mut acc.log).await?;
@@ -2306,15 +2389,7 @@ impl SqliteImportRepository {
             added,
         );
 
-        let added = Self::persist_collection_items(
-            tx,
-            data,
-            new_ids,
-            &acc.renamed_model_ids,
-            &mut acc.pending_images,
-            &mut acc.log,
-        )
-        .await?;
+        let added = Self::persist_collection_items(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.collection_items,
             ImportRecordType::CollectionItems,
@@ -2477,12 +2552,22 @@ impl SqliteImportRepository {
     }
 
     async fn import_pending_images(
+        pool: &SqlitePool,
         archive_path: &Path,
         media_root: &Path,
         mut pending_images: Vec<PendingImage>,
     ) -> Result<(u32, Vec<ImageFailure>), BackupError> {
-        // The image of a product already present is never replaced
+        let mut models: HashMap<String, bool> = HashMap::new();
+        for image in &pending_images {
+            if let ImportTarget::RailwayModel { model_id, .. } = &image.target
+                && !models.contains_key(model_id)
+            {
+                models.insert(model_id.clone(), lacks_images(pool, model_id).await?);
+            }
+        }
+        // The images of what is already present are never replaced
         pending_images.retain(|image| match &image.target {
+            ImportTarget::RailwayModel { model_id, .. } => models[model_id],
             ImportTarget::Owner {
                 folder,
                 id,
@@ -2504,7 +2589,7 @@ impl SqliteImportRepository {
 
         for (image, (_, extracted)) in pending_images.iter().zip(extracted) {
             let result = match extracted {
-                Ok(bytes) => save_image(media_root, image, &bytes)
+                Ok(bytes) => save_image(pool, media_root, image, &bytes)
                     .await
                     .map_err(|e| e.to_string()),
                 Err(e) => Err(e.to_string()),
@@ -2648,7 +2733,6 @@ impl ImportRepository for SqliteImportRepository {
 
         let LocalizedData {
             data,
-            renamed_model_ids,
             repeated_model_ids,
             manufacturer_names,
             vehicles,
@@ -2666,7 +2750,6 @@ impl ImportRepository for SqliteImportRepository {
         );
         let skipped_vehicles: Vec<_> = vehicles.skipped.iter().map(|r| r.record_type).collect();
         let mut acc = PersistAccumulator {
-            renamed_model_ids,
             log: IssueLog::new(data, manufacturer_names, vehicles),
             ..PersistAccumulator::default()
         };
@@ -2692,7 +2775,8 @@ impl ImportRepository for SqliteImportRepository {
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         let (images_imported, images_failed) =
-            Self::import_pending_images(archive_path, media_root, acc.pending_images).await?;
+            Self::import_pending_images(&self.pool, archive_path, media_root, acc.pending_images)
+                .await?;
 
         Ok(PersistResult {
             added: acc.added,
@@ -3024,6 +3108,7 @@ mod tests {
             availability_status: None,
             total_length_millimeters: None,
             image: None,
+            images: vec![],
             rolling_stocks: vec![],
         });
 
@@ -3111,6 +3196,7 @@ mod tests {
             availability_status: None,
             total_length_millimeters: None,
             image: None,
+            images: vec![],
             rolling_stocks: vec![crate::backup::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:dup:001".to_string()),
                 prototype_id: "trn:prototype:test:e464".to_string(),
@@ -3167,6 +3253,7 @@ mod tests {
             availability_status: None,
             total_length_millimeters: None,
             image: None,
+            images: vec![],
             rolling_stocks: vec![crate::backup::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:dup:202".to_string()),
                 prototype_id: "trn:prototype:test:e464".to_string(),
@@ -3434,6 +3521,7 @@ mod tests {
             availability_status: Some("AVAILABLE".to_string()),
             total_length_millimeters: None,
             image: None,
+            images: vec![],
             rolling_stocks: vec![crate::backup::domain::RollingStockRecord {
                 id: Some("trn:rolling-stock:e2e:001".to_string()),
                 prototype_id: "trn:prototype:e2e:001".to_string(),

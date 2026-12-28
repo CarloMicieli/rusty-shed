@@ -219,23 +219,6 @@ describe('toRailwayModel', () => {
     });
   });
 
-  describe('image path mapping', () => {
-    it('sets image_path to null when no path is provided', () => {
-      const result = toRailwayModel(makeModelView());
-      expect(result.image_path).toBeNull();
-    });
-
-    it('sets image_path to null when the path is null', () => {
-      const result = toRailwayModel(makeModelView(), null, null);
-      expect(result.image_path).toBeNull();
-    });
-
-    it('sets image_path from the path when provided', () => {
-      const result = toRailwayModel(makeModelView(), null, '/path/to/image.jpg');
-      expect(result.image_path).toBe('/path/to/image.jpg');
-    });
-  });
-
   describe('null/optional fields', () => {
     it('handles null details gracefully', () => {
       const modelView = makeModelView({ details: null, detailsLang: null });

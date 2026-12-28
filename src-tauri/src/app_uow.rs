@@ -32,6 +32,7 @@ use crate::depot::application::{DepotReader, DepotUowExt};
 use crate::maintenance::domain::{
     MaintenanceRepository, MaintenanceUowExt, SparePartsRepository, SparePartsUowExt,
 };
+use crate::media::domain::{RailwayModelImageRepository, RailwayModelImagesUowExt};
 use crate::prototypes::domain::livery::{LiveryRepository, LiveryUowExt};
 use crate::prototypes::domain::prototype::{PrototypeRepository, PrototypeUowExt};
 use crate::publications::domain::{PublicationRepository, PublicationsUowExt};
@@ -63,6 +64,7 @@ pub trait AppUnitOfWork:
     + PublicationsUowExt
     + PurchaseValuesUowExt
     + RailwayCompanyUowExt
+    + RailwayModelImagesUowExt
     + RailwayModelUowExt
     + SceneryInventoryUowExt
     + SellersUowExt
@@ -136,6 +138,7 @@ macro_rules! forward_every_uow_ext {
             PublicationsUowExt :: publications_repo -> PublicationRepository,
             PurchaseValuesUowExt :: purchase_values_repo -> PurchaseValuesRepository,
             RailwayCompanyUowExt :: railway_companies_repo -> RailwayCompanyRepository,
+            RailwayModelImagesUowExt :: railway_model_images_repo -> RailwayModelImageRepository,
             RailwayModelUowExt :: railway_model_repository -> RailwayModelRepository,
             SellersUowExt :: sellers_repository -> SellersRepository,
             SparePartsUowExt :: spare_parts_repo -> SparePartsRepository,
@@ -238,6 +241,7 @@ pub mod testing {
         purchase_values: Option<RepoFactory<dyn PurchaseValuesRepository>>,
         railway_company: Option<RepoFactory<dyn RailwayCompanyRepository>>,
         railway_model: Option<RepoFactory<dyn RailwayModelRepository>>,
+        railway_model_images: Option<RepoFactory<dyn RailwayModelImageRepository>>,
         scenery_product: Option<RepoFactory<dyn SceneryProductRepository>>,
         scenery_inventory: Option<RepoFactory<dyn SceneryInventoryRepository>>,
         sellers: Option<RepoFactory<dyn SellersRepository>>,
@@ -443,6 +447,14 @@ pub mod testing {
     impl RailwayModelUowExt for MockAppUow {
         fn railway_model_repository(&mut self) -> Box<dyn RailwayModelRepository + '_> {
             get_or_panic!(self.railway_model, "MockAppUow::railway_model_repository")
+        }
+    }
+    impl RailwayModelImagesUowExt for MockAppUow {
+        fn railway_model_images_repo(&mut self) -> Box<dyn RailwayModelImageRepository + '_> {
+            get_or_panic!(
+                self.railway_model_images,
+                "MockAppUow::railway_model_images_repo"
+            )
         }
     }
     impl SellersUowExt for MockAppUow {

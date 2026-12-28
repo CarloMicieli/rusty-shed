@@ -92,7 +92,6 @@ function makeModel(rolling_stock: RollingStock[], overrides: Partial<RailwayMode
     descriptionLang: 'en',
     details: null,
     detailsLang: null,
-    image_path: null,
     status: 'InCollection',
     rolling_stock,
     ...overrides

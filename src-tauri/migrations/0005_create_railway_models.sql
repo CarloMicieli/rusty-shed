@@ -44,6 +44,21 @@ CREATE TABLE railway_model_translations
     FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE CASCADE
 );
 
+-- The photos of a model. Without a preferred one, the first by position stands for the model.
+CREATE TABLE railway_model_images
+(
+    id               TEXT PRIMARY KEY, -- also the name of the file
+    railway_model_id TEXT    NOT NULL,
+    position         INTEGER NOT NULL,
+    is_preferred     INTEGER NOT NULL DEFAULT 0 CHECK (is_preferred IN (0, 1)),
+    created_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (railway_model_id, position),
+    FOREIGN KEY (railway_model_id) REFERENCES railway_models (id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX idx_railway_model_images_preferred ON railway_model_images (railway_model_id)
+    WHERE is_preferred = 1;
+
 -- What a model adds to its prototype. The company, the class, the category and the usual type
 -- come from the prototype: read them from the view rolling_stock_details.
 CREATE TABLE rolling_stocks

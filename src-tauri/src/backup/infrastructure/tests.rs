@@ -342,6 +342,54 @@ mod roundtrip {
         folder.join(name)
     }
 
+    const MODEL: &str = "trn:railway-model:test-manufacturer:test-001";
+
+    /// Adds an image to the seeded model, after the others, and returns the name of its file.
+    async fn add_model_image(
+        pool: &sqlx::SqlitePool,
+        root: &Path,
+        content: &str,
+        is_preferred: bool,
+    ) -> String {
+        let id = uuid::Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO railway_model_images (id, railway_model_id, position, is_preferred) \
+             VALUES (?1, ?2, (SELECT COUNT(1) FROM railway_model_images), ?3)",
+        )
+        .bind(&id)
+        .bind(MODEL)
+        .bind(is_preferred)
+        .execute(pool)
+        .await
+        .expect("add image");
+        let name = format!("{id}.png");
+        std::fs::write(image_path(root, &name), content).expect("write image");
+        name
+    }
+
+    /// The images of a model in order: their content, and whether each is the chosen one.
+    async fn model_images(
+        pool: &sqlx::SqlitePool,
+        root: &Path,
+        model_id: &str,
+    ) -> Vec<(String, bool)> {
+        let rows: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT id, is_preferred FROM railway_model_images \
+             WHERE railway_model_id = ? ORDER BY position",
+        )
+        .bind(model_id)
+        .fetch_all(pool)
+        .await
+        .expect("query images");
+        rows.into_iter()
+            .map(|(id, is_preferred)| {
+                let path = image_path(root, &format!("{id}.png"));
+                let content = std::fs::read_to_string(path).expect("read image");
+                (content, is_preferred)
+            })
+            .collect()
+    }
+
     /// Export the seeded pool to a new archive and return the archive path.
     ///
     /// The archive is written to `test_exports/` (gitignored) with a UUID filename
@@ -714,25 +762,13 @@ mod roundtrip {
 
     /// Full export → import roundtrip: all seeded entities must appear in the
     /// import database with the same IDs.
-    ///
-    /// The media directory contains one fake PNG whose name follows the
-    /// `probe_image` convention (`{model_id}.png`, colons replaced by `_`).
-    /// The helper replaces `:` with `_`, so the image file name must mirror the model id.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_preserve_all_exported_entities_on_roundtrip(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
 
         // Create a fake image so the archive is non-trivial
         let media_dir = tempfile::tempdir().expect("media tempdir");
-        tokio::fs::write(
-            image_path(
-                media_dir.path(),
-                "trn_railway-model_test-manufacturer_test-001.png",
-            ),
-            b"FAKE_PNG_DATA",
-        )
-        .await
-        .expect("write fake image");
+        add_model_image(&pool, media_dir.path(), "photo", false).await;
 
         let archive_path = build_archive(&pool, media_dir.path()).await;
         assert!(
@@ -1042,8 +1078,7 @@ mod roundtrip {
     async fn it_should_link_imported_items_to_the_local_model(pool: sqlx::SqlitePool) {
         seed_pool(&pool).await;
         let media_dir = tempfile::tempdir().expect("media tempdir");
-        let image = "trn_railway-model_test-manufacturer_test-001.png";
-        std::fs::write(image_path(media_dir.path(), image), b"FAKE_PNG_DATA").expect("write image");
+        add_model_image(&pool, media_dir.path(), "photo", false).await;
         sqlx::query("UPDATE formation_elements SET livery_id = 'livery-test-001'")
             .execute(&pool)
             .await
@@ -1101,7 +1136,69 @@ mod roundtrip {
             assert_eq!(id, expected, "{query}");
         }
         assert_eq!(result.images_imported, 1);
-        assert!(image_path(local_media.path(), "local_model.png").exists());
+        assert_eq!(
+            model_images(&local, local_media.path(), "local:model").await,
+            [("photo".to_string(), false)]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_restore_the_images_of_a_model_in_order(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        for (content, is_preferred) in [("front", false), ("side", true), ("rear", false)] {
+            add_model_image(&pool, media_dir.path(), content, is_preferred).await;
+        }
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let local = fresh_import_pool().await;
+        let local_media = tempfile::tempdir().expect("local media tempdir");
+        let expected = [("front", false), ("side", true), ("rear", false)]
+            .map(|(content, is_preferred)| (content.to_string(), is_preferred));
+        // The second import finds images there, and adds none
+        for imported in [3, 0] {
+            let result = run_import(&local, &archive_path, local_media.path()).await;
+            assert_eq!(result.images_imported, imported);
+            assert!(result.images_failed.is_empty());
+            let images = model_images(&local, local_media.path(), MODEL).await;
+            assert_eq!(images, expected);
+        }
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    /// Older archives state one image, on the collection item, named after the model.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_the_model_image_of_an_older_archive(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+        let manifest = ArchiveExtractor::extract_file(&archive_path, "manifest.json").unwrap();
+        let mut manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        let name = "trn_railway-model_test-manufacturer_test-001.png";
+        manifest["data"]["collectionItems"][0]["image"] = name.into();
+        let older = media_dir.path().join("older.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&older).unwrap());
+        for (entry, content) in [
+            ("manifest.json", manifest.to_string()),
+            (&format!("images/{name}"), "photo".to_string()),
+        ] {
+            zip.start_file(entry, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut zip, content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+
+        let local = fresh_import_pool().await;
+        let local_media = tempfile::tempdir().expect("local media tempdir");
+        let result = run_import(&local, &older, local_media.path()).await;
+
+        assert_eq!(result.images_imported, 1);
+        assert_eq!(
+            model_images(&local, local_media.path(), MODEL).await,
+            [("photo".to_string(), false)]
+        );
+        let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -1464,15 +1561,7 @@ mod roundtrip {
         seed_pool(&pool).await;
 
         let media_dir = tempfile::tempdir().expect("media tempdir");
-        tokio::fs::write(
-            image_path(
-                media_dir.path(),
-                "trn_railway-model_test-manufacturer_test-001.png",
-            ),
-            b"FAKE_PNG_DATA",
-        )
-        .await
-        .expect("write fake image");
+        add_model_image(&pool, media_dir.path(), "photo", false).await;
 
         let archive_path = build_archive(&pool, media_dir.path()).await;
 

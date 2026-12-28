@@ -59,9 +59,10 @@ vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getRailwayCompanies: vi.fn(() => Promise.resolve([])),
     getCouplerTypes: vi.fn(() => Promise.resolve([])),
-    uploadImageBytes: vi.fn(() => Promise.resolve(null)),
+    getRailwayModelImages: vi.fn(() => Promise.resolve([])),
+    deleteRailwayModelImage: vi.fn(() => Promise.resolve(null)),
+    addRailwayModelImage: vi.fn(() => Promise.resolve('new')),
     updateRailwayModelClassification: vi.fn(() => Promise.resolve(null)),
-    deleteImage: vi.fn(() => Promise.resolve(null)),
     updateRailwayModelDeliveryDate: vi.fn(() => Promise.resolve(null))
   }
 }));
@@ -187,6 +188,10 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   constants_service_levels_first_second_third: () => '1st/2nd/3rd class'
 }));
 
+import { commands } from '#lib/bindings.ts';
+
+const photo = { id: 'photo', path: '/models/photo.jpg', isPreferred: true };
+
 describe('RailwayModelCard', () => {
   let mockModelSingleUnit: RailwayModel;
   let _mockModelMultiUnit: RailwayModel;
@@ -194,6 +199,7 @@ describe('RailwayModelCard', () => {
   beforeEach(() => {
     // Reset mocks before each test
     vi.clearAllMocks();
+    vi.mocked(commands.getRailwayModelImages).mockResolvedValue([]);
 
     // Single-unit model fixture
     mockModelSingleUnit = {
@@ -209,7 +215,6 @@ describe('RailwayModelCard', () => {
       descriptionLang: 'en',
       details: null,
       detailsLang: null,
-      image_path: null,
       status: 'InCollection',
       rolling_stock: [
         {
@@ -251,7 +256,6 @@ describe('RailwayModelCard', () => {
       descriptionLang: 'en',
       details: null,
       detailsLang: null,
-      image_path: 'images/railway_models/2/railjet.jpg',
       status: 'InCollection',
       rolling_stock: [
         {
@@ -337,14 +341,15 @@ describe('RailwayModelCard', () => {
       expect(card?.classList.contains('ring-border/40')).toBe(false);
     });
 
-    it('shows "Change Image" when an image exists and editable=true', async () => {
+    it('offers to add another image when one exists and editable=true', async () => {
+      vi.mocked(commands.getRailwayModelImages).mockResolvedValue([photo]);
       render(RailwayModelCard, {
         props: { model: _mockModelMultiUnit, editable: true }
       });
 
       // blobUrl is set asynchronously after readFile resolves; wait for the
-      // replace button that only appears once the image blob is loaded
-      const heroBtn = await screen.findByRole('button', { name: /change image/i });
+      // button that only appears once the image blob is loaded
+      const heroBtn = await screen.findByRole('button', { name: 'Add image' });
       expect(heroBtn).toBeTruthy();
     });
   });
@@ -362,12 +367,13 @@ describe('RailwayModelCard', () => {
       expect(container.textContent).toContain('Locomotive');
       expect(container.textContent).toContain('Electric locomotive E.656 in original green livery');
 
-      // Hero section exists with no image src (image_path is null)
+      // Hero section exists with no image src
       expect(container.querySelector('.hero-section')).toBeTruthy();
       expect(container.querySelector('img[src*="images/"]')).toBeFalsy();
     });
 
-    it('renders the hero image when image_path is present', async () => {
+    it('renders the hero image when the model has one', async () => {
+      vi.mocked(commands.getRailwayModelImages).mockResolvedValue([photo]);
       const { container } = render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
       const hero = container.querySelector('.hero-section');
       expect(hero).toBeTruthy();
@@ -437,10 +443,9 @@ describe('RailwayModelCard', () => {
       expect(heroSection?.classList.contains('ring-2')).toBe(true);
     });
 
-    it('onImageUploaded callback fires with correct path after successful upload', async () => {
-      const onImageUploadedSpy = vi.fn();
+    it('adds a dropped image to the model', async () => {
       render(RailwayModelCard, {
-        props: { model: mockModelSingleUnit, editable: true, onImageUploaded: onImageUploadedSpy }
+        props: { model: mockModelSingleUnit, editable: true }
       });
 
       const heroSection = document.querySelector('.hero-section');
@@ -458,7 +463,9 @@ describe('RailwayModelCard', () => {
       await fireEvent.click(confirmButton);
 
       await waitFor(() => {
-        expect(onImageUploadedSpy).toHaveBeenCalledWith(expect.stringContaining('models/'));
+        expect(commands.addRailwayModelImage).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ modelId: mockModelSingleUnit.id })
+        );
       });
     });
 
@@ -559,58 +566,57 @@ describe('RailwayModelCard', () => {
   });
 
   it('opens the full image from the thumbnail', async () => {
+    vi.mocked(commands.getRailwayModelImages).mockResolvedValue([photo]);
     render(RailwayModelCard, { props: { model: _mockModelMultiUnit } });
     await fireEvent.click(await screen.findByRole('button', { name: 'View larger image' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Roco 74141');
   });
 
   describe('Image deletion', () => {
-    async function openConfirmation(onModelUpdated = vi.fn()) {
-      render(RailwayModelCard, {
-        props: { model: _mockModelMultiUnit, editable: true, onModelUpdated }
-      });
+    beforeEach(() => {
+      vi.mocked(commands.getRailwayModelImages).mockResolvedValue([photo]);
+    });
+
+    async function openConfirmation() {
+      render(RailwayModelCard, { props: { model: _mockModelMultiUnit, editable: true } });
       await fireEvent.click(await screen.findByRole('button', { name: 'Delete Image' }));
       await screen.findByText('This action cannot be undone.');
-      return onModelUpdated;
     }
 
     function confirmButton() {
       return screen.getAllByRole('button', { name: 'Delete Image' }).at(-1)!;
     }
 
-    it('deletes the image and reloads the model once confirmed', async () => {
-      const { commands } = await import('#lib/bindings.ts');
-      const onModelUpdated = await openConfirmation();
-      expect(commands.deleteImage).not.toHaveBeenCalled();
+    it('deletes the image once confirmed', async () => {
+      await openConfirmation();
+      expect(commands.deleteRailwayModelImage).not.toHaveBeenCalled();
 
+      vi.mocked(commands.getRailwayModelImages).mockResolvedValue([]);
       await fireEvent.click(confirmButton());
 
-      expect(commands.deleteImage).toHaveBeenCalledWith({
-        kind: 'railwayModel',
-        id: _mockModelMultiUnit.id
+      expect(commands.deleteRailwayModelImage).toHaveBeenCalledWith({
+        modelId: _mockModelMultiUnit.id,
+        imageId: photo.id
       });
-      await waitFor(() => expect(onModelUpdated).toHaveBeenCalledOnce());
+      expect(await screen.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
     });
 
     it('keeps the image when the confirmation is cancelled', async () => {
-      const { commands } = await import('#lib/bindings.ts');
-      const onModelUpdated = await openConfirmation();
+      await openConfirmation();
 
       await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-      expect(commands.deleteImage).not.toHaveBeenCalled();
-      expect(onModelUpdated).not.toHaveBeenCalled();
+      expect(commands.deleteRailwayModelImage).not.toHaveBeenCalled();
     });
 
-    it('does not reload the model when deletion fails', async () => {
-      const { commands } = await import('#lib/bindings.ts');
-      vi.mocked(commands.deleteImage).mockRejectedValueOnce(new Error('disk error'));
-      const onModelUpdated = await openConfirmation();
+    it('keeps the image when deletion fails', async () => {
+      vi.mocked(commands.deleteRailwayModelImage).mockRejectedValueOnce(new Error('disk error'));
+      await openConfirmation();
 
       await fireEvent.click(confirmButton());
 
-      await waitFor(() => expect(commands.deleteImage).toHaveBeenCalledOnce());
-      expect(onModelUpdated).not.toHaveBeenCalled();
+      await waitFor(() => expect(commands.deleteRailwayModelImage).toHaveBeenCalledOnce());
+      expect(commands.getRailwayModelImages).toHaveBeenCalledOnce();
     });
   });
 });

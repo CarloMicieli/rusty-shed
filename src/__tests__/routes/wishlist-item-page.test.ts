@@ -27,7 +27,7 @@ vi.mock('#lib/toaster.ts', () => ({
 const mockCommands = vi.hoisted(() => ({
   getWishlistById: vi.fn(),
   getRailwayModelById: vi.fn(),
-  getImage: vi.fn(),
+  getRailwayModelImages: vi.fn(),
   getSellers: vi.fn().mockResolvedValue([])
 }));
 
@@ -149,7 +149,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   it('renders the back button after a successful data load', async () => {
     mockCommands.getWishlistById.mockResolvedValue(mockWishlistView);
     mockCommands.getRailwayModelById.mockResolvedValue(null);
-    mockCommands.getImage.mockResolvedValue(null);
+    mockCommands.getRailwayModelImages.mockResolvedValue([]);
     render(WishlistItemPage);
     await waitFor(
       () => expect(screen.getByRole('link', { name: 'wishlist_item_back' })).toBeInTheDocument(),
@@ -160,7 +160,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   it('uses the wishlistId param from the $page store when loading', async () => {
     mockCommands.getWishlistById.mockResolvedValue(mockWishlistView);
     mockCommands.getRailwayModelById.mockResolvedValue(null);
-    mockCommands.getImage.mockResolvedValue(null);
+    mockCommands.getRailwayModelImages.mockResolvedValue([]);
     render(WishlistItemPage);
     await waitFor(
       () => expect(mockCommands.getWishlistById).toHaveBeenCalledWith(WISHLIST_ID, 'en'),

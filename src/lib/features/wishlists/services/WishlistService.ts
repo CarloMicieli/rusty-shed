@@ -83,17 +83,9 @@ export function removePrice(args: RemoveWishlistPriceArgs): Promise<SafeResult<W
   return safeCmd(() => commands.removeWishlistPrice(args));
 }
 
-/** The model of an item with the path of its image; each is null when missing */
-export function getModelWithImage(
-  id: string
-): Promise<SafeResult<{ model: RailwayModelView | null; imagePath: string | null }>> {
-  return safeCmd(async () => {
-    const [model, imagePath] = await Promise.all([
-      commands.getRailwayModelById(id, getLocale()),
-      commands.getImage({ kind: 'railwayModel', id })
-    ]);
-    return { model, imagePath };
-  });
+/** The model of an item. The data is null when it is missing. */
+export function getModel(id: string): Promise<SafeResult<RailwayModelView | null>> {
+  return safeCmd(() => commands.getRailwayModelById(id, getLocale()));
 }
 
 export function getSellers(): Promise<SafeResult<SellerView[]>> {

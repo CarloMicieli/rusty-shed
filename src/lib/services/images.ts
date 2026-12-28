@@ -1,6 +1,11 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { readFile } from '@tauri-apps/plugin-fs';
-import { commands, type ImageKind } from '#lib/bindings.ts';
+import {
+  commands,
+  type ImageKind,
+  type RailwayModelImageId,
+  type RailwayModelImageView
+} from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
 import { AVIF_TYPE, fileNameOf, IMAGE_EXTENSIONS, imageTypeOf } from '#lib/utils/image-types.ts';
@@ -23,6 +28,40 @@ export function uploadImage(
 /** Deletes an image; does nothing when there is none */
 export function deleteImage(image: ImageKind): Promise<SafeResult<unknown>> {
   return safeCmd(() => commands.deleteImage(image));
+}
+
+/** The images of a railway model, in order */
+export function getModelImages(modelId: string): Promise<SafeResult<RailwayModelImageView[]>> {
+  return safeCmd(() => commands.getRailwayModelImages(modelId));
+}
+
+/** The path of the image that stands for a railway model. The data is null when it has none. */
+export function getModelImagePath(modelId: string): Promise<SafeResult<string | null>> {
+  return safeCmd(() => commands.getRailwayModelImage(modelId));
+}
+
+/** Adds an image to a railway model, after those it has */
+export function addModelImage(
+  modelId: string,
+  fileName: string,
+  fileData: number[]
+): Promise<SafeResult<RailwayModelImageId>> {
+  return safeCmd(() => commands.addRailwayModelImage({ modelId, fileName, fileData }));
+}
+
+/** Chooses the image that stands for a railway model */
+export function setPreferredModelImage(
+  modelId: string,
+  imageId: RailwayModelImageId
+): Promise<SafeResult<unknown>> {
+  return safeCmd(() => commands.setPreferredRailwayModelImage({ modelId, imageId }));
+}
+
+export function deleteModelImage(
+  modelId: string,
+  imageId: RailwayModelImageId
+): Promise<SafeResult<unknown>> {
+  return safeCmd(() => commands.deleteRailwayModelImage({ modelId, imageId }));
 }
 
 /** Reads a file as it is */

@@ -44,7 +44,7 @@
   // after the name and main facts, before the rolling stock
   const isWide = new MediaQuery('min-width: 1024px');
 
-  const displayModel = $derived(model ? toRailwayModel(model, null, itemState.imagePath) : null);
+  const displayModel = $derived(model ? toRailwayModel(model) : null);
 
   /** Loads the item again. A failure keeps the one on screen, so it needs a message. */
   async function reload() {

@@ -45,20 +45,18 @@ const UNKNOWN_ROLLING_STOCK: RollingStock = {
 };
 
 /**
- * Transform RailwayModelView + CollectionItemView + Image to RailwayModel.
+ * Transform RailwayModelView + CollectionItemView to RailwayModel.
  *
  * This mapper combines data from multiple sources to create the simplified
  * RailwayModel interface expected by RailwayModelCard component.
  *
  * @param modelView - The railway model view from the backend
  * @param collectionItem - Optional collection item with owned rolling stock details
- * @param imagePath - Path of the image of the model, if it has one
  * @returns Simplified RailwayModel for display purposes
  */
 export function toRailwayModel(
   modelView: RailwayModelView,
-  collectionItem: CollectionItemView | null = null,
-  imagePath: string | null = null
+  collectionItem: CollectionItemView | null = null
 ): RailwayModel {
   // Determine if this is in collection or wishlist
   const status = collectionItem ? 'InCollection' : 'Wishlist';
@@ -83,7 +81,6 @@ export function toRailwayModel(
     descriptionLang: modelView.descriptionLang,
     details: modelView.details ?? null,
     detailsLang: modelView.detailsLang ?? null,
-    image_path: imagePath,
     status,
     rolling_stock: rollingStock
   };

@@ -52,6 +52,7 @@ use crate::depot::interface::command_handlers as depot_command_handlers;
 use crate::maintenance::interface::command_handlers as maintenance_command_handlers;
 use crate::maintenance::interface::spare_parts_handlers as spare_parts_command_handlers;
 use crate::media::interface::command_handlers as media_command_handlers;
+use crate::media::interface::railway_model_images as railway_model_images_command_handlers;
 use crate::prototypes::interface::liveries as liveries_command_handlers;
 use crate::prototypes::interface::prototypes as prototypes_command_handlers;
 use crate::publications::interface::command_handlers as publications_command_handlers;
@@ -340,6 +341,11 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             cloud_backup_command_handlers::cloud_backup_sync_now,
             cloud_backup_command_handlers::cloud_backup_list_backups,
             cloud_backup_command_handlers::cloud_backup_restore,
+            railway_model_images_command_handlers::get_railway_model_images,
+            railway_model_images_command_handlers::get_railway_model_image,
+            railway_model_images_command_handlers::add_railway_model_image,
+            railway_model_images_command_handlers::set_preferred_railway_model_image,
+            railway_model_images_command_handlers::delete_railway_model_image,
             media_command_handlers::get_image,
             media_command_handlers::upload_image_bytes,
             media_command_handlers::delete_image,
