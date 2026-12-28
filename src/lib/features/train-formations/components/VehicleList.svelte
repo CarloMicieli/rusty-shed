@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import Container from '@lucide/svelte/icons/container';
   import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import Crosshair from '@lucide/svelte/icons/crosshair';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -22,9 +23,11 @@
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
   import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, placeSummary } from '../utils/vehicle-match';
+  import { canHaveLoads } from '../utils/wagon-loads';
   import MatchMark from './MatchMark.svelte';
   import PeriodWarning from './PeriodWarning.svelte';
   import VehicleShape from './VehicleShape.svelte';
+  import WagonLoads from './WagonLoads.svelte';
 
   interface Props {
     elements: FormationElementView[];
@@ -36,6 +39,7 @@
     onUnassign: (element: FormationElementView) => void;
     onMatchRule: (element: FormationElementView, rule: MatchRule) => void;
     onEditDetails: (element: FormationElementView) => void;
+    onEditLoads: (element: FormationElementView) => void;
     onToggleTraction: (element: FormationElementView) => void;
     onRemove: (element: FormationElementView) => void;
   }
@@ -49,6 +53,7 @@
     onUnassign,
     onMatchRule,
     onEditDetails,
+    onEditLoads,
     onToggleTraction,
     onRemove
   }: Props = $props();
@@ -82,6 +87,15 @@
         icon: ClipboardList,
         onSelect: () => onEditDetails(element)
       },
+      ...(canHaveLoads(element)
+        ? [
+            {
+              label: m.formations_loads(),
+              icon: Container,
+              onSelect: () => onEditLoads(element)
+            }
+          ]
+        : []),
       ...(acceptedFamily(element)
         ? [
             {
@@ -240,6 +254,7 @@
             <span class="font-mono">{element.assigned_model.product_code}</span>
           </p>
         {/if}
+        <WagonLoads {element} />
       </div>
       {#if !element.assigned_vehicle}
         <Button

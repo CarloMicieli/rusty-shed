@@ -46,6 +46,7 @@ impl AddFormationElementUseCase {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             });
             formation.set_match_rule(&id, places.match_rule, &slot)?;
             added.push(id);
@@ -119,6 +120,8 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetailsView::default(),
+            loads: Vec::new(),
+            loads_too_long: None,
             is_traction_slot: true,
         }
     }

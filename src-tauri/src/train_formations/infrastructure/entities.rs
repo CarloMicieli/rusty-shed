@@ -1,9 +1,11 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
+use crate::catalog::domain::scale::Scale;
 use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
 use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeId;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
+use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use sqlx::FromRow;
 
 /// Row representation for `train_formations`.
@@ -64,6 +66,11 @@ pub struct FormationElementDetailRow {
     pub details: PlaceDetails,
     pub livery: Option<String>,
 
+    // the scale and the length of the assigned vehicle
+    pub model_scale: Option<Scale>,
+    pub length_inches: Option<f64>,
+    pub length_millimeters: Option<f64>,
+
     // the article of the assigned vehicle, whether the user still has it or not
     pub model_manufacturer: Option<String>,
     pub model_product_code: Option<String>,
@@ -75,6 +82,14 @@ pub struct FormationElementDetailRow {
     pub assigned_road_number: Option<String>,
     pub assigned_livery: Option<String>,
     pub assigned_epoch: Option<String>,
+}
+
+/// Row representation for `formation_element_loads`.
+#[derive(Debug, Clone, FromRow)]
+pub struct WagonLoadRow {
+    pub element_id: String,
+    #[sqlx(flatten)]
+    pub load: WagonLoad,
 }
 
 /// A vehicle the user has at home, with what is compared with a slot.

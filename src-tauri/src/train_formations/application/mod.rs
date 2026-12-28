@@ -16,4 +16,5 @@ pub mod restore_formation_element;
 pub mod set_match_rule;
 pub mod set_place_details;
 pub mod set_traction_override;
+pub mod set_wagon_loads;
 pub mod update_train_formation;

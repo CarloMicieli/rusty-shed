@@ -12,10 +12,11 @@ use crate::train_formations::domain::formation::assignment::{
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::VehicleProfile;
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
+use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use crate::train_formations::domain::views::{FormationCandidateView, FormationUsageView};
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, OwnedVehicleRow,
-    TrainFormationRow, TrainFormationSummaryRow,
+    TrainFormationRow, TrainFormationSummaryRow, WagonLoadRow,
 };
 use crate::train_formations::infrastructure::mappers::{
     self, FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
@@ -63,6 +64,9 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    (SELECT t.name FROM livery_translations t WHERE t.livery_id = fe.livery_id
                     ORDER BY t.language_code = ?1 DESC, t.language_code = 'en' DESC, t.language_code
                     LIMIT 1) AS livery,
+                   rm.scale AS model_scale,
+                   rs.length_inches,
+                   rs.length_millimeters,
                    m.name AS model_manufacturer,
                    rm.product_code AS model_product_code,
                    v.collection_item_id AS assigned_collection_item_id,
@@ -83,6 +87,7 @@ fn element_detail_query(condition: &str) -> String {
                LEFT JOIN {OWNED_VEHICLES} v
                    ON v.id = fe.owned_rolling_stock_id AND v.language_code = ?1
                LEFT JOIN owned_rolling_stocks ors ON ors.id = fe.owned_rolling_stock_id
+               LEFT JOIN rolling_stocks rs ON rs.id = ors.rolling_stock_id
                LEFT JOIN collection_items ci ON ci.id = ors.collection_item_id
                LEFT JOIN railway_models rm ON rm.id = ci.railway_model_id
                LEFT JOIN manufacturers m ON m.id = rm.manufacturer_id
@@ -221,9 +226,11 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
+        let mut loads = self.loads_of_formation(id).await?;
         let domain_elements: Vec<FormationElement> = elements
             .into_iter()
             .map(|e| FormationElement {
+                loads: loads.remove(&e.id).unwrap_or_default(),
                 id: e.id,
                 prototype_id: e.prototype_id,
                 owned_rolling_stock_id: e.owned_rolling_stock_id,
@@ -476,7 +483,68 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
+        self.insert_loads(element).await
+    }
+
+    async fn insert_loads(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        for (position, load) in (0_i64..).zip(&element.loads) {
+            sqlx::query(
+                "INSERT INTO formation_element_loads (element_id, position, size, livery, quantity)
+                 VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(&element.id)
+            .bind(position)
+            .bind(load.size)
+            .bind(&load.livery)
+            .bind(load.quantity)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        }
         Ok(())
+    }
+
+    /// Save the containers on the wagon of an element, in place of those that it had.
+    pub async fn save_loads(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        let rows = sqlx::query("UPDATE formation_elements SET updated_at = ? WHERE id = ?")
+            .bind(Utc::now().to_rfc3339())
+            .bind(&element.id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?
+            .rows_affected();
+        if rows == 0 {
+            return Err(DomainError::not_found("FormationElement", &element.id));
+        }
+        sqlx::query("DELETE FROM formation_element_loads WHERE element_id = ?")
+            .bind(&element.id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        self.insert_loads(element).await
+    }
+
+    /// Fetch the containers on the wagons of a formation, by element.
+    async fn loads_of_formation(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<HashMap<String, Vec<WagonLoad>>, DomainError> {
+        let rows: Vec<WagonLoadRow> = sqlx::query_as(
+            "SELECT l.element_id, l.size, l.livery, l.quantity
+             FROM formation_element_loads l
+             JOIN formation_elements fe ON fe.id = l.element_id
+             WHERE fe.formation_id = ?
+             ORDER BY l.element_id, l.position",
+        )
+        .bind(formation_id)
+        .fetch_all(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        let mut loads: HashMap<String, Vec<WagonLoad>> = HashMap::new();
+        for row in rows {
+            loads.entry(row.element_id).or_default().push(row.load);
+        }
+        Ok(loads)
     }
 
     /// Remove an element and shift subsequent elements' `position_order` down.
@@ -871,6 +939,11 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         rows: Vec<FormationElementDetailRow>,
         lang: Language,
     ) -> Result<Vec<FormationElementView>, DomainError> {
+        // The rows are all of the same formation
+        let mut loads = match rows.first() {
+            Some(row) => self.loads_of_formation(&row.formation_id).await?,
+            None => HashMap::new(),
+        };
         let mut prototypes: HashMap<String, PrototypeView> = HashMap::new();
         let mut views = Vec::with_capacity(rows.len());
         for row in rows {
@@ -899,7 +972,10 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                     row.match_rule,
                 )?);
             }
-            views.push(mappers::element_detail_row_to_view(row, prototype, vehicle));
+            let loads = loads.remove(&row.id).unwrap_or_default();
+            views.push(mappers::element_detail_row_to_view(
+                row, prototype, vehicle, loads,
+            ));
         }
         Ok(views)
     }
@@ -1134,6 +1210,10 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.save_details(element).await
     }
 
+    async fn save_element_loads(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        self.save_loads(element).await
+    }
+
     async fn get_element_candidates(
         &mut self,
         element_id: &str,
@@ -1204,6 +1284,7 @@ mod tests {
     use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
     use crate::train_formations::application::set_match_rule::SetMatchRuleUseCase;
     use crate::train_formations::application::set_place_details::SetPlaceDetailsUseCase;
+    use crate::train_formations::application::set_wagon_loads::SetWagonLoadsUseCase;
     use crate::train_formations::domain::PlaceDetailsView;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::matching::{
@@ -1211,6 +1292,8 @@ mod tests {
     };
     use crate::train_formations::domain::formation::place_details::{Evidence, PlaceDetails};
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::formation::wagon_load::WagonLoad;
+    use crate::train_formations::domain::formation::wagon_load::{ContainerSize, LoadsTooLong};
     use crate::train_formations::domain::{AssignedModelView, FormationElementView};
     use chrono::Utc;
     use pretty_assertions::assert_eq;
@@ -1291,6 +1374,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         repo.add_element(id, &slot).await.expect("add slot");
     }
@@ -1392,6 +1476,7 @@ mod tests {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             };
             repo.add_element("tf", &element).await.expect("add element");
         }
@@ -1634,6 +1719,7 @@ mod tests {
                     traction_override: 0,
                     match_rule: MatchRule::default(),
                     details: PlaceDetails::default(),
+                    loads: Vec::new(),
                 };
                 repo.add_element("tf-del-1", &el)
                     .await
@@ -1678,6 +1764,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         repo.add_element("tf-trac-1", &loco)
             .await
@@ -1723,6 +1810,7 @@ mod tests {
                     traction_override: 0,
                     match_rule: MatchRule::default(),
                     details: PlaceDetails::default(),
+                    loads: Vec::new(),
                 };
                 repo.add_element("tf-shift-1", &element)
                     .await
@@ -1790,6 +1878,7 @@ mod tests {
                     traction_override: 0,
                     match_rule: MatchRule::default(),
                     details: PlaceDetails::default(),
+                    loads: Vec::new(),
                 };
                 repo.add_element("tf-shift-first", &element)
                     .await
@@ -1844,6 +1933,7 @@ mod tests {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             };
             repo.add_element("tf-reorder-dup", &element)
                 .await
@@ -1888,6 +1978,7 @@ mod tests {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             };
             repo.add_element("tf-reorder-miss", &element)
                 .await
@@ -1931,6 +2022,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         let f2_el = FormationElement {
             id: "el-rf-2".into(),
@@ -1941,6 +2033,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         repo.add_element("tf-reorder-foreign-1", &f1_el)
             .await
@@ -1993,6 +2086,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         repo.add_element("tf-assign", &element)
             .await
@@ -2190,6 +2284,77 @@ mod tests {
             .await
             .expect("clear");
         assert_eq!(view.details, PlaceDetailsView::default());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_loads_when_the_vehicle_of_a_place_changes(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_prototype(&pool, "wagon", "FREIGHT_CAR").await;
+        insert_prototype(&pool, "coach", "PASSENGER_CAR").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "wagon").await;
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["wagon", "coach"]).await;
+        let load = |size, quantity| WagonLoad {
+            size,
+            livery: Some("Hapag-Lloyd".into()),
+            quantity,
+        };
+        let set = async |repo: &mut SqlxTrainFormationRepository<'_>, id: &str, loads| {
+            SetWagonLoadsUseCase::execute(
+                &mut ConnectionUow(&mut *repo.conn),
+                id.into(),
+                loads,
+                Language::English,
+            )
+            .await
+        };
+        let loads = vec![
+            load(ContainerSize::Feet45, 1),
+            load(ContainerSize::Feet20, 2),
+        ];
+        let coach = set(&mut repo, "el-1", loads.clone()).await;
+        assert!(matches!(coach, Err(DomainError::Validation { .. })));
+
+        // Without a wagon, and with one of unknown length, there is nothing to compare
+        let view = set(&mut repo, "el-0", loads.clone()).await.expect("loads");
+        assert_eq!((&view.loads, view.loads_too_long), (&loads, None));
+        let view = assign(&mut repo, "el-0", Some("ors"))
+            .await
+            .expect("assign");
+        assert_eq!((&view.loads, view.loads_too_long), (&loads, None));
+
+        sqlx::query("UPDATE rolling_stocks SET length_millimeters = 228.7")
+            .execute(&mut *repo.conn)
+            .await
+            .expect("set the length");
+        let detail = repo
+            .get_detail("tf", Language::English)
+            .await
+            .expect("detail");
+        let too_long = Some(LoadsTooLong {
+            loads_mm: 296.9,
+            wagon_mm: 228.7,
+        });
+        assert_eq!(
+            (&detail.elements[0].loads, detail.elements[0].loads_too_long),
+            (&loads, too_long)
+        );
+        assert_eq!(detail.elements[1].loads, []);
+
+        let view = assign(&mut repo, "el-0", None).await.expect("unassign");
+        assert_eq!((&view.loads, view.loads_too_long), (&loads, None));
+
+        let fewer = vec![load(ContainerSize::Feet40, 1)];
+        let view = set(&mut repo, "el-0", fewer.clone()).await.expect("fewer");
+        assert_eq!(view.loads, fewer);
+        repo.remove_element_and_shift("el-0").await.expect("remove");
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM formation_element_loads")
+            .fetch_one(&mut *repo.conn)
+            .await
+            .expect("count");
+        assert_eq!(left, 0);
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -2481,6 +2646,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         repo.add_element("tf-assign-missing", &element)
             .await
@@ -2538,6 +2704,7 @@ mod tests {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             };
             repo.add_element("tf-restrict-1", &element)
                 .await

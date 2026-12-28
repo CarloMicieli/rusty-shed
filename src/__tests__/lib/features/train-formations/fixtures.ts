@@ -45,6 +45,8 @@ export function makeElement(overrides: Partial<FormationElementView> = {}): Form
     traction_override: 0,
     match_rule: 'PROTOTYPE',
     details: noDetails,
+    loads: [],
+    loads_too_long: null,
     is_traction_slot: prototype.isMotorized && !prototype.defaultIsDummy,
     ...overrides
   };

@@ -1,7 +1,9 @@
+use crate::catalog::infrastructure::mappers::length_over_buffers;
 use crate::core::domain::domain_error::DomainError;
 use crate::prototypes::domain::classification::RollingStockType;
 use crate::prototypes::domain::prototype::PrototypeView;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleProfile, compare};
+use crate::train_formations::domain::formation::wagon_load::{LoadsTooLong, WagonLoad};
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, OwnedVehicleRow, TrainFormationRow,
     TrainFormationSummaryRow,
@@ -76,11 +78,12 @@ pub fn owned_vehicle_row_to_candidate(
     })
 }
 
-/// Map a [`FormationElementDetailRow`], its prototype and its vehicle to a [`FormationElementView`].
+/// Map a [`FormationElementDetailRow`], its prototype, its vehicle and its loads to a [`FormationElementView`].
 pub fn element_detail_row_to_view(
     row: FormationElementDetailRow,
     prototype: PrototypeView,
     vehicle: Option<FormationCandidateView>,
+    loads: Vec<WagonLoad>,
 ) -> FormationElementView {
     let traction_slot = is_traction_slot(
         prototype.is_motorized,
@@ -115,6 +118,14 @@ pub fn element_detail_row_to_view(
             },
         );
 
+    let loads_too_long = assigned_vehicle
+        .as_ref()
+        .and(row.model_scale)
+        .and_then(|scale| {
+            let length = length_over_buffers(row.length_inches, row.length_millimeters);
+            LoadsTooLong::check(&loads, &scale, length.as_ref())
+        });
+
     // FR-020: deleting the vehicle clears the FK and leaves the snapshot, selling it keeps both.
     let stock_not_found = assigned_vehicle.is_none()
         && (row.owned_rolling_stock_id.is_some() || row.snapshot_series_code.is_some());
@@ -139,6 +150,8 @@ pub fn element_detail_row_to_view(
             note: row.details.note,
             evidence: row.details.evidence,
         },
+        loads,
+        loads_too_long,
         is_traction_slot: traction_slot,
     }
 }

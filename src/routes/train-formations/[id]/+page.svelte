@@ -22,6 +22,7 @@
   import PeriodWarning from '#lib/features/train-formations/components/PeriodWarning.svelte';
   import PlaceDetailsDrawer from '#lib/features/train-formations/components/PlaceDetailsDrawer.svelte';
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
+  import WagonLoadsDrawer from '#lib/features/train-formations/components/WagonLoadsDrawer.svelte';
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
   import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
@@ -45,6 +46,7 @@
   let isDuplicating = $state(false);
   let isDeleting = $state(false);
   let toDescribe = $state.raw<FormationElementView | null>(null);
+  let toLoad = $state.raw<FormationElementView | null>(null);
   let toAssign = $state.raw<FormationElementView | null>(null);
   /** Stays as chosen the next time that a model is assigned here */
   let continuesAssigning = $state(false);
@@ -273,6 +275,7 @@
               )}
             onMatchRule={(element, rule) => void report(formations.setMatchRule(element.id, rule))}
             onEditDetails={(element) => (toDescribe = element)}
+            onEditLoads={(element) => (toLoad = element)}
             onToggleTraction={(element) =>
               void report(
                 formations.setTractionOverride(element.id, toggledTractionOverride(element))
@@ -372,6 +375,14 @@
       name={formation.name}
       onChoose={(withModels) => void duplicate(withModels)}
       onClose={() => (isDuplicating = false)}
+    />
+  {/if}
+  {#if toLoad}
+    {const element = $derived(toLoad)}
+    <WagonLoadsDrawer
+      {element}
+      onSave={(args) => formations.setWagonLoads(element.id, args)}
+      onClose={() => (toLoad = null)}
     />
   {/if}
   {#if isDeleting}

@@ -731,6 +731,8 @@ export const commands = {
 	setMatchRule: (elementId: string, args: SetMatchRuleArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_match_rule", { elementId, args, lang }, options),
 	/** Note what the real train had at a formation element. */
 	setPlaceDetails: (elementId: string, args: SetPlaceDetailsArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_place_details", { elementId, args, lang }, options),
+	/** Put containers on the wagon of a formation element, in place of those that it has. */
+	setWagonLoads: (elementId: string, args: SetWagonLoadsArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_wagon_loads", { elementId, args, lang }, options),
 	/** Override the traction status of a formation element. */
 	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args, lang }, options),
 	/** List all formation categories. */
@@ -2180,6 +2182,9 @@ export type ConnectivityStatus = {
 	checkedAt: string,
 };
 
+/**  The standard lengths of a container. */
+export type ContainerSize = "FEET20" | "FEET30" | "FEET40" | "FEET45";
+
 /**
  *  The control method for this railway model.
  *
@@ -3235,6 +3240,10 @@ export type FormationElementView_Deserialize = {
 	match_rule: MatchRule,
 	/**  What else is known of the vehicle of the real train. */
 	details: PlaceDetailsView_Deserialize,
+	/**  The containers on the wagon. */
+	loads: WagonLoad_Deserialize[],
+	/**  Set when the loads are longer than the assigned wagon, as far as its length is known. */
+	loads_too_long?: LoadsTooLong | null,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -3260,6 +3269,10 @@ export type FormationElementView_Serialize = {
 	match_rule: MatchRule,
 	/**  What else is known of the vehicle of the real train. */
 	details: PlaceDetailsView_Serialize,
+	/**  The containers on the wagon. */
+	loads: WagonLoad_Serialize[],
+	/**  Set when the loads are longer than the assigned wagon, as far as its length is known. */
+	loads_too_long: LoadsTooLong | null,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -3296,6 +3309,8 @@ export type FormationElement_Deserialize = {
 	match_rule: MatchRule,
 	/**  What else is known of the vehicle of the real train. */
 	details: PlaceDetails_Deserialize,
+	/**  The containers on the wagon. */
+	loads: WagonLoad_Deserialize[],
 };
 
 /**
@@ -3330,6 +3345,8 @@ export type FormationElement_Serialize = {
 	match_rule: MatchRule,
 	/**  What else is known of the vehicle of the real train. */
 	details: PlaceDetails_Serialize,
+	/**  The containers on the wagon. */
+	loads: WagonLoad_Serialize[],
 };
 
 /**  One use of an owned vehicle: a vehicle has a row for each formation it is in. */
@@ -3965,6 +3982,12 @@ export type LiveryView_Serialize = {
 	names: LocalizedText_Serialize,
 	/**  Number of rolling stocks with this livery. */
 	usageCount: number,
+};
+
+/**  How long the loads are, and the wagon that is too short for them, at the scale of the model. */
+export type LoadsTooLong = {
+	loads_mm: number | null,
+	wagon_mm: number | null,
 };
 
 /**  A short text that may be available in every language of the application. */
@@ -6854,6 +6877,19 @@ export type SetTractionOverrideArgs = {
 	traction_override: number,
 };
 
+/**  Arguments for `set_wagon_loads`: all the loads that the wagon has from now on. */
+export type SetWagonLoadsArgs = SetWagonLoadsArgs_Serialize | SetWagonLoadsArgs_Deserialize;
+
+/**  Arguments for `set_wagon_loads`: all the loads that the wagon has from now on. */
+export type SetWagonLoadsArgs_Deserialize = {
+	loads: WagonLoadArgs_Deserialize[],
+};
+
+/**  Arguments for `set_wagon_loads`: all the loads that the wagon has from now on. */
+export type SetWagonLoadsArgs_Serialize = {
+	loads: WagonLoadArgs_Serialize[],
+};
+
 /**
  *  Simplified arguments for creating a railway model and optionally a small set
  *  of rolling stocks. This is a lighter-weight payload used by the
@@ -8367,6 +8403,42 @@ export type VehicleMatch = {
 	different: MatchAspect[],
 	/**  What the place asks and the model doesn't say. */
 	unknown: MatchAspect[],
+};
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoad = WagonLoad_Serialize | WagonLoad_Deserialize;
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoadArgs = WagonLoadArgs_Serialize | WagonLoadArgs_Deserialize;
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoadArgs_Deserialize = {
+	size: ContainerSize,
+	livery?: string | null,
+	quantity: number,
+};
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoadArgs_Serialize = {
+	size: ContainerSize,
+	livery: string | null,
+	quantity: number,
+};
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoad_Deserialize = {
+	size: ContainerSize,
+	/**  Free text, such as the name of the shipping company. */
+	livery?: string | null,
+	quantity: number,
+};
+
+/**  Containers of the same kind on a wagon. */
+export type WagonLoad_Serialize = {
+	size: ContainerSize,
+	/**  Free text, such as the name of the shipping company. */
+	livery: string | null,
+	quantity: number,
 };
 
 /**

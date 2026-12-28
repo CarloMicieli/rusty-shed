@@ -2,6 +2,7 @@ use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
+use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
 /// Discrete events emitted by the `TrainFormation` aggregate.
@@ -62,6 +63,12 @@ pub enum TrainFormationEvent {
     DetailsSet {
         element_id: String,
         details: PlaceDetails,
+    },
+
+    /// The containers on the wagon of a slot were changed.
+    LoadsSet {
+        element_id: String,
+        loads: Vec<WagonLoad>,
     },
 
     /// The formation was deleted.

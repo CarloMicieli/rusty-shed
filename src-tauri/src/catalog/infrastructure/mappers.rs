@@ -267,8 +267,16 @@ pub fn reconstruct_total_length(millimeters: Option<f64>) -> Option<TotalLength>
 /// Returns `None` if both `length_inches` and `length_millimeters` are `None`.
 /// If either value is present, attempts to construct a valid `LengthOverBuffers`.
 pub fn reconstruct_length_over_buffers(row: &RollingStockRow) -> Option<LengthOverBuffers> {
-    let inches = row.length_inches.and_then(Decimal::from_f64);
-    let millimeters = row.length_millimeters.and_then(Decimal::from_f64);
+    length_over_buffers(row.length_inches, row.length_millimeters)
+}
+
+/// The length that the two database columns hold, if any.
+pub fn length_over_buffers(
+    inches: Option<f64>,
+    millimeters: Option<f64>,
+) -> Option<LengthOverBuffers> {
+    let inches = inches.and_then(Decimal::from_f64);
+    let millimeters = millimeters.and_then(Decimal::from_f64);
 
     match (inches, millimeters) {
         (None, None) => None,

@@ -1,11 +1,13 @@
 use crate::catalog::domain::railway_model::epoch::EpochKind;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
+use crate::prototypes::domain::classification::RollingStockCategory;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
+use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
 /// Aggregate root for a named train formation.
@@ -473,6 +475,33 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Put containers on the wagon of a slot, in place of those that it has.
+    ///
+    /// # Errors
+    /// - [`DomainError::NotFound`] when no element with the given ID exists.
+    /// - [`DomainError::Validation`] when the slot isn't of a wagon, or a quantity is out of range.
+    pub fn set_loads(
+        &mut self,
+        element_id: &str,
+        loads: Vec<WagonLoad>,
+        slot: &SlotRequirement,
+    ) -> Result<(), DomainError> {
+        self.element(element_id)?;
+        if !loads.is_empty() && slot.category != RollingStockCategory::FreightCar {
+            return Err(DomainError::validation("Only a wagon can have loads"));
+        }
+        let ev = TrainFormationEvent::LoadsSet {
+            element_id: element_id.into(),
+            loads: loads
+                .into_iter()
+                .map(WagonLoad::checked)
+                .collect::<Result<_, _>>()?,
+        };
+        self.pending_events.push(ev.clone());
+        self.apply_event(&ev);
+        Ok(())
+    }
+
     /// Drain pending events.  Called by the repository after persisting changes.
     pub fn take_events(&mut self) -> Vec<TrainFormationEvent> {
         std::mem::take(&mut self.pending_events)
@@ -558,6 +587,11 @@ impl TrainFormation {
                     el.details = details.clone();
                 }
             }
+            TrainFormationEvent::LoadsSet { element_id, loads } => {
+                if let Some(el) = self.elements.iter_mut().find(|e| e.id == *element_id) {
+                    el.loads = loads.clone();
+                }
+            }
             TrainFormationEvent::Deleted { .. } => {}
         }
     }
@@ -568,7 +602,7 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+    use crate::prototypes::domain::classification::ServiceLevel;
     use pretty_assertions::assert_eq;
 
     fn slot(category: RollingStockCategory) -> SlotRequirement {
@@ -600,6 +634,7 @@ mod tests {
                 traction_override: 0,
                 match_rule: MatchRule::default(),
                 details: PlaceDetails::default(),
+                loads: Vec::new(),
             });
         }
         formation
@@ -801,6 +836,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn it_should_put_loads_only_on_a_wagon() {
+        use crate::train_formations::domain::formation::wagon_load::ContainerSize;
+        let mut formation = formation_with_slots(1);
+        let load = WagonLoad {
+            size: ContainerSize::Feet45,
+            livery: Some(" Hapag-Lloyd ".into()),
+            quantity: 2,
+        };
+        let coach = slot(RollingStockCategory::PassengerCar);
+        let wagon = slot(RollingStockCategory::FreightCar);
+
+        let result = formation.set_loads("el-0", vec![load.clone()], &coach);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        let none = WagonLoad {
+            quantity: 0,
+            ..load.clone()
+        };
+        let result = formation.set_loads("el-0", vec![load.clone(), none], &wagon);
+        assert!(matches!(result, Err(DomainError::Validation { .. })));
+        assert_eq!(formation.elements[0].loads, []);
+
+        formation
+            .set_loads("el-0", vec![load.clone()], &wagon)
+            .expect("the loads");
+        assert_eq!(
+            formation.elements[0].loads,
+            [WagonLoad {
+                livery: Some("Hapag-Lloyd".into()),
+                ..load
+            }]
+        );
+    }
+
     fn set_epoch(formation: &mut TrainFormation, epoch: &str) -> Result<(), DomainError> {
         formation.update_metadata(None, None, None, Some(epoch.into()), None)
     }
@@ -954,6 +1023,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         f.add_element(el);
         let result = f.reorder_elements(vec!["wrong-id".into()]);
@@ -972,6 +1042,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         f.add_element(el);
         let result = f.set_traction_override("el-1", 2);
@@ -998,6 +1069,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         };
         f.add_element(el);
         assert_eq!(f.elements.len(), 1);
@@ -1042,6 +1114,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         });
         f.add_element(FormationElement {
             id: "el-2".into(),
@@ -1052,6 +1125,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         });
 
         f.reorder_elements(vec!["el-2".into(), "el-1".into()])

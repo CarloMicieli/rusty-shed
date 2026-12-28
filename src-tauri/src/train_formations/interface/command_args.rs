@@ -3,6 +3,7 @@ use crate::prototypes::domain::classification::ServiceLevel;
 use crate::prototypes::domain::livery::LiveryId;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::{Evidence, PlaceDetails};
+use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
 use garde::Validate;
 
 /// Arguments for `create_train_formation`.
@@ -146,6 +147,36 @@ impl From<SetPlaceDetailsArgs> for PlaceDetails {
             road_number: args.road_number,
             note: args.note,
             evidence: args.evidence,
+        }
+    }
+}
+
+/// Arguments for `set_wagon_loads`: all the loads that the wagon has from now on.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct SetWagonLoadsArgs {
+    #[garde(length(max = 20), dive)]
+    pub loads: Vec<WagonLoadArgs>,
+}
+
+/// Containers of the same kind on a wagon.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct WagonLoadArgs {
+    #[garde(skip)]
+    pub size: ContainerSize,
+
+    #[garde(inner(length(chars, max = 100)))]
+    pub livery: Option<String>,
+
+    #[garde(range(min = 1, max = WagonLoad::MAX_QUANTITY))]
+    pub quantity: i32,
+}
+
+impl From<WagonLoadArgs> for WagonLoad {
+    fn from(args: WagonLoadArgs) -> Self {
+        Self {
+            size: args.size,
+            livery: args.livery,
+            quantity: args.quantity,
         }
     }
 }

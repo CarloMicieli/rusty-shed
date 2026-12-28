@@ -1834,6 +1834,33 @@
           "type": "string",
           "enum": ["DOCUMENTED", "ASSUMED"],
           "description": "Whether a source tells what the element was, or it is a guess; not stated when omitted"
+        },
+        "loads": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WagonLoad" },
+          "description": "Containers on the element, in order; only for a freight car"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WagonLoad": {
+      "type": "object",
+      "required": ["size", "quantity"],
+      "properties": {
+        "size": {
+          "type": "string",
+          "enum": ["FEET20", "FEET30", "FEET40", "FEET45"],
+          "description": "Standard length of the containers, in feet"
+        },
+        "livery": {
+          "type": "string",
+          "description": "Livery of the containers, as free text"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99,
+          "description": "Number of containers of this kind"
         }
       },
       "additionalProperties": false

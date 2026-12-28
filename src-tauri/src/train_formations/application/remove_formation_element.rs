@@ -46,6 +46,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         });
         formation
     }

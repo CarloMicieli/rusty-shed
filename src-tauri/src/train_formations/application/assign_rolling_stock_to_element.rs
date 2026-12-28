@@ -66,6 +66,8 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetailsView::default(),
+            loads: Vec::new(),
+            loads_too_long: None,
             is_traction_slot: true,
         }
     }
@@ -82,6 +84,7 @@ mod tests {
             traction_override: 0,
             match_rule: MatchRule::default(),
             details: PlaceDetails::default(),
+            loads: Vec::new(),
         });
         formation
     }
