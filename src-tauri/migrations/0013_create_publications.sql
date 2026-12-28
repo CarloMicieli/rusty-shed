@@ -75,3 +75,35 @@ CREATE TABLE user_publications
 );
 
 CREATE INDEX idx_user_publications_status ON user_publications (status);
+
+-- What the user paid for a publication they own. The application removes the purchase when
+-- the publication is no longer owned.
+--
+-- The normalized amount is the value of the whole purchase in the currency of the user, whatever
+-- its quantity, at the exchange rate of the day it was bought. It is empty when the price was paid
+-- in that currency.
+CREATE TABLE publication_purchases
+(
+    publication_id         TEXT PRIMARY KEY NOT NULL,
+    price_amount           INTEGER NOT NULL CHECK (price_amount > 0), -- Minor currency units
+    price_currency         TEXT    NOT NULL CHECK (price_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
+    seller_id              TEXT,
+    purchase_date          TEXT    NOT NULL CHECK (purchase_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    created_at             TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    normalized_amount      INTEGER CHECK (normalized_amount > 0), -- Minor currency units
+    normalized_currency    TEXT
+        CHECK (normalized_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
+    exchange_rate          TEXT, -- A decimal number, kept as text to stay exact
+    exchange_rate_date     TEXT CHECK (exchange_rate_date IS NULL OR exchange_rate_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    exchange_rate_provider TEXT,
+    FOREIGN KEY (publication_id) REFERENCES publications (id) ON DELETE CASCADE,
+    FOREIGN KEY (seller_id) REFERENCES sellers (id) ON DELETE SET NULL,
+    CHECK (
+        (normalized_amount IS NULL AND normalized_currency IS NULL AND exchange_rate IS NULL
+            AND exchange_rate_date IS NULL AND exchange_rate_provider IS NULL)
+        OR (normalized_amount IS NOT NULL AND normalized_currency IS NOT NULL AND exchange_rate IS NOT NULL
+            AND exchange_rate_date IS NOT NULL AND exchange_rate_provider IS NOT NULL)
+    )
+);
+
+CREATE INDEX idx_publication_purchases_seller_id ON publication_purchases (seller_id);

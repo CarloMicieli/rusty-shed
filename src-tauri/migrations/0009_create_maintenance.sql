@@ -6,8 +6,10 @@ CREATE TABLE maintenance_cards
 (
     id                     TEXT PRIMARY KEY,
     owned_rolling_stock_id TEXT    NOT NULL,
-    last_maintenance_date  TEXT,
-    next_maintenance_date  TEXT,
+    last_maintenance_date  TEXT
+        CHECK (last_maintenance_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    next_maintenance_date  TEXT
+        CHECK (next_maintenance_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     created_at             TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at             TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     version                INTEGER NOT NULL DEFAULT 0,

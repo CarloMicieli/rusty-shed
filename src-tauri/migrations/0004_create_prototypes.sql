@@ -13,6 +13,9 @@ CREATE TABLE prototypes
     railway_company_id          TEXT    NOT NULL,
     series_code                 TEXT    NOT NULL,
     variant_code                TEXT,
+    -- The family of the prototype, such as E.656 for each of its series. Within a company and a
+    -- category, the prototypes with the same family are the same vehicle for many purposes.
+    family_code                 TEXT,
     is_motorized                INTEGER NOT NULL DEFAULT 0 CHECK (is_motorized IN (0, 1)),
     default_is_dummy            INTEGER NOT NULL DEFAULT 0 CHECK (default_is_dummy IN (0, 1)),
     is_custom                   INTEGER NOT NULL DEFAULT 0 CHECK (is_custom IN (0, 1)),

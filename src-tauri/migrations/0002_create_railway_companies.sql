@@ -8,7 +8,8 @@ CREATE TABLE railway_companies
     name                    TEXT    NOT NULL,
     registered_company_name TEXT,
     country_code            TEXT,
-    status                  TEXT,
+    status                  TEXT
+        CHECK (status IN ('ACTIVE', 'INACTIVE', 'MERGED')),
     operating_since         TEXT,
     operating_until         TEXT,
     created_at              TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -16,7 +16,8 @@ CREATE TABLE collections
     starter_sets_count            INTEGER NOT NULL DEFAULT 0,
     train_sets_count              INTEGER NOT NULL DEFAULT 0,
     total_value_amount            INTEGER NOT NULL DEFAULT 0, -- Minor currency units
-    total_value_currency          TEXT    NOT NULL DEFAULT 'EUR',
+    total_value_currency          TEXT    NOT NULL DEFAULT 'EUR'
+        CHECK (total_value_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     created_at                    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at                    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     version                       INTEGER NOT NULL DEFAULT 0
@@ -51,6 +52,9 @@ CREATE TABLE owned_rolling_stocks
     notes                TEXT,
     dcc_address          INTEGER CHECK (dcc_address IS NULL OR (dcc_address >= 1 AND dcc_address <= 10239)),
     installed_decoder_id TEXT,
+    -- Off for the decoders that came with the model, and for those installed before purchases
+    -- were recorded: they were never part of the stock.
+    decoder_from_stock   INTEGER NOT NULL DEFAULT 0 CHECK (decoder_from_stock IN (0, 1)),
     current_coupler_id   TEXT,
     FOREIGN KEY (collection_item_id) REFERENCES collection_items (id) ON DELETE RESTRICT,
     FOREIGN KEY (rolling_stock_id) REFERENCES rolling_stocks (id) ON DELETE SET NULL,
@@ -65,29 +69,52 @@ CREATE INDEX idx_owned_rolling_stocks_current_coupler_id ON owned_rolling_stocks
 CREATE INDEX idx_owned_rolling_stocks_dcc_address ON owned_rolling_stocks (dcc_address)
     WHERE dcc_address IS NOT NULL;
 
--- Amounts are in minor currency units
+-- Amounts are in minor currency units.
+--
+-- The normalized amount is the value of the whole purchase in the currency of the user, whatever
+-- its quantity, at the exchange rate of the day it was bought. It is empty when the price was paid
+-- in that currency.
 CREATE TABLE purchase_infos
 (
     id                       TEXT PRIMARY KEY,
     collection_item_id       TEXT NOT NULL,
-    purchase_type            TEXT,
+    purchase_type            TEXT
+        CHECK (purchase_type IN ('PURCHASED', 'SOLD', 'PREORDER')),
     purchase_date            TEXT NOT NULL CHECK (purchase_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     seller_id                TEXT,
     buyer_id                 TEXT,
     sale_date                TEXT CHECK (sale_date IS NULL OR sale_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     purchased_price_amount   INTEGER CHECK (purchased_price_amount > 0),
-    purchased_price_currency TEXT,
+    purchased_price_currency TEXT
+        CHECK (purchased_price_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     sale_price_amount        INTEGER CHECK (sale_price_amount >= 0),
-    sale_price_currency      TEXT,
+    sale_price_currency      TEXT
+        CHECK (sale_price_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     deposit_amount           INTEGER CHECK (deposit_amount >= 0),
-    deposit_currency         TEXT,
+    deposit_currency         TEXT
+        CHECK (deposit_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     preorder_total_amount    INTEGER CHECK (preorder_total_amount >= 0),
-    preorder_total_currency  TEXT,
+    preorder_total_currency  TEXT
+        CHECK (preorder_total_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
     expected_date            TEXT CHECK (expected_date IS NULL OR expected_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    normalized_amount        INTEGER CHECK (normalized_amount > 0), -- Minor currency units
+    normalized_currency      TEXT
+        CHECK (normalized_currency IN ('EUR', 'USD', 'GBP', 'JPY', 'CHF')),
+    exchange_rate            TEXT, -- A decimal number, kept as text to stay exact
+    exchange_rate_date       TEXT CHECK (exchange_rate_date IS NULL OR exchange_rate_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    exchange_rate_provider   TEXT,
     FOREIGN KEY (collection_item_id) REFERENCES collection_items (id) ON DELETE CASCADE,
-    FOREIGN KEY (seller_id) REFERENCES sellers (id) ON DELETE SET NULL
+    FOREIGN KEY (seller_id) REFERENCES sellers (id) ON DELETE SET NULL,
+    FOREIGN KEY (buyer_id) REFERENCES sellers (id) ON DELETE SET NULL,
+    CHECK (
+        (normalized_amount IS NULL AND normalized_currency IS NULL AND exchange_rate IS NULL
+            AND exchange_rate_date IS NULL AND exchange_rate_provider IS NULL)
+        OR (normalized_amount IS NOT NULL AND normalized_currency IS NOT NULL AND exchange_rate IS NOT NULL
+            AND exchange_rate_date IS NOT NULL AND exchange_rate_provider IS NOT NULL)
+    )
 );
 
-CREATE INDEX idx_purchase_infos_collection_item_id ON purchase_infos (collection_item_id);
+CREATE UNIQUE INDEX idx_purchase_infos_collection_item_id ON purchase_infos (collection_item_id);
 CREATE INDEX idx_purchase_infos_seller_id ON purchase_infos (seller_id);
 CREATE INDEX idx_purchase_infos_purchase_type ON purchase_infos (purchase_type);
+CREATE INDEX idx_purchase_infos_buyer_id ON purchase_infos (buyer_id);

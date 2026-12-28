@@ -6,7 +6,8 @@ CREATE TABLE sellers
 (
     id               TEXT PRIMARY KEY NOT NULL,
     name             TEXT    NOT NULL,
-    type             TEXT    NOT NULL,
+    type             TEXT    NOT NULL
+        CHECK (type IN ('SHOP', 'PRIVATE', 'MARKETPLACE', 'DISTRIBUTOR')),
     email            TEXT,
     phone            TEXT,
     website_url      TEXT,
