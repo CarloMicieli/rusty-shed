@@ -110,6 +110,16 @@ When several people or agents work on the same machine, give each development in
 data folder with `RUSTY_SHED_DATA_DIR`. See
 [Isolated development instances](README.md#isolated-development-instances).
 
+## Contributing Seed Data
+
+When adding or updating railway rolling-stock prototypes and translations, follow the detailed guidelines in [`src-tauri/seed/README.md`](src-tauri/seed/README.md). This includes:
+
+- Identifying the correct railway company
+- Adding master-data rows with proper structure
+- Adding translated labels and friendly names
+- Ensuring CSV validity
+- Pre-commit validation steps
+
 ## Branching & PRs
 
 - Create a topic branch from `main` named `feat/brief-description` or `fix/brief-description`.
