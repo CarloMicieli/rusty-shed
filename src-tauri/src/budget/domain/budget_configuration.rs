@@ -106,11 +106,28 @@ impl BudgetConfiguration {
         });
     }
 
-    /// Returns the monthly budget amount.
-    /// For YEARLY mode, divides by 12.
+    /// Returns the monthly budget amount, rounded down for a yearly budget.
+    ///
+    /// Use [`Self::amount_for_month`] for calculations: twelve times this amount can be less than
+    /// the budget of the year.
     pub fn monthly_amount(&self) -> i64 {
         match self.mode {
             BudgetMode::Yearly => self.base_amount.amount / 12,
+            BudgetMode::Monthly => self.base_amount.amount,
+        }
+    }
+
+    /// Returns the budget amount of one month, from 1 to 12.
+    ///
+    /// The cents left over when a yearly budget doesn't divide by 12 are spread over the year, so
+    /// the twelve months add up to exactly the yearly amount.
+    pub fn amount_for_month(&self, month: u8) -> i64 {
+        match self.mode {
+            BudgetMode::Yearly => {
+                let up_to = |months: i64| self.base_amount.amount * months / 12;
+                let month = i64::from(month);
+                up_to(month) - up_to(month - 1)
+            }
             BudgetMode::Monthly => self.base_amount.amount,
         }
     }
@@ -191,6 +208,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!(config.monthly_amount(), 10_000); // $100/month
+    }
+
+    #[test]
+    fn it_should_split_a_yearly_budget_without_losing_cents() {
+        for amount in [100_000, 100_001, 100_011, 120_000, 5] {
+            let config = BudgetConfiguration::new(
+                BudgetMode::Yearly,
+                MonetaryAmount::new(amount, Currency::EUR),
+            )
+            .unwrap();
+
+            let months: Vec<i64> = (1..=12).map(|m| config.amount_for_month(m)).collect();
+
+            assert_eq!(months.iter().sum::<i64>(), amount);
+            assert!(
+                months
+                    .iter()
+                    .all(|month| (amount / 12..=amount / 12 + 1).contains(month))
+            );
+        }
+    }
+
+    #[test]
+    fn it_should_give_every_month_the_amount_of_a_monthly_budget() {
+        let config = BudgetConfiguration::new(
+            BudgetMode::Monthly,
+            MonetaryAmount::new(10_001, Currency::EUR),
+        )
+        .unwrap();
+        assert!((1..=12).all(|month| config.amount_for_month(month) == 10_001));
     }
 
     #[test]

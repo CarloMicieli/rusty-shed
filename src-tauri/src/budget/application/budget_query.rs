@@ -200,7 +200,6 @@ fn build_monthly_budget_records(
     let today = Local::now().date_naive();
     let current_year = today.year();
     let current_month = today.month() as u8;
-    let base_monthly = config.monthly_amount();
     let mut records = Vec::with_capacity(12);
     let mut rollover = 0;
 
@@ -209,6 +208,7 @@ fn build_monthly_budget_records(
         let spending = monthly_spending[index];
         let actual_spend = spending.total();
         let extra = extra_totals[index];
+        let base_budget = config.amount_for_month(month);
 
         let status = if year.value() > current_year
             || (year.value() == current_year && month > current_month)
@@ -220,14 +220,14 @@ fn build_monthly_budget_records(
             MonthStatus::Completed
         };
 
-        let available = base_monthly + extra + rollover;
+        let available = base_budget + extra + rollover;
         let remaining = available - actual_spend;
         let rollover_out = if remaining > 0 { remaining } else { 0 };
 
         records.push(MonthlyBudgetRecord {
             year: year.value(),
             month,
-            base_budget: base_monthly,
+            base_budget,
             extra_budget: extra,
             actual_spend,
             accessories_spend: spending.accessories,
@@ -448,7 +448,7 @@ where
                 Some(current_record.remaining()),
                 Some(current_record.remaining_percentage()),
                 Some(current_record.available()),
-                Some(config.monthly_amount()),
+                Some(config.amount_for_month(current_month)),
             )
         } else {
             (None, None, None, None)
@@ -1106,6 +1106,34 @@ mod tests {
             let spending = vec![
                 (2024, 1, Spending::new(1000, 0, 0)), // Q1
                 (2024, 4, Spending::new(500, 0, 0)),  // Q2
+    mod build_monthly_budget_records_tests {
+        use super::*;
+        use crate::budget::BudgetMode;
+        use crate::core::domain::MonetaryAmount;
+        use pretty_assertions::assert_eq;
+
+        #[test]
+        fn it_should_make_the_whole_yearly_budget_available_by_december() {
+            let config = BudgetConfiguration::new(
+                BudgetMode::Yearly,
+                MonetaryAmount::new(100_000, Currency::EUR),
+            )
+            .expect("test: valid config");
+            let mut spending = [Spending::default(); 12];
+            spending[11] = Spending::new(28_990, 0, 0);
+
+            let records = build_monthly_budget_records(
+                Year::try_from(2025).unwrap(),
+                &config,
+                spending,
+                [0; 12],
+            );
+
+            assert_eq!(records[11].available(), config.yearly_amount());
+            assert_eq!(records[11].remaining(), 71_010);
+        }
+    }
+
                 (2025, 2, Spending::new(2000, 0, 0)), // Q1
             ];
 
