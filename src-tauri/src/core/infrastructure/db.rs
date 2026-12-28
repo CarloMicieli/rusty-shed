@@ -36,6 +36,30 @@ impl Database {
     ///
     /// Returns `Ok(SqlitePool)` on success or a `SqliteDbError` on failure.
     pub async fn new_sqlite_pool(db_path: &Path) -> Result<SqlitePool, SqliteDbError> {
+        Ok(SqlitePool::connect_with(Self::connect_options(db_path)?).await?)
+    }
+
+    /// Return the same pool as [`new_sqlite_pool`](Self::new_sqlite_pool), without opening the
+    /// file: a file that can't be read is an error of the first query.
+    ///
+    /// Must be called inside of an async runtime.
+    pub fn lazy_sqlite_pool(db_path: &Path) -> Result<SqlitePool, SqliteDbError> {
+        Ok(SqlitePool::connect_lazy_with(Self::connect_options(
+            db_path,
+        )?))
+    }
+
+    /// Open the file and read its schema, which is enough to tell a database from anything else.
+    ///
+    /// SQLite does not write to a file that it can't read.
+    pub async fn check(pool: &SqlitePool) -> Result<(), SqliteDbError> {
+        sqlx::query("SELECT COUNT(*) FROM sqlite_master")
+            .execute(pool)
+            .await?;
+        Ok(())
+    }
+
+    fn connect_options(db_path: &Path) -> Result<SqliteConnectOptions, SqliteDbError> {
         let db_url = format!("sqlite:{}", db_path.display());
         debug!("Opening SQLite DB at {}", db_url);
 
@@ -53,8 +77,7 @@ impl Database {
             // Ensures database-level data integrity
             .foreign_keys(true);
 
-        let pool = SqlitePool::connect_with(options).await?;
-        Ok(pool)
+        Ok(options)
     }
 
     /// Return a second pool on the database of `pool`, for queries only.
