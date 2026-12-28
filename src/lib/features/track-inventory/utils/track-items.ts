@@ -62,7 +62,7 @@ export function trackLength(length: Length | null | undefined): string | null {
   for (const [unit, factor] of Object.entries(MILLIMETERS)) {
     const value = length[unit as keyof typeof MILLIMETERS];
     if (value !== undefined) {
-      return regionalManager.formatLength(Number((Number(value) * factor).toFixed(1)));
+      return regionalManager.formatLength(Number((Number(value) * factor).toFixed(2)));
     }
   }
   return null;

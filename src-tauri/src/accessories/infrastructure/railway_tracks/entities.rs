@@ -20,9 +20,9 @@ pub struct TrackProductRow {
     /// Stored as `i64` in the DB: non-zero indicates presence of a roadbed.
     pub with_roadbed: i64,
     /// Optional length in millimetres.
-    pub length_mm: Option<i32>,
+    pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
-    pub radius_mm: Option<i32>,
+    pub radius_mm: Option<f64>,
     /// Optional domain `TrackCode` (parsed/validated at the domain layer).
     pub track_code: Option<TrackCode>,
     /// Optional track type (e.g. "STRAIGHT", "CURVE").
@@ -131,9 +131,9 @@ pub struct TrackInventoryItemViewRow {
     /// 1 if the piece has an integrated roadbed, 0 otherwise.
     pub with_roadbed: i64,
     /// Optional length in millimetres.
-    pub length_mm: Option<i32>,
+    pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
-    pub radius_mm: Option<i32>,
+    pub radius_mm: Option<f64>,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -168,9 +168,9 @@ pub struct TrackPurchaseViewRow {
     /// 1 if the piece has an integrated roadbed, 0 otherwise.
     pub with_roadbed: i64,
     /// Optional length in millimetres.
-    pub length_mm: Option<i32>,
+    pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
-    pub radius_mm: Option<i32>,
+    pub radius_mm: Option<f64>,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -191,9 +191,9 @@ pub struct TrackProductViewRow {
     /// 1 if the piece has an integrated roadbed, 0 otherwise.
     pub with_roadbed: i64,
     /// Optional length in millimetres.
-    pub length_mm: Option<i32>,
+    pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
-    pub radius_mm: Option<i32>,
+    pub radius_mm: Option<f64>,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -217,7 +217,7 @@ pub struct TrackProductFields {
     /// Non-zero indicates integrated roadbed.
     pub with_roadbed: i64,
     /// Optional length in millimetres.
-    pub length_mm: Option<i32>,
+    pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
-    pub radius_mm: Option<i32>,
+    pub radius_mm: Option<f64>,
 }

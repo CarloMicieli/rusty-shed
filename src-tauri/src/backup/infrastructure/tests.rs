@@ -1088,6 +1088,38 @@ mod roundtrip {
         assert_eq!(quantity, 3);
     }
 
+    /// Older versions of the app accepted lengths that are not one.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_a_track_with_a_length_of_zero_without_it(pool: sqlx::SqlitePool) {
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [{ "id": "maker", "name": "Maker" }],
+            "trackProducts": [{
+                "trackId": "track", "manufacturerId": "maker", "productCode": "T1",
+                "description": { "en": "Track" }, "withRoadbed": false, "length": 0, "radius": 360.5
+            }]
+        }))
+        .expect("valid data");
+        let repo = SqliteImportRepository::new(pool.clone());
+        let duplicates = repo.check_duplicates(&data).await.expect("check");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+
+        repo.persist(
+            &data,
+            &duplicates,
+            Path::new("unused.zip"),
+            media_dir.path(),
+        )
+        .await
+        .expect("persist");
+
+        let stored: (Option<f64>, Option<f64>) =
+            sqlx::query_as("SELECT length_mm, radius_mm FROM track_products")
+                .fetch_one(&pool)
+                .await
+                .expect("the track should be imported");
+        assert_eq!(stored, (None, Some(360.5)));
+    }
+
     /// Archives written before quantities had a maximum must still be accepted.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_import_quantities_above_the_limit(pool: sqlx::SqlitePool) {
@@ -1758,9 +1790,9 @@ mod roundtrip {
         seed_pool(&pool).await;
         for sql in [
             "INSERT INTO track_products \
-             (id, track_id, manufacturer_id, product_code, track_type, track_code, with_roadbed, length_mm) \
+             (id, track_id, manufacturer_id, product_code, track_type, track_code, with_roadbed, length_mm, radius_mm) \
              VALUES ('tp-1', 'trn:track:test-manufacturer:24172', 'trn:manufacturer:test-manufacturer', \
-                     '24172', 'STRAIGHT', 'CODE_83', 1, 172)",
+                     '24172', 'STRAIGHT', 'CODE_83', 1, 171.7, 437)",
             "INSERT INTO track_product_translations (track_id, language_code, description, details) VALUES \
              ('trn:track:test-manufacturer:24172', 'en', 'Straight', 'With roadbed'), \
              ('trn:track:test-manufacturer:24172', 'it', 'Binario', NULL), \
@@ -1803,6 +1835,8 @@ mod roundtrip {
         for sql in [
             "SELECT track_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
              FROM track_product_translations ORDER BY 1",
+            "SELECT track_id || COALESCE(length_mm, '-') || '/' || COALESCE(radius_mm, '-') \
+             FROM track_products ORDER BY 1",
             "SELECT railway_model_id || language_code || COALESCE(description, '-') \
              FROM railway_model_translations ORDER BY 1",
             "SELECT track_id || quantity || '/' || required FROM track_inventory_items ORDER BY 1",

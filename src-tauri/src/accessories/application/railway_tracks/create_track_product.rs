@@ -26,6 +26,8 @@ impl CreateTrackProductUseCase {
         uow: &mut impl TrackProductUowExt,
         input: CreateTrackProductInput,
     ) -> Result<TrackId, DomainError> {
+        TrackProduct::check_measures(input.length, input.radius)?;
+
         let mut repo = uow.track_products_repo();
 
         if repo

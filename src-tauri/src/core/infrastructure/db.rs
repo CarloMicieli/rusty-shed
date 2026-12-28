@@ -725,6 +725,45 @@ mod tests {
         );
     }
 
+    #[sqlx::test(migrations = false)]
+    async fn it_should_keep_the_track_measures_that_are_greater_than_zero(pool: SqlitePool) {
+        MIGRATOR
+            .run_to(29, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('roco', 'Roco');
+             INSERT INTO track_products (id, track_id, manufacturer_id, product_code, length_mm, radius_mm)
+             VALUES ('1', '1', 'roco', '1', 231, NULL), ('2', '2', 'roco', '2', 0, 360), ('3', '3', 'roco', '3', 12, -5);
+             INSERT INTO track_product_translations (track_id, language_code, description) VALUES ('1', 'en', 'Straight');",
+        )
+        .execute(&pool)
+        .await
+        .expect("tracks should be inserted");
+
+        MIGRATOR
+            .run_to(30, &pool)
+            .await
+            .expect("the migration should apply");
+
+        let measures: Vec<(Option<f64>, Option<f64>)> =
+            sqlx::query_as("SELECT length_mm, radius_mm FROM track_products ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .expect("the measures should be decimals");
+        assert_eq!(
+            measures,
+            [(Some(231.0), None), (None, Some(360.0)), (Some(12.0), None)]
+        );
+        let texts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM track_product_translations")
+            .fetch_one(&pool)
+            .await
+            .expect("the texts should be readable");
+        assert_eq!(texts, 1);
+        let negative = "UPDATE track_products SET length_mm = -0.5";
+        assert!(sqlx::query(negative).execute(&pool).await.is_err());
+    }
+
     /// A product saved with an empty id gets a valid one, and what refers to it follows.
     #[sqlx::test(migrations = false)]
     async fn it_should_repair_empty_track_ids(pool: SqlitePool) {

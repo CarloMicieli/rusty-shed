@@ -505,7 +505,7 @@
   "track_product_error_prefix": "Errore catalogo",
   "track_product_submit": "Crea Prodotto",
   "track_product_cancel": "Annulla",
-  "track_product_validation_name": "Il nome del prodotto è obbligatorio",
+  "track_product_validation_description": "La descrizione è obbligatoria",
   "track_product_validation_manufacturer": "Seleziona un produttore",
   "track_product_toast_error": "Impossibile creare prodotto",
   "track_product_manufacturer": "Produttore",

@@ -1,12 +1,21 @@
 <script lang="ts">
   import * as m from '#lib/paraglide/messages.js';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
-  import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
+  import type { ManufacturerId } from '#lib/bindings.ts';
+  import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { NewTrackProduct } from './TrackPurchaseOptions.svelte';
   import ProductFormFields from './ProductFormFields.svelte';
   import ProductDialogHeader from './ProductDialogHeader.svelte';
   import ProductActionFooter from './ProductActionFooter.svelte';
+  import {
+    emptyTrackProduct,
+    toTrackProductArgs,
+    trackProductErrors,
+    type TrackProductErrors,
+    type TrackProductForm
+  } from '../utils/track-product-form';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface Props {
@@ -21,14 +30,11 @@
   const product = new NewTrackProduct();
   const submitting = $derived(product.isSaving);
 
-  let manufacturerId = $state<string>('');
-  let productCode = $state('');
-  let description = $state('');
-  let trackType = $state<TrackType>('STRAIGHT');
-  let trackCode = $state<TrackCode>('CODE_83');
-  let withRoadbed = $state(false);
-  let length = $state('');
-  let radius = $state('');
+  const form = createDrawerForm<TrackProductForm, TrackProductErrors>({
+    initial: emptyTrackProduct,
+    validate: trackProductErrors
+  });
+  let formElement = $state<HTMLFormElement>();
   let error = $state<string | null>(null);
 
   function handleClose() {
@@ -39,46 +45,20 @@
   }
 
   function resetForm() {
-    manufacturerId = '';
-    productCode = '';
-    description = '';
-    trackType = 'STRAIGHT';
-    trackCode = 'CODE_83';
-    withRoadbed = false;
-    length = '';
-    radius = '';
+    form.reset();
     error = null;
   }
 
   async function handleSubmit(e: Event) {
     e.preventDefault();
-
-    if (!manufacturerId) {
-      error = m.track_product_validation_manufacturer();
-      return;
-    }
-    if (!productCode.trim()) {
-      error = m.track_product_validation_code();
-      return;
-    }
-    if (!description.trim()) {
-      error = m.track_product_validation_name();
-      return;
-    }
-
+    if (submitting) return;
+    form.touch();
     error = null;
-    const result = await product.save({
-      lang: localeState.activeLocale,
-      manufacturerId,
-      productCode: productCode.trim(),
-      description: description.trim(),
-      details: null,
-      trackType,
-      trackCode,
-      withRoadbed,
-      length: length ? { Millimeters: length } : null,
-      radius: radius ? { Millimeters: radius } : null
-    });
+    if (!form.isValid) {
+      void focusFirstError(formElement);
+      return;
+    }
+    const result = await product.save(toTrackProductArgs(form.values, localeState.activeLocale));
     if (!result.ok) {
       console.error('[Tracks] Failed to create the product:', result.error);
       error = `${m.track_product_toast_error()}: ${getErrorMessage(result.error)}`;
@@ -90,9 +70,6 @@
 
   $effect(() => {
     if (open) {
-      if (manufacturers.length > 0 && !manufacturerId) {
-        manufacturerId = manufacturers[0].id;
-      }
       document.body.style.overflow = 'hidden';
       return () => {
         document.body.style.overflow = '';
@@ -117,21 +94,27 @@
     showCloseButton={false}
   >
     <ProductDialogHeader onClose={handleClose} disabled={submitting} />
-    <form onsubmit={handleSubmit} class="space-y-8 overflow-y-auto p-4 md:p-8">
+    <form
+      bind:this={formElement}
+      novalidate
+      onsubmit={handleSubmit}
+      class="space-y-8 overflow-y-auto p-4 md:p-8"
+    >
       <ProductFormFields
-        bind:manufacturerId
-        bind:productCode
-        bind:description
-        bind:trackType
-        bind:trackCode
-        bind:withRoadbed
-        bind:length
-        bind:radius
+        bind:manufacturerId={form.values.manufacturerId}
+        bind:productCode={form.values.productCode}
+        bind:description={form.values.description}
+        bind:trackType={form.values.trackType}
+        bind:trackCode={form.values.trackCode}
+        bind:withRoadbed={form.values.withRoadbed}
+        bind:length={form.values.length}
+        bind:radius={form.values.radius}
+        errors={form.errors}
         {submitting}
         {error}
         {manufacturers}
       />
-      <ProductActionFooter onCancel={handleClose} onSubmit={handleSubmit} {submitting} />
+      <ProductActionFooter onCancel={handleClose} {submitting} />
     </form>
   </Dialog.Content>
 </Dialog.Root>

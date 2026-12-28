@@ -2,9 +2,12 @@ use super::track_code::TrackCode;
 use super::track_id::TrackId;
 use super::track_type::TrackType;
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::length::Length;
 use crate::core::domain::metadata::Metadata;
+use crate::core::domain::validation::ValidationContext;
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
 /// Domain representation of a track product sold by a manufacturer.
@@ -46,6 +49,20 @@ pub struct TrackProduct {
 }
 
 impl TrackProduct {
+    /// Checks that the length and the radius, when known, are greater than zero.
+    pub fn check_measures(
+        length: Option<Length>,
+        radius: Option<Length>,
+    ) -> Result<(), DomainError> {
+        let mut context = ValidationContext::default();
+        for (field, measure) in [("length", length), ("radius", radius)] {
+            if measure.is_some_and(|measure| measure.quantity() <= Decimal::ZERO) {
+                context.push_error(field, "invalid", "Must be greater than zero");
+            }
+        }
+        context.finish()
+    }
+
     /// The identifier for a manufacturer's product code.
     ///
     /// Different codes may give the same text, and an identifier stays in use
@@ -75,6 +92,34 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
+
+    #[rstest]
+    #[case::unknown(None, None, &[])]
+    #[case::with_decimals(Some("111.06"), Some("360.5"), &[])]
+    #[case::zero_length(Some("0"), None, &["length"])]
+    #[case::negative_radius(None, Some("-5"), &["radius"])]
+    #[case::both(Some("-0.01"), Some("0.00"), &["length", "radius"])]
+    fn it_should_check_the_measures(
+        #[case] length: Option<&str>,
+        #[case] radius: Option<&str>,
+        #[case] refused: &[&str],
+    ) {
+        let measure = |text: Option<&str>| {
+            text.map(|text| Length::Millimeters(text.parse().expect("a decimal")))
+        };
+
+        let fields = match TrackProduct::check_measures(measure(length), measure(radius)) {
+            Ok(()) => Vec::new(),
+            Err(DomainError::ValidationError { fields, .. }) => {
+                let mut fields: Vec<String> = fields.into_keys().collect();
+                fields.sort();
+                fields
+            }
+            Err(error) => panic!("unexpected error: {error}"),
+        };
+
+        assert_eq!(fields, refused);
+    }
 
     #[rstest]
     #[case::plain("60199", 0, "trn:track:acme:60199")]

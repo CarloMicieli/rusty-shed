@@ -516,7 +516,7 @@
   "track_product_error_prefix": "Catalog Error",
   "track_product_submit": "Create Product",
   "track_product_cancel": "Cancel",
-  "track_product_validation_name": "Product name is required",
+  "track_product_validation_description": "Description is required",
   "track_product_validation_manufacturer": "Please select a manufacturer",
   "track_product_toast_error": "Failed to create product",
   "track_product_manufacturer": "Manufacturer",

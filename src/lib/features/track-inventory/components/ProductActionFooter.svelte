@@ -5,11 +5,10 @@
 
   interface Props {
     onCancel: () => void;
-    onSubmit: (e: Event) => void;
     submitting?: boolean;
   }
 
-  let { onCancel, onSubmit, submitting = false }: Props = $props();
+  let { onCancel, submitting = false }: Props = $props();
 </script>
 
 <div class="flex justify-end gap-3 pt-4">
@@ -22,13 +21,7 @@
   >
     {m.track_product_cancel()}
   </Button>
-  <Button
-    type="submit"
-    variant="rusty"
-    class="h-12 min-w-[180px] px-8"
-    disabled={submitting}
-    onclick={onSubmit}
-  >
+  <Button type="submit" variant="rusty" class="h-12 min-w-[180px] px-8" disabled={submitting}>
     {#if submitting}
       <Loader2 size={18} class="mr-2 animate-spin" />
       <span>{m.track_product_creating()}</span>
