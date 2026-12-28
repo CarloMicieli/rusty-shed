@@ -529,3 +529,34 @@ trn:prototype:arst-atr365,trn:railway-company:arst,ATR 365,,RAILCAR,POWER_CAR,,,
 trn:prototype:arst-atr465,trn:railway-company:arst,ATR 465,,RAILCAR,POWER_CAR,,,,1,0
 trn:prototype:e483-gts,trn:railway-company:gts,E.483 (TRAXX DC),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
 trn:prototype:e494-gts,trn:railway-company:gts,E.494 (TRAXX DC3),,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0
+trn:prototype:rhb-ge-4-4-i,trn:railway-company:rhb,Ge 4/4 I,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-ge-4-4-ii,trn:railway-company:rhb,Ge 4/4 II,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-ge-4-4-iii,trn:railway-company:rhb,Ge 4/4 III,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-ge-6-6-ii,trn:railway-company:rhb,Ge 6/6 II,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-gmf-4-4,trn:railway-company:rhb,Gmf 4/4,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-gmf-4-4-ii,trn:railway-company:rhb,Gmf 4/4 II,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-gm-4-4,trn:railway-company:rhb,Gm 4/4,,LOCOMOTIVE,DIESEL_LOCOMOTIVE,,,0,1,0
+trn:prototype:rhb-abe-4-4-ii,trn:railway-company:rhb,ABe 4/4 II,,RAILCAR,POWER_CAR,FIRST_SECOND,1,1,1,0
+trn:prototype:rhb-abe-4-4-iii,trn:railway-company:rhb,ABe 4/4 III,,RAILCAR,POWER_CAR,FIRST_SECOND,1,1,1,0
+trn:prototype:rhb-abe-8-12-allegra,trn:railway-company:rhb,ABe 8/12 Allegra,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,FIRST_SECOND,3,1,1,0
+trn:prototype:rhb-abe-4-16-capricorn,trn:railway-company:rhb,ABe 4/16 Capricorn,,ELECTRIC_MULTIPLE_UNIT,TRAIN_SET,FIRST_SECOND,4,1,1,0
+trn:prototype:rhb-be-4-4-511,trn:railway-company:rhb,Be 4/4 511–516,,RAILCAR,POWER_CAR,SECOND,1,1,1,0
+trn:prototype:rhb-ew-i,trn:railway-company:rhb,Einheitswagen I (EW I),,PASSENGER_CAR,OPEN_COACH,,1,0,0,0
+trn:prototype:rhb-ew-ii,trn:railway-company:rhb,Einheitswagen II (EW II),,PASSENGER_CAR,OPEN_COACH,,1,0,0,0
+trn:prototype:rhb-ew-iii,trn:railway-company:rhb,Einheitswagen III (EW III),,PASSENGER_CAR,OPEN_COACH,,1,0,0,0
+trn:prototype:rhb-ew-iv,trn:railway-company:rhb,Einheitswagen IV (EW IV),,PASSENGER_CAR,OPEN_COACH,,1,0,0,0
+trn:prototype:rhb-control-car-neva,trn:railway-company:rhb,NEVA control car,,PASSENGER_CAR,DRIVING_TRAILER,,1,0,0,0
+trn:prototype:rhb-control-car-universal,trn:railway-company:rhb,Universal control car,,PASSENGER_CAR,DRIVING_TRAILER,,1,0,0,0
+trn:prototype:rhb-bernina-panorama,trn:railway-company:rhb,Bernina Express panoramic coach,,PASSENGER_CAR,DOME_CAR,,1,0,0,0
+trn:prototype:rhb-glacier-panorama,trn:railway-company:rhb,Glacier Express panoramic coach,,PASSENGER_CAR,DOME_CAR,,1,0,0,0
+trn:prototype:rhb-alvra,trn:railway-company:rhb,Alvra articulated train,,PASSENGER_CAR,OPEN_COACH,FIRST_SECOND,6,1,0,0
+trn:prototype:rhb-dining-car,trn:railway-company:rhb,Dining car / restaurant coach,,PASSENGER_CAR,DINING_CAR,,1,0,0,0
+trn:prototype:rhb-saloon-car,trn:railway-company:rhb,Saloon / historic special coach,,PASSENGER_CAR,LOUNGE,,1,0,0,0
+trn:prototype:rhb-haik-v,trn:railway-company:rhb,Haik-v sliding-wall wagon,,FREIGHT_CAR,SLIDING_WALL_BOXCARS,,1,0,0,0
+trn:prototype:rhb-kk-w,trn:railway-company:rhb,Kk-w low-sided wagon,,FREIGHT_CAR,GONDOLA,,1,0,0,0
+trn:prototype:rhb-cement-silo,trn:railway-company:rhb,Cement silo wagon,,FREIGHT_CAR,SILO_CONTAINER_CARS,,1,0,0,0
+trn:prototype:rhb-tank-wagon,trn:railway-company:rhb,Tank wagon,,FREIGHT_CAR,TANK_CARS,,1,0,0,0
+trn:prototype:rhb-container-flat,trn:railway-company:rhb,Container / flat wagon,,FREIGHT_CAR,CONTAINER_CARS,,1,0,0,0
+trn:prototype:rhb-car-carrier,trn:railway-company:rhb,Vereina car-carrier wagon,,FREIGHT_CAR,AUTO_TRANSPORT_CARS,,1,0,0,0
+trn:prototype:rhb-ballast-wagon,trn:railway-company:rhb,Ballast / hopper wagon,,FREIGHT_CAR,HOPPER_WAGON,,1,0,0,0
+trn:prototype:rhb-maintenance-wagon,trn:railway-company:rhb,Maintenance and service wagon,,FREIGHT_CAR,SPECIAL_TRANSPORT,,1,0,0,0
