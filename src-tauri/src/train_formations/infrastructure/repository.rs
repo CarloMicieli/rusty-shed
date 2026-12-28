@@ -69,7 +69,8 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    v.railway_model_id AS assigned_railway_model_id,
                    v.series_code AS assigned_series_code,
                    v.road_number AS assigned_road_number,
-                   v.livery AS assigned_livery"#;
+                   v.livery AS assigned_livery,
+                   rm.epoch AS assigned_epoch"#;
 
 /// Query for [`FormationElementDetailRow`]s that match the condition on `formation_elements fe`,
 /// with the livery in the language `?1`.
@@ -1196,7 +1197,9 @@ mod tests {
     use crate::prototypes::domain::classification::ServiceLevel;
     use crate::prototypes::domain::livery::{LiveryId, LiveryRepository};
     use crate::prototypes::infrastructure::livery::SqliteLiveryRepository;
-    use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
+    use crate::train_formations::application::add_formation_element::{
+        AddFormationElementUseCase, NewPlaces,
+    };
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
     use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
     use crate::train_formations::application::set_match_rule::SetMatchRuleUseCase;
@@ -1300,12 +1303,17 @@ mod tests {
         AddFormationElementUseCase::execute(
             &mut ConnectionUow(&mut *repo.conn),
             "tf".into(),
-            prototype_id.into(),
-            Some(owned_id.into()),
-            MatchRule::default(),
+            NewPlaces {
+                prototype_id: prototype_id.into(),
+                owned_rolling_stock_id: Some(owned_id.into()),
+                match_rule: MatchRule::default(),
+                count: 1,
+                position: None,
+            },
             Language::English,
         )
         .await
+        .map(|mut added| added.remove(0))
     }
 
     /// Insert the three railway companies referenced by the default prototype seeds.
@@ -1589,9 +1597,13 @@ mod tests {
         AddFormationElementUseCase::execute(
             &mut uow,
             "tf".into(),
-            "loco".into(),
-            None,
-            MatchRule::default(),
+            NewPlaces {
+                prototype_id: "loco".into(),
+                owned_rolling_stock_id: None,
+                match_rule: MatchRule::default(),
+                count: 1,
+                position: None,
+            },
             Language::English,
         )
         .await

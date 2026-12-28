@@ -17,6 +17,8 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { categoryName } from '../utils/category-name';
+  import { yearsWarning } from '../utils/formation-period';
+  import PeriodWarning from './PeriodWarning.svelte';
 
   interface Props {
     categories: FormationCategoryView[];
@@ -68,6 +70,17 @@
       };
     }
   });
+
+  /** It doesn't keep the formation from being saved */
+  const warning = $derived(
+    form.errors.startYear || form.errors.endYear
+      ? null
+      : yearsWarning({
+          epoch: form.values.epoch,
+          start_year: form.values.startYear,
+          end_year: form.values.endYear
+        })
+  );
 
   const categoryOptions = $derived(
     categories
@@ -169,6 +182,7 @@
       />
     </div>
     <EpochPicker label={m.formations_form_epoch_label()} bind:value={form.values.epoch} />
+    <div aria-live="polite"><PeriodWarning text={warning} /></div>
   </form>
 
   {#snippet footer({ requestClose })}

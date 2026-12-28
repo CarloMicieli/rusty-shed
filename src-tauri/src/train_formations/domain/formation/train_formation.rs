@@ -51,6 +51,30 @@ pub fn is_same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
+/// The longest name that a formation can have, in bytes.
+pub const MAX_NAME_LENGTH: usize = 100;
+
+/// The name of a copy of a formation: `Gottardo (2)` for the second `Gottardo`.
+///
+/// A copy of `Gottardo (2)` counts on from `Gottardo`. A year, as in `Gottardo (1974)`, stays.
+pub fn numbered_name(name: &str, number: u32) -> String {
+    let name = name.trim();
+    let is_copy_number =
+        |text: &str| (1..=2).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit());
+    let base = name
+        .strip_suffix(')')
+        .and_then(|name| name.rsplit_once(" ("))
+        .filter(|(_, number)| is_copy_number(number))
+        .map_or(name, |(base, _)| base);
+
+    let suffix = format!(" ({number})");
+    let mut end = base.len().min(MAX_NAME_LENGTH - suffix.len());
+    while !base.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{suffix}", base[..end].trim_end())
+}
+
 /// Whether every part of an epoch, such as `III` and `IV` in `III/IV`, is one that exists.
 ///
 /// A formation can run through more epochs than the two that a model can have.
@@ -85,6 +109,36 @@ impl TrainFormation {
             .pending_events
             .push(TrainFormationEvent::Created { id, name });
         Ok(formation)
+    }
+
+    /// A new formation with the same places, with or without the models assigned to them.
+    ///
+    /// The models then are in both formations. `new_id` returns an ID for each place.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Validation`] when `name` is empty or whitespace-only.
+    pub fn duplicate(
+        &self,
+        id: String,
+        name: String,
+        with_models: bool,
+        mut new_id: impl FnMut() -> String,
+    ) -> Result<Self, DomainError> {
+        let mut copy = Self::create(id, name)?;
+        // Not checked again: an epoch from before the checks is copied as it is
+        let ev = TrainFormationEvent::MetadataUpdated {
+            category_id: self.category_id.clone(),
+            start_year: self.start_year,
+            end_year: self.end_year,
+            epoch: self.epoch.clone(),
+            notes: self.notes.clone(),
+        };
+        copy.pending_events.push(ev.clone());
+        copy.apply_event(&ev);
+        for (position, element) in (0..).zip(&self.elements) {
+            copy.add_element(element.copy(new_id(), position, with_models));
+        }
+        Ok(copy)
     }
 
     /// Rename the formation.
@@ -177,6 +231,42 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Put back an element that was removed, at the position it had, and return the IDs of all the
+    /// elements in their new order.
+    ///
+    /// Its model comes back as it was, even when the user no longer has it.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::BusinessRule`] when the element is here already, or its model got
+    /// another slot of this formation in the meantime.
+    pub fn restore_element(
+        &mut self,
+        element: FormationElement,
+    ) -> Result<Vec<String>, DomainError> {
+        if self.elements.iter().any(|other| other.id == element.id) {
+            return Err(DomainError::business_rule(
+                RefusalReason::Other,
+                "The element is already in this formation",
+            ));
+        }
+        let model = element.owned_rolling_stock_id.as_ref();
+        if model.is_some()
+            && self
+                .elements
+                .iter()
+                .any(|other| other.owned_rolling_stock_id.as_ref() == model)
+        {
+            return Err(DomainError::business_rule(
+                RefusalReason::VehicleInFormation,
+                "Owned rolling stock already has another slot of this formation",
+            ));
+        }
+        let id = element.id.clone();
+        let position = usize::try_from(element.position_order).unwrap_or_default();
+        self.add_element(element);
+        self.move_elements(&[id], position)
+    }
+
     /// Validate and record a reorder intent.
     ///
     /// The actual `position_order` DB update is performed atomically by the repository.
@@ -201,6 +291,30 @@ impl TrainFormation {
         self.pending_events.push(ev.clone());
         self.apply_event(&ev);
         Ok(())
+    }
+
+    /// Move some elements together to a position, in the given order, and return the IDs of all the
+    /// elements in their new order.
+    ///
+    /// A position past the end is the end, as the train may have become shorter in the meantime.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::BusinessRule`] when one of the elements isn't here.
+    pub fn move_elements(
+        &mut self,
+        element_ids: &[String],
+        position: usize,
+    ) -> Result<Vec<String>, DomainError> {
+        let mut ids: Vec<String> = self
+            .elements
+            .iter()
+            .map(|element| element.id.clone())
+            .filter(|id| !element_ids.contains(id))
+            .collect();
+        let position = position.min(ids.len());
+        ids.splice(position..position, element_ids.iter().cloned());
+        self.reorder_elements(ids.clone())?;
+        Ok(ids)
     }
 
     /// Assign a physical model to an element slot, given what the slot asks for.
@@ -489,6 +603,118 @@ mod tests {
             });
         }
         formation
+    }
+
+    #[test]
+    fn it_should_number_the_name_of_a_copy() {
+        for (name, copy) in [
+            ("Gottardo", "Gottardo (2)"),
+            (" Gottardo ", "Gottardo (2)"),
+            ("Gottardo (3)", "Gottardo (2)"),
+            ("Gottardo (1974)", "Gottardo (1974) (2)"),
+            ("Gottardo (TEE)", "Gottardo (TEE) (2)"),
+            ("(2)", "(2) (2)"),
+        ] {
+            assert_eq!(numbered_name(name, 2), copy, "{name}");
+        }
+        let long = numbered_name(&"à".repeat(50), 12);
+        assert_eq!(long, format!("{} (12)", "à".repeat(47)));
+    }
+
+    #[test]
+    fn it_should_copy_a_formation_with_or_without_its_models() {
+        let mut formation = formation_with_slots(2);
+        formation.epoch = Some("banana".into());
+        let coach = slot(RollingStockCategory::PassengerCar);
+        let details = PlaceDetails {
+            service_level: Some(ServiceLevel::First),
+            note: Some("Behind the engine".into()),
+            ..PlaceDetails::default()
+        };
+        formation
+            .set_details("el-0", details.clone(), &coach)
+            .expect("details");
+        formation
+            .set_traction_override("el-0", 1)
+            .expect("traction");
+        let model = vehicle("ors-1", RollingStockCategory::PassengerCar);
+        formation
+            .assign_rolling_stock("el-0", &coach, &model)
+            .expect("assign");
+
+        for with_models in [false, true] {
+            let mut number = 0;
+            let copy = formation
+                .duplicate("f-2".into(), "Copy".into(), with_models, || {
+                    number += 1;
+                    format!("copy-{number}")
+                })
+                .expect("duplicate");
+
+            assert_eq!(copy.id, "f-2");
+            assert_eq!(copy.epoch.as_deref(), Some("banana"));
+            let ids: Vec<_> = copy.elements.iter().map(|e| e.id.as_str()).collect();
+            assert_eq!(ids, ["copy-1", "copy-2"]);
+            let place = &copy.elements[0];
+            assert_eq!(place.details, details);
+            assert_eq!(place.traction_override, 1);
+            assert_eq!(
+                place.owned_rolling_stock_id.as_deref(),
+                with_models.then_some("ors-1")
+            );
+            assert_eq!(place.snapshot.is_some(), with_models);
+        }
+    }
+
+    #[test]
+    fn it_should_move_elements_together_to_a_position() {
+        for (position, order) in [
+            (0, ["el-2", "el-3", "el-0", "el-1"]),
+            (1, ["el-0", "el-2", "el-3", "el-1"]),
+            (99, ["el-0", "el-1", "el-2", "el-3"]),
+        ] {
+            let mut formation = formation_with_slots(4);
+            let ids = formation
+                .move_elements(&["el-2".into(), "el-3".into()], position)
+                .expect("move");
+            assert_eq!(ids, order);
+            let current: Vec<_> = formation.elements.iter().map(|e| e.id.as_str()).collect();
+            assert_eq!(current, order);
+        }
+        let result = formation_with_slots(1).move_elements(&["other".into()], 0);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn it_should_put_a_removed_element_back() {
+        use RollingStockCategory::Locomotive;
+        let mut formation = formation_with_slots(3);
+        let loco = vehicle("ors-1", Locomotive);
+        formation
+            .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
+            .expect("assign");
+        let removed = formation.elements[1].clone();
+        assert!(formation.restore_element(removed.clone()).is_err());
+
+        formation.remove_element("el-1").expect("remove");
+        formation
+            .assign_rolling_stock("el-0", &slot(Locomotive), &loco)
+            .expect("the model is free now");
+        let refused = formation.restore_element(removed.clone());
+        assert!(matches!(
+            refused,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
+        assert_eq!(formation.elements.len(), 2);
+
+        formation.unassign_rolling_stock("el-0").expect("unassign");
+        let order = formation.restore_element(removed).expect("restore");
+        assert_eq!(order, ["el-0", "el-1", "el-2"]);
+        let model = formation.elements[1].owned_rolling_stock_id.as_deref();
+        assert_eq!(model, Some("ors-1"));
     }
 
     #[test]

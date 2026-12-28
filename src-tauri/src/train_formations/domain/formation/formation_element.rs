@@ -38,3 +38,26 @@ pub struct FormationElement {
     /// What else is known of the vehicle of the real train.
     pub details: PlaceDetails,
 }
+
+impl FormationElement {
+    /// A copy of this place, for another formation.
+    ///
+    /// Everything the user noted about the place goes along. Its model does only on request.
+    pub fn copy(&self, id: String, position_order: i32, with_model: bool) -> Self {
+        let mut copy = self.clone();
+        copy.id = id;
+        copy.position_order = position_order;
+        if !with_model {
+            copy.owned_rolling_stock_id = None;
+            copy.snapshot = None;
+        }
+        copy
+    }
+}
+
+/// A place that was taken out of a formation, with all it takes to put it back.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct RemovedElement {
+    pub formation_id: String,
+    pub element: FormationElement,
+}

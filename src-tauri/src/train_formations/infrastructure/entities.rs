@@ -74,6 +74,7 @@ pub struct FormationElementDetailRow {
     pub assigned_series_code: Option<String>,
     pub assigned_road_number: Option<String>,
     pub assigned_livery: Option<String>,
+    pub assigned_epoch: Option<String>,
 }
 
 /// A vehicle the user has at home, with what is compared with a slot.

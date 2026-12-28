@@ -2,30 +2,36 @@ use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use crate::train_formations::application::{
-    add_formation_element::AddFormationElementUseCase,
+    add_formation_element::{AddFormationElementUseCase, NewPlaces},
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
     create_formation_category::CreateFormationCategoryUseCase,
     create_train_formation::CreateTrainFormationUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
+    duplicate_train_formation::DuplicateTrainFormationUseCase,
     get_formation_candidates::GetFormationCandidatesUseCase,
     get_formation_categories::GetFormationCategoriesUseCase,
-    get_formation_usages::GetFormationUsagesUseCase, get_train_formation::GetTrainFormationUseCase,
+    get_formation_usages::GetFormationUsagesUseCase,
+    get_train_formation::GetTrainFormationUseCase,
     get_train_formations::GetTrainFormationsUseCase,
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
-    set_match_rule::SetMatchRuleUseCase, set_place_details::SetPlaceDetailsUseCase,
+    restore_formation_element::RestoreFormationElementUseCase,
+    set_match_rule::SetMatchRuleUseCase,
+    set_place_details::SetPlaceDetailsUseCase,
     set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
+use crate::train_formations::domain::formation::formation_element::RemovedElement;
 use crate::train_formations::domain::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
 };
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
-    CreateTrainFormationArgs, MoveRollingStockToElementArgs, ReorderFormationElementsArgs,
-    SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs, UpdateTrainFormationArgs,
+    CreateTrainFormationArgs, DuplicateTrainFormationArgs, MoveRollingStockToElementArgs,
+    ReorderFormationElementsArgs, SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs,
+    UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -78,6 +84,21 @@ pub async fn update_train_formation_inner(
     Ok(result)
 }
 
+pub async fn duplicate_train_formation_inner(
+    state: &AppState,
+    id: String,
+    args: DuplicateTrainFormationArgs,
+) -> Result<TrainFormationView, CommandError> {
+    info!("Duplicating train formation {}: {:?}", id, args);
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = DuplicateTrainFormationUseCase::execute(&mut uow, id, args.with_models).await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
 pub async fn delete_train_formation_inner(
     state: &AppState,
     id: String,
@@ -117,7 +138,7 @@ pub async fn add_formation_element_inner(
     formation_id: String,
     args: AddFormationElementArgs,
     lang: Language,
-) -> Result<FormationElementView, CommandError> {
+) -> Result<Vec<FormationElementView>, CommandError> {
     info!("Adding element to formation {}: {:?}", formation_id, args);
 
     args.validate().map_err(CommandError::from)?;
@@ -126,9 +147,13 @@ pub async fn add_formation_element_inner(
     let result = AddFormationElementUseCase::execute(
         &mut uow,
         formation_id,
-        args.prototype_id,
-        args.owned_rolling_stock_id,
-        args.match_rule.unwrap_or_default(),
+        NewPlaces {
+            prototype_id: args.prototype_id,
+            owned_rolling_stock_id: args.owned_rolling_stock_id,
+            match_rule: args.match_rule.unwrap_or_default(),
+            count: args.count.unwrap_or(1) as usize,
+            position: args.position.map(|position| position as usize),
+        },
         lang,
     )
     .await?;
@@ -139,13 +164,26 @@ pub async fn add_formation_element_inner(
 pub async fn remove_formation_element_inner(
     state: &AppState,
     element_id: String,
-) -> Result<(), CommandError> {
+) -> Result<RemovedElement, CommandError> {
     info!("Removing formation element {}", element_id);
 
     let mut uow = state.unit_of_work().await?;
-    RemoveFormationElementUseCase::execute(&mut uow, element_id).await?;
+    let removed = RemoveFormationElementUseCase::execute(&mut uow, element_id).await?;
     uow.commit().await?;
-    Ok(())
+    Ok(removed)
+}
+
+pub async fn restore_formation_element_inner(
+    state: &AppState,
+    removed: RemovedElement,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Restoring a formation element: {:?}", removed);
+
+    let mut uow = state.unit_of_work().await?;
+    let result = RestoreFormationElementUseCase::execute(&mut uow, removed, lang).await?;
+    uow.commit().await?;
+    Ok(result)
 }
 
 pub async fn reorder_formation_elements_inner(
@@ -330,6 +368,17 @@ pub async fn update_train_formation(
     update_train_formation_inner(&state, id, args).await
 }
 
+/// Copy a train formation with its places, under a free name.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn duplicate_train_formation(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    args: DuplicateTrainFormationArgs,
+) -> Result<TrainFormationView, CommandError> {
+    duplicate_train_formation_inner(&state, id, args).await
+}
+
 /// Delete a train formation by ID.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -368,7 +417,7 @@ pub async fn add_formation_element(
     formation_id: String,
     args: AddFormationElementArgs,
     lang: Language,
-) -> Result<FormationElementView, CommandError> {
+) -> Result<Vec<FormationElementView>, CommandError> {
     add_formation_element_inner(&state, formation_id, args, lang).await
 }
 
@@ -378,8 +427,19 @@ pub async fn add_formation_element(
 pub async fn remove_formation_element(
     state: tauri::State<'_, AppState>,
     element_id: String,
-) -> Result<(), CommandError> {
+) -> Result<RemovedElement, CommandError> {
     remove_formation_element_inner(&state, element_id).await
+}
+
+/// Put back an element that was removed from a train formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn restore_formation_element(
+    state: tauri::State<'_, AppState>,
+    removed: RemovedElement,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    restore_formation_element_inner(&state, removed, lang).await
 }
 
 /// Reorder the elements within a train formation.
@@ -496,8 +556,10 @@ pub async fn create_formation_category(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::calendar::Year;
     use crate::core::domain::domain_error::RefusalReason;
-    use pretty_assertions::assert_eq;
+    use crate::train_formations::domain::formation::place_details::Evidence;
+    use pretty_assertions::{assert_eq, assert_ne};
     use sqlx::SqlitePool;
 
     /// A locomotive of a company that is not in the seeds; returns its id.
@@ -514,6 +576,31 @@ mod tests {
         .await
         .expect("prototype should be inserted");
         "trn:prototype:test-loc".to_string()
+    }
+
+    /// The locomotive `ors` at home, and the prototype `coach`; returns the prototype of the first.
+    async fn insert_vehicle(pool: &SqlitePool) -> String {
+        let loco = insert_prototype(pool).await;
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized)
+             VALUES ('coach', 'trn:railway-company:test-co', 'COACH', 'PASSENGER_CAR', 0);
+             INSERT INTO manufacturers (id, name, status) VALUES ('mf', 'Maker', 'ACTIVE');
+             INSERT INTO railway_models
+               (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('rm', 'mf', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, is_dummy)
+             VALUES ('rs', 'rm', 'trn:prototype:test-loc', 0);
+             INSERT INTO collections (id, name) VALUES ('col', 'Mine');
+             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date)
+             VALUES ('ci', 'col', 'rm', '2024-01-01');
+             INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id)
+             VALUES ('ors', 'ci', 'rs');",
+        )
+        .execute(pool)
+        .await
+        .expect("insert the vehicle");
+        loco
     }
 
     fn app_state(pool: SqlitePool) -> AppState {
@@ -623,11 +710,14 @@ mod tests {
                 prototype_id: prototype_id.clone(),
                 owned_rolling_stock_id: None,
                 match_rule: None,
+                count: None,
+                position: None,
             },
             Language::English,
         )
         .await
-        .expect("add element should succeed");
+        .expect("add element should succeed")
+        .remove(0);
 
         assert_eq!(added.position_order, 0);
         assert_eq!(added.prototype.id.to_string(), prototype_id);
@@ -665,11 +755,14 @@ mod tests {
                 prototype_id,
                 owned_rolling_stock_id: None,
                 match_rule: None,
+                count: None,
+                position: None,
             },
             Language::English,
         )
         .await
-        .expect("add element should succeed");
+        .expect("add element should succeed")
+        .remove(0);
 
         let assigned = assign_rolling_stock_to_element_inner(
             &state,
@@ -778,26 +871,7 @@ mod tests {
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_keep_the_old_slot_when_a_move_is_refused(pool: SqlitePool) {
         let state = app_state(pool.clone());
-        let loco = insert_prototype(&pool).await;
-        sqlx::raw_sql(
-            "INSERT INTO prototypes
-               (id, railway_company_id, series_code, specification_type, is_motorized)
-             VALUES ('coach', 'trn:railway-company:test-co', 'COACH', 'PASSENGER_CAR', 0);
-             INSERT INTO manufacturers (id, name, status) VALUES ('mf', 'Maker', 'ACTIVE');
-             INSERT INTO railway_models
-               (id, manufacturer_id, product_code, power_method, scale, epoch, category)
-             VALUES ('rm', 'mf', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
-             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, is_dummy)
-             VALUES ('rs', 'rm', 'trn:prototype:test-loc', 0);
-             INSERT INTO collections (id, name) VALUES ('col', 'Mine');
-             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date)
-             VALUES ('ci', 'col', 'rm', '2024-01-01');
-             INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id)
-             VALUES ('ors', 'ci', 'rs');",
-        )
-        .execute(&pool)
-        .await
-        .expect("insert the vehicle");
+        let loco = insert_vehicle(&pool).await;
 
         let mut slots = Vec::new();
         for name in ["Old", "New"] {
@@ -822,11 +896,14 @@ mod tests {
                         prototype_id: prototype_id.into(),
                         owned_rolling_stock_id: None,
                         match_rule: None,
+                        count: None,
+                        position: None,
                     },
                     Language::English,
                 )
                 .await
-                .expect("add the slot");
+                .expect("add the slot")
+                .remove(0);
                 slots.push(slot.id);
             }
         }
@@ -954,5 +1031,220 @@ mod tests {
             matches!(result, Err(CommandError::ValidationError { .. })),
             "{result:?}"
         );
+    }
+
+    /// Adds places to a formation, and returns their IDs.
+    async fn add_places(
+        state: &AppState,
+        formation_id: &str,
+        args: AddFormationElementArgs,
+    ) -> Result<Vec<String>, CommandError> {
+        let added =
+            add_formation_element_inner(state, formation_id.into(), args, Language::English)
+                .await?;
+        Ok(added.into_iter().map(|element| element.id).collect())
+    }
+
+    fn places_of(prototype_id: &str) -> AddFormationElementArgs {
+        AddFormationElementArgs {
+            prototype_id: prototype_id.into(),
+            owned_rolling_stock_id: None,
+            match_rule: None,
+            count: None,
+            position: None,
+        }
+    }
+
+    async fn detail_of(state: &AppState, id: &str) -> TrainFormationDetail {
+        get_train_formation_inner(state, id.into(), Language::English)
+            .await
+            .expect("read the formation")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_several_places_at_a_position(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        let id = create_train_formation_inner(&state, args_named("IC 700"))
+            .await
+            .expect("create")
+            .id;
+        let mut expected = add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add");
+        expected.extend(
+            add_places(&state, &id, places_of("coach"))
+                .await
+                .expect("add at the end"),
+        );
+
+        let args = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            count: Some(3),
+            position: Some(1),
+            ..places_of(&loco)
+        };
+        let added = add_places(&state, &id, args.clone())
+            .await
+            .expect("add three");
+        assert_eq!(added.len(), 3);
+        expected.splice(1..1, added);
+
+        let elements = detail_of(&state, &id).await.elements;
+        let ids: Vec<_> = elements.iter().map(|e| e.id.clone()).collect();
+        assert_eq!(ids, expected);
+        let positions: Vec<_> = elements.iter().map(|e| e.position_order).collect();
+        assert_eq!(positions, [0, 1, 2, 3, 4]);
+        // The model has one of the places only
+        let models: Vec<_> = elements
+            .iter()
+            .map(|e| e.owned_rolling_stock_id.as_deref())
+            .collect();
+        assert_eq!(models, [None, Some("ors"), None, None, None]);
+
+        assert!(add_places(&state, &id, args).await.is_err());
+        for count in [0, 51] {
+            let args = AddFormationElementArgs {
+                count: Some(count),
+                ..places_of("coach")
+            };
+            let result = add_places(&state, &id, args).await;
+            assert!(
+                matches!(result, Err(CommandError::ValidationError { .. })),
+                "{result:?}"
+            );
+        }
+        assert_eq!(detail_of(&state, &id).await.elements.len(), 5);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_duplicate_a_formation_under_a_free_name(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        let args = CreateTrainFormationArgs {
+            start_year: Year::try_from(1974).ok(),
+            epoch: Some("IV".into()),
+            notes: Some("Classic".into()),
+            ..args_named("Gottardo")
+        };
+        let id = create_train_formation_inner(&state, args)
+            .await
+            .expect("create")
+            .id;
+        let args = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            ..places_of(&loco)
+        };
+        let engine = add_places(&state, &id, args)
+            .await
+            .expect("add the engine")
+            .remove(0);
+        add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add the coach");
+        set_place_details_inner(
+            &state,
+            engine.clone(),
+            SetPlaceDetailsArgs {
+                service_level: None,
+                livery_id: None,
+                road_number: Some("E.444.005".into()),
+                note: None,
+                evidence: None,
+            },
+            Language::English,
+        )
+        .await
+        .expect("describe the engine");
+
+        for (with_models, name) in [(true, "Gottardo (2)"), (false, "Gottardo (3)")] {
+            let copy = duplicate_train_formation_inner(
+                &state,
+                id.clone(),
+                DuplicateTrainFormationArgs { with_models },
+            )
+            .await
+            .expect("duplicate");
+            assert_eq!(copy.name, name);
+
+            let copy = detail_of(&state, &copy.id).await;
+            assert_eq!(copy.start_year, Some(1974));
+            assert_eq!(copy.epoch.as_deref(), Some("IV"));
+            assert_eq!(copy.notes.as_deref(), Some("Classic"));
+            assert_eq!(copy.elements.len(), 2);
+            let place = &copy.elements[0];
+            assert_ne!(place.id, engine);
+            assert_eq!(place.details.road_number.as_deref(), Some("E.444.005"));
+            assert_eq!(place.assigned_vehicle.is_some(), with_models);
+        }
+
+        // The original keeps its own places and its model
+        let original = detail_of(&state, &id).await;
+        assert_eq!(original.elements.len(), 2);
+        assert!(original.elements[0].assigned_vehicle.is_some());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_undo_the_removal_of_a_place(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        let id = create_train_formation_inner(&state, args_named("IC 700"))
+            .await
+            .expect("create")
+            .id;
+        add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add");
+        let args = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            ..places_of(&loco)
+        };
+        let engine = add_places(&state, &id, args).await.expect("add").remove(0);
+        add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add");
+        set_place_details_inner(
+            &state,
+            engine.clone(),
+            SetPlaceDetailsArgs {
+                service_level: None,
+                livery_id: None,
+                road_number: Some("E.444.005".into()),
+                note: Some("From a photo".into()),
+                evidence: Some(Evidence::Documented),
+            },
+            Language::English,
+        )
+        .await
+        .expect("describe the engine");
+        set_traction_override_inner(
+            &state,
+            engine.clone(),
+            SetTractionOverrideArgs {
+                traction_override: -1,
+            },
+            Language::English,
+        )
+        .await
+        .expect("change the traction");
+        let before = detail_of(&state, &id).await;
+
+        let removed = remove_formation_element_inner(&state, engine)
+            .await
+            .expect("remove");
+        assert_eq!(detail_of(&state, &id).await.elements.len(), 2);
+
+        // It travels through the interface and back
+        let json = serde_json::to_string(&removed).expect("serialize");
+        let removed = serde_json::from_str(&json).expect("deserialize");
+        let restored = restore_formation_element_inner(&state, removed, Language::English)
+            .await
+            .expect("restore");
+        assert_eq!(restored.position_order, 1);
+        let vehicle = restored.assigned_vehicle.expect("the model is back");
+        assert_eq!(vehicle.epoch.as_deref(), Some("IV"));
+
+        let after = detail_of(&state, &id).await;
+        assert_eq!(format!("{after:?}"), format!("{before:?}"));
     }
 }

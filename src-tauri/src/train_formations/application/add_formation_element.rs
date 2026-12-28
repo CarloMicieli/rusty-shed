@@ -6,6 +6,18 @@ use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 use uuid::Uuid;
 
+/// The places to add to a formation: as many as `count`, all with the same prototype.
+#[derive(Debug, Clone)]
+pub struct NewPlaces {
+    pub prototype_id: String,
+    /// The first place gets it, as a vehicle can't have two.
+    pub owned_rolling_stock_id: Option<String>,
+    pub match_rule: MatchRule,
+    pub count: usize,
+    /// How many vehicles stay in front of them; at the end of the train when missing.
+    pub position: Option<usize>,
+}
+
 pub struct AddFormationElementUseCase;
 
 impl AddFormationElementUseCase {
@@ -13,37 +25,51 @@ impl AddFormationElementUseCase {
     pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
         formation_id: String,
-        prototype_id: String,
-        owned_rolling_stock_id: Option<String>,
-        match_rule: MatchRule,
+        places: NewPlaces,
         lang: Language,
-    ) -> Result<FormationElementView, DomainError> {
-        let element_id = Uuid::new_v4().to_string();
-
+    ) -> Result<Vec<FormationElementView>, DomainError> {
         let mut repo = uow.train_formations_repo();
 
         let mut formation = repo.find_formation_by_id(&formation_id).await?;
-        let slot = repo.find_slot_requirement(&prototype_id).await?;
+        let slot = repo.find_slot_requirement(&places.prototype_id).await?;
+        let position = places.position.filter(|at| *at < formation.elements.len());
 
-        formation.add_element(FormationElement {
-            id: element_id.clone(),
-            prototype_id,
-            owned_rolling_stock_id: None,
-            snapshot: None,
-            position_order: formation.elements.len() as i32,
-            traction_override: 0,
-            match_rule: MatchRule::default(),
-            details: PlaceDetails::default(),
-        });
-        formation.set_match_rule(&element_id, match_rule, &slot)?;
-        if let Some(vehicle_id) = owned_rolling_stock_id {
+        let mut added = Vec::with_capacity(places.count);
+        for _ in 0..places.count {
+            let id = Uuid::new_v4().to_string();
+            formation.add_element(FormationElement {
+                id: id.clone(),
+                prototype_id: places.prototype_id.clone(),
+                owned_rolling_stock_id: None,
+                snapshot: None,
+                position_order: formation.elements.len() as i32,
+                traction_override: 0,
+                match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
+            });
+            formation.set_match_rule(&id, places.match_rule, &slot)?;
+            added.push(id);
+        }
+        if let (Some(vehicle_id), Some(first)) = (places.owned_rolling_stock_id, added.first()) {
             let vehicle = repo.find_owned_vehicle(&vehicle_id).await?;
-            formation.assign_rolling_stock(&element_id, &slot, &vehicle)?;
+            formation.assign_rolling_stock(first, &slot, &vehicle)?;
         }
 
-        let element = formation.element(&element_id)?.clone();
-        repo.add_formation_element(&formation_id, element).await?;
-        repo.get_formation_element_view(&element_id, lang).await
+        for id in &added {
+            let element = formation.element(id)?.clone();
+            repo.add_formation_element(&formation_id, element).await?;
+        }
+        if let Some(position) = position {
+            let order = formation.move_elements(&added, position)?;
+            repo.reorder_formation_elements(&formation_id, order)
+                .await?;
+        }
+
+        let mut views = Vec::with_capacity(added.len());
+        for id in &added {
+            views.push(repo.get_formation_element_view(id, lang).await?);
+        }
+        Ok(views)
     }
 }
 
@@ -127,9 +153,13 @@ mod tests {
         let result = AddFormationElementUseCase::execute(
             &mut uow,
             "f-1".into(),
-            "pt-1".into(),
-            None,
-            MatchRule::default(),
+            NewPlaces {
+                prototype_id: "pt-1".into(),
+                owned_rolling_stock_id: None,
+                match_rule: MatchRule::default(),
+                count: 1,
+                position: None,
+            },
             Language::English,
         )
         .await;

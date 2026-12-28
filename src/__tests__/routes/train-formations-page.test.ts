@@ -7,9 +7,11 @@ const commands = vi.hoisted(() => ({
   getFormationCategories: vi.fn(),
   createTrainFormation: vi.fn(),
   updateTrainFormation: vi.fn(),
+  duplicateTrainFormation: vi.fn(),
   deleteTrainFormation: vi.fn(),
   addFormationElement: vi.fn(),
   removeFormationElement: vi.fn(),
+  restoreFormationElement: vi.fn(),
   reorderFormationElements: vi.fn(),
   assignRollingStockToElement: vi.fn(),
   moveRollingStockToElement: vi.fn(),
@@ -77,6 +79,7 @@ const elements = [
       series_code: 'E.444',
       road_number: 'E.444.005',
       livery: null,
+      epoch: 'IV',
       ...compared('owned-loco')
     }
   }),
@@ -172,6 +175,21 @@ describe('routes/train-formations/+page.svelte', () => {
     });
   });
 
+  it('warns about years of another epoch, and saves them all the same', async () => {
+    commands.updateTrainFormation.mockResolvedValue({});
+    commands.getTrainFormation.mockResolvedValue(
+      makeDetail({ id: 'tee', epoch: 'VI', start_year: null, end_year: null })
+    );
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    const year = await screen.findByLabelText('End Year');
+    expect(screen.queryByText(/doesn't fit/)).not.toBeInTheDocument();
+    await fireEvent.input(year, { target: { value: '1960' } });
+    expect(screen.getByText("–1960 doesn't fit epoch VI")).toBeInTheDocument();
+    await click('Save');
+    await waitFor(() => expect(commands.updateTrainFormation).toHaveBeenCalledOnce());
+  });
+
   it('keeps the drawer open when the values are wrong or refused', async () => {
     commands.createTrainFormation.mockRejectedValue({ BusinessRule: { message: 'Name taken' } });
     await renderPage(FormationsPage);
@@ -218,6 +236,33 @@ describe('routes/train-formations/+page.svelte', () => {
     answerFirst(makeDetail({ id: 'tee', name: 'TEE Settebello' }));
     expect(await screen.findByLabelText(/Name/)).toHaveValue('Local');
     expect(toaster.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['With models', true],
+    ['Without models', false]
+  ])('duplicates a formation: %s', async (choice, withModels) => {
+    commands.duplicateTrainFormation.mockResolvedValue({ id: 'copy', name: 'TEE (2)' });
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: TEE/, 'Duplicate Formation');
+    await fireEvent.click(await screen.findByRole('button', { name: choice }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations/copy'));
+    expect(commands.duplicateTrainFormation).toHaveBeenCalledExactlyOnceWith('tee', {
+      with_models: withModels
+    });
+    expect(toaster.success).toHaveBeenCalledWith('“TEE (2)” created');
+  });
+
+  it('duplicates a formation without models at once, and tells when that fails', async () => {
+    commands.getTrainFormations.mockResolvedValue([makeSummary({ name: 'Local', owned_count: 0 })]);
+    commands.duplicateTrainFormation.mockRejectedValue(new Error('Locked'));
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: Local/, 'Duplicate Formation');
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    expect(commands.duplicateTrainFormation).toHaveBeenCalledWith(expect.any(String), {
+      with_models: false
+    });
+    expect(goto).not.toHaveBeenCalled();
   });
 
   it('asks before deleting a formation', async () => {
@@ -348,6 +393,7 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
               series_code: 'UIC-X',
               road_number: null,
               livery: null,
+              epoch: 'IV',
               ...compared(...model)
             }
           : null
@@ -491,7 +537,7 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       ['Gran Confort', 'coach', 'PROTOTYPE']
     ])('accepts the family of %s only when there is one', async (series, id, rule) => {
       commands.getPrototypes.mockResolvedValue([uicX, coach]);
-      commands.addFormationElement.mockResolvedValue({});
+      commands.addFormationElement.mockResolvedValue([]);
       await renderPage(FormationPage);
       await click('Add vehicle');
       await fireEvent.click(await screen.findByRole('checkbox'));
@@ -500,7 +546,13 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       await waitFor(() =>
         expect(commands.addFormationElement).toHaveBeenCalledExactlyOnceWith(
           'tee',
-          { prototype_id: id, owned_rolling_stock_id: null, match_rule: rule },
+          {
+            prototype_id: id,
+            owned_rolling_stock_id: null,
+            match_rule: rule,
+            count: 1,
+            position: null
+          },
           'en'
         )
       );
@@ -574,6 +626,83 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     });
   });
 
+  describe('going on with the next empty place', () => {
+    const vehicle = (id: string, roadNumber: string) => ({
+      id,
+      roadNumber,
+      collectionItemId: 'trn:collection-item:7',
+      railwayModelId: 'model',
+      description: 'Coach',
+      category: 'PASSENGER_CAR',
+      seriesCode: 'Gran Confort',
+      manufacturerName: 'ACME',
+      productCode: '50001'
+    });
+
+    beforeEach(() => {
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: { rollingStocks: [vehicle('a', '61 83'), vehicle('b', '61 84')] }
+      });
+      commands.getFormationCandidates.mockResolvedValue([makeCandidate('a'), makeCandidate('b')]);
+      commands.assignRollingStockToElement.mockImplementation(async (id: string) => {
+        const detail = await commands.getTrainFormation();
+        const filled = detail.elements.map((element: (typeof elements)[number]) =>
+          element.id === id
+            ? {
+                ...element,
+                owned_rolling_stock_id: id === 'coach-slot' ? 'a' : 'b',
+                assigned_vehicle: elements[0].assigned_vehicle
+              }
+            : element
+        );
+        commands.getTrainFormation.mockResolvedValue(makeDetail({ id: 'tee', elements: filled }));
+      });
+    });
+
+    async function openDrawer() {
+      await renderPage(FormationPage);
+      await fireEvent.click(screen.getAllByRole('button', { name: /^Assign a model/ })[0]);
+      const drawer = within(screen.getByRole('dialog'));
+      await fireEvent.click(
+        drawer.getByRole('checkbox', { name: 'Go on with the next empty place' })
+      );
+      return drawer;
+    }
+
+    it('fills one place after the other, and closes after the last', async () => {
+      const drawer = await openDrawer();
+      await fireEvent.click(await drawer.findByRole('button', { name: /61 83/ }));
+      await waitFor(() =>
+        expect(commands.getFormationCandidates).toHaveBeenLastCalledWith('sold-slot', 'en')
+      );
+      await waitFor(() =>
+        expect(drawer.queryByRole('button', { name: /61 83/ })).not.toBeInTheDocument()
+      );
+      await waitFor(() => expect(drawer.getByRole('searchbox')).toHaveFocus());
+      expect(drawer.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+      expect(drawer.queryByRole('checkbox')).not.toBeInTheDocument();
+
+      await fireEvent.click(drawer.getByRole('button', { name: /61 84/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.assignRollingStockToElement.mock.calls).toEqual([
+        ['coach-slot', { owned_rolling_stock_id: 'a' }, 'en'],
+        ['sold-slot', { owned_rolling_stock_id: 'b' }, 'en']
+      ]);
+    });
+
+    it('skips a place', async () => {
+      const drawer = await openDrawer();
+      await drawer.findByRole('button', { name: /61 83/ });
+      await fireEvent.click(drawer.getByRole('button', { name: 'Skip' }));
+      await waitFor(() =>
+        expect(commands.getFormationCandidates).toHaveBeenLastCalledWith('sold-slot', 'en')
+      );
+      expect(commands.assignRollingStockToElement).not.toHaveBeenCalled();
+      expect(drawer.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    });
+  });
+
   describe('with a model that other formations use', () => {
     const owned = {
       collectionItemId: 'trn:collection-item:7',
@@ -635,6 +764,21 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       await fireEvent.click(drawer.getByRole('button', { name: 'Only models not in use' }));
       expect(drawer.queryByRole('button', { name: /61 83/ })).not.toBeInTheDocument();
       expect(drawer.getByRole('button', { name: /61 84/ })).toBeInTheDocument();
+    });
+
+    it('warns about the models of another epoch', async () => {
+      const { data } = await getDepot();
+      const epochs = ['III', 'IV/V'];
+      const rollingStocks = data.rollingStocks.map((vehicle: object, index: number) => ({
+        ...vehicle,
+        epoch: epochs[index]
+      }));
+      getDepot.mockResolvedValue({ ok: true, data: { rollingStocks } });
+      const drawer = await openDrawer();
+      expect(await drawer.findByRole('button', { name: /61 83/ })).toHaveTextContent(
+        "Epoch III doesn't fit this train (IV)"
+      );
+      expect(drawer.getByRole('button', { name: /61 84/ })).not.toHaveTextContent("doesn't fit");
     });
 
     it('moves the model', async () => {
@@ -746,6 +890,44 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
   });
 
+  it('puts a removed vehicle back, and can try again', async () => {
+    const removed = { formation_id: 'tee', element: { id: 'coach-slot' } };
+    commands.removeFormationElement.mockResolvedValue(removed);
+    commands.restoreFormationElement.mockRejectedValueOnce(new Error('Locked'));
+    commands.restoreFormationElement.mockResolvedValue(elements[1]);
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 2,/, 'Remove from formation');
+    const undo = {
+      action: { label: 'Undo', onClick: expect.any(Function) },
+      duration: expect.any(Number)
+    };
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenCalledWith('Unit removed from formation', undo)
+    );
+
+    toaster.success.mock.lastCall?.[1].action.onClick();
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith(expect.any(String), undo));
+    toaster.error.mock.lastCall?.[1].action.onClick();
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenLastCalledWith('Unit back in the formation')
+    );
+    expect(commands.restoreFormationElement.mock.calls).toEqual([
+      [removed, 'en'],
+      [removed, 'en']
+    ]);
+  });
+
+  it('warns about the models and the years of another time', async () => {
+    commands.getTrainFormation.mockResolvedValue(
+      makeDetail({ id: 'tee', elements, epoch: 'VI', start_year: 1960, end_year: 1960 })
+    );
+    await renderPage(FormationPage);
+    expect(screen.getByText("1960 doesn't fit epoch VI")).toBeInTheDocument();
+    const [loco] = screen.getAllByRole('listitem');
+    expect(loco).toHaveTextContent("Epoch IV doesn't fit this train (VI)");
+    expect(screen.getByText(/Of another epoch: 1/)).toBeInTheDocument();
+  });
+
   it('says that the train is out of date when it cannot be loaded after a change', async () => {
     commands.setTractionOverride.mockResolvedValue(elements[0]);
     await renderPage(FormationPage);
@@ -770,7 +952,7 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
   });
 
   it('adds vehicles one after the other', async () => {
-    commands.addFormationElement.mockResolvedValue({});
+    commands.addFormationElement.mockResolvedValue([]);
     await renderPage(FormationPage);
     await click('Add vehicle');
     const option = await screen.findByRole('button', { name: /Gran Confort.*In train: 2/ });
@@ -781,7 +963,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
         {
           prototype_id: 'coach',
           owned_rolling_stock_id: null,
-          match_rule: 'PROTOTYPE'
+          match_rule: 'PROTOTYPE',
+          count: 1,
+          position: null
         },
         'en'
       )
@@ -789,9 +973,44 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('adds several vehicles after a certain one, and the next ones after them', async () => {
+    commands.addFormationElement.mockImplementation(async () => {
+      const added = ['new-1', 'new-2'].map((id) => makeElement({ id, prototype: coach }));
+      commands.getTrainFormation.mockResolvedValue(
+        makeDetail({ id: 'tee', elements: [elements[0], ...added, elements[1], elements[2]] })
+      );
+      return added;
+    });
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 1,/, 'Add a vehicle after this one');
+    const place = await screen.findByLabelText('Place in the train');
+    expect(place).toHaveTextContent('After 1 · E.444');
+    const quantity = screen.getByLabelText('Quantity');
+    const option = await screen.findByRole('button', { name: /Gran Confort.*In train: 2/ });
+
+    for (const wrong of ['0', '51', '1.5', '']) {
+      await fireEvent.input(quantity, { target: { value: wrong } });
+      expect(screen.getByText('From 1 to 50')).toBeInTheDocument();
+      await fireEvent.click(option);
+    }
+    expect(commands.addFormationElement).not.toHaveBeenCalled();
+
+    await fireEvent.input(quantity, { target: { value: '2' } });
+    await fireEvent.click(option);
+    await waitFor(() => expect(place).toHaveTextContent('After 3 · Gran Confort'));
+    expect(quantity).toHaveValue(1);
+    await fireEvent.click(option);
+    await waitFor(() => expect(commands.addFormationElement).toHaveBeenCalledTimes(2));
+    const args = commands.addFormationElement.mock.calls.map(([, args]) => args);
+    expect(args).toMatchObject([
+      { count: 2, position: 1 },
+      { count: 1, position: 3 }
+    ]);
+  });
+
   it('creates a prototype that is not listed and adds it', async () => {
     commands.createPrototype.mockResolvedValue(makePrototype({ id: 'custom' }));
-    commands.addFormationElement.mockResolvedValue({});
+    commands.addFormationElement.mockResolvedValue([]);
     await renderPage(FormationPage);
     await click('Add vehicle');
     await fireEvent.input(await screen.findByRole('searchbox'), { target: { value: 'E.402' } });
@@ -808,7 +1027,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
         {
           prototype_id: 'custom',
           owned_rolling_stock_id: null,
-          match_rule: 'PROTOTYPE'
+          match_rule: 'PROTOTYPE',
+          count: 1,
+          position: null
         },
         'en'
       )
@@ -822,6 +1043,17 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       }),
       'en'
     );
+  });
+
+  it('opens the copy of the formation', async () => {
+    commands.duplicateTrainFormation.mockResolvedValue({ id: 'copy', name: 'TEE (2)' });
+    await renderPage(FormationPage);
+    await chooseAction('More actions', 'Duplicate Formation');
+    await fireEvent.click(await screen.findByRole('button', { name: 'With models' }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations/copy'));
+    expect(commands.duplicateTrainFormation).toHaveBeenCalledExactlyOnceWith('tee', {
+      with_models: true
+    });
   });
 
   it('goes back to the list after deleting, but not when that fails', async () => {

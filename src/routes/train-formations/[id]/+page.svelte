@@ -4,11 +4,12 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Copy from '@lucide/svelte/icons/copy';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { FormationElementView, MatchOutcome } from '#lib/bindings.ts';
+  import type { FormationElementView, MatchOutcome, RemovedElement } from '#lib/bindings.ts';
   import { Button, EmptyState, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
@@ -16,25 +17,37 @@
   import AddVehicleDrawer from '#lib/features/train-formations/components/AddVehicleDrawer.svelte';
   import AssignModelDrawer from '#lib/features/train-formations/components/AssignModelDrawer.svelte';
   import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
+  import PeriodWarning from '#lib/features/train-formations/components/PeriodWarning.svelte';
   import PlaceDetailsDrawer from '#lib/features/train-formations/components/PlaceDetailsDrawer.svelte';
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
   import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
   import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
+  import {
+    epochWarning,
+    yearsWarning
+  } from '#lib/features/train-formations/utils/formation-period.ts';
   import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
+  const UNDO_MS = 10_000;
+
   const formations = new TrainFormationState();
 
   let isEditing = $state(false);
-  let isAdding = $state(false);
+  /** The open drawer, with the vehicle to add others after; without one, they go to the end */
+  let adding = $state.raw<{ after: FormationElementView | null } | null>(null);
+  let isDuplicating = $state(false);
   let isDeleting = $state(false);
   let toDescribe = $state.raw<FormationElementView | null>(null);
   let toAssign = $state.raw<FormationElementView | null>(null);
+  /** Stays as chosen the next time that a model is assigned here */
+  let continuesAssigning = $state(false);
 
   const id = $derived(decodeURIComponent(page.params['id'] ?? ''));
   const formation = $derived(formations.detail);
@@ -62,10 +75,15 @@
     if (ownedCount === 0) return '';
     const substitutes = countOf('SUBSTITUTE');
     const unknown = countOf('UNKNOWN');
+    const ofOtherTimes =
+      formation?.elements.filter(
+        ({ assigned_vehicle }) => epochWarning(assigned_vehicle?.epoch, formation) !== null
+      ).length ?? 0;
     return [
       m.formations_match_summary({ count: countOf('MEETS') }),
       substitutes > 0 && m.formations_substitute_summary({ count: substitutes }),
-      unknown > 0 && m.formations_not_certain_summary({ count: unknown })
+      unknown > 0 && m.formations_not_certain_summary({ count: unknown }),
+      ofOtherTimes > 0 && m.formations_epoch_summary({ count: ofOtherTimes })
     ]
       .filter(Boolean)
       .join(' · ');
@@ -99,9 +117,26 @@
   }
 
   async function removeVehicle(element: FormationElementView) {
-    if (await report(formations.removeElement(element.id))) {
-      toaster.success(m.formations_element_removed());
-    }
+    const change = formations.removeElement(element.id);
+    await report(change);
+    const result = await change;
+    if (!result.ok) return;
+    toaster.success(m.formations_element_removed(), undoOf(result.data));
+  }
+
+  /** The button of a notification that puts a vehicle back, with time to find it */
+  function undoOf(removed: RemovedElement) {
+    return {
+      action: { label: m.formations_undo(), onClick: () => void restoreVehicle(removed) },
+      duration: UNDO_MS
+    };
+  }
+
+  async function restoreVehicle(removed: RemovedElement) {
+    const result = await formations.restoreElement(removed);
+    if (result.ok) toaster.success(m.formations_element_restored());
+    // Its model may have another place by now, which the user can free to try again
+    else toaster.error(getErrorMessage(result.error), undoOf(removed));
   }
 
   async function saveNotes(notes: string) {
@@ -118,6 +153,24 @@
     );
     // The editor stays open, with the text, when saving is rejected
     if (!saved) throw new Error('The notes were not saved');
+  }
+
+  function askToDuplicate() {
+    // Without models there is nothing to choose
+    if (ownedCount > 0) isDuplicating = true;
+    else void duplicate(false);
+  }
+
+  async function duplicate(withModels: boolean) {
+    isDuplicating = false;
+    if (!formation) return;
+    const result = await formations.duplicate(formation.id, withModels);
+    if (!result.ok) {
+      toaster.error(getErrorMessage(result.error));
+      return;
+    }
+    toaster.success(m.formations_duplicated({ name: result.data.name }));
+    await goto(resolve(`train-formations/${encodeURIComponent(result.data.id)}`));
   }
 
   async function handleDelete() {
@@ -143,10 +196,11 @@
         <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
           <h1 class="text-2xl font-bold text-foreground lg:text-3xl">{formation.name}</h1>
           {#if details}<p class="text-muted-foreground">{details}</p>{/if}
+          <PeriodWarning text={yearsWarning(formation)} />
         </div>
         <div class="flex items-center gap-2">
           {#if formation.elements.length > 0}
-            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (isAdding = true)}>
+            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (adding = { after: null })}>
               <Plus size={18} aria-hidden="true" />
               {m.formations_add_vehicle()}
             </Button>
@@ -158,6 +212,11 @@
                 label: m.formations_edit_formation(),
                 icon: Pencil,
                 onSelect: () => (isEditing = true)
+              },
+              {
+                label: m.formations_duplicate_formation(),
+                icon: Copy,
+                onSelect: askToDuplicate
               },
               {
                 label: m.formations_delete_formation(),
@@ -177,7 +236,7 @@
           title={m.formations_no_vehicles()}
           description={m.formations_no_vehicles_hint()}
           ctaLabel={m.formations_add_vehicle()}
-          onCta={() => (isAdding = true)}
+          onCta={() => (adding = { after: null })}
         />
       {:else}
         <section aria-labelledby="formation-vehicles">
@@ -203,6 +262,8 @@
           <TrainStrip elements={formation.elements} />
           <VehicleList
             elements={formation.elements}
+            period={formation}
+            onAddAfter={(element) => (adding = { after: element })}
             onReorder={(elements) =>
               void report(formations.reorderElements(formation.id, elements))}
             onAssign={(element) => (toAssign = element)}
@@ -274,17 +335,13 @@
       onClose={() => (isEditing = false)}
     />
   {/if}
-  {#if isAdding}
+  {#if adding}
     <AddVehicleDrawer
       {formations}
       elements={formation.elements}
-      onAdd={(prototype, rule) =>
-        formations.addElement(formation.id, {
-          prototype_id: prototype.id,
-          owned_rolling_stock_id: null,
-          match_rule: rule
-        })}
-      onClose={() => (isAdding = false)}
+      after={adding.after}
+      onAdd={(args) => formations.addElement(formation.id, args)}
+      onClose={() => (adding = null)}
     />
   {/if}
   {#if toAssign}
@@ -292,10 +349,13 @@
     <AssignModelDrawer
       {element}
       elements={formation.elements}
+      period={formation}
       loadCandidates={() => formations.loadCandidates(element.id)}
       onAssign={(vehicleId) =>
         formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
       onMove={(vehicleId) => formations.moveRollingStock(element.id, vehicleId)}
+      bind:continues={continuesAssigning}
+      onNext={(place) => (toAssign = place)}
       onClose={() => void closeAssign(element.id)}
     />
   {/if}
@@ -305,6 +365,13 @@
       {element}
       onSave={(args) => formations.setPlaceDetails(element.id, args)}
       onClose={() => (toDescribe = null)}
+    />
+  {/if}
+  {#if isDuplicating}
+    <DuplicateFormationDialog
+      name={formation.name}
+      onChoose={(withModels) => void duplicate(withModels)}
+      onClose={() => (isDuplicating = false)}
     />
   {/if}
   {#if isDeleting}

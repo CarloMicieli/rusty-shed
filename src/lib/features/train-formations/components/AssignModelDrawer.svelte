@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
   import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
   import Link2 from '@lucide/svelte/icons/link-2';
   import type { Closeness, FormationCandidateView, FormationElementView } from '#lib/bindings.ts';
-  import { Button, Input, Skeleton } from '#lib/components/index.ts';
+  import { Button, Checkbox, Input, Skeleton } from '#lib/components/index.ts';
   import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
@@ -17,24 +17,42 @@
   } from '#lib/shared/domain/index.ts';
   import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { prototypeName } from '#lib/utils/prototypes.ts';
-  import { candidateGroups } from '../utils/formation-vehicles';
+  import { candidateGroups, nextEmptyPlace } from '../utils/formation-vehicles';
+  import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, matchDetails, typeAndClass } from '../utils/vehicle-match';
+  import PeriodWarning from './PeriodWarning.svelte';
   import VehicleInUseDialog from './VehicleInUseDialog.svelte';
 
   interface Props {
     /** The place in the train to fill */
     element: FormationElementView;
     elements: FormationElementView[];
+    /** When the train ran, to tell the models of another time */
+    period: FormationPeriod;
     /** Compares the models with the place */
     loadCandidates: () => Promise<SafeResult<FormationCandidateView[]>>;
     /** The drawer stays open, with the reason, when the model wasn't assigned */
     onAssign: (vehicleId: string) => Promise<SafeResult<unknown>>;
     /** Like `onAssign`, and frees the places that the model has in the other formations */
     onMove: (vehicleId: string) => Promise<SafeResult<unknown>>;
+    /** Whether to go on with the next empty place after a model is assigned */
+    continues?: boolean;
+    /** Makes another place the one to fill */
+    onNext: (element: FormationElementView) => void;
     onClose: () => void;
   }
 
-  const { element, elements, loadCandidates, onAssign, onMove, onClose }: Props = $props();
+  let {
+    element,
+    elements,
+    period,
+    loadCandidates,
+    onAssign,
+    onMove,
+    continues = $bindable(false),
+    onNext,
+    onClose
+  }: Props = $props();
 
   // Its own, so that the search of the depot page stays as it is
   const depot = createDepotState();
@@ -47,7 +65,12 @@
   let onlyFree = $state(false);
   /** The model in use elsewhere that was chosen, until the user says what to do */
   let inUse = $state.raw<DepotVehicle | null>(null);
+  /** Also while the models are compared with the next place, as the list is still the old one */
   let isSaving = $state(false);
+  let hasAssigned = $state(false);
+  /** Tells screen readers that the drawer is about another place */
+  let announcement = $state('');
+  let search = $state<HTMLElement>();
   let error = $state<string | null>(null);
 
   const isFree = (vehicle: DepotVehicle) => usage.formationsOf(vehicle.id).length === 0;
@@ -67,6 +90,14 @@
       .filter((group) => group.items.length > 0)
   );
   const family = $derived(acceptedFamily(element));
+  const next = $derived(nextEmptyPlace(elements, element.id));
+  const subtitle = $derived(
+    [
+      elements.findIndex(({ id }) => id === element.id) + 1,
+      family ? m.formations_any_of_family({ family }) : prototypeName(element.prototype),
+      element.prototype.railwayCompanyName
+    ].join(' · ')
+  );
 
   const GROUP_TITLES: Record<Closeness, () => string> = {
     PROTOTYPE: m.formations_group_prototype,
@@ -105,8 +136,30 @@
     error = null;
     const result = await assign(vehicle.id);
     isSaving = false;
-    if (result.ok) onClose();
-    else error = getErrorMessage(result.error);
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
+    }
+    hasAssigned = true;
+    if (continues && next) await goOn(next);
+    else onClose();
+  }
+
+  async function goOn(place: FormationElementView) {
+    if (isSaving) return;
+    isSaving = true;
+    error = null;
+    onNext(place);
+    // The place to compare with comes back through the props
+    await tick();
+    query = '';
+    announcement = subtitle;
+    // A model that was moved is free in its old formation
+    await Promise.all([usage.load(), compare()]);
+    isSaving = false;
+    await tick();
+    // The model that had the focus is no longer in the list
+    search?.querySelector('input')?.focus();
   }
 </script>
 
@@ -115,14 +168,13 @@
     <DrawerHeader
       id="assign-model-title"
       title={m.formations_assign_model()}
-      subtitle={[
-        family ? m.formations_any_of_family({ family }) : prototypeName(element.prototype),
-        element.prototype.railwayCompanyName
-      ].join(' · ')}
+      {subtitle}
       icon={Link2}
       onClose={requestClose}
     />
   {/snippet}
+
+  <p class="sr-only" aria-live="polite">{announcement}</p>
 
   {#if loadError}
     <div class="space-y-4 p-4 text-center" role="alert">
@@ -141,13 +193,15 @@
     <p class="py-6 text-center text-muted-foreground">{m.formations_no_models_to_assign()}</p>
   {:else}
     <div class="space-y-4">
-      <Input
-        type="search"
-        class="h-11 w-full"
-        aria-label={m.formations_search_models()}
-        placeholder={m.formations_search_models()}
-        bind:value={query}
-      />
+      <div bind:this={search}>
+        <Input
+          type="search"
+          class="h-11 w-full"
+          aria-label={m.formations_search_models()}
+          placeholder={m.formations_search_models()}
+          bind:value={query}
+        />
+      </div>
       <FilterChip
         size="touch"
         option={{
@@ -208,6 +262,7 @@
                         {difference}
                       </span>
                     {/each}
+                    <PeriodWarning text={epochWarning(vehicle.epoch, period)} />
                     {#if !isFree(vehicle)}
                       <span class="line-clamp-2 font-medium text-foreground">
                         {m.formations_used_in({ names: formationNames(vehicle).join(', ') })}
@@ -226,9 +281,26 @@
   {/if}
 
   {#snippet footer({ requestClose })}
-    <div class="flex justify-end px-4 py-3">
+    <div class="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
+      {#if next}
+        {const place = $derived(next)}
+        <label class="mr-auto flex min-h-11 cursor-pointer items-center gap-3 text-sm md:min-h-9">
+          <Checkbox bind:checked={continues} />
+          {m.formations_continue_next()}
+        </label>
+        {#if continues}
+          <Button
+            variant="outline"
+            class="h-11 md:h-9"
+            disabled={isSaving}
+            onclick={() => void goOn(place)}
+          >
+            {m.formations_skip_place()}
+          </Button>
+        {/if}
+      {/if}
       <Button variant="ghost" class="h-11 md:h-9" onclick={requestClose}>
-        {m.common_cancel()}
+        {hasAssigned ? m.formations_done() : m.common_cancel()}
       </Button>
     </div>
   {/snippet}

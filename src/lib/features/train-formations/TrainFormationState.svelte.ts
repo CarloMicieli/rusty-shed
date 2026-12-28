@@ -9,8 +9,10 @@ import type {
   PrototypeArgs,
   PrototypeView,
   RailwayCompany,
+  RemovedElement,
   TrainFormationDetail,
   TrainFormationSummary,
+  TrainFormationView,
   SetPlaceDetailsArgs,
   UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
@@ -154,6 +156,16 @@ export class TrainFormationState {
     return result;
   }
 
+  /** Copies a formation; its models are in both formations when they are kept */
+  async duplicate(id: string, withModels: boolean): Promise<SafeResult<TrainFormationView>> {
+    const result = await logged(
+      '[Formations] Failed to duplicate the formation',
+      service.duplicateTrainFormation(id, { with_models: withModels })
+    );
+    if (result.ok) await this.#reloadList();
+    return result;
+  }
+
   async delete(id: string): Promise<SafeResult<null>> {
     const result = await logged(
       '[Formations] Failed to delete the formation',
@@ -170,12 +182,22 @@ export class TrainFormationState {
     return result;
   }
 
-  addElement(formationId: string, args: AddFormationElementArgs): Promise<SafeResult<unknown>> {
-    return this.#thenLoadDetail('add the vehicle', service.addFormationElement(formationId, args));
+  /** Adds one or more places, and returns them in their order */
+  addElement(
+    formationId: string,
+    args: AddFormationElementArgs
+  ): Promise<SafeResult<FormationElementView[]>> {
+    return this.#thenLoadDetail('add the vehicles', service.addFormationElement(formationId, args));
   }
 
-  removeElement(elementId: string): Promise<SafeResult<unknown>> {
+  /** Returns what `restoreElement` needs to undo it */
+  removeElement(elementId: string): Promise<SafeResult<RemovedElement>> {
     return this.#thenLoadDetail('remove the vehicle', service.removeFormationElement(elementId));
+  }
+
+  /** Puts a vehicle back where it was, with its model and its details */
+  restoreElement(removed: RemovedElement): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('restore the vehicle', service.restoreFormationElement(removed));
   }
 
   /** A null vehicle leaves the place without a model */
