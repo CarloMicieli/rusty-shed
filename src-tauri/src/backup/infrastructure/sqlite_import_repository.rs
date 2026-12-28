@@ -33,6 +33,12 @@ use uuid::Uuid;
 
 const DEFAULT_COLLECTION_ID: &str = "trn:collection:1";
 
+/// The length or radius of a track, unless it is zero or less: older versions of the application
+/// accepted and exported those, which are not measures.
+fn track_measure(millimeters: Option<f64>) -> Option<f64> {
+    millimeters.filter(|value| *value > 0.0)
+}
+
 #[derive(Debug, Default)]
 struct NewIdSets {
     manufacturer_ids: HashSet<String>,
@@ -1075,8 +1081,8 @@ impl SqliteImportRepository {
             .bind(&product.track_type)
             .bind(&product.track_code)
             .bind(product.with_roadbed as i64)
-            .bind(product.length)
-            .bind(product.radius)
+            .bind(track_measure(product.length))
+            .bind(track_measure(product.radius))
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::TrackProducts, &label, result)? {
@@ -3139,7 +3145,7 @@ mod tests {
                 track_type: Some("STRAIGHT".to_string()),
                 track_code: Some("ST".to_string()),
                 with_roadbed: false,
-                length: Some(230),
+                length: Some(230.0),
                 radius: None,
                 image: None,
             });
@@ -3387,7 +3393,7 @@ mod tests {
                 track_type: Some("STRAIGHT".to_string()),
                 track_code: Some("ST".to_string()),
                 with_roadbed: true,
-                length: Some(231),
+                length: Some(231.0),
                 radius: None,
                 image: None,
             });

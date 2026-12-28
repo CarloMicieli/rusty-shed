@@ -9,6 +9,8 @@ use crate::accessories::infrastructure::railway_tracks::{database, mappers};
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::length::Length;
+use crate::core::domain::measure_units::MeasureUnit;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use rust_decimal::prelude::ToPrimitive;
 use sqlx::SqliteConnection;
@@ -324,14 +326,16 @@ impl<'conn> SqliteTrackProductRepository<'conn> {
         Self { executor }
     }
 
-    fn sqlite_length(value: Option<rust_decimal::Decimal>) -> Result<Option<i32>, DomainError> {
-        value
+    /// The length in millimetres, as it is stored.
+    fn sqlite_length(length: Option<Length>) -> Result<Option<f64>, DomainError> {
+        length
             .map(|length| {
-                length.to_i32().ok_or_else(|| {
-                    DomainError::validation_general(
-                        "Track length/radius exceeds the supported i32 range",
-                    )
-                })
+                length
+                    .get_value_as(MeasureUnit::Millimeters)
+                    .to_f64()
+                    .ok_or_else(|| {
+                        DomainError::validation_general("The length or radius cannot be stored")
+                    })
             })
             .transpose()
     }
@@ -383,8 +387,8 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
 
     /// Inserts a [`TrackProduct`] master record.
     async fn insert_track(&mut self, track: &TrackProduct) -> Result<(), DomainError> {
-        let length_mm = Self::sqlite_length(track.length.map(|length| length.quantity()))?;
-        let radius_mm = Self::sqlite_length(track.radius.map(|radius| radius.quantity()))?;
+        let length_mm = Self::sqlite_length(track.length)?;
+        let radius_mm = Self::sqlite_length(track.radius)?;
 
         database::insert_track_product(
             &mut *self.executor,

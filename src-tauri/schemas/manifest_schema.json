@@ -1004,14 +1004,12 @@
           "description": "Whether the track piece includes integrated roadbed"
         },
         "length": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Length in mm (for straight track)"
+          "type": "number",
+          "description": "Length in mm (for straight track), greater than zero. The import leaves out the zero and negative numbers that older versions exported"
         },
         "radius": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Radius in mm (for curved track)"
+          "type": "number",
+          "description": "Radius in mm (for curved track), greater than zero. The import leaves out the zero and negative numbers that older versions exported"
         },
         "image": {
           "type": "string",

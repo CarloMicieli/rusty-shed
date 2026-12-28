@@ -133,6 +133,17 @@ fn db_maintenance_type_to_schema(s: &str) -> Option<&'static str> {
 
 // ─── JSON helpers ────────────────────────────────────────────────────────────
 
+/// The length or radius of a track, in millimeters.
+///
+/// A whole number is written without decimals: versions of the application from before decimals
+/// were kept refuse an archive with any.
+fn track_measure(millimeters: Option<f64>) -> Value {
+    match millimeters {
+        Some(value) if value.fract() == 0.0 => json!(value as i64),
+        value => json!(value),
+    }
+}
+
 /// Remove null-valued fields from JSON objects (recursive).
 ///
 /// The import JSON schema uses `additionalProperties: false` and typed fields
@@ -729,8 +740,8 @@ async fn export_track_inventory_if_needed(
             "trackType": row.try_get::<Option<String>, _>("track_type").ok().flatten(),
             "trackCode": row.try_get::<Option<String>, _>("track_code").ok().flatten(),
             "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
-            "length": row.try_get::<Option<i64>, _>("length_mm").ok().flatten(),
-            "radius": row.try_get::<Option<i64>, _>("radius_mm").ok().flatten(),
+            "length": track_measure(row.try_get("length_mm").map_err(|e| ExportError::DatabaseError(e.to_string()))?),
+            "radius": track_measure(row.try_get("radius_mm").map_err(|e| ExportError::DatabaseError(e.to_string()))?),
             "image": probe_image(media_root, ImageFolder::Tracks, &track_id),
         })));
     }
@@ -2067,6 +2078,8 @@ mod tests {
                 .len(),
             1
         );
+        // Still an integer, for the versions that know no decimals
+        assert_eq!(data["trackProducts"][0]["length"], json!(231));
         assert_eq!(
             data["trackInventories"]
                 .as_array()

@@ -22,12 +22,12 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
 use std::collections::HashMap;
 
-/// Converts a millimetre integer value to a [`Length`].
+/// Converts a value in millimetres to a [`Length`].
 ///
-/// Returns `None` if the integer cannot be represented as a `Decimal` or if
+/// Returns `None` if the value cannot be represented as a `Decimal` or if
 /// [`Length::try_new`] rejects the value.
-pub fn mm_to_length(mm: i32) -> Option<Length> {
-    Decimal::from_i32(mm).and_then(|d| Length::try_new(d, MeasureUnit::Millimeters).ok())
+pub fn mm_to_length(mm: f64) -> Option<Length> {
+    Decimal::from_f64(mm).and_then(|d| Length::try_new(d, MeasureUnit::Millimeters).ok())
 }
 
 impl From<TrackProductFields> for TrackProductView {
@@ -56,23 +56,13 @@ impl TryFrom<TrackProductRow> for TrackProduct {
         let manufacturer_id = ManufacturerId::try_from(row.manufacturer_id)
             .map_err(|e| DomainError::validation(e.to_string()))?;
 
-        let length = row.length_mm.and_then(|mm| {
-            Decimal::from_i64(mm as i64)
-                .and_then(|d| Length::try_new(d, MeasureUnit::Millimeters).ok())
-        });
-
-        let radius = row.radius_mm.and_then(|mm| {
-            Decimal::from_i64(mm as i64)
-                .and_then(|d| Length::try_new(d, MeasureUnit::Millimeters).ok())
-        });
-
         Ok(TrackProduct {
             track_id: row.track_id,
             product_code: row.product_code,
             manufacturer_id,
             with_roadbed: row.with_roadbed == 1,
-            length,
-            radius,
+            length: row.length_mm.and_then(mm_to_length),
+            radius: row.radius_mm.and_then(mm_to_length),
             track_code: row.track_code.unwrap_or(TrackCode::Code83),
             track_type: row
                 .track_type

@@ -318,9 +318,11 @@ pub async fn create_railway_track_product(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessories::interface::railway_tracks::query_handlers::get_railway_track_products_inner;
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::core::domain::Language;
     use crate::core::domain::currency::Currency;
+    use crate::core::domain::length::Length;
     use crate::core::domain::monetary_amount::MonetaryAmount;
     use crate::purchases::application::pricing_testing::pricing_with;
     use chrono::NaiveDate;
@@ -505,6 +507,53 @@ mod tests {
             assert_eq!(row.1, product_code);
             assert_eq!(row.2, "Command handler track");
         }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_keep_the_decimals_of_the_measures(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let args = |length: &str, radius: &str| CreateTrackProductArgs {
+            lang: Language::English,
+            manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme")
+                .expect("valid manufacturer id"),
+            product_code: "111".to_string(),
+            description: Some("Track".to_string()),
+            details: None,
+            track_type: crate::accessories::domain::railway_tracks::TrackType::Curve,
+            track_code: crate::accessories::domain::railway_tracks::TrackCode::Code100,
+            with_roadbed: false,
+            length: Some(Length::Millimeters(length.parse().expect("a decimal"))),
+            radius: Some(Length::Millimeters(radius.parse().expect("a decimal"))),
+        };
+
+        for (length, radius) in [("0", "360"), ("12.5", "-5")] {
+            let result = create_railway_track_product_inner(&state, args(length, radius)).await;
+            assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+        }
+        let id = create_railway_track_product_inner(&state, args("111.06", "437.5"))
+            .await
+            .expect("create track product should succeed");
+
+        let stored: (f64, f64) =
+            sqlx::query_as("SELECT length_mm, radius_mm FROM track_products WHERE track_id = ?1")
+                .bind(&id)
+                .fetch_one(&pool)
+                .await
+                .expect("the product should be stored");
+        assert_eq!(stored, (111.06, 437.5));
+        let products = get_railway_track_products_inner(&state, Language::English)
+            .await
+            .expect("products");
+        let product = products
+            .iter()
+            .find(|product| product.track_id == id)
+            .expect("the product should be listed");
+        let text = |length: Option<Length>| length.map(|length| length.to_string());
+        assert_eq!(text(product.length).as_deref(), Some("111.06 mm"));
+        assert_eq!(text(product.radius).as_deref(), Some("437.5 mm"));
     }
 
     #[sqlx::test(

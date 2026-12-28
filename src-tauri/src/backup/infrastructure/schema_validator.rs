@@ -617,6 +617,29 @@ mod tests {
     }
 
     #[test]
+    fn it_should_accept_every_track_measure_that_was_ever_exported() {
+        let validator = SchemaValidator::new().expect("the schema should load");
+        for measure in [json!(231), json!(111.06), json!(0), json!(-5)] {
+            let manifest = json!({
+                "version": "2.0",
+                "exportDate": "2026-01-15T10:00:00Z",
+                "data": {
+                    "manufacturers": [{ "id": "trn:manufacturer:acme", "name": "ACME" }],
+                    "trackProducts": [{
+                        "trackId": "trn:track:acme:1", "manufacturerId": "trn:manufacturer:acme",
+                        "productCode": "1", "withRoadbed": false,
+                        "length": measure, "radius": measure
+                    }]
+                }
+            });
+            assert_eq!(
+                validator.validate(&manifest).map_err(|e| e.to_string()),
+                Ok(())
+            );
+        }
+    }
+
+    #[test]
     fn it_should_return_detailed_validation_errors() {
         let validator = SchemaValidator::new().expect("Schema should load");
         let manifest = json!({

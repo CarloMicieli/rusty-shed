@@ -447,12 +447,12 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
 
             let with_roadbed: i32 = record.get(4).unwrap_or("0").parse().unwrap_or(0);
 
-            let length_mm: Option<i32> = record
+            let length_mm: Option<f64> = record
                 .get(5)
                 .filter(|s| !s.is_empty())
                 .and_then(|s| s.parse().ok());
 
-            let radius_mm: Option<i32> = record
+            let radius_mm: Option<f64> = record
                 .get(6)
                 .filter(|s| !s.is_empty())
                 .and_then(|s| s.parse().ok());
@@ -1166,7 +1166,7 @@ mod tests {
     const EDITED_LIBRARY: &str =
         "SELECT name || '|' || COALESCE(country_code, '-') FROM manufacturers WHERE id = 'trn:manufacturer:accurascale'
          UNION ALL SELECT name || '|' || COALESCE(phone, '-') FROM sellers WHERE id = 'trn:seller:ago-model'
-         UNION ALL SELECT CAST(length_mm AS TEXT) FROM track_products WHERE id = 'trn:track:trix:62172'
+         UNION ALL SELECT CAST(length_mm AS INTEGER) || '' FROM track_products WHERE id = 'trn:track:trix:62172'
          UNION ALL SELECT description FROM track_product_translations WHERE track_id = 'trn:track:trix:62172'";
 
     const DELETED_FROM_LIBRARY: &str =

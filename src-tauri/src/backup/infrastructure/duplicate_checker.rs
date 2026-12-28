@@ -889,7 +889,7 @@ mod tests {
                 track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
-                radius: Some(360),
+                radius: Some(360.0),
                 image: None,
             },
             TrackProductRecord {
@@ -905,7 +905,7 @@ mod tests {
                 track_code: Some("CODE_100".to_string()),
                 with_roadbed: false,
                 length: None,
-                radius: Some(420),
+                radius: Some(420.0),
                 image: None,
             },
         ];

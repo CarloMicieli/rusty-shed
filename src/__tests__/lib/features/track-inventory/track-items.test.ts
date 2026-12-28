@@ -53,6 +53,7 @@ describe('track items', () => {
 describe('trackLength', () => {
   it('converts every unit to the one on display', () => {
     expect(trackLength({ Millimeters: '188.3' })).toBe('188.3 mm');
+    expect(trackLength({ Millimeters: '111.06' })).toBe('111.06 mm');
     expect(trackLength({ Inches: '10' })).toBe('254 mm');
     expect(trackLength(null)).toBeNull();
   });

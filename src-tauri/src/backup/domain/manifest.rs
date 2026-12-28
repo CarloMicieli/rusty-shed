@@ -459,10 +459,11 @@ pub struct TrackProductRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub track_code: Option<String>,
     pub with_roadbed: bool,
+    /// In millimeters, like the radius
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub length: Option<i64>,
+    pub length: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub radius: Option<i64>,
+    pub radius: Option<f64>,
     /// The name of a file in `images/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,

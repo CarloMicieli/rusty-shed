@@ -584,8 +584,8 @@ pub async fn insert_track_product(
     manufacturer_id: &str,
     product_code: &str,
     with_roadbed: i64,
-    length_mm: Option<i32>,
-    radius_mm: Option<i32>,
+    length_mm: Option<f64>,
+    radius_mm: Option<f64>,
     track_code: TrackCode,
     track_type: TrackType,
 ) -> Result<(), sqlx::Error> {
