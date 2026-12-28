@@ -241,6 +241,21 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Free the slot that a physical model has in this formation, and return the ID of the slot.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::NotFound`] when the model has no slot here.
+    pub fn release_rolling_stock(&mut self, vehicle_id: &str) -> Result<String, DomainError> {
+        let element_id = self
+            .elements
+            .iter()
+            .find(|element| element.owned_rolling_stock_id.as_deref() == Some(vehicle_id))
+            .map(|element| element.id.clone())
+            .ok_or_else(|| DomainError::not_found("OwnedRollingStock", vehicle_id))?;
+        self.unassign_rolling_stock(&element_id)?;
+        Ok(element_id)
+    }
+
     /// Set the per-slot traction override (`0`, `1`, or `-1`).
     ///
     /// # Errors
@@ -413,6 +428,27 @@ mod tests {
         formation
             .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
             .expect("another slot, once the first is free");
+    }
+
+    #[test]
+    fn it_should_free_the_slot_of_a_vehicle() {
+        use RollingStockCategory::Locomotive;
+        let mut formation = formation_with_slots(2);
+        formation
+            .assign_rolling_stock("el-1", &slot(Locomotive), &vehicle("ors-1", Locomotive))
+            .expect("assign");
+        formation.take_events();
+
+        let freed = formation.release_rolling_stock("ors-1").expect("release");
+
+        assert_eq!(freed, "el-1");
+        assert_eq!(formation.elements[1].owned_rolling_stock_id, None);
+        assert!(formation.elements[1].snapshot.is_none());
+        assert_eq!(formation.take_events().len(), 1);
+        assert!(matches!(
+            formation.release_rolling_stock("ors-1"),
+            Err(DomainError::NotFound { .. })
+        ));
     }
 
     #[test]

@@ -713,6 +713,10 @@ export const commands = {
 	reorderFormationElements: (formationId: string, args: ReorderFormationElementsArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("reorder_formation_elements", { formationId, args, lang }, options),
 	/** Assign or unassign an owned rolling stock to a formation element. */
 	assignRollingStockToElement: (elementId: string, args: AssignRollingStockToElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("assign_rolling_stock_to_element", { elementId, args, lang }, options),
+	/** Assign an owned rolling stock to a formation element and free its slots in other formations. */
+	moveRollingStockToElement: (elementId: string, args: MoveRollingStockToElementArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("move_rolling_stock_to_element", { elementId, args, lang }, options),
+	/** List which formations use which owned rolling stocks. */
+	getFormationUsages: (options?: InvokeOptions) => __TAURI_INVOKE<FormationUsageView[]>("get_formation_usages", undefined, options),
 	/** Override the traction status of a formation element. */
 	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args, lang }, options),
 	/** List all formation categories. */
@@ -3162,6 +3166,13 @@ export type FormationElementView_Serialize = {
 	is_traction_slot: boolean,
 };
 
+/**  One use of an owned vehicle: a vehicle has a row for each formation it is in. */
+export type FormationUsageView = {
+	owned_rolling_stock_id: string,
+	formation_id: string,
+	formation_name: string,
+};
+
 /**
  *  Represents the various types of freight rolling stock used in rail transport.
  *
@@ -4203,6 +4214,11 @@ export type MonthlySpendingPoint = {
 	/**  The part of `amount` that went on publications */
 	publicationsAmount: number,
 	currency: Currency,
+};
+
+/**  Arguments for `move_rolling_stock_to_element`. */
+export type MoveRollingStockToElementArgs = {
+	owned_rolling_stock_id: string,
 };
 
 /**  Arguments structure for moving an item between wishlists. */

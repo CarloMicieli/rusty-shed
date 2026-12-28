@@ -333,6 +333,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             train_formations_command_handlers::remove_formation_element,
             train_formations_command_handlers::reorder_formation_elements,
             train_formations_command_handlers::assign_rolling_stock_to_element,
+            train_formations_command_handlers::move_rolling_stock_to_element,
+            train_formations_command_handlers::get_formation_usages,
             train_formations_command_handlers::set_traction_override,
             train_formations_command_handlers::get_formation_categories,
             train_formations_command_handlers::create_formation_category

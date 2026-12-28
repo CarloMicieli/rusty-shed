@@ -186,6 +186,14 @@ export class TrainFormationState {
     );
   }
 
+  /** Assigns a vehicle and frees the places it has in the other formations */
+  moveRollingStock(elementId: string, vehicleId: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'move the model',
+      service.moveRollingStockToElement(elementId, { owned_rolling_stock_id: vehicleId })
+    );
+  }
+
   setTractionOverride(elementId: string, override: number): Promise<SafeResult<unknown>> {
     return this.#thenLoadDetail(
       'change the traction',

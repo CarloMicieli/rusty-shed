@@ -87,6 +87,14 @@ pub struct AssignedVehicleView {
     pub livery: Option<String>,
 }
 
+/// One use of an owned vehicle: a vehicle has a row for each formation it is in.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct FormationUsageView {
+    pub owned_rolling_stock_id: String,
+    pub formation_id: String,
+    pub formation_name: String,
+}
+
 /// A formation category (seeded or custom).
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 pub struct FormationCategoryView {

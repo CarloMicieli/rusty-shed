@@ -253,6 +253,7 @@
       elements={formation.elements}
       onAssign={(vehicleId) =>
         formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
+      onMove={(vehicleId) => formations.moveRollingStock(element.id, vehicleId)}
       onClose={() => (toAssign = null)}
     />
   {/if}

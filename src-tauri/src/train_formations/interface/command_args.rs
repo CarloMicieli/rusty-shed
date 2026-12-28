@@ -73,6 +73,13 @@ pub struct AssignRollingStockToElementArgs {
     pub owned_rolling_stock_id: Option<String>,
 }
 
+/// Arguments for `move_rolling_stock_to_element`.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct MoveRollingStockToElementArgs {
+    #[garde(length(min = 1))]
+    pub owned_rolling_stock_id: String,
+}
+
 /// Arguments for `set_traction_override`.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
 pub struct SetTractionOverrideArgs {
